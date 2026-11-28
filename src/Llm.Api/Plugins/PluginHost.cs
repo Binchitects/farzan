@@ -36,6 +36,8 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
     public const int Denied = -32001, NotFound = -32002, RateLimited = -32003, Unavailable = -32004, InvalidParams = -32602, NoMethod = -32601;
     /// <summary>A stored value at most, its keys at most, a plugin's store at most.</summary>
     public const int MostValueBytes = 64 * 1024, MostKeyLength = 200, MostKeys = 10_000;
+    /// <summary>What a plugin keeps in all (its own and every person's values together).</summary>
+    public const long MostStoredBytes = 64L * 1024 * 1024;
     public const int MostFetchBytes = 5 * 1024 * 1024;
 
     public sealed class HostApiException(int code, string message) : Exception(message)
@@ -102,6 +104,19 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
         {
             await DenyAsync(plugin, method, null, "no person");
             throw Fail(Denied, $"{method} acts for a person, and this call is for nobody.");
+        }
+        // Its budgets: a plugin that calls too fast, rings the bell too often or writes the audit log too often waits.
+        foreach (var (name, budget) in PluginBudgets.For(method))
+        {
+            if (!PluginBudgets.Spend(server.Id, name, budget, clock.GetUtcNow()))
+            {
+                throw Fail(RateLimited, name switch
+                {
+                    "bell" => "The plugin rings the bell at most 20 times a minute.",
+                    "audit" => "The plugin writes the audit log at most 60 times a minute.",
+                    _ => "The plugin calls the host API at most 50 times a second.",
+                });
+            }
         }
         var ctx = new Call(server, scope, me, member, args) { DevOwner = state?.DevOwnerId };
         var result = await DispatchAsync(method, ctx, ct);
@@ -496,6 +511,11 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                     throw Fail(InvalidParams, $"A value is at most {MostValueBytes / 1024} KB.");
                 }
                 var row = await db.PluginStore.SingleOrDefaultAsync(x => x.ServerId == c.Server.Id && x.OwnerId == owner && x.Key == key, ct);
+                var kept = await db.PluginStore.Where(x => x.ServerId == c.Server.Id).SumAsync(x => (long)x.ValueJson.Length, ct);
+                if (kept - (row?.ValueJson.Length ?? 0) + json.Length > MostStoredBytes)
+                {
+                    throw Fail(RateLimited, $"The plugin keeps {MostStoredBytes / 1024 / 1024} MB at most, everyone's values together.");
+                }
                 if (row is null)
                 {
                     if (await db.PluginStore.CountAsync(x => x.ServerId == c.Server.Id, ct) >= MostKeys)

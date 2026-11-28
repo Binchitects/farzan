@@ -31,6 +31,12 @@ public sealed partial class PluginEvents(AppDbContext db, TimeProvider clock, IL
         }
     }
 
+    /// <summary>The events kept waiting for one plugin at most.</summary>
+    public const int MostWaiting = 10_000;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Plugin} has {Most} events waiting already: a {Type} was not kept for it")]
+    private static partial void TooMany(ILogger logger, string plugin, string type, int most);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "A plugin event ({Type}) was not kept")]
     private static partial void NotKept(ILogger logger, string type, Exception ex);
 
@@ -51,6 +57,12 @@ public sealed partial class PluginEvents(AppDbContext db, TimeProvider clock, IL
             }
             if (!m.Events.Contains(type) || (need is not null && !s.PluginPermissions.Contains(PluginRules.GrantKey(need))))
             {
+                continue;
+            }
+            // A plugin that does not take its events (slow, failing) has at most MostWaiting kept for it: past that, new ones are not.
+            if (await db.PluginEvents.CountAsync(e => e.ServerId == s.Id, ct) >= MostWaiting)
+            {
+                TooMany(log, s.Plugin!, type, MostWaiting);
                 continue;
             }
             db.PluginEvents.Add(new PluginEvent { ServerId = s.Id, Type = type, DataJson = data.ToJsonString(), PersonId = person, At = clock.GetUtcNow(), DueAt = clock.GetUtcNow() });

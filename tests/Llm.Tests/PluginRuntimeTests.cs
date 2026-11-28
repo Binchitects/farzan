@@ -381,6 +381,55 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     }
 
     [Fact]
+    public void A_budget_takes_its_burst_then_one_as_each_fills_again()
+    {
+        var server = Guid.NewGuid();
+        var at = DateTimeOffset.UtcNow;
+        var budget = new Llm.Api.Plugins.PluginBudgets.Budget(PerSecond: 2, Burst: 3);
+        Assert.True(Enumerable.Range(0, 3).All(_ => Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at)));
+        Assert.False(Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at));
+        // Half a second later: one more (two a second); another plugin's bucket is its own.
+        Assert.True(Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at.AddSeconds(0.5)));
+        Assert.False(Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at.AddSeconds(0.5)));
+        Assert.True(Llm.Api.Plugins.PluginBudgets.Spend(Guid.NewGuid(), "t", budget, at));
+    }
+
+    [Fact]
+    public async Task A_plugin_cannot_flood_the_bell_keep_more_than_its_share_or_pile_up_events()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await TrustAsync(admin);
+        var id = await InstallAsync(admin, "ticket-desk");
+        async Task<JsonElement> DeskAsync(string method, object args) =>
+            await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method, @params = args }));
+        // The bell: its burst of 10, then refused.
+        var rang = new List<JsonElement>();
+        for (var i = 0; i < 11; i++)
+        {
+            rang.Add(await DeskAsync("notify.bell", new { title = $"Ring {i}" }));
+        }
+        Assert.All(rang.Take(10), r => Assert.False(r.TryGetProperty("error", out _), r.ToString()));
+        Assert.Equal(-32003, rang[10].GetProperty("error").GetProperty("code").GetInt32());
+
+        // Storage: 64 MB in all, whoever's values they are.
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.PluginStore.Add(new Llm.Core.Chat.PluginStoreEntry { ServerId = id, OwnerId = Guid.NewGuid(), Key = "big", ValueJson = new string('x', (int)Llm.Api.Plugins.PluginHost.MostStoredBytes) });
+        await db.SaveChangesAsync();
+        var full = await DeskAsync("storage.set", new { key = "one-more", value = "x" });
+        Assert.Equal(-32003, full.GetProperty("error").GetProperty("code").GetInt32());
+
+        // Events: at most MostWaiting kept for a plugin that does not take them.
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO plugin_events (\"Id\", \"ServerId\", \"Type\", \"DataJson\", \"At\", \"DueAt\", \"Tries\") " +
+            "SELECT gen_random_uuid(), {0}, 'chat.message.created', '{{}}', now(), now() + interval '1 day', 0 FROM generate_series(1, {1})", id, Llm.Api.Plugins.PluginEvents.MostWaiting);
+        var events = scope.ServiceProvider.GetRequiredService<Llm.Api.Plugins.PluginEvents>();
+        await events.EmitAsync("chat.message.created", new System.Text.Json.Nodes.JsonObject { ["chatId"] = Guid.NewGuid().ToString() }, null, CancellationToken.None);
+        Assert.Equal(Llm.Api.Plugins.PluginEvents.MostWaiting, await db.PluginEvents.CountAsync(e => e.ServerId == id));
+    }
+
+    [Fact]
     public async Task The_same_plugin_installed_twice_at_once_is_installed_once_and_the_other_is_told_so()
     {
         await using var f = NewApp();
