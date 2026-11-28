@@ -71,6 +71,8 @@ public static class PluginEndpoints
         admin.MapPut("/{id:guid}/groups/{groupId:guid}", GroupSettingsAsync);
         admin.MapDelete("/{id:guid}/groups/{groupId:guid}", GroupRemoveAsync);
         admin.MapPost("/{id:guid}/check", CheckNowAsync);
+        admin.MapGet("/{id:guid}/webhooks", WebhooksAsync);
+        admin.MapPost("/{id:guid}/webhooks/secret", WebhookSecretAsync);
         admin.MapGet("/template", () => Results.File(PluginTemplate.Zip(), "application/zip", "plugin-template.zip"));
         admin.MapPost("/check", CheckAsync);
 
@@ -417,6 +419,43 @@ public static class PluginEndpoints
     }
 
     /// <summary>How the plugin's tool has been doing: calls, failures and time over a week, the last error, failures in a row, whether it is on.</summary>
+    /// <summary>A plugin's webhooks (its routes with access: webhook): their addresses, and the secret their callers sign with.</summary>
+    private static async Task<IResult> WebhooksAsync(Guid id, AppDbContext db, IOptions<AuthOptions> auth, CancellationToken ct)
+    {
+        if (await db.McpServers.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.Plugin != null, ct) is not { Manifest: { } text } server)
+        {
+            return Results.NotFound();
+        }
+        var routes = PluginManifest.Parse(text).Routes.Where(r => r.Access == "webhook").Select(r => $"/api/p/{server.Plugin}/webhooks{r.Path}").ToList();
+        var stored = await db.PluginStates.AsNoTracking().Where(s => s.ServerId == id).Select(s => s.WebhookSecret).SingleOrDefaultAsync(ct);
+        var secret = stored is null ? null : Settings.SettingsCrypto.Decrypt(stored, auth.Value.DataKey);
+        return Results.Ok(new
+        {
+            paths = routes, secret, signatureHeader = PluginWebhooks.SignatureHeader, timestampHeader = PluginWebhooks.TimestampHeader,
+        });
+    }
+
+    /// <summary>A new secret for its webhooks (callers signing with the old one are refused from now on); audited.</summary>
+    private static async Task<IResult> WebhookSecretAsync(Guid id, AppDbContext db, Audit audit, IOptions<AuthOptions> auth, ClaimsPrincipal principal,
+        UserManager<AppUser> users, CancellationToken ct)
+    {
+        if (await db.McpServers.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.Plugin != null, ct) is not { Manifest: { } text } server)
+        {
+            return Results.NotFound();
+        }
+        if (!PluginManifest.Parse(text).Routes.Any(r => r.Access == "webhook"))
+        {
+            return AuthEndpoints.Problem(400, "webhooks", $"{server.Name} has no webhook.");
+        }
+        if (auth.Value.DataKey is not { Length: > 0 } key)
+        {
+            return AuthEndpoints.Problem(503, "key", "This installation has no data key to keep the secret encrypted with.");
+        }
+        var secret = await PluginWebhooks.NewSecretAsync(db, id, key, ct);
+        await audit.WriteAsync("plugin.webhook_secret", server.Plugin, actor: await users.GetUserAsync(principal));
+        return Results.Ok(new { secret });
+    }
+
     private static async Task<IResult> HealthAsync(Guid id, AppDbContext db, ToolUsage usage, CancellationToken ct)
     {
         if (await db.McpServers.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.Plugin != null, ct) is not { } server)

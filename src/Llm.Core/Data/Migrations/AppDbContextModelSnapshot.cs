@@ -2402,6 +2402,9 @@ namespace Llm.Core.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("WebhookSecret")
+                        .HasColumnType("text");
+
                     b.HasKey("ServerId");
 
                     b.HasIndex("ChangedById");

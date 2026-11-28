@@ -26,6 +26,8 @@ public sealed class PluginState
     public string? UntrustedSigner { get; set; }
     /// <summary>A dev install (arena-plugin dev): the developer's own; nobody else sees it or its events.</summary>
     public Guid? DevOwnerId { get; set; }
+    /// <summary>The secret its webhooks are signed with (HMAC-SHA256), encrypted with the data key; null until one is made.</summary>
+    public string? WebhookSecret { get; set; }
 }
 
 /// <summary>A key whose packages are trusted here (Admin → Plugins → Trusted publishers): an ECDSA P-256 public key.</summary>

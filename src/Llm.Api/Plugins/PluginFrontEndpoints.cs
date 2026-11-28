@@ -184,7 +184,8 @@ public static class PluginFrontEndpoints
         {
             return Results.NotFound();
         }
-        var route = m.Routes.FirstOrDefault(r => r.Method == method && Match(r.Path, path) is not null);
+        var route = m.Routes.FirstOrDefault(r => r.Method == method && r.Access != "webhook" && Match(r.Path, path) is not null);
+        // A webhook is the outside system's, signed: never a person's route (it would skip the signature).
         if (route is null)
         {
             return Results.NotFound();

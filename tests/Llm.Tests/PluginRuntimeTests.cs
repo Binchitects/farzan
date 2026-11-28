@@ -301,6 +301,86 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     }
 
     [Fact]
+    public async Task A_webhook_is_taken_only_signed_with_the_installs_secret_once_and_never_as_a_persons_route()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await TrustAsync(admin);
+        var id = await InstallAsync(admin, "ticket-desk");
+        Assert.Equal(HttpStatusCode.Created, (await BridgeAsync(admin, "/api/p/ticket-desk/tickets", new { title = "The VPN drops" })).StatusCode);
+        var outside = f.CreateClient();
+        var body = System.Text.Encoding.UTF8.GetBytes("""{"id":"T-1","status":"closed"}""");
+        async Task<HttpResponseMessage> CallAsync(string? secret, long? at = null, string? signature = null, byte[]? sent = null)
+        {
+            var ts = (at ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/p/ticket-desk/webhooks/tracker", UriKind.Relative)) { Content = new ByteArrayContent(sent ?? body) };
+            req.Content.Headers.ContentType = new("application/json");
+            req.Headers.Add(Llm.Api.Plugins.PluginWebhooks.TimestampHeader, ts);
+            req.Headers.Add(Llm.Api.Plugins.PluginWebhooks.SignatureHeader, signature ?? Llm.Api.Plugins.PluginWebhooks.Sign(secret ?? "x", ts, body));
+            return await outside.SendAsync(req);
+        }
+        // No secret made yet: there is no webhook for the outside.
+        Assert.Equal(HttpStatusCode.NotFound, (await CallAsync("anything")).StatusCode);
+        var made = await admin.JsonAsync(await admin.PostAsync($"/api/admin/plugins/{id}/webhooks/secret", new { }));
+        var secret = made.GetProperty("secret").GetString()!;
+        var listed = await admin.JsonAsync(await admin.GetAsync($"/api/admin/plugins/{id}/webhooks"));
+        Assert.Equal(["/api/p/ticket-desk/webhooks/tracker"], listed.GetProperty("paths").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(secret, listed.GetProperty("secret").GetString());
+
+        // Wrong secret, an old timestamp, a body changed after signing: each refused, the plugin never asked.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync("not-the-secret")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(secret, DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds())).StatusCode);
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(secret, long.Parse(ts, System.Globalization.CultureInfo.InvariantCulture),
+            Llm.Api.Plugins.PluginWebhooks.Sign(secret, ts, body), System.Text.Encoding.UTF8.GetBytes("""{"id":"T-1","status":"open"}"""))).StatusCode);
+        // Signed: taken, as the plugin; the same signature again is refused.
+        var ok = await CallAsync(secret, long.Parse(ts, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("closed", (await admin.JsonAsync(ok)).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await CallAsync(secret, long.Parse(ts, System.Globalization.CultureInfo.InvariantCulture))).StatusCode);
+        // A person cannot reach the webhook's handler as one of the plugin's routes, which would skip the signature.
+        Assert.Equal(HttpStatusCode.NotFound, (await BridgeAsync(admin, "/api/p/ticket-desk/tracker", new { id = "T-1", status = "open" })).StatusCode);
+        // A new secret: the old one is refused from then on.
+        await admin.PostAsync($"/api/admin/plugins/{id}/webhooks/secret", new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(secret)).StatusCode);
+        await using var scope = f.Services.CreateAsyncScope();
+        var actions = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditEvents.AsNoTracking().Where(e => e.Action.StartsWith("plugin.webhook")).Select(e => e.Action).ToListAsync();
+        Assert.Contains("plugin.webhook_secret", actions);
+        Assert.Contains("plugin.webhook", actions);
+    }
+
+    [Fact]
+    public async Task A_plugin_asks_a_model_a_conversation_and_saves_a_picture_but_not_a_program_or_a_picture_that_is_not_one()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await TrustAsync(admin);
+        await InstallAsync(admin, "chaos");
+        async Task<JsonElement> HostAsync(string method, object args) =>
+            await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/chaos/host", new { method, @params = args }));
+        // The chaos plugin asks for neither models.use nor files.write: refused, as anything it was not granted.
+        Assert.Equal(-32001, (await HostAsync("models.chat", new { messages = new[] { new { role = "user", content = "hi" } } })).GetProperty("error").GetProperty("code").GetInt32());
+        await InstallAsync(admin, "ticket-desk");
+        async Task<JsonElement> DeskAsync(string method, object args) =>
+            await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method, @params = args }));
+        var chat = await DeskAsync("models.chat", new { messages = new object[] { new { role = "system", content = "Be brief." }, new { role = "user", content = "Which port does Postgres use?" } }, temperature = 0.2 });
+        Assert.StartsWith("Answer to: Which port does Post", chat.GetProperty("result").GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(-32602, (await DeskAsync("models.chat", new { messages = new[] { new { role = "tool", content = "x" } } })).GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Equal(-32602, (await DeskAsync("models.chat", new { messages = Array.Empty<object>() })).GetProperty("error").GetProperty("code").GetInt32());
+
+        // A picture is saved as one; a program, or text called a picture, is refused.
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE, 0, 0, 0, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0, 0, 0, 3, 1, 1, 0, 0x18, 0xDD, 0x8D, 0xB0, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+        var saved = await DeskAsync("files.put", new { name = "dot.png", contentType = "image/png", base64 = Convert.ToBase64String(png) });
+        Assert.Equal("image/png", saved.GetProperty("result").GetProperty("contentType").GetString());
+        Assert.Equal(-32602, (await DeskAsync("files.put", new { name = "fix.exe", contentType = "application/x-msdownload", base64 = Convert.ToBase64String("MZ"u8.ToArray()) }))
+            .GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Equal(-32602, (await DeskAsync("files.put", new { name = "fake.png", contentType = "image/png", base64 = Convert.ToBase64String("not a picture"u8.ToArray()) }))
+            .GetProperty("error").GetProperty("code").GetInt32());
+        await using var scope = f.Services.CreateAsyncScope();
+        Assert.Equal("image", await scope.ServiceProvider.GetRequiredService<AppDbContext>().ChatAttachments.AsNoTracking().Where(a => a.FileName == "dot.png").Select(a => a.Kind).SingleAsync());
+    }
+
+    [Fact]
     public async Task The_same_plugin_installed_twice_at_once_is_installed_once_and_the_other_is_told_so()
     {
         await using var f = NewApp();
