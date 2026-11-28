@@ -172,6 +172,9 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
   const [tracing, setTracing] = useState<string | null>(null)
   // A new chat started from an assistant's page is made with it.
   const [draft, setDraft] = useState<ChatSettings>(() => (startIn ? { assistantId: startIn } : {}))
+  // Words a plugin's composer action gives, added to the message being written.
+  const [pluginText, setPluginText] = useState<string | null>(null)
+  const pluginAdded = useCallback(() => setPluginText(null), [])
   const [live, setLive] = useState<LiveState | null>(null)
   const liveRef = useRef<LiveState | null>(null)
   /** What to do once a run is over and saved (given where it ended): watch the queued message answered next. */
@@ -928,7 +931,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
       )}
       {mayAttach && <ScreenButton share={share} />}
       <PanelButton chatId={id} ensureChat={ensureChat} />
-      <PluginChatButton chatId={id} lastAnswer={lastAnswerOf(turns)} />
+      <PluginChatButton chatId={id} lastAnswer={lastAnswerOf(turns)} onInsert={setPluginText} />
       {maySpeak && <TalkButton state={talk.state} onStart={() => void talk.start()} onEnd={talk.end} />}
     </>
   )
@@ -1303,6 +1306,8 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
                   initialText={seed?.text}
                   fill={fill}
                   onFilled={filled}
+                  addText={pluginText}
+                  onAdded={pluginAdded}
                   streaming={streaming}
                   onSend={(text, skills) => send(text, undefined, undefined, undefined, undefined, skills)}
                   onStop={() => void stop()}
@@ -1581,6 +1586,8 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
                   focusSignal={focusBox}
                   fill={fill}
                   onFilled={filled}
+                  addText={pluginText}
+                  onAdded={pluginAdded}
                   autoFocus
                 />
                 )}

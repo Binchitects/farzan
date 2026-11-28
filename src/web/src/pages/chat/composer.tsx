@@ -55,6 +55,8 @@ export function Composer({
   initialText,
   fill,
   onFilled,
+  addText,
+  onAdded,
   attach = true,
   voice = true,
 }: {
@@ -97,6 +99,9 @@ export function Composer({
   /** Words put in the box in place of what it holds (a question rewound to, to edit and send again), once: then onFilled. */
   fill?: string | null
   onFilled?: () => void
+  /** Words added at the end of what the box holds (a plugin's composer action), once: then onAdded. */
+  addText?: string | null
+  onAdded?: () => void
   /** Files may go with a message (the person holds feature.uploads): else no Attach, and nothing pasted is attached. */
   attach?: boolean
   /** A spoken message (feature.speech). */
@@ -115,6 +120,13 @@ export function Composer({
     area.current?.focus()
     onFilled?.()
   }, [fill, onFilled])
+  useEffect(() => {
+    if (!addText) return
+    // oxlint-disable-next-line react/set-state-in-effect -- words a plugin gives, added once: the page then lets them go
+    setText((t) => (t && !/\s$/.test(t) ? `${t} ${addText}` : `${t}${addText}`))
+    area.current?.focus()
+    onAdded?.()
+  }, [addText, onAdded])
 
   // The / menu: the skills are fetched once a message starts with "/".
   const menuId = useId()
