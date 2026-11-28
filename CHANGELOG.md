@@ -43,7 +43,8 @@ More for plugins, and limits that keep one from flooding Arena (the plugin frame
 
 ### :arrow_up: Deps updates
 
-- The plugin framework 0.3.0; the plugin runtime rebuilt on the latest node:22-alpine.
+- The plugin framework 0.3.0; the plugin runtime rebuilt on the latest node:22-alpine, with Node alone: npm, npx, corepack
+  and yarn taken out (no plugin needs them, and npm's own packages had 10 high vulnerabilities).
 
 ## v8.3.0 (2026-11-27)
 
