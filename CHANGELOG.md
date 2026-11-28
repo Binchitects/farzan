@@ -31,9 +31,6 @@ More for plugins, and limits that keep one from flooding Arena (the plugin frame
   by the person's file rules as their own upload.
 - Plugins in the chat: message actions on each answer's own menu, with that answer; a composer action's text goes into
   the message being written.
-
-### :lock: Hardening
-
 - A plugin's host API calls are budgeted on each replica: 50 a second (a burst of 200), the bell 20 a minute, `audit.write`
   60 a minute; past a budget a call is refused (-32003). It keeps at most 64 MB of storage in all, and at most 10,000 events
   wait for it.
