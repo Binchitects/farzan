@@ -35,6 +35,16 @@ More for plugins, and limits that keep one from flooding Arena (the plugin frame
   60 a minute; past a budget a call is refused (-32003). It keeps at most 64 MB of storage in all, and at most 10,000 events
   wait for it.
 
+### :bug: Bugs fixed
+
+- The bots' answers stop cleanly when Arena stops, even after their services are disposed (the host's own run disposes
+  them while another stop goes on).
+- The example ticket desk keeps every ticket opened at once, each with a number of its own (the plugin framework 0.3.0).
+
+### :arrow_up: Deps updates
+
+- The plugin framework 0.3.0; the plugin runtime rebuilt on the latest node:22-alpine.
+
 ## v8.3.0 (2026-11-27)
 
 ### :rocket: Epics and highlights
