@@ -64,6 +64,16 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
             ["Plugins:DevInstalls"] = "true",
         }, services);
 
+    /// <summary>
+    /// The plugins' background work run by the test alone, when it says: not the app's own loop (every five seconds), which
+    /// could deliver an event, or claim it, before the test looks.
+    /// </summary>
+    private static void ByHand(IServiceCollection services)
+    {
+        services.Remove(services.Single(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) && d.ImplementationType == typeof(Llm.Api.Plugins.PluginWork)));
+        services.AddSingleton<Llm.Api.Plugins.PluginWork>();
+    }
+
     /// <summary>tickets.example.com (the ticket desk's one host) as a name that points into the office network.</summary>
     private sealed class PrivateTickets : Llm.Api.Chat.Tools.WebResolver
     {
@@ -227,7 +237,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     [Fact]
     public async Task A_chat_message_runs_the_plugins_hooks_and_events_and_a_failing_hook_never_stops_the_chat()
     {
-        await using var f = NewApp();
+        await using var f = NewApp(services: ByHand);
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         await TrustAsync(admin);
         await InstallAsync(admin, "ticket-desk");
@@ -244,7 +254,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
         await using var scope = f.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await db.PluginEvents.AnyAsync(e => e.Type == "chat.message.created"));
-        var work = f.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<Llm.Api.Plugins.PluginWork>().Single();
+        var work = f.Services.GetRequiredService<Llm.Api.Plugins.PluginWork>();
         Assert.True(await work.EventsAsync(CancellationToken.None) >= 1);
         Assert.False(await db.PluginEvents.AnyAsync(e => e.Type == "chat.message.created" && e.ServerId == db.McpServers.Single(s => s.Plugin == "ticket-desk").Id));
         var last = await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method = "storage.get", @params = new { key = "last-message-at" } }));
@@ -445,7 +455,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     [Fact]
     public async Task A_person_made_is_announced_to_the_plugins_allowed_to_them()
     {
-        await using var f = NewApp();
+        await using var f = NewApp(services: ByHand);
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         await TrustAsync(admin);
         await InstallAsync(admin, "ticket-desk");
@@ -454,7 +464,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
         await using var scope = f.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await db.PluginEvents.AnyAsync(e => e.Type == "person.created"));
-        var work = f.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<Llm.Api.Plugins.PluginWork>().Single();
+        var work = f.Services.GetRequiredService<Llm.Api.Plugins.PluginWork>();
         Assert.True(await work.EventsAsync(CancellationToken.None) >= 1);
         var joined = await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method = "storage.get", @params = new { key = "people-joined" } }));
         Assert.Equal(1, joined.GetProperty("result").GetInt32());
