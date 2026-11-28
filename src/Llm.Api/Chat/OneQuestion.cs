@@ -35,6 +35,64 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         return await policy.RefusalAsync(me, model, ct) is { } refused ? (model, AuthEndpoints.Problem(403, "model", refused)) : (model, null);
     }
 
+    /// <summary>
+    /// A conversation's next answer as the person (a plugin's models.chat): each of its user turns through the question's rules
+    /// (masked as they say, or the whole refused), its answer through the answer's; their model, credit and policy as for a question.
+    /// </summary>
+    public async Task<Asked> ChatAsync(AppUser me, IReadOnlyList<(string Role, string Content)> turns, string? choice, int maxTokens, double? temperature,
+        string tag, CancellationToken ct)
+    {
+        var (model, problem) = await ModelAsync(me, choice, ct);
+        if (problem is not null)
+        {
+            return new(null, model, problem);
+        }
+        var messages = new JsonArray();
+        foreach (var (role, content) in turns)
+        {
+            var words = content;
+            if (role == "user")
+            {
+                var verdict = await safeguards.CheckMessageAsync(me, content, 0, false, model, ct);
+                if (!verdict.Allowed)
+                {
+                    return new(null, model, Safeguards.Safeguards.Problem(verdict));
+                }
+                (words, model) = (verdict.Text ?? content, verdict.Model ?? model);
+            }
+            messages.Add(new JsonObject { ["role"] = role, ["content"] = words });
+        }
+        var request = new JsonObject
+        {
+            ["model"] = model, ["messages"] = messages, ["stream"] = true, ["max_tokens"] = Math.Clamp(maxTokens, 16, 8000), ["user"] = me.Email,
+            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = false },
+            ["metadata"] = new JsonObject { ["tags"] = new JsonArray(tag) },
+        };
+        if (temperature is { } t)
+        {
+            request["temperature"] = Math.Clamp(t, 0, 2);
+        }
+        var said = new StringBuilder();
+        try
+        {
+            await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
+            {
+                if (e is ContentDelta c)
+                {
+                    said.Append(c.Text);
+                }
+            }
+        }
+        catch (ChatGatewayException ex)
+        {
+            return new(null, model, AuthEndpoints.Problem(502, "model", ex.Message), Unreached: true);
+        }
+        var answer = await safeguards.RunAsync(new Safeguards.RuleRun("answer", said.ToString()) { User = me, Model = model }, ct);
+        return answer.Blocked
+            ? new(null, model, AuthEndpoints.Problem(answer.Status, "safeguard", answer.Reason ?? "The answer was withheld by a rule."))
+            : new(answer.Text, model, null);
+    }
+
     /// <param name="question">The person's own words: the safeguards read these.</param>
     /// <param name="choice">"small" for the model for small steps, or a model's name; when the person may use it, else their default.</param>
     /// <param name="after">Turns after the question (an earlier answer and what was wrong with it), to ask again.</param>
