@@ -404,6 +404,116 @@ Newest versions of the engines' images, and four engines more: TokenSpeed, FreeT
   for real on this machine's GPU with a model of the library. The images scanned, the bundle and offline scenarios
   made again.
 
+## v8.4 (asked 2026-11-30)
+
+Branch `v8.4` from `origin/main` (8.3.0), in its own worktree; pushed after every step, merged into main for 8.4.0.
+The user's words: "a huge improvement in farzan graph, … rename it to core-intel and bring company knowledge and data
+under it", scopes with their own access ("a scope for some branches of a product … many repositories and documents and
+data sources"), a scope set and locked in a session or chat, a semantic_search that answers scope-wide questions, and a
+wiki that searches all of Core Intel with filters on scope and source.
+
+Headlines: **Core Intel, one place for the company's code, documents and data**; **scopes**: product v3.3 is these
+repositories at these branches, these document spaces and these databases, with its own readers and admins; **a chat
+locked to a scope** answers only from it, and says so on the screen.
+
+Decided with the user (2026-11-30): a scope only narrows (a reader sees its sources only where each source already lets
+them read: GitLab's rights, a knowledge source's readers, the data permission and connection access), so no control is
+weakened; the Rust Code Arena (Binchitects/code-arena) is changed and released with the new names, as no old name stays;
+retrieval is measured on our own repositories (farzan, code-arena, farzan-arena-plugin-framework) as one product scope.
+
+### 1. The rename: Farzan Graph is Core Intel, `core-intel` inside
+
+- **Today.** People read "Farzan Graph" (branding.env `CODE_INTEL_NAME`, `Brand.CodeIntel`, docs, the web); inside it
+  is `code-intel` (v8.0's rename from Argus): 350 files say `code-intel`, 308 `CodeIntel`, 145 `CODE_INTEL`.
+- **Fix.** `CORE_INTEL_NAME=Core Intel`, `Brand.CoreIntel`. Inside: `src/CoreIntel` (namespace `CoreIntel`),
+  `src/core-intel-web`, the service, container, profile, feature, image `ghcr.io/binchitects/farzan/core-intel`, data
+  folder and volume `core-intel`, `CORE_INTEL_*` environment, `CoreIntel` settings section, `/api/core-intel/*` and the
+  host `core-intel`, the MCP server `core-intel`, the chat tool id, permissions `core-intel.*` and
+  `settings.core-intel`, metrics `core_intel_*`, Helm values `coreIntel`, `/api/info` `coreIntelUrl`, Code Arena's
+  `coreIntelUrl` and `coreIntelTools`, the index's `core_intel_meta`. Released changelog sections keep their names.
+- **Upgrade.** As v8.0 did for Argus: the installer renames `.env`'s keys on their lines and keeps a host an older
+  install chose (`CODE_INTEL_HOST=argus` stays the host's value), carries the feature, renames the data folder and the
+  volume (back on a rollback); the Kubernetes claim and address kept; the app's database renames its stored names in a
+  migration with Down (tool id, permissions, access rules, settings, tool history, people's MCP entries); the index
+  migration 029 renames its meta table. Upgrade tests from 7.x and 8.3 data; the offline upgrade scenario.
+
+### 2. One model of sources
+
+- **Today.** Repositories and packs live in Core Intel's index (SQLite, the GitLab ACL in SQL); company documents in
+  the app's knowledge sources (Confluence, SharePoint, GitLab wikis, folders, websites, uploads: `knowledge_*`, readers
+  per document); data in Ask your data's connections. Three lists, three searches, joined only in the wiki's page.
+- **Fix.** `core_intel_sources` in the app's database, one row per source with a stable id and a kind: `repo`
+  (a GitLab project, the branches and tags it is indexed at), `documents` (a knowledge source, its spaces), `data` (a
+  data connection, its schemas), `pack` (an installed knowledge pack). Kept in step with what exists (a repository
+  indexed, a source added, a connection made, a pack installed); Admin → Core Intel → Sources lists them all with their
+  state. The stores stay where they are; one access check per kind (code: GitLab and the app's rules; documents:
+  readers; data: the permission and connection access; packs: everyone); one fusion of their results.
+
+### 3. Scopes, with their own access
+
+- **What a scope is.** A name, a description, and items: a repository at refs (branch, tag, or a glob), a document
+  source (all, or some spaces), a data connection (all, or some schemas), a pack. A scope may derive from another
+  (`v3.5` from `v3.3`): it takes the parent's items, adds its own, and replaces the refs it names; a derived scope's
+  access is its own. Cycles refused.
+- **Access.** Each scope has readers and admins: people, app groups, directory (LDAP) and SCIM groups, and the
+  company sign-in's (OIDC) groups. Admins with `core-intel.scopes` manage every scope; a scope's admins edit it and
+  its access. Reading needs scope read **and** each source's own access (above).
+- **Enforced everywhere.** The app resolves a scope for a person (`/api/core-intel/scopes/{id}/resolve` for Core
+  Intel, as `/api/authz/code` is asked today) into the index rows (repository at a ref), document sources and
+  spaces, data connections and packs; Core Intel narrows the identity's allowed rows to them for all 34 tools (a
+  catalog test fails for a tool with no scope decision: the graph tools never show an edge or name outside it), and
+  the app narrows knowledge search, data questions, the wiki, chats, agents and `/api/code-arena/*`.
+- **Never leaks.** A scope the person cannot read and one that does not exist answer the same ("no such scope"); lists
+  show only readable scopes. Audit: `core-intel.scope.*` for every change of a scope and its access, and
+  `core-intel.scope.denied` for every refused use.
+- **UI.** Admin → Core Intel → Scopes: the list, a scope's items (picked from the sources, refs from the index), its
+  parent, its readers and admins, what it resolves to for a person ("what would Ana see?").
+
+### 4. A scope in a chat or session, locked
+
+- Set from the chat (the composer's scope menu, or "/scope v3.5"), a project (its default scope: every chat in it
+  starts there), Code Arena (the session's scope, synced with the chat) and an MCP session (the `Core-Intel-Scope`
+  header of the client's config, or the `scope_use` tool, which locks it for that session).
+- Locked: retrieval, every Core Intel tool, the knowledge and data tools, and citations stay inside it. The model
+  cannot leave it: a tool argument naming another scope is refused; only the person can switch, explicitly (the menu
+  or `/scope`), to one they may read, and the chat records the switch. The header shows the active scope; each
+  answer's citations say their source.
+- Resolved on the server from the chat, project or session, never from what a model writes.
+
+### 5. Retrieval that answers scope-wide questions
+
+- **Measure first.** A question set on our own product scope (farzan, code-arena, plugin framework): questions that
+  need the whole scope ("how does a chat message reach the model and back", "what does an upgrade touch"), each with
+  the files that answer it, taken from the docs' links and from commits (evals/README's rule: never from memory),
+  frozen dev/test split. Measure today's `semantic_search` (one vector per public symbol from its signature and doc,
+  no bodies) and `search_code`: recall@10 and nDCG of the answer files, and answers judged by a model with the
+  references.
+- **Candidates**, each kept only if the numbers say so: hybrid lexical (FTS5 BM25) and vector search fused (RRF), a
+  reranker; chunks of code that follow symbols and of documents that follow headings; summaries per repository and
+  per module built at index time (a map of the scope) searched first; query decomposition for broad questions; graph
+  expansion over the symbol graph and repository links. The numbers, before and after, in the changelog and
+  docs/measurements/retrieval.md.
+
+### 6. The wiki searches all of Core Intel
+
+- One search over code, documents, data and packs, fused and ranked, with filters on scope (only the readable ones;
+  the active one by default) and source (repository, documents, data source, pack; each named source), within the
+  person's access; a page per source kind kept.
+
+### Proof
+
+Upgrade tests (7.x and 8.3 to 8.4: every index, pack and setting kept, the old names gone), the installer's upgrade
+and rollback, the offline upgrade scenario; a leak test per surface (search, each tool, the wiki, chat, agents, Code
+Arena, MCP) where a scope a person cannot read gives the same answer as none; audit rows checked; the retrieval
+numbers; every suite, `./arenactl check compliance`, release-scan.
+
+### Order
+
+1. The rename and its upgrade (tests, installer, Helm, Code Arena's repository). 2. The sources' model. 3. Scopes, their
+access, the resolve, the audit, the admin UI. 4. Enforcement in Core Intel's tools and in the app. 5. The scope lock in
+chats, projects, Code Arena and MCP. 6. The retrieval baseline, then each candidate measured. 7. The wiki. 8. Every
+suite, the offline scenarios, the release.
+
 ## Next
 
 1. **Farzan Graph's code graphs.** Who calls a method, what implements an interface,
