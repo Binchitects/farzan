@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+// Copyright (C) 2026 Binchitects
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Llm.Api.CoreIntel;
+using Llm.Api.Knowledge;
+using Llm.Core.Data;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Llm.Tests;
+
+/// <summary>
+/// Core Intel's scopes: made of its sources, used only by their people, a derived scope with its parent's sources under its
+/// own, a chat locked to one by its person, Core Intel told what one holds; a scope someone may not use answers as one that
+/// is not there, and every change and refusal is audited.
+/// </summary>
+[Collection(nameof(AppCollection))]
+public sealed class ScopeTests(AppFixture app)
+{
+    static async Task<Guid> UploadAsync(TestBrowser admin, string name, string file, string text)
+    {
+        var (id, _) = await KnowledgeTests.AddAsync(admin, new { name, kind = "upload", audience = "Everyone" });
+        using var form = new MultipartFormDataContent();
+        var part = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(text));
+        part.Headers.ContentType = new MediaTypeHeaderValue("text/markdown");
+        form.Add(part, "files", file);
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.Http.PostAsync(new Uri($"/api/admin/knowledge/{id}/files", UriKind.Relative), form));
+        await KnowledgeTests.SyncAgainAsync(admin, id);
+        return id;
+    }
+
+    static async Task<Guid> SourceIdAsync(TestBrowser admin, Guid knowledgeSource)
+    {
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/core-intel/sources/sync", new { }));
+        var sources = (await admin.JsonAsync(await admin.GetAsync("/api/core-intel/sources?kind=documents"))).GetProperty("sources").EnumerateArray();
+        return sources.Single(s => s.GetProperty("ref").GetString() == knowledgeSource.ToString()).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    [Trait("Control", "IAM-05")]
+    public async Task A_scope_is_used_only_by_its_people_derives_from_its_parent_and_never_tells_its_name_to_anyone_else()
+    {
+        await using var f = app.Create(app.ConnectionStringFor("scope_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
+        {
+            ["Auth:DataKey"] = "a-data-key-for-scope-tests", ["Modules:embed"] = "true",
+        });
+        var admin = await KnowledgeTests.AdminAsync(f);
+        var tag = Guid.NewGuid().ToString("N")[..4];
+        var (hanna, hannaId) = await KnowledgeTests.PersonAsync(f, admin, "scopehanna" + tag);
+        var (ivan, _) = await KnowledgeTests.PersonAsync(f, admin, "scopeivan" + tag);
+        var v33 = await UploadAsync(admin, "Product 3.3 docs " + tag, "upgrade.md", "# Upgrade\n\n## Carrying names\n\nThe upgrade carries every index and pack forward.");
+        var v4 = await UploadAsync(admin, "Product 4 docs " + tag, "upgrade.md", "# Upgrade\n\n## Carrying names\n\nThe upgrade to 4 renames the folders.");
+        var (s33, s4) = (await SourceIdAsync(admin, v33), await SourceIdAsync(admin, v4));
+
+        var made = await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "Prod-v3.3-" + tag, name = "Product 3.3", items = new[] { new { sourceId = s33 } } }));
+        var scope = made.GetProperty("id").GetGuid();
+        Assert.Equal("prod-v3.3-" + tag, made.GetProperty("key").GetString());
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{scope}/members", new[]
+        {
+            new { kind = "person", id = hannaId, role = "read" },
+            new { kind = "person", id = (await f.Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(u => u.UserName == "admin")).Id, role = "admin" },
+        }));
+
+        // Hanna may use it; Ivan sees no scope at all, and the scope answers him as one that does not exist.
+        Assert.Contains((await hanna.JsonAsync(await hanna.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray(), s => s.GetProperty("id").GetGuid() == scope);
+        Assert.Empty((await ivan.JsonAsync(await ivan.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray());
+        var hidden = await ivan.GetAsync($"/api/core-intel/scopes/prod-v3.3-{tag}");
+        var none = await ivan.GetAsync("/api/core-intel/scopes/no-such-scope");
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        Assert.Equal(await none.Content.ReadAsStringAsync(), await hidden.Content.ReadAsStringAsync());
+        // Only its admins change it: Hanna may use it, not change it.
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await hanna.PatchAsync($"/api/core-intel/scopes/{scope}", new { name = "Mine" }));
+
+        // Her chat, locked to it by her: its knowledge is the scope's only. Ivan cannot lock his to it.
+        var chat = (await hanna.JsonAsync(await hanna.PostAsync("/api/chat/conversations", new { }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.OK, await hanna.PutAsync($"/api/core-intel/chats/{chat}/scope", new { scope = "prod-v3.3-" + tag }));
+        var ivanChat = (await ivan.JsonAsync(await ivan.PostAsync("/api/chat/conversations", new { }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NotFound, await ivan.PutAsync($"/api/core-intel/chats/{ivanChat}/scope", new { scope = "prod-v3.3-" + tag }));
+        Assert.Equal(scope, (await hanna.JsonAsync(await hanna.GetAsync($"/api/chat/conversations/{chat}"))).GetProperty("scopeId").GetGuid());
+
+        await using (var sp = f.Services.CreateAsyncScope())
+        {
+            var db = sp.ServiceProvider.GetRequiredService<AppDbContext>();
+            var scopes = sp.ServiceProvider.GetRequiredService<ScopeService>();
+            var store = sp.ServiceProvider.GetRequiredService<KnowledgeStore>();
+            var hannaUser = await db.Users.SingleAsync(u => u.Id == hannaId);
+            var readers = await sp.ServiceProvider.GetRequiredService<KnowledgeSearch>().ReadersAsync(hannaUser, default);
+            var locked = (await scopes.ForChatAsync(hannaUser, await db.Conversations.SingleAsync(c => c.Id == chat), default))!;
+            var everything = await store.KeywordAsync("upgrade", readers, 20, default);
+            var inside = await store.KeywordAsync("upgrade", readers, 20, default, locked.DocumentKeys);
+            Assert.Contains(everything, p => p.Source == "Product 4 docs " + tag);
+            Assert.NotEmpty(inside);
+            Assert.All(inside, p => Assert.Equal("Product 3.3 docs " + tag, p.Source));
+        }
+
+        // A derived scope: its parent's sources and its own; its own item can take the parent's out.
+        var derived = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "prod-v4-" + tag, name = "Product 4", parent = scope, items = new[] { new { sourceId = s4 } } })))
+            .GetProperty("id").GetGuid();
+        var both = await admin.JsonAsync(await admin.GetAsync($"/api/core-intel/scopes/{derived}"));
+        Assert.Equal(2, both.GetProperty("resolved").GetProperty("documents").GetArrayLength());
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PatchAsync($"/api/core-intel/scopes/{derived}", new { items = new object[] { new { sourceId = s4 }, new { sourceId = s33, excluded = true } } }));
+        var own = await admin.JsonAsync(await admin.GetAsync($"/api/core-intel/scopes/{derived}"));
+        Assert.Equal(s4.ToString(), "" + (await f.Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>().CoreIntelSources
+            .Where(x => x.Ref == own.GetProperty("resolved").GetProperty("documents")[0].GetProperty("sourceId").GetGuid().ToString()).Select(x => x.Id).SingleAsync()));
+        // Its access is its own: Hanna may use the parent, not it.
+        Assert.DoesNotContain((await hanna.JsonAsync(await hanna.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray(), s => s.GetProperty("id").GetGuid() == derived);
+        // No cycles.
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PatchAsync($"/api/core-intel/scopes/{scope}", new { parent = derived }));
+
+        // Every change and the refusals, audited.
+        await using (var sp = f.Services.CreateAsyncScope())
+        {
+            var actions = await sp.ServiceProvider.GetRequiredService<AppDbContext>().AuditEvents.AsNoTracking().Select(a => a.Action).ToListAsync();
+            Assert.Contains("core-intel.scope.created", actions);
+            Assert.Contains("core-intel.scope.access", actions);
+            Assert.Contains("core-intel.scope.changed", actions);
+            Assert.Contains("core-intel.scope.chat", actions);
+            Assert.Contains("core-intel.scope.denied", actions);
+        }
+    }
+
+    [Fact]
+    [Trait("Control", "IAM-05")]
+    public async Task CoreIntel_learns_what_a_scope_holds_for_its_people_and_the_same_nothing_for_anyone_else()
+    {
+        var admin = await KnowledgeTests.AdminAsync(app.Factory);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (_, hannaId) = await KnowledgeTests.PersonAsync(app.Factory, admin, "authzhanna" + tag);
+        var (_, _) = await KnowledgeTests.PersonAsync(app.Factory, admin, "authzivan" + tag);
+        Guid source;
+        await using (var sp = app.Factory.Services.CreateAsyncScope())
+        {
+            var registry = sp.ServiceProvider.GetRequiredService<SourceRegistry>();
+            await registry.ApplyAsync(new HashSet<string> { Llm.Core.CoreIntel.SourceKinds.Repo }, [new SourceRegistry.Seen("repo", $"gitlab:shop/api-{tag}", $"shop/api-{tag}", "main, v3.3")], default);
+            source = await sp.ServiceProvider.GetRequiredService<AppDbContext>().CoreIntelSources.Where(s => s.Ref == $"gitlab:shop/api-{tag}").Select(s => s.Id).SingleAsync();
+        }
+        var scope = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "shop-" + tag, name = "Shop", items = new[] { new { sourceId = source, refs = new[] { "v3.*" } } } })))
+            .GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{scope}/members", new[]
+        {
+            new { kind = "person", id = hannaId, role = "read" },
+            new { kind = "person", id = (await app.Factory.Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(u => u.UserName == "admin")).Id, role = "admin" },
+        }));
+        var inside = app.Factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://app:8080") });
+
+        async Task<JsonElement> AskAsync(string path, object body, string? credential = FakeCoreIntel.ChatToken)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative)) { Content = JsonContent.Create(body) };
+            if (credential is not null) req.Headers.Authorization = new("Bearer", credential);
+            var res = await inside.SendAsync(req);
+            var text = await res.Content.ReadAsStringAsync();
+            return text.Length > 0 ? JsonDocument.Parse(text).RootElement.Clone() : default;
+        }
+
+        var hers = await AskAsync("/api/authz/scope", new { email = $"authzhanna{tag}@example.test", scope = "shop-" + tag });
+        Assert.True(hers.GetProperty("found").GetBoolean());
+        var repo = Assert.Single(hers.GetProperty("repos").EnumerateArray());
+        Assert.Equal($"shop/api-{tag}", repo.GetProperty("path").GetString());
+        Assert.Equal(["v3.*"], repo.GetProperty("refs").EnumerateArray().Select(r => r.GetString()));
+        var his = await AskAsync("/api/authz/scope", new { email = $"authzivan{tag}@example.test", scope = "shop-" + tag });
+        var nobody = await AskAsync("/api/authz/scope", new { email = $"authzivan{tag}@example.test", scope = "nope-" + tag });
+        Assert.False(his.GetProperty("found").GetBoolean());
+        Assert.Equal(nobody.GetRawText(), his.GetRawText());
+        Assert.Contains("shop-" + tag, (await AskAsync("/api/authz/scopes", new { email = $"authzhanna{tag}@example.test" })).GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("shop-" + tag, (await AskAsync("/api/authz/scopes", new { email = $"authzivan{tag}@example.test" })).GetRawText(), StringComparison.Ordinal);
+        // Without Core Intel's credential: refused.
+        using var bare = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/authz/scope", UriKind.Relative)) { Content = JsonContent.Create(new { email = "x", scope = "y" }) };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await inside.SendAsync(bare)).StatusCode);
+    }
+}

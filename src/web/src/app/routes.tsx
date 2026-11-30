@@ -105,6 +105,7 @@ export const routes: RouteObject[] = [
               { path: 'quality', ...lazy(() => import('@/pages/admin/quality').then((m) => ({ Component: m.QualityPage }))) },
               { path: 'indexing', ...lazy(() => import('@/pages/admin/core-intel').then((m) => ({ Component: m.IndexingPage }))) },
               { path: 'packs', ...lazy(() => import('@/pages/admin/core-intel-packs').then((m) => ({ Component: m.PacksPage }))) },
+              { path: 'scopes', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
               { path: 'explore', ...lazy(() => import('@/pages/admin/core-intel-explore').then((m) => ({ Component: m.ExplorePage }))) },
               { path: 'monitoring', ...lazy(() => import('@/pages/admin/monitoring').then((m) => ({ Component: m.MonitoringPage }))) },
               { path: 'line', ...lazy(() => import('@/pages/admin/line').then((m) => ({ Component: m.LinePage }))) },

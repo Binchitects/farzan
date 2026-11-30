@@ -3,6 +3,7 @@
 import { Archive, ArchiveRestore, Bot, Brain, Check, ChevronDown, Eye, FileDown, FilePen, FoldVertical, FolderOpen, GitFork, MessagesSquare, MoreHorizontal, Share2, SlidersHorizontal, Sparkles, Tag, Timer, Trash2, Users, Wrench } from 'lucide-react'
 import { ReadInMenu } from './read-in'
 import { ChatProjectMenu } from '../projects/chat-project'
+import { ChatScopeMenu } from './scope-menu'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -255,7 +256,7 @@ export function ChatHeader({
   onToggleFiles: () => void
   onOpenList: () => void
   /** The chat on screen, once it exists: fork, archive and delete it from here too. */
-  chat?: { id: string; title: string; archived: boolean; projectId?: string | null; mayMoveProject?: boolean; tags?: string[]; brief?: string | null; time?: ChatTime }
+  chat?: { id: string; title: string; archived: boolean; projectId?: string | null; mayMoveProject?: boolean; tags?: string[]; brief?: string | null; time?: ChatTime; scopeId?: string | null }
   /** Summarize the branch on screen (undefined: nothing to compact now). */
   onCompact?: () => void
   /** Export the branch on screen, or its summary. */
@@ -303,6 +304,7 @@ export function ChatHeader({
             </Button>
           </Tooltip>
         )}
+        {chat && chat.mayMoveProject && <ChatScopeMenu chatId={chat.id} scopeId={chat.scopeId ?? null} />}
         {mayUse(config, 'feature.memory') && <MemoryButton />}
         {checklist && <ChecklistButton chat={checklist.chat} answering={checklist.answering} />}
         <ChatSettingsPopover config={config} settings={settings} onChange={onChange} />

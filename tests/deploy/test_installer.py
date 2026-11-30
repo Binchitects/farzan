@@ -138,7 +138,9 @@ class Release:
         self.state = s.dir / "engine.json"
         # The third-party images, and the release's own as compose built them (latest).
         # As compose built them; the 5.2.0 installation runs arena-argus (its service was named after a brand then).
-        refs = THIRD_PARTY + ["arena-app:latest", "arena-web:latest", "arena-core-intel:latest", "arena-argus:latest", "arena-code-intel:latest", "arena-laya:latest"]
+        refs = THIRD_PARTY + ["arena-app:latest", "arena-web:latest", "arena-core-intel:latest", "arena-argus:latest", "arena-laya:latest"]
+        if old != "5.2.0":
+            refs.append("arena-code-intel:latest")   # 8.0 to 8.3 ran arena-code-intel
         self.state.write_text(json.dumps({"images": {r: f"{i:064x}" for i, r in enumerate(refs, start=1)}}))
         # 5.2.0's compose file names the code-intelligence service argus: the fake runs it under either name.
         services = services + "argus\ncode-intel\n" if "core-intel\n" in services else services
@@ -1215,7 +1217,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, self.output(r))
         out = r.stdout
         self.assertIn("the upgrade changed these, and they were changed here since: .env.example", out)
-        self.assertIn("would  take out of .env the keys the upgrade added: CORE_INTEL_HOST CORE_INTEL_KEY COMPOSE_PROFILES DATA_DIR NEW_KEY NEW_SETTING", out)
+        self.assertIn("would  take out of .env the keys the upgrade added: COMPOSE_PROFILES CORE_INTEL_HOST CORE_INTEL_KEY DATA_DIR NEW_KEY NEW_SETTING", out)
         self.assertIn(".env: changed since the upgrade, and the data goes back to a backup taken with 5.2.0's: DB_PASSWORD", out)
         self.assertIn("would  put back 5.2.0's values in .env: ARGUS_KEY DB_PASSWORD", out)
         self.assertIn(".env: left as they are now: DOMAIN MY_SETTING", out)
@@ -1294,7 +1296,7 @@ class InstallerTests(unittest.TestCase):
         (deploy / ".env").write_text(env)
         r = self.r.run("upgrade", "--dir", str(self.dir), "--rollback", "--yes", "--timeout", "5s")
         self.assertEqual(r.returncode, 0, self.output(r))
-        self.assertIn(".env: took out the keys the upgrade added: CORE_INTEL_HOST CORE_INTEL_KEY COMPOSE_PROFILES DATA_DIR NEW_KEY NEW_SETTING", r.stdout)
+        self.assertIn(".env: took out the keys the upgrade added: COMPOSE_PROFILES CORE_INTEL_HOST CORE_INTEL_KEY DATA_DIR NEW_KEY NEW_SETTING", r.stdout)
         values = dict(line.split("=", 1) for line in (deploy / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
         self.assertEqual(values["DOMAIN"], "new.example")
         self.assertFalse({"NEW_KEY", "NEW_SETTING", "DATA_DIR", "COMPOSE_PROFILES"} & set(values), values)

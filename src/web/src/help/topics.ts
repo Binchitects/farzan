@@ -1232,6 +1232,22 @@ export const topics = {
     manual: { doc: 'core-intel/knowledge-packs', section: 'using-packs' },
   },
 
+  scopes: {
+    title: 'Scopes',
+    about: `Named sets of ${coreIntelName}'s sources: repositories at their branches or tags, document sources, data connections and packs, each with its own people. A chat, a project or a coding session locked to a scope answers only from it.`,
+    admin: true,
+    parts: [
+      { name: 'Sources', text: 'What the scope holds. A repository takes its branches and tags (one a line, globs like release/3.* too); paths narrow any source to folders, document keys or tables. A derived scope has its parent\'s sources, and its own replace them or take them out.' },
+      { name: 'People', text: 'Who may use it (read) and change it (admin): people and groups, the directory\'s and the company sign-in\'s included. Each still sees only what each source lets them read: a scope only narrows.' },
+      { name: 'Refresh sources', text: `Brings the list of sources up to date with ${coreIntelName}'s repositories, the knowledge sources, the data connections and the packs (it is done every five minutes too).` },
+    ],
+    tasks: [
+      { title: 'Make a scope for a product version', steps: ['Press **New scope**, give it a key (product-v3.5) and a name; derive it from the version before if it has one.', 'Add its repositories with their branches or tags, its document sources and its data connections, then **Save sources**.', 'Add its people and groups, then **Save people**.'] },
+      { title: 'Lock a chat to a scope', steps: ['In the chat, open the scope menu at the top, or type **/scope product-v3.5**.', 'Answers come from that scope only; **/scope none** takes the lock off.'] },
+    ],
+    manual: { doc: 'core-intel/scopes', section: 'scopes' },
+  },
+
   explore: {
     title: 'Explore',
     about: `Search what ${coreIntelName} holds: symbols and paths, where a name is used, words in the code, and the documentation packs.`,

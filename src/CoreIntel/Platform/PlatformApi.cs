@@ -24,7 +24,7 @@ public static class PlatformApi
 {
     public const string SessionCookie = "core_intel_session";
     /// <summary>Required on every state-changing request made with a session cookie: a cross-site form cannot set it.</summary>
-    public const string CsrfHeader = "X-Code-Intel-Request";
+    public const string CsrfHeader = "X-Core-Intel-Request";
     public const string UserItem = "platform.user";
     public const string ViaItem = "platform.via";
 

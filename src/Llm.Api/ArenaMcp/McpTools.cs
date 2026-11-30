@@ -38,8 +38,23 @@ public sealed record McpCatalog(JsonArray Tools, string Instructions, IReadOnlyD
 public sealed partial class McpTools(
     ToolRegistry registry, AccessService access, Audit audit, AppDbContext db, IMemoryCache cache, McpResearch research,
     IOptions<AuthOptions> auth, IOptionsMonitor<BrandingOptions> branding, Gateway.RateLimits rateLimits, Gateway.Credit credit, TimeProvider clock,
-    IOptionsMonitor<McpOptions> options, ILogger<McpTools> logger)
+    IOptionsMonitor<McpOptions> options, ILogger<McpTools> logger, IHttpContextAccessor http)
 {
+    /// <summary>
+    /// The scope the MCP client's request names (its Core-Intel-Scope header, as Code Arena sends a session's): its id, or
+    /// Guid.Empty for one the person may not use (then nothing of the company's is answered); null when none is named.
+    /// </summary>
+    private async Task<Guid?> RequestScopeAsync(AppUser user, CancellationToken ct)
+    {
+        var asked = http.HttpContext?.Request.Headers[Chat.CoreIntelMcp.ScopeHeader].ToString().Trim();
+        if (string.IsNullOrEmpty(asked))
+        {
+            return null;
+        }
+        var scope = await new CoreIntel.ScopeService(db, access, audit).FindAsync(user, asked, "Arena MCP", ct);
+        return scope?.Id ?? Guid.Empty;
+    }
+
     /// <summary>
     /// Tools that only make sense inside a chat: its files, questions to the person, sub-agents, and the canvas (a document
     /// beside a chat, kept with it: a call here runs in a chat that is never saved, and an agent has its own editor).
@@ -96,7 +111,7 @@ public sealed partial class McpTools(
             return kept;
         }
         var served = await ServedAsync(user, ct);
-        var context = Context(user, null, served);
+        var context = Context(user, null, served, scope: await RequestScopeAsync(user, ct));
         var tools = new JsonArray();
         var owners = new Dictionary<string, string>(StringComparer.Ordinal);
         var fromCode = new HashSet<string>(StringComparer.Ordinal);
@@ -305,7 +320,7 @@ public sealed partial class McpTools(
     {
         var served = await ServedAsync(user, ct);
         // A program (run_code) calls the functions of the list, each as a call of its own would be made.
-        var context = Context(user, progress, served, function == CodeTool.Function ? await CatalogAsync(user, fresh: false, ct) : null);
+        var context = Context(user, progress, served, function == CodeTool.Function ? await CatalogAsync(user, fresh: false, ct) : null, await RequestScopeAsync(user, ct));
         var (owner, failure) = await OwnerAsync(user, served, function, context, ct);
         if (owner is not { } found)
         {
@@ -467,8 +482,8 @@ public sealed partial class McpTools(
     /// With <paramref name="catalog"/>, a program run_code runs calls its functions: each as a call of the agent's own (the audit,
     /// the requests a minute), its progress being the program's.
     /// </remarks>
-    private ToolContext Context(AppUser user, Func<McpProgress, Task>? progress, IReadOnlyList<ToolChoice> served, McpCatalog? catalog = null) =>
-        new(user, user.Email!.ToLowerInvariant(), new Conversation { UserId = user.Id, Title = "Arena MCP" }, progress is null ? null : Reporter(progress))
+    private ToolContext Context(AppUser user, Func<McpProgress, Task>? progress, IReadOnlyList<ToolChoice> served, McpCatalog? catalog = null, Guid? scope = null) =>
+        new(user, user.Email!.ToLowerInvariant(), new Conversation { UserId = user.Id, Title = "Arena MCP", ScopeId = scope }, progress is null ? null : Reporter(progress))
         {
             Research = (question, token) => research.RunAsync(user, question, progress, token),
             NoResearch = McpResearch.Refusal(served),

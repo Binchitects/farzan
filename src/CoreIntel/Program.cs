@@ -14,7 +14,7 @@ public static class Program
     const string Prog = "core-intel";
 
     static readonly string[] Commands_ =
-        ["embed", "index", "backup", "kpi", "status", "verify", "resolve", "graph-eval", "serve", "flush-acl", "pack", "user", "healthcheck"];
+        ["embed", "index", "index-local", "retrieval-eval", "backup", "kpi", "status", "verify", "resolve", "graph-eval", "serve", "flush-acl", "pack", "user", "healthcheck"];
 
     static readonly string[] PackCommands = ["build", "list", "install", "info", "remove", "update", "index", "renew"];
 
@@ -35,6 +35,11 @@ public static class Program
             .Opt("--interval", "Keep running: a scheduled pass every SECONDS (a repository on a schedule of its own, or off, is left to it).", metavar: "SECONDS")
             .Many("--branch", "Index this branch in every repo, in addition to each default branch. Repeatable, and a glob.", metavar: "GLOB")
             .Flag("--reset-retries", "Clear retry counters before indexing (manual recovery only; do not use on a schedule)"),
+        "index-local" => new ArgSpec($"{Prog} index-local").Opt("--config", required: true)
+            .Many("--repo", "ID:GROUP/NAME:PATH[:BRANCH], a git repository on this machine. Repeatable."),
+        "retrieval-eval" => new ArgSpec($"{Prog} retrieval-eval").Opt("--config", required: true)
+            .Opt("--questions", "JSON array of {id, question}", required: true).Opt("--out", "JSON file to write", required: true)
+            .Many("--method", "A way of searching (default: every one). Repeatable.").Opt("--k", "Files per answer (default 20)"),
         "backup" => new ArgSpec($"{Prog} backup").Opt("--config", required: true).Opt("--out", "Directory to write the snapshot into", required: true),
         "kpi" => new ArgSpec($"{Prog} kpi").Opt("--config", required: true).Flag("--json", "Emit one JSON object, for appending to a time series"),
         "status" => new ArgSpec($"{Prog} status").Opt("--config", required: true),
@@ -214,6 +219,10 @@ public static class Program
                         a.Flag("scheduled"), a.List("trigger"));
                 case "embed":
                     return Cli.Commands.EmbedCommand(cfg, a.Int("limit"));
+                case "retrieval-eval":
+                    return Cli.Commands.RetrievalEvalCommand(cfg, a.Req("questions"), a.Req("out"), a.List("method"), a.Int("k") ?? 20);
+                case "index-local":
+                    return Cli.Commands.IndexLocal(cfg, a.List("repo") ?? []);
                 case "serve":
                     if (a.Flag("stdio")) return Cli.Commands.ServeStdio(cfg);
                     return Cli.Commands.Serve(cfg, a.Get("host") ?? Cli.Commands.DefaultServeHost, a.Int("port") ?? Cli.Commands.DefaultServePort,

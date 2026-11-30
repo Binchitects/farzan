@@ -42,6 +42,15 @@ public sealed record Identity(long UserId, string Username, IReadOnlyList<long> 
     /// projects there are read with these, so what they may read there is all core-intel reads. Never logged.
     /// </summary>
     public IReadOnlyDictionary<string, string> HostTokens { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The scope the identity is narrowed to (its key), or null: every repository the person may read.</summary>
+    public string? Scope { get; init; }
+
+    /// <summary>In a scope: the packs it holds (none named: every pack, as public documentation is no company's data); null: no scope.</summary>
+    public IReadOnlyList<string>? ScopePacks { get; init; }
+
+    /// <summary>In a scope: whether a GitLab project, at a ref (a branch, a tag or a commit's ref), is inside it. Null: no scope.</summary>
+    public Func<long, string?, bool>? InScope { get; init; }
 }
 
 /// <summary>

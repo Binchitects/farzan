@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toaster'
+import { setChatScope } from './scope-menu'
 import { api, ApiError, errorMessage, infoQuery, mayUse, type Me } from '@/lib/api'
 import { refusalEvent, safeguardQuestion, type SafeguardAnswer, type SafeguardQuestion } from './safeguard'
 import { AskReview, SafeguardAsk } from './safeguard-dialogs'
@@ -667,6 +668,26 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
       setContextOpen(true)
       return true
     }
+    // "/scope KEY" (or "/scope none"): the person locks the chat to a scope, a command, not a question.
+    const scopeCommand = /^\/scope(?:\s+(\S+))?$/.exec(text.trim())
+    if (scopeCommand && !skills?.length && (files ?? uploads.attachments).length === 0) {
+      const chat = id ?? (await ensureChat())
+      if (!chat) return false
+      const key = scopeCommand[1]
+      if (!key) {
+        toast.info('Say which: /scope product-v3.5, or /scope none. The scope menu above lists yours.')
+        return false
+      }
+      try {
+        const r = await setChatScope(chat, key === 'none' ? null : key)
+        await queryClient.invalidateQueries({ queryKey: ['chat', 'conversation', chat] })
+        toast.success(r.name ? `Locked to ${r.name}` : 'No scope')
+        return true
+      } catch (e) {
+        toast.error(errorMessage(e))
+        return false
+      }
+    }
     // "/compact": a command, not a question.
     if (text === '/compact' && !skills?.length && (files ?? uploads.attachments).length === 0) {
       if (!canCompact) {
@@ -1253,7 +1274,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
             }}
             canvas={id ? { count: canvas.count, open: canvasOpen, onToggle: () => (canvasOpen ? canvas.setOpen(false) : canvas.reveal(canvas.selected)) } : undefined}
             onOpenList={onOpenList}
-            chat={id && data ? { id, title: title ?? data.title, archived: !!data.archivedAt, projectId: data.projectId ?? null, mayMoveProject: !room || room.role === 'owner', tags: data.tags ?? [], brief: data.brief ?? null, time: data.time } : undefined}
+            chat={id && data ? { id, title: title ?? data.title, archived: !!data.archivedAt, projectId: data.projectId ?? null, mayMoveProject: !room || room.role === 'owner', tags: data.tags ?? [], brief: data.brief ?? null, time: data.time, scopeId: data.scopeId ?? null } : undefined}
             onExport={id && path.length && mayUse(config, 'feature.export') ? exportChat : undefined}
             assistant={assistant}
             onMove={id ? (assistantId) => void move(assistantId) : undefined}

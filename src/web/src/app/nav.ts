@@ -149,6 +149,7 @@ export const navigation: NavSection[] = [
     items: [
       { title: 'Indexing', path: '/admin/indexing', icon: Database, keywords: ['gitlab', 'repositories', 'index'], permission: 'core-intel.manage', feature: 'core-intel' },
       { title: 'Packs', path: '/admin/packs', icon: Package, keywords: ['knowledge packs'], permission: 'core-intel.manage', feature: 'core-intel' },
+      { title: 'Scopes', path: '/admin/scopes', icon: Boxes, keywords: ['scope', 'product', 'version', 'branches', 'access', 'repositories', 'documents', 'data'], permission: 'core-intel.scopes' },
       { title: 'Explore', path: '/admin/explore', icon: Telescope, keywords: ['symbols', 'search code'], permission: 'core-intel.explore', feature: 'core-intel' },
     ],
   },

@@ -536,6 +536,52 @@ public static class Commands
         }
     }
 
+    /// <summary>
+    /// <c>core-intel index-local --repo ID:GROUP/NAME:PATH[:BRANCH]</c>: a git repository on this machine indexed as a project of that
+    /// id and path, with no GitLab (a measurement's corpus, or a folder of code nobody hosts). Its branch (default: the checkout's)
+    /// is read as GitLab's would be; resolve and embed run after it as for any other.
+    /// </summary>
+    public static int IndexLocal(CoreIntelConfig cfg, IReadOnlyList<string> repos)
+    {
+        if (repos.Count == 0) throw new UsageError("--repo ID:GROUP/NAME:PATH[:BRANCH], once or more");
+        using var conn = Db.Open(cfg.Index.DbPath);
+        var failed = 0;
+        try
+        {
+            foreach (var spec in repos)
+            {
+                var parts = spec.Split(':');
+                if (parts.Length is < 3 or > 4 || !long.TryParse(parts[0], out var id) || id <= 0 || parts[1].Length == 0 || !Directory.Exists(parts[2]))
+                    throw new UsageError($"--repo {spec}: give ID:GROUP/NAME:PATH[:BRANCH], PATH a git repository here");
+                var path = Path.GetFullPath(parts[2]);
+                var branch = parts.Length == 4 ? parts[3] : Mirror.Git(path, ["rev-parse", "--abbrev-ref", "HEAD"]).Trim();
+                var project = new Project(id, parts[1], branch, path);
+                var mirrorDir = Mirror.EnsureMirror(cfg.Index, project, path);
+                var log = new RepoLog(conn, id, (long)(NowF() * 1000));
+                log.Say("Run started from the command line (a local repository).");
+                if (IndexBranch(conn, cfg, project, branch, mirrorDir, log).Unhealthy) failed++;
+            }
+        }
+        catch (GitError exc)
+        {
+            Err.WriteLine($"git error: {exc.Message}");
+            return 1;
+        }
+        return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary><c>core-intel retrieval-eval --questions Q.json --out R.json</c>: each question asked each way, the files each returns (RetrievalEval).</summary>
+    public static int RetrievalEvalCommand(CoreIntelConfig cfg, string questions, string output, IReadOnlyList<string>? methods, int k)
+    {
+        var asked = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(questions)) as System.Text.Json.Nodes.JsonArray
+            ?? throw new UsageError("--questions: a JSON array of {\"id\", \"question\"}");
+        using var conn = Db.ConnectReadonly(cfg.Index.DbPath);
+        var result = RetrievalEval.Run(conn, asked, methods is { Count: > 0 } m ? m : RetrievalEval.Methods, k);
+        File.WriteAllText(output, result.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Out.WriteLine($"{asked.Count} questions, {(methods is { Count: > 0 } ? methods.Count : RetrievalEval.Methods.Length)} ways: {output}");
+        return 0;
+    }
+
     public static int EmbedCommand(CoreIntelConfig cfg, int? limit)
     {
         using var conn = Db.Open(cfg.Index.DbPath);
@@ -548,6 +594,9 @@ public static class Commands
             var written = Semantic.BuildSymbolEmbeddings(conn, limit: limit is > 0 ? limit : null,
                 progress: (done, total) => { Out.WriteLine($"  embedded {done:N0} of {total:N0}"); Out.Flush(); });
             Out.WriteLine(written > 0 ? $"embedded {written:N0} symbols" : "nothing to embed; every public symbol already has a vector");
+            // What each file says: its card and chunks, for questions about a whole scope.
+            var files = Passages.Build(conn, progress: (done, total) => { Out.WriteLine($"  passages of {done:N0} of {total:N0} files"); Out.Flush(); });
+            Out.WriteLine(files > 0 ? $"cut and embedded the passages of {files:N0} files" : "every file's passages are up to date");
             return 0;
         }
         catch (EmbeddingUnavailable exc)

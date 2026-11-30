@@ -41,6 +41,10 @@ public sealed class FakePlatform : IAsyncDisposable
     public ConcurrentDictionary<string, byte> RulesDeny { get; } = new(StringComparer.Ordinal);
     /// <summary>Every rules check asked: the email and the repositories it asked about.</summary>
     public ConcurrentQueue<(string Email, string[] Repos)> RuleChecks { get; } = new();
+    /// <summary>The app's scopes: key -> who may use it (emails), its repositories (path, refs) and packs.</summary>
+    public ConcurrentDictionary<string, (string[] Readers, (string Path, string[] Refs)[] Repos, string[] Packs)> Scopes { get; } = new(StringComparer.Ordinal);
+    /// <summary>Every scope asked: the email and the scope.</summary>
+    public ConcurrentQueue<(string Email, string Scope)> ScopeChecks { get; } = new();
     /// <summary>Each project's members in GitLab: (id, username, name, access level).</summary>
     public ConcurrentDictionary<long, (long Id, string Username, string Name, int Level)[]> Members { get; } = new();
     /// <summary>How long GitLab takes over each request, as a busy company GitLab does.</summary>
@@ -95,6 +99,24 @@ public sealed class FakePlatform : IAsyncDisposable
             var repos = (body?["repos"] as JsonArray ?? []).Select(r => r!.GetValue<string>()).ToArray();
             RuleChecks.Enqueue((body?["email"]?.ToString() ?? "", repos));
             return Results.Json(new { read = true, allowed = repos.Where(r => !RulesDeny.ContainsKey(r)) });
+        });
+        _app.MapPost("/api/authz/scope", async (HttpContext c) =>
+        {
+            var body = await JsonNode.ParseAsync(c.Request.Body);
+            if (c.Request.Headers.Authorization.ToString() != $"Bearer {Credential}") return Results.Json(new { status = "credential" }, statusCode: 401);
+            var (email, key) = (body?["email"]?.ToString() ?? "", body?["scope"]?.ToString() ?? "");
+            ScopeChecks.Enqueue((email, key));
+            // As the app answers: a scope not there and one the person may not use, the same.
+            if (!Scopes.TryGetValue(key, out var scope) || !scope.Readers.Contains(email)) return Results.Json(new { found = false, error = "No such scope." });
+            return Results.Json(new { found = true, id = "00000000-0000-0000-0000-000000000001", key, name = "Scope " + key,
+                repos = scope.Repos.Select(r => new { path = r.Path, refs = r.Refs, paths = Array.Empty<string>() }), packs = scope.Packs });
+        });
+        _app.MapPost("/api/authz/scopes", async (HttpContext c) =>
+        {
+            var body = await JsonNode.ParseAsync(c.Request.Body);
+            if (c.Request.Headers.Authorization.ToString() != $"Bearer {Credential}") return Results.Json(new { status = "credential" }, statusCode: 401);
+            var email = body?["email"]?.ToString() ?? "";
+            return Results.Json(new { scopes = Scopes.Where(s => s.Value.Readers.Contains(email)).OrderBy(s => s.Key).Select(s => new { id = s.Key, key = s.Key, name = "Scope " + s.Key, description = "" }) });
         });
         // GitLab: alice keeps her email private, so only her username finds her; bob maintains both projects.
         var users = new[]

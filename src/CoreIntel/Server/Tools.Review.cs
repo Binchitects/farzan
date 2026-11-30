@@ -105,6 +105,13 @@ public sealed partial class Tools
     /// </summary>
     public KnownProject Readable(Identity who, string project)
     {
+        // In a scope: a project outside it answers as one that does not exist (no notice, no maintainers: its name tells nothing).
+        if (who.InScope is { } inScope)
+        {
+            var inside = ForeignHosts.Split(PyStr.Strip(project)) is null ? RunReadonly(conn => FindProject(conn, project)) : null;
+            if (inside is null || !inScope(inside.GitlabId, null) || !who.MayRead(inside.GitlabId)) throw new NotFoundError(NotInScope(who, project));
+            return inside;
+        }
         if (ForeignHosts.Split(PyStr.Strip(project)) is { } foreign) return ForeignReadable(who, foreign.Kind, foreign.Name);
         var known = RunReadonly(conn => FindProject(conn, project));
         // Asked outside the index's connection: GitLab may be asked here, and may be unwell.
@@ -613,9 +620,33 @@ public sealed partial class Tools
 
     // --- dispatch ---------------------------------------------------------------------------
 
+    static string NotInScope(Identity who, string project) =>
+        $"No project {PyStr.Repr(project)} is in the scope {who.Scope}. This session answers only from inside it; the person can choose another scope (scope_list, scope_use).";
+
+    /// <summary>A commit id (7 to 40 hex digits): a scope's refs name branches and tags, so a commit is taken at the project's level.</summary>
+    static bool IsCommit(string r) => r.Length is >= 7 and <= 40 && r.All(Uri.IsHexDigit);
+
+    /// <summary>In a scope, a branch or tag a tool is asked about must be one of its refs for the project (a commit id is taken as the project's).</summary>
+    void CheckRef(Identity who, string project, string? @ref)
+    {
+        if (who.InScope is not { } inScope || @ref is null || IsCommit(@ref)) return;
+        var known = Readable(who, project);
+        if (!inScope(known.GitlabId, @ref))
+            throw new NotFoundError($"{@ref} of {known.Path} is not in the scope {who.Scope}: ask about a branch or tag of the scope (scope_current lists them).");
+    }
+
     JsonNode? DispatchReview(string tool, ToolRuntime.Args a, Identity who)
     {
         var project = a.Str("project");
+        if (who.InScope is not null)
+        {
+            var known = Readable(who, project);
+            foreach (var name in new[] { "ref", "from", "to" })
+                if (a.Values.ContainsKey(name)) CheckRef(who, project, a.OptStr(name));
+            // No ref and no merge request: the default branch, which must be the scope's too.
+            if (a.Values.ContainsKey("ref") && a.OptStr("ref") is null && (!a.Values.ContainsKey("iid") || a.OptInt("iid") is null))
+                CheckRef(who, project, known.DefaultBranch);
+        }
         JsonObject Audited(JsonObject args)
         {
             args["project"] = project;

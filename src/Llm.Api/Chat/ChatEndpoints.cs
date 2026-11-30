@@ -491,6 +491,8 @@ public static partial class ChatEndpoints
             c.Id, c.Title, c.Thinking, tools, useCoreIntel = tools.Contains("core-intel"), c.Model, c.SystemPrompt, c.Temperature, c.TopP, c.MaxTokens,
             c.CurrentLeafId, c.ArchivedAt, c.Tags, c.Brief, forkedFrom, assistant, c.CreatedAt, c.UpdatedAt, answering, messages, earlier, arenas = arenas ?? Array.Empty<object>(), queued = queued ?? [],
             c.Origin, c.OriginPlace, projectId = c.WorkProjectId,
+            // The Core Intel scope it is locked to (its id: the page names it from the scopes the person may use).
+            scopeId = c.ScopeId,
             // Where the chat's time went (every branch): the model's, the tools', the person's.
             time = time ?? new ChatTime(0, 0, 0),
             // A science lab notebook's field (null: a chat).

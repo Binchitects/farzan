@@ -108,6 +108,8 @@ public sealed partial class Tools
 
     public JsonNode? WithAudit(Identity identity, string tool, JsonObject args, Func<JsonNode?> call)
     {
+        // Each call says the scope it answered inside.
+        if (identity.Scope is { } scope) args["scope"] = scope;
         var sw = Stopwatch.StartNew();
         Exception? error = null;
         try { return call(); }
@@ -174,14 +176,15 @@ public sealed partial class Tools
 
     void RaiseIfOnlyDenied(SqliteConnection conn, Identity identity, string? branch, Func<List<long>, IEnumerable<JsonObject>> run)
     {
-        if (_notices is null) return;
+        // In a scope, what is outside it is never named, whether the person could read it or not.
+        if (_notices is null || identity.Scope is not null) return;
         var denied = DeniedMatches(conn, identity, branch, run);
         if (denied.Count > 0) throw new AccessNotice(People.NoAccessMessage(denied, _notices));
     }
 
     void RaiseIfRepoDenied(SqliteConnection conn, Identity identity, long repoId)
     {
-        if (_notices is null || identity.AllowedRepoIds.Contains(repoId)) return;
+        if (_notices is null || identity.Scope is not null || identity.AllowedRepoIds.Contains(repoId)) return;
         var row = Sql.One(conn, "SELECT path_with_namespace, gitlab_id FROM repos WHERE id = ?", repoId);
         if (row is not null)
             throw new AccessNotice(People.NoAccessMessage([(row.Str("path_with_namespace"), row.Long("gitlab_id"), 1)], _notices));

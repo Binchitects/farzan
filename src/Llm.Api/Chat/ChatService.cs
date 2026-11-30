@@ -102,6 +102,14 @@ public sealed partial class ChatService(
     internal const int ResearchDelegations = 2;
 
     /// <summary>Deep research's steps, for the answer only. <paramref name="byAgents"/>: its sub-agents research and read the web, and it delegates and writes.</summary>
+    /// <summary>What the model is told of the scope the chat is locked to (or that it may no longer be used: then nothing is searched).</summary>
+    public static string ScopeNote(CoreIntel.ResolvedScope scope) => scope.Key.Length == 0
+        ? "This chat is locked to a Core Intel scope the person may no longer use: the company's code, documents and data cannot be searched in it. " +
+          "Say so if they are asked about, and that the person can choose another scope for the chat."
+        : $"This chat is locked to the Core Intel scope \"{scope.Name}\" ({scope.Key}): the company's code, documents and data tools search only inside it, " +
+          "and every answer about them, its citations included, comes from inside it. Never call a tool to leave it. When the person asks about something " +
+          $"outside it, say that it is outside {scope.Name} and that they can change the chat's scope (the scope menu, or /scope).";
+
     internal static string ResearchNote(bool byAgents) =>
         "Deep research: the person asked for a thorough, sourced report, and waits for it. Work in steps.\n" +
         "1. Plan: break the question into 2 to 4 research questions that cover its angles (facts, recent changes, numbers, " +
@@ -369,6 +377,11 @@ public sealed partial class ChatService(
         // The answer's notes: in deep research its steps, and not the web's while its functions are the parts'.
         // Sub-agents get the tools' own notes (kit.Instructions), the web's among them.
         List<(string Tool, string Text)> answerNotes = [.. instructions];
+        // A chat locked to a Core Intel scope: its tools search only inside it, and the answer keeps to it.
+        if (conversation.ScopeId is not null && await new CoreIntel.ScopeService(db, access, audit).ForChatAsync(user, conversation, ct) is { } locked)
+        {
+            answerNotes.Add(("scope", ScopeNote(locked)));
+        }
         if (research)
         {
             answerNotes = [.. instructions.Where(i => !(researchByAgents && i.Tool == "web")), ("research", ResearchNote(researchByAgents))];

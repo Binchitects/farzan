@@ -9,7 +9,7 @@ const order: { title: string; ids: TopicId[] }[] = [
   { title: 'Everywhere', ids: ['app', 'manual'] },
   { title: 'Workspace', ids: ['home', 'chat', 'projects', 'project', 'assistants', 'assistant', 'shared', 'skills', 'memory', 'checklists', 'meetings', 'meeting', 'plan', 'lab', 'lab-notebook', 'apps', 'app-page', 'plugin-page', 'wiki', 'data', 'boards', 'board', 'decks', 'deck', 'media', 'studio', 'workflow', 'room-join', 'code', 'business', 'review', 'review-batch', 'security', 'security-review', 'security-batch', 'fixes', 'fix', 'usage', 'leaderboard', 'setup', 'account', 'ask'] },
   { title: 'Administration', ids: ['overview', 'people', 'person', 'access', 'safeguards', 'groups', 'group', 'sign-in', 'models', 'tools', 'plugins', 'knowledge', 'data-sources', 'storage', 'settings', 'audit', 'compliance', 'access-review', 'incident', 'admin-security', 'prompts', 'feedback', 'broadcasts', 'quality'] },
-  { title: `${coreIntelName}`, ids: ['indexing', 'packs', 'explore'] },
+  { title: `${coreIntelName}`, ids: ['indexing', 'packs', 'scopes', 'explore'] },
   { title: 'Observe', ids: ['monitoring', 'dashboards', 'dashboard', 'line', 'accounting', 'logs', 'alerts', 'traces'] },
   { title: 'Other pages', ids: ['login', 'design'] },
 ]

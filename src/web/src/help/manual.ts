@@ -8,6 +8,7 @@ import coreIntelBranches from '@docs/core-intel/branches.md?raw'
 import coreIntelClients from '@docs/core-intel/clients.md?raw'
 import coreIntelGraph from '@docs/core-intel/graph.md?raw'
 import coreIntelPacks from '@docs/core-intel/knowledge-packs.md?raw'
+import coreIntelScopes from '@docs/core-intel/scopes.md?raw'
 import coreIntelOverview from '@docs/core-intel/overview.md?raw'
 import coreIntelPgvector from '@docs/core-intel/pgvector-backend.md?raw'
 import coreIntel from '@docs/core-intel/README.md?raw'
@@ -131,6 +132,7 @@ export const manualGroups: ManualGroup[] = [
       doc('core-intel/clients.md', 'Connecting an MCP client', `${coreIntelName} from any MCP client.`, 'everyone', coreIntelClients),
       doc('core-intel/README.md', `${coreIntelName} in the platform`, 'Per-person access, choosing what is indexed, private CAs, the audit stream.', 'admins', coreIntel),
       doc('core-intel/knowledge-packs.md', 'Knowledge packs', 'Building and publishing packs.', 'admins', coreIntelPacks),
+      doc('core-intel/scopes.md', 'Scopes', 'Named sets of sources with their own people, and chats and sessions locked to one.', 'everyone', coreIntelScopes),
       doc('core-intel/branches.md', 'More than one branch', 'Indexing more than one branch of a repository.', 'admins', coreIntelBranches),
       doc('core-intel/backup-and-restore.md', 'Backup and restore', 'What is worth keeping, and how to get it back.', 'admins', coreIntelBackup),
       doc('core-intel/pgvector-backend.md', 'The pgvector backend', 'The optional Postgres backend for embeddings.', 'admins', coreIntelPgvector),

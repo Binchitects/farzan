@@ -523,7 +523,9 @@ public static partial class CodeArenaSync
         var reference = Clip(body.Ref, 128);
         if (reference is not null && await db.Conversations.FirstOrDefaultAsync(c => c.UserId == me.Id && c.Origin == Origin && c.OriginRef == reference, http.RequestAborted) is { } known)
         {
-            return Results.Ok(new { id = known.Id, created = false, projectId = known.WorkProjectId, projectName = await ProjectNameAsync(db, known.WorkProjectId, http.RequestAborted) });
+            return Results.Ok(new { id = known.Id, created = false, projectId = known.WorkProjectId, projectName = await ProjectNameAsync(db, known.WorkProjectId, http.RequestAborted),
+                // The Core Intel scope the session is locked to: Code Arena names it to Core Intel (Core-Intel-Scope) on every call.
+                scopeId = known.ScopeId });
         }
         var c = new Conversation
         {
@@ -538,7 +540,8 @@ public static partial class CodeArenaSync
         };
         db.Conversations.Add(c);
         await db.SaveChangesAsync(http.RequestAborted);
-        return Results.Ok(new { id = c.Id, created = true, projectId = c.WorkProjectId, projectName = await ProjectNameAsync(db, c.WorkProjectId, http.RequestAborted) });
+        return Results.Ok(new { id = c.Id, created = true, projectId = c.WorkProjectId, projectName = await ProjectNameAsync(db, c.WorkProjectId, http.RequestAborted),
+            scopeId = c.ScopeId });
     }
 
     /// <summary>The project's name, for Code Arena to say which project its session went in.</summary>

@@ -491,6 +491,9 @@ public static class Mcp
 public sealed class CoreIntelMcp(HttpClient http, IOptions<CoreIntelOptions> coreIntel, IOptionsMonitor<ChatOptions> chat, IServiceScopeFactory scopes, IOptions<Identity.AuthOptions> auth)
 {
     public const string EmailHeader = "x-llm-user-email";
+
+    /// <summary>The scope a session is locked to (its key or id), on every request of it; Core Intel answers only from it.</summary>
+    public const string ScopeHeader = "Core-Intel-Scope";
     /// <summary>A person's own GitHub or Gitea token, kept as a person credential "codehost:github" or "codehost:gitea".</summary>
     public const string CodeHostPrefix = "codehost:";
     public static readonly string[] CodeHosts = ["github", "gitea"];
@@ -504,9 +507,14 @@ public sealed class CoreIntelMcp(HttpClient http, IOptions<CoreIntelOptions> cor
     public bool Enabled => !string.IsNullOrWhiteSpace(coreIntel.Value.Url) && !string.IsNullOrWhiteSpace(Token);
 
     /// <summary>A session as the person: their email, and their own GitHub and Gitea tokens when they linked them (Account → Code hosts).</summary>
-    public async Task<McpSession> ConnectAsync(Guid userId, string email, CancellationToken ct)
+    /// <param name="scope">The Core Intel scope the session is locked to (its id): Core Intel asks the app what it holds for the person, and answers only from it.</param>
+    public async Task<McpSession> ConnectAsync(Guid userId, string email, CancellationToken ct, Guid? scope = null)
     {
         var headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + Token, [EmailHeader] = email };
+        if (scope is { } s)
+        {
+            headers[ScopeHeader] = s.ToString();
+        }
         foreach (var (kind, token) in await CodeHostTokensAsync(userId, ct))
         {
             headers[TokenHeader(kind)] = token;

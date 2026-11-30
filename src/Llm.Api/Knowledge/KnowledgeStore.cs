@@ -113,14 +113,15 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
     }
 
     /// <summary>The passages nearest the question among the documents these readers may read: one of its readers, and all it requires.</summary>
-    public Task<List<Passage>> SearchAsync(float[] query, IReadOnlyCollection<string> readers, int limit, CancellationToken ct) =>
-        NearestAsync("d.\"Readers\" && @filter AND d.\"Requires\" <@ @filter", new NpgsqlParameter("filter", readers.ToArray()), query, limit, ct);
+    /// <param name="scope">A scope's documents (<see cref="CoreIntel.ResolvedScope.DocumentKeys"/>): only those; null: no scope.</param>
+    public Task<List<Passage>> SearchAsync(float[] query, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null) =>
+        NearestAsync("d.\"Readers\" && @filter AND d.\"Requires\" <@ @filter" + InScope(scope), new NpgsqlParameter("filter", readers.ToArray()), query, limit, ct, ScopeArg(scope));
 
     /// <summary>The passages nearest the question in these chat files.</summary>
     public Task<List<Passage>> SearchFilesAsync(float[] query, IReadOnlyCollection<Guid> attachments, int limit, CancellationToken ct) =>
         NearestAsync("d.\"AttachmentId\" = ANY(@filter)", new NpgsqlParameter("filter", attachments.ToArray()), query, limit, ct);
 
-    private async Task<List<Passage>> NearestAsync(string filter, NpgsqlParameter filterValue, float[] query, int limit, CancellationToken ct)
+    private async Task<List<Passage>> NearestAsync(string filter, NpgsqlParameter filterValue, float[] query, int limit, CancellationToken ct, NpgsqlParameter? scope = null)
     {
         // The vectors are of unit length: cosine is their dot product. Vectors of another size (another model's) are left out.
         var distance = await vectors.HasAsync(db, ct)
@@ -132,17 +133,27 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
             "WHERE ", filter, " AND cardinality(c.\"Embedding\") = @dims ",
             "ORDER BY ", distance, " LIMIT @limit");
-        return await db.Database.SqlQueryRaw<Passage>(sql,
-            new NpgsqlParameter("q", query), filterValue, new NpgsqlParameter("dims", query.Length), new NpgsqlParameter("limit", limit)).ToListAsync(ct);
+        List<NpgsqlParameter> args = [new("q", query), filterValue, new("dims", query.Length), new("limit", limit)];
+        if (scope is not null)
+        {
+            args.Add(scope);
+        }
+        return await db.Database.SqlQueryRaw<Passage>(sql, [.. args]).ToListAsync(ct);
     }
 
     private const string Readable = "d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers";
+
+    /// <summary>Only a scope's documents: their key, after their source's id, starts with one of the scope's "SOURCEID|PREFIX".</summary>
+    private static string InScope(string[]? scope) =>
+        scope is null ? "" : " AND d.\"SourceId\" IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(@scope) AS k(v) WHERE starts_with(d.\"SourceId\"::text || '|' || d.\"Key\", k.v))";
+
+    private static NpgsqlParameter? ScopeArg(string[]? scope) => scope is null ? null : new NpgsqlParameter("scope", scope);
 
     /// <summary>
     /// The passages that hold these words (all of them, any case), among the documents these readers may read: for the wiki,
     /// where people search without a model. A title that holds them counts most.
     /// </summary>
-    public async Task<List<Passage>> KeywordAsync(string words, IReadOnlyCollection<string> readers, int limit, CancellationToken ct)
+    public async Task<List<Passage>> KeywordAsync(string words, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null)
     {
         var terms = words.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(8)
             .Select(t => "%" + t.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%").ToArray();
@@ -154,22 +165,31 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
             "(CASE WHEN d.\"Title\" ILIKE ALL(@terms) THEN 1.0 ELSE 0.5 END)::double precision AS \"Score\" ",
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
-            "WHERE ", Readable, " AND d.\"SourceId\" IS NOT NULL AND (c.\"Text\" ILIKE ALL(@terms) OR d.\"Title\" ILIKE ALL(@terms)) ",
+            "WHERE ", Readable, InScope(scope), " AND d.\"SourceId\" IS NOT NULL AND (c.\"Text\" ILIKE ALL(@terms) OR d.\"Title\" ILIKE ALL(@terms)) ",
             "ORDER BY \"Score\" DESC, d.\"Title\", c.\"Ordinal\" LIMIT @limit");
-        return await db.Database.SqlQueryRaw<Passage>(sql, new NpgsqlParameter("readers", readers.ToArray()), new NpgsqlParameter("terms", terms),
-            new NpgsqlParameter("limit", limit)).ToListAsync(ct);
+        List<NpgsqlParameter> args = [new("readers", readers.ToArray()), new("terms", terms), new("limit", limit)];
+        if (ScopeArg(scope) is { } sa)
+        {
+            args.Add(sa);
+        }
+        return await db.Database.SqlQueryRaw<Passage>(sql, [.. args]).ToListAsync(ct);
     }
 
     /// <summary>A source's documents these readers may read, by title (its words, when given), a page at a time.</summary>
-    public async Task<List<WikiDocument>> DocumentsAsync(Guid? source, IReadOnlyCollection<string> readers, string? words, int skip, int take, CancellationToken ct)
+    public async Task<List<WikiDocument>> DocumentsAsync(Guid? source, IReadOnlyCollection<string> readers, string? words, int skip, int take, CancellationToken ct,
+        string[]? scope = null)
     {
         var sql = string.Concat(
             "SELECT d.\"Id\", d.\"Title\", d.\"Url\", d.\"SourceId\", s.\"Name\" AS \"Source\", d.\"SyncedAt\", ",
             "(SELECT count(*) FROM knowledge_chunks c WHERE c.\"DocumentId\" = d.\"Id\")::int AS \"Passages\" ",
             "FROM knowledge_documents d JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
-            "WHERE ", Readable, source is null ? "" : " AND d.\"SourceId\" = @source", words is null ? "" : " AND d.\"Title\" ILIKE @words",
+            "WHERE ", Readable, InScope(scope), source is null ? "" : " AND d.\"SourceId\" = @source", words is null ? "" : " AND d.\"Title\" ILIKE @words",
             " ORDER BY d.\"Title\" OFFSET @skip LIMIT @take");
         List<NpgsqlParameter> args = [new("readers", readers.ToArray()), new("skip", skip), new("take", take)];
+        if (ScopeArg(scope) is { } sa)
+        {
+            args.Add(sa);
+        }
         if (source is { } id)
         {
             args.Add(new("source", id));
@@ -182,18 +202,21 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
     }
 
     /// <summary>How many documents of each source these readers may read.</summary>
-    public async Task<Dictionary<Guid, int>> CountsAsync(IReadOnlyCollection<string> readers, CancellationToken ct) =>
+    public async Task<Dictionary<Guid, int>> CountsAsync(IReadOnlyCollection<string> readers, CancellationToken ct, string[]? scope = null) =>
         (await db.Database.SqlQueryRaw<SourceCount>(string.Concat("SELECT d.\"SourceId\" AS \"Source\", count(*)::int AS \"Count\" FROM knowledge_documents d WHERE ",
-            Readable, " AND d.\"SourceId\" IS NOT NULL GROUP BY d.\"SourceId\""), new NpgsqlParameter("readers", readers.ToArray())).ToListAsync(ct))
+            Readable, InScope(scope), " AND d.\"SourceId\" IS NOT NULL GROUP BY d.\"SourceId\""),
+            [new NpgsqlParameter("readers", readers.ToArray()), .. scope is null ? Array.Empty<NpgsqlParameter>() : [new NpgsqlParameter("scope", scope)]]).ToListAsync(ct))
         .ToDictionary(c => c.Source, c => c.Count);
 
     /// <summary>A whole document's passages, in order, when these readers may read it; null when they may not (or it is not there).</summary>
-    public async Task<(WikiDocument Document, List<KnowledgeChunk> Passages)?> ReadAsync(Guid id, IReadOnlyCollection<string> readers, CancellationToken ct)
+    public async Task<(WikiDocument Document, List<KnowledgeChunk> Passages)?> ReadAsync(Guid id, IReadOnlyCollection<string> readers, CancellationToken ct,
+        string[]? scope = null)
     {
         var doc = (await db.Database.SqlQueryRaw<WikiDocument>(string.Concat(
             "SELECT d.\"Id\", d.\"Title\", d.\"Url\", d.\"SourceId\", s.\"Name\" AS \"Source\", d.\"SyncedAt\", 0 AS \"Passages\" ",
-            "FROM knowledge_documents d JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" WHERE d.\"Id\" = @id AND ", Readable),
-            new NpgsqlParameter("id", id), new NpgsqlParameter("readers", readers.ToArray())).ToListAsync(ct)).FirstOrDefault();
+            "FROM knowledge_documents d JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" WHERE d.\"Id\" = @id AND ", Readable, InScope(scope)),
+            [new NpgsqlParameter("id", id), new NpgsqlParameter("readers", readers.ToArray()), .. scope is null ? Array.Empty<NpgsqlParameter>() : [new NpgsqlParameter("scope", scope)]])
+            .ToListAsync(ct)).FirstOrDefault();
         if (doc is null)
         {
             return null;

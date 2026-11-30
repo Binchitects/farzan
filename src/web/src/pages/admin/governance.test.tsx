@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { admin, fakeApi, member, renderApp } from '@/test/utils'
-import { monthOf, type GroupDetail } from './groups-api'
+import { monthsOf, type GroupDetail } from './groups-api'
 import type { Person } from './people-api'
 
 const group: GroupDetail = {
@@ -135,8 +135,9 @@ describe('retention and credit per group', () => {
     expect(within(row).getByText(/\$50\.00 shared/)).toBeInTheDocument()
     expect(await screen.findByText('(in no group)')).toBeInTheDocument()
     expect(screen.getAllByText('$12.50')).toHaveLength(2)
-    const from = monthOf(new Date(), 2)
-    const to = monthOf(new Date())
+    // The page's window is the browser's calendar (monthsOf): its months, not UTC's, which differ on a month's first hours east of UTC.
+    const now = new Date()
+    const { from, to } = monthsOf({ from: new Date(now.getFullYear(), now.getMonth() - 2, 1), to: new Date(now.getTime() + 1) })
     expect(calls.some((c) => c.path === `/api/admin/groups/chargeback?from=${from}&to=${to}`)).toBe(true)
     expect(screen.getByRole('link', { name: 'CSV' })).toHaveAttribute('href', `/api/admin/groups/chargeback?from=${from}&to=${to}&format=csv`)
   })

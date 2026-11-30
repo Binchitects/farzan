@@ -82,7 +82,7 @@ public static class KeyCheck
     }
 
     /// <summary>core-intel's credential, from inside the stack's network; null when it is right, else the refusal.</summary>
-    private static IResult? Caller(HttpContext ctx, CoreIntelOptions coreIntel, ChatOptions chat)
+    internal static IResult? Caller(HttpContext ctx, CoreIntelOptions coreIntel, ChatOptions chat)
     {
         string[] credentials = [.. new[] { chat.CoreIntelChatToken, coreIntel.AdminToken }.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!)];
         if (credentials.Length == 0)

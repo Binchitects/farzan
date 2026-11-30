@@ -17,7 +17,33 @@ Sections used:
 
 ## Unreleased
 
+### :rocket: Epics and highlights
+
+- **Core Intel, one place for the company's code, documents and data.** Farzan Graph is Core Intel, and one list of
+  sources holds its repositories (with the refs each is indexed at), the knowledge sources, Ask your data's connections
+  and the packs, kept in step every five minutes.
+- **Scopes.** Product 3.3 is these repositories at these branches or tags, these document spaces, these data connections
+  and these packs, with its own readers and admins (people, the app's groups, directory, SCIM and company sign-in
+  groups). A scope may derive from another (3.5 from 3.3: the parent's sources, its own replacing or taking them out).
+  A scope only narrows: each source's own access still applies, so nothing is opened to anyone. Admin → Core Intel →
+  Scopes ([scopes.md](docs/core-intel/scopes.md)).
+- **A chat locked to a scope.** Set by its person from the chat's scope menu or `/scope product-v3.5`, from a project
+  (its new chats start there), from Code Arena (the synced session's scope) or from an MCP client (the `Core-Intel-Scope`
+  header, or `scope_use` when the person asks): its code tools, company knowledge, Ask your data and citations answer only
+  from inside it, the model is told so, and the header shows it. A scope someone may not use answers exactly as one that
+  does not exist, everywhere.
+
+
 ### :sparkles: New features & Enhancements
+
+- Core Intel's MCP tools `scope_list`, `scope_current` and `scope_use` (42 tools); every tool's scope decision is listed
+  and tested (a tool without one fails the build's tests); inside a scope a repository outside it is answered as one Core
+  Intel does not know, with no maintainers named, and a branch or tag outside it is refused.
+- Audit: `core-intel.scope.created`, `.changed`, `.deleted`, `.access`, `.chat`, `.project` and `core-intel.scope.denied`;
+  Core Intel's log names the scope of each tool call and each `scope_use`.
+- New permission `core-intel.scopes` (in the Core Intel admin role): make, change and delete every scope.
+- `core-intel index-local`: a git repository on the machine indexed with no GitLab (a measurement's corpus, or code
+  nobody hosts).
 
 - **The Common Criteria in Core Intel: the `commoncriteria` knowledge pack.** It holds the full texts of CC:2022
   Parts 1 to 5 and the CEM:2022, and of CC and CEM 3.1 Revision 5, with their errata. It also holds the CCRA's

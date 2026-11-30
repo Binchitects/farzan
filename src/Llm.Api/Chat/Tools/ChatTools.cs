@@ -187,7 +187,8 @@ public sealed class CoreIntelTool(CoreIntelMcp coreIntel, IServiceScopeFactory s
 
     public async Task<IToolRun> StartAsync(ToolContext context, CancellationToken ct)
     {
-        var session = await coreIntel.ConnectAsync(context.User.Id, context.Email, ct);
+        // A chat locked to a scope: Core Intel answers only from it (it asks the app what the scope holds for the person).
+        var session = await coreIntel.ConnectAsync(context.User.Id, context.Email, ct, context.Conversation.ScopeId);
         var functions = Mcp.ToOpenAiTools(await session.ToolsAsync(ct));
         bool mapped;
         await using (var scope = scopes.CreateAsyncScope())

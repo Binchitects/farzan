@@ -18,6 +18,8 @@ public sealed class Project
     public string Description { get; set; } = "";
     /// <summary>Who made it: an owner of it always.</summary>
     public Guid OwnerId { get; set; }
+    /// <summary>The Core Intel scope its chats start locked to (Llm.Core.CoreIntel.Scope); null: none.</summary>
+    public Guid? ScopeId { get; set; }
     /// <summary>Everyone who can sign in sees it and may add to it (a contributor); its owners still run it.</summary>
     public bool Global { get; set; }
     /// <summary>active or archived (read only: nothing is added, its chats answer as before).</summary>

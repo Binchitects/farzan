@@ -61,10 +61,11 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
     }
 
     /// <summary>The passages nearest the question that the person may read, best first; at most two of one document.</summary>
-    public async Task<List<Passage>> SearchAsync(AppUser user, string query, int limit, CancellationToken ct)
+    /// <param name="scope">A scope's documents only (<see cref="CoreIntel.ResolvedScope.DocumentKeys"/>); null: no scope.</param>
+    public async Task<List<Passage>> SearchAsync(AppUser user, string query, int limit, CancellationToken ct, string[]? scope = null)
     {
         var readers = await ReadersAsync(user, ct);
-        var found = await store.SearchAsync(await embedder.QueryAsync(query, ct), readers, limit * 4, ct);
+        var found = await store.SearchAsync(await embedder.QueryAsync(query, ct), readers, limit * 4, ct, scope);
         return [.. found.GroupBy(p => p.DocumentId).SelectMany(g => g.Take(2)).OrderByDescending(p => p.Score).Take(limit)];
     }
 }
@@ -74,7 +75,7 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
 /// wikis and issues, Confluence, SharePoint, shared folders, websites) that the person may read, each with its title and link to cite.
 /// There when an admin has added a source and the embedder runs.
 /// </summary>
-public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeSearch search) : IChatTool
+public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeSearch search, CoreIntel.ScopeService scopes) : IChatTool
 {
     public const string Function = "search_knowledge";
     private const int Most = 12;
@@ -89,7 +90,11 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
         : !await embedder.ReadyAsync(ct) ? "The embedder (the embed module) is not running: company knowledge needs it to search."
         : null;
 
-    public Task<IToolRun> StartAsync(ToolContext context, CancellationToken ct) => Task.FromResult<IToolRun>(new LocalRun(
+    public async Task<IToolRun> StartAsync(ToolContext context, CancellationToken ct)
+    {
+        // A chat locked to a scope searches only its documents.
+        var scope = await scopes.ForChatAsync(context.User, context.Conversation, ct);
+        return new LocalRun(
         [Schema.Function(Function, "Searches the company's own documents that the person may read: GitLab wikis and issues, Confluence pages, SharePoint files and pages, shared folders and websites. " +
             "Returns the passages that best match, each with its document's title, link and section.",
             new JsonObject
@@ -111,7 +116,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             List<Passage> found;
             try
             {
-                found = await search.SearchAsync(context.User, query, limit, token);
+                found = await search.SearchAsync(context.User, query, limit, token, scope?.DocumentKeys);
             }
             catch (EmbedderException ex)
             {
@@ -125,8 +130,11 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
                     ["title"] = p.Title, ["link"] = p.Url, ["source"] = p.Source, ["section"] = p.Heading, ["passage"] = p.Text, ["score"] = Math.Round(p.Score, 2),
                 })]),
                 ["note"] = found.Count == 0
-                    ? "Nothing the person may read matches. Say so; do not guess."
+                    ? scope is null ? "Nothing the person may read matches. Say so; do not guess."
+                        : $"Nothing the person may read in the scope {scope.Name} matches. Say so; do not guess, and do not look outside the scope."
                     : "Cite each passage you use as [title](link), or by its title when it has no link.",
+                ["scope"] = scope?.Key,
             }.ToJsonString(Mcp.Plain));
-        }));
+        });
+    }
 }

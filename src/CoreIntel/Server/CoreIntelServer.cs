@@ -31,14 +31,34 @@ public sealed class Caller
 {
     readonly Lazy<Identity> _identity;
 
+    /// <summary>The platform's scopes; null for a standalone Core Intel, which has none.</summary>
+    public static ScopeRules? Rules { get; set; }
+
     /// <param name="id">The same for every request of the person's: the MCP session's owner.</param>
-    public Caller(string id, string name, string? via, Func<Identity> resolve)
+    /// <param name="email">The person's email, which scopes are asked by.</param>
+    public Caller(string id, string name, string? via, Func<Identity> resolve, string? email = null)
     {
         Id = id;
         Name = name;
         Via = via;
-        _identity = new(() => resolve() with { Via = via });
+        Email = email;
+        _identity = new(() =>
+        {
+            var identity = resolve() with { Via = via };
+            if (Scope is not { Length: > 0 } scope) return identity;
+            if (Rules is null) throw new AclDenied("Scopes are the platform's: this Core Intel runs without it, so it has none.");
+            if (string.IsNullOrEmpty(Email)) throw new AclDenied(ScopeRules.NoSuchScope);
+            return Rules.Narrow(Email, scope, identity);
+        });
     }
+
+    public string? Email { get; }
+
+    /// <summary>
+    /// The scope the request is locked to (its key or id): the session's own (scope_use), else the client's header. Set before
+    /// the identity is first asked for; every tool then answers only from inside it.
+    /// </summary>
+    public string? Scope { get; set; }
 
     /// <summary>One whose repositories are known already (a GitLab token, which the gate checks with GitLab).</summary>
     public Caller(Identity identity) : this(identity.UserId.ToString(System.Globalization.CultureInfo.InvariantCulture), identity.Username, identity.Via, () => identity)
@@ -196,6 +216,7 @@ public static partial class CoreIntelServer
         var directory = new Lazy<MemberDirectory>(() => new MemberDirectory(cfg.GitLab));
         var keys = ArenaKeys.FromEnvironment(ChatTokenEnv);
         var rules = ArenaRules.FromEnvironment(ChatTokenEnv, cfg.Index.DbPath);
+        Caller.Rules = ScopeRules.FromEnvironment(ChatTokenEnv, cfg.Index.DbPath);
         var access = PersonAccess.For(cfg.Index.DbPath, directory, rules is null ? null : rules.Narrow);
         Identity IdentityFor(AppUser user) => access.Resolve(user.Email ?? "", user.GitlabUsername);
         var chat = new ChatService(tools, gateway, IdentityFor, appDbPath);
@@ -332,7 +353,7 @@ public static partial class CoreIntelServer
         if (email.Length == 0) throw new AclDenied("No email is known for this person, so access is denied.");
         access.Warm(email, username);
         return new Caller("person:" + email.ToLowerInvariant(), string.IsNullOrWhiteSpace(username) ? email : username, via,
-            () => hostTokens is { Count: > 0 } ? access.Resolve(email, username) with { HostTokens = hostTokens } : access.Resolve(email, username));
+            () => hostTokens is { Count: > 0 } ? access.Resolve(email, username) with { HostTokens = hostTokens } : access.Resolve(email, username), email);
     }
 
     /// <param name="keys">In the platform (CORE_INTEL_KEY_CHECK_URL): Arena API keys checked with the app, and no GitLab tokens.</param>
@@ -375,7 +396,11 @@ public static partial class CoreIntelServer
                 var chatToken = Environment.GetEnvironmentVariable(ChatTokenEnv) ?? "";
                 if (token is null || chatToken.Length == 0 || !SecretEquals(token, chatToken))
                     throw new AclDenied($"These routes take the chat client's credential ({ChatTokenEnv}) and the person's email in {ChatEmailHeader}.");
-                ctx.Items[CallerItem] = ChatPerson(ctx, access);
+                var person = ChatPerson(ctx, access);
+                // The app's search and reviews within a scope (the wiki's filter, a locked chat's): only inside it.
+                var asked = PyStr.Strip(ctx.Request.Headers[ScopeRules.Header].ToString());
+                person.Scope = asked.Length == 0 ? null : asked;
+                ctx.Items[CallerItem] = person;
             }
             catch (AclDenied exc)
             {
@@ -446,6 +471,11 @@ public static partial class CoreIntelServer
             await Unauthorized(ctx, exc.Message);
             return;
         }
+        // The scope: the session's own (scope_use, as the person asked), else the one the client's configuration or the chat names.
+        // A chat's scope is the chat's: a model's scope_use cannot widen it.
+        var named = PyStr.Strip(ctx.Request.Headers[ScopeRules.Header].ToString());
+        var session = ctx.Request.Headers["Mcp-Session-Id"].ToString();
+        caller.Scope = via != "chat" && ScopeSessions.Get(session) is { } chosen ? (chosen.Length == 0 ? null : chosen) : (named.Length == 0 ? null : named);
         ctx.Items[CallerItem] = caller;
         ctx.User = new CoreIntelPrincipal(caller);
         await next();
@@ -968,6 +998,71 @@ public static class McpHandlers
             : "No authenticated identity is attached to this request; refusing to proceed.");
     }
 
+    /// <summary>The packs of the caller's scope, when it names any; null without a scope.</summary>
+    static IReadOnlyList<string>? ScopePacks(Caller? caller) =>
+        caller?.Scope is { Length: > 0 } scope && Caller.Rules is { } rules && caller.Email is { Length: > 0 } email
+            ? (rules.Find(email, scope) ?? throw new AclDenied(ScopeRules.NoSuchScope)).Packs : null;
+
+    /// <summary>A documentation answer with only what the packs given hold (each row's or the page's source).</summary>
+    static JsonNode? OnlyPacks(JsonNode? result, IReadOnlyList<string> packs)
+    {
+        bool Inside(JsonNode? row) => row?["source"]?.GetValue<string>() is not { } source || packs.Contains(source, StringComparer.OrdinalIgnoreCase);
+        return result switch
+        {
+            JsonArray rows => new JsonArray([.. rows.Where(Inside).Select(r => r?.DeepClone())]),
+            JsonObject page when !Inside(page) => null,
+            _ => result,
+        };
+    }
+
+    /// <summary>
+    /// scope_list, scope_current and scope_use: which scopes the person may use, which this session is locked to, and the person's
+    /// explicit choice of another (or of none). A chat's scope is the chat's own: from a chat, scope_use is refused.
+    /// </summary>
+    static JsonNode ScopeTool(string name, ToolRuntime.Args args, Caller? caller)
+    {
+        if (caller is null) throw new ToolError("No authenticated identity is attached to this request; refusing to proceed.");
+        var rules = Caller.Rules ?? throw new ToolError("Scopes are the platform's: this Core Intel runs without it, so it has none.");
+        var email = caller.Email ?? throw new ToolError("No email is known for this person, so no scope can be asked for.");
+        switch (name)
+        {
+            case "scope_list":
+                return new JsonObject { ["scopes"] = rules.Mine(email), ["current"] = caller.Scope };
+            case "scope_current":
+            {
+                if (caller.Scope is not { Length: > 0 } scope) return new JsonObject { ["scope"] = null, ["note"] = "No scope: every source the person may read." };
+                var r = rules.Find(email, scope) ?? throw new ToolError(ScopeRules.NoSuchScope);
+                return new JsonObject
+                {
+                    ["scope"] = r.Key, ["name"] = r.Name,
+                    ["repos"] = new JsonArray([.. r.Repos.Select(x => (JsonNode)new JsonObject { ["path"] = x.Path, ["refs"] = new JsonArray([.. x.Refs.Select(f => (JsonNode)f)]) })]),
+                    ["packs"] = new JsonArray([.. r.Packs.Select(x => (JsonNode)x)]),
+                };
+            }
+            default:
+            {
+                if (caller.Via == "chat") throw new ToolError("This chat's scope is set in the chat itself: the person changes it there, never a tool.");
+                var session = _http?.HttpContext?.Request.Headers["Mcp-Session-Id"].ToString() ?? "";
+                if (session.Length == 0) throw new ToolError("scope_use needs a session (Mcp-Session-Id): set the Core-Intel-Scope header in the client's configuration instead.");
+                var wanted = PyStr.Strip(args.OptStr("scope") ?? "");
+                if (wanted is "" or "none")
+                {
+                    ScopeSessions.Set(session, "");
+                    AuditLog.Event("scope_use", new JsonObject { ["user"] = email, ["scope"] = null, ["was"] = caller.Scope });
+                    return new JsonObject { ["scope"] = null, ["note"] = "No scope for the rest of this session: every source the person may read." };
+                }
+                if (rules.Find(email, wanted) is not { } r)
+                {
+                    AuditLog.Denied("scope_denied", "/mcp", ScopeRules.NoSuchScope, caller.Via);
+                    throw new ToolError(ScopeRules.NoSuchScope);
+                }
+                ScopeSessions.Set(session, r.Key);
+                AuditLog.Event("scope_use", new JsonObject { ["user"] = email, ["scope"] = r.Key, ["was"] = caller.Scope });
+                return new JsonObject { ["scope"] = r.Key, ["name"] = r.Name, ["note"] = $"Locked to {r.Name} for the rest of this session: every answer comes from inside it." };
+            }
+        }
+    }
+
     public static async ValueTask<CallToolResult> CallTool(RequestContext<CallToolRequestParams> request, CancellationToken ct)
     {
         var name = request.Params?.Name ?? "";
@@ -976,7 +1071,12 @@ public static class McpHandlers
         try
         {
             var args = ToolRuntime.Validate(spec, request.Params?.Arguments);
+            if (ToolCatalog.ScopeTools.Contains(name))
+                return ToolRuntime.Success(spec, await Task.Run(() => ScopeTool(name, args, CurrentCaller(request)), ct));
             var result = await Task.Run(() => T.Dispatch(name, args, () => CurrentIdentity(request)), ct);
+            // In a scope that names packs, the documentation tools answer only from those.
+            if (name.StartsWith("docs_", StringComparison.Ordinal) && ScopePacks(CurrentCaller(request)) is { Count: > 0 } packs)
+                result = OnlyPacks(result, packs);
             return ToolRuntime.Success(spec, result);
         }
         catch (AclDenied exc)

@@ -36,6 +36,12 @@ public sealed class TestBrowser
 
     public Task<HttpResponseMessage> GetAsync(string path) => Http.GetAsync(new Uri(path, UriKind.Relative));
 
+    public Task<HttpResponseMessage> PutAsync(string path, object? body = null) =>
+        Http.PutAsJsonAsync(new Uri(path, UriKind.Relative), body ?? new { });
+
+    public Task<HttpResponseMessage> PatchAsync(string path, object? body = null) =>
+        Http.PatchAsJsonAsync(new Uri(path, UriKind.Relative), body ?? new { });
+
     /// <summary>The answer as JSON; one that is not says what it was (its request, status and words), not only that it was not JSON.</summary>
     public async Task<JsonElement> JsonAsync(HttpResponseMessage res)
     {

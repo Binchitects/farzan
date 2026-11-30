@@ -260,6 +260,8 @@ export interface ConversationSummary {
   mine?: boolean
   /** The project it is in, if any. */
   projectId?: string | null
+  /** The Core Intel scope the chat is locked to (its id), or none. */
+  scopeId?: string | null
 }
 
 export type RoomRole = 'owner' | 'member' | 'viewer'

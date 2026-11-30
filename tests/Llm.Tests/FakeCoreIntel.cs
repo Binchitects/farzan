@@ -22,7 +22,7 @@ public sealed class FakeCoreIntel : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? (JsonElement?)null : JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken)).RootElement;
-        var token = request.Headers.TryGetValues("X-Code-Intel-Admin-Token", out var v) ? v.Single() : null;
+        var token = request.Headers.TryGetValues("X-Core-Intel-Admin-Token", out var v) ? v.Single() : null;
         var path = request.RequestUri!.AbsolutePath;
         if (path == "/mcp")
         {

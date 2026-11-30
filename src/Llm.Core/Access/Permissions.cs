@@ -135,6 +135,7 @@ public static class Permissions
     public const string CoreIntelIndex = "core-intel.index";
     public const string CoreIntelPacks = "core-intel.packs";
     public const string CoreIntelWebhook = "core-intel.webhook";
+    public const string CoreIntelScopes = "core-intel.scopes";
     public const string ProjectsManage = "projects.manage";
 
     public const string Chat = "feature.chat";
@@ -299,6 +300,7 @@ public static class Permissions
         new(CoreIntelIndex, $"{Brand.CoreIntel}", "Index repositories now and set the schedule.", true, CoreIntelManage),
         new(CoreIntelPacks, $"{Brand.CoreIntel}", "Install and remove knowledge packs.", true, CoreIntelManage),
         new(CoreIntelWebhook, $"{Brand.CoreIntel}", "Set GitLab's webhook.", true, CoreIntelManage),
+        new(CoreIntelScopes, $"{Brand.CoreIntel}", "Make, change and delete every scope, and choose who may use each.", true, CoreIntelManage),
 
         new(Chat, "Chat and knowledge", "Use the chat.", false),
         new(ApiKeys, "Agents and keys", "Have API keys (coding agents, IDEs, scripts).", false),
@@ -396,7 +398,7 @@ public static class BuiltInRoles
         new(Billing, "Billing", "Credit, spend and usage; scoped to some groups, only theirs.", [Permissions.CreditsManage, Permissions.BillingRead, Permissions.UsageRead]),
         new(Auditor, "Auditor", "Reads everything an admin can see, and changes nothing.",
             [.. Permissions.All.Where(p => p.Admin && p.Key.EndsWith(".read", StringComparison.Ordinal)).Select(p => p.Key)]),
-        new(CoreIntelAdmin, $"{Brand.CoreIntel} admin", $"{Brand.CoreIntel}: its repositories, indexing, packs and webhook; scoped to some repositories, only those.",
+        new(CoreIntelAdmin, $"{Brand.CoreIntel} admin", $"{Brand.CoreIntel}: its repositories, indexing, packs, scopes and webhook; scoped to some repositories, only those.",
             [Permissions.CoreIntelRead, Permissions.CoreIntelManage, Permissions.CoreIntelExplore]),
         new(RoomModerator, "Room moderator", "Lists rooms, removes members and deletes rooms, without reading them.", [Permissions.RoomsModerate]),
         new(ReviewAdmin, "Review admin", "Every project's reviews and automatic reviews.", [Permissions.ReviewsAdmin, Permissions.ReviewPolicy]),

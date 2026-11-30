@@ -33,13 +33,29 @@ public sealed partial class DataQuestions(AppDbContext db, AccessService access,
 
     public string Unprotect(DataSource s) => _connections.Unprotect(s.ConnectionProtected);
 
-    /// <summary>The sources this person may ask: everyone's, and their groups'.</summary>
-    public async Task<List<DataSource>> SourcesForAsync(AppUser me, CancellationToken ct)
+    /// <summary>
+    /// The sources this person may ask: everyone's, and their groups'. In a scope, only its connections, each with only the
+    /// scope's tables of those people may ask (the sources are not tracked: what is narrowed here is never saved).
+    /// </summary>
+    public async Task<List<DataSource>> SourcesForAsync(AppUser me, CancellationToken ct, CoreIntel.ResolvedScope? scope = null)
     {
         var groups = (await access.MembershipAsync(me, ct)).Groups.ToList();
-        return await db.DataSources.AsNoTracking()
+        var sources = await db.DataSources.AsNoTracking()
             .Where(s => s.Reach == DataSource.Company || (s.Reach == DataSource.Groups && s.GroupIds.Any(g => groups.Contains(g))))
             .OrderBy(s => s.Name).ToListAsync(ct);
+        if (scope is null)
+        {
+            return sources;
+        }
+        sources.RemoveAll(s => !scope.HasData(s.Id));
+        foreach (var s in sources)
+        {
+            if (scope.TablesOf(s.Id) is { } tables)
+            {
+                s.Tables = [.. s.Tables.Where(t => tables.Contains(t, StringComparer.Ordinal))];
+            }
+        }
+        return sources;
     }
 
     public async Task<DataSource?> SourceForAsync(Guid id, AppUser me, CancellationToken ct) =>

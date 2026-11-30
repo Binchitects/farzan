@@ -1,0 +1,307 @@
+{
+ "table": {
+  "bm25/all/all": {
+   "recall@10": 0.42,
+   "recall@20": 0.519,
+   "ndcg@10": 0.373,
+   "hit@5": 0.73,
+   "n": 148
+  },
+  "bm25/dev/all": {
+   "recall@10": 0.414,
+   "recall@20": 0.515,
+   "ndcg@10": 0.363,
+   "hit@5": 0.731,
+   "n": 93
+  },
+  "bm25/dev/commits": {
+   "recall@10": 0.455,
+   "recall@20": 0.56,
+   "ndcg@10": 0.408,
+   "hit@5": 0.813,
+   "n": 75
+  },
+  "bm25/dev/docs": {
+   "recall@10": 0.241,
+   "recall@20": 0.329,
+   "ndcg@10": 0.172,
+   "hit@5": 0.389,
+   "n": 18
+  },
+  "bm25/test/all": {
+   "recall@10": 0.431,
+   "recall@20": 0.524,
+   "ndcg@10": 0.391,
+   "hit@5": 0.727,
+   "n": 55
+  },
+  "bm25/test/commits": {
+   "recall@10": 0.462,
+   "recall@20": 0.56,
+   "ndcg@10": 0.424,
+   "hit@5": 0.783,
+   "n": 46
+  },
+  "bm25/test/docs": {
+   "recall@10": 0.278,
+   "recall@20": 0.34,
+   "ndcg@10": 0.225,
+   "hit@5": 0.444,
+   "n": 9
+  },
+  "cards/all/all": {
+   "recall@10": 0.251,
+   "recall@20": 0.322,
+   "ndcg@10": 0.227,
+   "hit@5": 0.547,
+   "n": 148
+  },
+  "cards/dev/all": {
+   "recall@10": 0.243,
+   "recall@20": 0.31,
+   "ndcg@10": 0.228,
+   "hit@5": 0.559,
+   "n": 93
+  },
+  "cards/dev/commits": {
+   "recall@10": 0.275,
+   "recall@20": 0.318,
+   "ndcg@10": 0.256,
+   "hit@5": 0.627,
+   "n": 75
+  },
+  "cards/dev/docs": {
+   "recall@10": 0.11,
+   "recall@20": 0.274,
+   "ndcg@10": 0.11,
+   "hit@5": 0.278,
+   "n": 18
+  },
+  "cards/test/all": {
+   "recall@10": 0.264,
+   "recall@20": 0.342,
+   "ndcg@10": 0.226,
+   "hit@5": 0.527,
+   "n": 55
+  },
+  "cards/test/commits": {
+   "recall@10": 0.28,
+   "recall@20": 0.353,
+   "ndcg@10": 0.249,
+   "hit@5": 0.565,
+   "n": 46
+  },
+  "cards/test/docs": {
+   "recall@10": 0.185,
+   "recall@20": 0.284,
+   "ndcg@10": 0.104,
+   "hit@5": 0.333,
+   "n": 9
+  },
+  "chunks/all/all": {
+   "recall@10": 0.31,
+   "recall@20": 0.416,
+   "ndcg@10": 0.27,
+   "hit@5": 0.554,
+   "n": 148
+  },
+  "chunks/dev/all": {
+   "recall@10": 0.31,
+   "recall@20": 0.431,
+   "ndcg@10": 0.267,
+   "hit@5": 0.548,
+   "n": 93
+  },
+  "chunks/dev/commits": {
+   "recall@10": 0.327,
+   "recall@20": 0.469,
+   "ndcg@10": 0.299,
+   "hit@5": 0.613,
+   "n": 75
+  },
+  "chunks/dev/docs": {
+   "recall@10": 0.24,
+   "recall@20": 0.272,
+   "ndcg@10": 0.133,
+   "hit@5": 0.278,
+   "n": 18
+  },
+  "chunks/test/all": {
+   "recall@10": 0.311,
+   "recall@20": 0.391,
+   "ndcg@10": 0.276,
+   "hit@5": 0.564,
+   "n": 55
+  },
+  "chunks/test/commits": {
+   "recall@10": 0.343,
+   "recall@20": 0.431,
+   "ndcg@10": 0.312,
+   "hit@5": 0.609,
+   "n": 46
+  },
+  "chunks/test/docs": {
+   "recall@10": 0.148,
+   "recall@20": 0.185,
+   "ndcg@10": 0.094,
+   "hit@5": 0.333,
+   "n": 9
+  },
+  "hybrid/all/all": {
+   "recall@10": 0.435,
+   "recall@20": 0.524,
+   "ndcg@10": 0.418,
+   "hit@5": 0.709,
+   "n": 148
+  },
+  "hybrid/dev/all": {
+   "recall@10": 0.427,
+   "recall@20": 0.505,
+   "ndcg@10": 0.4,
+   "hit@5": 0.677,
+   "n": 93
+  },
+  "hybrid/dev/commits": {
+   "recall@10": 0.478,
+   "recall@20": 0.556,
+   "ndcg@10": 0.455,
+   "hit@5": 0.76,
+   "n": 75
+  },
+  "hybrid/dev/docs": {
+   "recall@10": 0.213,
+   "recall@20": 0.291,
+   "ndcg@10": 0.172,
+   "hit@5": 0.333,
+   "n": 18
+  },
+  "hybrid/test/all": {
+   "recall@10": 0.448,
+   "recall@20": 0.555,
+   "ndcg@10": 0.448,
+   "hit@5": 0.764,
+   "n": 55
+  },
+  "hybrid/test/commits": {
+   "recall@10": 0.496,
+   "recall@20": 0.587,
+   "ndcg@10": 0.506,
+   "hit@5": 0.848,
+   "n": 46
+  },
+  "hybrid/test/docs": {
+   "recall@10": 0.204,
+   "recall@20": 0.389,
+   "ndcg@10": 0.149,
+   "hit@5": 0.333,
+   "n": 9
+  },
+  "passages/all/all": {
+   "recall@10": 0.311,
+   "recall@20": 0.431,
+   "ndcg@10": 0.275,
+   "hit@5": 0.601,
+   "n": 148
+  },
+  "passages/dev/all": {
+   "recall@10": 0.304,
+   "recall@20": 0.434,
+   "ndcg@10": 0.269,
+   "hit@5": 0.613,
+   "n": 93
+  },
+  "passages/dev/commits": {
+   "recall@10": 0.329,
+   "recall@20": 0.478,
+   "ndcg@10": 0.305,
+   "hit@5": 0.693,
+   "n": 75
+  },
+  "passages/dev/docs": {
+   "recall@10": 0.201,
+   "recall@20": 0.254,
+   "ndcg@10": 0.119,
+   "hit@5": 0.278,
+   "n": 18
+  },
+  "passages/test/all": {
+   "recall@10": 0.322,
+   "recall@20": 0.426,
+   "ndcg@10": 0.284,
+   "hit@5": 0.582,
+   "n": 55
+  },
+  "passages/test/commits": {
+   "recall@10": 0.356,
+   "recall@20": 0.465,
+   "ndcg@10": 0.322,
+   "hit@5": 0.63,
+   "n": 46
+  },
+  "passages/test/docs": {
+   "recall@10": 0.148,
+   "recall@20": 0.222,
+   "ndcg@10": 0.089,
+   "hit@5": 0.333,
+   "n": 9
+  },
+  "semantic/all/all": {
+   "recall@10": 0.36,
+   "recall@20": 0.421,
+   "ndcg@10": 0.337,
+   "hit@5": 0.662,
+   "n": 148
+  },
+  "semantic/dev/all": {
+   "recall@10": 0.343,
+   "recall@20": 0.403,
+   "ndcg@10": 0.328,
+   "hit@5": 0.645,
+   "n": 93
+  },
+  "semantic/dev/commits": {
+   "recall@10": 0.395,
+   "recall@20": 0.46,
+   "ndcg@10": 0.382,
+   "hit@5": 0.747,
+   "n": 75
+  },
+  "semantic/dev/docs": {
+   "recall@10": 0.126,
+   "recall@20": 0.163,
+   "ndcg@10": 0.105,
+   "hit@5": 0.222,
+   "n": 18
+  },
+  "semantic/test/all": {
+   "recall@10": 0.388,
+   "recall@20": 0.452,
+   "ndcg@10": 0.351,
+   "hit@5": 0.691,
+   "n": 55
+  },
+  "semantic/test/commits": {
+   "recall@10": 0.435,
+   "recall@20": 0.511,
+   "ndcg@10": 0.406,
+   "hit@5": 0.804,
+   "n": 46
+  },
+  "semantic/test/docs": {
+   "recall@10": 0.148,
+   "recall@20": 0.148,
+   "ndcg@10": 0.067,
+   "hit@5": 0.111,
+   "n": 9
+  }
+ },
+ "ms_median": {
+  "semantic": 22.9,
+  "bm25": 6.3,
+  "cards": 24.9,
+  "chunks": 46.8,
+  "passages": 47.6,
+  "hybrid": 86.3
+ },
+ "errors": {}
+}

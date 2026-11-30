@@ -54,6 +54,11 @@ public sealed class Conversation
     /// is there. Not <see cref="ProjectKey"/> (a Code Arena repository's key) and not the assistant (whose column is "ProjectId").
     /// </summary>
     public Guid? WorkProjectId { get; set; }
+    /// <summary>
+    /// The Core Intel scope it is locked to (Llm.Core.CoreIntel.Scope): its retrieval, tools and citations stay inside it. Set by the
+    /// person (or from its project's), never by the model; null: no scope, everything the person may read.
+    /// </summary>
+    public Guid? ScopeId { get; set; }
     /// <summary>What memory has read of it: its messages up to this one (by their sequence), reflected on as it went quiet.</summary>
     public int ReflectedSequence { get; set; }
     /// <summary>

@@ -85,6 +85,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/admin/quality': 'quality',
   '/admin/indexing': 'indexing',
   '/admin/packs': 'packs',
+  '/admin/scopes': 'scopes',
   '/admin/explore': 'explore',
   '/admin/monitoring': 'monitoring',
   '/admin/dashboards': 'dashboards',

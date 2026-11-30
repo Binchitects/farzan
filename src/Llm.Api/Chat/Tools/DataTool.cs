@@ -13,7 +13,7 @@ namespace Llm.Api.Chat.Tools;
 /// Company data in the chat: the databases an admin connected and the person may ask; the model reads their open tables,
 /// writes SQL and runs it read only (each query kept for admins, as on the Data page). The answer shows the rows.
 /// </summary>
-public sealed class DataTool(DataQuestions questions, AppDbContext db) : IChatTool
+public sealed class DataTool(DataQuestions questions, AppDbContext db, CoreIntel.ScopeService scopes) : IChatTool
 {
     public const string ToolId = "data";
     private const int RowsShown = 50;
@@ -46,7 +46,8 @@ public sealed class DataTool(DataQuestions questions, AppDbContext db) : IChatTo
 
     private async Task<ToolResult> CallAsync(ToolContext context, string name, JsonObject args, CancellationToken ct)
     {
-        var sources = await questions.SourcesForAsync(context.User, ct);
+        // A chat locked to a scope asks only its connections and tables.
+        var sources = await questions.SourcesForAsync(context.User, ct, await scopes.ForChatAsync(context.User, context.Conversation, ct));
         if (name == "data_tables")
         {
             if (sources.Count == 0)

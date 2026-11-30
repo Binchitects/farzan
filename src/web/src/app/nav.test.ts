@@ -35,8 +35,9 @@ describe('nav', () => {
     expect(without).not.toContain('Indexing')
     expect(without).not.toContain('Logs')
     expect(without).toContain('Chat')
-    // The core-intel section has nothing left, so it is gone.
-    expect(visibleNavigation({ isAdmin: true, featuresOff: ['core-intel'] }).map((s) => s.title)).not.toContain('Core Intel')
+    // Without the code index the section keeps only Scopes, which documents and data have too.
+    const section = visibleNavigation({ isAdmin: true, featuresOff: ['core-intel'] }).find((s) => s.title === 'Core Intel')
+    expect(section?.items.map((i) => i.title)).toEqual(['Scopes'])
     for (const item of navigation.flatMap((s) => s.items)) if (item.feature) expect(features, item.title).toContain(item.feature)
   })
 

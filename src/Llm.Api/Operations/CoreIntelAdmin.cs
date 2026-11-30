@@ -36,7 +36,7 @@ public sealed class CoreIntelAdmin(HttpClient http, IOptions<CoreIntelOptions> o
             throw new CoreIntelException($"{Brand.CoreIntel} is not configured (CORE_INTEL_ADMIN_TOKEN is empty, or the core-intel profile is off).", 404);
         }
         using var req = new HttpRequestMessage(method, new Uri(options.Value.Url.TrimEnd('/') + "/admin/" + path));
-        req.Headers.Add("X-Code-Intel-Admin-Token", options.Value.AdminToken);
+        req.Headers.Add("X-Core-Intel-Admin-Token", options.Value.AdminToken);
         if (body is not null)
         {
             req.Content = JsonContent.Create(body);

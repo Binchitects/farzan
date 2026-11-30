@@ -1,0 +1,1981 @@
+[
+ {
+  "id": "binchitects/code-arena:commit:bca88f9b97e6",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the GPU renderer cuts a stroked arc into a few pieces, so the window keeps drawing once a turn begins",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/Cargo.toml",
+   "binchitects/code-arena:crates/ca-native/src/widgets/spin.rs",
+   "binchitects/code-arena:third_party/floem_vger_renderer/src/lib.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:22b2e5115693",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "tests that need a Unix shell or Linux's refusals are kept to those systems, test builds carry no debug information, and a release builds every system whatever a test says",
+  "answers": [
+   "binchitects/code-arena:.github/workflows/ci.yml",
+   "binchitects/code-arena:.github/workflows/release.yml",
+   "binchitects/code-arena:crates/ca-agent/src/code_mode.rs",
+   "binchitects/code-arena:crates/ca-agent/src/hooks.rs",
+   "binchitects/code-arena:crates/ca-net/src/lib.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:ab389a1a0554",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the chat stops following on any scroll up while an answer streams, and Sessions is fourth on the activity bar",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/agent/thread.rs",
+   "binchitects/code-arena:crates/ca-native/src/dock.rs",
+   "binchitects/code-arena:crates/ca-native/src/layout.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:729d70e9119c",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the style tests say what they expect instead of unwrapping, as clippy asks",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/colors.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/tabs.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/tree.rs",
+   "binchitects/code-arena:crates/ca-native/src/workbench.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:74a725c8a195",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "what a slice of the session's messages leaves is taken on the window's timer, after the frame is drawn, not called again at once",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/ext.rs",
+   "binchitects/code-arena:crates/ca-native/src/inbox.rs",
+   "binchitects/code-arena:crates/ca-native/src/lib.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:cc5c2cbe8b0b",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Remove All and Enable/Disable All Breakpoints send each changed file once; the Breakpoints header always has Remove All",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/debug/editor.rs",
+   "binchitects/code-arena:crates/ca-native/src/explorer.rs",
+   "binchitects/code-arena:crates/ca-native/src/run_debug.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:82203c6ef31b",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "syntax colours follow every editor's edits themselves, lines laid out before the edit is told of included, and a second edit does not keep lines parsed before the first",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/compare/mod.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/disk.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/folding.rs",
+   "binchitects/code-arena:crates/ca-native/src/highlight.rs",
+   "binchitects/code-arena:crates/ca-native/src/settings/mod.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:b35677547b90",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a right-click in the terminal shows VS Code's terminal menu instead of pasting, and a terminal's tab has its menu",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/menus.rs",
+   "binchitects/code-arena:crates/ca-native/src/terminal.rs",
+   "binchitects/code-arena:crates/ca-settings/src/ide_schema.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:170987c74dbf",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "carets and text boxes blink only while they have the focus, so an idle window stops repainting",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/editor/options.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/mod.rs",
+   "binchitects/code-arena:third_party/floem/src/action.rs",
+   "binchitects/code-arena:third_party/floem/src/views/editor/mod.rs",
+   "binchitects/code-arena:third_party/floem/src/views/text_input.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:82e9753cf34f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "syntax colours are parsed from the edit until a line ends as before, the rest a slice at a time, and kept across tab switches",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/compare/mod.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/disk.rs",
+   "binchitects/code-arena:crates/ca-native/src/highlight.rs",
+   "binchitects/code-arena:crates/ca-native/src/settings/mod.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:d906af5bc029",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "format the scroll bar, tab, status bar and focus ring changes",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/accessibility.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/tabs.rs",
+   "binchitects/code-arena:crates/ca-native/src/status_items.rs",
+   "binchitects/code-arena:crates/ca-native/src/statusbar.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:52458ca8686f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the Explorer's, Settings' and Keyboard Shortcuts' menus open where the right-click is, not where the pointer was last seen",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/explorer.rs",
+   "binchitects/code-arena:crates/ca-native/src/keymap/editor.rs",
+   "binchitects/code-arena:crates/ca-native/src/settings/editor.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:d0c16319e901",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the chat's messages, code blocks and input open VS Code's menu on a right-click: Copy, Copy All, Insert at Cursor, Cut, Paste, Select All",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/agent/composer.rs",
+   "binchitects/code-arena:crates/ca-native/src/agent/thread.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/editing.rs",
+   "binchitects/code-arena:crates/ca-native/src/prose.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:6f0661d8135e",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Search results, the Output and the Debug Console open VS Code's menu on a right-click: Dismiss, Replace, Copy, Copy Path, Copy All, Clear",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/debug_console.rs",
+   "binchitects/code-arena:crates/ca-native/src/output.rs",
+   "binchitects/code-arena:crates/ca-native/src/search.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/popup.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:8a3cca97d39f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "buttons have button.border and 2 px corners, a search option on has inputOption.active colours, and the title bar dims while another window has the keys",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/colors.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/mod.rs",
+   "binchitects/code-arena:crates/ca-native/src/workbench.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:c9d81e70a6a6",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "VS Code's scroll bars in every scroll view: 10 px square sliders in scrollbarSlider's colours over no track, the editor's 14 px over its overview ruler",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/colors.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/folding.rs",
+   "binchitects/code-arena:crates/ca-native/src/workbench.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:a876562f83f6",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "print how long a streamed answer, its thinking and a burst of messages take to read in",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/agent/answer.rs",
+   "binchitects/code-arena:crates/ca-native/src/lib.rs",
+   "binchitects/code-arena:crates/ca-native/src/markdown.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:0f41dd29d85a",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a streamed answer reads again only the blocks after its settled ones, and its thinking only the paragraph written on",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/agent/answer.rs",
+   "binchitects/code-arena:crates/ca-native/src/markdown.rs",
+   "binchitects/code-arena:crates/ca-native/src/prose.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:2097557db2c0",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "take the session's messages a few milliseconds a frame, a burst's words and output joined into one message",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/Cargo.toml",
+   "binchitects/code-arena:crates/ca-native/src/ext.rs",
+   "binchitects/code-arena:crates/ca-native/src/inbox.rs",
+   "binchitects/code-arena:crates/ca-native/src/lib.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:628dae272d05",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the UI tests can draw the window with the GPU renderer people's windows use, on a GPU in software; that renderer, kept here, draws cubic curves instead of stopping",
+  "answers": [
+   "binchitects/code-arena:Cargo.toml",
+   "binchitects/code-arena:scripts/ui-test.sh",
+   "binchitects/code-arena:third_party/floem_vger_renderer/Cargo.toml",
+   "binchitects/code-arena:third_party/floem_vger_renderer/src/lib.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:d365b4feaee9",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a tooltip of the window's own that goes once the pointer leaves its part and never takes the pointer",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/docking.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/keys.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/window.rs",
+   "binchitects/code-arena:crates/ca-native/src/terminal.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/mod.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/tip.rs",
+   "binchitects/code-arena:crates/ca-native/src/workbench.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:8dd0295f5a8a",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "evaluate in the Call Stack's chosen frame and let go of a stop on Continue or Step",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/debug/toolbar.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug_console.rs",
+   "binchitects/code-arena:crates/ca-native/src/run_debug.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:aab0c01b8bc8",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "exception filters listed once the adapter is initialized, toolbar icons keyed",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/debug/toolbar.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/views.rs",
+   "binchitects/code-arena:crates/ca-native/src/run_debug.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:66bb7b0dd753",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the workspace's folders are added again before the window asks, and the window asks with each state",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_folders.rs",
+   "binchitects/code-arena:crates/ca-native/src/explorer.rs",
+   "binchitects/code-arena:crates/ca-native/src/workspaces.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:14f61b8ef4e2",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the Run and Debug view's code formatted",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/debug/launch.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/views.rs",
+   "binchitects/code-arena:crates/ca-native/src/run_debug.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:99432cf5a9f6",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "breakpoints in the glyph margin, the stopped frame, hover and inline values, Run to Cursor",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/colors.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/editor.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/session.rs",
+   "binchitects/code-arena:crates/ca-native/src/decor.rs",
+   "binchitects/code-arena:crates/ca-native/src/lib.rs",
+   "binchitects/code-arena:crates/ca-native/src/state.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:d3f2953c2e15",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Add Folder to Workspace, its roots in the Explorer, and .code-workspace files opened, saved and closed",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/explorer.rs",
+   "binchitects/code-arena:crates/ca-native/src/open_folder.rs",
+   "binchitects/code-arena:crates/ca-native/src/workspaces.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:607754981720",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the narrowing, ranking and screen tests hold the work done, not a clock a busy machine slows",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/palette.rs",
+   "binchitects/code-arena:crates/ca-native/src/terminal.rs",
+   "binchitects/code-arena:crates/ca-native/src/widgets/quick.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:ff79559dad1f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "folders added to the workspace are named by their whole path, listed, opened and searched",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_files.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_lsp.rs",
+   "binchitects/code-arena:crates/ca-workspace/src/paths.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:45632f686d70",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Run check in the Problems view, pulsing while the project's check runs, and its status line",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/ext.rs",
+   "binchitects/code-arena:crates/ca-native/src/lib.rs",
+   "binchitects/code-arena:crates/ca-native/src/problems.rs",
+   "binchitects/code-arena:crates/ca-native/src/project_check.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:0e010c94bb8e",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the driver runs the project's check and reads its problems",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_matchers.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_problems.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_problems/check.rs",
+   "binchitects/code-arena:crates/ca-settings/src/ide_schema.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:c6b92a05db03",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a debug session is stopped once, and its debuggee's environment is tested",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/tests.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:e41109e81200",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a program that ended has its adapter let go, the debuggee gets the person's environment, and the window's lists are keyed by its name",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session/tests.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/start.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/session.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:27d411af1dad",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the relay's names as the lints want them, and its session test waits for the writer",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session/tests.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/start.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/start/tests.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_tasks.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/session.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:cfe7c2de608f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Ctrl+F5 runs a launch configuration without debugging",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/run.rs",
+   "binchitects/code-arena:crates/ca-native/src/ext.rs",
+   "binchitects/code-arena:crates/ca-native/src/lib.rs",
+   "binchitects/code-arena:crates/ca-native/src/run_plain.rs",
+   "binchitects/code-arena:crates/ca-native/src/tasks_run.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:6ecf4fe5edf2",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "run a launch configuration without debugging in a terminal of its own",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/configs.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/run.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_tasks.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:909884eefba0",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Start Debugging (F5), Select and Start Debugging, Stop and Restart in the window, with the DAP handshake, reattach and read-only sources",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/session/tests.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/start.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/mod.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/session.rs",
+   "binchitects/code-arena:crates/ca-native/src/debug/source_tab.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/mod.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:2587d0b18c4f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "format and lint the language server features",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/complete.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/completion.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/highlights.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/hover.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/signature.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:6aa773240b31",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "go to definition, declaration, type definition, implementations and references from a language server, the peek, rename and document symbols",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/colors.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/navigate.rs",
+   "binchitects/code-arena:crates/ca-native/src/outline.rs",
+   "binchitects/code-arena:crates/ca-native/src/peek.rs",
+   "binchitects/code-arena:crates/ca-native/src/quick_modes.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:2efd597e829a",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "language server diagnostics in Problems, code actions in the light bulb and Ctrl+., server formatting when the project has no formatter",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/format.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/actions.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/client.rs",
+   "binchitects/code-arena:crates/ca-native/src/problems.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:879431199471",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "language server hover, parameter hints and document highlights",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/colors.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/highlights.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/hover.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/features/signature.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:e91827d3207f",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a resize holds the pseudo console against its close, Windows paths stay as Explorer takes them, Nemo quotes folders and the launcher waits for the IDE, not its stderr",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/bin/code-arena-ide.rs",
+   "binchitects/code-arena:crates/ca-cli/src/desktop.rs",
+   "binchitects/code-arena:crates/ca-pty/src/conpty.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:69b8234b9e5d",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "rustfmt the launcher, desktop and ConPTY",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/bin/code-arena-ide.rs",
+   "binchitects/code-arena:crates/ca-cli/src/desktop.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_files.rs",
+   "binchitects/code-arena:crates/ca-pty/src/conpty.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:6c09c3e00584",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "code-arena install adds the desktop's shortcuts and Open in Code Arena on folders, and uninstall takes them away",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/bin/code-arena-ide.rs",
+   "binchitects/code-arena:crates/ca-cli/src/desktop.rs",
+   "binchitects/code-arena:crates/ca-cli/src/main.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:419f37c85722",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a review's findings are read past fences in them, a review left in another folder says nothing more, a new file is read no further than shown, and the plan's words",
+  "answers": [
+   "binchitects/code-arena:crates/ca-agent/src/review.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_review.rs",
+   "binchitects/code-arena:crates/ca-native/src/review.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:3da84e457531",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "code-arena-ide has no console on Windows and shows why the IDE stopped, with where its log is",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/bin/code-arena-ide.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_files.rs",
+   "binchitects/code-arena:crates/ca-cli/src/log.rs",
+   "binchitects/code-arena:crates/ca-cli/src/main.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:43814ddd8b0c",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "lint and format of the extensions' contributions",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/explorer.rs",
+   "binchitects/code-arena:crates/ca-native/src/extensions_apply.rs",
+   "binchitects/code-arena:crates/ca-native/src/extensions_apply/icons.rs",
+   "binchitects/code-arena:crates/ca-native/src/language.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:d912ba3168a9",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "extension themes, file icon themes, snippets, languages, keys and setting defaults applied",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/editor/editing.rs",
+   "binchitects/code-arena:crates/ca-native/src/editor/tabs.rs",
+   "binchitects/code-arena:crates/ca-native/src/explorer.rs",
+   "binchitects/code-arena:crates/ca-native/src/extensions_apply.rs",
+   "binchitects/code-arena:crates/ca-native/src/extensions_apply/icons.rs",
+   "binchitects/code-arena:crates/ca-native/src/keymap/mod.rs",
+   "binchitects/code-arena:crates/ca-native/src/language.rs",
+   "binchitects/code-arena:crates/ca-native/src/settings/mod.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:fc2aeb27dc4e",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a failed or taken language server stays so across lists, and positions and URIs read back",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/lsp/client.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/sync.rs",
+   "binchitects/code-arena:crates/ca-native/src/output.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:f09975fdec79",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the language server client passes the lints",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/complete.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/client.rs",
+   "binchitects/code-arena:crates/ca-native/src/output.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:3da73bee5230",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a file that is not text is kept as unread, a scan always ends, and index state is building only while one runs",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_symbols.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/tests.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/tools.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:14c1d7b5d36a",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a task named by a variable is not an error; debugpy asked again once installed",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/adapters.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/configs.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/tests.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:4e97994d071e",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a trusted folder's own Python finds debugpy; lints",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/adapters.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/configs.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/tests.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:c5546e2dae7c",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "language server client, document sync, status item and Output view",
+  "answers": [
+   "binchitects/code-arena:crates/ca-native/src/complete.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/client.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/status.rs",
+   "binchitects/code-arena:crates/ca-native/src/lsp/sync.rs",
+   "binchitects/code-arena:crates/ca-native/src/output.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:a3a9dc0d81d2",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "debug adapters, launch configurations and processes in the driver",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/adapters.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/configs.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_dap/tests.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_tasks.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_vars.rs",
+   "binchitects/code-arena:crates/ca-settings/src/ide_schema.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:c9c683f819bb",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the code index formatted and its conditions joined",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_symbols.rs",
+   "binchitects/code-arena:crates/ca-native/src/model.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/parse.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/tools.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:bff7661f9037",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "Go to Symbol in Workspace reads the kept code index, index state, code-arena index and search, and /index",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/chat/mod.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_chat/builtins.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_files.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_symbols.rs",
+   "binchitects/code-arena:crates/ca-cli/src/index_cli.rs",
+   "binchitects/code-arena:crates/ca-cli/src/main.rs",
+   "binchitects/code-arena:crates/ca-cli/src/session.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/tools.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:ef6b9a4a75f7",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a persistent code index of the folder's symbols, imports, names and words, and the agent's code tools",
+  "answers": [
+   "binchitects/code-arena:Cargo.toml",
+   "binchitects/code-arena:crates/ca-tools/Cargo.toml",
+   "binchitects/code-arena:crates/ca-tools/src/code_index.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/parse.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/tests.rs",
+   "binchitects/code-arena:crates/ca-tools/src/code_index/tools.rs",
+   "binchitects/code-arena:crates/ca-tools/src/lib.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/code-arena:commit:5fdc6d94477c",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "a problem said twice is kept once; term start keeps its form",
+  "answers": [
+   "binchitects/code-arena:crates/ca-cli/src/ide_ext.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_files.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_matchers.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_tasks.rs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/code-arena:commit:30548ef6e511",
+  "kind": "commits",
+  "repo": "binchitects/code-arena",
+  "question": "the security review's tests say what they expect",
+  "answers": [
+   "binchitects/code-arena:crates/ca-arena/src/security.rs",
+   "binchitects/code-arena:crates/ca-cli/src/ide_problems/security.rs",
+   "binchitects/code-arena:crates/ca-native/src/security_review.rs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:CONTRIBUTING.md#Licensing of contributions",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Licensing of contributions: Farzan Arena is offered under the AGPL-3.0 and under a commercial license ( ).",
+  "answers": [
+   "binchitects/farzan:docs/compliance/licence-policy.yaml",
+   "binchitects/farzan:tools/licence-check.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:LICENSING.md#Third-party components",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Third-party components: Components and data from others keep their own licenses, and those licenses, not this one, govern them.",
+  "answers": [
+   "binchitects/farzan:tools/licence-check.py",
+   "binchitects/farzan:docs/compliance/licence-policy.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/code-intel/knowledge-packs.md#The Common Criteria: the commoncriteria pack",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "The Common Criteria: the commoncriteria pack: The pack is the Common Criteria in full, and every Protection Profile its schemes publish: Facet What Pages --- --- --- , CC:2022 Parts 1 to 5 and the CEM:2022, a page per section 398, 89 , CC 3.1 Revision 5 Parts 1 to 3 and its CEM, still used by many evaluations 336, 88 a page per class, family, component and EAL, from the CC's own XML ( , ) 1,046 th",
+  "answers": [
+   "binchitects/farzan:tools/cc-texts.py",
+   "binchitects/farzan:tools/packs-weekly.py"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/code-intel/knowledge-packs.md#ISO standards: the iso pack",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "ISO standards: the iso pack: The pack is ISO's catalogue of every deliverable, as ISO publishes it in under the Open Data Commons Attribution License v1.0 (ODC-By 1.0): 81,910 deliverables (International Standards, technical specifications and reports, guides, PAS, IWAs, the old ISO Recommendations, and their amendments and corrigenda), 810 technical committees and the ICS.",
+  "answers": [
+   "binchitects/farzan:tools/iso-catalog.py",
+   "binchitects/farzan:tools/packs-weekly.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/code-intel/knowledge-packs.md#Security: the security pack",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Security: the security pack: The pack is what is known of software weaknesses and how to find and fix them, for the security review and Fix it: Source What Symbols Licence --- --- --- --- MITRE CWE each weakness: consequences, detection, mitigations, the demonstrative examples (bad and good code), observed CVEs, related attack patterns MITRE's terms of use MITRE CAPEC each attack pattern: executio",
+  "answers": [
+   "binchitects/farzan:tools/fetch-security-sources.sh",
+   "binchitects/farzan:tools/security-texts.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/compliance/README.md#The documents",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "The documents: What a company needs beside the software, here to adapt: - : every control as an auditor reads it, with the clauses it serves, the tests that prove it and the company's part.",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:docs/compliance/frameworks.yaml",
+   "binchitects/farzan:tools/compliance-docs.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/compliance/README.md#Supply chain",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Supply chain: `` ` dotnet list package .sha256`, and prints what it found, worst first.",
+  "answers": [
+   "binchitects/farzan:tools/release-scan.py",
+   "binchitects/farzan:docs/compliance/accepted-vulnerabilities.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/compliance/README.md#When a change weakens a control",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "When a change weakens a control: A release that makes a control weaker (a shorter list of what is audited, a default made looser, a check removed) says so under Weakened controls in its entry, naming the control's id and why.",
+  "answers": [
+   "binchitects/farzan:tools/compliance-docs.py",
+   "binchitects/farzan:docs/compliance/controls.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/code-arena-parity.md#1. Approach",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "1. Approach: Keep the agent loop on the person's machine.",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/IdentityWiring.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/CodeArenaSync.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/code-index.md#Harness",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Harness: - Results go to and , with a row in the table.",
+  "answers": [
+   "binchitects/farzan:evals/run_code_index.py",
+   "binchitects/farzan:evals/run_tool_modes.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/own-gateway.md#1.1 Entry points",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "1.1 Entry points: Path(s) Methods Callers Today New --- --- --- --- --- , POST, plus OPTIONS (missing today) API keys, Code Arena, Code Studio workspaces, agents :430-431 → LiteLLM : Admission, answer cache, prompt log, KeyLine, AnswerGate, slot pin, , POST, OPTIONS Claude Code ( , :227-299) :434-438, LiteLLM translates Anthropic adapter (§1.5) → the same pipeline as chat completions , POST Claude",
+  "answers": [
+   "binchitects/farzan:src/web/src/pages/setup-tools.ts",
+   "binchitects/farzan:deploy/docker-compose.yml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/own-gateway.md#4. Deployment",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "4. Deployment: Compose ( ): - Delete the service (:157-172).",
+  "answers": [
+   "binchitects/farzan:deploy/docker-compose.yml",
+   "binchitects/farzan:deploy/scale.yml",
+   "binchitects/farzan:src/CodeIntel/Platform/Gateway.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/v5.9-code-review-access.md#Farzan Graph and GitLab",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Farzan Graph and GitLab: Farzan Graph's token is read-only already.",
+  "answers": [
+   "binchitects/farzan:tools/test-gitlab/seed.py",
+   "binchitects/farzan:src/CodeIntel/Access/Acl.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/CodeIntelMcp.cs",
+   "binchitects/farzan:src/CodeIntel/Indexing/Mirror.cs",
+   "binchitects/farzan:src/Llm.Api/Schedules/Triggers.cs",
+   "binchitects/farzan:clients/gitlab-ci/arena-review.yml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/v5.9-code-review-access.md#What the app already has",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "What the app already has: stores tokens encrypted with and refreshes OAuth tokens ( ).",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Plugins/PersonCredentials.cs",
+   "binchitects/farzan:src/Llm.Api/Safeguards/Secrets.cs",
+   "binchitects/farzan:src/Llm.Api/ArenaMcp/McpTools.cs",
+   "binchitects/farzan:src/web/src/pages/chat/canvas-diff.ts",
+   "binchitects/farzan:tools/test-gitlab/run.sh"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/v5.9-code-review-access.md#Access control today",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Access control today: One Identity role pair , and ( :86-91).",
+  "answers": [
+   "binchitects/farzan:src/Llm.Core/Identity/AppUser.cs",
+   "binchitects/farzan:src/Llm.Api/Access/AccessService.cs",
+   "binchitects/farzan:src/CodeIntel/Platform/PlatformApi.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/v5.9-code-review-access.md#14. Risks",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "14. Risks: Prompt injection through MR text and code.",
+  "answers": [
+   "binchitects/farzan:src/CodeIntel/Access/Acl.cs",
+   "binchitects/farzan:src/CodeIntel/Indexing/Mirror.cs",
+   "binchitects/farzan:src/CodeIntel/Server/CodeIntelServer.cs",
+   "binchitects/farzan:src/Llm.Api/Schedules/Triggers.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PersonCredentials.cs",
+   "binchitects/farzan:src/Llm.Api/Safeguards/Secrets.cs",
+   "binchitects/farzan:src/Llm.Api/Access/AccessService.cs",
+   "binchitects/farzan:src/Llm.Core/Access/Groups.cs",
+   "binchitects/farzan:src/Llm.Core/Identity/AppUser.cs",
+   "binchitects/farzan:src/Llm.Api/Models/KeyAccess.cs",
+   "binchitects/farzan:src/Llm.Api/ArenaMcp/McpTools.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/design/v5.9-rooms.md#1. What exists today (evidence)",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "1. What exists today (evidence): Data model - has a single owner ( ) and one shared , which marks the branch on screen ( :8, :31).",
+  "answers": [
+   "binchitects/farzan:src/Llm.Core/Chat/ChatEntities.cs",
+   "binchitects/farzan:src/Llm.Core/Data/AppDbContext.cs",
+   "binchitects/farzan:src/Llm.Core/Chat/QueuedMessage.cs",
+   "binchitects/farzan:src/Llm.Core/Chat/QualityEntities.cs",
+   "binchitects/farzan:src/Llm.Core/Chat/Canvas.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatEndpoints.cs",
+   "binchitects/farzan:src/Llm.Core/Identity/AppUser.cs",
+   "binchitects/farzan:src/Llm.Core/Access/Groups.cs",
+   "binchitects/farzan:src/Llm.Api/Access/SharingEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/AnswerJobs.cs",
+   "binchitects/farzan:src/web/src/pages/chat/api.ts",
+   "binchitects/farzan:src/Llm.Api/Operations/Replicas.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/Credit.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCatalog.cs",
+   "binchitects/farzan:src/Llm.Api/Safeguards/Safeguards.cs",
+   "binchitects/farzan:src/Llm.Api/Retention/Retention.cs",
+   "binchitects/farzan:src/Llm.Api/Knowledge/KnowledgeTool.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/development.md#Releasing",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Releasing: A release is a tag, , on a commit of whose suites all pass.",
+  "answers": [
+   "binchitects/farzan:tools/release-scan.py",
+   "binchitects/farzan:tools/licence-check.py",
+   "binchitects/farzan:docs/compliance/licence-policy.yaml",
+   "binchitects/farzan:deploy/scripts/make-installer.sh"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/measurements/tests.md#Llm.Tests (the app and its API)",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Llm.Tests (the app and its API): Before After --- --- --- Tests 1,780 1,798 (+18: prompt log reports, admin assistant, accounting, forced projects, project keys, decks) Wall time, with coverage 1 h 57 min (one process, every class in turn) 37.1 min (3 shards side by side, built once) Test time summed 104.3 min 65.3 min Llm.Api lines / branches 88.6% / 73.7% 88.7% / 73.4% Llm.Core lines / branches ",
+  "answers": [
+   "binchitects/farzan:tools/test-shards.py",
+   "binchitects/farzan:docs/compliance/controls.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/multi-gpu-server.md#5.8 Load testing plan",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "5.8 Load testing plan: already has single, parallel, staggered, long-paste, overflow, isolation and prefix scenarios.",
+  "answers": [
+   "binchitects/farzan:deploy/scripts/multiuser-bench.py",
+   "binchitects/farzan:deploy/scripts/scale-test.py"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/multi-gpu-server.md#8. Ordered implementation plan (each commit shippable; tests use fakes, no new GPU needed)",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "8. Ordered implementation plan (each commit shippable; tests use fakes, no new GPU needed): Fake vLLM for tests and dev.",
+  "answers": [
+   "binchitects/farzan:deploy/fake-gpu.yml",
+   "binchitects/farzan:tools/fake-vllm/fake_vllm.py",
+   "binchitects/farzan:deploy/services/gpu-probe.py",
+   "binchitects/farzan:deploy/services/vllm/supervisor.sh",
+   "binchitects/farzan:deploy/vllm-build.yml",
+   "binchitects/farzan:deploy/pitr.yml",
+   "binchitects/farzan:deploy/scripts/gpu-check.sh"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/multi-gpu-server.md#Repo facts this design builds on",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Repo facts this design builds on: Multi-GPU support already in the code: - : , , , .",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Models/ModelAdvisor.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCatalog.cs",
+   "binchitects/farzan:deploy/services/sd-serve.sh",
+   "binchitects/farzan:deploy/services/llamacpp/router.sh",
+   "binchitects/farzan:src/Llm.Api/Chat/AnswerGate.cs",
+   "binchitects/farzan:src/Llm.Api/Operations/Replicas.cs",
+   "binchitects/farzan:deploy/docker-compose.yml",
+   "binchitects/farzan:deploy/scale.yml",
+   "binchitects/farzan:deploy/helm/arena/templates/engines.yaml",
+   "binchitects/farzan:deploy/scripts/scale-test.py",
+   "binchitects/farzan:deploy/scripts/multiuser-bench.py"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/scripts.md#Every script",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Every script: prints this list from the scripts themselves.",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:docs/compliance/licence-policy.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/testing.md#1. What runs today",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "1. What runs today: layer entry point asserts needs --- --- --- --- Farzan Graph ; also the image's stage and CI; in every route of its own app has its help; config and credentials, the parser, the index store (FTS, the allowlist on every scoped query, references, impact), indexing against a git fixture, packs, the server (MCP, the admin surface, the chat-client token) and the standalone app nothi",
+  "answers": [
+   "binchitects/farzan:deploy/helm/check-chart.py",
+   "binchitects/farzan:tools/offline-e2e/run.sh",
+   "binchitects/farzan:tools/offline-e2e/data.py"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/testing.md#Verified by hand, 2026-09-15",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "Verified by hand, 2026-09-15: The per-person path was exercised end to end against a real GitLab CE for the first time, which had been the largest untested claim in the project: `` ` restart: \"no\" unless-stopped ` curl -fsS http://localhost:8929/-/readiness healthy docker exec ` code-intel index disk I/O error http://localhost:8929 CODE INTEL GITLAB URL .env CodeIntelIndexStale` fires and the app'",
+  "answers": [
+   "binchitects/farzan:tools/test-gitlab/run.sh",
+   "binchitects/farzan:tools/test-gitlab/docker-compose.yml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:doc:docs/testing.md#6. Priority",
+  "kind": "docs",
+  "repo": "binchitects/farzan",
+  "question": "6. Priority: Ordered by (risk × likelihood), not by effort: test why first --- --- --- 1 S6.2 restore round trip — scripted ( ); next, run it after every backup the only operation that can destroy data 3 S2 for the ten unreferenced services closes the largest named hole 4 C2 TLS trust per runtime this is the failure users actually hit; four small tests ~~5~~ ~~ S9.3 genuinely offline start ~~ — do",
+  "answers": [
+   "binchitects/farzan:tools/offline-e2e/run.sh",
+   "binchitects/farzan:tools/test-gitlab/run.sh"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:39802c149dd3",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "chat.message.after model runs on each finished answer (a change replaces it on the page, a stop withholds it); file.uploaded.before store runs on a chat upload (renamed or refused), and file.uploaded is sent for pictures and sound too",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/ChatEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.Plugins.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PluginUploads.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:0f0fba9f1b49",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Every model has its test: Test on each chat model of any source and on each media model; a picture model makes a picture as big as asked at two sizes, a video model a clip, a speech model a sentence a speech-to-text model hears back, a speech-to-text model hears what a speech model said, each checked by a rule; their capacity so many a minute; tests",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Models/ModelBench.Media.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelBench.cs",
+   "binchitects/farzan:src/web/src/pages/admin/model-bench-kinds.ts",
+   "binchitects/farzan:src/web/src/pages/admin/model-bench.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/models.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:12cd0d60e044",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The plugin runtime's options in Settings and in the wiring; its health check (compose) and probes (the chart)",
+  "answers": [
+   "binchitects/farzan:deploy/docker-compose.yml",
+   "binchitects/farzan:deploy/helm/arena/templates/tools.yaml",
+   "binchitects/farzan:src/Llm.Api/Settings/InstallSettings.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsCatalog.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:ad54df38289f",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Accounting narrows to one person, group, project, model, source or kind (and any of them together): from each row's funnel, kept in the address, in its exports; the machine's cost stays whole, the use narrowed to gets its share of it and each row costs what it does in the whole report; the usage exports narrow by model, source and project, Usage by person's by the model chosen on it",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Reports/Accounting.cs",
+   "binchitects/farzan:src/Llm.Api/Reports/UsageReports.cs",
+   "binchitects/farzan:src/web/src/components/dashboards/dashboard-view.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/accounting.tsx",
+   "binchitects/farzan:src/web/src/pages/usage.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:d85e5d412b06",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "a dev install reaches only its developer by every door, the runtime gets only what its worker runs, frames get no popups, v2 installs with no or odd versions and v2's setting types upgrade, http.fetch refuses a name pointing inside, busy is not a fault",
+  "answers": [
+   "binchitects/farzan:deploy/services/plugins/supervisor.mjs",
+   "binchitects/farzan:src/Llm.Api/Plugins/ManifestReader.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PluginFrontEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PluginHost.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PluginRuntime.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PluginServerTool.cs",
+   "binchitects/farzan:src/web/src/plugins/plugin-frame.tsx",
+   "binchitects/farzan:src/web/vite.config.ts"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:53ba61c38f84",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "the plugin runtime's socket (compose) and TCP with a key (the chart, its own arena-plugins Secret) recorded with their reasons",
+  "answers": [
+   "binchitects/farzan:deploy/helm/arena/templates/app.yaml",
+   "binchitects/farzan:deploy/helm/arena/templates/secrets.yaml",
+   "binchitects/farzan:deploy/helm/arena/templates/tools.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:372ee9bc6cb7",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Help for a plugin's page (/p/:plugin/ ), as every page has",
+  "answers": [
+   "binchitects/farzan:src/web/src/help/pages-doc.ts",
+   "binchitects/farzan:src/web/src/help/route-help.ts",
+   "binchitects/farzan:src/web/src/help/topics.ts"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:00e6a435aeb0",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "the plugin runtime (TCP with PLUGINS KEY, made at the first install), only the app in and nothing out",
+  "answers": [
+   "binchitects/farzan:deploy/helm/arena/templates/app.yaml",
+   "binchitects/farzan:deploy/helm/arena/templates/secrets.yaml",
+   "binchitects/farzan:deploy/helm/arena/templates/tools.yaml",
+   "binchitects/farzan:deploy/helm/arena/values.yaml"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:bde165c55960",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Plugins' panels on the home page, a project's page and Admin → Overview; their events for projects, tasks, uploads and group members",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Access/GroupEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Plugins/PluginWork.cs",
+   "binchitects/farzan:src/Llm.Api/Projects/ProjectEndpoints.cs",
+   "binchitects/farzan:src/web/src/pages/admin/overview.tsx",
+   "binchitects/farzan:src/web/src/pages/home.tsx",
+   "binchitects/farzan:src/web/src/pages/projects/project.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:e52995cc80e4",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Dashboards per model and per GPU: a Model choice on Stack Performance, LLM Overview, LLM and users, Usage by person and Hardware (from the ledger, or the engines' labels), each engine metric and ledger panel narrowed to it ($ filter binds the choice as a parameter, never into the SQL); a GPU choice where panels are by GPU (the GPUs nvidia-smi numbers, query result label; a panel's series of the ot",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Dashboards/DashboardEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Dashboards/DashboardStore.cs",
+   "binchitects/farzan:src/Llm.Api/Dashboards/GatewayDatasource.cs",
+   "binchitects/farzan:src/Llm.Api/Dashboards/SqlMacros.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:5841cac9f46a",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Tests wait for a sign, not a sleep: the sandbox job loop's looks (its interval shortened in tests), the engine watcher's, media loop's and LDAP check's rounds, the GPU's line, the browser waiting for its person, the answer line's places, the prompt log flushed; JobRunnerTests 16 s → 5 s",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/Tools/Browser/BrowserSessions.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/Tools/Browser/BrowserTool.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/Tools/Sandbox.cs",
+   "binchitects/farzan:src/Llm.Api/Ldap/LdapSync.cs",
+   "binchitects/farzan:src/Llm.Api/Models/EngineWatcher.cs",
+   "binchitects/farzan:src/Llm.Api/Models/GpuShare.cs",
+   "binchitects/farzan:src/Llm.Api/Models/MediaControl.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:a27afeb1685d",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "maintenance on waits for the page's container to be healthy before Traefik sends everything to it (a status right after found it still starting); the offline test prints status when it fails",
+  "answers": [
+   "binchitects/farzan:deploy/docker-compose.yml",
+   "binchitects/farzan:deploy/scripts/installer.sh",
+   "binchitects/farzan:tools/offline-e2e/run.sh"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:251c533b9d4d",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The admin assistant's server (/api/admin-assistant): Arena's own API sent through the app's pipeline as the person signed in (their session, checks and permissions, no more); it finds the routes they may call with each change's body, reads freely, and a change is only proposed until their yes, made as them and audited (assistant.change.made, the change itself said to come through the assistant); a",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:src/Llm.Api/AdminHelp/AdminAssistant.cs",
+   "binchitects/farzan:src/Llm.Api/AdminHelp/AppPipeline.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/OneQuestion.cs",
+   "binchitects/farzan:src/Llm.Api/Identity/Audit.cs",
+   "binchitects/farzan:src/Llm.Api/IdentityWiring.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:40ea5b84d5c0",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Reports on a filtered prompt log (POST /api/admin/prompts/write): the lines the log's filters find (at most 2,000), read a part at a time by the model the reviewer chooses, as them, then one report in Markdown; prompts.review only, audited with who, the filters, the model and how many lines",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:src/Llm.Api/Quality/PromptLogEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Quality/PromptLogReports.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:705ca18e5bac",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Filters kept in the address (useFilters): the prompt log by words, person, model, the tool called, its run, state, tag and where, with Clear the filters; the audit log by words and action searched through every event on the server, and failures only",
+  "answers": [
+   "binchitects/farzan:src/web/src/lib/use-filters.ts",
+   "binchitects/farzan:src/web/src/pages/admin/audit.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/prompts.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:d5c8049973ab",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The prompt log keeps each API request whole: its new messages (since its thread's step before), its tools and settings, and the answer's whole thinking, words and tool calls with their arguments, zipped and sealed; a run (a chat or a Code Arena session) shown step by step by thread (Main, Sub-agent 1...); a chat question's answer round by round with each tool's result; gives each shard its own cop",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:src/Llm.Api/Gateway/AnswerCache.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/PromptLogWriter.cs",
+   "binchitects/farzan:src/Llm.Api/Quality/PromptLogDetail.cs",
+   "binchitects/farzan:src/Llm.Api/Quality/PromptLogEndpoints.cs",
+   "binchitects/farzan:src/Llm.Core/Chat/QualityEntities.cs",
+   "binchitects/farzan:src/Llm.Core/Data/AppDbContext.cs",
+   "binchitects/farzan:tools/test-shards.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:b8df78deeb34",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Projects in the browser: each chat's, session's and key's use; an admin puts the project on people (and takes it off), which the page says; a new key of one's own may be a project's",
+  "answers": [
+   "binchitects/farzan:src/web/src/components/app/own-keys.tsx",
+   "binchitects/farzan:src/web/src/pages/projects/api.ts",
+   "binchitects/farzan:src/web/src/pages/projects/project.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:3b39aa52fa4d",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Stack Performance's capacity is measured: each loaded model's best from its capacity test (arena model capacity tokens per second), not the busiest minute of seven days summed over models never loaded together; tokens a second per GPU by each model's share of it (arena model gpu share); idle speeds say so",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/LineMetrics.cs",
+   "binchitects/farzan:src/Llm.Api/IdentityWiring.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCapacity.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:d3e579596e61",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Decks in the browser: every layout and chart as the PowerPoint file draws them (in the template's or design's colours, words that read on each), the five designs, footer, numbers and transition, a deck from an outline or a document of one's own, and a PowerPoint file opened to revise",
+  "answers": [
+   "binchitects/farzan:src/web/src/pages/decks/deck-chart.tsx",
+   "binchitects/farzan:src/web/src/pages/decks/decks-api.ts",
+   "binchitects/farzan:src/web/src/pages/decks/decks.tsx",
+   "binchitects/farzan:src/web/src/pages/decks/present.tsx",
+   "binchitects/farzan:src/web/src/pages/decks/slide-form.tsx",
+   "binchitects/farzan:src/web/src/pages/decks/slide-view.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:5921a17b7d57",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Trivy over every image the stack runs, a critical failing it unless accepted (four in Debian bookworm with no fix, listed); gitleaks through goproxy.cn (Google's Go endpoints answer 403 here) and checked on a planted token; the maintenance page left out of the bundle's images; CHANGELOG for the images, Alloy, the speech image, backup schedule and maintenance",
+  "answers": [
+   "binchitects/farzan:deploy/scripts/make-installer.sh",
+   "binchitects/farzan:docs/compliance/accepted-vulnerabilities.yaml",
+   "binchitects/farzan:tools/image-scan.py"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:25b60a120d48",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Decks from an outline (as written, no model), a file or a canvas of the person's; a PowerPoint file opened to revise: its slides read (words, tables, charts, pictures, notes), the file kept, and given back with only the changed slides made anew, the rest byte for byte",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Decks/DeckEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckMaker.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckModel.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckOutline.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckPptx.Read.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckPptx.cs",
+   "binchitects/farzan:src/Llm.Core/Data/AppDbContext.cs",
+   "binchitects/farzan:src/Llm.Core/Decks/DeckEntities.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:f227cd3e5cff",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "15 layouts (agenda, comparison, table, stats, cards, process, timeline, closing added) drawn as PowerPoint's own tables and shapes; 8 chart types (bars across, stacked, area, pie, doughnut, scatter added); 5 built-in designs; footer, slide numbers, transitions, sections and links; words fitted to their boxes and crowded slides split; words on a colour in whichever of the theme's dark or light read",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Decks/DeckEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckMaker.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckModel.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckPptx.Default.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckPptx.Slides.cs",
+   "binchitects/farzan:src/Llm.Api/Decks/DeckPptx.cs",
+   "binchitects/farzan:src/Llm.Core/Data/AppDbContext.cs",
+   "binchitects/farzan:src/Llm.Core/Decks/DeckEntities.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:350c1c525839",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The stack without a GitLab: code-intel starts with its knowledge packs only (no placeholder address taken for a GitLab, then refused for want of a token), says why where a GitLab would be asked; the installer still leaves it out with none",
+  "answers": [
+   "binchitects/farzan:deploy/config/code-intel.yaml",
+   "binchitects/farzan:deploy/helm/arena/files/code-intel.yaml",
+   "binchitects/farzan:deploy/scripts/installer.sh",
+   "binchitects/farzan:src/CodeIntel/Access/Acl.cs",
+   "binchitects/farzan:src/CodeIntel/Cli/Commands.cs",
+   "binchitects/farzan:src/CodeIntel/Configuration/CodeIntelConfig.cs",
+   "binchitects/farzan:src/CodeIntel/Server/RepoAdmin.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:3e4650c54380",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "v8.1: the context stretched with YaRN on vLLM, SGLang and LMDeploy, as on llama.cpp",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Models/ModelAdvisor.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCatalog.cs",
+   "binchitects/farzan:src/Llm.Api/Models/VllmAdvisor.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:9cbe8f6b5f91",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Knowledge packs every week: fetched, built when changed, released",
+  "answers": [
+   "binchitects/farzan:deploy/scripts/make-installer.sh",
+   "binchitects/farzan:src/CodeIntel/Packs/Registry.cs",
+   "binchitects/farzan:src/CodeIntel/Server/CodeIntelServer.cs",
+   "binchitects/farzan:tools/packs-weekly.py",
+   "binchitects/farzan:tools/security-texts.py"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:06e18da7f661",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "header stats show the value now, whatever the time window",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Dashboards/DashboardEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Dashboards/DashboardStore.cs",
+   "binchitects/farzan:src/web/src/components/dashboards/panel.tsx",
+   "binchitects/farzan:src/web/src/components/dashboards/types.ts"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:3b24f3770d7b",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Our gateway, commit 16: its metrics on the app's /metrics (requests, times, first tokens, tokens, in flight, errors, refusals, fallbacks, the ledger behind), alert rules, and with Gateway:Mode own the Overview's Model gateway is the app's own health",
+  "answers": [
+   "binchitects/farzan:deploy/config/prometheus/rules/gateway.yml",
+   "binchitects/farzan:deploy/helm/arena/files/prometheus/rules/gateway.yml",
+   "binchitects/farzan:src/Llm.Api/Chat/LineMetrics.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/GatewayMetrics.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/ModelGateway.cs",
+   "binchitects/farzan:src/Llm.Api/IdentityWiring.cs",
+   "binchitects/farzan:src/Llm.Api/Operations/OperationsEndpoints.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:79dcd4b45022",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Our gateway, commit 15: OpenAI's Responses API answered by the app with Gateway:Mode own (one chat completion, the response and its events back), the legacy completions passed to the engine and booked, and a non-streamed answer booked by its usage",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Gateway/AnswerCache.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/ModelGateway.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/Protocols/AnthropicMessages.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/Protocols/OpenAiResponses.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:2a93ec69536f",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Our gateway, commit 14: Anthropic's Messages API answered by the app with Gateway:Mode own (one chat completion through the API's whole way, the message, its events and errors in Anthropic's shapes, count tokens by the engine's tokenizer, server tools refused clearly)",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Gateway/AnswerCache.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/OwnApi.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/Protocols/AnthropicMessages.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:cd07751e33cc",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Our gateway, commit 13: the model list, one model, model info and embeddings answered by the app with Gateway:Mode own (the key's models, copies kept out, LiteLLM's info shape for Code Arena, embeddings booked by their tokens), and 404 for what nothing here serves",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Gateway/ApiPassage.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/GatewayRoutes.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/ModelGateway.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/OwnApi.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:16af96757ed3",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Our gateway, commit 12: pictures, speech and transcriptions through the app's own gateway (the app's own and API keys', let in by Admission, booked per picture, character and second heard; transcriptions asked as verbose json and given back as asked; browsers' preflights answered)",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/GatewayChat.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/AnswerCache.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/KeyMedia.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/KeySpeech.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/ModelGateway.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:94d3531a32a2",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Our gateway, commit 11: API keys through the app's own gateway with Gateway:Mode own (Admission: key, expiry, person, API access, model, requests and tokens a minute shared in gateway.rate windows, the own key's budget, credit, safeguards, room for the model; refusals booked as refused, the clients' sentences and headers kept, the engine's own errors passed through)",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/GatewayChat.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/Admission.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/AnswerCache.cs",
+   "binchitects/farzan:src/Llm.Api/Gateway/ModelGateway.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:616b35d5f55d",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Accurate times: the agent's time is its requests' time with those at once counted once, a person's own time is from an answer's end to their next message (a break a minute), and their waiting from each question to its answer's end, on the project's page and reports",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Projects/ProjectReport.cs",
+   "binchitects/farzan:src/web/src/pages/projects/api.ts",
+   "binchitects/farzan:src/web/src/pages/projects/project.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:d5743826c57f",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Tokens in, cached and out apart: Accounting's rows, totals, time before and exports, the project's people and export, a person's usage card on their page, and the dashboards' token stats and people tables",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Projects/ProjectReport.cs",
+   "binchitects/farzan:src/Llm.Api/Reports/Accounting.cs",
+   "binchitects/farzan:src/web/src/pages/admin/accounting.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/person.tsx",
+   "binchitects/farzan:src/web/src/pages/projects/api.ts",
+   "binchitects/farzan:src/web/src/pages/projects/project.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:6cd34fa03144",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The names people see are set at build time: branding.env, PRODUCT NAME and CODE INTEL NAME",
+  "answers": [
+   "binchitects/farzan:deploy/docker-compose.yml",
+   "binchitects/farzan:src/Shared/Brand.cs",
+   "binchitects/farzan:src/web/src/env.d.ts",
+   "binchitects/farzan:src/web/src/lib/brand.ts",
+   "binchitects/farzan:src/web/vite.config.ts"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:51019272ab07",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Three sidebars: the workspace's, the dashboards' and the administration's, ordered by use",
+  "answers": [
+   "binchitects/farzan:src/web/src/app/command-menu.tsx",
+   "binchitects/farzan:src/web/src/app/nav.ts",
+   "binchitects/farzan:src/web/src/app/shell.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:5e29150a31b6",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "hours by hand for goals and tasks, and the work done against doing it by hand, in hours, cost and how much faster",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Projects/ProjectEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Projects/ProjectReport.cs",
+   "binchitects/farzan:src/Llm.Api/Reports/Accounting.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsCatalog.cs",
+   "binchitects/farzan:src/Llm.Core/Projects/Project.cs",
+   "binchitects/farzan:src/web/src/pages/projects/api.ts",
+   "binchitects/farzan:src/web/src/pages/projects/project.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:ab86efa40aad",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Onboarding caught up: the tour shows what is new since 7.7, and Home's first steps cover the main areas the person may use",
+  "answers": [
+   "binchitects/farzan:src/web/src/app/whats-new.tsx",
+   "binchitects/farzan:src/web/src/help/topics.ts",
+   "binchitects/farzan:src/web/src/pages/home.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:979f04ce8f4a",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "A model kept loaded stays loaded: picture and video jobs no longer put a kept vLLM model to sleep",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/EngineRoute.cs",
+   "binchitects/farzan:src/Llm.Api/Models/Engine.cs",
+   "binchitects/farzan:src/Llm.Api/Models/GpuShare.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsCatalog.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:00af9797b25a",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Edit and Add a model choose the tool calls and reasoning parsers under Advanced",
+  "answers": [
+   "binchitects/farzan:src/web/src/help/topics.ts",
+   "binchitects/farzan:src/web/src/pages/admin/engine-api.ts",
+   "binchitects/farzan:src/web/src/pages/admin/engine-fields.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/model-form.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:f2f628dba7d9",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "vLLM, SGLang and LMDeploy start with the tool-call and reasoning parsers of the model's family",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Models/EngineParsers.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelAdvisor.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCatalog.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Models/VllmAdvisor.cs",
+   "binchitects/farzan:src/Llm.Core/Data/AppDbContext.cs",
+   "binchitects/farzan:src/Llm.Core/Models/LocalModels.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:18917a1dc53c",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Nobody gives more than they hold: roles, Owners, groups and credentials",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Access/AccessService.cs",
+   "binchitects/farzan:src/Llm.Api/Access/GroupEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Company/CompanyEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Endpoints/AdminEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsCatalog.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsEndpoints.cs",
+   "binchitects/farzan:src/web/src/pages/admin/people.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/person.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:ff250db80d91",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Settings a person may not change are read only on the page",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsService.cs",
+   "binchitects/farzan:src/web/src/pages/admin/settings-model.ts",
+   "binchitects/farzan:src/web/src/pages/admin/settings.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:f36af94485e3",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Admin → Storage offers deleting, rooms and clean-ups only to who holds them",
+  "answers": [
+   "binchitects/farzan:src/web/src/pages/admin/storage-cleanups.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/storage-files.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/storage-people.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:f7987ffee521",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Groups and Knowledge offer each change only to who holds its part",
+  "answers": [
+   "binchitects/farzan:src/web/src/pages/admin/access-picker.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/group-policies.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/group.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/groups.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/knowledge.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:7a14a36658f3",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The web chat summarises used tool results in the request and mends calls",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/ChatOptions.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/CondenseResults.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsCatalog.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:c851a3595406",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "People's admin pages offer each change only to who holds its part",
+  "answers": [
+   "binchitects/farzan:src/web/src/lib/api.ts",
+   "binchitects/farzan:src/web/src/pages/admin/people.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/person.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:4f6ee2d80652",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The project page and the new-project dialog are shared, and a project reads its numbers again",
+  "answers": [
+   "binchitects/farzan:src/web/src/lib/use-time-window.ts",
+   "binchitects/farzan:src/web/src/pages/projects/api.ts",
+   "binchitects/farzan:src/web/src/pages/projects/new-project.tsx",
+   "binchitects/farzan:src/web/src/pages/projects/project.tsx",
+   "binchitects/farzan:src/web/src/pages/projects/projects.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:6faa341e802a",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The web chat's long tool results show their errors, outline and end, and are read again whole",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/Tools/FilesTool.cs",
+   "binchitects/farzan:src/Llm.Api/Settings/SettingsCatalog.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:9a5f97cf015d",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Admin → Access has a matrix, each person's permissions with why, groups with their defaults, and templates",
+  "answers": [
+   "binchitects/farzan:src/web/src/help/topics.ts",
+   "binchitects/farzan:src/web/src/pages/admin/access-api.ts",
+   "binchitects/farzan:src/web/src/pages/admin/access-groups.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/access-matrix.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/access-people.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/access.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:57dae35154c9",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "New people join the default groups an admin chose, however they first sign in",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:src/Llm.Api/Access/AccessGroups.cs",
+   "binchitects/farzan:src/Llm.Api/Company/CompanyPeople.cs",
+   "binchitects/farzan:src/Llm.Api/Identity/PeopleService.cs",
+   "binchitects/farzan:src/Llm.Api/Identity/SignInService.cs",
+   "binchitects/farzan:src/Llm.Api/IdentityWiring.cs",
+   "binchitects/farzan:src/Llm.Core/Access/Groups.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:e2d47b405d4f",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The web chat shows a Code Arena session's goal, and an assistant's page chooses its skills",
+  "answers": [
+   "binchitects/farzan:src/web/src/pages/chat/assistant-view.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/chat-page.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/code-goal-api.ts",
+   "binchitects/farzan:src/web/src/pages/chat/code-goal.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/types.ts"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:fa8b7632082e",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Arena keeps Code Arena's goal and sub-agent summaries with the chat, and gives it the person's assistants with their skills",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/AssistantEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/CodeArenaGoals.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/CodeArenaSync.cs",
+   "binchitects/farzan:src/Llm.Api/IdentityWiring.cs",
+   "binchitects/farzan:src/Llm.Core/Chat/ChatEntities.cs",
+   "binchitects/farzan:src/Llm.Core/Data/AppDbContext.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:6d03fea7e171",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "A model card's Tools picker stays inside the card, and the manual has the sign-in notice",
+  "answers": [
+   "binchitects/farzan:src/web/src/help/manual.ts",
+   "binchitects/farzan:src/web/src/pages/admin/models.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/tool-mode.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:f7d051f9d7ce",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The chat shows messages sent while it works pending in the thread",
+  "answers": [
+   "binchitects/farzan:docs/compliance/controls.yaml",
+   "binchitects/farzan:src/web/src/pages/chat/api.ts",
+   "binchitects/farzan:src/web/src/pages/chat/chat-page.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/composer.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/live.ts",
+   "binchitects/farzan:src/web/src/pages/chat/queued-list.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/turns.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/types.ts"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:f1dc85afe0ab",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "A message sent while a chat answers goes into the answer at its next step",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/QueuedMessages.cs",
+   "binchitects/farzan:src/Llm.Core/Chat/QueuedMessage.cs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:1d32bfbabd11",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "Argus Arena gives a long attachment as its start and outline, and reads a section by name",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Chat/ChatService.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/FileOutline.cs",
+   "binchitects/farzan:src/Llm.Api/Chat/Tools/FilesTool.cs",
+   "binchitects/farzan:src/Llm.Api/Knowledge/Retrieval.cs"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:a9a424485fbb",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "The dashboards' tokens a second are the stack's total and a request's own, on every engine",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Models/EngineWatcher.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCatalog.cs",
+   "binchitects/farzan:src/web/src/help/topics.ts"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/farzan:commit:11c243229d3b",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "No New room, New assistant, New skill or Publish as app without their permissions",
+  "answers": [
+   "binchitects/farzan:src/web/src/pages/assistants.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/chat-page.tsx",
+   "binchitects/farzan:src/web/src/pages/chat/sidebar.tsx",
+   "binchitects/farzan:src/web/src/pages/skills.tsx"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/farzan:commit:2c8ee03882ea",
+  "kind": "commits",
+  "repo": "binchitects/farzan",
+  "question": "A model's context is per person on every engine, with its people at once",
+  "answers": [
+   "binchitects/farzan:src/Llm.Api/Models/ModelAdvisor.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelCatalog.cs",
+   "binchitects/farzan:src/Llm.Api/Models/ModelEndpoints.cs",
+   "binchitects/farzan:src/Llm.Api/Models/VllmAdvisor.cs",
+   "binchitects/farzan:src/Llm.Core/Models/LocalModels.cs",
+   "binchitects/farzan:src/web/src/pages/admin/engine-fields.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/model-form.tsx",
+   "binchitects/farzan:src/web/src/pages/admin/models.tsx"
+  ],
+  "split": "dev"
+ },
+ {
+  "id": "binchitects/plugin-framework:doc:README.md#Building the framework",
+  "kind": "docs",
+  "repo": "binchitects/plugin-framework",
+  "question": "Building the framework: , then (types, unit tests, the harness and the chaos plugin) and (each example built, tested, packaged, signed and verified with the CLI).",
+  "answers": [
+   "binchitects/plugin-framework:tools/examples.mjs",
+   "binchitects/plugin-framework:tools/conformance.mjs"
+  ],
+  "split": "test"
+ },
+ {
+  "id": "binchitects/plugin-framework:commit:cd76d0b0348c",
+  "kind": "commits",
+  "repo": "binchitects/plugin-framework",
+  "question": "init takes a folder with the framework installed and touches only its own files; the quick start installs the release's files; v2's setting types and keys read as v2 read them; busy is not counted against a plugin; the chaos plugin tries a popup and leaving its frame",
+  "answers": [
+   "binchitects/plugin-framework:examples/chaos/plugin.yaml",
+   "binchitects/plugin-framework:packages/cli/src/commands.ts",
+   "binchitects/plugin-framework:packages/manifest/src/validate.ts",
+   "binchitects/plugin-framework:packages/testing/src/harness.ts"
+  ],
+  "split": "dev"
+ }
+]

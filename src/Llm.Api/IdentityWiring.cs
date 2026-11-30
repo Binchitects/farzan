@@ -413,6 +413,10 @@ public static class IdentityWiring
         Chat.Tools.LayaTool.AddLaya(services, config);
         services.AddScoped<Chat.Tools.ToolRegistry>();
         Knowledge.KnowledgeWiring.AddKnowledge(services, config);
+        // Core Intel's sources and the scopes made of them.
+        services.AddScoped<CoreIntel.ScopeService>();
+        services.AddScoped<CoreIntel.SourceRegistry>();
+        services.AddHostedService<CoreIntel.SourceRegistrySync>();
         services.AddSingleton<Chat.Tools.ToolApprovals>();
         services.AddScoped<Chat.ChatService>();
         services.AddScoped<Chat.SmallModel>();
@@ -721,6 +725,7 @@ public static class IdentityWiring
         ArenaMcp.McpEndpoints.MapArenaMcp(app);
         Knowledge.KnowledgeEndpoints.MapKnowledge(app);
         Wiki.WikiEndpoints.MapWiki(app);
+        CoreIntel.ScopeEndpoints.MapScopes(app);
         Models.ModelEndpoints.MapModels(app);
         Models.DefaultModelEndpoints.MapDefaultModels(app);
         Models.ModelHoursEndpoints.MapModelHours(app);

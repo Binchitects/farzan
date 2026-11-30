@@ -1,0 +1,71 @@
+# Scopes
+
+A scope is a named set of Core Intel's sources: product 3.3 is these repositories at these branches or tags, these
+document spaces, these data connections and these packs. People and groups are given each scope on its own, and a
+chat, a project, a Code Arena session or an MCP session locked to a scope answers only from it.
+
+## Scopes
+
+Admin → Core Intel → Scopes lists the scopes you may use, with your role on each. Who has **core-intel.scopes**
+(part of the Core Intel admin role) makes and deletes scopes and changes every one; a scope's own admins change it and
+choose its people.
+
+### Sources
+
+Core Intel keeps one list of its sources, of four kinds, in step with where they live (every five minutes, or
+**Refresh sources**):
+
+| Kind | What it is | Narrowed by |
+|---|---|---|
+| Repository | a repository Core Intel indexes, by its path in the code host | its refs: branches and tags, one a line, globs such as `release/3.*` (none: every ref it is indexed at) |
+| Documents | a knowledge source (a GitLab wiki, Confluence, SharePoint, a folder, a website, uploads) | paths: the start of a document's key, such as a Confluence space or a folder |
+| Data | a connection of Ask your data | paths: its tables (`schema.name`) |
+| Pack | an installed knowledge pack | — |
+
+A source that is no longer there stays in the scopes that name it, marked as gone, until someone takes it out.
+
+### Derived scopes
+
+A scope may derive from another: product 3.5 from product 3.3. It has its parent's sources, its own added; its own item
+for a source the parent names replaces the parent's (other refs, other paths), and an item marked **taken out** removes
+the parent's. Who may use a derived scope is its own, never its parent's. A scope cannot derive from itself or from one
+that derives from it.
+
+### People
+
+Each scope has its readers (**read**: they may use it) and admins (**admin**: they may also change it and choose its
+people): people, and groups: the app's own, directory (LDAP) groups, SCIM's, and the company sign-in's (OIDC) groups as
+they are linked to the app's. Whoever makes a scope is its admin.
+
+**A scope only narrows.** A reader sees a scope's sources only where each source already lets them read: GitLab's rights
+on a repository and the app's rules on code, a document's readers, the data permission and the connection's groups. A
+scope never opens anything to anyone.
+
+## Locking a chat or session to a scope
+
+- **A chat**: the scope menu at the top of the chat, or `/scope product-v3.5` (and `/scope none`) in the message box.
+  Only the person does it: a model never changes the chat's scope, and a tool that asks for another is refused.
+- **A project**: its owners choose its scope; every new chat in the project starts locked to it.
+- **Code Arena**: a session's chat is synced with Arena's, and its scope with it; Code Arena names it to Core Intel on
+  every call (`Core-Intel-Scope`).
+- **An MCP client**: the `Core-Intel-Scope` header in the client's configuration (the scope's key), or the `scope_use`
+  tool, which the client calls only when the person asks for another scope; `scope_list` and `scope_current` say which
+  there are and which is in force.
+
+In a locked chat or session, the code tools answer only from the scope's repositories at its refs (a branch or tag
+outside it is refused; a commit id is taken as the repository's), company knowledge from its document sources, Ask your
+data from its connections and tables, and the documentation tools from its packs when it names any. Citations come from
+the same sources. The chat's header shows the scope, and the model is told to keep to it and to say when a question
+falls outside it.
+
+**A scope never leaks.** A scope you may not use answers exactly as one that does not exist, everywhere (the scope
+pages, the chat, Core Intel, MCP); lists show only the scopes you may use; a repository outside the scope is answered as
+one Core Intel does not know, with no maintainers named. A chat locked to a scope its person may no longer use answers
+from nothing until they choose another.
+
+## Audit
+
+Every change is in the audit log: `core-intel.scope.created`, `.changed`, `.deleted`, `.access` (who was added and
+removed), `.chat` and `.project` (a chat's or project's scope set or taken off), and `core-intel.scope.denied` for each
+use of a scope by someone who may not use it. Core Intel's own log has each `scope_use` and, on every tool call, the
+scope it answered inside.
