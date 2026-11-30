@@ -27,7 +27,7 @@
 # Options:
 #   --namespace NS            (default arena)        --release NAME   (default arena)
 #   --context NAME            kubectl's context      --chart DIR      (default: the chart beside this script)
-#   --domain NAME  --admin-email ADDRESS             (install; DOMAIN, gateway.DOMAIN and code-intel.DOMAIN)
+#   --domain NAME  --admin-email ADDRESS             (install; DOMAIN, gateway.DOMAIN and core-intel.DOMAIN)
 #   --tls-secret NAME         a kubernetes.io/tls Secret in the namespace for the three names, or
 #   --cluster-issuer NAME     cert-manager's ClusterIssuer, which makes it
 #   --database in-cluster|external   (default in-cluster) with, external: --db-host HOST [--db-port 5432]
@@ -42,7 +42,7 @@
 #   --strict-spread           never two replicas on one node
 #   --registry HOST/PATH      air-gapped: the bundle's images loaded and pushed there, and pulled from it
 #   --pull-secret NAME        the Secret the cluster pulls from that registry with
-#   --gitlab-url URL --gitlab-token-file FILE   code-intel's GitLab and its read-only token (read from the file)
+#   --gitlab-url URL --gitlab-token-file FILE   core-intel's GitLab and its read-only token (read from the file)
 #   --with A,B  --without A,B   features (deploy/features) on and off: install and upgrade; each the chart's
 #                             enabled for its service, or app.features for a part of the app. A feature brings
 #                             those it requires; one others need is not turned off without them
@@ -211,7 +211,7 @@ check_requirements() {
     if K get clusterissuer "$ISSUER" >/dev/null 2>&1; then ok "cert-manager's ClusterIssuer $ISSUER"; else need "ClusterIssuer $ISSUER: not there (is cert-manager installed? kubectl get clusterissuer)"; fi
   elif [[ -n "$TLS_SECRET" ]]; then
     local type; type="$(KN get secret "$TLS_SECRET" -o jsonpath='{.type}' 2>/dev/null)"
-    if [[ "$type" == kubernetes.io/tls ]]; then ok "TLS Secret $TLS_SECRET"; else need "TLS Secret $TLS_SECRET in $NS: kubectl create secret tls $TLS_SECRET -n $NS --cert=FILE --key=FILE (for DOMAIN, gateway.DOMAIN and code-intel.DOMAIN)"; fi
+    if [[ "$type" == kubernetes.io/tls ]]; then ok "TLS Secret $TLS_SECRET"; else need "TLS Secret $TLS_SECRET in $NS: kubectl create secret tls $TLS_SECRET -n $NS --cert=FILE --key=FILE (for DOMAIN, gateway.DOMAIN and core-intel.DOMAIN)"; fi
   elif [[ $CMD == upgrade ]]; then note "the release's TLS stays as it was installed"
   else
     need "the TLS: --tls-secret NAME (a kubernetes.io/tls Secret) or --cluster-issuer NAME (cert-manager)"
@@ -258,7 +258,7 @@ print("%d %d" % (sum(cpu(x.get("cpu", "0")) for x in a), sum(mem(x.get("memory",
 # deploy/features: each feature's services, default, needs and the features it requires. In the chart a feature
 # is its service's enabled (CHART_KEY), or, for a part of the app, a name in app.features.
 FEATURES_FILE="$HERE/../features"
-declare -A CHART_KEY=([chat-models]=llamacpp [vllm]=vllm [sglang]=sglang [lmdeploy]=lmdeploy [strata]=strata [knowledge]=embed [code-intel]=code-intel [pictures]=imagegen [video]=videogen
+declare -A CHART_KEY=([chat-models]=llamacpp [vllm]=vllm [sglang]=sglang [lmdeploy]=lmdeploy [strata]=strata [knowledge]=embed [core-intel]=core-intel [pictures]=imagegen [video]=videogen
   [speech]=audio [sandbox]=sandbox [web-search]=searxng [3d]=blender [lean]=lean [studio]=studio
   [laya]=laya [scanners]=scanners [monitoring]=monitoring [valkey]=valkey)
 FEAT_IDS=() FEATURES_ON=()
@@ -319,14 +319,14 @@ features_values() {   # features_values [replicas]: with the app's replicas too
 # The secrets as a manifest on stdin: never in a command line, a file or the log.
 make_secrets() {
   if KN get secret "$SECRET" >/dev/null 2>&1; then ok "secrets kept: $SECRET (APP_KEY never changes)"; return; fi
-  if [[ $DRY -eq 1 ]]; then note "would make the Secret $SECRET: ADMIN_PASSWORD, DB_PASSWORD, APP_KEY, ENGINE_KEY, CODE_INTEL_KEY"; return; fi
+  if [[ $DRY -eq 1 ]]; then note "would make the Secret $SECRET: ADMIN_PASSWORD, DB_PASSWORD, APP_KEY, ENGINE_KEY, CORE_INTEL_KEY"; return; fi
   local db gitlab=""
   db="$(gen_secret)"
   [[ $DATABASE == external ]] && db="$(head -n1 "$DB_PASSWORD_FILE")"
   [[ -n "$GITLAB_TOKEN_FILE" ]] && gitlab="$(head -n1 "$GITLAB_TOKEN_FILE")"
   {
     printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: %s\n  labels: { app.kubernetes.io/part-of: arena }\ntype: Opaque\nstringData:\n' "$SECRET"
-    printf '  ADMIN_PASSWORD: "%s"\n  DB_PASSWORD: "%s"\n  APP_KEY: "%s"\n  ENGINE_KEY: "%s"\n  CODE_INTEL_KEY: "%s"\n' \
+    printf '  ADMIN_PASSWORD: "%s"\n  DB_PASSWORD: "%s"\n  APP_KEY: "%s"\n  ENGINE_KEY: "%s"\n  CORE_INTEL_KEY: "%s"\n' \
       "$(gen_secret | cut -c1-24)" "$db" "$(gen_secret)" "$(gen_secret)" "$(gen_secret)"
     [[ -z "$gitlab" ]] || printf '  GITLAB_TOKEN: "%s"\n' "$gitlab"
   } | KN apply -f - >/dev/null || die "could not make the Secret $SECRET"
@@ -482,14 +482,22 @@ cmd_install() {
   if [[ $CMD == upgrade ]]; then
     local images="$DIR/$RELEASE-images.yaml" features="$DIR/$RELEASE-features.yaml" args=(--reset-then-reuse-values)
     if [[ -n "$REGISTRY" ]]; then image_values > "$images"; args+=(-f "$images"); fi
-    # From a release before 8.0: the code-intelligence service's data stays on its claim (arena-argus) and its address
-    # (argus.DOMAIN, which DNS and people's tools know); its values were under argus, its on or off is carried.
-    if K -n "$NS" get pvc arena-argus >/dev/null 2>&1; then
-      args+=(--set codeIntel.claim=arena-argus --set codeIntel.host=argus)
-      if H get values "$RELEASE" -n "$NS" -o json 2>/dev/null | python3 -c 'import json,sys; sys.exit(0 if (json.load(sys.stdin) or {}).get("argus", {}).get("enabled") is False else 1)'; then
-        args+=(--set codeIntel.enabled=false)
-      fi
-      note "from before 8.0: the code-intelligence service keeps its data (arena-argus) and its address (argus.$DOMAIN)"
+    # From a release before 8.4: the code-intelligence service's data stays on its claim (arena-argus before 8.0,
+    # arena-code-intel from 8.0) and its address (argus.DOMAIN or code-intel.DOMAIN, which DNS and people's tools know);
+    # its values were under argus or codeIntel, and are carried under coreIntel.
+    local was="" section="" carried="$DIR/$RELEASE-core-intel.yaml"
+    if K -n "$NS" get pvc arena-argus >/dev/null 2>&1; then was=argus section=argus
+    elif K -n "$NS" get pvc arena-code-intel >/dev/null 2>&1; then was=code-intel section=codeIntel; fi
+    if [[ -n "$was" ]]; then
+      H get values "$RELEASE" -n "$NS" -o json 2>/dev/null | python3 -c '
+import json, sys
+section, was = sys.argv[1], sys.argv[2]
+old = (json.load(sys.stdin) or {}).get(section) or {}
+old.setdefault("host", was)
+old["claim"] = "arena-" + was
+print(json.dumps({"coreIntel": old}))' "$section" "$was" > "$carried" || die "cannot write $carried"
+      args+=(-f "$carried")
+      note "from before 8.4: the code-intelligence service keeps its data (arena-$was) and its address ($(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["coreIntel"]["host"])' "$carried").$DOMAIN)"
     fi
     # Asked to change them: the features' values on top of the release's.
     if [[ -n "$WITH$WITHOUT" ]]; then mkdir -p "$DIR" && features_values > "$features" || die "cannot write $features"; args+=(-f "$features"); fi
@@ -515,7 +523,7 @@ cmd_install() {
   if version="$(app_answers)"; then ok "the app answers: $PRODUCT $version"
   else die "the app does not answer through its Service: kubectl -n $NS logs deploy/app"; fi
   say ""
-  say "$PRODUCT runs at https://$DOMAIN (the DNS names $DOMAIN, gateway.$DOMAIN and code-intel.$DOMAIN lead to the ingress)."
+  say "$PRODUCT runs at https://$DOMAIN (the DNS names $DOMAIN, gateway.$DOMAIN and core-intel.$DOMAIN lead to the ingress)."
 }
 
 cmd_status() {

@@ -135,7 +135,7 @@ public static class SecurityCross
 
 /// <summary>
 /// Security reviews of several repositories at once (Security review → Several repositories): started by a person who may
-/// run reviews, each repository read as them through code-intel; seen by them and by reviews admins.
+/// run reviews, each repository read as them through core-intel; seen by them and by reviews admins.
 /// </summary>
 public static class SecurityBatches
 {
@@ -178,13 +178,13 @@ public static class SecurityBatches
         }));
     }
 
-    private static async Task<IResult> StartAsync(NewSecurityBatch body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CodeIntelMcp codeIntel, SecurityReview engine,
+    private static async Task<IResult> StartAsync(NewSecurityBatch body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CoreIntelMcp coreIntel, SecurityReview engine,
         Audit audit, CancellationToken ct)
     {
         var me = await Me(p, users);
-        if (!codeIntel.Enabled)
+        if (!coreIntel.Enabled)
         {
-            return AuthEndpoints.Problem(503, "code-intel", $"{Brand.CodeIntel} is not set up here: it reads the code for security reviews.");
+            return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for security reviews.");
         }
         var projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (projects.Count < 2 || projects.Count > MostRepositories)

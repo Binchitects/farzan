@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "code-intel": {
-      "command": "code-intel",
-      "args": ["serve", "--config", "/etc/code-intel/config.yaml", "--stdio"],
+    "core-intel": {
+      "command": "core-intel",
+      "args": ["serve", "--config", "/etc/core-intel/config.yaml", "--stdio"],
       "env": {
-        "CODE_INTEL_TOKEN": "<gitlab-pat>"
+        "CORE_INTEL_TOKEN": "<gitlab-pat>"
       }
     }
   }

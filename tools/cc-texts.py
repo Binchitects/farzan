@@ -21,9 +21,9 @@ ALC_FLR.2: its definition, and every PP that requires it, with how: mandatory, o
 objective), and per Technical Decision; OUT/index.json lists them with their symbols, OUT/requirements.json holds the
 requirements as data (component -> the PPs), and each page ends with its document's terms. A PP whose notice does not
 allow its text to be shared is a page of its metadata and link only (OUT/index.json's "metadata_only" names them).
-This is the work directory of code-intel's `commoncriteria` pack:
+This is the work directory of core-intel's `commoncriteria` pack:
 
-    code-intel pack build --source commoncriteria --work-dir OUT --out packs/commoncriteria-1.0.kpack --version 1.0
+    core-intel pack build --source commoncriteria --work-dir OUT --out packs/commoncriteria-1.0.kpack --version 1.0
 
 tools/grc-catalogs.py keeps its catalog of the CC's families (docs/compliance/catalogs/commoncriteria.yaml) for the
 company's documents; this pack holds the texts. Needs pdftotext (poppler). Standard library only.

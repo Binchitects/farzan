@@ -11,7 +11,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#code-arena">Code Arena</a> ·
-  <a href="docs/code-intel/README.md">Farzan Graph</a> ·
+  <a href="docs/core-intel/README.md">Core Intel</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="CHANGELOG.md">What's new</a>
 </p>
@@ -42,7 +42,7 @@ internet.
 
 ### 💬 A chat that does the work
 Your models, with thinking levels, branches and files. Tools run on the
-server: Python in a sandbox, the web you allow, your code through Farzan Graph. Pages,
+server: Python in a sandbox, the web you allow, your code through Core Intel. Pages,
 diagrams and React components it writes run live beside the answer. Rooms bring
 people in, with calls captioned live in each reader's language.
 
@@ -61,7 +61,7 @@ Every Arena tool works as you, and every session is synced with the web chat.
 <tr>
 <td valign="top">
 
-### 🔎 Farzan Graph, your code's index
+### 🔎 Core Intel, your code's index
 It mirrors your GitLab: symbols, references, issues, wikis and documentation
 packs. It answers over MCP, and each developer sees **exactly** what their own
 GitLab account can read, enforced in SQL.
@@ -201,26 +201,26 @@ offline host, one `.run` file carries everything. The
 [deployment guide](docs/deployment.md) covers Podman, GPUs across servers and
 upgrades. For a large team or for availability, `./arenactl kube install`
 checks a cluster first and installs the
-[Helm chart](docs/deployment.md#helm). **Farzan Graph alone**, without the platform, is in
-[deploy/code-intel-standalone/](deploy/code-intel-standalone/README.md).
+[Helm chart](docs/deployment.md#helm). **Core Intel alone**, without the platform, is in
+[deploy/core-intel-standalone/](deploy/core-intel-standalone/README.md).
 
 ## Under the hood
 
 ```mermaid
 flowchart LR
   people([People, their tools and Code Arena]) --> traefik[Traefik]
-  traefik --> web[Web app] & app[.NET app and API] & code-intel[Farzan Graph]
+  traefik --> web[Web app] & app[.NET app and API] & core-intel[Core Intel]
   app --> gateway[Model gateway] --> engines[llama.cpp, vLLM or SGLang on your GPUs]
-  app --> code-intel --> gitlab[(Your GitLab, read only)]
+  app --> core-intel --> gitlab[(Your GitLab, read only)]
   app --> tools[Sandboxes, browser, studio servers] & pg[(Postgres)]
 ```
 
 A .NET 10 app and API with a React web app. Traefik is the only way in: the
-pages go to the web app, coding agents' Farzan Graph to Farzan Graph, and the API to the
+pages go to the web app, coding agents' Core Intel to Core Intel, and the API to the
 app, an API key's model requests too. The app checks the key, keeps its own
 ledger of every model request, and sends the call on to llama.cpp, vLLM or
 SGLang on your GPUs, or to another server, itself: the app is the model
-gateway. Farzan Graph mirrors your GitLab with a
+gateway. Core Intel mirrors your GitLab with a
 read-only token. Prometheus, Loki and Alertmanager watch it all.
 [The architecture →](docs/architecture.md)
 
@@ -228,7 +228,7 @@ read-only token. Prometheus, Loki and Alertmanager watch it all.
 
 [Documentation](docs/README.md) · [The chat](docs/chat.md) ·
 [Administration](docs/admin.md) · [Deployment](docs/deployment.md) ·
-[Farzan Graph](docs/code-intel/README.md) · [Compliance](docs/compliance/README.md) ·
+[Core Intel](docs/core-intel/README.md) · [Compliance](docs/compliance/README.md) ·
 [Development](docs/development.md) ·
 [The plan](docs/plan.md)
 

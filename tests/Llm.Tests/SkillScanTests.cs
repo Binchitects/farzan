@@ -123,7 +123,7 @@ public sealed class SkillScanTests(AppFixture app)
             shown.GetProperty("scan").GetProperty("blocked").GetBoolean()));
         Assert.Equal("Sends a secret away", shown.GetProperty("scan").GetProperty("issues")[0].GetProperty("title").GetString());
         // Used by its name in the chat: refused while it is held.
-        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCoreIntel = false }))).GetProperty("id").GetGuid();
         async Task<bool> UsableAsync()
         {
             var res = await admin.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = "go", skills = new[] { new { name = "risky" } } });

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 namespace Llm.Api.Chat;
 
-/// <summary>Configuration section "Chat" (most of it defaults from the Stack and code-intel sections).</summary>
+/// <summary>Configuration section "Chat" (most of it defaults from the Stack and core-intel sections).</summary>
 public sealed class ChatOptions
 {
 
@@ -51,7 +51,7 @@ public sealed class ChatOptions
     /// <summary>Sub-agents of one answer that run at once (the Sub-agents tool); the others wait their turn.</summary>
     public int AgentsAtOnce { get; set; } = 3;
 
-    /// <summary>Longest one tool call (code-intel, an MCP server) may take; a server can have its own.</summary>
+    /// <summary>Longest one tool call (core-intel, an MCP server) may take; a server can have its own.</summary>
     public TimeSpan ToolCallTimeout { get; set; } = TimeSpan.FromMinutes(60);
 
     /// <summary>Answers one person may have running at once, across their chats; more wait their turn.</summary>
@@ -96,11 +96,11 @@ public sealed class ChatOptions
     /// <summary>Longest one API key's request waits for its turn before it is refused (429).</summary>
     public TimeSpan ApiQueueTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
-    /// <summary>GitLab as people's browsers reach it, for links from code-intel's answers; empty: CODE_INTEL_GITLAB_URL.</summary>
+    /// <summary>GitLab as people's browsers reach it, for links from core-intel's answers; empty: CORE_INTEL_GITLAB_URL.</summary>
     public string? GitlabLinkUrl { get; set; }
 
-    /// <summary>CODE_INTEL_CHAT_CLIENT_TOKEN: the credential code-intel accepts for the chat, with the person's email beside it.</summary>
-    public string? CodeIntelChatToken { get; set; }
+    /// <summary>CORE_INTEL_CHAT_CLIENT_TOKEN: the credential core-intel accepts for the chat, with the person's email beside it.</summary>
+    public string? CoreIntelChatToken { get; set; }
 }
 
 public sealed record ThinkingPreset(string Level, string Label);

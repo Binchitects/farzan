@@ -1,0 +1,9 @@
+# core-intel in this stack. GITLAB_URL and GITLAB_TOKEN in .env say which GitLab; without them it serves its
+# knowledge packs only (nothing indexed from a GitLab), and says so.
+gitlab:
+  url: ""
+index:
+  data_dir: /var/lib/core-intel
+  db_path: /var/lib/core-intel/index.db
+packs:
+  dir: /var/lib/core-intel/packs

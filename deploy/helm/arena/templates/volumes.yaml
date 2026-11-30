@@ -32,7 +32,7 @@ spec:
 {{- end }}
 {{- /* Volumes of one service each. */}}
 {{- $own := list }}
-{{- if .Values.codeIntel.enabled }}{{ $own = append $own (list .Values.codeIntel.claim .Values.codeIntel.size) }}{{ end }}
+{{- if .Values.coreIntel.enabled }}{{ $own = append $own (list .Values.coreIntel.claim .Values.coreIntel.size) }}{{ end }}
 {{- if .Values.audio.enabled }}{{ $own = append $own (list "arena-audio" .Values.audio.size) }}{{ end }}
 {{- if .Values.monitoring.enabled }}
 {{- $own = append $own (list "arena-prometheus" .Values.monitoring.prometheusSize) }}

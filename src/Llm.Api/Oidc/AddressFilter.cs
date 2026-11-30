@@ -9,7 +9,7 @@ namespace Llm.Api.Oidc;
 /// <summary>
 /// Which network addresses may reach Arena at all (Settings → Network access): an allow list (empty: every address)
 /// and a block list (refused whatever the allow list says). Traefik asks <see cref="Path"/> before every request, for every
-/// host (the web, the app, the gateway, code-intel), with the caller's address as it saw it; the lists are read from the saved
+/// host (the web, the app, the gateway, core-intel), with the caller's address as it saw it; the lists are read from the saved
 /// settings on each request (parsed once per value). A list is one address or range a line (10.0.0.0/8, 2001:db8::/32,
 /// 192.168.1.20), commas also separate, and # starts a comment.
 /// </summary>

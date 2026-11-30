@@ -1,6 +1,6 @@
 # Traefik's routes. DOMAIN and ACME_EMAIL come from .env through compose.
 {{ $domain := env "DOMAIN" }}
-{{ $codeIntel := env "CODE_INTEL_HOST" | default "code-intel" }}
+{{ $coreIntel := env "CORE_INTEL_HOST" | default "core-intel" }}
 {{ $acme := env "ACME_EMAIL" }}
 {{ $replicas := atoi (env "APP_REPLICAS") }}
 {{ $project := env "COMPOSE_PROJECT_NAME" | default "arena" }}
@@ -30,10 +30,10 @@ http:
       service: app
       middlewares: [secure]
       tls: {{ if $acme }}{ certResolver: letsencrypt }{{ else }}{}{{ end }}
-    # code-intel's MCP, for coding agents with their own key.
-    code-intel:
-      rule: Host(`{{ $codeIntel }}.{{ $domain }}`)
-      service: code-intel
+    # core-intel's MCP, for coding agents with their own key.
+    core-intel:
+      rule: Host(`{{ $coreIntel }}.{{ $domain }}`)
+      service: core-intel
       middlewares: [secure]
       tls: {{ if $acme }}{ certResolver: letsencrypt }{{ else }}{}{{ end }}
 
@@ -53,7 +53,7 @@ http:
 {{ else }}
     app: { loadBalancer: { servers: [{ url: "http://app:8080" }] } }
 {{ end }}
-    code-intel: { loadBalancer: { servers: [{ url: "http://code-intel:7700" }] } }
+    core-intel: { loadBalancer: { servers: [{ url: "http://core-intel:7700" }] } }
 
   middlewares:
     # Every route: the addresses .env allows (Traefik's own list), then those Settings → Network access allows and blocks

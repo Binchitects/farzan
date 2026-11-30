@@ -43,7 +43,7 @@
 #   postgres.sql.gz        pg_dumpall of every database (the app's: people, chats, API keys,
 #                          credit, the ledger of model requests). Taken from the running server, so it is consistent.
 #   volumes/<name>.tar.gz  every other named volume. SQLite databases inside them (chats,
-#                          the code-intel index and audit) are copied
+#                          the core-intel index and audit) are copied
 #                          with SQLite's online backup, so a write in progress cannot tear them.
 #   config/                .env, every compose file named in COMPOSE_FILE, and config/
 #                          (Traefik's routes, Prometheus's rules, the other files compose mounts).

@@ -19,7 +19,7 @@ Sections used:
 
 ### :sparkles: New features & Enhancements
 
-- **The Common Criteria in Farzan Graph: the `commoncriteria` knowledge pack.** It holds the full texts of CC:2022
+- **The Common Criteria in Core Intel: the `commoncriteria` knowledge pack.** It holds the full texts of CC:2022
   Parts 1 to 5 and the CEM:2022, and of CC and CEM 3.1 Revision 5, with their errata. It also holds the CCRA's
   supporting documents and operating procedures, and the SOG-IS and ENISA (EUCC) documents the CC portal links.
   Beside them are every Protection Profile, PP-Module, PP-Configuration, package and Supporting Document on the CC
@@ -41,8 +41,8 @@ Sections used:
   - **Building it.** `tools/cc-texts.py` fetches the sources and writes the pages. `tools/packs-weekly.py` renews
     the pack each week, fetching only the new PPs and Technical Decisions. The grc pack's catalog of the CC's
     families stays as it was, and each of its 121 families has a page in the new pack
-    ([knowledge-packs.md](docs/code-intel/knowledge-packs.md#the-common-criteria-the-commoncriteria-pack)).
-- **Every ISO standard in Farzan Graph: the `iso` knowledge pack.** ISO's catalogue of all 81,910 deliverables, from
+    ([knowledge-packs.md](docs/core-intel/knowledge-packs.md#the-common-criteria-the-commoncriteria-pack)).
+- **Every ISO standard in Core Intel: the `iso` knowledge pack.** ISO's catalogue of all 81,910 deliverables, from
   ISO Open Data (`iso_deliverables_metadata`, `iso_technical_committees` and `iso_ics`, © ISO, under ODC-By 1.0). It
   holds 26,600 current, 29,860 withdrawn, 5,397 under development and 20,053 cancelled projects. Each page gives the
   reference, titles, status and stage, edition, publication date, committee, ICS codes, what it replaces and what
@@ -54,7 +54,7 @@ Sections used:
   Publicly Available Standards site is closed (its free copies are for one reader). Each page links to the standard
   on iso.org, and ISO/IEC 27001 and 27002 link to Farzan Arena's own control mapping. `tools/iso-catalog.py` writes
   the pages, and `tools/packs-weekly.py` renews the pack each week from the open data
-  ([knowledge-packs.md](docs/code-intel/knowledge-packs.md#iso-standards-the-iso-pack)).
+  ([knowledge-packs.md](docs/core-intel/knowledge-packs.md#iso-standards-the-iso-pack)).
 - **The commercial license, written out, with royalties.** COMMERCIAL-LICENSE.md sets the terms Binchitects licenses
   Farzan Arena on for uses the AGPL does not allow: a royalty on every sale of a product or service built with it, in
   tiers of the licensee's cumulative gross sales (15% up to $500,000, 10% up to $2,000,000, 5% above), with reports,
@@ -71,6 +71,22 @@ Sections used:
   license beside LICENSE.md. LICENSING.md makes the written offer of the GPL and LGPL source in the published images.
 - Every image says whose it is and its licences (`org.opencontainers.image.licenses`, `vendor`, `source`), and every
   assembly its copyright and licence.
+
+### :boom: Breaking changes & Deprecations
+
+- **Farzan Graph is Core Intel**, and `core-intel` inside: the name people read (`branding.env` `CORE_INTEL_NAME`,
+  `Brand.CoreIntel`), the service, container, feature, image (`ghcr.io/binchitects/farzan/core-intel`), data folder
+  and volume, its environment `CORE_INTEL_*`, the app's settings sections `CoreIntel` and `CoreIntelIndex`,
+  `/api/core-intel/*`, the MCP server `core-intel`, the chat tool id, the permissions `core-intel.*` and
+  `settings.core-intel`, the role `core-intel-admin`, the metrics `core_intel_*`, the Helm values `coreIntel`,
+  `/api/info`'s `coreIntelUrl`, and Code Arena's `coreIntelUrl` and `coreIntelTools`. Nothing answers to the old names.
+  An upgrade from 8.0 to 8.3 (and from 7.x, from argus) carries everything: `.env`'s `CODE_INTEL_*` keys renamed on
+  their lines, the address people's DNS, certificates and tools know kept (`CORE_INTEL_HOST=code-intel`), the feature
+  carried, `DATA_DIR/code-intel` renamed with every index and pack in it (back on a rollback), the Kubernetes claim
+  and values kept under `coreIntel`, the app's stored names renamed (migration CoreIntelNames, back on Down), the
+  index's own table (029). Loki's lines from before the upgrade keep the container name `code-intel`, so the dashboards
+  show Core Intel's own lines from the upgrade on. A `deploy/config/code-intel.yaml` changed by hand is kept beside the
+  new `core-intel.yaml`, to merge. People's MCP clients name the server `core-intel` (Connect your tools).
 
 ## v8.3.0 (2026-11-27)
 

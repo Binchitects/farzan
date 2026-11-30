@@ -3,8 +3,8 @@ bin/
 obj/
 *.user
 TestResults/
-# sqlite-vec for code-intel, fetched by tools/fetch-sqlite-vec.sh; the linux-x64 one is kept here, so a
-# checkout builds code-intel with no reach to PyPI
+# sqlite-vec for core-intel, fetched by tools/fetch-sqlite-vec.sh; the linux-x64 one is kept here, so a
+# checkout builds core-intel with no reach to PyPI
 /native/*
 !/native/runtimes/
 /native/runtimes/*
@@ -15,11 +15,11 @@ src/Llm.Api/wwwroot/
 # The web apps (each also has its own .gitignore)
 src/web/node_modules/
 src/web/dist/
-src/code-intel-web/node_modules/
-src/code-intel-web/dist/
-src/code-intel-web/test-results/
-src/code-intel-web/playwright-report/
-src/code-intel-web/e2e/.work/
+src/core-intel-web/node_modules/
+src/core-intel-web/dist/
+src/core-intel-web/test-results/
+src/core-intel-web/playwright-report/
+src/core-intel-web/e2e/.work/
 # Code Arena's web interface, built from src/web (vite.code-arena.config.ts) and embedded in the program
 src/CodeArena/web/
 

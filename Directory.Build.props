@@ -20,17 +20,17 @@
          The app shows it at /api/info and in the sidebar; the code-intelligence service in its metrics. -->
     <AppVersion Condition="'$(AppVersion)' == '' and Exists('$(MSBuildThisFileDirectory)VERSION')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</AppVersion>
     <Version Condition="'$(AppVersion)' != ''">$(AppVersion)</Version>
-    <!-- The names people see (branding.env; PRODUCT_NAME and CODE_INTEL_NAME in the environment win), into
-         Brand.Product and Brand.CodeIntel (src/Shared/Brand.cs). Shown, never used as a key or a path. -->
+    <!-- The names people see (branding.env; PRODUCT_NAME and CORE_INTEL_NAME in the environment win), into
+         Brand.Product and Brand.CoreIntel (src/Shared/Brand.cs). Shown, never used as a key or a path. -->
     <BrandFile>$(MSBuildThisFileDirectory)branding.env</BrandFile>
     <BrandProduct>$(PRODUCT_NAME)</BrandProduct>
     <BrandProduct Condition="'$(BrandProduct)' == '' and Exists('$(BrandFile)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(BrandFile)')), '(?m)^PRODUCT_NAME=(.*)$').Groups[1].Value.Trim())</BrandProduct>
-    <BrandCodeIntel>$(CODE_INTEL_NAME)</BrandCodeIntel>
-    <BrandCodeIntel Condition="'$(BrandCodeIntel)' == '' and Exists('$(BrandFile)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(BrandFile)')), '(?m)^CODE_INTEL_NAME=(.*)$').Groups[1].Value.Trim())</BrandCodeIntel>
+    <BrandCoreIntel>$(CORE_INTEL_NAME)</BrandCoreIntel>
+    <BrandCoreIntel Condition="'$(BrandCoreIntel)' == '' and Exists('$(BrandFile)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(BrandFile)')), '(?m)^CORE_INTEL_NAME=(.*)$').Groups[1].Value.Trim())</BrandCoreIntel>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="BrandProduct" Value="$(BrandProduct)" />
-    <AssemblyMetadata Include="BrandCodeIntel" Value="$(BrandCodeIntel)" />
+    <AssemblyMetadata Include="BrandCoreIntel" Value="$(BrandCoreIntel)" />
     <AssemblyMetadata Include="License" Value="AGPL-3.0-only OR LicenseRef-Farzan-Commercial" />
   </ItemGroup>
 </Project>

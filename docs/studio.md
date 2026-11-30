@@ -123,7 +123,7 @@ is one to start from.
   issue whose event started it. Reading a merge request's changes and a
   failed job's log, and commenting, use the **GitLab bot token** an admin
   sets (Settings → Automations: a bot account's token with scope `api`,
-  Reporter in the projects), never Farzan Graph's read-only token.
+  Reporter in the projects), never Core Intel's read-only token.
 - A schedule that came while the app was down runs once when it is back.
   With several app replicas, one runs it: the replica that moves its next
   time on first.

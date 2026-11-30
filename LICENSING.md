@@ -1,6 +1,6 @@
 # Licensing
 
-Farzan Arena (with Farzan Graph, Code Arena and everything else in this repository,
+Farzan Arena (with Core Intel, Code Arena and everything else in this repository,
 unless a file says otherwise) is **dual-licensed**:
 
 1. under the **GNU Affero General Public License, version 3 only**
@@ -109,7 +109,7 @@ every copy and every modified version:
 
 1. **Attribution and source notice (section 7(b)).** The interactive user
    interfaces of the software show the product's license and a "Source" link (in
-   the web app and in Farzan Graph's own web app, beside the version at the foot
+   the web app and in Core Intel's own web app, beside the version at the foot
    of the navigation; in Code Arena, in its about box and `--version` output).
    Those Appropriate Legal Notices, the copyright and license notices in the
    source files (their SPDX lines included), and this file must be preserved in
@@ -121,7 +121,7 @@ every copy and every modified version:
    contributors may not be used to promote a modified version without their
    written permission.
 4. **Trademarks (section 7(e)).** The AGPL grants no rights to the names
-   "Farzan Arena", "Farzan Graph" (as a product name), "Code Arena", "Binchitects"
+   "Farzan Arena", "Core Intel" (as a product name), "Code Arena", "Binchitects"
    or their logos. You may say truthfully that your work is based on Farzan
    Arena, but a product or service offered to others under one of those names,
    or a confusingly similar one, needs written permission from Binchitects.
@@ -156,7 +156,7 @@ government (LicenseRef-US-Government-Public-Domain), and the schemes', the CCRA'
 and ENISA's Protection Profiles and supporting documents as their free publications
 (LicenseRef-CC-Scheme-Publications), each page naming its document's terms; a document whose
 notice restricts reproduction, or whose copyright a company holds, is there as its metadata,
-link and requirements only; `code-intel pack info <name>` prints each).
+link and requirements only; `core-intel pack info <name>` prints each).
 
 ### Source of the container images
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { codeIntelName, productName } from '@/lib/brand'
+import { coreIntelName, productName } from '@/lib/brand'
 /**
  * How each tool connects: where its settings live, what to put there, how to
- * start it, how to check it works, and code-intel over MCP where the tool speaks it.
+ * start it, how to check it works, and core-intel over MCP where the tool speaks it.
  * Filled in with this deployment's addresses and the chosen model, for the
  * person's system (a Unix shell, or Windows PowerShell), with the certificate
  * step each tool needs when the site's certificate comes from a private CA.
@@ -11,7 +11,7 @@ import { codeIntelName, productName } from '@/lib/brand'
  * change: check its docs when one stops working).
  */
 
-/** Where the API key is kept in each setup: an environment variable, not pasted into a file. code-intel takes the same key. */
+/** Where the API key is kept in each setup: an environment variable, not pasted into a file. core-intel takes the same key. */
 export const KEY = 'LLM_SERVICE_API_KEY'
 
 /** The name the page saves the site's CA certificate under, in the person's home folder. */
@@ -26,7 +26,7 @@ export interface Context {
   model: string
   context: number
   maxOutput: number
-  codeIntelUrl: string
+  coreIntelUrl: string
   /** The key the person just made, when they chose to see it filled in; else setups say <your API key>. */
   apiKey?: string
   /** This Arena's own address, https://DOMAIN. */
@@ -57,8 +57,8 @@ export interface Tool {
   trust: (c: Context) => Step[]
   /** One command or action that shows the setup works. */
   check: (c: Context) => Step
-  /** code-intel over MCP, with the person's API key (code-intel answers as their GitLab account); a string when the tool cannot. */
-  codeIntel: ((c: Context) => Step[]) | string
+  /** core-intel over MCP, with the person's API key (core-intel answers as their GitLab account); a string when the tool cannot. */
+  coreIntel: ((c: Context) => Step[]) | string
 }
 
 const json = (v: unknown) => JSON.stringify(v, null, 2)
@@ -152,7 +152,7 @@ export const tools: Tool[] = [
       },
     ],
     check: () => ({ text: 'Check it answers:', file: 'shell', code: `code-arena -p "${OK}"` }),
-    codeIntel: `Nothing to add: once signed in, Code Arena connects to ${codeIntelName} by itself, beside Arena's own tools, as you, with the code you may read. It connects in the background, so a slow ${codeIntelName} never holds it up; /mcp shows whether it is connected.`,
+    coreIntel: `Nothing to add: once signed in, Code Arena connects to ${coreIntelName} by itself, beside Arena's own tools, as you, with the code you may read. It connects in the background, so a slow ${coreIntelName} never holds it up; /mcp shows whether it is connected.`,
   },
   {
     id: 'claude',
@@ -209,9 +209,9 @@ export const tools: Tool[] = [
       },
     ],
     check: () => ({ text: 'Check it answers (then /status inside it shows the gateway):', file: 'shell', code: `claude -p "${OK}"` }),
-    codeIntel: (c) => [
-      { text: `Add ${codeIntelName} once, for every project (--scope user):`, file: 'shell', code: `claude mcp add --transport http --scope user code-intel ${c.codeIntelUrl}${more(c)}--header ${bearer(c)}` },
-      { text: 'Check it connects:', file: 'shell', code: 'claude mcp get code-intel' },
+    coreIntel: (c) => [
+      { text: `Add ${coreIntelName} once, for every project (--scope user):`, file: 'shell', code: `claude mcp add --transport http --scope user core-intel ${c.coreIntelUrl}${more(c)}--header ${bearer(c)}` },
+      { text: 'Check it connects:', file: 'shell', code: 'claude mcp get core-intel' },
     ],
   },
   {
@@ -244,12 +244,12 @@ wire_api = "responses"`,
       },
     ],
     check: () => ({ text: 'Check it answers (codex doctor checks the network and certificates):', file: 'shell', code: `codex exec --skip-git-repo-check "${OK}"` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} in the same file:`,
+        text: `Add ${coreIntelName} in the same file:`,
         file: home(c, '.codex/config.toml'),
-        code: `[mcp_servers.code-intel]
-url = "${c.codeIntelUrl}"
+        code: `[mcp_servers.core-intel]
+url = "${c.coreIntelUrl}"
 bearer_token_env_var = "${KEY}"`,
       },
     ],
@@ -279,11 +279,11 @@ bearer_token_env_var = "${KEY}"`,
     ],
     trust: (c) => nodeTrust(c, 'Qwen Code'),
     check: () => ({ text: 'Check it answers (with the settings file, --auth-type is not needed):', file: 'shell', code: `qwen --auth-type openai -p "${OK}"` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} once (in single quotes, the setting keeps the variable, not the key; --trust runs its tools without asking each time):`,
+        text: `Add ${coreIntelName} once (in single quotes, the setting keeps the variable, not the key; --trust runs its tools without asking each time):`,
         file: 'shell',
-        code: `qwen mcp add code-intel ${c.codeIntelUrl} -t http${more(c)}-H 'Authorization: Bearer $${KEY}' --trust`,
+        code: `qwen mcp add core-intel ${c.coreIntelUrl} -t http${more(c)}-H 'Authorization: Bearer $${KEY}' --trust`,
       },
     ],
   },
@@ -314,11 +314,11 @@ bearer_token_env_var = "${KEY}"`,
     ],
     trust: (c) => nodeTrust(c, 'OpenCode'),
     check: (c) => ({ text: 'Check it answers:', file: 'shell', code: `opencode run -m llm-service/${c.model} "${OK}"` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} to the same file, beside "provider" (oauth off: it signs in with the key):`,
+        text: `Add ${coreIntelName} to the same file, beside "provider" (oauth off: it signs in with the key):`,
         file: home(c, '.config/opencode/opencode.json'),
-        code: json({ mcp: { 'code-intel': { type: 'remote', url: c.codeIntelUrl, enabled: true, oauth: false, headers: { Authorization: `Bearer {env:${KEY}}` } } } }),
+        code: json({ mcp: { 'core-intel': { type: 'remote', url: c.coreIntelUrl, enabled: true, oauth: false, headers: { Authorization: `Bearer {env:${KEY}}` } } } }),
       },
     ],
   },
@@ -352,7 +352,7 @@ bearer_token_env_var = "${KEY}"`,
       },
     ],
     check: (c) => ({ text: 'Check it answers:', file: 'shell', code: `aider --model openai/${c.model} --no-git --message "${OK}"` }),
-    codeIntel: `Aider has no MCP, so ${codeIntelName} is not available in it.`,
+    coreIntel: `Aider has no MCP, so ${coreIntelName} is not available in it.`,
   },
   {
     id: 'hermes',
@@ -373,20 +373,20 @@ bearer_token_env_var = "${KEY}"`,
     ],
     trust: (c) => [
       ...systemTrust('Hermes'),
-      ...(c.ca ? [{ text: `Its MCP servers check certificates on their own: the ${codeIntelName} setup below gives them the CA's file (ssl_verify).` }] : []),
+      ...(c.ca ? [{ text: `Its MCP servers check certificates on their own: the ${coreIntelName} setup below gives them the CA's file (ssl_verify).` }] : []),
     ],
     check: () => ({ text: 'Check it answers (hermes doctor checks the setup):', file: 'shell', code: `hermes chat -q "${OK}"` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} to the same file:`,
+        text: `Add ${coreIntelName} to the same file:`,
         file: unix(c) ? '~/.hermes/config.yaml' : '%LOCALAPPDATA%\\hermes\\config.yaml',
         code: `mcp_servers:
-  code-intel:
-    url: ${c.codeIntelUrl}
+  core-intel:
+    url: ${c.coreIntelUrl}
     headers:
       Authorization: "Bearer \${${KEY}}"${c.ca ? `\n    ssl_verify: ${caLiteral(c)}` : ''}`,
       },
-      { text: 'Check it connects:', file: 'shell', code: 'hermes mcp test code-intel' },
+      { text: 'Check it connects:', file: 'shell', code: 'hermes mcp test core-intel' },
     ],
   },
   {
@@ -422,13 +422,13 @@ bearer_token_env_var = "${KEY}"`,
       },
     ],
     check: (c) => ({ text: 'Check it answers:', file: 'shell', code: `openclaw agent exec "${OK}" --model llm-service/${c.model}` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} to the same file (the key from the environment, not written in):`,
+        text: `Add ${coreIntelName} to the same file (the key from the environment, not written in):`,
         file: home(c, '.openclaw/openclaw.json'),
-        code: json({ mcp: { servers: { 'code-intel': { url: c.codeIntelUrl, transport: 'streamable-http', headers: { Authorization: `Bearer \${${KEY}}` } } } } }),
+        code: json({ mcp: { servers: { 'core-intel': { url: c.coreIntelUrl, transport: 'streamable-http', headers: { Authorization: `Bearer \${${KEY}}` } } } } }),
       },
-      { text: 'Check it connects:', file: 'shell', code: 'openclaw mcp doctor code-intel --probe' },
+      { text: 'Check it connects:', file: 'shell', code: 'openclaw mcp doctor core-intel --probe' },
     ],
   },
   {
@@ -459,17 +459,17 @@ bearer_token_env_var = "${KEY}"`,
     ],
     trust: (c) => nodeTrust(c, 'dsh'),
     check: () => ({ text: 'Check it answers:', file: 'shell', code: `dsh headless "${OK}"` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} to the same file, after the provider (insert: appends the MCP client; !!js reads the key from the environment):`,
+        text: `Add ${coreIntelName} to the same file, after the provider (insert: appends the MCP client; !!js reads the key from the environment):`,
         file: unix(c) ? '~/.dsh/cordis.patch.yml' : '%USERPROFILE%\\.dsh\\cordis.patch.yml',
         code: `- insert:
-    - id: mcp-code-intel
+    - id: mcp-core-intel
       name: '@deepseek-ai/dsh-mcp-client'
       config:
-        serverName: code-intel
+        serverName: core-intel
         transport: streamable-http
-        url: ${c.codeIntelUrl}
+        url: ${c.coreIntelUrl}
         headers:
           Authorization: !!js '\`Bearer \${process.env.${KEY}}\`'`,
       },
@@ -502,16 +502,16 @@ models:
       maxTokens: ${c.maxOutput}${c.ca ? `\n    requestOptions:\n      caBundlePath: ${caLiteral(c)}` : ''}`,
       },
     ],
-    trust: () => [{ text: `The model's requestOptions.caBundlePath above gives it the CA's file (and the ${codeIntelName} setup below has the same line).` }],
+    trust: () => [{ text: `The model's requestOptions.caBundlePath above gives it the CA's file (and the ${coreIntelName} setup below has the same line).` }],
     check: () => ({ text: "Check it answers: send any message in Continue's chat panel, or with its CLI:", file: 'shell', code: `cn -p "${OK}"` }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `Add ${codeIntelName} to the same file:`,
+        text: `Add ${coreIntelName} to the same file:`,
         file: home(c, '.continue/config.yaml'),
         code: `mcpServers:
-  - name: code-intel
+  - name: core-intel
     type: streamable-http
-    url: ${c.codeIntelUrl}
+    url: ${c.coreIntelUrl}
     requestOptions:
       headers:
         Authorization: Bearer \${{ secrets.${KEY} }}${c.ca ? `\n      caBundlePath: ${caLiteral(c)}` : ''}`,
@@ -534,11 +534,11 @@ models:
       },
     ],
     check: () => ({ text: 'Check it answers: ask it anything in its panel.' }),
-    codeIntel: (c) => [
+    coreIntel: (c) => [
       {
-        text: `MCP Servers → Configure → Configure MCP Servers, and add ${codeIntelName} (type streamableHttp, or it tries the old SSE transport; Cline does not read variables here, so the key is written in):`,
+        text: `MCP Servers → Configure → Configure MCP Servers, and add ${coreIntelName} (type streamableHttp, or it tries the old SSE transport; Cline does not read variables here, so the key is written in):`,
         file: 'cline_mcp_settings.json',
-        code: json({ mcpServers: { 'code-intel': { type: 'streamableHttp', url: c.codeIntelUrl, headers: { Authorization: `Bearer ${yourKey(c)}` }, disabled: false, autoApprove: [] } } }),
+        code: json({ mcpServers: { 'core-intel': { type: 'streamableHttp', url: c.coreIntelUrl, headers: { Authorization: `Bearer ${yourKey(c)}` }, disabled: false, autoApprove: [] } } }),
       },
     ],
   },
@@ -570,7 +570,7 @@ print(reply.choices[0].message.content)`,
       },
     ],
     check: () => ({ text: 'Check it answers:', file: 'shell', code: 'python app.py' }),
-    codeIntel: `Any MCP client library connects to ${codeIntelName} with the address and header below.`,
+    coreIntel: `Any MCP client library connects to ${coreIntelName} with the address and header below.`,
   },
   {
     id: 'curl',
@@ -609,7 +609,7 @@ print(reply.choices[0].message.content)`,
         ? `curl${c.ca ? ` --cacert ${caShell(c)}` : ''} ${c.base}/models -H "Authorization: Bearer $${KEY}"`
         : `Invoke-RestMethod -Uri "${c.base}/models" -Headers @{ Authorization = "Bearer $env:${KEY}" }`,
     }),
-    codeIntel: `${codeIntelName} speaks MCP over HTTP: a client library, not curl, is the way to call its tools.`,
+    coreIntel: `${coreIntelName} speaks MCP over HTTP: a client library, not curl, is the way to call its tools.`,
   },
   {
     id: 'gitlab-ci',
@@ -643,6 +643,6 @@ variables:
     ],
     trust: () => [{ text: "Add a CI/CD variable ARENA_CA_CERT with the CA certificate's text (open the downloaded file: from -----BEGIN CERTIFICATE----- to its end)." }],
     check: () => ({ text: "Check it: open a merge request. Its pipeline has an arena-review job, and the review comes as a comment from the project token's bot." }),
-    codeIntel: `The jobs call the gateway only: ${codeIntelName} is for agents, over MCP.`,
+    coreIntel: `The jobs call the gateway only: ${coreIntelName} is for agents, over MCP.`,
   },
 ]

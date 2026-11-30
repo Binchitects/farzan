@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 # Copyright (C) 2026 Binchitects
-# Fetch the sqlite-vec loadable extension the .NET code-intel loads into SQLite.
+# Fetch the sqlite-vec loadable extension the .NET core-intel loads into SQLite.
 #
 # The version is the one the Python implementation depends on (pyproject:
 # sqlite-vec), so both read and write vec0 tables with the same code: a pack or
@@ -13,7 +13,7 @@
 #   tools/fetch-sqlite-vec.sh            # every platform
 #   tools/fetch-sqlite-vec.sh linux-x64  # just one
 #
-# Output: native/runtimes/<rid>/native/vec0.{so,dll,dylib}, which the code-intel
+# Output: native/runtimes/<rid>/native/vec0.{so,dll,dylib}, which the core-intel
 # project copies next to the executable.
 set -euo pipefail
 

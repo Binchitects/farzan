@@ -105,8 +105,8 @@ describe('the manual', () => {
 
   it('opens a page by its file\'s name too', async () => {
     fakeApi(admin)
-    renderApp('/help/code-intel/README.md')
-    expect(await screen.findByRole('article', { name: 'Farzan Graph in the platform' })).toBeInTheDocument()
+    renderApp('/help/core-intel/README.md')
+    expect(await screen.findByRole('article', { name: 'Core Intel in the platform' })).toBeInTheDocument()
   })
 
   it('says when a page is not in the manual', async () => {

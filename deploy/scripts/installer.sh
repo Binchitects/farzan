@@ -91,9 +91,9 @@
 #                        audio.tar.gz for the speech server's), or skip (an admin downloads them later
 #                        under Admin -> Models -> Default models). Default: skip; asked on a terminal
 #   --http-port N  --https-port N   (default 80 and 443; Podman 8080 and 8443)
-#   --gitlab-url URL  --gitlab-token-file FILE   the GitLab code-intel indexes, and its read-only
+#   --gitlab-url URL  --gitlab-token-file FILE   the GitLab core-intel indexes, and its read-only
 #                        token (read from the file, never from the command line). Without them
-#                        code-intel (which would serve its knowledge packs only) is left out until
+#                        core-intel (which would serve its knowledge packs only) is left out until
 #                        they are in .env; the rest of the stack runs without it
 #   --cpu-only           no NVIDIA GPU: the features that need one are off unless --with names them
 #   --with A,B  --without A,B   features on and off (install, upgrade and repair; installer.sh features)
@@ -144,7 +144,7 @@ GPU_SERVICES="llamacpp imagegen videogen gpu-exporter power-limits"
 # The uid the app's image runs as on Docker: it writes MODELS_DIR (ARENA_APP_UID for the tests, which run as theirs).
 APP_UID="${ARENA_APP_UID:-1000}"
 # The services' users, for the volumes they write: repair puts a wrong owner right.
-VOLUME_OWNERS="engine:1000:1000 directory:1000:1000 audit:1000:1000 sandbox:1000:1000 plugin-runtime:1000:1000 blender:1000:1000 lean:1000:1000 audio:1000:1000 code-intel:10001:10001 loki:10001:10001 prometheus:65534:65534 alertmanager:65534:65534"
+VOLUME_OWNERS="engine:1000:1000 directory:1000:1000 audit:1000:1000 sandbox:1000:1000 plugin-runtime:1000:1000 blender:1000:1000 lean:1000:1000 audio:1000:1000 core-intel:10001:10001 loki:10001:10001 prometheus:65534:65534 alertmanager:65534:65534"
 # .env and this script decide these, not the caller's shell.
 unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
 export PODMAN_COMPOSE_WARNING_LOGS=false
@@ -550,21 +550,34 @@ move_volumes() {   # move_volumes plan|do
   return 0
 }
 
-# ============================================================== names from before 8.0
-# Until 8.0 the code-intelligence service was named after a brand: its feature, its service and its data
-# folder "argus", its keys ARGUS_*. An upgrade from a release before 8.0 carries them to the neutral names,
-# its rollback back; the address people's DNS, certificates and tools know stays (CODE_INTEL_HOST=argus).
+# ============================================================== names from before 8.4
+# The code-intelligence service had other names: until 8.0 "argus" (its feature, service and data folder; its keys
+# ARGUS_*), from 8.0 to 8.3 "code-intel" (its keys CODE_INTEL_*). An upgrade from either carries them to core-intel, its
+# rollback back; the address people's DNS, certificates and tools know stays (CORE_INTEL_HOST=argus or code-intel).
 OLD_NAMES_BEFORE=8.0.0
+CODE_INTEL_NAMES_BEFORE=8.4.0
 from_old_names() { [[ -n "${FROM:-}" && "$(vercmp "$FROM" "$OLD_NAMES_BEFORE")" == -1 ]]; }
+from_code_intel_names() { [[ -n "${FROM:-}" && "$(vercmp "$FROM" "$CODE_INTEL_NAMES_BEFORE")" == -1 ]] && ! from_old_names; }
+# The service's name in FROM: argus, code-intel, or nothing (already core-intel).
+old_service_name() { if from_old_names; then echo argus; elif from_code_intel_names; then echo code-intel; fi; }
 # A feature id as this release names it.
-feature_now_named() { case "$1" in argus) echo code-intel ;; ha) echo valkey ;; *) echo "$1" ;; esac; }
+feature_now_named() { case "$1" in argus|code-intel) echo core-intel ;; ha) echo valkey ;; *) echo "$1" ;; esac; }
 without_ha() { tr ':' '\n' <<<"$1" | grep -vx 'ha.yml' | paste -sd: -; }   # a COMPOSE_FILE without 7.x's ha.yml
-carry_env() {   # carry_env plan|do: .env's keys from before 8.0, under their new names (before merge_env adds them anew)
-  local env="$DEPLOY/.env" old new val
-  from_old_names || return 0
-  for old in ARGUS_KEY ARGUS_PACK_LIBRARY_DIR; do
-    new="CODE_INTEL_${old#ARGUS_}"
-    [[ -n "$(env_line "$env" "$old")" ]] || continue
+# The .env keys FROM names the service's by: OLD<TAB>NEW, one a line.
+old_env_keys() {
+  local env="$DEPLOY/.env" key
+  if from_old_names; then
+    for key in ARGUS_KEY ARGUS_PACK_LIBRARY_DIR; do printf '%s\t%s\n' "$key" "CORE_INTEL_${key#ARGUS_}"; done
+  elif from_code_intel_names; then
+    while IFS= read -r key; do [[ $key == CODE_INTEL_* ]] && printf '%s\t%s\n' "$key" "CORE_INTEL_${key#CODE_INTEL_}"; done < <(env_keys "$env")
+  fi
+}
+carry_env() {   # carry_env plan|do: .env's keys from before 8.4, under their new names (before merge_env adds them anew)
+  local env="$DEPLOY/.env" old new val was
+  was="$(old_service_name)"
+  [[ -n "$was" ]] || return 0
+  while IFS=$'\t' read -r old new; do
+    [[ -n "$old" && -n "$(env_line "$env" "$old")" ]] || continue
     val="$(env_get "$old")"
     if [[ $1 == plan ]]; then would ".env: $old as $new$([[ -n "$(env_line "$env" "$new")" ]] && echo " ($new is there: kept, $old taken out)")"; continue; fi
     # On its own line: .env keeps the order its owner gave it. Recorded for the rollback (+ made, - taken out).
@@ -572,7 +585,7 @@ carry_env() {   # carry_env plan|do: .env's keys from before 8.0, under their ne
     else env_edit "$env" "$old" "$new=$val" || die "writing $env failed"; [[ -n "$SNAP" ]] && echo "+$new" >> "$SNAP/env-carried"; fi
     [[ -n "$SNAP" ]] && echo "-$old" >> "$SNAP/env-carried"
     did ".env: $old is $new now"
-  done
+  done < <(old_env_keys)
   # 8.0 has no LiteLLM and no ha.yml: a COMPOSE_FILE that names it would stop compose. Recorded as a value the upgrade
   # set, so a rollback (whose deploy/ has ha.yml again) puts FROM's back.
   local cf; cf="$(env_get COMPOSE_FILE)"
@@ -586,41 +599,45 @@ carry_env() {   # carry_env plan|do: .env's keys from before 8.0, under their ne
       did ".env: COMPOSE_FILE without ha.yml (LiteLLM's replicas; 8.0 has none)${new:+: $new}"
     fi
   fi
-  if [[ -z "$(env_line "$env" CODE_INTEL_HOST)" ]]; then
-    if [[ $1 == plan ]]; then would ".env: CODE_INTEL_HOST=argus (the code-intelligence service's address stays argus.$DOMAIN)"
+  # The address FROM served at: its own CODE_INTEL_HOST (carried above), else its default name.
+  if [[ $1 == plan && -n "$(env_line "$env" CODE_INTEL_HOST)" ]]; then return 0; fi
+  if [[ -z "$(env_line "$env" CORE_INTEL_HOST)" ]]; then
+    if [[ $1 == plan ]]; then would ".env: CORE_INTEL_HOST=$was (the code-intelligence service's address stays $was.$DOMAIN)"
     else
-      env_edit "$env" CODE_INTEL_HOST "CODE_INTEL_HOST=argus" || die "writing $env failed"
-      [[ -n "$SNAP" ]] && echo "+CODE_INTEL_HOST" >> "$SNAP/env-carried"
-      did ".env: CODE_INTEL_HOST=argus: its address stays argus.$DOMAIN"
+      env_edit "$env" CORE_INTEL_HOST "CORE_INTEL_HOST=$was" || die "writing $env failed"
+      [[ -n "$SNAP" ]] && echo "+CORE_INTEL_HOST" >> "$SNAP/env-carried"
+      did ".env: CORE_INTEL_HOST=$was: its address stays $was.$DOMAIN"
     fi
   fi
   return 0
 }
-carry_data() {   # carry_data plan|do: the service's data from before 8.0 under its new folder (the stack stopped, its backup taken)
-  local old="${PROJECT}_argus" dev
-  from_old_names || return 0
+carry_data() {   # carry_data plan|do: the service's data from before 8.4 under its new folder (the stack stopped, its backup taken)
+  local was old dev
+  was="$(old_service_name)"
+  [[ -n "$was" ]] || return 0
+  old="${PROJECT}_$was"
   [[ -n "$DATA_DIR" ]] || return 0
-  if [[ -d "$DATA_DIR/argus" && ! -e "$DATA_DIR/code-intel" ]] \
-    || { [[ -d "$DATA_DIR/argus" && -d "$DATA_DIR/code-intel" && -z "$(ls -A "$DATA_DIR/code-intel" 2>/dev/null)" ]]; }; then
-    if [[ $1 == plan ]]; then would "rename $DATA_DIR/argus to $DATA_DIR/code-intel (the code-intelligence service's data; a rollback renames it back)"; return 0; fi
+  if [[ -d "$DATA_DIR/$was" && ! -e "$DATA_DIR/core-intel" ]] \
+    || { [[ -d "$DATA_DIR/$was" && -d "$DATA_DIR/core-intel" && -z "$(ls -A "$DATA_DIR/core-intel" 2>/dev/null)" ]]; }; then
+    if [[ $1 == plan ]]; then would "rename $DATA_DIR/$was to $DATA_DIR/core-intel (the code-intelligence service's data; a rollback renames it back)"; return 0; fi
     dc_down --remove-orphans
-    [[ -d "$DATA_DIR/code-intel" ]] && rmdir "$DATA_DIR/code-intel"
-    mv "$DATA_DIR/argus" "$DATA_DIR/code-intel" || die "renaming $DATA_DIR/argus to $DATA_DIR/code-intel failed"
-    echo renamed > "$SNAP/carried-data"
-    did "$DATA_DIR/argus is $DATA_DIR/code-intel now"
-  elif [[ -d "$DATA_DIR/argus" ]]; then
-    die "$DATA_DIR/argus and $DATA_DIR/code-intel are both there, and $DATA_DIR/code-intel is not empty: the data is not renamed over it (move one aside, then upgrade again)"
+    [[ -d "$DATA_DIR/core-intel" ]] && rmdir "$DATA_DIR/core-intel"
+    mv "$DATA_DIR/$was" "$DATA_DIR/core-intel" || die "renaming $DATA_DIR/$was to $DATA_DIR/core-intel failed"
+    printf 'renamed\t%s\n' "$was" > "$SNAP/carried-data"
+    did "$DATA_DIR/$was is $DATA_DIR/core-intel now"
+  elif [[ -d "$DATA_DIR/$was" ]]; then
+    die "$DATA_DIR/$was and $DATA_DIR/core-intel are both there, and $DATA_DIR/core-intel is not empty: the data is not renamed over it (move one aside, then upgrade again)"
   fi
   # The volume that named the old folder: compose makes the new one, bound to the new folder.
   if volume_exists "$old"; then
     dev="$(volume_device "$old")"
     if [[ -z "$dev" ]]; then
       # From a release that kept it in the engine's own storage: copied in, kept until the upgrade is done.
-      if [[ $1 == plan ]]; then would "copy the $old volume into $DATA_DIR/code-intel"; return 0; fi
-      mkdir -p "$DATA_DIR/code-intel" || die "cannot make $DATA_DIR/code-intel"
-      in_helper -v "$old:/from:ro" -v "$DATA_DIR/code-intel:/to" "$HELPER" sh -c 'cp -a /from/. /to/' || die "copying the $old volume into $DATA_DIR/code-intel failed (disk full?)"
-      echo copied > "$SNAP/carried-data"
-      did "the $old volume copied into $DATA_DIR/code-intel"
+      if [[ $1 == plan ]]; then would "copy the $old volume into $DATA_DIR/core-intel"; return 0; fi
+      mkdir -p "$DATA_DIR/core-intel" || die "cannot make $DATA_DIR/core-intel"
+      in_helper -v "$old:/from:ro" -v "$DATA_DIR/core-intel:/to" "$HELPER" sh -c 'cp -a /from/. /to/' || die "copying the $old volume into $DATA_DIR/core-intel failed (disk full?)"
+      printf 'copied\t%s\n' "$was" > "$SNAP/carried-data"
+      did "the $old volume copied into $DATA_DIR/core-intel"
     else
       [[ $1 == plan ]] && { would "remove the $old volume (it named $dev)"; return 0; }
       dc_down --remove-orphans
@@ -630,24 +647,28 @@ carry_data() {   # carry_data plan|do: the service's data from before 8.0 under 
   return 0
 }
 uncarry_data() {   # the rollback's: the service's data back under the name its release reads
-  local how
-  how="$(cat "$SNAP/carried-data" 2>/dev/null)"
+  local how="" was=""
+  [[ -f "$SNAP/carried-data" ]] && IFS=$'\t' read -r how was < "$SNAP/carried-data"
   [[ -n "$how" && -n "$DATA_DIR" ]] || return 0
-  if [[ $how == renamed && -d "$DATA_DIR/code-intel" && ! -e "$DATA_DIR/argus" ]]; then
-    mv "$DATA_DIR/code-intel" "$DATA_DIR/argus" || { bad "renaming $DATA_DIR/code-intel back to $DATA_DIR/argus failed"; return 1; }
-    ok "$DATA_DIR/code-intel is $DATA_DIR/argus again"
+  was="${was:-argus}"   # an upgrade by 8.0 to 8.3 wrote only how: from argus
+  if [[ $how == renamed && -d "$DATA_DIR/core-intel" && ! -e "$DATA_DIR/$was" ]]; then
+    mv "$DATA_DIR/core-intel" "$DATA_DIR/$was" || { bad "renaming $DATA_DIR/core-intel back to $DATA_DIR/$was failed"; return 1; }
+    ok "$DATA_DIR/core-intel is $DATA_DIR/$was again"
   elif [[ $how == copied ]]; then
-    rm -rf "${DATA_DIR:?}/code-intel"
+    rm -rf "${DATA_DIR:?}/core-intel"
     ok "the copy of the code-intelligence service's data taken away (its volume, untouched, is the data)"
   fi
-  E volume rm "${PROJECT}_code-intel" >/dev/null 2>&1
+  E volume rm "${PROJECT}_core-intel" >/dev/null 2>&1
   rm -f "$SNAP/carried-data"
   return 0
 }
 # After the upgrade: the old volume a copy was made of.
 carried_done() {
-  [[ "$(cat "$SNAP/carried-data" 2>/dev/null)" == copied ]] || return 0
-  E volume rm "${PROJECT}_argus" >/dev/null 2>&1 && did "the ${PROJECT}_argus volume removed (its data is in $DATA_DIR/code-intel)"
+  local how="" was=""
+  [[ -f "$SNAP/carried-data" ]] && IFS=$'\t' read -r how was < "$SNAP/carried-data"
+  [[ $how == copied ]] || return 0
+  was="${was:-argus}"
+  E volume rm "${PROJECT}_$was" >/dev/null 2>&1 && did "the ${PROJECT}_$was volume removed (its data is in $DATA_DIR/core-intel)"
   rm -f "$SNAP/carried-data"
 }
 
@@ -669,13 +690,13 @@ drop_litellm_db() {   # drop_litellm_db plan|do FROM_VERSION
   return 0
 }
 
-# What the app and code-intel say of themselves: through Traefik on this host with curl (never through
+# What the app and core-intel say of themselves: through Traefik on this host with curl (never through
 # a proxy, which would not take the --resolve address); a host without curl asks the service
 # itself from a helper container on the stack's network.
 ASK_PY='
 import os, sys, urllib.request
 r = urllib.request.Request(sys.argv[1])
-if os.environ.get("ASK_TOKEN"): r.add_header("x-code-intel-admin-token", os.environ["ASK_TOKEN"])
+if os.environ.get("ASK_TOKEN"): r.add_header("x-core-intel-admin-token", os.environ["ASK_TOKEN"])
 o = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 sys.stdout.write(o.open(r, timeout=10).read().decode())
 '
@@ -684,7 +705,7 @@ ask_service() {   # ask_service TRAEFIK_HOST SERVICE_URL PATH [TOKEN] -> the ans
   if command -v curl >/dev/null; then
     if [[ -n "$token" ]]; then
       hdr="$(mktemp)" && chmod 600 "$hdr" || return 1
-      printf 'x-code-intel-admin-token: %s\n' "$token" > "$hdr"
+      printf 'x-core-intel-admin-token: %s\n' "$token" > "$hdr"
     fi
     curl -sk --noproxy '*' --max-time 10 --resolve "$host:$HTTPS_PORT:127.0.0.1" ${hdr:+-H "@$hdr"} "https://$host:$HTTPS_PORT$path" 2>/dev/null
     [[ -z "$hdr" ]] || rm -f "$hdr"
@@ -697,14 +718,14 @@ ask_service() {   # ask_service TRAEFIK_HOST SERVICE_URL PATH [TOKEN] -> the ans
 # The app's own version: the top level's "version", never a nested object's (the sign-in notice has a version of its own).
 app_version() { ask_service "$DOMAIN" http://app:8080 /api/info | top_version; }
 top_version() { tr -d '\n' | sed -E ':a; s/:[[:space:]]*\{[^{}]*\}/:null/; ta' | sed -n -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -n1; }
-# The code-intelligence service's address under DOMAIN: CODE_INTEL_HOST (an installation from before 8.0 keeps argus).
-code_intel_host() { local h; h="$(env_get CODE_INTEL_HOST)"; echo "${h:-code-intel}"; }
-code_intel_version() {
-  ask_service "$(code_intel_host).$DOMAIN" http://code-intel:7700 /admin/metrics "$(env_get CODE_INTEL_KEY)" \
-    | sed -n 's/^code_intel_index_build_info{version="\([^"]*\)"}.*/\1/p' | head -n1
+# The code-intelligence service's address under DOMAIN: CORE_INTEL_HOST (an installation from before 8.0 keeps argus).
+core_intel_host() { local h; h="$(env_get CORE_INTEL_HOST)"; echo "${h:-core-intel}"; }
+core_intel_version() {
+  ask_service "$(core_intel_host).$DOMAIN" http://core-intel:7700 /admin/metrics "$(env_get CORE_INTEL_KEY)" \
+    | sed -n 's/^core_intel_index_build_info{version="\([^"]*\)"}.*/\1/p' | head -n1
 }
 
-# What app_version or code_intel_version says once it says WANT, or when the wait is over (90 s at
+# What app_version or core_intel_version says once it says WANT, or when the wait is over (90 s at
 # most; less with a shorter --timeout): Traefik reaches a recreated container a few seconds after
 # compose calls it healthy (a new address, a connection kept to the old one).
 answer_until() {   # answer_until WANT FUNCTION -> the last answer
@@ -1205,7 +1226,7 @@ check_requirements() {   # check_requirements fresh|upgrade
   else
     for p in "${missing[@]}"; do
       case "$p" in
-        curl) note "curl is not installed: the app and code-intel are asked their version from a helper container on the stack's network, not through Traefik (--fix installs it)" ;;
+        curl) note "curl is not installed: the app and core-intel are asked their version from a helper container on the stack's network, not through Traefik (--fix installs it)" ;;
         ss|flock) note "$p is not installed (--fix installs it)" ;;
         *) req_bad "$p is not installed" ;;
       esac
@@ -1775,7 +1796,7 @@ example_keys() { sed -n -E 's/^#?[[:space:]]*([A-Z][A-Z0-9_]*)=([^[:space:]]*).*
 example_set_keys() { sed -n -E 's/^([A-Z][A-Z0-9_]*)=(.*)$/\1\t\2/p' "$1"; }
 # Keys compose cannot start without (${KEY:?...}).
 # The secrets the installer makes: an upgrade that adds one of these keys makes it too.
-GEN_SECRETS="DB_PASSWORD APP_KEY ENGINE_KEY CODE_INTEL_KEY"
+GEN_SECRETS="DB_PASSWORD APP_KEY ENGINE_KEY CORE_INTEL_KEY"
 required_keys() { grep -ohE '\$\{[A-Z][A-Z0-9_]*:\?' "${1:-$DEPLOY}"/docker-compose.yml 2>/dev/null | sed -E 's/\$\{([A-Z0-9_]+):\?/\1/' | sort -u; }
 compose_keys() { grep -ohE '\$\{[A-Z][A-Z0-9_]*' "${1:-$DEPLOY}"/*.yml 2>/dev/null | cut -c3- | sort -u; }
 # Adds to .env every key the release's .env.example sets that .env lacks (its default; a
@@ -1786,11 +1807,12 @@ merge_env() {   # merge_env plan|do (the release's .env.example and compose file
   local -a add=()
   local -A have=() known=() req=()
   while IFS= read -r key; do have["$key"]=1; done < <(env_keys "$env")
-  # From before 8.0: carry_env renames these (and sets CODE_INTEL_HOST to argus): not new, nor unread.
+  # From before 8.4: carry_env renames these (and sets CORE_INTEL_HOST to the old address): not new, nor unread.
   local -A carried=()
-  if from_old_names; then
-    for key in ARGUS_KEY ARGUS_PACK_LIBRARY_DIR; do [[ -n "${have[$key]:-}" ]] && { have["CODE_INTEL_${key#ARGUS_}"]=1; carried["$key"]=1; }; done
-    have[CODE_INTEL_HOST]=1
+  local onew
+  if [[ -n "$(old_service_name)" ]]; then
+    while IFS=$'\t' read -r key onew; do [[ -n "$key" && -n "${have[$key]:-}" ]] && { have["$onew"]=1; carried["$key"]=1; }; done < <(old_env_keys)
+    have[CORE_INTEL_HOST]=1
   fi
   while IFS= read -r key; do req["$key"]=1; done < <(required_keys "$BUNDLE/deploy")
   while IFS=$'\t' read -r key def; do
@@ -2399,7 +2421,7 @@ wait_healthy() {
   deadline=$(( $(date +%s) + secs ))
   services="$(dc config --services 2>/dev/null | sort -u)"
   models=" $(model_waits | tr '\n' ' ') "
-  # Those down before, under the names of both releases (argus before 8.0 is code-intel).
+  # Those down before, under the names of both releases (argus before 8.0 is core-intel).
   local e excused_any=" $EXCUSED "
   for e in $EXCUSED; do excused_any+="$(feature_now_named "$e") "; done
   step "waiting for every service to be up and healthy (up to $(( secs / 60 )) min $(( secs % 60 )) s)"
@@ -2439,7 +2461,7 @@ wait_healthy() {
     sleep $(( secs < 30 ? 1 : 5 ))
   done
 }
-# The version each service runs: the app and code-intel say theirs; every container runs the image
+# The version each service runs: the app and core-intel say theirs; every container runs the image
 # its reference names now, and the release's own run this bundle's.
 check_versions() {   # check_versions VERSION
   local want=$1 v failed=0 svc name img ref id
@@ -2450,11 +2472,11 @@ check_versions() {   # check_versions VERSION
   elif [[ -z "$v" ]]; then bad "app: no answer at https://$DOMAIN:$HTTPS_PORT/api/info"; failed=1
   else bad "app: it says $v, not $want"; failed=1
   fi
-  if dc config --services 2>/dev/null | grep -qx code-intel; then
-    v="$(answer_until "$want" code_intel_version)"
-    if [[ "$v" == "$want" ]]; then ok "code-intel: $v (its own metrics)"
-    elif [[ -z "$v" ]]; then note "the code-intelligence service: no answer at $(code_intel_host).$DOMAIN (its image is checked below)"
-    else bad "code-intel: it says $v, not $want"; failed=1
+  if dc config --services 2>/dev/null | grep -qx core-intel; then
+    v="$(answer_until "$want" core_intel_version)"
+    if [[ "$v" == "$want" ]]; then ok "core-intel: $v (its own metrics)"
+    elif [[ -z "$v" ]]; then note "the code-intelligence service: no answer at $(core_intel_host).$DOMAIN (its image is checked below)"
+    else bad "core-intel: it says $v, not $want"; failed=1
     fi
   fi
   while IFS='|' read -r svc name _ _ img ref; do
@@ -2554,10 +2576,10 @@ print_access() {
   [[ "$HTTPS_PORT" != 443 ]] && port=":$HTTPS_PORT"
   say ""
   say "$PRODUCT $BVERSION runs: https://$DOMAIN$port"
-  say "  the API:  https://gateway.$DOMAIN$port/v1     code intelligence:  https://$(code_intel_host).$DOMAIN$port/mcp"
+  say "  the API:  https://gateway.$DOMAIN$port/v1     code intelligence:  https://$(core_intel_host).$DOMAIN$port/mcp"
   say "  sign in as admin$([[ -n "$(env_get ADMIN_EMAIL)" ]] && echo " ($(env_get ADMIN_EMAIL))")"
   say "  in $DEPLOY: $(dc_hint) ps"
-  [[ -n "$(model_waits)" ]] && say "  the embedding server waits for its model: bring $EMBED_FILE into $MODELS_DIR (code-intel's and the app's search by meaning need it)"
+  [[ -n "$(model_waits)" ]] && say "  the embedding server waits for its model: bring $EMBED_FILE into $MODELS_DIR (core-intel's and the app's search by meaning need it)"
   return 0
 }
 show_password_once() {
@@ -2632,7 +2654,7 @@ cmd_install() {
     NEW_MODEL="$(ask "The first chat model: a .gguf in MODELS_DIR, or a Hugging Face repo:quant (empty: none yet)" "${MODEL_ARG:-$s}")"
     NEW_HTTP="$(ask "HTTP port" "${HTTP_ARG:-$([[ $podman -eq 1 ]] && echo 8080 || echo 80)}")"
     NEW_HTTPS="$(ask "HTTPS port" "${HTTPS_ARG:-$([[ $podman -eq 1 ]] && echo 8443 || echo 443)}")"
-    NEW_GITLAB="$(ask "The GitLab code-intel indexes, its address (empty: none yet)" "$GITLAB_ARG")"
+    NEW_GITLAB="$(ask "The GitLab core-intel indexes, its address (empty: none yet)" "$GITLAB_ARG")"
     NEW_GITLAB_TOKEN=""
     if [[ -n "$GITLAB_TOKEN_FILE" ]]; then NEW_GITLAB_TOKEN="$(head -n1 "$GITLAB_TOKEN_FILE" | tr -d '[:space:]')"
     elif [[ -n "$NEW_GITLAB" && $YES -eq 0 && $DRY -eq 0 ]]; then
@@ -2641,8 +2663,8 @@ cmd_install() {
     if [[ -z "$NEW_GITLAB" || -z "$NEW_GITLAB_TOKEN" ]]; then
       [[ -n "$NEW_GITLAB" && $DRY -eq 0 ]] && refuse "--gitlab-url needs its token: --gitlab-token-file FILE"
       NEW_GITLAB=""
-      # code-intel without a GitLab would index nothing (its knowledge packs only): off until .env names one.
-      [[ "$known" == *" code-intel "* ]] && NO_GITLAB=1
+      # core-intel without a GitLab would index nothing (its knowledge packs only): off until .env names one.
+      [[ "$known" == *" core-intel "* ]] && NO_GITLAB=1
     fi
   fi
   [[ "$NEW_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || usage_error "the domain is a host name: $NEW_DOMAIN"
@@ -2681,7 +2703,7 @@ cmd_install() {
 
   say "Install $PRODUCT $BVERSION in $DIR ($ENGINE, project $PROJECT)$([[ $DRY -eq 1 ]] && echo " -- dry run: nothing is done")"
   say "  https://$NEW_DOMAIN$([[ "$NEW_HTTPS" != 443 ]] && echo ":$NEW_HTTPS"), models in $MODELS_DIR$([[ ${MODELS_HAD:-0} -gt 0 ]] && echo " ($MODELS_HAD model file(s) there already, used as they are)"), data in $DATA_DIR; features: $(feat_count)"
-  [[ $NO_GITLAB -eq 1 ]] && note "no GitLab given (--gitlab-url, --gitlab-token-file): code-intel is off; to turn it on later, GITLAB_URL and GITLAB_TOKEN in .env, then $DIR/deploy/scripts/installer.sh repair --with code-intel"
+  [[ $NO_GITLAB -eq 1 ]] && note "no GitLab given (--gitlab-url, --gitlab-token-file): core-intel is off; to turn it on later, GITLAB_URL and GITLAB_TOKEN in .env, then $DIR/deploy/scripts/installer.sh repair --with core-intel"
   if [[ $DRY -eq 1 ]]; then
     [[ -n "$BUNDLE" ]] && check_bundle
     check_requirements fresh
@@ -3355,10 +3377,10 @@ cmd_upgrade() {
   # a feature new in this release asked about (unattended: off, and named).
   local svc active id
   local -a base=() was=() new=()
-  # The services as this release names them (argus before 8.0 is code-intel).
+  # The services as this release names them (argus before 8.0 is core-intel).
   active=" $(dc config --services 2>/dev/null | while read -r svc; do feature_now_named "$svc"; done | tr '\n' ' ') "
   if [[ -f "$DEPLOY/features" && -n "$(env_line "$DEPLOY/.env" COMPOSE_PROFILES)" ]]; then
-    # The old release's features, as this release names them (its argus is code-intel: not new).
+    # The old release's features, as this release names them (its argus is core-intel: not new).
     mapfile -t was < <(sed -n -E 's/^[[:space:]]*([a-z0-9][a-z0-9-]*)[[:space:]]*\|.*/\1/p' "$DEPLOY/features" | while read -r id; do feature_now_named "$id"; done)
     read_features "$BUNDLE/deploy/features"
     for id in $(features_now); do if feat_known "$id"; then base+=("$id"); else note "the feature $id is not in $BVERSION: it goes"; fi; done
@@ -3404,7 +3426,7 @@ cmd_upgrade() {
     place_models plan
     fill_audio plan
     ensure_cert plan
-    would "start $BVERSION (the app and code-intel migrate their data as they start), wait until every service is healthy, check every service's version"
+    would "start $BVERSION (the app and core-intel migrate their data as they start), wait until every service is healthy, check every service's version"
     drop_litellm_db plan "$FROM"
     would "on a failure: roll back by itself to $FROM (its files, its images, and the data from the backup, the data as it is kept first)"
     return 0
@@ -3970,7 +3992,7 @@ cmd_status() {
     seen[$svc]=1
     v=""
     [[ $svc == app ]] && v="$(app_version)" && v="${v:+says $v}"
-    [[ $svc == code-intel ]] && v="$(code_intel_version)" && v="${v:+says $v}"
+    [[ $svc == core-intel ]] && v="$(core_intel_version)" && v="${v:+says $v}"
     [[ "$models" == *" $svc "* ]] && v="waits for $EMBED_FILE in MODELS_DIR"
     printf '  %-18s %-10s %-10s %s%s\n' "$svc" "$st" "${health:--}" "$ref" "${v:+  ($v)}"
     [[ $st != running && "$maint_stopped" == *" $svc "* ]] && continue

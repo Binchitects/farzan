@@ -87,6 +87,8 @@ if a[:2] == ["get", "--raw"]:
     sys.exit(1)
 if a[:2] == ["delete", "pvc"] or a[:2] == ["delete", "secret"]:
     sys.exit(0)
+if a[:2] == ["get", "pvc"]:
+    sys.exit(0 if a[2] in s.get("pvcs", []) else 1)
 if a[:1] == ["get"]:
     out("NAME READY")
 sys.exit(1)
@@ -285,6 +287,15 @@ class KubeInstall(unittest.TestCase):
         r = self.run_it("upgrade", "--yes")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(len(self.now()["values_files"]), 1, "no change asked: no features file")
+
+    def test_An_upgrade_from_8_3_keeps_the_code_intelligence_services_claim_address_and_values_under_coreIntel(self):
+        self.cluster(GOOD, installed=True, namespaces=["arena"], secrets={"arena/arena-secrets": {"type": "Opaque"}}, pvcs=["arena-code-intel"],
+                     values={"domain": "arena.example.test", "codeIntel": {"enabled": False, "resources": {"limits": {"memory": "8Gi"}}}})
+        r = self.run_it("upgrade", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        carried = json.loads(self.now()["values_files"][0])
+        self.assertEqual({"enabled": False, "resources": {"limits": {"memory": "8Gi"}}, "host": "code-intel", "claim": "arena-code-intel"}, carried["coreIntel"])
+        self.assertIn("keeps its data (arena-code-intel) and its address (code-intel.arena.example.test)", r.stdout + r.stderr)
 
     def test_A_failed_helm_run_is_said_and_nothing_is_said_to_run(self):
         r = self.run_it("install", "--domain", "arena.example.test", "--cluster-issuer", "letsencrypt", "--shared-storage-class", "nfs", "--yes")

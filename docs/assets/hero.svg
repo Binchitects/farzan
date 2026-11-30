@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-labelledby="t d">
   <title id="t">Farzan Arena</title>
-  <desc id="d">Your team's private AI, on your hardware, that knows your code: chat, Code Arena, Farzan Graph, Studio, meetings and agents.</desc>
+  <desc id="d">Your team's private AI, on your hardware, that knows your code: chat, Code Arena, Core Intel, Studio, meetings and agents.</desc>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0b1020"/>
@@ -80,7 +80,7 @@
       </g>
       <g transform="translate(340 248)">
         <rect width="150" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.16"/>
-        <text x="75" y="24" text-anchor="middle">Farzan Graph</text>
+        <text x="75" y="24" text-anchor="middle">Core Intel</text>
       </g>
       <g transform="translate(502 248)">
         <rect width="98" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.16"/>

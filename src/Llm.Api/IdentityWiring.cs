@@ -256,14 +256,14 @@ public static class IdentityWiring
         services.AddHttpClient<Dashboards.AlertmanagerClient>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
         services.Configure<Operations.StackOptions>(config.GetSection("Stack"));
-        services.Configure<Operations.CodeIntelOptions>(config.GetSection("CodeIntel"));
+        services.Configure<Operations.CoreIntelOptions>(config.GetSection("CoreIntel"));
         // The features that are on (deploy/features), and which of the stack's modules answer.
         services.AddSingleton<Operations.Features>();
         services.AddSingleton<Operations.Modules>();
         services.AddHttpClient("probe", c => c.Timeout = TimeSpan.FromSeconds(3));
         services.AddSingleton<Oidc.AddressFilter>();
-        services.AddHttpClient<Operations.CodeIntelAdmin>(c => c.Timeout = TimeSpan.FromSeconds(15));
-        services.AddScoped<Operations.CodeIntelWebhook>();
+        services.AddHttpClient<Operations.CoreIntelAdmin>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.AddScoped<Operations.CoreIntelWebhook>();
 
         services.Configure<Chat.ChatOptions>(config.GetSection("Chat"));
         services.Configure<Quality.QualityOptions>(config.GetSection("Quality"));
@@ -288,9 +288,9 @@ public static class IdentityWiring
 #pragma warning restore CA5359
         services.AddSingleton<Chat.ChatModels>();
         // A tool call may run for an hour (Chat:ToolCallTimeout): each request sets its own limit.
-        services.AddHttpClient<Chat.CodeIntelMcp>(c => c.Timeout = Timeout.InfiniteTimeSpan).ConfigurePrimaryHttpMessageHandler(Chat.Mcp.Handler);
+        services.AddHttpClient<Chat.CoreIntelMcp>(c => c.Timeout = Timeout.InfiniteTimeSpan).ConfigurePrimaryHttpMessageHandler(Chat.Mcp.Handler);
         services.AddHttpClient(Chat.Tools.ToolRegistry.McpClient, c => c.Timeout = Timeout.InfiniteTimeSpan).ConfigurePrimaryHttpMessageHandler(Chat.Mcp.Handler);
-        services.AddScoped<Chat.Tools.CodeIntelTool>();
+        services.AddScoped<Chat.Tools.CoreIntelTool>();
         services.AddScoped<Chat.Tools.ImageTool>();
         services.AddScoped<Chat.Tools.VideoTool>();
         services.AddScoped<Chat.Tools.SpeechTool>();
@@ -494,10 +494,10 @@ public static class IdentityWiring
         services.AddHostedService(sp => sp.GetRequiredService<Models.MediaControl>());
         services.AddSingleton<Models.GpuShare>();
         services.Configure<Schedules.ScheduleOptions>(config.GetSection("Schedules"));
-        services.Configure<Operations.CodeIntelIndexOptions>(config.GetSection("CodeIntelIndex"));
-        if (Operations.Features.On(config, "code-intel"))
+        services.Configure<Operations.CoreIntelIndexOptions>(config.GetSection("CoreIntelIndex"));
+        if (Operations.Features.On(config, "core-intel"))
         {
-            services.AddHostedService<Operations.CodeIntelIndexSchedule>();
+            services.AddHostedService<Operations.CoreIntelIndexSchedule>();
         }
         services.Configure<Schedules.MailOptions>(config.GetSection("Mail"));
         services.AddSingleton<Schedules.Mailer>();

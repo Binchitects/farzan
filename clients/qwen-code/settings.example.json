@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "code-intel": {
-      "httpUrl": "https://code-intel.llm.localhost/mcp",
+    "core-intel": {
+      "httpUrl": "https://core-intel.llm.localhost/mcp",
       "headers": {
         "Authorization": "Bearer <your API key>"
       },

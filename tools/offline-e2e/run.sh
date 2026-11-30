@@ -40,7 +40,7 @@
 #     --reuse             keep the test host's disk from the last run (default: a fresh host each run)
 #     --cpu-only          no GPU in the test host (the features that need one are off)
 #     --with LIST         features on beside the defaults, as installer.sh --with takes them (all: every one); with
-#                         code-intel or the scanners, installed with a GitLab address where nothing answers; never
+#                         core-intel or the scanners, installed with a GitLab address where nothing answers; never
 #                         power-limits: the test host shares this machine's GPU and CPU, whose caps are the machine's
 #     --without LIST      features the bundle was made without (arenactl bundle --without): not asked of it; the
 #                         old release of --upgrade-from is asked only for the features its tag's deploy/features has
@@ -126,10 +126,10 @@ if [[ -n "$MODEL" ]]; then
     sh -c "mkdir -p /e2e/srv/models && cp /src/$(basename "$MODEL") /e2e/srv/models/" || fail "could not copy $MODEL onto the test host"
   MODEL_FLAGS=(--models-dir /srv/models --model "$(basename "$MODEL")" --hosts)
 fi
-# code-intel and the scanners need a GitLab to install with: an address where nothing answers, and a made-up token (the
+# core-intel and the scanners need a GitLab to install with: an address where nothing answers, and a made-up token (the
 # test host has no network). Every install takes it.
 GITLAB_FLAGS=()
-if [[ ",$WITH," == *,code-intel,* || ",$WITH," == *,scanners,* ]]; then
+if [[ ",$WITH," == *,core-intel,* || ",$WITH," == *,scanners,* ]]; then
   (umask 077; openssl rand -hex 20 > "$DIR/bundle/e2e-gitlab-token")
   GITLAB_FLAGS=(--gitlab-url http://host.docker.internal:8929 --gitlab-token-file /bundle/e2e-gitlab-token)
 fi
@@ -143,13 +143,13 @@ if [[ -n "$UPGRADE_FROM" ]]; then
   OLD_VERSION="$(basename "$UPGRADE_FROM" | sed -n 's/^\(argus-\)\{0,1\}arena-\(.*\)-offline\.run$/\2/p')"
   [[ -n "$OLD_VERSION" ]] || fail "--upgrade-from: $UPGRADE_FROM is not named as a bundle (arena-VERSION-offline.run)"
   # The old release installs only the features it has: those in its own deploy/features (its tag's), under the names
-  # it had (before 8.0 the code-intelligence service's feature was argus).
+  # it had (the code-intelligence service's feature was argus before 8.0, code-intel from 8.0 to 8.3).
   OLD_WITH="$WITH"
-  OLD_CODE_INTEL=""
+  OLD_CORE_INTEL=""
   if old_features="$(git -C "$here/../.." show "v$OLD_VERSION:deploy/features" 2>/dev/null)"; then
     old_names="$(sed -n 's/^\([a-z0-9-]*\) *|.*/\1/p' <<< "$old_features")"
-    grep -qx argus <<< "$old_names" && ! grep -qx code-intel <<< "$old_names" && OLD_CODE_INTEL=argus
-    OLD_WITH="$(tr ',' '\n' <<< "$WITH" | sed "s/^code-intel\$/${OLD_CODE_INTEL:-code-intel}/" | { grep -xF -f <(printf '%s\n' "$old_names") || true; } | paste -sd, -)"
+    for was in argus code-intel; do grep -qx "$was" <<< "$old_names" && ! grep -qx core-intel <<< "$old_names" && OLD_CORE_INTEL="$was"; done
+    OLD_WITH="$(tr ',' '\n' <<< "$WITH" | sed "s/^core-intel\$/${OLD_CORE_INTEL:-core-intel}/" | { grep -xF -f <(printf '%s\n' "$old_names") || true; } | paste -sd, -)"
   else
     fail "--upgrade-from: no tag v$OLD_VERSION here to read its features from"
   fi
@@ -158,30 +158,31 @@ if [[ -n "$UPGRADE_FROM" ]]; then
 fi
 NEW_VERSION="$(basename "$BUNDLE" | sed -n 's/^arena-\(.*\)-offline\.run$/\1/p')"
 
-# An upgrade from before 8.0 with the code-intelligence service: its names moved (installer.sh carry_env, carry_data),
-# or after a rollback they are back. DATA_DIR from the installation's .env.
+# An upgrade from before 8.4 with the code-intelligence service: its names moved (installer.sh carry_env, carry_data),
+# or after a rollback they are back. DATA_DIR from the installation's .env. Its old key: ARGUS_KEY before 8.0, else CODE_INTEL_KEY.
 names_moved() { # NEW|OLD WHEN
-  [[ -n "$OLD_CODE_INTEL" && ",$OLD_WITH," == *",$OLD_CODE_INTEL,"* ]] || return 0
-  local envf=/srv/arena/deploy/.env data
+  [[ -n "$OLD_CORE_INTEL" && ",$OLD_WITH," == *",$OLD_CORE_INTEL,"* ]] || return 0
+  local envf=/srv/arena/deploy/.env data was="$OLD_CORE_INTEL" key
+  key="$([[ $was == argus ]] && echo ARGUS_KEY || echo CODE_INTEL_KEY)"
   data="$(H sh -c "sed -n 's/^DATA_DIR=//p' $envf | tail -n1")"
   [[ -n "$data" ]] || fail "no DATA_DIR in the installation's .env ($2)"
   if [[ $1 == NEW ]]; then
-    H grep -q '^CODE_INTEL_KEY=.' "$envf" || fail "the .env has no CODE_INTEL_KEY $2"
-    H grep -q '^ARGUS_KEY=' "$envf" && fail "the .env still has ARGUS_KEY $2"
-    H grep -qx 'CODE_INTEL_HOST=argus' "$envf" || fail "the .env does not keep the address argus.DOMAIN (CODE_INTEL_HOST=argus) $2"
-    H grep -E '^COMPOSE_PROFILES=' "$envf" | grep -qE '(=|,)argus(,|$)' && fail "COMPOSE_PROFILES still names argus $2"
-    H test -d "$data/code-intel" || fail "$data/code-intel is not there $2"
-    H test ! -e "$data/argus" || fail "$data/argus is left $2"
-    H sh -c 'docker ps --format "{{.Names}}"' | grep -qx code-intel || fail "no code-intel container runs $2"
-    H sh -c 'docker ps -a --format "{{.Names}}"' | grep -qx argus && fail "the argus container is left $2"
-    say "  names moved $2: CODE_INTEL_KEY, CODE_INTEL_HOST=argus, $data/code-intel, the code-intel container"
+    H grep -q '^CORE_INTEL_KEY=.' "$envf" || fail "the .env has no CORE_INTEL_KEY $2"
+    H grep -q "^$key=" "$envf" && fail "the .env still has $key $2"
+    H grep -qx "CORE_INTEL_HOST=$was" "$envf" || fail "the .env does not keep the address $was.DOMAIN (CORE_INTEL_HOST=$was) $2"
+    H grep -E '^COMPOSE_PROFILES=' "$envf" | grep -qE "(=|,)$was(,|\$)" && fail "COMPOSE_PROFILES still names $was $2"
+    H test -d "$data/core-intel" || fail "$data/core-intel is not there $2"
+    H test ! -e "$data/$was" || fail "$data/$was is left $2"
+    H sh -c 'docker ps --format "{{.Names}}"' | grep -qx core-intel || fail "no core-intel container runs $2"
+    H sh -c 'docker ps -a --format "{{.Names}}"' | grep -qx "$was" && fail "the $was container is left $2"
+    say "  names moved $2: CORE_INTEL_KEY, CORE_INTEL_HOST=$was, $data/core-intel, the core-intel container"
   else
-    H grep -q '^ARGUS_KEY=.' "$envf" || fail "the .env has no ARGUS_KEY $2"
-    H grep -q '^CODE_INTEL_KEY=' "$envf" && fail "the .env still has CODE_INTEL_KEY $2"
-    H test -d "$data/argus" || fail "$data/argus is not back $2"
-    H test ! -e "$data/code-intel" || fail "$data/code-intel is left $2"
-    H sh -c 'docker ps --format "{{.Names}}"' | grep -qx argus || fail "no argus container runs $2"
-    say "  names back $2: ARGUS_KEY, $data/argus, the argus container"
+    H grep -q "^$key=." "$envf" || fail "the .env has no $key $2"
+    H grep -q '^CORE_INTEL_KEY=' "$envf" && fail "the .env still has CORE_INTEL_KEY $2"
+    H test -d "$data/$was" || fail "$data/$was is not back $2"
+    H test ! -e "$data/core-intel" || fail "$data/core-intel is left $2"
+    H sh -c 'docker ps --format "{{.Names}}"' | grep -qx "$was" || fail "no $was container runs $2"
+    say "  names back $2: $key, $data/$was, the $was container"
   fi
 }
 

@@ -2,7 +2,7 @@ Arena is starting in {{ .Release.Namespace }}.
 
   The app:     https://{{ .Values.domain }}
   The API:     https://gateway.{{ .Values.domain }}/v1
-  code-intel (MCP): https://code-intel.{{ .Values.domain }}/mcp
+  core-intel (MCP): https://core-intel.{{ .Values.domain }}/mcp
 
 Sign in as admin with ADMIN_PASSWORD:
 

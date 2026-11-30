@@ -25,7 +25,7 @@ type Group = { title: string; pages: Page[] }
 export function ManualPage() {
   const me = useOutletContext<Me>()
   const { '*': splat = '' } = useParams()
-  // As the address names it, or as the file does (code-intel/README.md is code-intel).
+  // As the address names it, or as the file does (core-intel/README.md is core-intel).
   const id = splat.replace(/\/+$/, '').replace(/\.md$/, '').replace(/(^|\/)README$/, '')
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''

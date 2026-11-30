@@ -186,7 +186,7 @@ public sealed class QueuedMessagesTests(AppFixture app)
 
     private static async Task<Guid> NewChatAsync(TestBrowser b)
     {
-        var res = await b.PostAsync("/api/chat/conversations", new { useCodeIntel = false });
+        var res = await b.PostAsync("/api/chat/conversations", new { useCoreIntel = false });
         await StatusAssert.Is(HttpStatusCode.Created, res);
         return (await b.JsonAsync(res)).GetProperty("id").GetGuid();
     }

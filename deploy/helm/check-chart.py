@@ -22,7 +22,7 @@ CHART = HERE / "arena"
 DEPLOY = HERE.parent
 
 COPIES = {
-    "files/code-intel.yaml": "config/code-intel.yaml",
+    "files/core-intel.yaml": "config/core-intel.yaml",
     "files/searxng.yml": "config/searxng.yml",
     "files/alertmanager.yml": "config/alertmanager.yml",
     "files/loki.yml": "config/loki.yml",

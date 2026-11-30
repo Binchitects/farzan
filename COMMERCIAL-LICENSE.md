@@ -13,7 +13,7 @@ Version 1.0, 2026-11-27.
 
 ## 1. Definitions
 
-- **"Licensed Software"** means Farzan Arena, Farzan Graph, Code Arena and every
+- **"Licensed Software"** means Farzan Arena, Core Intel, Code Arena and every
   other work in the Licensor's repository <https://github.com/Binchitects/farzan>
   that the Licensor owns: its source code, object code, container images,
   installers, documentation, user interfaces and data, in every version the
@@ -63,7 +63,7 @@ The license does not allow the Licensee to:
    third party needs its own commercial license;
 2. remove or alter the Licensor's copyright notices, the SPDX license
    identifiers, or the license and source notices in the software;
-3. use the names "Farzan Arena", "Farzan Graph", "Code Arena" or their logos,
+3. use the names "Farzan Arena", "Core Intel", "Code Arena" or their logos,
    except as the Agreement or section 8 allows;
 4. assign or transfer the Agreement, by change of control or otherwise, without
    the Licensor's prior written consent.
@@ -170,7 +170,7 @@ components under the GPL or LGPL in the container images).
 
 ## 8. Trademarks
 
-The Agreement grants no right to the names "Farzan Arena", "Farzan Graph",
+The Agreement grants no right to the names "Farzan Arena", "Core Intel",
 "Code Arena", "Binchitects" or their logos, except to state truthfully that a
 Commercial Product is "based on Farzan Arena" or "powered by Farzan Arena". Any
 other use needs the Licensor's written permission.

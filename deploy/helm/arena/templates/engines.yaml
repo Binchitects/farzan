@@ -595,7 +595,7 @@ spec:
 ---
 {{- end }}
 {{- end }}
-{{- /* Embeddings for code-intel, on the CPU. The app fetches the file into the library's embed folder. */}}
+{{- /* Embeddings for core-intel, on the CPU. The app fetches the file into the library's embed folder. */}}
 {{- if .Values.embed.enabled }}
 apiVersion: apps/v1
 kind: Deployment

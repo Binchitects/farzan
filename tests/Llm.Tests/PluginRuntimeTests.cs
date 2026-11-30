@@ -235,7 +235,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
         await InstallAsync(admin, "ticket-desk");
         // The chaos plugin's before_model hook throws: it observes only and does not fail closed, so it is skipped.
         await InstallAsync(admin, "chaos");
-        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCoreIntel = false }))).GetProperty("id").GetGuid();
         var sent = await (await admin.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = "Is T-1 fixed, and T-2?" })).Content.ReadAsStringAsync();
         Assert.Contains("\"type\":\"done\"", sent, StringComparison.Ordinal);
 
@@ -263,7 +263,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
         // The chaos plugin's after_model hook runs past its 500 ms: skipped, and the chat goes on.
         await InstallAsync(admin, "chaos");
         Assert.Equal(HttpStatusCode.Created, (await BridgeAsync(admin, "/api/p/ticket-desk/tickets", new { title = "The VPN drops" })).StatusCode);
-        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCoreIntel = false }))).GetProperty("id").GetGuid();
         var sent = await (await admin.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = "Is T-1 fixed?" })).Content.ReadAsStringAsync();
         Assert.Contains("\"type\":\"done\"", sent, StringComparison.Ordinal);
         // The page was told the new words, and the answer kept is the hook's: the ticket it names says its status.

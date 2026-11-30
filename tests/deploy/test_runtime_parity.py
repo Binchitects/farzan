@@ -107,7 +107,7 @@ def compose_config(*files: str) -> dict:
     if cmd is None:
         raise unittest.SkipTest("no docker compose or podman compose here")
     example = (DEPLOY / ".env.example").read_text()
-    example = re.sub(r"^(ADMIN_PASSWORD|DB_PASSWORD|APP_KEY|ENGINE_KEY|CODE_INTEL_KEY)=$", r"\1=parity", example, flags=re.M)
+    example = re.sub(r"^(ADMIN_PASSWORD|DB_PASSWORD|APP_KEY|ENGINE_KEY|CORE_INTEL_KEY)=$", r"\1=parity", example, flags=re.M)
     example = re.sub(r"^DATA_DIR=$", "DATA_DIR=/srv/arena/data", example, flags=re.M)
     with tempfile.TemporaryDirectory(prefix="parity-") as tmp:
         env_file = Path(tmp) / "parity.env"
@@ -146,7 +146,7 @@ def helm_rendered() -> dict[str, dict[str, set[str]]] | None:
         return None
     if helm is None:
         return None
-    on = ["laya.enabled=true", "scanners.enabled=true", "studio.enabled=true", "blender.enabled=true", "lean.enabled=true", "videogen.enabled=true", "vllm.enabled=true", "sglang.enabled=true", "lmdeploy.enabled=true", "strata.enabled=true", "freetoken.enabled=true", "ollama.enabled=true", "valkey.enabled=true", "codeIntel.packLibraryClaim=packs", "gitlab.caCert=a-ca"]
+    on = ["laya.enabled=true", "scanners.enabled=true", "studio.enabled=true", "blender.enabled=true", "lean.enabled=true", "videogen.enabled=true", "vllm.enabled=true", "sglang.enabled=true", "lmdeploy.enabled=true", "strata.enabled=true", "freetoken.enabled=true", "ollama.enabled=true", "valkey.enabled=true", "coreIntel.packLibraryClaim=packs", "gitlab.caCert=a-ca"]
     out: dict[str, dict[str, set[str]]] = {}
     # This chart's Postgres, and an external one with a CA of its own: together, every variable a pod can be given.
     # The output holds the Secret it made up: it is read here and never printed.
@@ -366,7 +366,7 @@ class StaticReaderTests(unittest.TestCase):
 
     def test_It_finds_containers_variables_and_mounts(self):
         helm = helm_static()
-        self.assertIn("CODE_INTEL_KEY_CHECK_URL", helm["code-intel"]["env"])
+        self.assertIn("CORE_INTEL_KEY_CHECK_URL", helm["core-intel"]["env"])
         self.assertIn("Auth__AdminPassword", helm["app"]["env"])
         self.assertNotIn("litellm", helm)
         self.assertEqual(helm["audio"]["env"], {"HF_HUB_DISABLE_XET", "STT_MODEL_TTL", "TTS_MODEL_TTL"})

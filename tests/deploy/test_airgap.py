@@ -46,9 +46,9 @@ class AirgapTests(unittest.TestCase):
         s.write("signing/code-signing.key", "PRIVATE KEY\n")
         s.write("config/traefik/routes.yml", "http: {}\n")
         s.write("config/traefik/certificate.yml", "tls: {}\n")
-        s.write("config/code-intel.yaml", "code-intel: {}\n")
-        s.write("code-intel-standalone/.env", "CODE_INTEL_KEY=secret\n")
-        s.write("code-intel-standalone/env-samples/gpu.env", "MODEL=x\n")
+        s.write("config/core-intel.yaml", "core-intel: {}\n")
+        s.write("core-intel-standalone/.env", "CORE_INTEL_KEY=secret\n")
+        s.write("core-intel-standalone/env-samples/gpu.env", "MODEL=x\n")
         s.write("scripts/__pycache__/x.pyc", "bytecode")
         s.write("old-bundle.tar", "an earlier bundle")
         outside = s.write("alerts.yml", "route: {}\n", base=s.dir)
@@ -116,10 +116,10 @@ class AirgapTests(unittest.TestCase):
         self.pack()
         deploy = {n[len("arena-airgap/deploy/"):] for n in self.members() if n.startswith("arena-airgap/deploy/")}
         for kept in ("docker-compose.yml", "podman.yml", ".env.example", "certs/README.md", "models/.gitkeep", "backups/.gitkeep",
-                     "config/traefik/routes.yml", "config/code-intel.yaml", "code-intel-standalone/env-samples/gpu.env", "scripts/airgap.sh"):
+                     "config/traefik/routes.yml", "config/core-intel.yaml", "core-intel-standalone/env-samples/gpu.env", "scripts/airgap.sh"):
             self.assertIn(kept, deploy)
         for left in (".env", ".env.old", "backups/2026-01-01_000000/postgres.sql.gz", "certs/tls.key", "signing/code-signing.key",
-                     "config/traefik/certificate.yml", "code-intel-standalone/.env", "scripts/__pycache__/x.pyc", "old-bundle.tar", "models/big/Big-00001-of-00002.gguf"):
+                     "config/traefik/certificate.yml", "core-intel-standalone/.env", "scripts/__pycache__/x.pyc", "old-bundle.tar", "models/big/Big-00001-of-00002.gguf"):
             self.assertNotIn(left, deploy)
         # Links are followed: the file goes in, not the link.
         self.assertEqual(self.read("deploy/config/alertmanager.yml"), "route: {}\n")
@@ -217,10 +217,10 @@ class AirgapTests(unittest.TestCase):
         self.assertIn("--env-file", compose)
 
     def test_A_dotenv_from_before_this_release_still_lists_the_images_and_keeps_its_own_values(self):
-        # The installation's .env names a secret as an older release did (ARGUS_KEY, not CODE_INTEL_KEY): compose
+        # The installation's .env names a secret as an older release did (ARGUS_KEY, not CORE_INTEL_KEY): compose
         # needs every secret, so the ones it lacks are filled in; the ones it has are its own.
         self.s.write(".env", "DOMAIN=llm.example\nMODELS_DIR=./models\nAPP_KEY=a-secret-value\nARGUS_KEY=old\nBACKUP_DIR=./backups\n")
-        self.s.env["FAKE_REQUIRED_ENV"] = "APP_KEY\nCODE_INTEL_KEY\nDOMAIN"
+        self.s.env["FAKE_REQUIRED_ENV"] = "APP_KEY\nCORE_INTEL_KEY\nDOMAIN"
         self.pack()
         compose = [c for c in self.s.calls() if c[1:2] == ["compose"]][0]
         self.assertIn("--env-file", compose)

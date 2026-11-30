@@ -23,12 +23,12 @@ from pathlib import Path
 
 from support import COMPOSE, REPO, Sandbox
 
-SERVICES = "traefik\nweb\napp\npostgres\nvalkey\ncode-intel\ncpu-temp-exporter\nembed\n"
+SERVICES = "traefik\nweb\napp\npostgres\nvalkey\ncore-intel\ncpu-temp-exporter\nembed\n"
 EMBED = "embed/nomic-embed-text-v1.5.f16.gguf"
 THIRD_PARTY = ["traefik:v3.8.0", "pgvector/pgvector:0.8.7-pg16-bookworm", "public.ecr.aws/valkey/valkey:9.2-alpine", "python:3.13-slim",
                "ghcr.io/ggml-org/llama.cpp:server-cuda"]
 # What compose names with make-installer's release.yml on top: the release's own by version.
-IMAGES_NEW = "\n".join(THIRD_PARTY + ["arena-web:9.9.9", "arena-app:9.9.9", "arena-code-intel:9.9.9"])
+IMAGES_NEW = "\n".join(THIRD_PARTY + ["arena-web:9.9.9", "arena-app:9.9.9", "arena-core-intel:9.9.9"])
 # 5.2.0's compose file: one more key it needs, a file this release drops, one this release changes.
 # A GPU service (llamacpp), which this host leaves out (FAKE_SERVICES has it not).
 COMPOSE = COMPOSE.replace("volumes:\n", "  llamacpp:\n    image: ghcr.io/ggml-org/llama.cpp:server-cuda\nvolumes:\n", 1)
@@ -39,10 +39,10 @@ COMPOSE = COMPOSE.replace("volumes:\n", "  embed:\n    image: ghcr.io/ggml-org/l
 # Valkey reads a file of deploy/ as it starts.
 COMPOSE = COMPOSE.replace("    container_name: valkey\n", "    container_name: valkey\n    volumes: [\"./config/valkey.conf:/etc/valkey.conf:ro\"]\n", 1)
 # 5.2.0 named the code-intelligence service after a brand: argus, its service, container, image and volume.
-COMPOSE_OLD = COMPOSE.replace("name: arena\n", "name: arena\n# 5.2.0\n").replace("code-intel", "argus")
+COMPOSE_OLD = COMPOSE.replace("name: arena\n", "name: arena\n# 5.2.0\n").replace("core-intel", "argus")
 COMPOSE_NEW = COMPOSE.replace("    container_name: app\n", "    container_name: app\n    environment: { NEW_KEY: \"${NEW_KEY:?set NEW_KEY}\", APP_KEY: \"${APP_KEY:?}\" }\n")
 # This release's features: each optional service under its feature's profile (5.2.0 had none but Laya's).
-for svc, feature, after in (("code-intel", "code-intel", "    container_name: code-intel\n"), ("cpu-temp-exporter", "monitoring", "    container_name: cpu-temp-exporter\n"),
+for svc, feature, after in (("core-intel", "core-intel", "    container_name: core-intel\n"), ("cpu-temp-exporter", "monitoring", "    container_name: cpu-temp-exporter\n"),
                             ("embed", "knowledge", "    container_name: embed\n"), ("llamacpp", "chat-models", "  llamacpp:\n    image: ghcr.io/ggml-org/llama.cpp:server-cuda\n")):
     assert COMPOSE_NEW.count(after) == 1, svc
     COMPOSE_NEW = COMPOSE_NEW.replace(after, after + f"    profiles: [{feature}]\n")
@@ -51,19 +51,29 @@ COMPOSE_NEW = COMPOSE_NEW.replace("volumes:\n", "  maintenance:\n    image: aren
 FEATURES = """# id | default | services | needs | requires | title
 chat-models | on  | llamacpp | gpu | - | Chat models on this host
 knowledge   | on  | embed | - | - | Search by meaning
-code-intel       | on  | code-intel | gitlab | - | code-intel
+core-intel       | on  | core-intel | gitlab | - | core-intel
 monitoring  | on  | cpu-temp-exporter | - | - | Monitoring
 laya        | off | laya | - | - | Laya
 meetings    | on  | - | - | knowledge | Meetings
 """
-DEFAULT_FEATURES = "chat-models,knowledge,code-intel,monitoring,meetings"
+DEFAULT_FEATURES = "chat-models,knowledge,core-intel,monitoring,meetings"
 # And its data in DATA_DIR's folders, as volumes bound there (5.2.0's were in the engine's storage).
 COMPOSE_NEW = COMPOSE_NEW.replace("volumes:\n  postgres:\n  engine:\n", "volumes:\n" + "".join(
     f'  {v}:\n    driver_opts: {{ type: none, o: bind, device: "${{DATA_DIR:?set DATA_DIR}}/{v}" }}\n' for v in ("postgres", "engine")), 1)
 ENV_EXAMPLE_OLD = "DOMAIN=llm.localhost\nADMIN_EMAIL=admin@example.com\nMODELS_DIR=./models\nMODEL=org/repo:Q4\nADMIN_PASSWORD=\nAPP_KEY=\nDB_PASSWORD=\nGATEWAY_KEY=\nENGINE_KEY=\nARGUS_KEY=\n"
-ENV_EXAMPLE_NEW = ENV_EXAMPLE_OLD.replace("GATEWAY_KEY=\n", "").replace("ARGUS_KEY=", "CODE_INTEL_KEY=\nCODE_INTEL_HOST=code-intel") + f"COMPOSE_PROFILES={DEFAULT_FEATURES}\n# A new setting\nNEW_SETTING=on\nNEW_KEY=\nDATA_DIR=\n# HTTP_PORT=8080\n"
+ENV_EXAMPLE_NEW = ENV_EXAMPLE_OLD.replace("GATEWAY_KEY=\n", "").replace("ARGUS_KEY=", "CORE_INTEL_KEY=\nCORE_INTEL_HOST=core-intel") + f"COMPOSE_PROFILES={DEFAULT_FEATURES}\n# A new setting\nNEW_SETTING=on\nNEW_KEY=\nDATA_DIR=\n# HTTP_PORT=8080\n"
 OLD_ENV = ("DOMAIN=old.example\nADMIN_EMAIL=me@old.example\nMODELS_DIR=./models\nMODEL=lib/model.gguf\nADMIN_PASSWORD=old-admin-pass\n"
            "APP_KEY=old-app-key\nDB_PASSWORD=old-db\nGATEWAY_KEY=sk-old\nENGINE_KEY=old-engine\nARGUS_KEY=old-argus\nOLD_THING=1\n")
+
+# 8.0 to 8.3 named the code-intelligence service code-intel: its service, container, feature, volume, keys CODE_INTEL_*.
+def code_intel_named(text: str) -> str:
+    return text.replace("core-intel", "code-intel").replace("CORE_INTEL", "CODE_INTEL")
+COMPOSE_83 = code_intel_named(COMPOSE_NEW).replace("name: arena\n", "name: arena\n# 8.3.0\n")
+FEATURES_83 = code_intel_named(FEATURES)
+ENV_EXAMPLE_83 = code_intel_named(ENV_EXAMPLE_NEW)
+OLD_ENV_83 = ("DOMAIN=old.example\nADMIN_EMAIL=me@old.example\nMODELS_DIR=./models\nMODEL=lib/model.gguf\nADMIN_PASSWORD=old-admin-pass\n"
+              "APP_KEY=old-app-key\nDB_PASSWORD=old-db\nENGINE_KEY=old-engine\nCODE_INTEL_KEY=old-code-intel\n"
+              f"COMPOSE_PROFILES={code_intel_named(DEFAULT_FEATURES)}\nNEW_SETTING=on\nNEW_KEY=an-old-new-key-of-32-characters-x\n")
 
 
 def git(repo: Path, *args: str) -> None:
@@ -73,24 +83,30 @@ def git(repo: Path, *args: str) -> None:
 class Release:
     """A repository with v5.2.0 tagged and 9.9.9 at HEAD, its images in a fake store, and its bundle."""
 
-    def __init__(self, *make_args: str, services: str = SERVICES, embed_model: bool = False, tag: bool = True):
+    def __init__(self, *make_args: str, services: str = SERVICES, embed_model: bool = False, tag: bool = True, old: str = "5.2.0"):
         self.s = s = Sandbox(curl=True)
         self.repo = s.repo
-        s.write("docker-compose.yml", COMPOSE_OLD)
-        # 5.2.0 had no list of features.
-        (s.deploy / "features").unlink()
-        s.write(".env.example", ENV_EXAMPLE_OLD)
+        self.old_version = old
+        if old == "5.2.0":
+            s.write("docker-compose.yml", COMPOSE_OLD)
+            # 5.2.0 had no list of features.
+            (s.deploy / "features").unlink()
+            s.write(".env.example", ENV_EXAMPLE_OLD)
+        else:
+            s.write("docker-compose.yml", COMPOSE_83)
+            s.write("features", FEATURES_83)
+            s.write(".env.example", ENV_EXAMPLE_83)
         s.write("config/valkey.conf", "model_list: []\n")
         s.write("config/traefik/routes.yml", "http: {}\n")
         s.write("config/dropped.yml", "old: 1\n")
         s.write("config/edited.yml", "shipped: 1\n")
         s.write("certs/README.md", "certificates\n")
-        (self.repo / "VERSION").write_text("5.2.0\n")
+        (self.repo / "VERSION").write_text(f"{old}\n")
         git(self.repo, "init", "-q")
         git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-q", "-m", "5.2.0")
+        git(self.repo, "commit", "-q", "-m", old)
         if tag:
-            git(self.repo, "tag", "v5.2.0")
+            git(self.repo, "tag", f"v{old}")
         self.old = s.dir / "old-deploy"
         shutil.copytree(s.deploy, self.old)
         s.write("docker-compose.yml", COMPOSE_NEW)
@@ -122,12 +138,13 @@ class Release:
         self.state = s.dir / "engine.json"
         # The third-party images, and the release's own as compose built them (latest).
         # As compose built them; the 5.2.0 installation runs arena-argus (its service was named after a brand then).
-        refs = THIRD_PARTY + ["arena-app:latest", "arena-web:latest", "arena-code-intel:latest", "arena-argus:latest", "arena-laya:latest"]
+        refs = THIRD_PARTY + ["arena-app:latest", "arena-web:latest", "arena-core-intel:latest", "arena-argus:latest", "arena-code-intel:latest", "arena-laya:latest"]
         self.state.write_text(json.dumps({"images": {r: f"{i:064x}" for i, r in enumerate(refs, start=1)}}))
         # 5.2.0's compose file names the code-intelligence service argus: the fake runs it under either name.
-        services = services + "argus\n" if "code-intel\n" in services else services
+        services = services + "argus\ncode-intel\n" if "core-intel\n" in services else services
         s.env = {"FAKE_STATE": str(self.state), "FAKE_SERVICES": services,
-                 "FAKE_COMPOSE_VOLUMES": "postgres\nengine\ncode-intel\n", "FAKE_WAITS_FOR": f"embed={EMBED}"}
+                 "FAKE_COMPOSE_VOLUMES": "postgres\nengine\ncore-intel\n", "FAKE_WAITS_FOR": f"embed={EMBED}",
+                 "FAKE_OLD_VERSION": old}
         if embed_model:
             # On the packing host, in its model library (deploy/models: no .env there).
             s.write(f"models/{EMBED}", "an embedding model\n")
@@ -212,7 +229,7 @@ class BundleTests(unittest.TestCase):
         self.assertRegex(manifest, r"commit: [0-9a-f]{7}")
         self.assertEqual((b / "installer.sh").read_text(), (self.r.s.deploy / "scripts" / "installer.sh").read_text())
         release = dict(line.split("\t") for line in (b / "images" / "RELEASE").read_text().splitlines())
-        self.assertEqual(release, {"web": "arena-web:9.9.9", "app": "arena-app:9.9.9", "code-intel": "arena-code-intel:9.9.9", "laya": "arena-laya:9.9.9"})
+        self.assertEqual(release, {"web": "arena-web:9.9.9", "app": "arena-app:9.9.9", "core-intel": "arena-core-intel:9.9.9", "laya": "arena-laya:9.9.9"})
         rows = [line.split("\t") for line in (b / "images" / "IMAGES").read_text().splitlines()]
         self.assertEqual(sorted(r[0] for r in rows), sorted(IMAGES_NEW.split() + ["arena-laya:9.9.9"]))
         for ref, file, _, size, raw in rows:
@@ -291,14 +308,14 @@ class LeaveOutTests(unittest.TestCase):
         self.assertEqual(self.r.made.returncode, 0, self.r.made.stdout + self.r.made.stderr)
         b = self.r.unpack()
         release = dict(line.split("\t") for line in (b / "images" / "RELEASE").read_text().splitlines())
-        self.assertEqual(sorted(release), ["app", "code-intel", "web"])
+        self.assertEqual(sorted(release), ["app", "core-intel", "web"])
         refs = [line.split("\t")[0] for line in (b / "images" / "IMAGES").read_text().splitlines()]
         self.assertFalse([ref for ref in refs if "laya" in ref or "llama.cpp" in ref], refs)
         self.assertIn("left-out: laya llamacpp embed\n", (b / "MANIFEST").read_text())
         self.assertIn("features-left-out: laya chat-models knowledge\n", (b / "MANIFEST").read_text())
         services = dict(line.split("\t") for line in (b / "images" / "SERVICES").read_text().splitlines())
         self.assertNotIn("laya", services)
-        self.assertEqual("arena-code-intel:9.9.9", services["code-intel"])
+        self.assertEqual("arena-core-intel:9.9.9", services["core-intel"])
         self.assertIn("embedding: left out\n", (b / "MANIFEST").read_text())
 
     def test_A_dry_run_finds_the_images_as_they_are_before_they_are_tagged(self):
@@ -340,10 +357,10 @@ class MakeInstallerArgumentTests(unittest.TestCase):
         self.assertFalse((self.s.repo / "dist").exists() and any((self.s.repo / "dist").glob("*.run")))
 
     def test_A_dry_run_writes_and_saves_nothing(self):
-        r = self.s.run("make-installer.sh", "--dry-run", "--without", "code-intel")
+        r = self.s.run("make-installer.sh", "--dry-run", "--without", "core-intel")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Would make", r.stdout)
-        self.assertIn("features left out: code-intel (their services: code-intel)", r.stdout)
+        self.assertIn("features left out: core-intel (their services: core-intel)", r.stdout)
         # No git here, so no tag of 5.2.0: said in the plan, refused by the real run.
         self.assertIn("known/: NOT MADE: no git tag of 5.2.0", r.stdout)
         self.assertFalse((self.s.repo / "dist").exists())
@@ -489,11 +506,11 @@ class InstallerTests(unittest.TestCase):
         out = r.stdout
         self.assertIn("dry run: nothing is done", out)
         self.assertIn("the small ones: the rest is checked when it is unpacked", out)
-        # No GPU and no GitLab: the chat models and code-intel are off, and so their images are not loaded.
-        self.assertIn("features: 3 on, off: chat-models code-intel laya", out)
+        # No GPU and no GitLab: the chat models and core-intel are off, and so their images are not loaded.
+        self.assertIn("features: 3 on, off: chat-models core-intel laya", out)
         self.assertIn("would  load the 7 images of the core and the features on", out)
         self.assertIn("would  write docker-compose.override.yml\n", out)
-        self.assertIn("no GitLab given (--gitlab-url, --gitlab-token-file): code-intel is off", out)
+        self.assertIn("no GitLab given (--gitlab-url, --gitlab-token-file): core-intel is off", out)
         self.assertFalse(self.dir.exists())
         mutating = {"load", "tag", "run", "rm", "rmi", "save"}
         self.assertFalse([c for c in self.r.calls() if c[1:2] and c[1] in mutating], self.r.calls())
@@ -698,7 +715,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(values["GITLAB_URL"], "https://gitlab.test")
         self.assertEqual(values["GITLAB_TOKEN"], "glpat-a-token-for-the-test")
         self.assertNotIn("glpat-a-token-for-the-test", self.output(r) + self.logs())
-        for key in ("ADMIN_PASSWORD", "APP_KEY", "DB_PASSWORD", "ENGINE_KEY", "CODE_INTEL_KEY", "NEW_KEY"):
+        for key in ("ADMIN_PASSWORD", "APP_KEY", "DB_PASSWORD", "ENGINE_KEY", "CORE_INTEL_KEY", "NEW_KEY"):
             self.assertGreaterEqual(len(values[key]), 24, key)
             self.assertNotIn(values[key], self.output(r) + self.logs(), key)
         self.assertNotIn("GATEWAY_KEY", values)
@@ -709,9 +726,9 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(f"data in {self.dir}/data", r.stdout)
         self.assertIn("not printed, as this run has no terminal", r.stdout)
         # No GPU (--cpu-only): the chat models are off, the rest of the defaults on.
-        self.assertEqual(values["COMPOSE_PROFILES"], "knowledge,code-intel,monitoring,meetings")
+        self.assertEqual(values["COMPOSE_PROFILES"], "knowledge,core-intel,monitoring,meetings")
         self.assertNotIn("llamacpp", [c["service"] for c in self.containers()])
-        self.assertIn("code-intel", [c["service"] for c in self.containers()])
+        self.assertIn("core-intel", [c["service"] for c in self.containers()])
         override = (deploy / "docker-compose.override.yml").read_text()
         self.assertNotIn("llamacpp", override)
         # With a network an admin may download speech models later: the speech server is not kept offline.
@@ -773,13 +790,13 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("--default-models is download, skip, or a folder", r.stderr)
 
-    def test_Without_a_GitLab_CodeIntel_is_left_out_and_said_so(self):
+    def test_Without_a_GitLab_CoreIntel_is_left_out_and_said_so(self):
         r = self.install(gitlab=False)
         env = (self.dir / "deploy" / ".env").read_text()
         self.assertIn("\nCOMPOSE_PROFILES=knowledge,monitoring,meetings\n", env)
-        self.assertIn("code-intel is off", r.stdout)
-        self.assertIn("installer.sh repair --with code-intel", r.stdout)
-        self.assertNotIn("code-intel", [c["service"] for c in self.containers()])
+        self.assertIn("core-intel is off", r.stdout)
+        self.assertIn("installer.sh repair --with core-intel", r.stdout)
+        self.assertNotIn("core-intel", [c["service"] for c in self.containers()])
         r = self.r.run("install", "--dir", str(self.r.s.dir / "x"), "--yes", "--project", "other", "--gitlab-url", "https://gitlab.test")
         self.assertEqual(r.returncode, 3, self.output(r))
         self.assertIn("--gitlab-url needs its token", r.stderr)
@@ -789,10 +806,10 @@ class InstallerTests(unittest.TestCase):
         store = self.r.store()
         next(c for c in store["containers"] if c["service"] == "argus")["state"] = "restarting"
         self.r.state.write_text(json.dumps(store))
-        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra={"FAKE_DOWN": "code-intel"})
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra={"FAKE_DOWN": "core-intel"})
         self.assertEqual(r.returncode, 0, self.output(r))
         self.assertRegex(r.stdout, r"not up before the upgrade: (\S+ )*argus ")
-        self.assertIn("not up, as before the upgrade: code-intel: restarting", r.stdout)
+        self.assertIn("not up, as before the upgrade: core-intel: restarting", r.stdout)
         # Down after the upgrade but up before: that fails it.
         shutil.rmtree(self.dir)
         self.r.state.write_text(json.dumps(self.pristine))
@@ -822,27 +839,27 @@ class InstallerTests(unittest.TestCase):
 
     # ---------------------------------------------------------------- upgrade
 
-    def test_An_upgrade_from_a_release_with_the_feature_argus_keeps_it_on_as_code_intel_and_asks_nothing_about_it(self):
+    def test_An_upgrade_from_a_release_with_the_feature_argus_keeps_it_on_as_core_intel_and_asks_nothing_about_it(self):
         deploy = self.old_install()
         # A 7.x installation: its list of features names the code-intelligence service argus, and it is on.
-        (deploy / "features").write_text(FEATURES.replace("code-intel       | on  | code-intel", "argus | on  | argus"))
+        (deploy / "features").write_text(FEATURES.replace("core-intel       | on  | core-intel", "argus | on  | argus"))
         with open(deploy / ".env", "a") as f:
             f.write("COMPOSE_PROFILES=chat-models,knowledge,argus,monitoring,meetings\n")
         r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s")
         self.assertEqual(r.returncode, 0, self.output(r))
-        self.assertNotIn("new in 9.9.9, off: code-intel", r.stdout)
+        self.assertNotIn("new in 9.9.9, off: core-intel", r.stdout)
         self.assertNotIn("the feature argus is not in", r.stdout)
         profiles = [line for line in (deploy / ".env").read_text().splitlines() if line.startswith("COMPOSE_PROFILES=")]
         self.assertEqual(len(profiles), 1, profiles)
-        self.assertIn("code-intel", profiles[0].split("=", 1)[1].split(","))
+        self.assertIn("core-intel", profiles[0].split("=", 1)[1].split(","))
         self.assertNotIn("argus", profiles[0].split("=", 1)[1].split(","))
 
     def test_An_upgrade_never_walks_the_stacks_data_kept_inside_deploy(self):
         deploy = self.old_install()
         # A checkout's deploy/ as the installation, its data inside it (DATA_DIR=deploy/data): the stack's, never deploy's files.
         for i in range(3):
-            (deploy / "data" / "code-intel" / f"page-{i}.md").parent.mkdir(parents=True, exist_ok=True)
-            (deploy / "data" / "code-intel" / f"page-{i}.md").write_text("an indexed page\n")
+            (deploy / "data" / "core-intel" / f"page-{i}.md").parent.mkdir(parents=True, exist_ok=True)
+            (deploy / "data" / "core-intel" / f"page-{i}.md").write_text("an indexed page\n")
         # A service's folder only it may read (Postgres's): the rollback copy of deploy/ must not need it.
         locked = deploy / "data" / "postgres"
         locked.mkdir(parents=True)
@@ -853,8 +870,8 @@ class InstallerTests(unittest.TestCase):
         (deploy / ".env").write_text(re.sub(r"(?m)^DATA_DIR=.*$", f"DATA_DIR={deploy}/data", env) if "DATA_DIR=" in env else env + f"DATA_DIR={deploy}/data\n")
         r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s")
         self.assertEqual(r.returncode, 0, self.output(r))
-        self.assertNotIn("data/code-intel/page-", r.stdout)
-        self.assertTrue((deploy / "data" / "code-intel" / "page-0.md").exists())
+        self.assertNotIn("data/core-intel/page-", r.stdout)
+        self.assertTrue((deploy / "data" / "core-intel" / "page-0.md").exists())
 
     def test_An_upgrade_from_before_8_0_drops_LiteLLMs_database_only_after_its_backup_and_once_the_app_has_its_data(self):
         deploy = self.old_install()
@@ -929,10 +946,10 @@ class InstallerTests(unittest.TestCase):
         # .env: the old values as they were (a key from before 8.0 under its new name, on its own line), the new keys
         # added, nothing removed; the code-intelligence service keeps the address it had (argus.DOMAIN).
         env = (deploy / ".env").read_text()
-        self.assertTrue(env.startswith(OLD_ENV.replace("ARGUS_KEY=old-argus", "CODE_INTEL_KEY=old-argus")), env)
+        self.assertTrue(env.startswith(OLD_ENV.replace("ARGUS_KEY=old-argus", "CORE_INTEL_KEY=old-argus")), env)
         self.assertNotIn("ARGUS_KEY", env)
-        self.assertIn("\nCODE_INTEL_HOST=argus\n", env)
-        self.assertIn(".env: ARGUS_KEY is CODE_INTEL_KEY now", out)
+        self.assertIn("\nCORE_INTEL_HOST=argus\n", env)
+        self.assertIn(".env: ARGUS_KEY is CORE_INTEL_KEY now", out)
         self.assertIn("\nNEW_SETTING=on\n", env)
         new_key = [line for line in env.splitlines() if line.startswith("NEW_KEY=")][0].split("=", 1)[1]
         self.assertGreaterEqual(len(new_key), 32)
@@ -1198,7 +1215,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, self.output(r))
         out = r.stdout
         self.assertIn("the upgrade changed these, and they were changed here since: .env.example", out)
-        self.assertIn("would  take out of .env the keys the upgrade added: CODE_INTEL_HOST CODE_INTEL_KEY COMPOSE_PROFILES DATA_DIR NEW_KEY NEW_SETTING", out)
+        self.assertIn("would  take out of .env the keys the upgrade added: CORE_INTEL_HOST CORE_INTEL_KEY COMPOSE_PROFILES DATA_DIR NEW_KEY NEW_SETTING", out)
         self.assertIn(".env: changed since the upgrade, and the data goes back to a backup taken with 5.2.0's: DB_PASSWORD", out)
         self.assertIn("would  put back 5.2.0's values in .env: ARGUS_KEY DB_PASSWORD", out)
         self.assertIn(".env: left as they are now: DOMAIN MY_SETTING", out)
@@ -1277,7 +1294,7 @@ class InstallerTests(unittest.TestCase):
         (deploy / ".env").write_text(env)
         r = self.r.run("upgrade", "--dir", str(self.dir), "--rollback", "--yes", "--timeout", "5s")
         self.assertEqual(r.returncode, 0, self.output(r))
-        self.assertIn(".env: took out the keys the upgrade added: CODE_INTEL_HOST CODE_INTEL_KEY COMPOSE_PROFILES DATA_DIR NEW_KEY NEW_SETTING", r.stdout)
+        self.assertIn(".env: took out the keys the upgrade added: CORE_INTEL_HOST CORE_INTEL_KEY COMPOSE_PROFILES DATA_DIR NEW_KEY NEW_SETTING", r.stdout)
         values = dict(line.split("=", 1) for line in (deploy / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
         self.assertEqual(values["DOMAIN"], "new.example")
         self.assertFalse({"NEW_KEY", "NEW_SETTING", "DATA_DIR", "COMPOSE_PROFILES"} & set(values), values)
@@ -1370,7 +1387,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(before, set(self.r.store()["images"]), "the images it loaded")
 
     def test_On_rootless_Podman_the_backup_is_yours_and_Docker_only_looked_at(self):
-        podman = {"FAKE_STATE_ENGINE": "podman", "FAKE_VOLUMES": "arena_engine\narena_code-intel"}
+        podman = {"FAKE_STATE_ENGINE": "podman", "FAKE_VOLUMES": "arena_engine\narena_core-intel"}
         deploy = self.old_install(version_file=True, running=False)
         subprocess.run(["podman", "compose", "-f", "docker-compose.yml", "-f", "podman.yml", "up", "-d"], cwd=deploy,
                        env=self.r.env(podman), check=True)
@@ -1438,12 +1455,12 @@ class InstallerTests(unittest.TestCase):
         self.old_install(version_file=True)
         copy = self.damaged_copy()
         manifest = copy / "MANIFEST"
-        manifest.write_text(manifest.read_text().replace("left-out: \n", "left-out: code-intel\n"))
+        manifest.write_text(manifest.read_text().replace("left-out: \n", "left-out: core-intel\n"))
         subprocess.run("sha256sum $(sed -E 's/^[0-9a-f]{64} [ *]//' SHA256SUMS) > S && mv S SHA256SUMS", shell=True, cwd=copy, check=True)
         r = subprocess.run(["bash", str(copy / "installer.sh"), "upgrade", "--dir", str(self.dir), "--yes"], env=self.r.env(),
                            capture_output=True, text=True, stdin=subprocess.DEVNULL)
         self.assertEqual(r.returncode, 3, self.output(r))
-        self.assertIn("this bundle has no image for code-intel (made without it): --without code-intel", r.stderr)
+        self.assertIn("this bundle has no image for core-intel (made without it): --without core-intel", r.stderr)
 
     # --------------------------------------------------------------- features
 
@@ -1455,7 +1472,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_Install_turns_on_and_off_the_features_asked_and_loads_only_their_images(self):
         r = self.install("--with", "laya", "--without", "monitoring", extra_env=self.LAYA)
-        self.assertEqual(self.env_values()["COMPOSE_PROFILES"], "knowledge,code-intel,laya,meetings")
+        self.assertEqual(self.env_values()["COMPOSE_PROFILES"], "knowledge,core-intel,laya,meetings")
         running = {c["service"] for c in self.containers()}
         self.assertIn("laya", running)
         self.assertNotIn("cpu-temp-exporter", running)
@@ -1528,10 +1545,10 @@ class InstallerTests(unittest.TestCase):
         self.install()
         env = self.dir / "deploy" / ".env"
         # As an upgrade from 6.7 left it: there, and empty.
-        env.write_text(re.sub(r"(?m)^CODE_INTEL_KEY=.*\n", "", env.read_text()) + "CODE_INTEL_KEY=\n")
+        env.write_text(re.sub(r"(?m)^CORE_INTEL_KEY=.*\n", "", env.read_text()) + "CORE_INTEL_KEY=\n")
         r = self.install()
-        self.assertIn(".env: CODE_INTEL_KEY was empty: a new secret, generated", r.stdout)
-        self.assertRegex(env.read_text(), r"(?m)^CODE_INTEL_KEY=[0-9a-f]{64}$")
+        self.assertIn(".env: CORE_INTEL_KEY was empty: a new secret, generated", r.stdout)
+        self.assertRegex(env.read_text(), r"(?m)^CORE_INTEL_KEY=[0-9a-f]{64}$")
 
     def test_A_relative_models_folder_is_one_of_deploy_not_a_named_volume(self):
         self.install("--models-dir", "library")
@@ -1552,7 +1569,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(r.returncode, 2, self.output(r))
         r = self.r.run("install", "--dir", str(self.dir), "--yes", "--cpu-only", "--dry-run", "--without", "meetings,knowledge")
         self.assertEqual(r.returncode, 0, self.output(r))
-        self.assertIn("features: 1 on, off: chat-models knowledge code-intel laya meetings", r.stdout)
+        self.assertIn("features: 1 on, off: chat-models knowledge core-intel laya meetings", r.stdout)
 
     def test_Repair_turns_a_feature_on_from_the_bundle_and_off_again_freeing_its_image(self):
         self.install(extra_env=self.LAYA)
@@ -1585,7 +1602,7 @@ class InstallerTests(unittest.TestCase):
         r = self.r.run("features", "--dir", str(self.r.s.dir / "none-here"))
         self.assertEqual(r.returncode, 0, self.output(r))
         self.assertIn("features: on as a new installation has them", r.stdout)
-        self.assertRegex(r.stdout, r"\n  on   code-intel +[0-9.]+ [KMG]?B  needs a gitlab +code-intel\n")
+        self.assertRegex(r.stdout, r"\n  on   core-intel +[0-9.]+ [KMG]?B  needs a gitlab +core-intel\n")
         self.assertRegex(r.stdout, r"\n  off  laya ")
         # The chat models and the embedding server run one image: turning off one alone frees none of it.
         self.assertIn("Chat models on this host (the same image as knowledge)", r.stdout)
@@ -1606,7 +1623,7 @@ class InstallerTests(unittest.TestCase):
         (deploy / "config" / "valkey.conf").write_text("changed by hand\n")
         store = self.r.store()
         del store["images"]["arena-web:9.9.9"]
-        next(c for c in store["containers"] if c["service"] == "code-intel")["state"] = "exited"
+        next(c for c in store["containers"] if c["service"] == "core-intel")["state"] = "exited"
         self.r.state.write_text(json.dumps(store))
         valkey = next(c for c in store["containers"] if c["service"] == "valkey")["id"]
         r = self.r.run("repair", "--dir", str(self.dir), "--yes", "--timeout", "5s")
@@ -1618,7 +1635,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual([p.read_text() for p in (deploy / "config").glob("valkey.conf.changed-*")], ["changed by hand\n"])
         self.assertIn("missing or not the release's: arena-web:9.9.9", out)
         self.assertIn("loaded arena-web:9.9.9", out)
-        self.assertIn("code-intel (code-intel): exited", out)
+        self.assertIn("core-intel (core-intel): exited", out)
         # Valkey reads the file put back: it starts again, on the shipped copy.
         self.assertIn("they read a file put back, so they start again: valkey", out)
         self.assertNotEqual(next(c for c in self.containers() if c["service"] == "valkey")["id"], valkey)
@@ -1658,23 +1675,23 @@ class InstallerTests(unittest.TestCase):
     def test_Repair_gives_a_volume_back_to_its_service(self):
         self.install()
         store = self.r.store()
-        store["volumes"]["arena_code-intel"] = {"labels": []}
+        store["volumes"]["arena_core-intel"] = {"labels": []}
         self.r.state.write_text(json.dumps(store))
-        r = self.r.run("repair", "--dir", str(self.dir), "--yes", "--timeout", "5s", extra={"FAKE_OWNER_code-intel": "0:0"})
-        self.assertIn("the code-intel volume was 0:0's: now 10001:10001's", r.stdout)
+        r = self.r.run("repair", "--dir", str(self.dir), "--yes", "--timeout", "5s", extra={"FAKE_OWNER_core-intel": "0:0"})
+        self.assertIn("the core-intel volume was 0:0's: now 10001:10001's", r.stdout)
         self.assertTrue(any(c[-3:] == ["chown", "-R", "10001:10001"] or "10001:10001" in c for c in self.r.calls() if "chown" in c))
         # A finding, and its service starts again to write there.
-        self.assertIn("recreated: code-intel", r.stdout)
+        self.assertIn("recreated: core-intel", r.stdout)
         self.assertIn("Repaired: 1 finding(s)", r.stdout)
 
     def test_A_volume_rootless_Podman_makes_roots_is_given_to_its_service_on_install(self):
-        r = self.install(extra_env={"FAKE_OWNER_code-intel": "0:0"})
+        r = self.install(extra_env={"FAKE_OWNER_core-intel": "0:0"})
         out = r.stdout
         # Not there before the stack starts: put right once it is, and the service restarted.
         self.assertIn("permissions, now that every volume exists", out)
-        self.assertIn("the code-intel volume was 0:0's: now 10001:10001's", out)
-        self.assertIn("restarted: code-intel", out)
-        self.assertTrue(self.r.s.called("compose", "restart", "code-intel"))
+        self.assertIn("the core-intel volume was 0:0's: now 10001:10001's", out)
+        self.assertIn("restarted: core-intel", out)
+        self.assertTrue(self.r.s.called("compose", "restart", "core-intel"))
 
     # ----------------------------------------------------------------- remove
 
@@ -1807,15 +1824,15 @@ class InstallerTests(unittest.TestCase):
                         os.symlink(f, target)
         return f"{base / 'bin'}:{base / 'sys'}"
 
-    def test_Without_curl_the_app_and_CodeIntel_are_asked_from_the_stacks_network(self):
+    def test_Without_curl_the_app_and_CoreIntel_are_asked_from_the_stacks_network(self):
         deploy = self.old_install()
         # No VERSION and no record: the version comes from the running app, asked without curl.
         r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s", extra={"PATH": self.no_curl_path()})
         self.assertEqual(r.returncode, 0, self.output(r))
-        self.assertIn("curl is not installed: the app and code-intel are asked their version from a helper container", r.stdout)
+        self.assertIn("curl is not installed: the app and core-intel are asked their version from a helper container", r.stdout)
         self.assertIn("from 5.2.0 (the running app (/api/info)) to 9.9.9", r.stdout)
         self.assertIn("ok     app: 9.9.9 (its own /api/info)", r.stdout)
-        self.assertIn("ok     code-intel: 9.9.9 (its own metrics)", r.stdout)
+        self.assertIn("ok     core-intel: 9.9.9 (its own metrics)", r.stdout)
         asks = [c for c in self.r.calls() if c[1:2] == ["run"] and "arena_default" in c]
         self.assertTrue(asks)
         self.assertFalse([c for c in self.r.calls() if c[0] == "curl"])
@@ -1824,7 +1841,7 @@ class InstallerTests(unittest.TestCase):
             # The admin token goes in the environment (-e ASK_TOKEN), never on a command line.
             self.assertNotIn("old-argus", " ".join(c))
         self.assertIn("ASK_TOKEN", [c for c in asks if c[-1].endswith("/admin/metrics")][0])
-        self.assertTrue((deploy / ".env").read_text().startswith(OLD_ENV.replace("ARGUS_KEY=", "CODE_INTEL_KEY=")))
+        self.assertTrue((deploy / ".env").read_text().startswith(OLD_ENV.replace("ARGUS_KEY=", "CORE_INTEL_KEY=")))
 
     # ------------------------------------------- the backup and the rollback
 
@@ -2013,7 +2030,7 @@ class InstallerTests(unittest.TestCase):
         now = self.running()
         self.assertIn("maintenance", now)
         self.assertTrue({"traefik", "postgres", "cpu-temp-exporter"} <= now, now)
-        self.assertFalse({"app", "web", "code-intel"} & now, now)
+        self.assertFalse({"app", "web", "core-intel"} & now, now)
         s = subprocess.run(installer + ["maintenance", "status"], env=quick, capture_output=True, text=True)
         self.assertIn("in maintenance since", s.stdout)
         self.assertIn("Back at <b>14:00</b> & then some", s.stdout)
@@ -2119,3 +2136,71 @@ class KnownTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpgradeFrom83Tests(unittest.TestCase):
+    """An upgrade from 8.3, whose code-intelligence service is code-intel (8.0 to 8.3): carried to core-intel, and back."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.r = Release("--no-known", old="8.3.0")
+        cls.r.unpack()
+        cls.pristine = json.loads(cls.r.state.read_text())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.s.cleanup()
+
+    def setUp(self):
+        self.r.state.write_text(json.dumps(self.pristine))
+        self.r.s.log.write_text("")
+        self.dir = self.r.s.dir / f"inst-{self._testMethodName}"
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def output(self, r: subprocess.CompletedProcess) -> str:
+        return r.stdout + r.stderr
+
+    def old_install(self) -> Path:
+        """An 8.3 installation: its .env names CODE_INTEL_*, its data is in DATA_DIR/code-intel."""
+        deploy = self.dir / "deploy"
+        shutil.copytree(self.r.old, deploy)
+        data = self.dir / "data"
+        for v in ("postgres", "engine", "code-intel"):
+            (data / v).mkdir(parents=True)
+        (data / "code-intel" / "index.db").write_text("the index\n")
+        (deploy / ".env").write_text(OLD_ENV_83 + f"DATA_DIR={data}\n")
+        (deploy / ".env").chmod(0o600)
+        (self.dir / "VERSION").write_text("8.3.0\n")
+        subprocess.run(["docker", "compose", "up", "-d"], cwd=deploy, env=self.r.env({"COMPOSE_PROJECT_NAME": "arena"}), check=True)
+        return deploy
+
+    def test_An_upgrade_from_8_3_carries_code_intel_to_core_intel_and_a_rollback_puts_it_back(self):
+        deploy = self.old_install()
+        data = self.dir / "data"
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s")
+        self.assertEqual(r.returncode, 0, self.output(r))
+        out = self.output(r)
+        env = (deploy / ".env").read_text()
+        # The key on its own line under its new name, the address people know kept, the feature under its new name.
+        self.assertIn("\nCORE_INTEL_KEY=old-code-intel\n", env)
+        self.assertNotIn("CODE_INTEL_", env)
+        self.assertIn("\nCORE_INTEL_HOST=code-intel\n", env)
+        profiles = [line for line in env.splitlines() if line.startswith("COMPOSE_PROFILES=")]
+        self.assertEqual(1, len(profiles), env)
+        self.assertIn("core-intel", profiles[0].split("=", 1)[1].split(","))
+        self.assertNotIn("code-intel", profiles[0].split("=", 1)[1].split(","))
+        self.assertIn(".env: CODE_INTEL_KEY is CORE_INTEL_KEY now", out)
+        self.assertNotIn("the feature code-intel is not in", out)
+        # The index, every byte, under the new folder.
+        self.assertEqual("the index\n", (data / "core-intel" / "index.db").read_text())
+        self.assertFalse((data / "code-intel").exists())
+
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--rollback", "--yes", "--timeout", "5s")
+        self.assertEqual(r.returncode, 0, self.output(r))
+        env = (deploy / ".env").read_text()
+        self.assertIn("\nCODE_INTEL_KEY=old-code-intel\n", env)
+        self.assertNotIn("CORE_INTEL_", env)
+        self.assertEqual("the index\n", (data / "code-intel" / "index.db").read_text())
+        self.assertFalse((data / "core-intel").exists())

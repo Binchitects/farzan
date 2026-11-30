@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+// Copyright (C) 2026 Binchitects
+/// <reference types="vite/client" />
+
+interface ImportMetaEnv {
+  /** The service's name people see, set at build time (branding.env): src/brand.ts. */
+  readonly VITE_CORE_INTEL_NAME?: string;
+}

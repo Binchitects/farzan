@@ -199,7 +199,7 @@ its own options with `--help`):
 | `clients` | `clients-check.py` | Code Arena, the CLI and MCP clients against the stack |
 | `gpu` | `gpu-check.sh` | a GPU server's driver, toolkit and engines ([multi-gpu-server.md](multi-gpu-server.md)) |
 | `dashboards` | `audit-dashboards.py` | every dashboard panel's queries answer, with data |
-| `code-intel` | `tools/smoke_test.py` | Farzan Graph's MCP serves agents: sign-in refused without a key, tools, packs, the index |
+| `core-intel` | `tools/smoke_test.py` | Core Intel's MCP serves agents: sign-in refused without a key, tools, packs, the index |
 | `upgrade` | `upgrade-test.py` | an upgrade from the previous release, in a throwaway stack |
 | `rollback` | `rollback-test.sh` | an upgrade's rollback, in a throwaway stack |
 | `restore` | `restore-test.sh` | a backup restored into a throwaway stack, checked through the API |
@@ -219,7 +219,7 @@ apart.
 ## Tests
 
 ```bash
-./arenactl test                     # app, code-arena, code-intel, web, deploy
+./arenactl test                     # app, code-arena, core-intel, web, deploy
 ./arenactl test web deploy
 ./arenactl test app --filter PromptLogTests
 ```
@@ -255,18 +255,18 @@ the web's need `npm ci` in `src/web` once. [testing.md](testing.md) says more.
 | `fetch-code-arena-packs.sh` | the .NET packs for `--offline` builds, into `tools/offline-nuget/` |
 | `dn` | the .NET SDK in its container (`tools/dn build`, `tools/dn test`) |
 | `images-for.py` | the stack's images a change is in: what to build and start again ([development.md](development.md#what-a-change-is-in)) |
-| `build-packs.sh` | Farzan Graph's knowledge packs, one at a time |
-| `packs-weekly.py`, `systemd/arena-packs-weekly.*` | every pack fetched and built again when its source changed, the week's release of them, and a timer that runs it on Saturdays ([knowledge-packs.md](code-intel/knowledge-packs.md#the-weeks-packs)) |
+| `build-packs.sh` | Core Intel's knowledge packs, one at a time |
+| `packs-weekly.py`, `systemd/arena-packs-weekly.*` | every pack fetched and built again when its source changed, the week's release of them, and a timer that runs it on Saturdays ([knowledge-packs.md](core-intel/knowledge-packs.md#the-weeks-packs)) |
 | `fetch-security-sources.sh`, `security-texts.py` | the security pack's sources and pages |
-| `fetch-sqlite-vec.sh` | the vector extension Farzan Graph loads into SQLite |
+| `fetch-sqlite-vec.sh` | the vector extension Core Intel loads into SQLite |
 | `compliance-docs.py` | the compliance documents from `docs/compliance/controls.yaml` |
 | `grc-catalogs.py` | the frameworks' catalogs |
-| `cc-texts.py` | the commoncriteria pack's sources (the CC portal's and NIAP's) and pages: the CC, the CEM, every PP and its requirements, NIAP's Technical Decisions ([knowledge-packs.md](code-intel/knowledge-packs.md#the-common-criteria-the-commoncriteria-pack)) |
-| `iso-catalog.py` | the iso pack's pages, from ISO Open Data's catalogue of every deliverable ([knowledge-packs.md](code-intel/knowledge-packs.md#iso-standards-the-iso-pack)) |
+| `cc-texts.py` | the commoncriteria pack's sources (the CC portal's and NIAP's) and pages: the CC, the CEM, every PP and its requirements, NIAP's Technical Decisions ([knowledge-packs.md](core-intel/knowledge-packs.md#the-common-criteria-the-commoncriteria-pack)) |
+| `iso-catalog.py` | the iso pack's pages, from ISO Open Data's catalogue of every deliverable ([knowledge-packs.md](core-intel/knowledge-packs.md#iso-standards-the-iso-pack)) |
 | `release-scan.py` | a release's software bill of materials and known vulnerabilities: the release gate |
 | `licence-check.py` | the licensing guard: SPDX and copyright lines on every source file (`--fix` adds them), every shipped package's licence against `docs/compliance/licence-policy.yaml`, `THIRD-PARTY-NOTICES.md` (`--write`), the licence labels and metadata, and who wrote each commit ([LICENSING.md](../LICENSING.md)) |
-| `smoke_test.py` | Farzan Graph's MCP acceptance check (`arenactl check code-intel`) |
-| `agent_client_example.py` | an example agent loop against Farzan Graph's MCP ([code-intel/clients.md](code-intel/clients.md)) |
+| `smoke_test.py` | Core Intel's MCP acceptance check (`arenactl check core-intel`) |
+| `agent_client_example.py` | an example agent loop against Core Intel's MCP ([core-intel/clients.md](core-intel/clients.md)) |
 
 ## When something fails
 

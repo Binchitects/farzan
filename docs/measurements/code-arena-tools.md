@@ -1,6 +1,6 @@
 # Code Arena's tools, measured
 
-Code Arena's own tools (grep, read_file, run_shell, run_code) and Farzan Graph
+Code Arena's own tools (grep, read_file, run_shell, run_code) and Core Intel
 Arena's long attachments, on the tasks a model gives them, before and after
 v7.8's changes (2026-11-06). Asked for because grep and the shell were slow
 and failed, the Python tool did nothing useful, and large files filled the

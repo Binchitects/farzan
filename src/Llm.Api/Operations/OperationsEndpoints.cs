@@ -36,7 +36,7 @@ public sealed record RepoBatchRequest(long[] Ids, string Action, string? Schedul
 /// <param name="LeaveOut">Leave the repository out of the index too; else it is built anew by the next pass or an update.</param>
 public sealed record RemoveIndexRequest(bool LeaveOut = false);
 
-/// <param name="Schedule">Five-field cron; "": code-intel does not reindex by itself.</param>
+/// <param name="Schedule">Five-field cron; "": core-intel does not reindex by itself.</param>
 /// <param name="TimeZone">IANA, e.g. Europe/Berlin.</param>
 public sealed record IndexScheduleRequest(string Schedule, string TimeZone);
 
@@ -52,48 +52,48 @@ public static class OperationsEndpoints
     {
         var g = app.MapGroup("/api/admin").RequirePermissions(Llm.Core.Access.Permissions.MonitoringRead, Llm.Core.Access.Permissions.SettingsManage);
         g.MapGet("/overview", OverviewAsync);
-        g.MapGet("/services", async (IHttpClientFactory f, IOptions<StackOptions> s, IOptions<CodeIntelOptions> a, IOptions<Dashboards.DashboardOptions> d, Features features,
+        g.MapGet("/services", async (IHttpClientFactory f, IOptions<StackOptions> s, IOptions<CoreIntelOptions> a, IOptions<Dashboards.DashboardOptions> d, Features features,
             Models.MediaControl media, Gateway.ModelGateway own, CancellationToken ct) => Results.Ok(await ProbeAllAsync(f, s.Value, a.Value, d.Value, features, media, own, ct)));
         // People, their emails and spend: people.read's, not monitoring's.
         g.MapGet("/people.csv", PeopleCsvAsync).RequirePermission(Llm.Core.Access.Permissions.PeopleRead);
 
-        var codeIntel = g.MapGroup("/code-intel").RequirePermissions(Llm.Core.Access.Permissions.CodeIntelRead, Llm.Core.Access.Permissions.CodeIntelManage, new Dictionary<string, string>
+        var coreIntel = g.MapGroup("/core-intel").RequirePermissions(Llm.Core.Access.Permissions.CoreIntelRead, Llm.Core.Access.Permissions.CoreIntelManage, new Dictionary<string, string>
         {
-            ["POST /api/admin/code-intel/webhook"] = Llm.Core.Access.Permissions.CodeIntelWebhook,
-            ["DELETE /api/admin/code-intel/webhook"] = Llm.Core.Access.Permissions.CodeIntelWebhook,
-            ["POST /api/admin/code-intel/index"] = Llm.Core.Access.Permissions.CodeIntelIndex,
-            ["POST /api/admin/code-intel/repos/discover"] = Llm.Core.Access.Permissions.CodeIntelRepos,
-            ["PATCH /api/admin/code-intel/repos/{gitlabId:long}"] = Llm.Core.Access.Permissions.CodeIntelRepos,
-            ["POST /api/admin/code-intel/repos/batch"] = Llm.Core.Access.Permissions.CodeIntelRepos,
-            ["POST /api/admin/code-intel/repos/{gitlabId:long}/index/remove"] = Llm.Core.Access.Permissions.CodeIntelIndex,
-            ["PUT /api/admin/code-intel/repos/settings"] = Llm.Core.Access.Permissions.CodeIntelRepos,
-            ["PUT /api/admin/code-intel/schedule"] = Llm.Core.Access.Permissions.CodeIntelIndex,
-            ["POST /api/admin/code-intel/packs/{action}"] = Llm.Core.Access.Permissions.CodeIntelPacks,
+            ["POST /api/admin/core-intel/webhook"] = Llm.Core.Access.Permissions.CoreIntelWebhook,
+            ["DELETE /api/admin/core-intel/webhook"] = Llm.Core.Access.Permissions.CoreIntelWebhook,
+            ["POST /api/admin/core-intel/index"] = Llm.Core.Access.Permissions.CoreIntelIndex,
+            ["POST /api/admin/core-intel/repos/discover"] = Llm.Core.Access.Permissions.CoreIntelRepos,
+            ["PATCH /api/admin/core-intel/repos/{gitlabId:long}"] = Llm.Core.Access.Permissions.CoreIntelRepos,
+            ["POST /api/admin/core-intel/repos/batch"] = Llm.Core.Access.Permissions.CoreIntelRepos,
+            ["POST /api/admin/core-intel/repos/{gitlabId:long}/index/remove"] = Llm.Core.Access.Permissions.CoreIntelIndex,
+            ["PUT /api/admin/core-intel/repos/settings"] = Llm.Core.Access.Permissions.CoreIntelRepos,
+            ["PUT /api/admin/core-intel/schedule"] = Llm.Core.Access.Permissions.CoreIntelIndex,
+            ["POST /api/admin/core-intel/packs/{action}"] = Llm.Core.Access.Permissions.CoreIntelPacks,
         });
-        codeIntel.MapGet("/status", (CodeIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("index/status", ct), a));
+        coreIntel.MapGet("/status", (CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("index/status", ct), a));
         // The GitLab webhook: on a push or a merge, the repository's index is brought up to date.
-        codeIntel.MapGet("/webhook", (CodeIntelWebhook w, CodeIntelAdmin a, CancellationToken ct) => Relay(async () => (JsonNode?)await w.ViewAsync(ct), a));
-        codeIntel.MapPost("/webhook", (CodeIntelWebhook w, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapGet("/webhook", (CoreIntelWebhook w, CoreIntelAdmin a, CancellationToken ct) => Relay(async () => (JsonNode?)await w.ViewAsync(ct), a));
+        coreIntel.MapPost("/webhook", (CoreIntelWebhook w, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             var token = await w.RotateAsync(ct);
-            await audit.WriteAsync("code-intel.webhook_secret", "gitlab");
-            // The only time the secret is shown: code-intel keeps its hash, the app nothing.
+            await audit.WriteAsync("core-intel.webhook_secret", "gitlab");
+            // The only time the secret is shown: core-intel keeps its hash, the app nothing.
             var view = await w.ViewAsync(ct);
             view["token"] = token;
             return (JsonNode?)view;
         }, a));
-        codeIntel.MapDelete("/webhook", (CodeIntelWebhook w, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapDelete("/webhook", (CoreIntelWebhook w, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             await w.DisableAsync(ct);
-            await audit.WriteAsync("code-intel.webhook_off", "gitlab");
+            await audit.WriteAsync("core-intel.webhook_off", "gitlab");
             return (JsonNode?)await w.ViewAsync(ct);
         }, a));
-        codeIntel.MapPost("/index", (IndexRequest body, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapPost("/index", (IndexRequest body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             if (body.Repo is { Length: > 0 } repo)
             {
                 var one = await a.PostAsync("index", new JsonObject { ["repo"] = repo.Trim() }, ct);
-                await audit.WriteAsync("code-intel.index_repo", repo.Trim());
+                await audit.WriteAsync("core-intel.index_repo", repo.Trim());
                 return one;
             }
             var branches = (body.Branches ?? []).Select(b => b.Trim()).Where(b => b.Length > 0).ToArray();
@@ -102,18 +102,18 @@ public static class OperationsEndpoints
                 ["branches"] = new JsonArray([.. branches.Select(b => JsonValue.Create(b))]),
                 ["allow_partial"] = body.AllowPartial,
             }, ct);
-            await audit.WriteAsync("code-intel.index", string.Join(",", branches), detail: body.AllowPartial ? "partial enumeration allowed" : null);
+            await audit.WriteAsync("core-intel.index", string.Join(",", branches), detail: body.AllowPartial ? "partial enumeration allowed" : null);
             return res;
         }, a));
-        // Which repositories and branches are indexed (code-intel keeps the choices).
-        codeIntel.MapGet("/repos", (CodeIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("repos", ct), a));
-        codeIntel.MapPost("/repos/discover", (CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        // Which repositories and branches are indexed (core-intel keeps the choices).
+        coreIntel.MapGet("/repos", (CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("repos", ct), a));
+        coreIntel.MapPost("/repos/discover", (CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             var res = await a.PostAsync("repos/discover", new JsonObject(), ct);
-            await audit.WriteAsync("code-intel.repos_discover", null);
+            await audit.WriteAsync("core-intel.repos_discover", null);
             return res;
         }, a));
-        codeIntel.MapPatch("/repos/{gitlabId:long}", (long gitlabId, RepoChoiceRequest body, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapPatch("/repos/{gitlabId:long}", (long gitlabId, RepoChoiceRequest body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             var payload = new JsonObject();
             if (body.Included is { } included)
@@ -130,7 +130,7 @@ public static class OperationsEndpoints
             }
             var res = await a.PatchAsync($"repos/{gitlabId}", payload, ct);
             var repo = res?["repo"]?.GetValue<string>() ?? gitlabId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            await audit.WriteAsync("code-intel.repo_choice", repo,
+            await audit.WriteAsync("core-intel.repo_choice", repo,
                 detail: string.Join("; ", new[]
                 {
                     body.Included is { } i ? (i ? "indexed" : "not indexed") : null, body.Branches is { } b ? $"branches: {string.Join(", ", b)}" : null,
@@ -139,7 +139,7 @@ public static class OperationsEndpoints
             return res;
         }, a));
         // Several at once, each with its outcome: in or out, updated now, a schedule, more branches, removed.
-        codeIntel.MapPost("/repos/batch", (RepoBatchRequest body, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapPost("/repos/batch", (RepoBatchRequest body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             var payload = new JsonObject { ["action"] = body.Action, ["ids"] = new JsonArray([.. (body.Ids ?? []).Select(id => JsonValue.Create(id))]) };
             if (body.Schedule is { } schedule)
@@ -152,24 +152,24 @@ public static class OperationsEndpoints
             }
             var res = await a.PostAsync("repos/batch", payload, ct);
             var results = res?["results"] as JsonArray ?? [];
-            await audit.WriteAsync("code-intel.repos_batch", body.Action,
+            await audit.WriteAsync("core-intel.repos_batch", body.Action,
                 detail: $"{results.Count(r => r?["ok"]?.GetValue<bool>() == true)} of {results.Count} repositories" +
                         (body.Schedule is { } s ? $"; schedule: {(s.Trim().Length > 0 ? s.Trim() : "default")}" : "") +
                         (body.Branches is { } b ? $"; branches: {string.Join(", ", b)}" : ""));
             return res;
         }, a));
-        codeIntel.MapGet("/repos/{gitlabId:long}/log", (long gitlabId, int? runs, CodeIntelAdmin a, CancellationToken ct) =>
+        coreIntel.MapGet("/repos/{gitlabId:long}/log", (long gitlabId, int? runs, CoreIntelAdmin a, CancellationToken ct) =>
             Relay(() => a.GetAsync($"repos/{gitlabId}/log?runs={Math.Clamp(runs ?? 5, 1, 20)}", ct), a));
-        codeIntel.MapGet("/repos/{gitlabId:long}/branches", (long gitlabId, CodeIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync($"repos/{gitlabId}/branches", ct), a));
+        coreIntel.MapGet("/repos/{gitlabId:long}/branches", (long gitlabId, CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync($"repos/{gitlabId}/branches", ct), a));
         // Its index removed now; left out too, or kept in to be built anew.
-        codeIntel.MapPost("/repos/{gitlabId:long}/index/remove", (long gitlabId, RemoveIndexRequest body, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapPost("/repos/{gitlabId:long}/index/remove", (long gitlabId, RemoveIndexRequest body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             var res = await a.PostAsync($"repos/{gitlabId}/index/remove", new JsonObject { ["leave_out"] = body.LeaveOut }, ct);
-            await audit.WriteAsync("code-intel.index_remove", res?["repo"]?.GetValue<string>() ?? gitlabId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            await audit.WriteAsync("core-intel.index_remove", res?["repo"]?.GetValue<string>() ?? gitlabId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 detail: body.LeaveOut ? "left out" : "kept in, built anew");
             return res;
         }, a));
-        codeIntel.MapPut("/repos/settings", (RepoPolicyRequest body, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapPut("/repos/settings", (RepoPolicyRequest body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             var payload = new JsonObject();
             if (body.NewRepos is { } policy)
@@ -185,7 +185,7 @@ public static class OperationsEndpoints
                 payload["schedule_tz"] = zone.Trim();
             }
             var res = await a.PutAsync("repos/settings", payload, ct);
-            await audit.WriteAsync("code-intel.repo_policy", body.NewRepos ?? body.Schedule,
+            await audit.WriteAsync("core-intel.repo_policy", body.NewRepos ?? body.Schedule,
                 detail: string.Join("; ", new[]
                 {
                     body.NewRepos is { } n ? $"new repositories: {n}" : null, body.Schedule is { } s ? $"schedule for all: {s.Trim()}" : null,
@@ -193,10 +193,10 @@ public static class OperationsEndpoints
                 }.OfType<string>()));
             return res;
         }, a));
-        codeIntel.MapGet("/schedule", ScheduleAsync);
-        codeIntel.MapPut("/schedule", SetScheduleAsync);
-        codeIntel.MapGet("/packs", (CodeIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("packs", ct), a));
-        codeIntel.MapPost("/packs/{action}", (string action, PackRequest body, CodeIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapGet("/schedule", ScheduleAsync);
+        coreIntel.MapPut("/schedule", SetScheduleAsync);
+        coreIntel.MapGet("/packs", (CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("packs", ct), a));
+        coreIntel.MapPost("/packs/{action}", (string action, PackRequest body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             JsonObject payload = action switch
             {
@@ -205,13 +205,13 @@ public static class OperationsEndpoints
                 "remove" => new() { ["name"] = body.Name },
                 "load" => new() { ["file"] = body.File },
                 "renew" => new() { ["name"] = body.Name },
-                _ => throw new CodeIntelException("Unknown pack action.", 404),
+                _ => throw new CoreIntelException("Unknown pack action.", 404),
             };
             var res = await a.PostAsync("packs/" + action, payload, ct);
-            await audit.WriteAsync("code-intel.packs." + action, body.Name ?? body.Source ?? body.File);
+            await audit.WriteAsync("core-intel.packs." + action, body.Name ?? body.Source ?? body.File);
             return res;
         }, a));
-        codeIntel.MapGet("/explore", (string? q, string? repo, int? limit, CodeIntelAdmin a, CancellationToken ct) =>
+        coreIntel.MapGet("/explore", (string? q, string? repo, int? limit, CoreIntelAdmin a, CancellationToken ct) =>
         {
             var query = $"explore?q={Uri.EscapeDataString(q ?? "")}&repo={Uri.EscapeDataString(repo ?? "")}&limit={Math.Clamp(limit ?? 50, 1, 500)}";
             return Relay(() => a.GetAsync(query, ct), a);
@@ -223,7 +223,7 @@ public static class OperationsEndpoints
             ("docs", new[] { "q", "mode", "source", "limit" }), ("doc", new[] { "path", "source" }),
         })
         {
-            codeIntel.MapGet("/explore/" + what, (HttpRequest request, CodeIntelAdmin a, CancellationToken ct) =>
+            coreIntel.MapGet("/explore/" + what, (HttpRequest request, CoreIntelAdmin a, CancellationToken ct) =>
             {
                 var query = string.Join('&', keys.Select(k => $"{k}={Uri.EscapeDataString(request.Query[k].ToString())}"));
                 return Relay(() => a.GetAsync($"explore/{what}?{query}", ct), a);
@@ -231,11 +231,11 @@ public static class OperationsEndpoints
         }
     }
 
-    /// <summary>When code-intel reindexes by itself: the schedule, its zone, and the next passes.</summary>
-    private static IResult ScheduleAsync(IOptionsMonitor<CodeIntelIndexOptions> options, TimeProvider clock)
+    /// <summary>When core-intel reindexes by itself: the schedule, its zone, and the next passes.</summary>
+    private static IResult ScheduleAsync(IOptionsMonitor<CoreIntelIndexOptions> options, TimeProvider clock)
     {
         var o = options.CurrentValue;
-        var (cron, zone, problem) = CodeIntelIndexSchedule.Read(o);
+        var (cron, zone, problem) = CoreIntelIndexSchedule.Read(o);
         return Results.Ok(new
         {
             schedule = o.Schedule ?? "", timeZone = zone.Id, problem,
@@ -262,21 +262,21 @@ public static class OperationsEndpoints
             {
                 return AuthEndpoints.Problem(400, "schedule", "That schedule never comes round (31 February?).");
             }
-            if (cron.ShortestGap(clock.GetUtcNow(), zone) is { } gap && gap < CodeIntelIndexSchedule.MinInterval)
+            if (cron.ShortestGap(clock.GetUtcNow(), zone) is { } gap && gap < CoreIntelIndexSchedule.MinInterval)
             {
-                return AuthEndpoints.Problem(400, "schedule", $"At most one pass every {CodeIntelIndexSchedule.MinInterval.TotalMinutes:0} minutes: a pass reads every repository's changes.");
+                return AuthEndpoints.Problem(400, "schedule", $"At most one pass every {CoreIntelIndexSchedule.MinInterval.TotalMinutes:0} minutes: a pass reads every repository's changes.");
             }
             schedule = cron.Expression;
         }
-        await settings.SaveAsync([new Settings.SettingChange("CodeIntelIndex:Schedule", schedule), new Settings.SettingChange("CodeIntelIndex:TimeZone", zone.Id)], ct);
-        await audit.WriteAsync("code-intel.index_schedule", schedule.Length > 0 ? schedule : "off", detail: zone.Id);
+        await settings.SaveAsync([new Settings.SettingChange("CoreIntelIndex:Schedule", schedule), new Settings.SettingChange("CoreIntelIndex:TimeZone", zone.Id)], ct);
+        await audit.WriteAsync("core-intel.index_schedule", schedule.Length > 0 ? schedule : "off", detail: zone.Id);
         return Results.NoContent();
     }
 
-    /// <summary>code-intel's answer as it is, or a sentence saying why there is none.</summary>
-    private static async Task<IResult> Relay(Func<Task<JsonNode?>> call, CodeIntelAdmin codeIntel)
+    /// <summary>core-intel's answer as it is, or a sentence saying why there is none.</summary>
+    private static async Task<IResult> Relay(Func<Task<JsonNode?>> call, CoreIntelAdmin coreIntel)
     {
-        if (!codeIntel.Enabled)
+        if (!coreIntel.Enabled)
         {
             return Results.Ok(new { configured = false });
         }
@@ -284,14 +284,14 @@ public static class OperationsEndpoints
         {
             return Results.Ok(await call());
         }
-        catch (CodeIntelException ex)
+        catch (CoreIntelException ex)
         {
-            return AuthEndpoints.Problem(ex.Status, "code-intel", ex.Message);
+            return AuthEndpoints.Problem(ex.Status, "core-intel", ex.Message);
         }
     }
 
-    private static async Task<IResult> OverviewAsync(AppDbContext db, UserManager<AppUser> users, Ledger ledger, CodeIntelAdmin codeIntel,
-        IHttpClientFactory factory, IOptions<StackOptions> stack, IOptions<CodeIntelOptions> codeIntelOptions, IOptions<Dashboards.DashboardOptions> dashboards, Chat.ChatModels models,
+    private static async Task<IResult> OverviewAsync(AppDbContext db, UserManager<AppUser> users, Ledger ledger, CoreIntelAdmin coreIntel,
+        IHttpClientFactory factory, IOptions<StackOptions> stack, IOptions<CoreIntelOptions> coreIntelOptions, IOptions<Dashboards.DashboardOptions> dashboards, Chat.ChatModels models,
         Dashboards.PromDatasource prom, TimeProvider clock, Replicas replicas, Storage.StorageDisks disks, IOptionsMonitor<Storage.StorageOptions> storage,
         Models.MediaControl media, Access.AccessService access, Features features, Gateway.ModelGateway own, CancellationToken ct)
     {
@@ -302,16 +302,16 @@ public static class OperationsEndpoints
         var warning = spending.Problem;
         var over = people.Where(p => spending.Over(p).Count > 0).Select(p => p.UserName).ToList();
 
-        var probes = ProbeAllAsync(factory, stack.Value, codeIntelOptions.Value, dashboards.Value, features, media, own, ct);
+        var probes = ProbeAllAsync(factory, stack.Value, coreIntelOptions.Value, dashboards.Value, features, media, own, ct);
         var certificate = Certificates.ReadAsync(prom, stack.Value, clock.GetUtcNow(), ct);
         var space = disks.ListAsync(ct);
         JsonNode? index = null;
         string? indexError = null;
-        if (codeIntel.Enabled)
+        if (coreIntel.Enabled)
         {
             try
             {
-                var st = await codeIntel.GetAsync("index/status", ct);
+                var st = await coreIntel.GetAsync("index/status", ct);
                 index = st?["index"]?.DeepClone();
                 if (index is JsonObject o && st?["job"] is JsonObject job)
                 {
@@ -320,7 +320,7 @@ public static class OperationsEndpoints
                     o["state"] = job["state"]?.DeepClone();
                 }
             }
-            catch (CodeIntelException ex)
+            catch (CoreIntelException ex)
             {
                 indexError = ex.Message;
             }
@@ -333,7 +333,7 @@ public static class OperationsEndpoints
             overCredit = over,
             warning,
             services = await probes,
-            index = new { configured = codeIntel.Enabled, summary = index, error = indexError },
+            index = new { configured = coreIntel.Enabled, summary = index, error = indexError },
             model = models.DefaultName,
             certificate = await certificate,
             // The fullest disks, and which are past the share that raises the storage alert (Admin → Storage).
@@ -359,7 +359,7 @@ public static class OperationsEndpoints
     /// picture and video servers run only while their model is loaded (MediaControl): one whose model is unloaded, as
     /// meant (idle ten minutes, or never asked for), or that has no model in the library yet, is idle, not down.
     /// </summary>
-    public static async Task<IReadOnlyList<Probe>> ProbeAllAsync(IHttpClientFactory factory, StackOptions s, CodeIntelOptions a, Dashboards.DashboardOptions d,
+    public static async Task<IReadOnlyList<Probe>> ProbeAllAsync(IHttpClientFactory factory, StackOptions s, CoreIntelOptions a, Dashboards.DashboardOptions d,
         Features features, Models.MediaControl? media = null, Gateway.ModelGateway? own = null, CancellationToken ct = default)
     {
         var http = factory.CreateClient("probe");
@@ -381,10 +381,10 @@ public static class OperationsEndpoints
             ("videogen", "Video", "the video tool's server", Models.MediaModels.VideoUrl + "/v1/models"),
             ("audio", "Speech", "speech to text and text to speech", Models.MediaModels.AudioUrl + "/health"),
             ("searxng", "Web search", "SearXNG, the web tool's search", "http://searxng:8080/healthz"),
-            ("code-intel", $"{Brand.CodeIntel}", "the code index", a.Url.TrimEnd('/') + "/healthz"),
+            ("core-intel", $"{Brand.CoreIntel}", "the code index", a.Url.TrimEnd('/') + "/healthz"),
         };
         var probes = await Task.WhenAll(services
-            .Where(x => features.Runs(x.Service) && (x.Service != "code-intel" || a.Enabled))
+            .Where(x => features.Runs(x.Service) && (x.Service != "core-intel" || a.Enabled))
             .Select(x => ProbeAsync(http, x.Name, x.Purpose, x.Url)));
         if (gateway is not null)
         {

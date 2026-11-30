@@ -537,7 +537,7 @@ public static class ProjectEndpoints
 
     // -------------------------------------------------- repositories, things --
 
-    /// <summary>"group/repo", from a path, a clone address or a web address: what Code Arena's sessions and code-intel know it by.</summary>
+    /// <summary>"group/repo", from a path, a clone address or a web address: what Code Arena's sessions and core-intel know it by.</summary>
     public static (string Path, string? Host)? RepositoryOf(string text, string? host)
     {
         var t = text.Trim();
@@ -1045,7 +1045,7 @@ public static class ProjectEndpoints
     /// person's share is for its owners (others see their own row, and that it is so).
     /// </summary>
     private static async Task<IResult> ReportAsync(Guid id, DateTimeOffset from, DateTimeOffset to, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db,
-        AccessService access, LedgerSql sql, CodeIntelMcp codeIntel, Microsoft.Extensions.Options.IOptionsMonitor<Reports.CostOptions> costs, CancellationToken ct)
+        AccessService access, LedgerSql sql, CoreIntelMcp coreIntel, Microsoft.Extensions.Options.IOptionsMonitor<Reports.CostOptions> costs, CancellationToken ct)
     {
         var me = await Me(principal, users);
         var (p, role, refused) = await FindAsync(db, id, me, await access.MembershipAsync(me, ct), ProjectMember.Viewer, ct);
@@ -1066,7 +1066,7 @@ public static class ProjectEndpoints
         {
             return AuthEndpoints.Problem(503, "usage", "Usage cannot be read right now: " + ex.Message);
         }
-        var (merged, mergedError) = await MergedAsync(db, codeIntel, me, p.Id, from, to, ct);
+        var (merged, mergedError) = await MergedAsync(db, coreIntel, me, p.Id, from, to, ct);
         var everyone = role == ProjectMember.Owner;
         var rooms = await RoomAccess.RoomsOfAsync(db, me, ct);
         var owners = n.Chats.Select(c => c.Owner).OfType<Guid>().Distinct().ToList();
@@ -1090,7 +1090,7 @@ public static class ProjectEndpoints
     }
 
     private static async Task<IResult> ExportAsync(Guid id, DateTimeOffset from, DateTimeOffset to, string? format, ClaimsPrincipal principal, UserManager<AppUser> users,
-        AppDbContext db, AccessService access, LedgerSql sql, CodeIntelMcp codeIntel, Audit audit, TimeProvider clock, Microsoft.Extensions.Options.IOptionsMonitor<Reports.CostOptions> costs, CancellationToken ct)
+        AppDbContext db, AccessService access, LedgerSql sql, CoreIntelMcp coreIntel, Audit audit, TimeProvider clock, Microsoft.Extensions.Options.IOptionsMonitor<Reports.CostOptions> costs, CancellationToken ct)
     {
         var me = await Me(principal, users);
         var (p, role, refused) = await FindAsync(db, id, me, await access.MembershipAsync(me, ct), ProjectMember.Viewer, ct);
@@ -1115,7 +1115,7 @@ public static class ProjectEndpoints
         {
             return AuthEndpoints.Problem(503, "usage", "Usage cannot be read right now: " + ex.Message);
         }
-        var (merged, _) = await MergedAsync(db, codeIntel, me, p.Id, from, to, ct);
+        var (merged, _) = await MergedAsync(db, coreIntel, me, p.Id, from, to, ct);
         var goals = await db.ProjectGoals.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.Position).ToListAsync(ct);
         var doc = ProjectReport.Document(p, n, goals, [.. merged.Select(x => (x.Repository, x.Iid, x.Title, x.Author, x.MergedAt))], role == ProjectMember.Owner, me.Id, Name(me),
             clock.GetUtcNow());
@@ -1125,8 +1125,8 @@ public static class ProjectEndpoints
 
     private sealed record Merged(string Repository, int Iid, string Title, string? Author, DateTimeOffset? MergedAt, string? Url);
 
-    /// <summary>The changes merged in the project's repositories in the time, as the person may read them (code-intel, as them); why not, when it cannot say.</summary>
-    private static async Task<(List<Merged> Merged, string? Error)> MergedAsync(AppDbContext db, CodeIntelMcp codeIntel, AppUser me, Guid id, DateTimeOffset from, DateTimeOffset to,
+    /// <summary>The changes merged in the project's repositories in the time, as the person may read them (core-intel, as them); why not, when it cannot say.</summary>
+    private static async Task<(List<Merged> Merged, string? Error)> MergedAsync(AppDbContext db, CoreIntelMcp coreIntel, AppUser me, Guid id, DateTimeOffset from, DateTimeOffset to,
         CancellationToken ct)
     {
         var repos = await db.ProjectRepositories.AsNoTracking().Where(r => r.ProjectId == id).Select(r => r.Path).ToListAsync(ct);
@@ -1134,15 +1134,15 @@ public static class ProjectEndpoints
         {
             return ([], null);
         }
-        if (!codeIntel.Enabled)
+        if (!coreIntel.Enabled)
         {
-            return ([], $"{Brand.CodeIntel} is not set up here: merged changes come from it.");
+            return ([], $"{Brand.CoreIntel} is not set up here: merged changes come from it.");
         }
         var list = new List<Merged>();
         var errors = new List<string>();
         try
         {
-            var session = await codeIntel.ConnectAsync(me.Id, me.Email!, ct);
+            var session = await coreIntel.ConnectAsync(me.Id, me.Email!, ct);
             foreach (var repo in repos.Take(20))
             {
                 var (text, isError) = await session.CallAsync("mr_list", new JsonObject
@@ -1151,7 +1151,7 @@ public static class ProjectEndpoints
                 }, null, ct);
                 if (isError)
                 {
-                    errors.Add(CodeIntelMcp.IsNoAccess(text) ? $"{repo}: you may not read it." : $"{repo}: {(text.Length > 200 ? text[..200] : text)}");
+                    errors.Add(CoreIntelMcp.IsNoAccess(text) ? $"{repo}: you may not read it." : $"{repo}: {(text.Length > 200 ? text[..200] : text)}");
                     continue;
                 }
                 var node = JsonNode.Parse(text);
@@ -1168,7 +1168,7 @@ public static class ProjectEndpoints
         }
         catch (Exception ex) when (ex is McpException or HttpRequestException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException or FormatException)
         {
-            errors.Add($"{Brand.CodeIntel} could not be reached: try again in a moment.");
+            errors.Add($"{Brand.CoreIntel} could not be reached: try again in a moment.");
         }
         return ([.. list.OrderByDescending(x => x.MergedAt)], errors.Count == 0 ? null : string.Join(" ", errors));
     }

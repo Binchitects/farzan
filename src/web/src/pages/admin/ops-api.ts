@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { codeIntelName } from '@/lib/brand'
-/** What an code-intel index run's exit code means (src/code-intel/Cli/Commands.cs). */
+import { coreIntelName } from '@/lib/brand'
+/** What an core-intel index run's exit code means (src/core-intel/Cli/Commands.cs). */
 export const indexExit: Record<string, string> = {
   '0': 'completed',
   '1': 'ran, but at least one repository is unhealthy; the log names it',
   '3': 'could not reach GitLab, or the token cannot list every repository',
   '4': 'preflight failed: ctags is missing or not Universal Ctags, or the include graph could not be rebuilt',
-  '-1': `${codeIntelName} could not start the run at all`,
+  '-1': `${coreIntelName} could not start the run at all`,
 }
 
 export interface Probe {

@@ -1,4 +1,4 @@
-{{- /* The only way in: DOMAIN (the web, and /api, /connect and /.well-known to the app), gateway.DOMAIN and code-intel.DOMAIN, with TLS. */}}
+{{- /* The only way in: DOMAIN (the web, and /api, /connect and /.well-known to the app), gateway.DOMAIN and core-intel.DOMAIN, with TLS. */}}
 {{- if .Values.ingress.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -26,7 +26,7 @@ spec:
   ingressClassName: {{ . }}
   {{- end }}
   tls:
-    - hosts: [{{ .Values.domain | quote }}, {{ printf "gateway.%s" .Values.domain | quote }}, {{ printf "%s.%s" .Values.codeIntel.host .Values.domain | quote }}]
+    - hosts: [{{ .Values.domain | quote }}, {{ printf "gateway.%s" .Values.domain | quote }}, {{ printf "%s.%s" .Values.coreIntel.host .Values.domain | quote }}]
       secretName: {{ .Values.ingress.tlsSecret }}
   rules:
     - host: {{ .Values.domain | quote }}
@@ -43,10 +43,10 @@ spec:
         paths:
           {{- /* The API for keys goes by the app alone, never straight to the model gateway: the app passes on only the model API's own paths (its management and pages are not found). */}}
           - { path: /, pathType: Prefix, backend: { service: { name: app, port: { number: 8080 } } } }
-    {{- if .Values.codeIntel.enabled }}
-    - host: {{ printf "%s.%s" .Values.codeIntel.host .Values.domain | quote }}
+    {{- if .Values.coreIntel.enabled }}
+    - host: {{ printf "%s.%s" .Values.coreIntel.host .Values.domain | quote }}
       http:
         paths:
-          - { path: /, pathType: Prefix, backend: { service: { name: code-intel, port: { number: 7700 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: core-intel, port: { number: 7700 } } } }
     {{- end }}
 {{- end }}

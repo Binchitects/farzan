@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 # Copyright (C) 2026 Binchitects
-# The sources of code-intel's `security` knowledge pack, fetched into one work directory, each part in a folder of its own:
+# The sources of core-intel's `security` knowledge pack, fetched into one work directory, each part in a folder of its own:
 #
 #   tools/fetch-security-sources.sh [DIR]     (DIR: .packwork/docsrc/security)
 #
-# then: code-intel pack build --source security --work-dir "$PWD/DIR" --out packs/security-1.0.kpack --version 1.0
+# then: core-intel pack build --source security --work-dir "$PWD/DIR" --out packs/security-1.0.kpack --version 1.0
 #
 # What is fetched, and under what terms (the pack records each):
 #   mitre/        CWE and CAPEC, MITRE's XML (free to use, with MITRE's notice)

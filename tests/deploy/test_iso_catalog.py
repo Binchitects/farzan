@@ -3,7 +3,7 @@
 """
 tools/iso-catalog.py: ISO Open Data's catalogue as the iso knowledge pack's pages. A draft's reference belongs to its
 undated number, a supplement to the edition it amends, a stage to its status; the abstracts' Word HTML reads as text; and
-the undated number answers on the current edition. The fixture (tests/fixtures/code-intel/iso-sources) is a few records
+the undated number answers on the current edition. The fixture (tests/fixtures/core-intel/iso-sources) is a few records
 of the open data as ISO publishes them (ODC-By 1.0, © ISO).
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parents[1] / "tools" / "iso-catalog.py"
-SOURCES = HERE.parents[1] / "tests" / "fixtures" / "code-intel" / "iso-sources"
+SOURCES = HERE.parents[1] / "tests" / "fixtures" / "core-intel" / "iso-sources"
 spec = importlib.util.spec_from_file_location("iso_catalog", SCRIPT)
 ic = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ic)

@@ -253,7 +253,7 @@ public sealed partial class PeopleService(
 
     /// <summary>
     /// API access on or off. Off, their keys are refused, no key is shown to them or made, and Arena's MCP endpoint and
-    /// code-intel refuse them; on, their keys work again (unless they are disabled). Audited.
+    /// core-intel refuse them; on, their keys work again (unless they are disabled). Audited.
     /// </summary>
     /// <remarks>Off is the person's own deny of feature.api_keys; on removes it. A deny through a group, or a role, stays: then the warning says so.</remarks>
     public async Task<string?> SetApiAccessAsync(AppUser user, bool on)

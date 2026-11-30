@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 # Copyright (C) 2026 Binchitects
 # Traefik's certificate, made with openssl: a CA of this deployment's own and,
-# signed by it, a certificate for DOMAIN, gateway.DOMAIN and CODE_INTEL_HOST.DOMAIN (and
+# signed by it, a certificate for DOMAIN, gateway.DOMAIN and CORE_INTEL_HOST.DOMAIN (and
 # *.DOMAIN). Or a company's certificate, installed as it is.
 #
 #   scripts/make-cert.sh                          from .env's DOMAIN; again to renew (same CA)
@@ -39,9 +39,9 @@ if [ -z "$domain" ] && [ -f .env ]; then
   domain=$(sed -n 's/^DOMAIN=//p' .env | tail -n 1 | tr -d '"'"'"' ')
 fi
 domain=${domain:-llm.localhost}
-# The code-intelligence service's address (CODE_INTEL_HOST.DOMAIN): named in the certificate beside *.DOMAIN.
-if [ -z "${CODE_INTEL_HOST:-}" ] && [ -f .env ]; then
-  CODE_INTEL_HOST=$(sed -n 's/^CODE_INTEL_HOST=//p' .env | tail -n 1 | tr -d '"'"'"' ')
+# The code-intelligence service's address (CORE_INTEL_HOST.DOMAIN): named in the certificate beside *.DOMAIN.
+if [ -z "${CORE_INTEL_HOST:-}" ] && [ -f .env ]; then
+  CORE_INTEL_HOST=$(sed -n 's/^CORE_INTEL_HOST=//p' .env | tail -n 1 | tr -d '"'"'"' ')
 fi
 command -v openssl >/dev/null || { echo "make-cert: openssl is not installed" >&2; exit 1; }
 
@@ -70,7 +70,7 @@ else
 basicConstraints=critical,CA:FALSE
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:$domain,DNS:*.$domain,DNS:gateway.$domain,DNS:${CODE_INTEL_HOST:-code-intel}.$domain
+subjectAltName=DNS:$domain,DNS:*.$domain,DNS:gateway.$domain,DNS:${CORE_INTEL_HOST:-core-intel}.$domain
 EOF
   openssl req -new -nodes -newkey rsa:2048 -keyout "$work/tls.key" -out "$work/tls.csr" -subj "/O=$PRODUCT/CN=$domain" 2>/dev/null
   openssl x509 -req -in "$work/tls.csr" -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -CAserial "$work/ca.srl" \

@@ -1,85 +1,85 @@
 {{- /* The code index (GitLab, a read-only token) and knowledge packs, over MCP. */}}
-{{- if .Values.codeIntel.enabled }}
+{{- if .Values.coreIntel.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: code-intel
+  name: core-intel
   labels: {{- include "arena.labels" . | nindent 4 }}
 spec:
   replicas: 1
-  # Its index is one file on its own volume: one code-intel at a time.
+  # Its index is one file on its own volume: one core-intel at a time.
   strategy: { type: Recreate }
   selector:
-    matchLabels: {{- include "arena.selector" (dict "root" $ "name" "code-intel") | nindent 6 }}
+    matchLabels: {{- include "arena.selector" (dict "root" $ "name" "core-intel") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "arena.selector" (dict "root" $ "name" "code-intel") | nindent 8 }}
+      labels: {{- include "arena.selector" (dict "root" $ "name" "core-intel") | nindent 8 }}
     spec:
       {{- include "arena.podDefaults" . | nindent 6 }}
       containers:
-        - name: code-intel
-          image: {{ include "arena.image" (dict "root" $ "image" .Values.images.codeIntel) }}
+        - name: core-intel
+          image: {{ include "arena.image" (dict "root" $ "image" .Values.images.coreIntel) }}
           imagePullPolicy: {{ .Values.images.pullPolicy }}
           args:
             - serve
-            - --config=/etc/code-intel/config.yaml
+            - --config=/etc/core-intel/config.yaml
             - --host=0.0.0.0
             - --port=7700
-            - --allowed-host=code-intel
-            - --allowed-host=code-intel:*
-            - --allowed-host={{ .Values.codeIntel.host }}.{{ .Values.domain }}
-            - --allowed-host={{ .Values.codeIntel.host }}.{{ .Values.domain }}:*
+            - --allowed-host=core-intel
+            - --allowed-host=core-intel:*
+            - --allowed-host={{ .Values.coreIntel.host }}.{{ .Values.domain }}
+            - --allowed-host={{ .Values.coreIntel.host }}.{{ .Values.domain }}:*
           ports: [{ name: http, containerPort: 7700 }]
           env:
-            {{- include "arena.secretEnv" (list $ "CODE_INTEL_ADMIN_TOKEN" "CODE_INTEL_KEY") | nindent 12 }}
-            {{- include "arena.secretEnv" (list $ "CODE_INTEL_CHAT_CLIENT_TOKEN" "CODE_INTEL_KEY") | nindent 12 }}
+            {{- include "arena.secretEnv" (list $ "CORE_INTEL_ADMIN_TOKEN" "CORE_INTEL_KEY") | nindent 12 }}
+            {{- include "arena.secretEnv" (list $ "CORE_INTEL_CHAT_CLIENT_TOKEN" "CORE_INTEL_KEY") | nindent 12 }}
             # Coding agents connect with the person's API key (sk-...); the app says whose it is. GitLab tokens are refused.
-            - { name: CODE_INTEL_KEY_CHECK_URL, value: "http://app:8080/api/authz/key" }
-            - { name: CODE_INTEL_GITLAB_URL, value: {{ .Values.gitlab.url | quote }} }
-            {{- include "arena.optionalSecretEnv" (list $ "CODE_INTEL_GITLAB_TOKEN" "GITLAB_TOKEN") | nindent 12 }}
-            {{- include "arena.optionalSecretEnv" (list $ "CODE_INTEL_GITLAB_USERNAME" "GITLAB_USERNAME") | nindent 12 }}
-            {{- include "arena.optionalSecretEnv" (list $ "CODE_INTEL_GITLAB_PASSWORD" "GITLAB_PASSWORD") | nindent 12 }}
-            - { name: CODE_INTEL_GITLAB_VERIFY, value: {{ .Values.gitlab.verifyTls | quote }} }
-            # The company CA the app trusts (gitlab.caCert and Settings), written for code-intel beside the directory.
-            - { name: CODE_INTEL_GITLAB_CA_EXTRA, value: /directory/company-ca.pem }
-            - { name: CODE_INTEL_GITLAB_LDAP, value: {{ .Values.gitlab.ldap | quote }} }
-            - { name: CODE_INTEL_GITHUB_API, value: {{ .Values.codeHosts.githubApi | quote }} }
-            - { name: CODE_INTEL_GITEA_URL, value: {{ .Values.codeHosts.giteaUrl | quote }} }
-            - { name: CODE_INTEL_USERS_FILE, value: /directory/users.yml }
-            - { name: CODE_INTEL_EMBED_URL, value: "http://embed:8080" }
-            - { name: CODE_INTEL_APP, value: "off" }
+            - { name: CORE_INTEL_KEY_CHECK_URL, value: "http://app:8080/api/authz/key" }
+            - { name: CORE_INTEL_GITLAB_URL, value: {{ .Values.gitlab.url | quote }} }
+            {{- include "arena.optionalSecretEnv" (list $ "CORE_INTEL_GITLAB_TOKEN" "GITLAB_TOKEN") | nindent 12 }}
+            {{- include "arena.optionalSecretEnv" (list $ "CORE_INTEL_GITLAB_USERNAME" "GITLAB_USERNAME") | nindent 12 }}
+            {{- include "arena.optionalSecretEnv" (list $ "CORE_INTEL_GITLAB_PASSWORD" "GITLAB_PASSWORD") | nindent 12 }}
+            - { name: CORE_INTEL_GITLAB_VERIFY, value: {{ .Values.gitlab.verifyTls | quote }} }
+            # The company CA the app trusts (gitlab.caCert and Settings), written for core-intel beside the directory.
+            - { name: CORE_INTEL_GITLAB_CA_EXTRA, value: /directory/company-ca.pem }
+            - { name: CORE_INTEL_GITLAB_LDAP, value: {{ .Values.gitlab.ldap | quote }} }
+            - { name: CORE_INTEL_GITHUB_API, value: {{ .Values.codeHosts.githubApi | quote }} }
+            - { name: CORE_INTEL_GITEA_URL, value: {{ .Values.codeHosts.giteaUrl | quote }} }
+            - { name: CORE_INTEL_USERS_FILE, value: /directory/users.yml }
+            - { name: CORE_INTEL_EMBED_URL, value: "http://embed:8080" }
+            - { name: CORE_INTEL_APP, value: "off" }
             # The security scanners (scanners.enabled): security reviews send them the commit read.
-            - { name: CODE_INTEL_SCANNERS_URL, value: "http://scanners:7800" }
+            - { name: CORE_INTEL_SCANNERS_URL, value: "http://scanners:7800" }
             # The advisories pack, once installed, renewed each day from GitHub's advisory database and CISA's catalog.
-            - { name: CODE_INTEL_ADVISORIES_RENEW_HOURS, value: "24" }
-            {{- if .Values.codeIntel.packLibraryClaim }}
-            - { name: CODE_INTEL_PACK_LIBRARY, value: /pack-library }
+            - { name: CORE_INTEL_ADVISORIES_RENEW_HOURS, value: "24" }
+            {{- if .Values.coreIntel.packLibraryClaim }}
+            - { name: CORE_INTEL_PACK_LIBRARY, value: /pack-library }
             {{- end }}
-          # The image's own health check (compose runs it): code-intel answers /healthz on 127.0.0.1 only, past its host guard.
-          readinessProbe: { exec: { command: [code-intel, healthcheck] }, periodSeconds: 30, timeoutSeconds: 10 }
-          resources: {{- toYaml .Values.codeIntel.resources | nindent 12 }}
+          # The image's own health check (compose runs it): core-intel answers /healthz on 127.0.0.1 only, past its host guard.
+          readinessProbe: { exec: { command: [core-intel, healthcheck] }, periodSeconds: 30, timeoutSeconds: 10 }
+          resources: {{- toYaml .Values.coreIntel.resources | nindent 12 }}
           volumeMounts:
-            - { name: config, mountPath: /etc/code-intel/config.yaml, subPath: code-intel.yaml }
-            - { name: data, mountPath: /var/lib/code-intel }
+            - { name: config, mountPath: /etc/core-intel/config.yaml, subPath: core-intel.yaml }
+            - { name: data, mountPath: /var/lib/core-intel }
             - { name: directory, mountPath: /directory, readOnly: true }
-            {{- if .Values.codeIntel.packLibraryClaim }}
+            {{- if .Values.coreIntel.packLibraryClaim }}
             - { name: pack-library, mountPath: /pack-library, readOnly: true }
             {{- end }}
       volumes:
         - { name: config, configMap: { name: arena-config } }
-        {{- include "arena.claim" (list "data" .Values.codeIntel.claim) | nindent 8 }}
+        {{- include "arena.claim" (list "data" .Values.coreIntel.claim) | nindent 8 }}
         {{- include "arena.claim" (list "directory" "arena-directory") | nindent 8 }}
-        {{- if .Values.codeIntel.packLibraryClaim }}
-        {{- include "arena.claim" (list "pack-library" .Values.codeIntel.packLibraryClaim) | nindent 8 }}
+        {{- if .Values.coreIntel.packLibraryClaim }}
+        {{- include "arena.claim" (list "pack-library" .Values.coreIntel.packLibraryClaim) | nindent 8 }}
         {{- end }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: code-intel
+  name: core-intel
   labels: {{- include "arena.labels" . | nindent 4 }}
 spec:
-  selector: {{- include "arena.selector" (dict "root" $ "name" "code-intel") | nindent 4 }}
+  selector: {{- include "arena.selector" (dict "root" $ "name" "core-intel") | nindent 4 }}
   ports: [{ name: http, port: 7700, targetPort: http }]
 ---
 {{- end }}
@@ -377,7 +377,7 @@ spec:
       ports: [{ port: 8000 }]
 ---
 {{- end }}
-{{- /* The security scanners: opengrep with Arena's rules, Bandit, gitleaks and Trivy's configuration checks, on a commit code-intel sends; SkillSpector on a skill the app sends. Only code-intel and the app reach them, and they reach nothing. */}}
+{{- /* The security scanners: opengrep with Arena's rules, Bandit, gitleaks and Trivy's configuration checks, on a commit core-intel sends; SkillSpector on a skill the app sends. Only core-intel and the app reach them, and they reach nothing. */}}
 {{- if .Values.scanners.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -422,7 +422,7 @@ spec:
   selector: {{- include "arena.selector" (dict "root" $ "name" "scanners") | nindent 4 }}
   ports: [{ name: http, port: 7800, targetPort: http }]
 ---
-# code-intel's pods and the app's in (security reviews, and SkillSpector on skills), nothing out: as compose's internal network.
+# core-intel's pods and the app's in (security reviews, and SkillSpector on skills), nothing out: as compose's internal network.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -435,7 +435,7 @@ spec:
   ingress:
     - from:
         - podSelector:
-            matchLabels: {{- include "arena.selector" (dict "root" $ "name" "code-intel") | nindent 14 }}
+            matchLabels: {{- include "arena.selector" (dict "root" $ "name" "core-intel") | nindent 14 }}
         - podSelector:
             matchLabels: {{- include "arena.selector" (dict "root" $ "name" "app") | nindent 14 }}
       ports: [{ port: 7800 }]

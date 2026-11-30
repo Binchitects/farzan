@@ -1,8 +1,8 @@
 # Arena on Kubernetes: the services of deploy/docker-compose.yml.
 # One release per namespace: the services keep the names the app reaches them by
-# (app, llamacpp, code-intel, ...). docs/deployment.md, "Helm", says how to install.
+# (app, llamacpp, core-intel, ...). docs/deployment.md, "Helm", says how to install.
 
-# The address people open: https://DOMAIN, gateway.DOMAIN (the API) and codeIntel.host.DOMAIN (the code-intelligence MCP).
+# The address people open: https://DOMAIN, gateway.DOMAIN (the API) and coreIntel.host.DOMAIN (the code-intelligence MCP).
 domain: arena.example.com
 adminEmail: admin@example.com
 # The first chat model (repo:quant, or a .gguf in the library), added once its files are in the library. More under Admin -> Models.
@@ -11,11 +11,11 @@ model: unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL
 # Empty: nothing is downloaded but by an admin (Admin -> Models -> Default models), or the files are copied into the library.
 defaultModels: ""
 gitlab:
-  # code-intel reads this GitLab with a read-only token (secrets.gitlabToken).
+  # core-intel reads this GitLab with a read-only token (secrets.gitlabToken).
   url: ""
   verifyTls: true
-  # GitLab's CA when it is the company's own, or GitLab's self-signed certificate (PEM): the app and code-intel
-  # trust it besides the public CAs. Settings -> code-intel (GitLab) -> GitLab's CA can add one too.
+  # GitLab's CA when it is the company's own, or GitLab's self-signed certificate (PEM): the app and core-intel
+  # trust it besides the public CAs. Settings -> core-intel (GitLab) -> GitLab's CA can add one too.
   caCert: ""
   # Password mode with an LDAP account: "" tries GitLab's own sign-in, then each LDAP one; a provider (ldapmain) only it; off never.
   ldap: ""
@@ -33,7 +33,7 @@ codeHosts:
 
 # Secrets: left empty, each is made once (randAlphaNum) and kept across upgrades (looked up in the
 # release's Secret). For GitOps tools that cannot look up, set them here or name an existingSecret
-# with the keys ADMIN_PASSWORD, DB_PASSWORD, APP_KEY, ENGINE_KEY, CODE_INTEL_KEY,
+# with the keys ADMIN_PASSWORD, DB_PASSWORD, APP_KEY, ENGINE_KEY, CORE_INTEL_KEY,
 # and optionally HF_TOKEN, GITLAB_TOKEN, GITLAB_USERNAME, GITLAB_PASSWORD.
 # APP_KEY never changes after the first start: the app's key ring depends on it.
 secrets:
@@ -42,7 +42,7 @@ secrets:
   dbPassword: ""
   appKey: ""
   engineKey: ""
-  codeIntelKey: ""
+  coreIntelKey: ""
   # The app's key at the plugin runtime (made at the first install when empty).
   pluginsKey: ""
   hfToken: ""
@@ -50,12 +50,12 @@ secrets:
   gitlabUsername: ""
   gitlabPassword: ""
 
-# Images. The app, web, code-intel, sandbox and Laya images are built from this repository (docker compose build)
+# Images. The app, web, core-intel, sandbox and Laya images are built from this repository (docker compose build)
 # and pushed to a registry the cluster can pull from; the tag defaults to the chart's appVersion.
 images:
   app: { repository: arena-app, tag: "" }
   web: { repository: arena-web, tag: "" }
-  codeIntel: { repository: arena-code-intel, tag: "" }
+  coreIntel: { repository: arena-core-intel, tag: "" }
   sandbox: { repository: arena-sandbox, tag: "" }
   plugins: { repository: arena-plugins, tag: "" }
   blender: { repository: arena-blender, tag: "" }
@@ -234,18 +234,18 @@ ollama:
   shmSize: 1Gi
   resources: { requests: { cpu: "4", memory: 32Gi } }
 
-# Embeddings for code-intel, on the CPU.
+# Embeddings for core-intel, on the CPU.
 embed:
   enabled: true
   resources: { requests: { cpu: "2", memory: 2Gi } }
 
 # The code-intelligence service: the code index (GitLab, read-only token) and knowledge packs, over MCP.
-codeIntel:
+coreIntel:
   enabled: true
   # Its address under the domain: HOST.DOMAIN (an installation from before 8.0 keeps argus; kube-install.sh keeps it).
-  host: code-intel
+  host: core-intel
   # Its data's claim (an installation from before 8.0 keeps arena-argus, its data; kube-install.sh keeps it).
-  claim: arena-code-intel
+  claim: arena-core-intel
   size: 50Gi
   # Built knowledge packs to load (Admin -> Packs), as compose's packs/ folder: a claim of yours, mounted read only.
   packLibraryClaim: ""
@@ -310,7 +310,7 @@ lean:
   resources: { limits: { cpu: "4", memory: 14Gi } }
 
 # The security scanners for code reviews (opengrep with Arena's rules, Bandit, gitleaks, Trivy's configuration checks):
-# off unless turned on. Only code-intel reaches them, and they reach nothing; each scan's files are in memory.
+# off unless turned on. Only core-intel reaches them, and they reach nothing; each scan's files are in memory.
 scanners:
   enabled: false
   resources: { requests: { cpu: "500m", memory: 1Gi }, limits: { cpu: "2", memory: 6Gi } }
@@ -369,7 +369,7 @@ persistence:
 ingress:
   enabled: true
   className: ""
-  # A TLS Secret (kubernetes.io/tls) for DOMAIN, gateway.DOMAIN and code-intel.DOMAIN (a wildcard, or one with the three names).
+  # A TLS Secret (kubernetes.io/tls) for DOMAIN, gateway.DOMAIN and core-intel.DOMAIN (a wildcard, or one with the three names).
   tlsSecret: arena-tls
   # Strict-Transport-Security's max-age the app sends: a year, for a certificate browsers trust; 0 while they do not.
   hstsSeconds: 31536000

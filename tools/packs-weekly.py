@@ -12,16 +12,16 @@ published.
 For each pack, in turn (one at a time: embedding takes the GPU):
 
   1. its source fetched again into .packwork/docsrc/NAME (git: a shallow fetch of its branch; sqlite and cppreference:
-     the newest archive upstream; security, grc, iso and commoncriteria: their scripts; advisories: code-intel's own
+     the newest archive upstream; security, grc, iso and commoncriteria: their scripts; advisories: core-intel's own
      renewal), each swapped in only when whole, so a failed fetch leaves the last good one;
   2. skipped when its source is the one the newest pack was built from (its commit, the archive's SHA-256, the texts'
      provenance), unless --force;
-  3. built as packs/NAME-VERSION.kpack by the code-intel image (arena-code-intel), its embeddings by the stack's model
+  3. built as packs/NAME-VERSION.kpack by the core-intel image (arena-core-intel), its embeddings by the stack's model
      (nomic-embed-text) on a temporary server on the GPU (--embed-url for one of your own; --cpu for no GPU). The
      embedding cache (packs/.embcache.db) holds every passage embedded before, so only what changed is embedded again;
   4. checked: the same embedding model, and not far fewer pages than the pack before (a broken upstream, a renamed
      folder), else it is kept out and named (--force takes it);
-  5. listed in packs/index.json (what `code-intel pack update` and Admin -> Packs -> Update all read) and SHA256SUMS.
+  5. listed in packs/index.json (what `core-intel pack update` and Admin -> Packs -> Update all read) and SHA256SUMS.
 
 --publish makes the GitHub release packs-VERSION (gh, as you): the packs built this week, index.json and SHA256SUMS.
 A pack unchanged this week stays where it was published, and the index points there (packs/published.json remembers).
@@ -37,7 +37,7 @@ Qt release comes (--packs qt builds it again from .packwork/docsrc/qt).
 `arenactl bundle --packs` read) while the run's code is this checkout's: a clean worktree of main can renew the packs of
 a checkout with edits of its own.
 
-Needs: git, curl, tar, docker (the arena-code-intel and llama.cpp server-cuda images), gh for --publish. Standard library only.
+Needs: git, curl, tar, docker (the arena-core-intel and llama.cpp server-cuda images), gh for --publish. Standard library only.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ WORK = ROOT / ".packwork"
 DOCSRC = WORK / "docsrc"
 PACKS = ROOT / "packs"
 REPO = "Binchitects/farzan"
-CODE_INTEL_IMAGE = os.environ.get("CODE_INTEL_IMAGE", "arena-code-intel:latest")
+CORE_INTEL_IMAGE = os.environ.get("CORE_INTEL_IMAGE", "arena-core-intel:latest")
 ENGINE_IMAGE = os.environ.get("EMBED_IMAGE", "ghcr.io/ggml-org/llama.cpp:server-cuda-b12767")
 EMBED_MODEL = Path(os.environ.get("MODELS_DIR", str(Path.home() / "llm-models"))) / "embed" / "nomic-embed-text-v1.5.f16.gguf"
 NETWORK = "arena-packs"
@@ -75,7 +75,7 @@ LEAST_SHARE = 0.8
 UPLOAD_TRIES = 6
 
 # name -> how its source is fetched. git: repositories (folder under the work directory, URL, branch); archive: the
-# function that finds the newest archive; script: a fetch of its own; renew: code-intel's advisories renewal.
+# function that finds the newest archive; script: a fetch of its own; renew: core-intel's advisories renewal.
 GIT = {
     "python": [(".", "https://github.com/python/cpython", "3.14")],
     "cpp": [(".", "https://github.com/MicrosoftDocs/cpp-docs", "main")],
@@ -335,7 +335,7 @@ class Embedder:
         self.started = True
         self.url = f"http://{EMBEDDER}:8080"
         for _ in range(120):
-            # Asked inside its own container (the code-intel image has no HTTP client of its own).
+            # Asked inside its own container (the core-intel image has no HTTP client of its own).
             ok = subprocess.run(["docker", "exec", EMBEDDER, "curl", "-fsS", "http://127.0.0.1:8080/health"],
                                 capture_output=True).returncode == 0
             if ok:
@@ -352,28 +352,28 @@ class Embedder:
             subprocess.run(["docker", "rm", "-f", EMBEDDER], capture_output=True)
 
 
-def code_intel(embed_url: str, mounts: list[tuple[Path, str, str]], *args: str) -> None:
+def core_intel(embed_url: str, mounts: list[tuple[Path, str, str]], *args: str) -> None:
     vols = []
     for host, inside, mode in mounts:
         vols += ["-v", f"{host}:{inside}:{mode}"]
     proxy = [x for k in ("HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY") if os.environ.get(k) for x in ("-e", f"{k}={os.environ[k]}")]
     run(["docker", "run", "--rm", "--network", NETWORK, "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp", *proxy,
-         "-e", f"CODE_INTEL_EMBED_URL={embed_url}", *vols, CODE_INTEL_IMAGE, *args])
+         "-e", f"CORE_INTEL_EMBED_URL={embed_url}", *vols, CORE_INTEL_IMAGE, *args])
 
 
 def build(name: str, version: str, embed_url: str, commit: str | None) -> Path:
-    """packs/NAME-VERSION.kpack from the pack's work directory (the code-intel CLI writes it whole or not at all)."""
+    """packs/NAME-VERSION.kpack from the pack's work directory (the core-intel CLI writes it whole or not at all)."""
     work = {"security": "security-texts"}.get(name, name)
     target = PACKS / f"{name}-{version}.kpack"
     args = ["pack", "build", "--source", name, "--work-dir", "/work", "--out", f"/packs/{target.name}", "--version", version]
     if commit:
         args += ["--commit", commit]
-    code_intel(embed_url, [(DOCSRC / work, "/work", "ro"), (PACKS, "/packs", "rw")], *args)
+    core_intel(embed_url, [(DOCSRC / work, "/work", "ro"), (PACKS, "/packs", "rw")], *args)
     return target
 
 
 def renew_advisories(version: str, embed_url: str) -> Path:
-    """code-intel's own renewal (what changed in GitHub's advisory database and CISA's KEV), as advisories-VERSION.kpack."""
+    """core-intel's own renewal (what changed in GitHub's advisory database and CISA's KEV), as advisories-VERSION.kpack."""
     stage = WORK / "advisories-stage"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
@@ -381,7 +381,7 @@ def renew_advisories(version: str, embed_url: str) -> Path:
     (stage / ".embcache.db").symlink_to("/packs/.embcache.db")
     renew = WORK / "advisories-renew"
     renew.mkdir(parents=True, exist_ok=True)
-    code_intel(embed_url, [(stage, "/stage", "rw"), (PACKS, "/packs", "rw"), (renew, "/renew", "rw")],
+    core_intel(embed_url, [(stage, "/stage", "rw"), (PACKS, "/packs", "rw"), (renew, "/renew", "rw")],
                "pack", "renew", "--packs-dir", "/stage", "--work-dir", "/renew")
     target = PACKS / f"advisories-{version}.kpack"
     (stage / "advisories.kpack").rename(target)
@@ -451,8 +451,8 @@ def release(version: str, notes: list[str], index: Path, sums: Path) -> bool:
                   f"- **{e['name']}** {e['version']}: {e['size_bytes'] / 2**20:.0f} MB, from {e['source_commit'][:60]}") for e in served]
     lines += [n for n in notes if not any(n.startswith(f"- **{e['name']}** ") for e in served)]
     body = [f"Knowledge packs of {version}: {len(assets)} new, {len(entries) - len(assets)} as before.", ""] + lines + [
-        "", "Install on a stack: Admin -> Packs -> Update all (CODE_INTEL_PACK_INDEX_URL set to this release's index.json), "
-        "or download a pack and check it against SHA256SUMS, then `code-intel pack install FILE --sha256 DIGEST`."]
+        "", "Install on a stack: Admin -> Packs -> Update all (CORE_INTEL_PACK_INDEX_URL set to this release's index.json), "
+        "or download a pack and check it against SHA256SUMS, then `core-intel pack install FILE --sha256 DIGEST`."]
     tag = f"packs-{version}"
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
         f.write("\n".join(body) + "\n")

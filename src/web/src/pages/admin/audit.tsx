@@ -17,7 +17,7 @@ import { useFilters } from '@/lib/use-filters'
 import { useTimeWindow } from '@/lib/use-time-window'
 import { Input } from '@/components/ui/input'
 import { toCsv } from './audit-csv'
-import { codeIntelName } from '@/lib/brand'
+import { coreIntelName } from '@/lib/brand'
 
 export interface AuditEvent {
   id: number
@@ -33,11 +33,11 @@ export interface AuditEvent {
 const PAGE = 500
 
 /** What kind of event, for the filter. */
-function kind(action: string): 'sign-in' | 'people' | 'settings' | 'code-intel' | 'operations' | 'other' {
+function kind(action: string): 'sign-in' | 'people' | 'settings' | 'core-intel' | 'operations' | 'other' {
   if (action.startsWith('sign_') || action.startsWith('account.')) return 'sign-in'
   if (action.startsWith('person.') || action === 'ldap.sync' || action.startsWith('scim.')) return 'people'
   if (action.startsWith('settings.')) return 'settings'
-  if (action.startsWith('code-intel.')) return 'code-intel'
+  if (action.startsWith('core-intel.')) return 'core-intel'
   if (action.startsWith('runtime.')) return 'operations'
   return 'other'
 }
@@ -71,7 +71,7 @@ const columns: ColumnDef<AuditEvent>[] = [
 ]
 
 export function AuditPage() {
-  const [filter, setFilter] = useState<'all' | 'failed' | 'sign-in' | 'people' | 'settings' | 'code-intel' | 'operations'>('all')
+  const [filter, setFilter] = useState<'all' | 'failed' | 'sign-in' | 'people' | 'settings' | 'core-intel' | 'operations'>('all')
   // Words and an action searched by the server (through every event, not only those loaded), kept in the address.
   const search = useFilters(['q', 'action'] as const)
   const [words, setWords] = useState(search.values.q)
@@ -152,7 +152,7 @@ export function AuditPage() {
                 { value: 'sign-in', label: 'Sign-ins' },
                 { value: 'people', label: 'People' },
                 { value: 'settings', label: 'Settings' },
-                { value: 'code-intel', label: `${codeIntelName}` },
+                { value: 'core-intel', label: `${coreIntelName}` },
                 { value: 'operations', label: 'Restarts' },
               ]}
             />

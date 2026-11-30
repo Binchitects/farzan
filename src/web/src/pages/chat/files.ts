@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { Marked, type Token, type Tokens } from 'marked'
-import { argsOf, parseResult, toHits } from './code-intel'
+import { argsOf, parseResult, toHits } from './core-intel'
 import { previewKindOf, type PreviewKind } from '@/preview/kind'
 import { extensionFor, languageOf } from './highlight'
 import type { AgentWork, Attachment, Message } from './types'
@@ -56,7 +56,7 @@ function codeTokens(tokens: Token[]): Tokens.Code[] {
 }
 
 /**
- * Everything in the branch on screen that is a file: attachments, files code-intel read,
+ * Everything in the branch on screen that is a file: attachments, files core-intel read,
  * and code the model wrote. Sub-agents' files and code count as soon as they are made
  * (`agents`: their work while it runs, by delegate call).
  */

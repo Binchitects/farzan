@@ -155,7 +155,7 @@ cleanup() {
 trap cleanup EXIT
 # Compose, for the release as it ships: docker-compose.yml alone, every profile but off, and
 # placeholder secrets (an image never depends on them).
-{ printf '%s=placeholder\n' APP_KEY DB_PASSWORD ENGINE_KEY CODE_INTEL_KEY; echo DATA_DIR=/placeholder; } > "$WORK/placeholder.env"
+{ printf '%s=placeholder\n' APP_KEY DB_PASSWORD ENGINE_KEY CORE_INTEL_KEY; echo DATA_DIR=/placeholder; } > "$WORK/placeholder.env"
 PROFILES=""
 rc() { (cd "$ROOT" && env -u COMPOSE_FILE COMPOSE_PROFILES="$PROFILES" COMPOSE_PROJECT_NAME="$PROJECT" "$ENGINE" compose --env-file "$WORK/placeholder.env" -f docker-compose.yml "$@"); }
 # Every feature's profile; not the maintenance page's (it runs the web's own image, which the installer tags for it).
@@ -372,7 +372,7 @@ for f in LICENSE.md LICENSING.md COMMERCIAL-LICENSE.md THIRD-PARTY-NOTICES.md; d
 for f in "$B/branding.env" "$B/deploy/branding.env"; do
   { [[ -f "$REPO/branding.env" ]] && grep '^#' "$REPO/branding.env"
     echo "PRODUCT_NAME=${PRODUCT_NAME:-$(sed -n 's/^PRODUCT_NAME=//p' "$REPO/branding.env" 2>/dev/null)}"
-    echo "CODE_INTEL_NAME=${CODE_INTEL_NAME:-$(sed -n 's/^CODE_INTEL_NAME=//p' "$REPO/branding.env" 2>/dev/null)}"; } > "$f" || die "cannot write $f"
+    echo "CORE_INTEL_NAME=${CORE_INTEL_NAME:-$(sed -n 's/^CORE_INTEL_NAME=//p' "$REPO/branding.env" 2>/dev/null)}"; } > "$f" || die "cannot write $f"
 done
 mkdir -p "$B/docs" && cp -a "$REPO/docs/." "$B/docs/" || die "no docs/ in $REPO"
 # The project's own plans are not documentation for those who run it.
@@ -419,7 +419,7 @@ fi
 case "$EMBEDDING" in
   packed) say "  $EMBED_FILE: $(human "$(stat -L -c %s "$B/models/library/$EMBED_FILE")")" ;;
   missing) say "  WARNING: $EMBED_FILE is not in $MODELS_DIR: the bundle goes without it, and the embedding server" \
-             "of a host installed from it waits until someone brings the file (code-intel's and the app's search by meaning need it)" ;;
+             "of a host installed from it waits until someone brings the file (core-intel's and the app's search by meaning need it)" ;;
   *) say "  none: the embedding server is left out" ;;
 esac
 

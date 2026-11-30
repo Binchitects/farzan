@@ -5,8 +5,8 @@ metadata:
   name: arena-config
   labels: {{- include "arena.labels" . | nindent 4 }}
 data:
-  code-intel.yaml: |-
-{{ .Files.Get "files/code-intel.yaml" | indent 4 }}
+  core-intel.yaml: |-
+{{ .Files.Get "files/core-intel.yaml" | indent 4 }}
   searxng.yml: |-
 {{ .Files.Get "files/searxng.yml" | indent 4 }}
   alertmanager.yml: |-
@@ -70,7 +70,7 @@ data:
 {{- end }}
 {{- if .Values.gitlab.caCert }}
 ---
-# GitLab's CA when it is the company's own (gitlab.caCert): the app reads it, and writes it for code-intel.
+# GitLab's CA when it is the company's own (gitlab.caCert): the app reads it, and writes it for core-intel.
 apiVersion: v1
 kind: ConfigMap
 metadata:

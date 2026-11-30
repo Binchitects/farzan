@@ -31,7 +31,7 @@ public static class InstallSettings
         ["DOMAIN"] = "Auth:Domain", ["ADMIN_EMAIL"] = "Auth:AdminEmail", ["HTTPS_PORT"] = "Auth:HttpsPort", ["ACME_EMAIL"] = "Stack:Acme",
         ["HSTS_SECONDS"] = "Stack:HstsSeconds", ["MODEL"] = "Engine:FirstModel", ["DEFAULT_MODELS"] = "Engine:DefaultModels", ["HF_TOKEN"] = "HuggingFace:Token",
         ["LLAMACPP_BACKEND"] = "Engine:Backend", ["MEDIA_GPU"] = "Engine:MediaGpu", ["EMBED_GPU"] = "Engine:EmbedGpu", ["LMCACHE_REMOTE"] = "Engine:LmcacheRemote",
-        ["GITLAB_URL"] = "CodeIntel:GitlabUrl", ["CODE_INTEL_HOST"] = "CodeIntel:Host", ["GITLAB_CA_FILE"] = "Tls:CompanyCaFile", ["BACKUP_KEEP"] = "Storage:BackupsKept", ["DB_HOST"] = "Database:Host",
+        ["GITLAB_URL"] = "CoreIntel:GitlabUrl", ["CORE_INTEL_HOST"] = "CoreIntel:Host", ["GITLAB_CA_FILE"] = "Tls:CompanyCaFile", ["BACKUP_KEEP"] = "Storage:BackupsKept", ["DB_HOST"] = "Database:Host",
         ["DB_PORT"] = "Database:Port", ["DB_USER"] = "Database:Username", ["DB_SSL_MODE"] = "Database:SslMode", [Features] = "Features:On",
     };
 
@@ -42,7 +42,7 @@ public static class InstallSettings
         new("APP_KEY", "Secrets the installer made", "secret", "-", "Encrypts the app's key ring and saved secrets: never changed, or sessions, two-factor and saved secrets are lost", "Auth:DataKey"),
         new("DB_PASSWORD", "Secrets the installer made", "secret", "-", "Postgres, for the app", "Database:Password"),
         new("ENGINE_KEY", "Secrets the installer made", "secret", "-", "The engines' key (the app's model gateway and Prometheus use it)", "Engine:ApiKey"),
-        new("CODE_INTEL_KEY", "Secrets the installer made", "secret", "-", $"{Brand.CodeIntel}'s admin and chat credential, the app's only", "CodeIntel:AdminToken"),
+        new("CORE_INTEL_KEY", "Secrets the installer made", "secret", "-", $"{Brand.CoreIntel}'s admin and chat credential, the app's only", "CoreIntel:AdminToken"),
         new("ADMIN_PASSWORD", "Secrets the installer made", "secret", "-", "The first admin's password, only used while nobody exists", "Auth:AdminPassword"),
     ];
 
@@ -82,17 +82,17 @@ public static class InstallSettings
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Wiring = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["CodeIntel:Url"] = $"{Brand.CodeIntel}'s admin surface on the stack's network; {Brand.CodeIntel} runs beside the app",
+        ["CoreIntel:Url"] = $"{Brand.CoreIntel}'s admin surface on the stack's network; {Brand.CoreIntel} runs beside the app",
         ["Audit:AnchorDir"] = "The audit volume as compose mounts it into the app",
         ["Auth:AdminUserName"] = "The first admin's name, made when nobody exists; a later change would leave that account unprotected",
-        ["Auth:DirectoryFile"] = $"The file the app writes for {Brand.CodeIntel} on their shared volume",
+        ["Auth:DirectoryFile"] = $"The file the app writes for {Brand.CoreIntel} on their shared volume",
         ["Blender:Dir"] = "The blender-jobs volume as the app mounts it",
         ["Browser:ProxyClients"] = "The browser's container, the only one its proxy serves",
         ["Browser:ProxyPort"] = "The proxy port the browser's container is started with",
         ["Browser:Url"] = "The browser's DevTools on the stack's network (BROWSER_URL in compose)",
         ["Certificates:CaFile"] = "The CA file a Helm release mounts from a Secret; compose reads the certificate served",
         ["Certificates:Probe"] = "Traefik on the stack's network, where the site's chain is read",
-        ["Chat:CodeIntelChatToken"] = $"The secret {Brand.CodeIntel} and the app share for the chat, made by the installer",
+        ["Chat:CoreIntelChatToken"] = $"The secret {Brand.CoreIntel} and the app share for the chat, made by the installer",
         ["Compliance:Starter"] = "Read once, at a new installation's first start, before anything can be saved; Admin → Compliance applies the same defaults a step at a time",
         ["Dashboards:AlertmanagerUrl"] = "Alertmanager on the stack's network",
         ["Dashboards:LokiUrl"] = "Loki on the stack's network (the logging feature)",

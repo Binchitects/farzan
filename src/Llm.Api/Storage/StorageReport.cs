@@ -31,10 +31,10 @@ public sealed record KeepRule(string What, string Rule);
 
 /// <summary>
 /// The storage page's picture: the disks, the databases and their largest tables, the chat's files, the model
-/// library, code-intel's index and packs, the backups, logs and metrics, how long each is kept, what the app cannot
+/// library, core-intel's index and packs, the backups, logs and metrics, how long each is kept, what the app cannot
 /// see, and how each grew (the daily samples). Each part answers on its own: one missing says why, the rest stand.
 /// </summary>
-public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, StorageFiles files, StoragePlaces places, StorageCache cache, CodeIntelAdmin codeIntel,
+public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, StorageFiles files, StoragePlaces places, StorageCache cache, CoreIntelAdmin coreIntel,
     PromDatasource prom, LokiDatasource loki, IOptionsMonitor<StorageOptions> options,
     IOptionsMonitor<Retention.RetentionOptions> retention, IOptionsMonitor<Gateway.AnswerCacheOptions> answerCache, TimeProvider clock, ILogger<StorageReport> logger)
 {
@@ -43,7 +43,7 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
     [
         "Docker's images and its build cache: `docker system df -v` on the host lists them, and `docker image prune` removes the unused ones.",
         "The containers' own logs: Docker keeps at most 5 files of 20 MB for each container (the stack's logging options), about 100 MB each at most.",
-        $"The volumes the app does not mount (postgres, code-intel, prometheus, loki, audio, alertmanager, acme): their contents are measured here by what runs in them (the databases, {Brand.CodeIntel}, Prometheus), not as folders.",
+        $"The volumes the app does not mount (postgres, core-intel, prometheus, loki, audio, alertmanager, acme): their contents are measured here by what runs in them (the databases, {Brand.CoreIntel}, Prometheus), not as folders.",
         "The speech server's models (the audio volume), fetched from Hugging Face by the speech server itself.",
     ];
 
@@ -70,7 +70,7 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
 
     public StorageOptions Settings => options.CurrentValue;
 
-    /// <summary>The whole page; <paramref name="fresh"/>: the folders (and code-intel's) measured again now.</summary>
+    /// <summary>The whole page; <paramref name="fresh"/>: the folders (and core-intel's) measured again now.</summary>
     public async Task<JsonObject> BuildAsync(bool fresh, CancellationToken ct)
     {
         if (fresh)
@@ -79,7 +79,7 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
         }
         // What needs no database runs beside what does (one DbContext answers one query at a time).
         var disksTask = DisksAsync(ct);
-        var codeIntelTask = CodeIntelAsync(fresh, ct);
+        var coreIntelTask = CoreIntelAsync(fresh, ct);
         var metricsTask = MetricsAsync(ct);
         var logsTask = LogsAsync(ct);
         var backupsTask = Task.Run(places.Backups, ct);
@@ -103,7 +103,7 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
                 groups = groups.Value, people = people.Value?.Take(10), problem = groups.Problem ?? people.Problem,
             }),
             ["library"] = Node(new { report = library.Value, problem = library.Problem }),
-            ["codeIntel"] = await codeIntelTask,
+            ["coreIntel"] = await coreIntelTask,
             ["backups"] = Node(await backupsTask),
             ["logs"] = Node(await logsTask),
             ["metrics"] = Node(await metricsTask),
@@ -227,35 +227,35 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
         {
             "litellm" => "LiteLLM's, from before 8.0: its keys and log are in the app's ledger, and the upgrade drops it",
             "langfuse" => "Langfuse: traces",
-            "code-intel" => $"{Brand.CodeIntel}",
+            "core-intel" => $"{Brand.CoreIntel}",
             "postgres" => "Postgres's own (usually empty)",
             _ => null,
         };
 
-    /// <summary>code-intel's disk (its index, GitLab mirrors, trees and packs) and its packs, as code-intel reports them.</summary>
-    public async Task<JsonObject> CodeIntelAsync(bool fresh, CancellationToken ct)
+    /// <summary>core-intel's disk (its index, GitLab mirrors, trees and packs) and its packs, as core-intel reports them.</summary>
+    public async Task<JsonObject> CoreIntelAsync(bool fresh, CancellationToken ct)
     {
-        if (!codeIntel.Enabled)
+        if (!coreIntel.Enabled)
         {
             return new JsonObject { ["configured"] = false };
         }
         var result = new JsonObject { ["configured"] = true };
         try
         {
-            result["report"] = await codeIntel.GetAsync(fresh ? "storage?fresh" : "storage", ct);
+            result["report"] = await coreIntel.GetAsync(fresh ? "storage?fresh" : "storage", ct);
         }
-        catch (CodeIntelException ex)
+        catch (CoreIntelException ex)
         {
-            result["problem"] = ex.Status == 404 ? $"This {Brand.CodeIntel} does not report its storage (an older version)." : ex.Message;
+            result["problem"] = ex.Status == 404 ? $"This {Brand.CoreIntel} does not report its storage (an older version)." : ex.Message;
         }
         try
         {
-            var packs = await codeIntel.GetAsync("packs", ct);
+            var packs = await coreIntel.GetAsync("packs", ct);
             result["packs"] = packs?["packs"]?.DeepClone();
             result["library"] = packs?["library"]?.DeepClone();
             result["libraryDir"] = packs?["library_dir"]?.DeepClone();
         }
-        catch (CodeIntelException ex)
+        catch (CoreIntelException ex)
         {
             result["packsProblem"] = ex.Message;
         }

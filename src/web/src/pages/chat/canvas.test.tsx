@@ -16,7 +16,7 @@ const config: ChatConfig = {
   models: [{ name: 'Main-Model', context: 32768, maxOutput: 8192, vision: false, tools: true, thinking: false, loaded: true, prices: { input: null, cachedInput: null, output: null } }],
   presets: [],
   defaultThinking: null,
-  codeIntel: false,
+  coreIntel: false,
   tools: [{ id: 'canvas', title: 'Canvas', description: 'Writes documents and code in a canvas beside the chat.', icon: 'file-pen', onByDefault: true, askFirst: false }],
   gitlabUrl: null,
   maxUploadBytes: 1024,
@@ -24,7 +24,7 @@ const config: ChatConfig = {
 }
 
 const conversation = (over: Partial<Conversation> = {}): Conversation => ({
-  id: 'c1', title: 'Plans', thinking: null, tools: ['canvas'], useCodeIntel: false, model: null, systemPrompt: null, temperature: null, topP: null, maxTokens: null,
+  id: 'c1', title: 'Plans', thinking: null, tools: ['canvas'], useCoreIntel: false, model: null, systemPrompt: null, temperature: null, topP: null, maxTokens: null,
   currentLeafId: null, archivedAt: null, forkedFrom: null, createdAt: '', updatedAt: '', messages: [], ...over,
 })
 

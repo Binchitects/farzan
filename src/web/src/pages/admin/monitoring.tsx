@@ -10,7 +10,7 @@ import { serviceUrl } from '@/app/nav'
 import type { Probe } from './ops-api'
 import { RuntimesCard } from './runtimes'
 import { ServiceList } from './services'
-import { codeIntelName } from '@/lib/brand'
+import { coreIntelName } from '@/lib/brand'
 
 export function MonitoringPage() {
   const info = useQuery(infoQuery)
@@ -18,7 +18,7 @@ export function MonitoringPage() {
   const links: [string, string, string][] = [
     ['Prometheus', serviceUrl('metrics'), 'Raw metrics and ad hoc queries.'],
     ['Alertmanager', serviceUrl('alerts'), 'Silences, and where notifications go.'],
-    [`${codeIntelName} MCP`, info.data?.codeIntelUrl ?? `${serviceUrl('code-intel')}mcp`, 'The code index, for agents.'],
+    [`${coreIntelName} MCP`, info.data?.coreIntelUrl ?? `${serviceUrl('core-intel')}mcp`, 'The code index, for agents.'],
   ]
   return (
     <>

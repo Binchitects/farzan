@@ -23,7 +23,7 @@ strata         | off | strata | gpu | - | The Strata engine, for large MoE GGUF 
 freetoken      | off | freetoken | gpu | - | The FreeToken engine, for large MoE models on one GPU with experts in RAM (arena-freetoken, built on SGLANG_IMAGE)
 ollama         | off | ollama | gpu | - | The Ollama engine, for GGUF files with layers in RAM (arena-ollama, built from OLLAMA_IMAGE)
 knowledge      | on  | embed | - | - | Company knowledge and search by meaning (the embedding server)
-code-intel     | on  | code-intel | gitlab | - | Code intelligence: the company's GitLab indexed, and knowledge packs
+core-intel     | on  | core-intel | gitlab | - | Code intelligence: the company's GitLab indexed, and knowledge packs
 pictures       | on  | imagegen | gpu | - | Pictures made and edited (stable-diffusion.cpp)
 video          | on  | videogen | gpu | - | Video made from words and pictures
 speech         | on  | audio | - | - | Speech to text and text to speech
@@ -35,7 +35,7 @@ browser        | off | browser | - | - | The browser agent (Chromium)
 lean           | off | lean | - | lab | Proofs checked by Lean 4 with Mathlib (an image of about 13 GB)
 studio         | off | studio | gpu | media | The media studio's own models: cutouts, voices, music
 laya           | off | laya | - | - | Laya: typed decisions on the CPU
-scanners       | off | scanners | - | code-intel | Security scanners for code reviews and skills: opengrep, Bandit, gitleaks, Trivy, SkillSpector (an image of about 1.1 GB)
+scanners       | off | scanners | - | core-intel | Security scanners for code reviews and skills: opengrep, Bandit, gitleaks, Trivy, SkillSpector (an image of about 1.1 GB)
 monitoring     | on  | prometheus alertmanager loki alloy node-exporter cpu-temp-exporter | - | - | Dashboards, logs and alerts
 gpu-monitoring | on  | gpu-exporter | gpu | monitoring | The GPUs' metrics on the dashboards
 dcgm           | off | dcgm-exporter | gpu | monitoring | Data-centre GPU detail (NVIDIA DCGM, bare metal only)

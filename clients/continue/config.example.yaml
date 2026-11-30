@@ -1,22 +1,22 @@
-# Continue -> code-intel.  NOT EXECUTED on this machine; transcribed from Continue's
+# Continue -> core-intel.  NOT EXECUTED on this machine; transcribed from Continue's
 # documented MCP configuration. Merge into ~/.continue/config.yaml.
 #
-# HTTP form: the platform's code-intel, with your Arena API key (Your account ->
-# API key, sk-...). code-intel answers as your GitLab account; it takes no GitLab token.
+# HTTP form: the platform's core-intel, with your Arena API key (Your account ->
+# API key, sk-...). core-intel answers as your GitLab account; it takes no GitLab token.
 
 mcpServers:
-  - name: code-intel
+  - name: core-intel
     type: streamable-http
-    url: https://code-intel.llm.localhost/mcp
+    url: https://core-intel.llm.localhost/mcp
     requestOptions:
       headers:
         Authorization: Bearer <your API key>
 
-# stdio form, for a local code-intel instead: it runs as a child process and
-# resolves your own GitLab token in CODE_INTEL_TOKEN once, at startup.
+# stdio form, for a local core-intel instead: it runs as a child process and
+# resolves your own GitLab token in CORE_INTEL_TOKEN once, at startup.
 #
-#  - name: code-intel
-#    command: code-intel
-#    args: ["serve", "--config", "/etc/code-intel/config.yaml", "--stdio"]
+#  - name: core-intel
+#    command: core-intel
+#    args: ["serve", "--config", "/etc/core-intel/config.yaml", "--stdio"]
 #    env:
-#      CODE_INTEL_TOKEN: <gitlab-pat>
+#      CORE_INTEL_TOKEN: <gitlab-pat>

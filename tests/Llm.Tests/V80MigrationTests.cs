@@ -54,18 +54,18 @@ public sealed class V80MigrationTests(AppFixture app)
         }
         await db.Database.MigrateAsync();
 
-        Assert.Equal(["code-intel", "web", "argus-like"], (await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == chat)).Tools);
+        Assert.Equal(["core-intel", "web", "argus-like"], (await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == chat)).Tools);
         // The task is the workflow of its id now, its tools its answer's.
-        Assert.Equal(["web", "code-intel"], Llm.Api.Studio.FlowModel.Read((await db.Workflows.AsNoTracking().SingleAsync(w => w.Id == task)).Flow).Steps[0].Tools);
-        Assert.Equal(["code-intel", "web"], (await db.ToolSettings.AsNoTracking().OrderBy(t => t.ToolId).ToListAsync()).Select(t => t.ToolId));
-        Assert.False((await db.ToolSettings.AsNoTracking().SingleAsync(t => t.ToolId == "code-intel")).Enabled);
+        Assert.Equal(["web", "core-intel"], Llm.Api.Studio.FlowModel.Read((await db.Workflows.AsNoTracking().SingleAsync(w => w.Id == task)).Flow).Steps[0].Tools);
+        Assert.Equal(["core-intel", "web"], (await db.ToolSettings.AsNoTracking().OrderBy(t => t.ToolId).ToListAsync()).Select(t => t.ToolId));
+        Assert.False((await db.ToolSettings.AsNoTracking().SingleAsync(t => t.ToolId == "core-intel")).Enabled);
         // In their order, the rest as they were.
-        Assert.Equal(["chat.use", "code-intel.read", "code-intel.manage", "settings.code-intel", "settings.branding"],
+        Assert.Equal(["chat.use", "core-intel.read", "core-intel.manage", "settings.core-intel", "settings.branding"],
             (await db.AccessRoles.AsNoTracking().SingleAsync(r => r.Id == role)).Permissions);
         var admin = await db.AccessRoles.AsNoTracking().SingleAsync(r => r.Id == builtIn);
-        Assert.Equal(Llm.Core.Access.BuiltInRoles.CodeIntelAdmin, admin.Key);
-        Assert.Equal("code-intel", (await db.AccessRules.AsNoTracking().SingleAsync(r => r.Id == rule)).Resource);
-        Assert.Equal(["config:Chat:MaxToolRounds", "config:CodeIntelIndex:Schedule"],
+        Assert.Equal(Llm.Core.Access.BuiltInRoles.CoreIntelAdmin, admin.Key);
+        Assert.Equal("core-intel", (await db.AccessRules.AsNoTracking().SingleAsync(r => r.Id == rule)).Resource);
+        Assert.Equal(["config:Chat:MaxToolRounds", "config:CoreIntelIndex:Schedule"],
             (await db.Settings.AsNoTracking().Where(s => s.Key.StartsWith("config:")).OrderBy(s => s.Key).ToListAsync()).Select(s => s.Key));
 
         // And back, as a migration to the release before does.

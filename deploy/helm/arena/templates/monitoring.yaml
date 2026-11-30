@@ -23,13 +23,13 @@ spec:
           command: [/bin/sh, -c]
           args:
             - |
-              printf %s "$ENGINE_KEY" > /tmp/engine.token; printf %s "$CODE_INTEL_KEY" > /tmp/code-intel.token
+              printf %s "$ENGINE_KEY" > /tmp/engine.token; printf %s "$CORE_INTEL_KEY" > /tmp/core-intel.token
               exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus \
                 --storage.tsdb.retention.time=30d --storage.tsdb.retention.size=20GB --web.enable-lifecycle --web.enable-admin-api
           ports: [{ name: http, containerPort: 9090 }]
           env:
             {{- include "arena.secretEnv" (list $ "ENGINE_KEY" "ENGINE_KEY") | nindent 12 }}
-            {{- include "arena.secretEnv" (list $ "CODE_INTEL_KEY" "CODE_INTEL_KEY") | nindent 12 }}
+            {{- include "arena.secretEnv" (list $ "CORE_INTEL_KEY" "CORE_INTEL_KEY") | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /etc/prometheus/prometheus.yml, subPath: prometheus.yml }
             {{- range $path, $_ := .Files.Glob "files/prometheus/rules/*.yml" }}

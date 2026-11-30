@@ -43,9 +43,9 @@ POLICY = ROOT / "docs" / "compliance" / "licence-policy.yaml"
 NOTICES = ROOT / "THIRD-PARTY-NOTICES.md"
 SPDX = "AGPL-3.0-only OR LicenseRef-Farzan-Commercial"
 HOLDER = "Binchitects"
-LOCKS = ("src/web/package-lock.json", "src/code-intel-web/package-lock.json")
-PACKAGE_JSONS = ("src/web/package.json", "src/code-intel-web/package.json")
-DOTNET_PROJECTS = ("src/Llm.Api", "src/CodeIntel")
+LOCKS = ("src/web/package-lock.json", "src/core-intel-web/package-lock.json")
+PACKAGE_JSONS = ("src/web/package.json", "src/core-intel-web/package.json")
+DOTNET_PROJECTS = ("src/Llm.Api", "src/CoreIntel")
 
 # A source file's comment, by its extension; a file with none of these but a shebang is a script, commented with #.
 COMMENT = {
@@ -404,7 +404,7 @@ def label_expected(rel: str, pol: dict) -> str:
 
 # ---------------------------------------------------------------- THIRD-PARTY-NOTICES.md
 
-TITLES = {"npm": "npm packages (the web apps)", "nuget": ".NET packages (the app and Farzan Graph)",
+TITLES = {"npm": "npm packages (the web apps)", "nuget": ".NET packages (the app and Core Intel)",
           "pypi": "Python packages (the images)", "program": "Programs the images install",
           "image": "Base images"}
 ROW = re.compile(r"^\| `(?P<name>[^`]+)` \| (?P<version>[^|]+?) \| (?P<licence>[^|]+?) \|$")

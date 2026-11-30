@@ -2,10 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/Llm.Api/Llm.Api.csproj" />
     <Project Path="src/Llm.Core/Llm.Core.csproj" />
-    <Project Path="src/CodeIntel/CodeIntel.csproj" />
+    <Project Path="src/CoreIntel/CoreIntel.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Llm.Tests/Llm.Tests.csproj" />
-    <Project Path="tests/CodeIntel.Tests/CodeIntel.Tests.csproj" />
+    <Project Path="tests/CoreIntel.Tests/CoreIntel.Tests.csproj" />
   </Folder>
 </Solution>

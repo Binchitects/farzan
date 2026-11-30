@@ -122,7 +122,7 @@ public sealed class PlanTests(AppFixture app)
     {
         var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
         var project = (await admin.JsonAsync(await admin.PostAsync("/api/projects", new { name = "Launch " + Guid.NewGuid().ToString("N")[..6] }))).GetProperty("id").GetGuid();
-        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await admin.JsonAsync(await admin.PostAsync("/api/chat/conversations", new { useCoreIntel = false }))).GetProperty("id").GetGuid();
         await admin.Http.PatchAsJsonAsync(new Uri($"/api/chat/conversations/{chat}", UriKind.Relative), new { tools = new[] { "plans" } });
         var made = await CallAsync(admin, chat, """plan it [call plan_make {"title": "Launch", "goal": "Live by December", "steps": [{"title": "Design", "owner": "Ann", "start": "2026-11-01", "due": "2026-11-10"}, {"title": "Build", "owner": "Ben", "due": "2026-11-25", "depends_on": [1]}]}]""");
         var plan = JsonDocument.Parse(made.GetProperty("text").GetString()!).RootElement.GetProperty("id").GetGuid();

@@ -22,10 +22,10 @@ reaches `power-limits`.
                                ┌───────▼───────┐
                                │   traefik     │  TLS and routes
                                └──┬────┬────┬──┘
-                DOMAIN            │    │    │     code-intel.DOMAIN
+                DOMAIN            │    │    │     core-intel.DOMAIN
           ┌───────────────────────┘    │    └──────────────────┐
      ┌────▼────┐ DOMAIN/api, /mcp ...  │                ┌──────▼───────┐
-     │   web   │ and every path of     │                │ code-intel        │
+     │   web   │ and every path of     │                │ core-intel        │
      └─────────┘ gateway.DOMAIN        │                │ scanners [s] │
                                ┌───────▼───────┐        │              │
                                │ app           ├───────▶│              │
@@ -51,12 +51,12 @@ reaches `power-limits`.
  the app's gateway     and studio servers
 
  [n]  no network at all                [b]  out only through the app's proxy
- [l] [t]  a network with the app only  [s]  a network with Farzan Graph only
- [w]  the app, Farzan Graph and the internet  [v]  only with the valkey feature
+ [l] [t]  a network with the app only  [s]  a network with Core Intel only
+ [w]  the app, Core Intel and the internet  [v]  only with the valkey feature
 ```
 
-The app calls Farzan Graph as the chat's MCP server, and Farzan Graph asks the app whose an
-API key is. Farzan Graph also embeds through `embed`. The app's chat calls, and the
+The app calls Core Intel as the chat's MCP server, and Core Intel asks the app whose an
+API key is. Core Intel also embeds through `embed`. The app's chat calls, and the
 chat's pictures, speech and transcripts, go through its own model gateway. The app
 calls `embed` directly for embeddings, the picture, video and studio servers
 directly for the media studio, the chat's video and the meetings' speakers,
@@ -68,21 +68,21 @@ and the engines directly only to manage them (load, unload, slots, health).
 | the web and the app | `web`, `app` | the React app; the .NET app and API: sign-in, chat, tools, admin, dashboards, and the model gateway every model request goes through |
 | the stores | `postgres`, `valkey` | the app's database (`llmapp`: people, chats, settings, the ledger of model requests, the API keys and their rate counts); Valkey, LMCache's shared store, only with the `valkey` feature |
 | the engines | `llamacpp`, `vllm`, `sglang`, `lmdeploy`, `strata`, `freetoken`, `ollama`; `imagegen`, `videogen`, `audio`, `embed` | the models: chat models on llama.cpp, vLLM, SGLang, LMDeploy, Strata, FreeToken or Ollama, pictures and video on stable-diffusion.cpp, speech on speaches, embeddings on the CPU; other GPU servers the app does not run are reached the same way, through the app's gateway |
-| Farzan Graph | `code-intel`, `scanners` | the code index of your GitLab (read only), knowledge packs and security advisories, over MCP; the scanners for its security reviews |
+| Core Intel | `core-intel`, `scanners` | the code index of your GitLab (read only), knowledge packs and security advisories, over MCP; the scanners for its security reviews |
 | the tools | `sandbox`, `blender`, `lean`, `browser`, `searxng`, `laya`, `studio` | Python and commands, 3D, proofs, the browser agent, web search, typed decisions, the media studio's own models |
 | monitoring | `prometheus`, `alertmanager`, `loki`, `alloy`, the exporters, `power-limits` | what the app's dashboards, logs and alerts read; power caps kept applied |
-| off the host | Code Arena (its own project), your GitLab, GitHub and Gitea, other GPU servers, Hugging Face, the company's knowledge sources | reached by the app or Farzan Graph (the app's gateway reaches other GPU servers), by the speech server (Hugging Face), or reaching in through Traefik |
+| off the host | Code Arena (its own project), your GitLab, GitHub and Gitea, other GPU servers, Hugging Face, the company's knowledge sources | reached by the app or Core Intel (the app's gateway reaches other GPU servers), by the speech server (Hugging Face), or reaching in through Traefik |
 
-A broken Traefik is a total outage. A broken Prometheus is not. Farzan Graph alone,
-without the platform, is a compose of its own in `deploy/code-intel-standalone`
-([code-intel/standalone/architecture.md](code-intel/standalone/architecture.md)): a
+A broken Traefik is a total outage. A broken Prometheus is not. Core Intel alone,
+without the platform, is a compose of its own in `deploy/core-intel-standalone`
+([core-intel/standalone/architecture.md](core-intel/standalone/architecture.md)): a
 host runs one or the other.
 
 ### The model gateway
 
 Every model request reaches the app, an API key's too, and the app's own
 gateway sends it on: straight to the engine or the GPU server that answers the
-model. Only Farzan Graph's embeddings go past the app, straight to `embed`. The
+model. Only Core Intel's embeddings go past the app, straight to `embed`. The
 gateway is part of the app (`src/Llm.Api/Gateway`, its design in
 [design/own-gateway.md](design/own-gateway.md)), so it runs as many replicas as
 the app and keeps its state in the app's database. It:
@@ -119,7 +119,7 @@ app shows their data to admins.
 | `DOMAIN/api`, `/connect`, `/.well-known`, `/scim` | `app:8080` | the API, the OIDC issuer, discovery, SCIM |
 | `DOMAIN/mcp`, `/mcp/code` | `app:8080` | [Arena MCP](mcp.md): each person's chat tools for their agent |
 | `https://gateway.DOMAIN`, every path | `app:8080` | the model API for API keys (OpenAI and Anthropic protocols) |
-| `https://code-intel.DOMAIN` | `code-intel:7700` | Farzan Graph's MCP (`/mcp`) for coding agents |
+| `https://core-intel.DOMAIN` | `core-intel:7700` | Core Intel's MCP (`/mcp`) for coding agents |
 
 `gateway.DOMAIN` goes to the app alone, never straight to an engine. While
 the app is down, it is down too. The app answers these paths there (each also
@@ -143,7 +143,7 @@ download once, at the app's first start.
 Certificates: with nothing set, Traefik serves its own. `ACME_EMAIL` gets one
 from Let's Encrypt for the three names. `make-cert.sh` makes a CA of the
 deployment's own and a certificate for `DOMAIN`, `gateway.DOMAIN`,
-`code-intel.DOMAIN` and `*.DOMAIN`, or installs a company's
+`core-intel.DOMAIN` and `*.DOMAIN`, or installs a company's
 ([deployment.md](deployment.md#certificates)). TLS is 1.2 or newer with
 forward-secret AEAD ciphers only. HSTS is `HSTS_SECONDS` when it is set.
 Otherwise it is a year with Let's Encrypt, and none with any other
@@ -179,7 +179,7 @@ features it requires.
 | `lmdeploy`, `strata` | no | `lmdeploy`, `strata` | the LMDeploy engine, and Strata for large MoE GGUF models with experts in RAM |
 | `freetoken`, `ollama` | no | `freetoken`, `ollama` | FreeToken for MoE models on one GPU with experts in RAM, and Ollama for GGUF files behind a front that asks the engine key |
 | `knowledge` | yes | `embed` | company knowledge, and search by meaning |
-| `code-intel` | yes | `code-intel` | the code index of your GitLab, and knowledge packs |
+| `core-intel` | yes | `core-intel` | the code index of your GitLab, and knowledge packs |
 | `pictures`, `video` | yes | `imagegen`, `videogen` | pictures and video on the GPU |
 | `speech` | yes | `audio` | speech to text and text to speech |
 | `sandbox` | yes | `sandbox` | Python and commands for the chat's tools |
@@ -190,19 +190,19 @@ features it requires.
 | `lean` | no | `lean` | proofs checked by Lean 4 and Mathlib (requires `lab`) |
 | `studio` | no | `studio` | the media studio's own models: cutouts, voices, music (requires `media`) |
 | `laya` | no | `laya` | typed decisions on the CPU |
-| `scanners` | no | `scanners` | security scanners for code reviews (requires `code-intel`) |
+| `scanners` | no | `scanners` | security scanners for code reviews (requires `core-intel`) |
 | `monitoring` | yes | `prometheus`, `alertmanager`, `loki`, `alloy`, `node-exporter`, `cpu-temp-exporter` | dashboards, logs and alerts |
 | `gpu-monitoring`, `dcgm` | yes, no | `gpu-exporter`, `dcgm-exporter` | the GPUs' metrics; data-centre GPU detail on bare metal |
 | `power-limits` | yes | `power-limits` | GPU and CPU power caps kept applied |
 | `valkey` | no | `valkey` | LMCache's shared store for the vLLM models' token cache, when `LMCACHE_REMOTE` names it |
 | `meetings`, `lab`, `apps`, `data`, `decks`, `media`, `agents`, `code-studio` | yes | nothing: parts of the app | meetings, the science lab, apps, ask your data, decks, the media studio, Automations, Code |
 
-`--cpu-only` turns the GPU features off. Without a GitLab, Farzan Graph serves its
+`--cpu-only` turns the GPU features off. Without a GitLab, Core Intel serves its
 knowledge packs only (it indexes nothing, and says so where a GitLab would be asked);
 without `--gitlab-url` and a token, the installer leaves it out, and the rest of the
 stack runs without it. To turn it
 on later, put `GITLAB_URL` and `GITLAB_TOKEN` in `.env` and run
-`./arenactl repair --with code-intel`.
+`./arenactl repair --with core-intel`.
 
 **Compose files on top.** Each is named after `docker-compose.yml` with `-f`:
 
@@ -225,11 +225,11 @@ other by service name (`http://app:8080`). Five are kept apart:
 | `laya` | the app, `laya` | none (internal) |
 | `studio` | the app, `studio` | none (internal) |
 | `browsing` | the app, `browser` | none of its own: the browser's only way out is the app's proxy on port 3128, which opens only the public sites an admin allows, on ports 80 and 443 |
-| `scanning` | `code-intel`, `scanners` | none (internal) |
+| `scanning` | `core-intel`, `scanners` | none (internal) |
 
 `sandbox`, `blender`, `lean` and `power-limits` have no network at all
 (`network_mode: none`): the app hands the first three their jobs through
-their volumes. `code-intel` also reaches the host (`host.docker.internal`), for a
+their volumes. `core-intel` also reaches the host (`host.docker.internal`), for a
 GitLab on the same machine. `cpu-temp-exporter` reads the host's sensors from
 `/sys` on Linux; on Windows it asks LibreHardwareMonitor at
 `http://host.docker.internal:8085/data.json`, the exporter's `LHM_URL`
@@ -246,11 +246,11 @@ installer makes the folders with their services' owners.
 |---|---|---|
 | `postgres` | Postgres | both databases |
 | `engine` | the app | the engines' presets and desired state, the media servers' control files, Prometheus's engine targets |
-| `directory` | the app | the people Farzan Graph reads (`users.yml`: user name, display name, email) |
+| `directory` | the app | the people Core Intel reads (`users.yml`: user name, display name, email) |
 | `audit` | the app | the audit log's daily anchors |
 | `code-arena-signature` | `sign-code-arena.sh` | the signature of the Code Arena builds the app hands out, and the Windows builds Authenticode-signed |
 | `sandbox`, `blender`, `lean` | the app and those services | jobs in and results out, and an admin's reset (`reset`, removed once done) |
-| `code-intel` | Farzan Graph | its index |
+| `core-intel` | Core Intel | its index |
 | `audio` | the speech server | its models |
 | `prometheus`, `alertmanager`, `loki` | those services | metrics (30 days or 20 GB), silences, logs (90 days) |
 | `acme` | Traefik | Let's Encrypt's certificates |
@@ -268,7 +268,7 @@ Folders of the host mounted as they are:
   conversation caches. vLLM's LMCache disk tier is `KVCACHE_DIR`
   (`./kvcache` by default).
 - **`BACKUP_DIR`**: read only to the app, for Admin → Storage.
-- **`CODE_INTEL_PACK_LIBRARY_DIR`** (`../packs`): read only to Farzan Graph.
+- **`CORE_INTEL_PACK_LIBRARY_DIR`** (`../packs`): read only to Core Intel.
 
 `backup.sh` dumps the whole Postgres cluster (both databases) and archives
 the volumes, except `audio`, `acme`, `sandbox`, `blender`, `lean`,
@@ -367,7 +367,7 @@ One issuer, the app. More in [authentication.md](authentication.md).
   workspace gets a key of its own.
 - **Whose key is it?** `KeyBook` is the one answer, for every part that takes
   a key: the key's line, the answer cache, Arena MCP, Code Arena's sync,
-  speech, and Farzan Graph's key check. It reads `gateway.api_keys` with the
+  speech, and Core Intel's key check. It reads `gateway.api_keys` with the
   person's state, believes an answer for 10 seconds, and forgets it on every
   replica when a key changes.
 - **On each call the gateway checks**, in order: the key (unknown, blocked,
@@ -378,29 +378,29 @@ One issuer, the app. More in [authentication.md](authentication.md).
   safeguards (which may mask texts), then room in the engine. People's and
   groups' credit reads the ledger.
 
-### Farzan Graph's key check
+### Core Intel's key check
 
-A coding agent connects to `code-intel.DOMAIN/mcp` with the person's API key.
-Farzan Graph takes nothing but an `sk-` key (no GitLab token in the platform) and
-asks the app whose it is (`/api/authz/key`, with `CODE_INTEL_KEY`). The app
+A coding agent connects to `core-intel.DOMAIN/mcp` with the person's API key.
+Core Intel takes nothing but an `sk-` key (no GitLab token in the platform) and
+asks the app whose it is (`/api/authz/key`, with `CORE_INTEL_KEY`). The app
 refuses a request that came through a proxy, looks the key up in `KeyBook`,
 reads the person again (disabled or API access off is refused) and answers
-with their email and user name. `/api/authz/code` tells Farzan Graph which
-repositories the person may read, by the app's rules. Farzan Graph keeps a good
+with their email and user name. `/api/authz/code` tells Core Intel which
+repositories the person may read, by the app's rules. Core Intel keeps a good
 answer 5 minutes and a refusal 30 seconds, so a revoked key can still work at
-Farzan Graph for up to 5 minutes.
+Core Intel for up to 5 minutes.
 
 ### Inside the stack
 
 | credential | held by | used for |
 |---|---|---|
 | `ENGINE_KEY` | the app (its model gateway), `llamacpp`, `vllm`, `sglang`, Prometheus | the engines' API |
-| `CODE_INTEL_KEY` | the app, Farzan Graph, Prometheus | the chat's calls to Farzan Graph (naming the person), the app's admin calls, Farzan Graph's key and repository checks, Farzan Graph's metrics |
+| `CORE_INTEL_KEY` | the app, Core Intel, Prometheus | the chat's calls to Core Intel (naming the person), the app's admin calls, Core Intel's key and repository checks, Core Intel's metrics |
 | `DB_PASSWORD` | the app, Postgres | the database |
 | `APP_KEY` | the app | the key ring is encrypted under it, so it never changes |
 | `ADMIN_PASSWORD` | the app | the first admin, made only while there are no people |
 
-Farzan Graph takes the chat's credential only from inside the network: a request
+Core Intel takes the chat's credential only from inside the network: a request
 with forwarded headers is refused, and it must name the person.
 
 ## 7. Request flows
@@ -464,7 +464,7 @@ nothing left behind. The browser agent drives Chromium over DevTools
 Settings → Python and web → Search engine. With none named, it asks the
 `web-search` feature's own (`http://searxng:8080`) while that feature is on;
 with the feature off too, the Web tool only opens pages. Laya answers on
-`laya:8000`. Farzan Graph answers over MCP.
+`laya:8000`. Core Intel answers over MCP.
 
 ### An API key's request
 
@@ -527,18 +527,18 @@ speech and research call the models as the app's own calls, and video goes
 straight to `videogen`. So the app counts each such call against the
 person's requests a minute itself ([mcp.md](mcp.md)).
 
-### Farzan Graph
+### Core Intel
 
-- **From a coding agent**: `code-intel.DOMAIN/mcp` with the person's API key,
+- **From a coding agent**: `core-intel.DOMAIN/mcp` with the person's API key,
   checked with the app (section 6), answered within what that person may read.
-- **From the chat**: `code-intel:7700/mcp` with `CODE_INTEL_KEY` and the person's email,
+- **From the chat**: `core-intel:7700/mcp` with `CORE_INTEL_KEY` and the person's email,
   and their own GitHub and Gitea tokens when they linked them.
-- **Farzan Graph itself** mirrors your GitLab with a read-only token (or a user name
+- **Core Intel itself** mirrors your GitLab with a read-only token (or a user name
   and password, LDAP too), reads the people the app writes into `directory`,
   embeds through `embed`, asks the scanners at `scanners:7800` on its own
   network, and renews its security advisories every 24 hours. Its own web,
   API and accounts are off in the platform. The app's admin calls carry
-  `CODE_INTEL_KEY`.
+  `CORE_INTEL_KEY`.
 
 ### Code Arena and Code
 
@@ -547,7 +547,7 @@ person's requests a minute itself ([mcp.md](mcp.md)).
   signs the web session out). Its model calls go to `https://gateway.DOMAIN/v1`
   (chat completions, the editor's completions, the model list and model
   info), so they take the API key's path above. With the same key it uses
-  Arena MCP at `DOMAIN/mcp` and Farzan Graph at `code-intel.DOMAIN/mcp`.
+  Arena MCP at `DOMAIN/mcp` and Core Intel at `core-intel.DOMAIN/mcp`.
 - **Its sessions follow the web chat** both ways through `/api/code-arena`
   (chats, messages, a turn's lease of 90 seconds), signed in by the key.
 ### Company knowledge and the wiki
@@ -560,7 +560,7 @@ hour. It cuts new or changed documents into passages, embeds them with
 (compared with pgvector when it is there). The chat's `search_knowledge` searches only what
 the asker may read ([knowledge.md](knowledge.md)). The wiki (`/api/wiki`) is
 search and browse with no model in between: knowledge by words and, when the
-embedder runs, by meaning; code through Farzan Graph, as the person; and the data
+embedder runs, by meaning; code through Core Intel, as the person; and the data
 tables the person may ask.
 
 ### The ledger of every model request
@@ -605,9 +605,9 @@ took, the tokens, the time to the first token, the time and the cost.
 - **Prometheus** scrapes every 15 seconds: the engine's loaded models (the app
   writes the list into `engine`: one target per llama.cpp model, each vLLM or
   SGLang process), the exporters, Traefik, the app (the answers' line),
-  Alertmanager, Loki and Farzan Graph. It reaches the engines with `ENGINE_KEY` and
-  Farzan Graph with `CODE_INTEL_KEY`, from token files it writes at start. Its rules
-  (`config/prometheus/rules/`) cover Farzan Graph, the engines, the hardware, the
+  Alertmanager, Loki and Core Intel. It reaches the engines with `ENGINE_KEY` and
+  Core Intel with `CORE_INTEL_KEY`, from token files it writes at start. Its rules
+  (`config/prometheus/rules/`) cover Core Intel, the engines, the hardware, the
   models, the SLOs and the stack.
 - **Promtail** is the one service with the Docker socket (read only, to find
   the containers). It ships the logs of the compose project `arena` to Loki,
@@ -619,7 +619,7 @@ took, the tokens, the time to the first token, the time and the cost.
   nothing until a receiver is set up.
 - **Admin → Overview** probes the model gateway, Prometheus, Alertmanager,
   Loki, the engine, the picture, video and speech servers, web search and
-  Farzan Graph.
+  Core Intel.
 
 ## 8. Who prepares what
 
@@ -630,7 +630,7 @@ installer prepares the host.
 |---|---|
 | the installer | `.env` with its secrets; `DATA_DIR`'s folders with their owners; the first `docker-compose.override.yml`; the certificate (`make-cert.sh`); Code Arena's signature (`sign-code-arena.sh`); the images of the features that are on, loaded into Docker or Podman. On an upgrade, a backup first, and a rollback if it fails |
 | `postgres` | the app's database (`POSTGRES_DB`, `llmapp`), empty |
-| `app` | its own database (`llmapp`) and its migrations, one replica at a time; the first admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; the directory Farzan Graph reads; the OIDC clients; the engines' presets and desired state; the media servers' on and off; Prometheus's targets; the gateway's routes (each model's copies and prices); on an upgrade from before 8.0, LiteLLM's keys and log brought over once; the downloads, when asked (`DEFAULT_MODELS=download`, or an admin), and `MODEL` added once its files are in the library |
+| `app` | its own database (`llmapp`) and its migrations, one replica at a time; the first admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; the directory Core Intel reads; the OIDC clients; the engines' presets and desired state; the media servers' on and off; Prometheus's targets; the gateway's routes (each model's copies and prices); on an upgrade from before 8.0, LiteLLM's keys and log brought over once; the downloads, when asked (`DEFAULT_MODELS=download`, or an admin), and `MODEL` added once its files are in the library |
 | `llamacpp` | nothing: `router.sh` waits for the app's model list, starts llama-server in router mode, restarts it when the list changes or an admin asks, and prunes old caches |
 | `vllm`, `sglang` | nothing: the supervisor follows the app's desired state, and writes what it sees of the GPUs |
 | `imagegen`, `videogen`, `embed` | nothing: they wait for their files (`sd-serve.sh` also follows the app's on and off) |
@@ -650,7 +650,7 @@ or the Helm chart's `app.replicas`). What must happen once runs on one of them:
   (the models kept loaded, the presets, the gateway's routes, Prometheus's
   targets), the media servers' on and off, the downloads, the first model,
   the ledger's import once after an upgrade from before 8.0, the LDAP sync,
-  Farzan Graph's schedule, the storage watch, the alerts for the bell, the chat
+  Core Intel's schedule, the storage watch, the alerts for the bell, the chat
   digests, meeting reminders, the memory's upkeep, and the answers queued before a restart. A replica that stops
   lets go of the lock. One that dies loses it with its connection, and another
   leads within seconds. The replicas are counted by their connections' names.
@@ -736,8 +736,8 @@ names the app reaches them by, one release per namespace. `./arenactl kube`
 | "Replicas: the connection for the lead and the signals was lost" | it reconnects; another replica leads within seconds |
 | a feature's pages say it is not installed, or its API answers 404 | it is not in `COMPOSE_PROFILES`, or a feature it requires is not (`./arenactl repair --with FEATURE` brings both) |
 | a picture, video or embedding server waits for its files | the app is fetching them, or the default models were never asked for (Admin → Models → Default models) |
-| Farzan Graph pages say "not set up" | the app has no Farzan Graph address or key (`CODE_INTEL_KEY`; compose does not start without it). With the `code-intel` feature off they say "… is not installed here" instead |
-| a revoked key still answers at Farzan Graph | Farzan Graph keeps a good answer for 5 minutes |
+| Core Intel pages say "not set up" | the app has no Core Intel address or key (`CORE_INTEL_KEY`; compose does not start without it). With the `core-intel` feature off they say "… is not installed here" instead |
+| a revoked key still answers at Core Intel | Core Intel keeps a good answer for 5 minutes |
 | dashboards are empty | Prometheus is down, or the engine has no model loaded to scrape |
 | the Logs page is empty | Loki or Promtail is down, or the compose project is not `arena` (Promtail keeps only that one) |
 | with `scale.yml`, the app's log levels are missing, or the line's metrics show one replica | Promtail parses the container named `app`, and Prometheus scrapes the one name `app:8080` |

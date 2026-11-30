@@ -70,7 +70,7 @@ public sealed class MediaTests(AppFixture app)
 
     private async Task<JsonObject> AskAsync(TestBrowser b, string model, Guid attachment)
     {
-        var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { model, useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { model, useCoreIntel = false }))).GetProperty("id").GetGuid();
         var marker = "media-" + Guid.NewGuid().ToString("N")[..8];
         var res = await b.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = marker, attachments = new[] { attachment } });
         await res.Content.ReadAsStringAsync();
@@ -178,7 +178,7 @@ public sealed class MediaTests(AppFixture app)
         await using var _s = sandbox;
         // LiteLLM may not know a model just added for a moment (the app's own gateway routes from the app's own database).
         app.Model.LoadingOnce["Omni"] = true;
-        var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { model = "Omni", useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { model = "Omni", useCoreIntel = false }))).GetProperty("id").GetGuid();
         var answer = await (await b.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = "hello after a first start" })).Content.ReadAsStringAsync();
         Assert.DoesNotContain("Invalid model name", answer, StringComparison.Ordinal);
         Assert.Contains(app.Model.Requests, r => r.Body.ToJsonString().Contains("hello after a first start", StringComparison.Ordinal));

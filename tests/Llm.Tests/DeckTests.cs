@@ -230,7 +230,7 @@ public sealed class DeckTests(AppFixture app)
         await using var f = NewApp();
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var kim = await PersonAsync(admin, f);
-        var chat = (await kim.JsonAsync(await kim.PostAsync("/api/chat/conversations", new { useCodeIntel = false, tools = new[] { "canvas" } }))).GetProperty("id").GetGuid();
+        var chat = (await kim.JsonAsync(await kim.PostAsync("/api/chat/conversations", new { useCoreIntel = false, tools = new[] { "canvas" } }))).GetProperty("id").GetGuid();
         const string Outline = "# Our quarter\\nFor the board\\n## How {process}\\n1. **Ask**\\n2. **Build**";
         var text = await (await kim.PostAsync($"/api/chat/conversations/{chat}/messages",
             new { content = $$"""Slides please: [call canvas_create {"title":"Our quarter","kind":"slides","content":"{{Outline}}"}]""" })).Content.ReadAsStringAsync();

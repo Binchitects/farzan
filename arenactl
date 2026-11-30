@@ -13,7 +13,7 @@
     ./arenactl publish [--release]       the release's own images on GitHub Packages (ghcr.io/binchitects/farzan/SERVICE)
     ./arenactl cert|sign|backup|restore|hosts|kube [args]   the operator's scripts, for an installation
     ./arenactl check NAME [args]          the live checks (functional, compliance, recovery, gpu, ...)
-    ./arenactl test [SUITE ...]           the test suites (app, code-intel, web, deploy)
+    ./arenactl test [SUITE ...]           the test suites (app, core-intel, web, deploy)
     ./arenactl scripts                    every script in the repository, by what it is for
 
 Python 3.8 or newer and nothing else to install for itself: on Windows, `python arenactl ...`.
@@ -54,7 +54,7 @@ WINDOWS = os.name == "nt"
 DOTNET_SDK_IMAGE = "mcr.microsoft.com/dotnet/sdk:10.0"
 NODE_IMAGE = "node:22-alpine"
 # The secrets compose insists on, as placeholders: an image never depends on them (make-installer.sh does the same).
-PLACEHOLDERS = ["APP_KEY", "DB_PASSWORD", "ENGINE_KEY", "CODE_INTEL_KEY"]
+PLACEHOLDERS = ["APP_KEY", "DB_PASSWORD", "ENGINE_KEY", "CORE_INTEL_KEY"]
 
 
 # ----------------------------------------------------------------------------- output
@@ -427,8 +427,8 @@ def build_images(engine: Engine, profiles: list[str], pull: bool = True, service
             step("the LMDeploy engine's image (lmdeploy-build.yml, from PyPI)")
             attempt("lmdeploy", lambda: compose.run("build", "lmdeploy", extra=("lmdeploy-build.yml",)))
         step(f"the release's own images: {len(built)} built ({engine.name} compose build)")
-        if "code-intel" in built:
-            # code-intel's sqlite-vec, fetched here and checked against its pinned SHA-256: the image takes this copy, so its
+        if "core-intel" in built:
+            # core-intel's sqlite-vec, fetched here and checked against its pinned SHA-256: the image takes this copy, so its
             # build reads nothing from PyPI (a build container over a slow link failed it, curl 56).
             run([str(ROOT / "tools" / "fetch-sqlite-vec.sh"), "linux-arm64" if platform.machine() in ("aarch64", "arm64") else "linux-x64"])
         if built:
@@ -602,7 +602,7 @@ def cmd_bundle(a) -> int:
     # Packs are built, not kept in git: a fresh checkout has none, and a bundle "with the packs" would have none.
     if a.packs and not list((ROOT / "packs").glob("*.kpack")):
         raise Stop(f"--packs: {ROOT / 'packs'} holds no knowledge packs (*.kpack): they are built, not in git. Copy them in "
-                   "(or code-intel pack install them there) first, or make the bundle without --packs", 2)
+                   "(or core-intel pack install them there) first, or make the bundle without --packs", 2)
     profiles = choose_features(None, a.without, all_=True)
     if not a.no_build and not a.dry_run:
         # Every feature's image, each that can be built or pulled here. An optional feature whose image cannot be (the
@@ -1061,7 +1061,7 @@ CHECKS = {
     "fp4": ("fp4-bench.py", "a model's FP4, FP8 and BF16 copies side by side: memory, speed, quality"),
     "fp4-h200": ("fp4-h200.sh", "FP4 against FP8 on the H200 host, every set its library has"),
     "qwen-code": ("qwen-code-realworld.py", "Qwen Code against the gateway on real tasks"),
-    "code-intel": ("../../tools/smoke_test.py", "code-intel's MCP serves agents: auth, tools, packs, the index (--url, --token)"),
+    "core-intel": ("../../tools/smoke_test.py", "core-intel's MCP serves agents: auth, tools, packs, the index (--url, --token)"),
 }
 
 
@@ -1093,10 +1093,10 @@ def cmd_check(a) -> int:
 
 # ----------------------------------------------------------------------------- tests
 def cmd_test(a) -> int:
-    suites = a.suites or ["app", "code-intel", "web", "deploy"]
+    suites = a.suites or ["app", "core-intel", "web", "deploy"]
     engine = Engine()
     dotnet, base = (["dotnet"], "/") if any(version_of(x) >= (10,) for x in (output(["dotnet", "--list-sdks"]) or "").splitlines()) else ([str(TOOLS / "dn")], "/repo")
-    projects = {"app": "tests/Llm.Tests", "code-intel": "tests/CodeIntel.Tests"}
+    projects = {"app": "tests/Llm.Tests", "core-intel": "tests/CoreIntel.Tests"}
     failed = []
     for s in suites:
         step(f"tests: {s}")
@@ -1109,7 +1109,7 @@ def cmd_test(a) -> int:
         elif s == "deploy":
             rc = run([sys.executable, "-m", "unittest", "discover", "-q", *(["-k", a.filter] if a.filter else [])], cwd=ROOT / "tests" / "deploy", check=False)
         else:
-            raise Stop(f"no test suite {s} (app, code-intel, web, deploy)", 2)
+            raise Stop(f"no test suite {s} (app, core-intel, web, deploy)", 2)
         if rc:
             failed.append(s)
     say("All passed." if not failed else f"Failed: {', '.join(failed)}")
@@ -1317,7 +1317,7 @@ def main(argv: list[str]) -> int:
     s.add_argument("rest", nargs=argparse.REMAINDER)
     s.set_defaults(func=cmd_check)
 
-    s = sub.add_parser("test", help="the test suites: app, code-intel, web, deploy")
+    s = sub.add_parser("test", help="the test suites: app, core-intel, web, deploy")
     s.add_argument("suites", nargs="*")
     s.add_argument("--filter")
     s.set_defaults(func=cmd_test)

@@ -22,7 +22,7 @@ public sealed record SecurityFindingChange(string State, string? Why = null, Dat
 
 /// <summary>
 /// Security reviews of a repository at a ref (Code → Security): started by a person who may run reviews, read as them
-/// through code-intel (read-only), seen by them and by reviews admins; each finding fixed, accepted as a risk (why and until
+/// through core-intel (read-only), seen by them and by reviews admins; each finding fixed, accepted as a risk (why and until
 /// when) or marked wrong.
 /// </summary>
 public static class SecurityEndpoints
@@ -73,13 +73,13 @@ public static class SecurityEndpoints
         return s.UserId == me.Id || await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct) ? s : null;
     }
 
-    private static async Task<IResult> StartAsync(NewSecurityScan body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CodeIntelMcp codeIntel, SecurityReview engine,
+    private static async Task<IResult> StartAsync(NewSecurityScan body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CoreIntelMcp coreIntel, SecurityReview engine,
         Audit audit, CancellationToken ct)
     {
         var me = await Me(p, users);
-        if (!codeIntel.Enabled)
+        if (!coreIntel.Enabled)
         {
-            return AuthEndpoints.Problem(503, "code-intel", $"{Brand.CodeIntel} is not set up here: it reads the code for security reviews.");
+            return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for security reviews.");
         }
         var project = (body.Project ?? "").Trim().Trim('/');
         if (project.Length is 0 or > 500)

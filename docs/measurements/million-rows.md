@@ -15,8 +15,8 @@ measured. The host is the live stack's, and was busy with other test runs: numbe
 | Accounting, by tokens | 1,440 ms | 1,457 ms | yes |
 | Accounting, one model | 1,241 ms | 1,302 ms | yes |
 | Accounting, one person | 1,119 ms | 1,167 ms | yes |
-| Dashboard code-intel, CSV | 28 ms | 12 ms | yes |
-| Dashboard code-intel, PDF | 10 ms | 9 ms | yes |
+| Dashboard core-intel, CSV | 28 ms | 12 ms | yes |
+| Dashboard core-intel, PDF | 10 ms | 9 ms | yes |
 | Dashboard gpu-hardware, CSV | 18 ms | 8 ms | yes |
 | Dashboard gpu-hardware, PDF | 11 ms | 13 ms | yes |
 | Dashboard hardware, CSV | 1,144 ms | 1,165 ms | yes |

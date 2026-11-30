@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 # Copyright (C) 2026 Binchitects
-"""ISO's catalogue of every deliverable, from ISO Open Data, as the work directory of code-intel's `iso` knowledge pack.
+"""ISO's catalogue of every deliverable, from ISO Open Data, as the work directory of core-intel's `iso` knowledge pack.
 
     python3 tools/iso-catalog.py --fetch DIR            # the three files below, into DIR
     python3 tools/iso-catalog.py --from DIR --out OUT   # OUT/index.json and a page per entry
-    code-intel pack build --source iso --work-dir OUT --out packs/iso-1.0.kpack --version 1.0
+    core-intel pack build --source iso --work-dir OUT --out packs/iso-1.0.kpack --version 1.0
 
 ISO Open Data (https://www.iso.org/open-data.html) publishes, under the Open Data Commons Attribution License v1.0
 (ODC-By 1.0), the metadata of every ISO deliverable (published, withdrawn, under development and cancelled projects),

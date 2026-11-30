@@ -12,18 +12,18 @@ LlmService.slnx         every .NET project; Directory.Build.props and global.jso
 src/
   Llm.Api/              the platform's API: sign-in, OIDC, chat, tools, admin, dashboards (Dockerfile)
   Llm.Core/             its domain and data (EF Core, Postgres)
-  Farzan Graph/                the code index service: indexer, knowledge packs, MCP, CLI (Dockerfile)
+  Core Intel/                the code index service: indexer, knowledge packs, MCP, CLI (Dockerfile)
   CodeArena/            Code Arena, the coding agent people download: one self-contained file per system
   web/                  the platform's web: React, its own image (nginx)
-  code-intel-web/            Farzan Graph's own web, for Farzan Graph alone; built into the Farzan Graph image
+  core-intel-web/            Core Intel's own web, for Core Intel alone; built into the Core Intel image
 tests/
   Llm.Tests/            xUnit; real Postgres and OpenLDAP via Testcontainers (and LiteLLM's schema, for the 7.x import)
-  CodeIntel.Tests/          xUnit
+  CoreIntel.Tests/          xUnit
   CodeArena.Tests/      xUnit; a fake gateway and fake MCP servers on real sockets
-  fixtures/code-intel/       a ctags corpus and documentation fixtures for Farzan Graph's tests
+  fixtures/core-intel/       a ctags corpus and documentation fixtures for Core Intel's tests
 deploy/                 the platform: docker-compose (and podman.yml), .env.example, config, scripts
   services/             what compose builds or mounts: sandbox, identity proxy, engine router...
-  code-intel-standalone/     Farzan Graph alone: its own compose, config and scripts
+  core-intel-standalone/     Core Intel alone: its own compose, config and scripts
 tools/                  dn, fetch-sqlite-vec.sh, build-packs.sh, publish-code-arena.sh, offline-nuget/, the test GitLab, Hermes add-ons
 arenactl                the one command: doctor, build, code-arena, bundle, install and the rest (docs/scripts.md)
 clients/                editor and agent configurations (MCP); the arena CLI and its GitLab CI template
@@ -33,14 +33,14 @@ docs/                   this documentation; docs/plan.md is the plan and its pha
 
 ## .NET
 
-The API, Farzan Graph and Code Arena are one solution, `LlmService.slnx`, on .NET 10. Without the
+The API, Core Intel and Code Arena are one solution, `LlmService.slnx`, on .NET 10. Without the
 SDK installed, `tools/dn` runs it in Docker with the repository mounted, and
 Testcontainers can reach the databases it starts:
 
 ```bash
 tools/dn build LlmService.slnx -c Release
 tools/dn test tests/Llm.Tests -c Release       # needs Docker (Testcontainers)
-tools/dn test tests/CodeIntel.Tests -c Release
+tools/dn test tests/CoreIntel.Tests -c Release
 ```
 
 Code Arena uses the base class library only (no packages). Its standalone
@@ -55,15 +55,15 @@ the chat's components, Monaco and xterm.js around Code Arena's API
 (`npx vitest run src/code-arena`). The terminals' tests start a real `/bin/sh`
 on a pseudo-terminal, so run Code Arena's tests on Linux or macOS.
 
-Farzan Graph's tests need Universal Ctags (it decides which symbols exist) and the
+Core Intel's tests need Universal Ctags (it decides which symbols exist) and the
 pinned sqlite-vec, fetched once and checked against its SHA-256:
 
 ```bash
-tools/fetch-sqlite-vec.sh linux-x64            # into native/, which the Farzan Graph project copies
+tools/fetch-sqlite-vec.sh linux-x64            # into native/, which the Core Intel project copies
 ```
 
 Warnings are errors everywhere. The platform's projects add the recommended
-analyzers (`AnalysisLevel`); Farzan Graph runs with invariant globalization.
+analyzers (`AnalysisLevel`); Core Intel runs with invariant globalization.
 
 A new migration for the platform:
 
@@ -72,13 +72,13 @@ tools/dn tool restore
 tools/dn tool run dotnet-ef migrations add <Name> -p src/Llm.Core -s src/Llm.Api -o Data/Migrations
 ```
 
-Farzan Graph against a local config:
+Core Intel against a local config:
 
 ```bash
-CODE_INTEL_ADMIN_EMAIL=you@example.com CODE_INTEL_ADMIN_PASSWORD=a-long-password \
-CODE_INTEL_GATEWAY_URL=http://localhost:4000 LITELLM_MASTER_KEY=sk-... \
-CODE_INTEL_EMBED_URL=http://localhost:8081 \
-  dotnet run --project src/CodeIntel -c Release -- serve --config config.yaml --port 7700
+CORE_INTEL_ADMIN_EMAIL=you@example.com CORE_INTEL_ADMIN_PASSWORD=a-long-password \
+CORE_INTEL_GATEWAY_URL=http://localhost:4000 LITELLM_MASTER_KEY=sk-... \
+CORE_INTEL_EMBED_URL=http://localhost:8081 \
+  dotnet run --project src/CoreIntel -c Release -- serve --config config.yaml --port 7700
 ```
 
 ## The web apps
@@ -92,12 +92,12 @@ npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 Local UI work on the platform's web is described in
-[src/web/README.md](../src/web/README.md). Farzan Graph's web proxies `/api`, `/admin`
+[src/web/README.md](../src/web/README.md). Core Intel's web proxies `/api`, `/admin`
 and `/mcp` to a backend on `:7700`:
 
 ```bash
-cd src/code-intel-web && npm ci && npm run dev      # http://localhost:5173
-cd src/code-intel-web && npm test && npm run build  # every route has its help (src/help.ts); typecheck and build
+cd src/core-intel-web && npm ci && npm run dev      # http://localhost:5173
+cd src/core-intel-web && npm test && npm run build  # every route has its help (src/help.ts); typecheck and build
 ```
 
 ## Browser tests
@@ -116,17 +116,17 @@ blocked, `E2E_CHANNEL=chrome` uses the installed Google Chrome. The chat tests
 run one after another: every browser signs in as the same admin, and fair use
 gives one person one answer at a time.
 
-**Farzan Graph** (`src/code-intel-web/e2e`): the real backend with fake GitLab (REST and git
+**Core Intel** (`src/core-intel-web/e2e`): the real backend with fake GitLab (REST and git
 over HTTP), LiteLLM and embeddings on real sockets, driving the built app in
 Chromium:
 
 ```bash
-dotnet build src/CodeIntel -c Release
-cd src/code-intel-web && npm run build && npx playwright test
+dotnet build src/CoreIntel -c Release
+cd src/core-intel-web && npm run build && npx playwright test
 ```
 
-`CODE_INTEL_BIN` and `CODE_INTEL_WEB_ROOT` point it at another build; screenshots land in
-`src/code-intel-web/e2e/.work/screens/`.
+`CORE_INTEL_BIN` and `CORE_INTEL_WEB_ROOT` point it at another build; screenshots land in
+`src/core-intel-web/e2e/.work/screens/`.
 
 ## The arena CLI
 
@@ -146,7 +146,7 @@ Against the running platform, from the repository's root (each described in
 ```bash
 ./arenactl check upgrade --zero --stop-live   # this checkout from zero
 ./arenactl check functional      # what a person does, as two people
-./arenactl check clients         # the API, Farzan Graph over MCP, Qwen Code, DeepSeek Harness
+./arenactl check clients         # the API, Core Intel over MCP, Qwen Code, DeepSeek Harness
 ./arenactl check scale           # many people at once
 ./arenactl check sandbox         # the sandbox's isolation
 ./arenactl check dashboards 6h   # every dashboard panel's queries
@@ -159,12 +159,12 @@ its manual):
 
 ```bash
 docker build -f src/Llm.Api/Dockerfile -t llmservice-app .
-docker build -f src/CodeIntel/Dockerfile --target server -t code-intel .
+docker build -f src/CoreIntel/Dockerfile --target server -t core-intel .
 docker build -f src/web/Dockerfile -t llmservice-web .
 ```
 
-The Farzan Graph image runs its xUnit suite during the build and fails with it; the
-runtime image carries the receipt at `/usr/share/code-intel/build-verified`.
+The Core Intel image runs its xUnit suite during the build and fails with it; the
+runtime image carries the receipt at `/usr/share/core-intel/build-verified`.
 `docker compose build` in `deploy/` builds everything the platform runs.
 
 ### What a change is in
@@ -196,7 +196,7 @@ A release is a tag, `vX.Y.Z`, on a commit of `main` whose suites all pass.
    The release scan passes: `python3 tools/release-scan.py` writes the SBOM
    and exits 0 ([supply chain](compliance/README.md#supply-chain)).
    The licence check passes after a restore: `./tools/dn restore src/Llm.Api`,
-   `./tools/dn restore src/CodeIntel`, then `python3 tools/licence-check.py
+   `./tools/dn restore src/CoreIntel`, then `python3 tools/licence-check.py
    --nuget` exits 0 (every source file's SPDX and copyright lines, every
    package's licence against `docs/compliance/licence-policy.yaml`,
    THIRD-PARTY-NOTICES.md current, the licence labels, and every commit by the
@@ -248,9 +248,9 @@ and says which release to upgrade to first.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push: the API, Farzan Graph and Code Arena tests (and Code Arena's Linux package), both web
+`.github/workflows/ci.yml` runs on every push: the API, Core Intel and Code Arena tests (and Code Arena's Linux package), both web
 apps, each in a browser (the platform's images behind Traefik with no model,
-Farzan Graph with its fakes), the deployment tooling's tests, and every env sample
+Core Intel with its fakes), the deployment tooling's tests, and every env sample
 resolving into a complete compose file. Nothing publishes from CI: the release's images are
 pushed by `./arenactl publish` (step 9 above), the same images the bundle carries.
 
@@ -261,9 +261,9 @@ pushed by `./arenactl publish` (step 9 above), the same images the bundle carrie
   only says how to make each one (`openssl rand -hex 32`). Nothing prints them.
 - **No Docker socket in a web container.** The app changes what runs through
   the engines' own APIs and control files the servers read, never Docker.
-- **Farzan Graph's tool names, descriptions and schemas** (`src/CodeIntel/Server/ToolCatalog.cs`)
+- **Core Intel's tool names, descriptions and schemas** (`src/CoreIntel/Server/ToolCatalog.cs`)
   are text a model reads on every request; change them deliberately.
-- **Farzan Graph's tool results** are written byte for byte in a fixed shape
+- **Core Intel's tool results** are written byte for byte in a fixed shape
   (`Util/PyJson.cs`, `Util/PyStr.cs`): a model reads them, and a changed byte is
   a changed prompt.
 - **Changing what ctags extracts** means bumping `Ctags.SymbolContractVersion`,

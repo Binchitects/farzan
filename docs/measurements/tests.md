@@ -47,11 +47,11 @@ Code Coverage"`), with Llm.Tests' leave-out coverage run going beside them (the 
 | Suite | Tests | Wall time, before → after | Test time summed | Lines | Branches |
 |---|---|---|---|---|---|
 | CodeArena.Tests | 794 (779 run, 15 skipped) | 1 min 53 s → 2 min 0 s | 12.3 → 12.8 min | 84.1% → 84.1% (CodeArena) | 74.6% → 74.7% |
-| CodeIntel.Tests | 378 | 45 s → 50 s | 0.9 → 0.9 min | n/a → **74.5%** (CodeIntel) | n/a → **65.9%** |
+| CoreIntel.Tests | 378 | 45 s → 50 s | 0.9 → 0.9 min | n/a → **74.5%** (CoreIntel) | n/a → **65.9%** |
 | tests/deploy (unittest) | 475 | 13 min 56 s | | n/a | |
 | Web (vitest) | 1,771 → 1,776 | about 4 min | 31.8 min summed (beside the server runs) | 77.4% → 77.5% | 70.2% |
 
-Neither .NET suite changed in v8.2: their numbers are the same, the times within the machine's load. CodeIntel.Tests had
+Neither .NET suite changed in v8.2: their numbers are the same, the times within the machine's load. CoreIntel.Tests had
 no coverage collector, so its coverage was never measured: it has coverlet.collector now (6.0.4, the one Llm.Tests
 uses), and 74.5% of its lines. Its slowest class is PlatformHttpTests (8 s); nothing there to cut for time.
 

@@ -29,7 +29,7 @@ deployment's address and model filled in.
    posts the comment: a project access token (the project's **Settings →
    Access tokens**) with the Reporter role and the `api` scope. The comment
    comes from the token's bot account. This is the project's own token, never
-   Farzan Graph's read-only one.
+   Core Intel's read-only one.
 3. **The CI/CD variables**, in the project's (or its group's) **Settings →
    CI/CD → Variables**. Mark the key and the token **Masked**.
 

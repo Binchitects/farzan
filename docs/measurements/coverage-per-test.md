@@ -94,7 +94,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | ModelStateConflictTests.One_at_once_an_admins_Load_beside_the_default_settles_without_a_loop | 7,371 | 0 |
 | ConcurrencyTests.An_admins_Load_lost_in_an_engine_restart_is_sent_again_and_ends_an_earlier_Unload | 7,337 | 0 |
 | FileSealingTests.Without_APP_KEY_files_are_stored_as_they_are_and_the_check_says_so | 7,194 | 0 |
-| ArenaMcpTests.An_CodeIntel_call_goes_as_the_person_whose_key_it_is | 7,026 | 0 |
+| ArenaMcpTests.An_CoreIntel_call_goes_as_the_person_whose_key_it_is | 7,026 | 0 |
 | ArenaMcpTests.A_server_slow_to_open_does_not_hold_the_agents_connection | 7,002 | 0 |
 | GpuShareTests.An_admin_may_let_videos_put_a_vllm_model_kept_loaded_to_sleep | 6,977 | 0 |
 | LdapTests.Ldaps_is_checked_against_the_directorys_CA_and_a_refused_certificate_is_explained_not_a_500 | 6,960 | 0 |
@@ -147,7 +147,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | GpuShareTests.The_engines_presets_leave_room_for_the_picture_model_while_it_is_kept_loaded | 5,897 | 0 |
 | ChatTests.The_threshold_is_a_share_of_the_context_as_the_gauge_shows_it | 5,878 | 0 |
 | GpuShareTests.Presets_are_written_one_at_a_time_so_one_that_read_the_models_before_an_admins_save_never_writes_over_that_saves | 5,878 | 0 |
-| ChatTests.CodeIntel_tools_are_called_as_the_person_and_the_answer_uses_them | 5,861 | 0 |
+| ChatTests.CoreIntel_tools_are_called_as_the_person_and_the_answer_uses_them | 5,861 | 0 |
 | SettingsTests.Only_admins_see_the_settings | 5,800 | 0 |
 | FeaturesTests.The_overview_probes_only_what_the_stack_runs_and_a_picture_server_with_no_model_is_idle | 5,787 | 0 |
 | ChatToolsTests.The_round_after_a_tools_result_thinks_at_the_level_set_for_it_never_above_the_chats | 5,776 | 0 |
@@ -208,7 +208,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | OidcTests.Unregistered_clients_do_not_exist | 1,448 | 0 |
 | OidcTests.An_unregistered_redirect_is_never_followed | 1,435 | 0 |
 | OidcTests.Machine_clients_get_short_lived_api_tokens | 1,405 | 0 |
-| IdentityTests.The_directory_for_code_intel_lists_people_without_passwords | 1,397 | 0 |
+| IdentityTests.The_directory_for_core_intel_lists_people_without_passwords | 1,397 | 0 |
 | AccessPermissionsTests.Sharing_with_the_company_is_a_permission_and_a_rule_keeps_a_shared_assistant_from_a_group | 1,355 | 0 |
 | PersonalDataTests.The_apps_log_lines_carry_no_personal_data_but_keep_the_addresses_security_needs | 1,334 | 0 |
 | SamlSignInTests.A_second_factor_required_of_someone_must_be_the_assertions_authentication_context | 1,331 | 0 |
@@ -216,9 +216,9 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | ChatCondenseTests.Results_with_the_same_call_ids_in_each_answer_are_each_their_own_and_the_safeguards_note_stays_first | 1,309 | 0 |
 | ResultCondenserTests.Results_the_model_has_not_answered_are_never_touched | 1,289 | 0 |
 | SamlSignInTests.Someone_outside_the_required_group_is_refused_and_a_local_admin_is_never_taken_over | 1,280 | 0 |
-| KeyCheckTests.CodeIntel_learns_whose_an_api_key_is_and_the_apps_keys_are_read_once_while_believed | 1,269 | 0 |
+| KeyCheckTests.CoreIntel_learns_whose_an_api_key_is_and_the_apps_keys_are_read_once_while_believed | 1,269 | 0 |
 | CompanySignInTests.Someone_outside_the_required_group_is_refused_and_disabled_until_they_are_back | 1,261 | 0 |
-| ChatTests.Config_lists_the_model_its_presets_and_code_intel | 1,253 | 0 |
+| ChatTests.Config_lists_the_model_its_presets_and_core_intel | 1,253 | 0 |
 | PeopleEscalationTests.Joining_a_group_gives_nobody_what_the_one_adding_does_not_hold | 1,244 | 0 |
 | ChatBranchTests.Config_lists_the_models_with_what_they_can_do_and_their_prices | 1,241 | 0 |
 | CompanySignInTests.A_second_factor_required_of_someone_must_come_from_the_provider | 1,234 | 0 |
@@ -307,9 +307,9 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | SafeguardDetectorTests.Everyday_commands_are_not | 558 | 0 |
 | ContextManagementTests.The_words_of_a_search_leave_out_the_common_ones_and_the_match_is_shown_with_what_is_around_it | 540 | 0 |
 | SvgMotionTests.Each_motion_wraps_its_part_and_two_on_one_part_add_up_with_its_own_transform_kept | 536 | 0 |
-| OperationsTests.A_run_already_in_progress_is_a_409_with_code_intel_reason | 524 | 0 |
+| OperationsTests.A_run_already_in_progress_is_a_409_with_core_intel_reason | 524 | 0 |
 | SafeguardDetectorTests.Everyday_commands_are_not | 520 | 0 |
-| OperationsTests.CodeIntel_status_is_relayed_with_the_token_the_browser_never_sees | 517 | 0 |
+| OperationsTests.CoreIntel_status_is_relayed_with_the_token_the_browser_never_sees | 517 | 0 |
 | ForwardAuthTests.Hosts_without_a_rule_are_denied_even_to_admins | 514 | 0 |
 | AccessMigrationTests.Every_decision_is_the_same_after_the_move | 512 | 0 |
 | DeckFileTests.Words_on_a_colour_are_the_themes_dark_or_light_whichever_reads_on_it | 511 | 0 |
@@ -889,7 +889,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | QualityTests.The_leaderboard_can_be_kept_to_the_admins | 5,947 | 2 |
 | LdapTests.Wrong_empty_or_crafted_credentials_are_refused | 5,838 | 2 |
 | SettingsTests.Durations_are_checked_in_their_unit | 5,655 | 2 |
-| OperationsTests.Without_a_code_intel_token_the_pages_say_not_configured | 5,630 | 2 |
+| OperationsTests.Without_a_core_intel_token_the_pages_say_not_configured | 5,630 | 2 |
 | ProjectTests.A_projects_usage_is_its_chats_requests_and_those_tagged_with_it_and_a_moved_chat_takes_its_own | 5,602 | 2 |
 | ModelStateMediaTests.In_a_pod_of_its_own_the_picture_server_is_told_no_gpu_of_the_engines | 5,366 | 2 |
 | ChatTests.Thinking_off_turns_thinking_off_and_the_default_sends_nothing | 4,360 | 2 |
@@ -1057,7 +1057,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | CodeArenaSyncTests.Code_Arena_reads_when_the_person_s_chats_compact_with_their_key | 6,039 | 4 |
 | IdentityTests.API_access_is_on_for_everyone_and_an_admin_takes_it_and_gives_it_back | 5,616 | 4 |
 | QueuedMessagesTests.A_message_sent_while_the_chat_answers_waits_on_the_server_and_is_answered_after_it_on_its_branch | 5,410 | 4 |
-| ChatTests.When_code_intel_is_down_the_chat_still_answers_and_says_so | 4,641 | 4 |
+| ChatTests.When_core_intel_is_down_the_chat_still_answers_and_says_so | 4,641 | 4 |
 | QueuedMessagesTests.Messages_queued_before_a_restart_go_once_the_app_is_back | 4,028 | 4 |
 | PeopleEscalationTests.Enabling_again_is_only_for_who_holds_nothing_beyond_the_one_enabling | 1,568 | 4 |
 | ProjectTests.A_persons_time_is_reading_and_writing_after_each_answer_and_their_waiting_is_until_the_answer_ends | 1,526 | 4 |
@@ -1067,7 +1067,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | ModelAdvisorTests.A_low_gpu_power_cap_is_named_for_a_model_all_on_the_gpu_not_for_experts_in_ram | 1,006 | 4 |
 | GroupsTests.A_directory_group_has_whoever_the_directory_puts_in_it | 982 | 4 |
 | SecretScanningTests.A_name_in_code_is_not_a_password | 972 | 4 |
-| KeyCheckTests.The_check_answers_only_code_intel_inside_the_network | 793 | 4 |
+| KeyCheckTests.The_check_answers_only_core_intel_inside_the_network | 793 | 4 |
 | SamlSignInTests.A_forged_or_misdirected_answer_is_refused | 757 | 4 |
 | DashboardTests.Unknown_dashboards_and_panels_are_404_and_bad_ranges_400 | 565 | 4 |
 | IdentityTests.State_changes_without_the_csrf_header_are_refused | 366 | 4 |
@@ -1096,7 +1096,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | GpuShareTests.A_vllm_model_kept_loaded_is_not_put_to_sleep_for_a_video_so_no_chat_waits_for_it | 6,774 | 5 |
 | CodeArenaSyncTests.A_rewind_goes_on_a_branch_of_its_own_and_a_send_whose_answer_was_lost_is_not_added_twice | 6,771 | 5 |
 | SamlSignInTests.An_answer_to_no_request_of_ours_is_refused_unless_sign_in_at_the_provider_is_allowed | 6,568 | 5 |
-| CompanyCaTests.A_person_links_their_GitLab_token_once_the_company_CA_is_given_in_Settings_and_CodeIntel_gets_it_too | 6,287 | 5 |
+| CompanyCaTests.A_person_links_their_GitLab_token_once_the_company_CA_is_given_in_Settings_and_CoreIntel_gets_it_too | 6,287 | 5 |
 | SettingsTests.A_setting_read_at_start_asks_for_a_restart_which_the_app_does_itself | 5,969 | 5 |
 | QueuedMessagesTests.Put_first_moves_a_queued_message_ahead_without_stopping_the_answer | 5,778 | 5 |
 | SettingsTests.Invalid_values_are_refused_all_together_and_nothing_is_saved | 5,681 | 5 |
@@ -1370,7 +1370,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | AccessEndpointsTests.A_person_asks_for_a_role_an_access_manager_says_yes_and_the_bell_tells_them | 1,572 | 19 |
 | CanvasTests.A_code_canvas_downloads_as_its_file | 1,273 | 19 |
 | VllmAdvisorTests.A_context_past_the_trained_one_is_stretched_with_YaRN_on_vLLM_SGLang_and_LMDeploy_never_Strata_nor_a_model_scaled_already | 572 | 19 |
-| OperationsTests.The_gitlab_webhook_secret_is_shown_once_and_code_intel_keeps_only_its_hash | 567 | 19 |
+| OperationsTests.The_gitlab_webhook_secret_is_shown_once_and_core_intel_keeps_only_its_hash | 567 | 19 |
 | EngineMoveTests.An_engines_log_is_read_by_its_last_error_not_by_the_lines_it_says_while_starting | 240 | 19 |
 | KnowledgeConnectorTests.Confluence_Cloud_is_read_with_an_email_and_token_and_what_it_cannot_tell_goes_to_the_groups_chosen | 12,775 | 20 |
 | PastChatsTests.A_question_about_earlier_work_comes_with_the_past_chats_it_bears_on_by_meaning | 11,098 | 20 |
@@ -1382,7 +1382,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | ChatBranchTests.A_person_chooses_short_answers_and_one_answer_comes_again_shorter_or_longer | 5,180 | 20 |
 | ChatBranchTests.A_chats_own_instructions_and_parameters_reach_the_model | 4,826 | 20 |
 | ProjectTests.Code_Arena_reaches_a_project_with_the_persons_key_and_Arena_checks_it_as_for_the_page | 2,715 | 20 |
-| KeyCheckTests.CodeIntel_learns_which_repositories_the_apps_rules_leave_a_person | 1,071 | 20 |
+| KeyCheckTests.CoreIntel_learns_which_repositories_the_apps_rules_leave_a_person | 1,071 | 20 |
 | ObserveTests.Alert_history_turns_the_alerts_series_into_firings_with_their_summaries | 696 | 20 |
 | SvgSafeTests.Script_handlers_html_and_outside_references_never_stay | 359 | 20 |
 | FileOutlineTests.A_long_manual_goes_as_its_start_and_outline_and_a_section_is_found_by_its_name | 170 | 20 |
@@ -1563,7 +1563,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | PluginTests.A_plugin_offers_scheduled_workflows_to_start_from_and_skills_for_Code_Arena_to_those_who_may_use_it | 8,977 | 44 |
 | DeckTests.A_company_template_carries_its_look_its_own_slides_left_out | 8,744 | 44 |
 | TokenCostTests.Past_costs_are_worked_out_again_at_todays_prices_only_when_asked_and_audited | 6,375 | 44 |
-| BusinessMapTests.The_chats_CodeIntel_explains_the_business_from_the_map_as_the_companys_senior_expert | 11,454 | 45 |
+| BusinessMapTests.The_chats_CoreIntel_explains_the_business_from_the_map_as_the_companys_senior_expert | 11,454 | 45 |
 | MeetingTests.A_speaker_told_as_a_person_gets_their_items_now_and_a_reminder_on_the_day_due | 7,739 | 45 |
 | DeckFileTests.An_outline_is_made_into_slides_as_written | 682 | 45 |
 | EngineMoveTests.A_llama_cpp_model_moves_to_vllm_at_runtime_its_answer_in_flight_finishing_on_llama_cpp_first | 9,260 | 47 |
@@ -1596,7 +1596,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | ServiceConnectorTests.A_webdav_folder_gives_its_files_and_its_subfolders | 6,408 | 54 |
 | IdentityTests.Root_resets_a_forgotten_admin_password_from_the_host_the_lockout_cleared_and_the_second_factor_off_when_asked | 1,332 | 54 |
 | SafeguardDetectorTests.Commands_that_do_damage_are_found | 497 | 54 |
-| CodeHostLinkTests.A_linked_token_goes_to_CodeIntel_with_the_persons_requests_until_unlinked | 8,002 | 55 |
+| CodeHostLinkTests.A_linked_token_goes_to_CoreIntel_with_the_persons_requests_until_unlinked | 8,002 | 55 |
 | SafeguardDetectorTests.Commands_that_do_damage_are_found | 684 | 56 |
 | StudioTests.A_run_asks_reads_JSON_branches_loops_uses_a_tool_and_saves_a_file_each_step_kept | 9,244 | 57 |
 | DataRequestTests.A_person_asks_the_admins_hear_it_is_due_in_a_month_and_answering_tells_them | 7,161 | 57 |
@@ -1648,7 +1648,7 @@ they run too. A test outside them is a candidate, never more: the rule it checks
 | ScimTests.Scim_finds_makes_and_changes_people_and_refuses_what_would_clash | 1,264 | 75 |
 | KnowledgeUploadTests.An_email_is_read_with_its_headers_and_its_text_part | 293 | 75 |
 | AiGovernanceTests.Generated_sound_and_video_say_in_their_metadata_that_a_model_made_them | 153 | 75 |
-| StorageTests.The_page_shows_databases_tables_code_intel_logs_and_metrics_and_the_daily_samples_make_its_trends | 10,862 | 76 |
+| StorageTests.The_page_shows_databases_tables_core_intel_logs_and_metrics_and_the_daily_samples_make_its_trends | 10,862 | 76 |
 | WebPushTests.The_same_news_said_at_once_by_many_is_kept_and_pushed_once_with_no_error | 6,555 | 77 |
 | BrowserTests.The_proxy_opens_public_sites_on_the_lists_only_and_only_for_the_browser | 5,446 | 77 |
 | AnthropicGatewayTests.A_messages_request_becomes_one_chat_completion | 140 | 77 |

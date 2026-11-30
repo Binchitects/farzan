@@ -41,7 +41,7 @@ describe('the sign-in notice', () => {
         return { status: 204 }
       },
     })
-    const authorize = '/connect/authorize?client_id=code-intel&redirect_uri=https%3A%2F%2Fcode-intel.llm.test%2Fsignin&response_type=code'
+    const authorize = '/connect/authorize?client_id=core-intel&redirect_uri=https%3A%2F%2Fcore-intel.llm.test%2Fsignin&response_type=code'
     renderApp(`/continue?rd=${encodeURIComponent(authorize)}`)
     await userEvent.click(await screen.findByRole('button', { name: 'I have read it and accept it' }))
     await waitFor(() => expect(replace).toHaveBeenCalledWith(authorize))

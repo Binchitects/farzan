@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api, infoQuery, meQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { findNavItem, mayOpen } from './nav'
-import { codeIntelName, productName } from '@/lib/brand'
+import { coreIntelName, productName } from '@/lib/brand'
 
 /** One page of a release's tour: what changed for people, in a few words, and where to try it. */
 interface Slide {
@@ -39,11 +39,11 @@ const latestTour: Tour = {
   slides: [
     {
       icon: Network,
-      title: `${codeIntelName} knows who calls what`,
-      text: `Ask the chat for the callers of a method, what implements an interface or what a class extends: ${codeIntelName} walks the code’s symbol graph, in the repositories you can read, and says how sure it is.`,
+      title: `${coreIntelName} knows who calls what`,
+      text: `Ask the chat for the callers of a method, what implements an interface or what a class extends: ${coreIntelName} walks the code’s symbol graph, in the repositories you can read, and says how sure it is.`,
       to: '/chat',
       action: 'Ask in a chat',
-      feature: 'code-intel',
+      feature: 'core-intel',
     },
     {
       icon: Plug,

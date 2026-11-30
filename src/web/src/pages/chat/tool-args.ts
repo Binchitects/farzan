@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { isRow, type Row } from './code-intel'
+import { isRow, type Row } from './core-intel'
 import { languageOf } from './highlight'
 
 /** An argument that is code (a program, a command, a query): shown as a code block in its language. */

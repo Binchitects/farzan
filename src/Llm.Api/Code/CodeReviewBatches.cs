@@ -19,7 +19,7 @@ public sealed record NewReviewBatch(string[] Projects, string? Ref = null, bool 
 
 /// <summary>
 /// Code reviews of several whole repositories at once (Code → Review → Several repositories): each repository
-/// reviewed whole as its own review, as the person through code-intel, then looked at across them; seen by them and by
+/// reviewed whole as its own review, as the person through core-intel, then looked at across them; seen by them and by
 /// reviews admins.
 /// </summary>
 public static class CodeReviewBatches
@@ -60,13 +60,13 @@ public static class CodeReviewBatches
         }));
     }
 
-    private static async Task<IResult> StartAsync(NewReviewBatch body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CodeIntelMcp codeIntel, ReviewEngine engine,
+    private static async Task<IResult> StartAsync(NewReviewBatch body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CoreIntelMcp coreIntel, ReviewEngine engine,
         Audit audit, CancellationToken ct)
     {
         var me = await Me(p, users);
-        if (!codeIntel.Enabled)
+        if (!coreIntel.Enabled)
         {
-            return AuthEndpoints.Problem(503, "code-intel", $"{Brand.CodeIntel} is not set up here: reviews read the code through it.");
+            return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: reviews read the code through it.");
         }
         var projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (projects.Count < 2 || projects.Count > MostRepositories || projects.Any(x => x.Length > 500))

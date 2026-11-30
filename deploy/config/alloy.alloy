@@ -93,9 +93,9 @@ loki.process "containers" {
 		}
 	}
 
-	// code-intel: one JSON object per tool call or refused request.
+	// core-intel: one JSON object per tool call or refused request.
 	stage.match {
-		selector = "{container=\"code-intel\"} |~ \"^[{]\\\"ts\\\"\""
+		selector = "{container=\"core-intel\"} |~ \"^[{]\\\"ts\\\"\""
 
 		stage.json {
 			expressions = { event = "event", outcome = "outcome", tool = "tool" }

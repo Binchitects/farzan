@@ -78,7 +78,7 @@ export interface Backup {
   latest: boolean
 }
 
-export interface CodeIntelStorage {
+export interface CoreIntelStorage {
   data_dir: string
   index_bytes: number
   mirrors_bytes: number
@@ -90,7 +90,7 @@ export interface CodeIntelStorage {
   disk: { size_bytes: number; free_bytes: number } | null
 }
 
-export interface CodeIntelPack {
+export interface CoreIntelPack {
   name: string
   version: string
   size_bytes: number
@@ -108,7 +108,7 @@ export interface StorageReport {
   }
   files: { total: Amount | null; groups: FileGroup[] | null; people: PersonFiles[] | null; problem: string | null }
   library: { report: LibraryReport | null; problem: string | null }
-  codeIntel: { configured: boolean; report?: CodeIntelStorage | null; problem?: string; packs?: CodeIntelPack[] | null; library?: (CodeIntelPack & { file: string; loaded: boolean })[] | null; packsProblem?: string }
+  coreIntel: { configured: boolean; report?: CoreIntelStorage | null; problem?: string; packs?: CoreIntelPack[] | null; library?: (CoreIntelPack & { file: string; loaded: boolean })[] | null; packsProblem?: string }
   backups: { dir: string; state: 'ok' | 'missing' | 'unreadable'; bytes: number; otherBytes: number; backups: Backup[] }
   logs: { keeps: string | null; week: { name: string; bytes: number }[]; weekStored: number | null; problem: string | null }
   metrics: { bytes: number | null; keeps: string | null; maxSize: string | null; oldest: string | null; problem: string | null }

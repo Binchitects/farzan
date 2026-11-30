@@ -5,7 +5,7 @@ tools/cc-texts.py: the Common Criteria knowledge pack's pages. A component's pag
 from the CC's own XML, and the PPs that require it and how; a PP states an element only where its id leads a line with
 "shall" after it, under headings that say how it is required; a notice that restricts reproduction keeps a PP's text
 out (its metadata and requirements stay), and the excerpt quoted is the notice's own sentences. The fixture
-(tests/fixtures/code-intel/cc-sources) is an excerpt of the CC's XML (the CCRA's notice allows its re-use) and PPs
+(tests/fixtures/core-intel/cc-sources) is an excerpt of the CC's XML (the CCRA's notice allows its re-use) and PPs
 written for these tests.
 """
 from __future__ import annotations
@@ -18,8 +18,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parents[1] / "tools" / "cc-texts.py"
-SOURCES = HERE.parents[1] / "tests" / "fixtures" / "code-intel" / "cc-sources"
-PACK = HERE.parents[1] / "tests" / "fixtures" / "code-intel" / "packs" / "commoncriteria"
+SOURCES = HERE.parents[1] / "tests" / "fixtures" / "core-intel" / "cc-sources"
+PACK = HERE.parents[1] / "tests" / "fixtures" / "core-intel" / "packs" / "commoncriteria"
 spec = importlib.util.spec_from_file_location("cc_texts", SCRIPT)
 cc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cc)

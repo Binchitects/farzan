@@ -151,7 +151,7 @@ public sealed class VoiceTests(AppFixture app)
         var talk = await b.Http.PostAsync(new Uri("/api/chat/transcribe", UriKind.Relative), form);
         await StatusAssert.Is(HttpStatusCode.Forbidden, talk);
         // The chat's answers have their own credit: they go on.
-        var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { useCodeIntel = false }))).GetProperty("id").GetGuid();
+        var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { useCoreIntel = false }))).GetProperty("id").GetGuid();
         await StatusAssert.Is(HttpStatusCode.OK, await b.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = "Still answering?" }));
     }
 

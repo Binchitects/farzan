@@ -72,10 +72,10 @@ scrape_configs:
       - targets: ["app:8080"]
         labels: { tier: core, component: app }
 
-  - job_name: code-intel
+  - job_name: core-intel
     metrics_path: /admin/metrics
     authorization:
-      credentials_file: /tmp/code-intel.token
+      credentials_file: /tmp/core-intel.token
     static_configs:
-      - targets: ["code-intel:7700"]
+      - targets: ["core-intel:7700"]
         labels: { tier: optional, component: index }

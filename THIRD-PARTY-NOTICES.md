@@ -389,7 +389,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `zrender` | 6.1.0 | BSD-3-Clause |
 | `zwitch` | 2.0.4 | MIT |
 
-## .NET packages (the app and Farzan Graph)
+## .NET packages (the app and Core Intel)
 
 | Component | Version | Licence |
 |---|---|---|

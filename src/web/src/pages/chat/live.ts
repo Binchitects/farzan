@@ -11,7 +11,7 @@ export interface ToolRunning {
   message?: string | null
 }
 
-/** Notices that came with the answer (code-intel unavailable, a model that cannot see...). */
+/** Notices that came with the answer (core-intel unavailable, a model that cannot see...). */
 export interface Notice {
   kind: string
   text: string

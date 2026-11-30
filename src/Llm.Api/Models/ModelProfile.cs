@@ -253,7 +253,7 @@ public static partial class ModelProfiler
             return basics with
             {
                 Kind = ModelKind.Embedding, TrainedContext = (int?)h.Whole(h.Arch("context_length")),
-                Why = $"An embedding model: it turns text into vectors and cannot chat. The engine serves one model at a time, so it would take the chat's place; {Brand.CodeIntel}'s embeddings run on their own engine.",
+                Why = $"An embedding model: it turns text into vectors and cannot chat. The engine serves one model at a time, so it would take the chat's place; {Brand.CoreIntel}'s embeddings run on their own engine.",
             };
         }
 

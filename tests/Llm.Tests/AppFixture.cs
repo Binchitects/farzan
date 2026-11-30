@@ -45,7 +45,7 @@ public sealed class AppFixture : IAsyncLifetime
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
     public FakeGateway Gateway { get; } = new();
-    public FakeCodeIntel CodeIntel { get; } = new();
+    public FakeCoreIntel CoreIntel { get; } = new();
     public FakeModel Model { get; } = new();
     public FakeMcp Mcp { get; } = new();
     public FakeEngine Engine { get; } = new();
@@ -335,11 +335,11 @@ public sealed class AppFixture : IAsyncLifetime
             b.UseSetting("Notifications:Watch", "false");
             // Tests send many messages a minute; the safeguards' own tests set the limit.
             b.UseSetting("Safeguards:MessagesPerMinute", "0");
-            b.UseSetting("CodeIntel:Url", "http://code-intel:7700");
-            b.UseSetting("CodeIntel:AdminToken", FakeCodeIntel.Token);
+            b.UseSetting("CoreIntel:Url", "http://core-intel:7700");
+            b.UseSetting("CoreIntel:AdminToken", FakeCoreIntel.Token);
             b.UseSetting("Chat:DefaultModel", "Qwen3.8-Flash-Next");
             b.UseSetting("Chat:ThinkingPresets", "xhigh:Deep think,low:Quick,off:No thinking");
-            b.UseSetting("Chat:CodeIntelChatToken", FakeCodeIntel.ChatToken);
+            b.UseSetting("Chat:CoreIntelChatToken", FakeCoreIntel.ChatToken);
             // Every tool whole, unless a test sends tools on demand: the default set grows with each new tool.
             b.UseSetting("Chat:ToolTextChars", "0");
             // No engine and no media servers here unless a test brings them (the models tests do).
@@ -378,8 +378,8 @@ public sealed class AppFixture : IAsyncLifetime
                 // The models a test asks for, as routes beside the app's own.
                 s.AddSingleton(gateway);
                 s.AddSingleton<IRoutesSource>(gateway);
-                s.AddHttpClient<Llm.Api.Operations.CodeIntelAdmin>().ConfigurePrimaryHttpMessageHandler(() => CodeIntel);
-                s.AddHttpClient<Llm.Api.Chat.CodeIntelMcp>().ConfigurePrimaryHttpMessageHandler(() => CodeIntel);
+                s.AddHttpClient<Llm.Api.Operations.CoreIntelAdmin>().ConfigurePrimaryHttpMessageHandler(() => CoreIntel);
+                s.AddHttpClient<Llm.Api.Chat.CoreIntelMcp>().ConfigurePrimaryHttpMessageHandler(() => CoreIntel);
                 // The app's own gateway sends to the engines: here, the fake model behind every route.
                 s.AddHttpClient(Llm.Api.Gateway.ModelGateway.Upstream).ConfigurePrimaryHttpMessageHandler(() => Model);
                 s.AddHttpClient(Llm.Api.Gateway.ModelGateway.UpstreamUnchecked).ConfigurePrimaryHttpMessageHandler(() => Model);

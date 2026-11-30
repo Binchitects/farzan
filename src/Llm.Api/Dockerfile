@@ -13,10 +13,10 @@ ARG APP_VERSION=
 WORKDIR /src
 COPY global.json Directory.Build.props VERSION branding.env ./
 COPY src/Shared/ src/Shared/
-# The names people see (branding.env's unless given): PRODUCT_NAME and CODE_INTEL_NAME, read by Directory.Build.props.
+# The names people see (branding.env's unless given): PRODUCT_NAME and CORE_INTEL_NAME, read by Directory.Build.props.
 ARG PRODUCT_NAME=
-ARG CODE_INTEL_NAME=
-ENV PRODUCT_NAME=$PRODUCT_NAME CODE_INTEL_NAME=$CODE_INTEL_NAME
+ARG CORE_INTEL_NAME=
+ENV PRODUCT_NAME=$PRODUCT_NAME CORE_INTEL_NAME=$CORE_INTEL_NAME
 COPY src/Llm.Core/Llm.Core.csproj src/Llm.Core/
 COPY src/Llm.Api/Llm.Api.csproj src/Llm.Api/
 RUN dotnet restore src/Llm.Api/Llm.Api.csproj

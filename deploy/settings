@@ -15,8 +15,8 @@
 #   default   what empty means (the compose file's default); "-" for none
 #   what      what it does, in a few words
 #
-DOMAIN               | Address       | host    | llm.localhost | The address people open: https://DOMAIN (also gateway.DOMAIN and CODE_INTEL_HOST.DOMAIN)
-CODE_INTEL_HOST      | Address       | text    | code-intel    | The code-intelligence service's address under DOMAIN: CODE_INTEL_HOST.DOMAIN (people's DNS and tools name it)
+DOMAIN               | Address       | host    | llm.localhost | The address people open: https://DOMAIN (also gateway.DOMAIN and CORE_INTEL_HOST.DOMAIN)
+CORE_INTEL_HOST      | Address       | text    | core-intel    | The code-intelligence service's address under DOMAIN: CORE_INTEL_HOST.DOMAIN (people's DNS and tools name it)
 ADMIN_EMAIL          | Address       | email   | admin@example.com | The first admin's email (their user name is admin)
 HTTP_PORT            | Address       | port    | 80            | The port for http:// (it sends people on to https)
 HTTPS_PORT           | Address       | port    | 443           | The port for https://
