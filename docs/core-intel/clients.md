@@ -130,6 +130,18 @@ with 421 by the DNS-rebinding guard:
 core-intel serve --config /etc/core-intel/config.yaml --host 0.0.0.0 --allowed-host core-intel.internal
 ```
 
+### Locked to a scope
+
+A client may lock its sessions to one of the person's scopes ([scopes](scopes.md)) with one more header beside its key:
+`Core-Intel-Scope: product-v3.5` (the scope's key). Every tool then answers only from that scope; `scope_list` and
+`scope_current` say which there are and which is in force, and `scope_use` changes it for the session when the person
+asks. Code Arena sends it from its `coreIntel.scope` setting (a project's `.code-arena/settings.json`).
+
+```json
+{ "mcpServers": { "core-intel": { "url": "https://core-intel.example.com/mcp",
+  "headers": { "Authorization": "Bearer sk-...", "Core-Intel-Scope": "product-v3.5" } } } }
+```
+
 ## Verifying, whichever client
 
 ```bash
