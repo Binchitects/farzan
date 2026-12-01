@@ -210,26 +210,29 @@ public sealed class CoreIntelTool(CoreIntelMcp coreIntel, IServiceScopeFactory s
         {
             if (name == MapFunction)
             {
-                return await BusinessMapAsync(context.User, token);
+                return await BusinessMapAsync(context, token);
             }
             if (name == ExplainFunction)
             {
-                return await ExplainAsync(context.User, Schema.Str(args, "question") ?? "", token);
+                return await ExplainAsync(context, Schema.Str(args, "question") ?? "", token);
             }
             var (text, isError) = await session.CallAsync(name, args, context.Progress is { } p ? p.ReportAsync : null, token);
             return new ToolResult(text, isError);
         });
     }
 
-    private async Task<List<Core.Code.BusinessSystem>> ReadyAsync(AppUser me, CancellationToken ct)
+    /// <summary>The systems mapped that the person may read; in a chat locked to a scope, only the scope's repositories'.</summary>
+    private async Task<List<Core.Code.BusinessSystem>> ReadyAsync(ToolContext context, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
-        return [.. (await map.VisibleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), coreIntel, me, ct)).Where(b => b.Status == Core.Code.BusinessSystem.Ready)];
+        var locked = await scope.ServiceProvider.GetRequiredService<CoreIntel.ScopeService>().ForChatAsync(context.User, context.Conversation, ct);
+        return [.. (await map.VisibleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), coreIntel, context.User, ct))
+            .Where(b => b.Status == Core.Code.BusinessSystem.Ready && (locked is null || locked.HasRepo(b.Project)))];
     }
 
-    private async Task<ToolResult> BusinessMapAsync(AppUser me, CancellationToken ct)
+    private async Task<ToolResult> BusinessMapAsync(ToolContext context, CancellationToken ct)
     {
-        var systems = await ReadyAsync(me, ct);
+        var systems = await ReadyAsync(context, ct);
         if (systems.Count == 0)
         {
             return new ToolResult("No system you may read is on the business map yet (Code → Business map maps one).");
@@ -241,13 +244,13 @@ public sealed class CoreIntelTool(CoreIntelMcp coreIntel, IServiceScopeFactory s
         })]).ToJsonString());
     }
 
-    private async Task<ToolResult> ExplainAsync(AppUser me, string question, CancellationToken ct)
+    private async Task<ToolResult> ExplainAsync(ToolContext context, string question, CancellationToken ct)
     {
         if (question.Trim().Length == 0)
         {
             return new ToolResult("Give the question.", IsError: true);
         }
-        var found = (await ReadyAsync(me, ct))
+        var found = (await ReadyAsync(context, ct))
             .SelectMany(b => Code.Business.BusinessProfile.Read(b.Profile).Matches(question).Select(m => (System: b, m.Part, m.Title, m.Text, m.Sources, m.Score)))
             .OrderByDescending(m => m.Score).Take(MostFound).ToList();
         if (found.Count == 0)

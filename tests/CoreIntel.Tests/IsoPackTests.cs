@@ -12,7 +12,7 @@ namespace CoreIntel.Tests;
 [Collection("process-state")]
 public class IsoPackTests
 {
-    static string Root => Path.Combine(AppContext.BaseDirectory, "packfixtures", "iso");
+    internal static string Root => Path.Combine(AppContext.BaseDirectory, "packfixtures", "iso");
 
     [Fact]
     public void Each_deliverable_is_a_page_with_its_status_and_successor_linked_to_iso_org()

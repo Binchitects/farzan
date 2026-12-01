@@ -96,20 +96,26 @@ public sealed partial class ScopeService(AppDbContext db, AccessService access, 
     /// A scope by its id or key, when the person may use it; null (the same as none) otherwise. A refusal of one that exists is
     /// audited with what asked for it.
     /// </summary>
-    public async Task<Scope?> FindAsync(AppUser me, string idOrKey, string via, CancellationToken ct)
+    /// <param name="audited">False where the same refusal was audited already (a locked chat's every tool call).</param>
+    public async Task<Scope?> FindAsync(AppUser me, string idOrKey, string via, CancellationToken ct, bool audited = true)
     {
         var scope = await LookUpAsync(idOrKey, ct);
-        if (scope is null)
-        {
-            return null;
-        }
-        if ((await RolesAsync(me, ct)).ContainsKey(scope.Id))
+        if (scope is not null && (await RolesAsync(me, ct)).ContainsKey(scope.Id))
         {
             return scope;
         }
-        await audit.WriteAsync("core-intel.scope.denied", scope.Key, success: false, detail: $"{me.Email ?? me.UserName} may not use it ({via})", actor: me);
+        // One not there and one not theirs are audited alike, so not even the time an answer takes tells them apart.
+        if (audited)
+        {
+            var asked = idOrKey.Trim();
+            await audit.WriteAsync("core-intel.scope.denied", asked.Length > 100 ? asked[..100] : asked, success: false,
+                detail: $"{me.Email ?? me.UserName} may not use it, or it is not there ({via})", actor: me);
+        }
         return null;
     }
+
+    /// <summary>The locked chats whose refusal was audited lately: once an hour each, not at every tool call.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid Chat, Guid Scope), DateTimeOffset> RefusedChats = new();
 
     /// <summary>A scope by its id or key, whoever asks: for code that has checked already.</summary>
     public async Task<Scope?> LookUpAsync(string idOrKey, CancellationToken ct)
@@ -138,8 +144,27 @@ public sealed partial class ScopeService(AppDbContext db, AccessService access, 
     /// The scope a chat is locked to, for its person: resolved; <see cref="ResolvedScope.Closed"/> (nothing) when they may no longer
     /// use it, so a locked chat never widens to everything; null when it is locked to none.
     /// </summary>
-    public async Task<ResolvedScope?> ForChatAsync(AppUser me, Core.Chat.Conversation chat, CancellationToken ct) =>
-        chat.ScopeId is { } id ? await ResolveForAsync(me, id, "a chat", ct) ?? ResolvedScope.Closed(id) : null;
+    public async Task<ResolvedScope?> ForChatAsync(AppUser me, Core.Chat.Conversation chat, CancellationToken ct)
+    {
+        if (chat.ScopeId is not { } id)
+        {
+            return null;
+        }
+        var now = DateTimeOffset.UtcNow;
+        var key = (chat.Id, id);
+        var audited = !RefusedChats.TryGetValue(key, out var at) || now - at > TimeSpan.FromHours(1);
+        var scope = await FindAsync(me, id.ToString(), "a chat", ct, audited);
+        if (scope is not null)
+        {
+            return await ResolveAsync(scope, ct);
+        }
+        if (audited)
+        {
+            if (RefusedChats.Count > 10_000) RefusedChats.Clear();
+            RefusedChats[key] = now;
+        }
+        return ResolvedScope.Closed(id);
+    }
 
     /// <summary>What a scope holds, its parents' items under its own.</summary>
     public async Task<ResolvedScope> ResolveAsync(Scope scope, CancellationToken ct)

@@ -110,6 +110,18 @@ public sealed class ScopeTests(AppFixture app)
         Assert.DoesNotContain((await hanna.JsonAsync(await hanna.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray(), s => s.GetProperty("id").GetGuid() == derived);
         // No cycles.
         await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PatchAsync($"/api/core-intel/scopes/{scope}", new { parent = derived }));
+        // An admin of one scope cannot derive it from one they may not use: that would show them its sources.
+        var ivans = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "ivan-" + tag, name = "Ivan's" }))).GetProperty("id").GetGuid();
+        var ivanId = (await f.Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(u => u.UserName == "scopeivan" + tag)).Id;
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{ivans}/members", new[]
+        {
+            new { kind = "person", id = ivanId, role = "admin" },
+            new { kind = "person", id = (await f.Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(u => u.UserName == "admin")).Id, role = "admin" },
+        }));
+        var refused = await ivan.PatchAsync($"/api/core-intel/scopes/{ivans}", new { parent = scope });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("No such scope.", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        // A repository's scope item has no paths: it is narrowed by its refs.
 
         // Every change and the refusals, audited.
         await using (var sp = f.Services.CreateAsyncScope())

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, Check, Lock } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from '@/components/ui/toaster'
@@ -57,6 +58,11 @@ export function ChatScopeMenu({ chatId, scopeId }: { chatId: string; scopeId: st
         <DropdownMenuItem onSelect={() => scopeId && move.mutate(null)} disabled={!scopeId}>
           No scope: every source I may read
         </DropdownMenuItem>
+        {list.some((s) => s.role !== 'read') && (
+          <DropdownMenuItem asChild>
+            <Link to="/scopes">Manage scopes</Link>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

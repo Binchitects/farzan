@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CoreIntel.Access;
 using CoreIntel.Configuration;
 using CoreIntel.Server;
+using CoreIntel.Store;
 using CoreIntel.Util;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -21,6 +22,25 @@ public sealed class ScopeDecisionTests
         Assert.Equal(tools, ToolCatalog.ScopeDecisions.Keys.Order(StringComparer.Ordinal).ToList());
         Assert.All(ToolCatalog.ScopeDecisions.Values, d => Assert.Contains(d, new[] { "rows", "project", "packs", "scope" }));
         Assert.Equal(ToolCatalog.ScopeTools.Order(StringComparer.Ordinal), ToolCatalog.ScopeDecisions.Where(d => d.Value == "scope").Select(d => d.Key).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void In_a_scope_that_names_packs_the_documentation_tools_open_only_those()
+    {
+        using var ix = new TestIndex();
+        var packs = Path.Combine(ix.Root, "packs");
+        Directory.CreateDirectory(packs);
+        CoreIntel.Packs.PackBuilder.BuildPack(new CoreIntel.Packs.Sources.IsoCatalog(), IsoPackTests.Root, Path.Combine(packs, "iso.kpack"), "1", FakeEmbedder.Embed, log: TextWriter.Null);
+        var tools = new Tools(ix.Config(packs));
+        try
+        {
+            Assert.NotEmpty(tools.DocsLookup("ISO 9001", null).AsArray());
+            Tools.PackScope.Value = ["iso"];
+            Assert.NotEmpty(tools.DocsLookup("ISO 9001", null).AsArray());
+            Tools.PackScope.Value = ["win32"];
+            Assert.Empty(tools.DocsLookup("ISO 9001", null).AsArray());
+        }
+        finally { Tools.PackScope.Value = null; }
     }
 
     [Theory]
@@ -109,6 +129,20 @@ public sealed class ScopeServerTests : IAsyncLifetime
 
     static string Text(JsonNode result) => result["content"]![0]!["text"]!.GetValue<string>();
 
+    /// <summary>Everything a call answered: its words, and its structured answer with each search's score taken out (a float that varies by the run).</summary>
+    static string Answer(JsonNode result)
+    {
+        var copy = result.DeepClone();
+        void Strip(JsonNode? n)
+        {
+            if (n is JsonObject o) { o.Remove("rank"); o.Remove("score"); foreach (var (_, v) in o.ToList()) Strip(v); }
+            else if (n is JsonArray a) foreach (var v in a) Strip(v);
+        }
+        Strip(copy["structuredContent"]);
+        return string.Join("\n", (copy["content"] as JsonArray ?? []).Select(c => c?["text"]?.GetValue<string>() ?? "")
+            .Select(t => System.Text.RegularExpressions.Regex.Replace(t, "\"rank\": [-0-9.e]+,?", ""))) + (copy["structuredContent"]?.ToJsonString() ?? "");
+    }
+
     static List<string> Places(JsonNode result) =>
         [.. result["structuredContent"]!["result"]!.AsArray().Select(r => $"{r!["repo"] ?? r["path_with_namespace"]}@{r["branch"]}")];
 
@@ -129,9 +163,12 @@ public sealed class ScopeServerTests : IAsyncLifetime
         Assert.DoesNotContain("grp/beta", inside.ToJsonString(), StringComparison.Ordinal);
         // Asked of the app as alice, for that scope.
         Assert.Contains(("alice@corp.example", "v3.3"), _platform.ScopeChecks);
-        // The scope's default branch is not v3.3: asked without a branch, nothing of the scope's is on it.
-        var main = await Call(s, "v3.3", "find_symbol", new { name = "DecodeFrame" });
-        Assert.DoesNotContain("grp/beta", main.ToJsonString(), StringComparison.Ordinal);
+        // Asked without a branch, the scope's own ref answers (v3.3, which is not grp/alpha's default branch).
+        var unqualified = await Call(s, "v3.3", "find_symbol", new { name = "DecodeFrame" });
+        Assert.False(unqualified["isError"]!.GetValue<bool>(), Text(unqualified));
+        var only = Assert.Single(unqualified["structuredContent"]!["result"]!.AsArray());
+        Assert.Equal(Sql.One(_ix.Conn, "SELECT id FROM repos WHERE path_with_namespace = 'grp/alpha' AND branch = 'v3.3'")!.Long("id"), only!["repo_id"]!.GetValue<long>());
+        Assert.DoesNotContain("grp/beta", unqualified.ToJsonString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -162,6 +199,49 @@ public sealed class ScopeServerTests : IAsyncLifetime
         Assert.Contains("not in the scope v3.3", Text(mainRef), StringComparison.Ordinal);
         var noRef = await Call(s, "v3.3", "files_at", new { project = "grp/alpha" });
         Assert.True(noRef["isError"]!.GetValue<bool>());
+    }
+
+    /// <summary>A tool's arguments, its required ones filled: the project, repository or row given, the rest a name or 1.</summary>
+    static Dictionary<string, object> ArgsFor(ToolSpec spec, string project, long row)
+    {
+        var args = new Dictionary<string, object>();
+        var properties = spec.InputSchema["properties"]!.AsObject();
+        foreach (var name in (spec.InputSchema["required"] as JsonArray ?? []).Select(n => n!.GetValue<string>()))
+        {
+            var type = properties[name]?["type"]?.GetValue<string>();
+            args[name] = name switch
+            {
+                "project" or "repo" or "from" or "to" => project,
+                "repo_id" => row,
+                "path" => "src/frame.c",
+                _ when type == "integer" => 1,
+                _ => "DecodeFrame",
+            };
+        }
+        return args;
+    }
+
+    [Fact]
+    public async Task Every_code_tool_answers_about_a_repository_outside_the_scope_exactly_as_about_one_that_does_not_exist()
+    {
+        var s = await Session("v3.3");
+        var betaRow = Sql.One(_ix.Conn, "SELECT id FROM repos WHERE path_with_namespace = 'grp/beta'")!.Long("id");
+        foreach (var spec in ToolCatalog.Specs.Where(t => ToolCatalog.ScopeDecisions[t.Name] is "rows" or "project"))
+        {
+            var args = ArgsFor(spec, "grp/beta", betaRow);
+            var outside = Answer(await Call(s, "v3.3", spec.Name, args));
+            // A tool that names no repository: the one outside the scope is nowhere in what it says.
+            if (!args.Keys.Any(k => k is "project" or "repo" or "repo_id" or "from" or "to"))
+            {
+                Assert.DoesNotContain("grp/beta", outside, StringComparison.Ordinal);
+                continue;
+            }
+            var missing = Answer(await Call(s, "v3.3", spec.Name, ArgsFor(spec, "grp/zeta", 99_999)));
+            var asMissing = outside.Replace("grp/beta", "grp/zeta", StringComparison.Ordinal);
+            if (args.ContainsKey("repo_id")) asMissing = System.Text.RegularExpressions.Regex.Replace(asMissing, $"\\b{betaRow}\\b", "99999");
+            Assert.True(missing == asMissing,
+                $"{spec.Name}: outside the scope\n{outside}\nnot there\n{missing}");
+        }
     }
 
     [Fact]

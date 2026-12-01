@@ -729,6 +729,21 @@ public static class Queries
         return output;
     }
 
+    /// <summary>
+    /// In a scope, the rows asked for when no branch is named: of each repository its default branch's row when the scope holds
+    /// it, else the scope's own rows of it (a scope pinned to v3.3 answers from v3.3, not from nothing).
+    /// </summary>
+    public static List<long> ScopeDefaults(IReadOnlyList<long> allowed, SqliteConnection conn)
+    {
+        var ids = Ids(allowed);
+        if (ids.Count == 0) return [];
+        var rows = Sql.Query(conn, "SELECT id, gitlab_id, branch = default_branch AS is_default FROM repos WHERE id IN (SELECT value FROM json_each(?))",
+            "[" + string.Join(",", ids) + "]");
+        return [.. rows.GroupBy(r => r.Long("gitlab_id"))
+            .SelectMany(g => g.Any(r => r.Long("is_default") == 1) ? g.Where(r => r.Long("is_default") == 1) : g)
+            .Select(r => r.Long("id")).Order()];
+    }
+
     /// <summary>Branch names the caller may ask for, default first. An error-message helper.</summary>
     public static List<string> BranchesAvailable(IReadOnlyList<long> allowed, SqliteConnection conn)
     {

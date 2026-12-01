@@ -67,7 +67,7 @@ public sealed class ScopeItem
     /// <summary>A repository: the branches and tags, as names or globs (v3.3, release/3.3.*); empty: every ref it is indexed at.</summary>
     public List<string> Refs { get; set; } = [];
     /// <summary>
-    /// The part of the source: a repository's folders (src/billing/), a knowledge source's documents by the start of their key
+    /// The part of the source: a knowledge source's documents by the start of their key
     /// (a Confluence space, a folder), a data connection's tables; empty: all of it.
     /// </summary>
     public List<string> Paths { get; set; } = [];

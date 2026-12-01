@@ -1003,18 +1003,6 @@ public static class McpHandlers
         caller?.Scope is { Length: > 0 } scope && Caller.Rules is { } rules && caller.Email is { Length: > 0 } email
             ? (rules.Find(email, scope) ?? throw new AclDenied(ScopeRules.NoSuchScope)).Packs : null;
 
-    /// <summary>A documentation answer with only what the packs given hold (each row's or the page's source).</summary>
-    static JsonNode? OnlyPacks(JsonNode? result, IReadOnlyList<string> packs)
-    {
-        bool Inside(JsonNode? row) => row?["source"]?.GetValue<string>() is not { } source || packs.Contains(source, StringComparer.OrdinalIgnoreCase);
-        return result switch
-        {
-            JsonArray rows => new JsonArray([.. rows.Where(Inside).Select(r => r?.DeepClone())]),
-            JsonObject page when !Inside(page) => null,
-            _ => result,
-        };
-    }
-
     /// <summary>
     /// scope_list, scope_current and scope_use: which scopes the person may use, which this session is locked to, and the person's
     /// explicit choice of another (or of none). A chat's scope is the chat's own: from a chat, scope_use is refused.
@@ -1073,10 +1061,13 @@ public static class McpHandlers
             var args = ToolRuntime.Validate(spec, request.Params?.Arguments);
             if (ToolCatalog.ScopeTools.Contains(name))
                 return ToolRuntime.Success(spec, await Task.Run(() => ScopeTool(name, args, CurrentCaller(request)), ct));
-            var result = await Task.Run(() => T.Dispatch(name, args, () => CurrentIdentity(request)), ct);
-            // In a scope that names packs, the documentation tools answer only from those.
-            if (name.StartsWith("docs_", StringComparison.Ordinal) && ScopePacks(CurrentCaller(request)) is { Count: > 0 } packs)
-                result = OnlyPacks(result, packs);
+            // In a scope that names packs, the documentation tools open only those.
+            var packs = name.StartsWith("docs_", StringComparison.Ordinal) ? ScopePacks(CurrentCaller(request)) : null;
+            var result = await Task.Run(() =>
+            {
+                Tools.PackScope.Value = packs;
+                return T.Dispatch(name, args, () => CurrentIdentity(request));
+            }, ct);
             return ToolRuntime.Success(spec, result);
         }
         catch (AclDenied exc)

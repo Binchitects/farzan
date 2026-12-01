@@ -1237,7 +1237,7 @@ export const topics = {
     about: `Named sets of ${coreIntelName}'s sources: repositories at their branches or tags, document sources, data connections and packs, each with its own people. A chat, a project or a coding session locked to a scope answers only from it.`,
     admin: true,
     parts: [
-      { name: 'Sources', text: 'What the scope holds. A repository takes its branches and tags (one a line, globs like release/3.* too); paths narrow any source to folders, document keys or tables. A derived scope has its parent\'s sources, and its own replace them or take them out.' },
+      { name: 'Sources', text: 'What the scope holds. A repository takes its branches and tags (one a line, globs like release/3.* too); paths narrow a document source to the start of its documents\' keys, and a data connection to its tables. A derived scope has its parent\'s sources, and its own replace them or take them out.' },
       { name: 'People', text: 'Who may use it (read) and change it (admin): people and groups, the directory\'s and the company sign-in\'s included. Each still sees only what each source lets them read: a scope only narrows.' },
       { name: 'Refresh sources', text: `Brings the list of sources up to date with ${coreIntelName}'s repositories, the knowledge sources, the data connections and the packs (it is done every five minutes too).` },
     ],

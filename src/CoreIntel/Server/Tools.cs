@@ -73,6 +73,9 @@ public sealed partial class Tools
         finally { conn.Dispose(); }
     }
 
+    /// <summary>In a scope that names packs: only those are searched (set around a call by the MCP handler).</summary>
+    public static readonly AsyncLocal<IReadOnlyList<string>?> PackScope = new();
+
     T RunPacks<T>(Func<List<Pack>, T> fn)
     {
         var paths = Registry.PackFiles(PacksDir);
@@ -81,6 +84,10 @@ public sealed partial class Tools
                 "No documentation packs are installed on this server, so there is nothing to look up. " +
                 "Do not retry -- this is a server configuration matter for the operator, not a query you can rephrase.");
         List<Pack> opened;
+        // In a scope that names packs, only those (none of them installed: nothing to answer from).
+        if (PackScope.Value is { Count: > 0 } named)
+            paths = [.. paths.Where(p => named.Contains(Path.GetFileNameWithoutExtension(p), StringComparer.OrdinalIgnoreCase))];
+        if (paths.Count == 0) return fn([]);
         try { opened = PackStore.OpenPacks(paths); }
         catch (Exception exc) { throw new DocsUnavailable("The installed documentation packs could not be opened; do not retry this query.", exc); }
         try { return fn(opened); }
@@ -125,6 +132,8 @@ public sealed partial class Tools
 
     static List<long> Scoped(SqliteConnection conn, Identity identity, string? branch)
     {
+        // In a scope, no branch named: the scope's own refs (its default branch where it holds it).
+        if (identity.Scope is not null && branch is null) return Queries.ScopeDefaults(identity.AllowedRepoIds, conn);
         var scoped = Queries.ScopeToBranch(identity.AllowedRepoIds, conn, branch);
         if (branch is not null && scoped.Count == 0 && identity.AllowedRepoIds.Count > 0)
         {

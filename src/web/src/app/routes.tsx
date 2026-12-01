@@ -39,6 +39,8 @@ export const routes: RouteObject[] = [
           { path: 'chat/assistants/:assistantId', handle: { fullBleed: true }, ...lazy(() => import('@/pages/chat/chat-page').then((m) => ({ Component: m.ChatPage }))) },
           { path: 'shared/:shareId', handle: { fullBleed: true }, ...lazy(() => import('@/pages/chat/shared-view').then((m) => ({ Component: m.SharedChatPage }))) },
           { path: 'projects', ...lazy(() => import('@/pages/projects/projects').then((m) => ({ Component: m.ProjectsPage }))) },
+          // A scope's own admins (not admins of the app) change it here; the admin space's Scopes page is the same.
+          { path: 'scopes', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
           { path: 'projects/:id', ...lazy(() => import('@/pages/projects/project').then((m) => ({ Component: m.ProjectPage }))) },
           { path: 'assistants', ...lazy(() => import('@/pages/assistants').then((m) => ({ Component: m.AssistantsPage }))) },
           { path: 'skills', ...lazy(() => import('@/pages/skills').then((m) => ({ Component: m.SkillsPage }))) },

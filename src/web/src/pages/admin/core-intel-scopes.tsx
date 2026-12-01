@@ -247,7 +247,7 @@ function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; o
       <Card>
         <CardHeader>
           <CardTitle>Sources</CardTitle>
-          <CardDescription>A repository's refs are branches or tags, one a line (v3.3, release/3.*); none: every ref it is indexed at. Paths narrow it: folders of a repository, the start of a document's key (a space, a folder), a connection's tables.</CardDescription>
+          <CardDescription>A repository's refs are branches or tags, one a line (v3.3, release/3.*); none: every ref it is indexed at. Paths narrow documents and data: the start of a document's key (a space, a folder), a connection's tables.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           {(items ?? []).length === 0 && <p className="text-sm text-muted-foreground">No sources of its own{d.scope.parent ? ': its parent\'s apply' : ''}.</p>}
@@ -267,7 +267,7 @@ function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; o
                 ) : (
                   <div />
                 )}
-                {s?.kind !== 'pack' ? (
+                {s?.kind === 'documents' || s?.kind === 'data' ? (
                   <textarea aria-label={`Paths of ${s?.name ?? item.source}`} className={textArea} disabled={!admin} value={item.paths} onChange={(e) => setItems((all) => all!.map((x, i) => (i === n ? { ...x, paths: e.target.value } : x)))} placeholder="all of it" />
                 ) : (
                   <div />

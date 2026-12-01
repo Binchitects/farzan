@@ -118,7 +118,7 @@ public static class ScopeEndpoints
         });
     }
 
-    private static async Task<IResult?> CheckAsync(ScopeRequest body, Guid? self, AppDbContext db, ScopeService scopes, CancellationToken ct)
+    private static async Task<IResult?> CheckAsync(ScopeRequest body, Guid? self, AppDbContext db, ScopeService scopes, AppUser me, CancellationToken ct)
     {
         if (body.Key is { } key && !ScopeService.KeyShape().IsMatch(key.Trim().ToLowerInvariant()))
         {
@@ -143,6 +143,11 @@ public static class ScopeEndpoints
             {
                 return AuthEndpoints.Problem(400, "items", "A source named is not one of Core Intel's.");
             }
+            var kinds = await db.CoreIntelSources.Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Kind, ct);
+            if (items.Any(i => kinds[i.SourceId] is SourceKinds.Repo or SourceKinds.Pack && (i.Paths?.Length ?? 0) > 0))
+            {
+                return AuthEndpoints.Problem(400, "items", "A repository is narrowed by its refs, a pack not at all: paths are for documents and data.");
+            }
             if (items.Any(i => (i.Refs?.Length ?? 0) > 100 || (i.Paths?.Length ?? 0) > 500 || (i.Refs ?? []).Concat(i.Paths ?? []).Any(r => r.Trim().Length is 0 or > 500)))
             {
                 return AuthEndpoints.Problem(400, "items", "An item's refs (at most 100) and paths (at most 500) are each 1 to 500 characters.");
@@ -150,7 +155,8 @@ public static class ScopeEndpoints
         }
         if (body.Parent is { } parent && parent != Guid.Empty)
         {
-            if (!await db.Scopes.AnyAsync(s => s.Id == parent, ct))
+            // A parent is one the person may use: deriving from another would show them its sources.
+            if (!await db.Scopes.AnyAsync(s => s.Id == parent, ct) || !(await scopes.RolesAsync(me, ct)).ContainsKey(parent))
             {
                 return AuthEndpoints.Problem(400, "parent", ScopeService.NoSuchScope);
             }
@@ -180,7 +186,8 @@ public static class ScopeEndpoints
         {
             return AuthEndpoints.Problem(400, "key", "A scope needs a key (product-v3.3) and a name.");
         }
-        if (await CheckAsync(body, null, db, scopes, ct) is { } bad)
+        var me = await Me(p, users);
+        if (await CheckAsync(body, null, db, scopes, me, ct) is { } bad)
         {
             return bad;
         }
@@ -189,7 +196,6 @@ public static class ScopeEndpoints
         {
             return AuthEndpoints.Problem(409, "key", $"There is a scope {key} already.");
         }
-        var me = await Me(p, users);
         var scope = new Scope
         {
             Key = key, Name = body.Name.Trim(), Description = body.Description?.Trim() ?? "", CreatedBy = me.Id,
@@ -230,7 +236,7 @@ public static class ScopeEndpoints
             await audit.WriteAsync("core-intel.scope.denied", found.Key, success: false, detail: "may use it, not change it", actor: me);
             return AuthEndpoints.Problem(403, "scope", "Only the scope's admins change it.");
         }
-        if (await CheckAsync(body, id, db, scopes, ct) is { } bad)
+        if (await CheckAsync(body, id, db, scopes, me, ct) is { } bad)
         {
             return bad;
         }
