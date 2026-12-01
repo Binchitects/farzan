@@ -27,7 +27,7 @@ public sealed record ReviewAnswer(bool Allow, string? Note = null);
 
 public sealed record ReviewRequest(string Reason);
 
-/// <summary>A rule to start from: the form opens filled with one, and Admin → Compliance adds some as they are.</summary>
+/// <summary>A rule to start from: the form opens filled with one, and Admin → Security → GRC adds some as they are.</summary>
 public sealed record RuleTemplate(string Name, string Description, string Detector, string[] Stages, string Action, string[] Models, string? Patterns, bool Strike,
     string[] Categories, string? Topics, bool ModelCheck, string[] Domains, string[] Extensions, string[] Kinds);
 

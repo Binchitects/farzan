@@ -34,7 +34,7 @@ Every person has their own account. Passwords must score 3 or more on zxcvbn, wi
 - `Llm.Tests/IdentityTests.Ten_failures_lock_the_account_from_any_address`
 - `Llm.Tests/ConcurrentSignInTests.Parallel_wrong_passwords_still_reach_the_lockout`
 
-**Watched by** `app:passwords` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:passwords` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** A password policy people are told about; no shared accounts; the first admin's password (ADMIN_PASSWORD) kept as a break-glass secret.
 
@@ -63,7 +63,7 @@ A session ends after an hour without activity and after 12 hours in any case (30
 - `Llm.Tests/IdentityTests.A_password_reset_ends_the_persons_sessions_and_only_the_new_password_works`
 - `Llm.Tests/IdentityTests.Disabling_signs_out_and_blocks_keys_and_enabling_undoes_it`
 
-**Watched by** `app:sessions`, `live:cookies` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:sessions`, `live:cookies` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide whether "keep me signed in" fits (for health data, set Auth:RememberMe no longer than Auth:SessionMax); screens locked when people step away.
 
@@ -94,7 +94,7 @@ People enrol an authenticator app and get recovery codes; an admin can reset a l
 - `Llm.Tests/CompanySignInTests.A_second_factor_required_of_someone_must_come_from_the_provider`
 - `Llm.Tests/SamlSignInTests.A_second_factor_required_of_someone_must_be_the_assertions_authentication_context`
 
-**Watched by** `app:two-factor` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:two-factor` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Choose who must use it (Settings → Sign-in: admins at least; everyone for health data); require a second factor at the identity provider for company sign-in.
 
@@ -233,7 +233,7 @@ An access review lists every privileged role given to a person, a group or every
 - `Llm.Tests/AccessReviewTests.A_review_lists_privileged_roles_their_groups_members_and_unused_accounts_and_revoking_takes_effect_at_once`
 - `Llm.Tests/AccessReviewTests.The_schedule_starts_a_review_when_one_is_due_tells_the_admins_and_disables_unused_accounts_when_asked`
 
-**Watched by** `app:access-review` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:access-review` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Name the reviewers (the Compliance officer role), finish each review by its due date, and review the directory's and SCIM's groups at their source as the review says.
 
@@ -296,7 +296,7 @@ The audit log keeps every sign-in, every change to people, groups, roles, settin
 - `Llm.Tests/EngineMoveTests.A_llama_cpp_model_moves_to_vllm_at_runtime_its_answer_in_flight_finishing_on_llama_cpp_first`
 - `Llm.Tests/FairUseTests.An_admin_takes_a_waiting_answer_out_and_stops_a_running_one_and_the_person_is_told_why`
 
-**Watched by** `app:audit-log` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:audit-log` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Someone reviews the audit log on a schedule.
 
@@ -324,7 +324,7 @@ Every service's logs go to Loki, searchable by container, level and text; how lo
 - `Llm.Tests/StorageTests.Lokis_retention_is_read_from_its_configuration`
 - `Llm.Tests/RecordRetentionTests.Loki_is_set_to_keep_logs_for_ninety_days_in_compose_and_in_the_chart`
 
-**Watched by** `app:log-retention` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:log-retention` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide how long logs are kept.
 
@@ -354,7 +354,7 @@ Each entry is sealed onto the one before it with SHA-256, under one lock for eve
 - `Llm.Tests/AuditChainTests.Many_writers_at_once_still_make_one_chain`
 - `Llm.Tests/ComplianceDefaultsTests.The_first_anchor_is_kept_with_the_logs_first_entries_not_a_day_after_the_start`
 
-**Watched by** `app:audit-chain` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:audit-chain` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Keep the audit volume's folder (DATA_DIR/audit) where the database's administrators cannot write, and back it up apart; restrict direct database access and keep its own logs.
 
@@ -382,7 +382,7 @@ Every entry, as it is written, in order and each once, by syslog (RFC 5424 over 
 - `Llm.Tests/AuditForwardTests.Each_entry_is_posted_once_in_order_signed_and_a_webhook_that_fails_gets_them_all_later`
 - `Llm.Tests/AuditForwardTests.Syslog_gets_each_entry_octet_counted_as_RFC_5424_with_failures_as_warnings`
 
-**Watched by** `app:audit-forwarding` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:audit-forwarding` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Run the SIEM, keep what it receives for as long as the frameworks ask (six years under HIPAA), and watch its alerts.
 
@@ -412,7 +412,7 @@ Prometheus and Alertmanager watch the stack; an alert that starts firing reaches
 - `Llm.Tests/NotificationsTests.A_system_alert_that_starts_firing_reaches_every_admin_once`
 - `Llm.Tests/OperationsTests.The_certificate_alerts_warn_thirty_days_before_and_are_critical_seven_days_before`
 
-**Watched by** `app:certificate` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:certificate` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Someone takes the alerts, around the clock where the company needs it.
 
@@ -443,7 +443,7 @@ Many failed sign-ins, an administrative role given, many exports by one person, 
 - `Llm.Tests/IncidentTests.Failed_sign_ins_an_admin_made_many_exports_and_a_failed_backup_each_raise_one_alert_to_every_admin`
 - `Llm.Tests/IncidentTests.An_incident_runs_from_its_alert_to_closure_with_the_GDPRs_72_hours_and_HIPAAs_60_days`
 
-**Watched by** `app:incidents` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:incidents` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Name who answers the alerts and runs incidents, know which supervisory authority to tell and how, and keep the incident-response runbook. Turn the watch off only where the company's SIEM, fed by the audit log, does the same watching.
 
@@ -469,7 +469,7 @@ The company sets how long chats are kept (a new installation starts from a year)
 - `Llm.Tests/RetentionTests.A_chat_past_its_groups_retention_is_deleted_with_its_files_and_one_under_legal_hold_is_not`
 - `Llm.Tests/ComplianceDefaultsTests.A_new_installation_holds_what_Arena_does_by_itself_and_each_check_left_is_the_companys_step_said_with_why`
 
-**Watched by** `app:chat-retention` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:chat-retention` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide the periods, and write them in the retention policy.
 
@@ -576,7 +576,7 @@ The signing keys, settings' secrets (directory, SSO, connectors) and tokens are 
 - `Llm.Tests/FileSealingTests.A_file_is_stored_encrypted_read_as_it_was_and_those_stored_before_are_sealed_by_the_job`
 - `Llm.Tests/FileSealingTests.Without_APP_KEY_files_are_stored_as_they_are_and_the_check_says_so`
 
-**Watched by** `app:data-key`, `app:files-sealed`, `live:disk` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:data-key`, `app:files-sealed`, `live:disk` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Keep APP_KEY with the company's secrets, apart from the backups; encrypt the hosts' disks.
 
@@ -600,13 +600,13 @@ A person asks from Your account (or an admin takes the request in for them) for 
 - `Llm.Tests/DataRequestTests.Restriction_stops_everything_that_learns_from_their_data_until_it_is_lifted`
 - `Llm.Tests/DataRequestTests.Erasure_removes_everything_of_theirs_takes_them_out_of_what_others_keep_and_certifies_what_is_kept`
 
-**Watched by** `app:data-requests` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:data-requests` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Name who answers them (a data protection officer, with the privacy.manage permission), verify who is asking, and tell people where to complain.
 
 ### DAT-07: Records are kept for set times, and no longer
 
-The audit log six years unless set (only ever from the start of its chain), the gateway's request log, the record of tool calls, the bell and the prompt log of API requests each for a period set under Settings → Data retention, removed by the hourly sweep and audited with counts; the services' logs 90 days (Loki's compactor) and metrics 30 days (Prometheus). Admin → Compliance lists how long each kind of data and record is kept, and what removes it.
+The audit log six years unless set (only ever from the start of its chain), the gateway's request log, the record of tool calls, the bell and the prompt log of API requests each for a period set under Settings → Data retention, removed by the hourly sweep and audited with counts; the services' logs 90 days (Loki's compactor) and metrics 30 days (Prometheus). Admin → Security → GRC lists how long each kind of data and record is kept, and what removes it.
 
 **Serves**
 
@@ -624,7 +624,7 @@ The audit log six years unless set (only ever from the start of its chain), the 
 
 - `Llm.Tests/RecordRetentionTests.Records_past_their_time_go_the_audit_log_only_from_the_start_of_its_chain_and_the_check_says_how_long_each_is_kept`
 
-**Watched by** `app:records-retention`, `app:log-retention` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:records-retention`, `app:log-retention` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide the periods, write them in the retention policy, and keep backups as long as it says.
 
@@ -661,7 +661,7 @@ The safeguards find e-mail addresses, phone, card, IBAN and social security numb
 - `Llm.Tests/PromptLogTests.A_chat_question_is_in_the_log_with_its_answers_state_and_why_it_failed`
 - `Llm.Tests/ComplianceDefaultsTests.A_new_installation_holds_what_Arena_does_by_itself_and_each_check_left_is_the_companys_step_said_with_why`
 
-**Watched by** `app:personal-data` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:personal-data` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide which models may see which data (a HIPAA BAA, a GDPR processing agreement with any provider outside the company), add the templates, and add the company's own identifiers as words or patterns.
 
@@ -726,7 +726,7 @@ Only Traefik's ports 80 and 443 are published, 80 only to redirect; TLS 1.2 and 
 - `Llm.Tests/ApiPassageTests.The_gateways_own_management_is_not_found_from_outside`
 - `Llm.Tests/CompanyCaTests.A_person_links_their_GitLab_token_once_the_company_CA_is_given_in_Settings_and_CoreIntel_gets_it_too`
 
-**Watched by** `live:tls`, `live:headers`, `live:csrf` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `live:tls`, `live:headers`, `live:csrf` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** A certificate from the company's CA or Let's Encrypt; the network around the hosts.
 
@@ -789,7 +789,7 @@ scripts/backup.sh backs up the databases, the settings and the files, with a sec
 - `Llm.Tests/ComplianceDefaultsTests.A_new_installation_without_a_backup_yet_is_due_and_a_day_on_it_fails`
 - `deploy/test_installer.py::test_Install_sets_the_daily_backup_or_says_how`
 
-**Watched by** `app:backups` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:backups` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Schedule the backups, keep the second copy off the host, keep the backups' key (BACKUP_KEY_FILE) apart from them with a copy in the company's vault, run the drill on a schedule, and encrypt pgBackRest's repository (its repo1-cipher-type and repo1-cipher-pass) when using it.
 
@@ -907,7 +907,7 @@ The notice the company sets (acceptable use, the privacy notice) is on the sign-
 - `Llm.Tests/NoticeTests.Without_a_notice_nothing_waits_and_the_check_asks_for_one`
 - `Llm.Tests/NoticeTests.With_two_factor_sign_in_to_set_up_as_well_the_notice_is_accepted_first_and_the_setup_follows`
 
-**Watched by** `app:notice` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:notice` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Write the notice and the policies it points to, keep them current, and set a new version when they change in substance.
 
@@ -967,7 +967,7 @@ A register of the risks to the company's information and its AI (Admin → Compl
 - `Llm.Tests/RiskRegisterTests.An_acceptance_names_who_why_and_until_when_and_a_treatment_has_its_actions_and_history`
 - `Llm.Tests/RiskRegisterTests.Only_those_who_manage_compliance_change_the_register_and_an_auditor_reads_it`
 
-**Watched by** `app:risks` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:risks` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Assess the risks at least once a year and after significant changes, with the owners who know them; management accepts the risks left, and the treatment's actions are done by their dates.
 
@@ -990,13 +990,13 @@ For each of ISO 27001's and ISO 42001's Annex A controls (Admin → Compliance �
 - `Llm.Tests/SoaTests.Each_Annex_A_control_says_whether_it_applies_and_why_how_far_and_what_serves_it`
 - `Llm.Tests/SoaTests.It_is_approved_once_every_control_is_decided_each_approval_a_version_kept_as_it_stood`
 
-**Watched by** `app:soa` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:soa` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide each control with the risk owners, approve the statement (the information security officer, or management), and approve it again after the risk assessment each year and when the scope changes.
 
 ### GOV-06: Policies are owned, approved, reviewed and read
 
-The company's policies (Admin → Compliance → Policies), adopted from the templates in docs/compliance or written there: each with an owner, the people who must read it (everyone, the admins, or groups), and versions. A draft is in force once a person approves it (a later version says what changed); its review is due after the period the policy sets; and each reader acknowledges the version in force under Your account, told of it in their bell. Every step is audited; every version, its approval and review, the acknowledgements and the texts in force are in the evidence.
+The company's policies (Admin → Security → GRC → Policies), adopted from the templates in docs/compliance or written there: each with an owner, the people who must read it (everyone, the admins, or groups), and versions. A draft is in force once a person approves it (a later version says what changed); its review is due after the period the policy sets; and each reader acknowledges the version in force under Your account, told of it in their bell. Every step is audited; every version, its approval and review, the acknowledgements and the texts in force are in the evidence.
 
 **Serves**
 
@@ -1019,13 +1019,13 @@ The company's policies (Admin → Compliance → Policies), adopted from the tem
 - `Llm.Tests/PolicyTests.A_policy_from_a_template_is_in_force_once_approved_and_each_reader_acknowledges_its_version`
 - `Llm.Tests/PolicyTests.A_new_version_says_what_changed_is_read_again_and_a_review_keeps_it_in_force`
 
-**Watched by** `app:policies` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:policies` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Adopt the policies that apply, fill in their brackets, have them approved by management, review each on time, and follow up with those who have not read them.
 
 ### GOV-07: Audits, their findings and corrective actions are kept
 
-The audit programme (Admin → Compliance → Audits): each audit, internal or an external body's (a certification's stages, surveillance, recertification, a SOC 2 period), with its scope, auditor, dates and conclusion. Each finding (a major or minor nonconformity, an observation, an opportunity) against a framework's clause and Arena's control, with its correction, root cause, corrective action, owner and date; a nonconformity's action is taken only once its root cause and action are said, and closed only when someone checks that it worked (else it opens again). The certificates and reports the company holds, with when they end; and waivers of a control not met for a time, by a person, with why, what makes up for it and until when (a year at most). Every step is audited and all of it is in the evidence.
+The audit programme (Admin → Security → GRC → Audits): each audit, internal or an external body's (a certification's stages, surveillance, recertification, a SOC 2 period), with its scope, auditor, dates and conclusion. Each finding (a major or minor nonconformity, an observation, an opportunity) against a framework's clause and Arena's control, with its correction, root cause, corrective action, owner and date; a nonconformity's action is taken only once its root cause and action are said, and closed only when someone checks that it worked (else it opens again). The certificates and reports the company holds, with when they end; and waivers of a control not met for a time, by a person, with why, what makes up for it and until when (a year at most). Every step is audited and all of it is in the evidence.
 
 **Serves**
 
@@ -1047,13 +1047,13 @@ The audit programme (Admin → Compliance → Audits): each audit, internal or a
 - `Llm.Tests/AuditTests.A_finding_is_acted_on_with_its_root_cause_and_closed_only_when_its_action_is_checked`
 - `Llm.Tests/AuditTests.The_check_wants_an_internal_audit_each_year_findings_in_time_certificates_current_and_waivers_decided`
 
-**Watched by** `app:audits` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:audits` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Plan internal audits that cover every clause and control over the certification cycle, by people who do not audit their own work; act on the findings by their dates; renew the certificates before they end.
 
 ### GOV-08: Suppliers are registered, agreed with and reviewed
 
-The supplier register (Admin → Compliance → Suppliers): each model provider, cloud, connector or other service, with what it provides, the kinds of data it receives (personal, health, confidential, code, payment), where, its certifications and reports, the agreements signed, its risk and a review its risk sets (six months high, a year medium, two years low). The services Arena connects to (cloud model servers, tool servers, knowledge connectors, the GitLab Core Intel reads, Hugging Face) are offered for the register until they are in it. Every change and review is audited, and the register is in the evidence.
+The supplier register (Admin → Security → GRC → Suppliers): each model provider, cloud, connector or other service, with what it provides, the kinds of data it receives (personal, health, confidential, code, payment), where, its certifications and reports, the agreements signed, its risk and a review its risk sets (six months high, a year medium, two years low). The services Arena connects to (cloud model servers, tool servers, knowledge connectors, the GitLab Core Intel reads, Hugging Face) are offered for the register until they are in it. Every change and review is audited, and the register is in the evidence.
 
 **Serves**
 
@@ -1075,13 +1075,13 @@ The supplier register (Admin → Compliance → Suppliers): each model provider,
 
 - `Llm.Tests/SupplierTests.What_Arena_connects_to_is_offered_until_registered_with_its_data_agreements_and_review`
 
-**Watched by** `app:suppliers` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:suppliers` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Register each supplier with what it gets, sign a DPA (and a BAA for health data) where it processes personal data, keep its certificates' dates current, and review it on time.
 
 ### GOV-09: AI systems are registered, classified, assessed and overseen
 
-The register of the company's AI systems (Admin → Compliance → AI systems): assistants, agents, apps and models, each with its purpose, intended use and whom it affects, its class under the EU AI Act (minimal, limited, high-risk with its Annex III area, or a prohibited practice) and the company's role (deployer, provider), its impact assessment in the assessor's name, its human oversight and its evaluation. A system is put into use only once its class, purpose and impact assessment are said, and for a high-risk one its area, oversight and evaluation; a prohibited practice is never in use. Reviewed each year (every six months when high-risk). The shared assistants, Agent Studio's workflows, the shared apps and the models are offered until registered. Audited, and in the evidence with each impact assessment.
+The register of the company's AI systems (Admin → Security → GRC → AI systems): assistants, agents, apps and models, each with its purpose, intended use and whom it affects, its class under the EU AI Act (minimal, limited, high-risk with its Annex III area, or a prohibited practice) and the company's role (deployer, provider), its impact assessment in the assessor's name, its human oversight and its evaluation. A system is put into use only once its class, purpose and impact assessment are said, and for a high-risk one its area, oversight and evaluation; a prohibited practice is never in use. Reviewed each year (every six months when high-risk). The shared assistants, Agent Studio's workflows, the shared apps and the models are offered until registered. Audited, and in the evidence with each impact assessment.
 
 **Serves**
 
@@ -1096,7 +1096,7 @@ The register of the company's AI systems (Admin → Compliance → AI systems): 
 
 - `Llm.Tests/AiGovernanceTests.An_AI_system_is_put_into_use_only_once_its_class_impact_oversight_and_evaluation_are_said`
 
-**Watched by** `app:ai-systems` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:ai-systems` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Register each AI system before it goes into use, with its owner; classify it under the AI Act with your counsel; assess its impact with the people it affects in mind; give each high-risk system its human oversight and evaluation, and its fundamental rights assessment where Article 27 asks for one.
 
@@ -1121,7 +1121,7 @@ Under the chat's box, people are told that answers are made by AI and can be wro
 
 ### GOV-11: Readiness is measured and the evidence is kept over time
 
-Each day once, every compliance check's result is kept (six years), so an audit over a period (SOC 2 Type II) reads it day by day. For each framework, Admin → Compliance says how ready the company is, from 0 to 100: Arena's controls that serve it holding now, their operator's parts attested within the year, and the checks of the management system its audit reads; with each gap and where it is put right. Each framework's auditor package is one download: its clauses with Arena's controls, their state and attestations, the checks' history over the period asked, the records its audit reads, and the drafts its scheme asks for (a Common Criteria Security Target, the AI Act's Annex IV for each high-risk system, a CSF profile). Each download is audited. A check that does not hold says what to do and why, with a step that one click takes where it can (audited, and refused without the permission of what it changes); a new installation starts from the defaults (rules, policy drafts, retention, the supplier register).
+Each day once, every compliance check's result is kept (six years), so an audit over a period (SOC 2 Type II) reads it day by day. For each framework, Admin → Security → GRC says how ready the company is, from 0 to 100: Arena's controls that serve it holding now, their operator's parts attested within the year, and the checks of the management system its audit reads; with each gap and where it is put right. Each framework's auditor package is one download: its clauses with Arena's controls, their state and attestations, the checks' history over the period asked, the records its audit reads, and the drafts its scheme asks for (a Common Criteria Security Target, the AI Act's Annex IV for each high-risk system, a CSF profile). Each download is audited. A check that does not hold says what to do and why, with a step that one click takes where it can (audited, and refused without the permission of what it changes); a new installation starts from the defaults (rules, policy drafts, retention, the supplier register).
 
 **Serves**
 
@@ -1150,7 +1150,7 @@ Each day once, every compliance check's result is kept (six years), so an audit 
 
 ### GOV-12: The management system is run, reviewed and measured
 
-Admin → Compliance → Management: each of Arena's controls has its owner in the company; management reviews are recorded with who took part, the minutes and the decisions, beside their inputs as the clause names them, drawn up from the system as it stood (the actions from the review before, the findings, the audits, the objectives and readiness, the risks); the security objectives are each measured by a compliance check's daily history, as the share of days it held against its target; and an auditor, who may only read, asks for evidence there and is answered. Audited, and in the evidence.
+Admin → Security → GRC → Management: each of Arena's controls has its owner in the company; management reviews are recorded with who took part, the minutes and the decisions, beside their inputs as the clause names them, drawn up from the system as it stood (the actions from the review before, the findings, the audits, the objectives and readiness, the risks); the security objectives are each measured by a compliance check's daily history, as the share of days it held against its target; and an auditor, who may only read, asks for evidence there and is answered. Audited, and in the evidence.
 
 **Serves**
 
@@ -1170,7 +1170,7 @@ Admin → Compliance → Management: each of Arena's controls has its owner in t
 - `Llm.Tests/ManagementTests.A_review_keeps_its_inputs_as_the_system_stood_and_objectives_are_measured_by_their_checks`
 - `Llm.Tests/ManagementTests.An_auditor_reads_and_asks_for_evidence_and_changes_nothing_else`
 
-**Watched by** `app:management` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:management` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Name each control's owner, hold the management review at least once a year with the leadership, set objectives that matter, and answer the auditors' requests in time.
 
@@ -1209,6 +1209,6 @@ Code → Security reviews a repository at a commit, read with the person's own a
 - `Llm.Tests/CodeArenaSyncTests.Code_Arena_reads_the_latest_security_review_of_its_branch_with_what_Fix_it_would_ask`
 - `Llm.Tests/SecurityReviewTests.Several_repositories_are_reviewed_one_after_the_other_then_looked_at_across_for_what_they_share`
 
-**Watched by** `app:vulnerabilities` (Admin → Compliance, and `./arenactl check compliance`)
+**Watched by** `app:vulnerabilities` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Load the advisories pack and renew it each day, review each repository at least monthly and before each release, and fix or accept what it finds within its time.

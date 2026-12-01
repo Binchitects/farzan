@@ -21,7 +21,7 @@ public sealed record SupplierView(Guid Id, string Name, string Kind, string? Ser
 public sealed record SupplierSuggestion(string Source, string Name, string Kind, string Service);
 
 /// <summary>
-/// The supplier register (Admin → Compliance → Suppliers): each supplier with the data it receives, where, its certifications
+/// The supplier register (Admin → Security → GRC → Suppliers): each supplier with the data it receives, where, its certifications
 /// and agreements, its risk and a review its risk sets (six months high, a year medium, two years low); and the services
 /// Arena connects to (cloud model servers, tool servers, knowledge connectors, the GitLab core-intel reads, Hugging Face) that
 /// it does not hold yet.

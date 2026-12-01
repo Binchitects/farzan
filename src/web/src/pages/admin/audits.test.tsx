@@ -9,7 +9,7 @@ const view = { frameworks: {}, coverage: {}, controls: [], checks: [], checkedAt
 const finding = { id: 'f1', auditId: 'a1', audit: 'Q3 internal audit', title: 'Two admins without a second factor', kind: 'minor', description: null, clause: 'iso27001 A.8.5', control: 'IAM-03',
   owner: 'it', due: '2026-01-01T00:00:00Z', late: true, correction: null, rootCause: 'Optional for admins', correctiveAction: 'Required', status: 'open', doneBy: null, verifiedBy: null, verification: null }
 
-describe('Admin → Compliance → Audits', () => {
+describe('Admin → Security → GRC → Audits', () => {
   it('shows the audits, findings, certificates and waivers, and takes a finding\'s action', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
@@ -21,7 +21,7 @@ describe('Admin → Compliance → Audits', () => {
       } }),
       'POST /api/admin/compliance/findings/f1/done': () => ({ json: { ...finding, status: 'done' } }),
     })
-    renderApp('/admin/compliance?tab=audits')
+    renderApp('/admin/security/grc?tab=audits')
     expect(await screen.findByText('Q3 internal audit')).toBeInTheDocument()
     expect(screen.getByText('1 finding, 1 open')).toBeInTheDocument()
     expect(screen.getByText('ISO 27001', { selector: 'span.flex-1' })).toBeInTheDocument()

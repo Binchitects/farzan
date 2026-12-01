@@ -162,7 +162,7 @@ function RequestRow({ r, mayAnswer }: { r: DataRequest; mayAnswer: boolean }) {
   )
 }
 
-/** Admin → Compliance: every data request, the open ones first by their due date. */
+/** Admin → Security → GRC: every data request, the open ones first by their due date. */
 export function DataRequestsSection({ mayAnswer }: { mayAnswer: boolean }) {
   const requests = useQuery(dataRequestsQuery)
   return (
@@ -205,7 +205,7 @@ export function PersonDataRequests({ person }: { person: { id: string; userName:
     <Card>
       <CardHeader>
         <CardTitle>Their data requests</CardTitle>
-        <CardDescription>A request {person.userName} made to you some other way (by email, in person): taken in here, it is answered from Admin → Compliance within a month.</CardDescription>
+        <CardDescription>A request {person.userName} made to you some other way (by email, in person): taken in here, it is answered from Admin → Security → GRC within a month.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {theirs.length > 0 && (

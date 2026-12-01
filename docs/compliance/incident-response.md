@@ -1,7 +1,7 @@
 # Incident response runbook
 
 What to do from the moment something looks wrong to the incident's closure,
-with Arena's incident register (Admin → Compliance → Security alerts and
+with Arena's incident register (Admin → Security → GRC → Security alerts and
 incidents) keeping the timeline and the law's clocks. Replace each [bracket]
 with your own; the register and the alerts are described in
 [Security alerts and incidents](README.md#security-alerts-and-incidents).
@@ -58,7 +58,7 @@ Stop the harm, then record **Contained** with how it was stopped:
 
 Before changing more than containment needs:
 
-- Admin → Compliance → **Download evidence**: the zip with the audit log's chain (its
+- Admin → Security → GRC → **Download evidence**: the zip with the audit log's chain (its
   hashes show nothing was changed), the incidents, access and settings.
 - Admin → Audit log, filtered to the people and time; the SIEM's copy of it.
 - Logs from Admin → Logs (Loki keeps 90 days) and the host's.
@@ -78,7 +78,7 @@ Keep evidence read only, note who handled it and when (chain of custody).
 | A controller you process for, or a covered entity (GDPR Art. 33(2), HIPAA 164.410) | without undue delay; [the contract's hours] | a note |
 | [Customers, insurers, the police] | [as contracts and law say] | a note |
 
-The check **Incidents handled within the law's time** in Admin → Compliance is
+The check **Incidents handled within the law's time** in Admin → Security → GRC is
 red while an incident is past a clock without its step.
 
 ## 6. Recover

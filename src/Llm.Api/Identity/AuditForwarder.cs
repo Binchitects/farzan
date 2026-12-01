@@ -27,7 +27,7 @@ public sealed class AuditForwardOptions
     public string? WebhookSecret { get; set; }
 }
 
-/// <summary>How far the audit log was sent on, for Admin → Compliance.</summary>
+/// <summary>How far the audit log was sent on, for Admin → Security → GRC.</summary>
 public sealed record AuditForwardState(long Sent, long Newest, DateTimeOffset? SentAt, string? Problem);
 
 /// <summary>

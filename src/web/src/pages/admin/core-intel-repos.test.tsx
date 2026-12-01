@@ -53,7 +53,7 @@ const rowOf = (c: HTMLElement, path: string) => within(c).getAllByRole('row').fi
 describe('admin indexing: repositories', () => {
   it('are found by name, path or group and narrowed by state, group, language and whether they are indexed', async () => {
     fakeApi(admin, routes())
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     await within(c).findByText('eal-core')
     expect(within(c).getByText('git fetch failed: 403', { selector: 'span.line-clamp-2' })).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('admin indexing: repositories', () => {
       repo(3, 'team-b/shim', { state: 'failed', progress: { state: 'failed', outcome: 'failed', message: 'Could not fetch it from GitLab: 403.' } }),
     ]
     fakeApi(admin, routes({ 'GET /api/admin/core-intel/repos': () => view(rows, { running: true }) }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     expect(await within(c).findByText('Reading files on main: 30 of 120')).toBeInTheDocument()
     expect(within(c).getByRole('progressbar', { name: 'team-a/eal-core: how far' })).toHaveAttribute('value', '25')
@@ -126,7 +126,7 @@ describe('admin indexing: repositories', () => {
         return { json: { status: 'started' } }
       },
     }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     await within(c).findByText('eal-core')
     expect(within(rowOf(c, 'team-a/eal-core')).getByText('Indexed')).toBeInTheDocument()
@@ -151,7 +151,7 @@ describe('admin indexing: repositories', () => {
           ? view([repo(1, 'team-a/eal-core')])
           : view([repo(1, 'team-a/eal-core', { state: 'indexing', progress: { state: 'files', branch: 'main', done: 3, total: 12, started: now } })], { running: true }),
     }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     expect(await within(c).findByText('Reading files on main: 3 of 12', {}, { timeout: 5000 })).toBeInTheDocument()
   })
@@ -168,7 +168,7 @@ describe('admin indexing: repositories', () => {
         }
       },
     }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     await within(c).findByText('eal-core')
     await userEvent.click(within(rowOf(c, 'team-a/eal-core')).getByRole('checkbox', { name: 'Select row' }))
@@ -203,7 +203,7 @@ describe('admin indexing: repositories', () => {
 
   it('shows no next run for a repository GitLab no longer lists, as it cannot be fetched', async () => {
     fakeApi(admin, routes({ 'GET /api/admin/core-intel/repos': () => view([repo(1, 'team-a/eal-core'), repo(5, 'team-c/moved', { listed: false })]) }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     await within(c).findByText('moved')
     expect(within(rowOf(c, 'team-a/eal-core')).getByText(/next pass in 10 minutes/)).toBeInTheDocument()
@@ -225,7 +225,7 @@ describe('admin indexing: repositories', () => {
         },
       }),
     }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     await within(c).findByText('eal-core')
     expect(within(rowOf(c, 'team-a/eal-core')).getByText(/next pass in 10 minutes/)).toBeInTheDocument()
@@ -272,7 +272,7 @@ describe('repository schedules', () => {
     const develop = branch({ branch: 'develop', default: false, sha: 'fedcba9876543210', message: 'Try the new decoder', error: 'clone failed' })
     const rows = [repo(1, 'team-a/eal-core', { branches: ['develop', 'release/*'], indexed: [branch(), develop] })]
     fakeApi(admin, routes({ 'GET /api/admin/core-intel/repos': () => view(rows) }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     await within(c).findByText('eal-core')
     const row = rowOf(c, 'team-a/eal-core')
@@ -293,7 +293,7 @@ describe('repository schedules', () => {
   it('shows what each repository is for, and an admin says it in their own words', async () => {
     const rows = [repo(1, 'team-a/eal-core', { purpose: 'Decodes frames from the radios.', purpose_source: 'readme' })]
     const calls = fakeApi(admin, routes({ 'GET /api/admin/core-intel/repos': () => view(rows), 'PATCH /api/admin/core-intel/repos/1': () => ({ json: { status: 'saved' } }) }))
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const c = await card()
     // The row stays two short lines; what it is for is in its details.
     await within(c).findByText('eal-core')

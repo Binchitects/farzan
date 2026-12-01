@@ -282,7 +282,7 @@ public sealed partial class AccessReviewSchedule(IServiceScopeFactory scopes, IO
             var review = await reviews.StartAsync("the schedule", ct);
             await scope.ServiceProvider.GetRequiredService<Notifications.Notifier>().ToAdminsAsync(new Notifications.News("compliance",
                 "An access review is due", $"Who holds privileged access, and the accounts unused for long: keep or revoke each by {review.DueAt:yyyy-MM-dd}.",
-                $"/admin/compliance/reviews/{review.Id}", $"access-review:{review.Id}"), ct);
+                $"/admin/security/grc/reviews/{review.Id}", $"access-review:{review.Id}"), ct);
         }
         if (await reviews.DisableUnusedAsync(ct) is > 0 and var n)
         {

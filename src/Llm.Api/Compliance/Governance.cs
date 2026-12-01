@@ -21,7 +21,7 @@ public sealed record EvidenceRequestView(Guid Id, string Text, string? Clause, s
     DateTimeOffset? AnsweredAt);
 
 /// <summary>
-/// Running the management system (Admin → Compliance → Management): each control's owner; the management reviews (9.3), their
+/// Running the management system (Admin → Security → GRC → Management): each control's owner; the management reviews (9.3), their
 /// inputs drawn up from the system as it stands; the security objectives (6.2), each measured by a check's daily history; and the
 /// auditors' requests for evidence, with their answers.
 /// </summary>

@@ -9,7 +9,7 @@ const view = { frameworks: {}, coverage: {}, controls: [], checks: [], checkedAt
 const policy = { id: 'p1', key: 'acceptable-use', title: 'Acceptable use policy', owner: 'ciso', audience: 'Everyone', groups: [], reviewMonths: 12, version: 1,
   approvedAt: '2026-10-01T00:00:00Z', approvedBy: 'admin', reviewDue: '2027-10-01T00:00:00Z', reviewOverdue: false, draft: null, acknowledged: 3, readers: 5 }
 
-describe('Admin → Compliance → Policies', () => {
+describe('Admin → Security → GRC → Policies', () => {
   it('lists each policy with its version, review and readers, and adopts a template', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
@@ -20,7 +20,7 @@ describe('Admin → Compliance → Policies', () => {
       'GET /api/admin/compliance/policies/p2/versions/1': () => ({ json: { text: '# AI policy\n\nThe text.' } }),
       'GET /api/admin/groups': () => ({ json: [] }),
     })
-    renderApp('/admin/compliance?tab=policies')
+    renderApp('/admin/security/grc?tab=policies')
     const row = await screen.findByRole('button', { name: /Acceptable use policy/ })
     expect(row).toHaveTextContent('v1 in force')
     expect(row).toHaveTextContent('read by 3 of 5')

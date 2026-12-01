@@ -53,13 +53,13 @@ knowledge, personal data and, where it applies, health information.
 9. [Company] knows the laws and contracts that apply to it: [the GDPR, HIPAA
    as a covered entity / business associate, contracts with customers, ...],
    and keeps the licences of the software and models it uses.
-10. Compliance is checked: Admin → Compliance every [month] by the information
+10. Compliance is checked: Admin → Security → GRC every [month] by the information
     security officer; an independent review every [year] by [internal audit /
     an outside auditor].
 
 ## Records
 
-The approved policies, the risk register, Admin → Compliance's evidence (one
+The approved policies, the risk register, Admin → Security → GRC's evidence (one
 zip with the controls, the checks, the attestations, the access reviews, the
 notice's acceptances, the incidents and the audit log's chain), management's
 reviews. Kept six years.

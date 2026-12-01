@@ -58,7 +58,7 @@ function OpenIncident({ alert, onClose }: { alert: SecurityAlert | null; onClose
       api<Incident>('/api/admin/compliance/incidents', { method: 'POST', body: { title, summary, severity, personalData: personal, healthData: health, alertId: alert?.id } }),
     onSuccess: (made) => {
       void queryClient.invalidateQueries({ queryKey: incidentsQuery.queryKey })
-      navigate(`/admin/compliance/incidents/${made.id}`)
+      navigate(`/admin/security/grc/incidents/${made.id}`)
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
@@ -118,7 +118,7 @@ function OpenIncident({ alert, onClose }: { alert: SecurityAlert | null; onClose
   )
 }
 
-/** Admin → Compliance: the security alerts raised, and the incident register. */
+/** Admin → Security → GRC: the security alerts raised, and the incident register. */
 export function IncidentsSection({ mayManage }: { mayManage: boolean }) {
   const data = useQuery(incidentsQuery)
   const [opening, setOpening] = useState<SecurityAlert | null | undefined>(undefined)
@@ -143,7 +143,7 @@ export function IncidentsSection({ mayManage }: { mayManage: boolean }) {
         <ul className="divide-y rounded-lg border bg-card">
           {incidents.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm">
-              <Link to={`/admin/compliance/incidents/${i.id}`} className="min-w-48 flex-1 font-medium text-primary-ink underline-offset-2 hover:underline">
+              <Link to={`/admin/security/grc/incidents/${i.id}`} className="min-w-48 flex-1 font-medium text-primary-ink underline-offset-2 hover:underline">
                 {i.title}
               </Link>
               <Badge variant={SEVERITY[i.severity]}>{i.severity}</Badge>
@@ -168,7 +168,7 @@ export function IncidentsSection({ mayManage }: { mayManage: boolean }) {
                 </time>
               </div>
               {a.incidentId ? (
-                <Link to={`/admin/compliance/incidents/${a.incidentId}`} className="text-xs text-primary-ink underline-offset-2 hover:underline">
+                <Link to={`/admin/security/grc/incidents/${a.incidentId}`} className="text-xs text-primary-ink underline-offset-2 hover:underline">
                   Its incident
                 </Link>
               ) : (
@@ -221,7 +221,7 @@ export function IncidentPage() {
   const open = i.status !== 'closed'
   return (
     <>
-      <Link to="/admin/compliance?tab=incidents" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/admin/security/grc?tab=incidents" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" /> Compliance
       </Link>
       <PageHeader

@@ -10,7 +10,7 @@ namespace Llm.Tests;
 
 /// <summary>
 /// The guard of docs/compliance/controls.yaml: what each control names (its tests, documents and checks) exists, the tests that
-/// prove a control carry its id and are named by it, and Admin → Compliance runs the checks beside the controls.
+/// prove a control carry its id and are named by it, and Admin → Security → GRC runs the checks beside the controls.
 /// </summary>
 [Collection(nameof(AppCollection))]
 public sealed partial class ComplianceControlsTests(AppFixture app)

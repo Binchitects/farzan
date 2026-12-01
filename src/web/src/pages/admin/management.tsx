@@ -337,7 +337,7 @@ function Requests({ mayManage }: { mayManage: boolean }) {
   )
 }
 
-/** Admin → Compliance → Management: owners, objectives, management reviews and the auditors' requests. */
+/** Admin → Security → GRC → Management: owners, objectives, management reviews and the auditors' requests. */
 export function ManagementSection({ mayManage, controls, checks }: { mayManage: boolean; controls: Control[]; checks: CheckResult[] }) {
   const reviews = useQuery({ queryKey: key('reviews'), queryFn: ({ signal }) => api<Review[]>('/api/admin/compliance/management-reviews', { signal }) })
   if (reviews.error) return <QueryError error={reviews.error} retry={() => reviews.refetch()} />

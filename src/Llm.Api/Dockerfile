@@ -24,7 +24,7 @@ COPY src/Llm.Core/ src/Llm.Core/
 COPY src/Llm.Api/ src/Llm.Api/
 # The skills that come with Arena, built into the app.
 COPY skills/ skills/
-# The compliance controls, which Admin → Compliance shows.
+# The compliance controls, which Admin → Security → GRC shows.
 COPY docs/compliance/controls.yaml docs/compliance/frameworks.yaml docs/compliance/
 COPY docs/compliance/catalogs/ docs/compliance/catalogs/
 COPY docs/compliance/policies/ docs/compliance/policies/

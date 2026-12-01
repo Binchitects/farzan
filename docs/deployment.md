@@ -812,7 +812,7 @@ models they may use.
 Core Intel reads GitLab with a **read-only** token (`read_api`, `read_repository`, an
 account that is at least Reporter where it should index): `GITLAB_URL` and
 `GITLAB_TOKEN` in `.env`. It answers each person within their own GitLab
-membership; it never needs admin. Indexing starts from **Admin → Indexing**.
+membership; it never needs admin. Indexing starts from **Admin → Core Intel → Code → Indexing**.
 
 Coding agents connect to Core Intel with the person's own API key (**Connect your
 tools** has the setups); nobody hands out a GitLab token. Core Intel asks the app
@@ -989,7 +989,7 @@ checksums alone where the key is not; `--restore` opens the backup into a
 private folder beside it and removes it after; `./arenactl backup --open DIR
 --to OUT` makes a plain copy to look into (remove it when done: it holds every
 secret of the stack); `./arenactl check restore` opens an encrypted backup by
-itself. Admin → Compliance shows whether the newest backup is encrypted.
+itself. Admin → Security → GRC shows whether the newest backup is encrypted.
 pgBackRest (below) encrypts its repository with its own `repo1-cipher-type` and
 `repo1-cipher-pass` (`PGBACKREST_REPO1_CIPHER_TYPE` and
 `PGBACKREST_REPO1_CIPHER_PASS` in the postgres service's environment), set

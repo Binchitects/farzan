@@ -26,7 +26,7 @@ test('a repository gets a branch from GitLab, is updated, and shows each branch 
   test.skip(!!missing, missing ?? '')
   const errors = watchConsole(page)
   await waitIdle(page)
-  await page.goto('/admin/indexing')
+  await page.goto('/admin/code/indexing')
   const repos = page.getByRole('region', { name: 'Repositories' })
   await repos.getByRole('searchbox').fill('eal-core')
   const row = repos.getByRole('row').filter({ hasText: 'root/eal-core' })
@@ -65,7 +65,7 @@ test('a repository gets a branch from GitLab, is updated, and shows each branch 
 test('the index schedule is set in words and shows the next passes', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'one browser changes the schedule at a time')
   test.skip((await (await page.request.get('/api/admin/core-intel/status')).json()).configured === false, 'needs Core Intel')
-  await page.goto('/admin/indexing')
+  await page.goto('/admin/code/indexing')
   const card = page.getByRole('region', { name: 'Schedule' })
   await expect(card.getByRole('switch', { name: 'Reindex on a schedule' })).toBeChecked()
   try {
@@ -91,7 +91,7 @@ test("a repository's index is removed and built anew", async ({ page, isMobile }
   const missing = await coreIntelMissing(page)
   test.skip(!!missing, missing ?? '')
   await waitIdle(page)
-  await page.goto('/admin/indexing')
+  await page.goto('/admin/code/indexing')
   const repos = page.getByRole('region', { name: 'Repositories' })
   await repos.getByRole('searchbox').fill('eal-core')
   const row = repos.getByRole('row').filter({ hasText: 'root/eal-core' })
@@ -113,7 +113,7 @@ test('a repository is given a schedule of its own in a batch, with an outcome, a
   // An core-intel from before repository schedules has none to show.
   test.skip(!(await (await page.request.get('/api/admin/core-intel/repos')).json()).schedule, 'needs an Core Intel with repository schedules')
   const errors = watchConsole(page)
-  await page.goto('/admin/indexing')
+  await page.goto('/admin/code/indexing')
   const repos = page.getByRole('region', { name: 'Repositories' })
   await repos.getByRole('searchbox').fill('eal-core')
   const row = repos.getByRole('row').filter({ hasText: 'root/eal-core' })

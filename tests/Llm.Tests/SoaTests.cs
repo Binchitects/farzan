@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Llm.Tests;
 
-/// <summary>The Statements of Applicability (Admin → Compliance → Statement of Applicability): each line, the approvals, the downloads.</summary>
+/// <summary>The Statements of Applicability (Admin → Security → GRC → Statement of Applicability): each line, the approvals, the downloads.</summary>
 [Collection(nameof(AppCollection))]
 public sealed class SoaTests(AppFixture app)
 {

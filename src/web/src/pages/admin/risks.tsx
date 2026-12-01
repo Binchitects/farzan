@@ -639,7 +639,7 @@ function ActionDialog({ pending, onClose, onSubmit }: { pending: boolean; onClos
   )
 }
 
-/** Admin → Compliance → Risks: the heat map, the register, and each risk's treatment, actions and history. */
+/** Admin → Security → GRC → Risks: the heat map, the register, and each risk's treatment, actions and history. */
 export function RisksSection({ mayManage, controls }: { mayManage: boolean; controls: string[] }) {
   const data = useQuery(risksQuery)
   const [residual, setResidual] = useState(true)

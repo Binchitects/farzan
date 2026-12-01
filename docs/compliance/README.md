@@ -61,7 +61,7 @@ of data the company decides on.
 Each control Arena provides is in [`controls.yaml`](controls.yaml): its id
 (`IAM-01`), what meets it, the frameworks' clauses it serves, where it is
 documented, the tests that prove it, the live checks that watch it, and the
-operator's part. The same file drives Admin → Compliance.
+operator's part. The same file drives Admin → Security → GRC.
 
 Nothing in it may go stale:
 
@@ -119,7 +119,7 @@ control cites a clause the catalog does not list, or when a document is gone.
 
 ## The Compliance center
 
-**Admin → Compliance** (the Owner and the **Compliance officer** role; the
+**Admin → Security → GRC** (the Owner and the **Compliance officer** role; the
 **Auditor** role reads it) shows, for each framework, the controls that serve
 it with how many are met now, and for each control:
 
@@ -189,7 +189,7 @@ a password) until it is set up or accepted.
 
 ## Risks
 
-Admin → Compliance → Risks is the risk register ISO 27001 (6.1.2, 6.1.3,
+Admin → Security → GRC → Risks is the risk register ISO 27001 (6.1.2, 6.1.3,
 8.2, 8.3), ISO 42001 (AI risks), SOC 2 (CC3) and HIPAA (164.308(a)(1)) ask for
 (GOV-04). Each risk has:
 
@@ -218,7 +218,7 @@ starts the register with the risks most installations share.
 
 ## Statement of Applicability
 
-Admin → Compliance → Statement of Applicability keeps ISO 27001's (6.1.3 d)
+Admin → Security → GRC → Statement of Applicability keeps ISO 27001's (6.1.3 d)
 and ISO 42001's (6.1.3) statements (GOV-05). For each Annex A control:
 
 - **whether it applies**, and why not when it does not (an exclusion needs its
@@ -237,7 +237,7 @@ the company starts one).
 
 ## Policies
 
-Admin → Compliance → Policies keeps the company's policies (GOV-06). Adopt
+Admin → Security → GRC → Policies keeps the company's policies (GOV-06). Adopt
 one of the templates (the policies in this folder and [the management
 system](isms.md)), or write one. Each has:
 
@@ -251,7 +251,7 @@ system](isms.md)), or write one. Each has:
   red a month past;
 - **acknowledgements**: each reader is told in their bell when a version
   comes into force, reads it under Your account → Policies to read, and says
-  so. Admin → Compliance shows who has not.
+  so. Admin → Security → GRC shows who has not.
 
 Every step is in the audit log. Each version, its approval and review, the
 acknowledgements and the texts in force are in the evidence (`policies.csv`,
@@ -261,7 +261,7 @@ everyone a month after it came into force.
 
 ## Audits, findings and certificates
 
-Admin → Compliance → Audits keeps the audit programme (GOV-07):
+Admin → Security → GRC → Audits keeps the audit programme (GOV-07):
 
 - **audits**: internal, or an external body's (a certification's stage 1 and
   2, surveillance, recertification, a SOC 2 period, an assessment), each with
@@ -285,7 +285,7 @@ major nonconformity past its date or a certificate that has ended.
 
 ## Suppliers
 
-Admin → Compliance → Suppliers is the supplier register (GOV-08). Each
+Admin → Security → GRC → Suppliers is the supplier register (GOV-08). Each
 supplier has what it provides; the kinds of data it receives (personal,
 health, confidential, code, payment) and where; its certifications and
 reports, with their dates; the agreements signed (a DPA, a HIPAA BAA, standard
@@ -301,7 +301,7 @@ service is missing, a review is past due, or an agreement is.
 
 ## AI systems
 
-Admin → Compliance → AI systems is the register of the company's AI systems
+Admin → Security → GRC → AI systems is the register of the company's AI systems
 that ISO/IEC 42001, the EU AI Act and NIST's AI RMF ask for (GOV-09): the
 assistants, agents (Automations' workflows), apps and models people use.
 Each has its purpose, intended use and whom it affects; its class under the
@@ -330,7 +330,7 @@ The chat's read-aloud is streamed as it plays and not kept: it is not marked.
 
 Each day once, every compliance check's result is kept, for six years: an audit
 over a period (SOC 2 Type II) reads it day by day (GOV-11). For each framework,
-Admin → Compliance says how ready the company is, from 0 to 100: Arena's
+Admin → Security → GRC says how ready the company is, from 0 to 100: Arena's
 controls that serve it holding now, their operator's parts attested within the
 year, and the checks of the management system its audit reads (the risk
 register, the Statement of Applicability, policies, audits, suppliers, access
@@ -356,7 +356,7 @@ Each download is in the audit log.
 
 ## Running the management system
 
-Admin → Compliance → Management (GOV-12):
+Admin → Security → GRC → Management (GOV-12):
 
 - **owners**: each of Arena's controls has its owner in the company, who runs
   its part and answers for it;
@@ -427,7 +427,7 @@ A person asks from **Your account → Your data** for one of: a copy of their
 data, their data to take elsewhere, a correction, their data's processing
 restricted, an objection to its processing, or their data erased; an admin with
 `privacy.manage` (the Compliance officer role has it) can take one in for them
-from Admin → Compliance. Each request is due a month after it comes in (GDPR
+from Admin → Security → GRC. Each request is due a month after it comes in (GDPR
 Article 12(3)); the admins are told when one comes in, the person when it is
 answered, and every step is in the audit log (`privacy.*`). The check
 **People's data requests answered in time** is red while one is past its month.
@@ -481,7 +481,7 @@ alerts webhook) for:
 A broken audit chain and a certificate near its end raise theirs where they
 are found. Each alert is raised once.
 
-**The incident register** (Admin → Compliance → Security alerts and incidents)
+**The incident register** (Admin → Security → GRC → Security alerts and incidents)
 takes an incident from an alert or by hand: what happened, its severity, and
 whether personal or health data may be involved. Its clocks run from when it
 was found: with personal data, 72 hours to tell the supervisory authority or
@@ -539,7 +539,7 @@ only; the gateway's request log keeps no prompts or answers.
 
 ## How long things are kept
 
-Admin → Compliance lists how long each kind of data and record is kept, and
+Admin → Security → GRC lists how long each kind of data and record is kept, and
 what removes it:
 
 | What | Kept | Set in |

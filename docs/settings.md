@@ -226,7 +226,7 @@ Every option the app reads has a place on this page, in one of three ways:
   moving (an external database, GitLab). Each says why in the code
   (`InstallSettings.Wiring`). Three that may look like settings are not:
   `Compliance:Starter` is read once, at a new installation's first start,
-  before anything can be saved (Admin → Compliance applies the same defaults a
+  before anything can be saved (Admin → Security → GRC applies the same defaults a
   step at a time); `Auth:AdminUserName` names the first admin, whose account
   it then protects; and `Keys:Watch`, off, would let a disabled person's API
   keys keep working.

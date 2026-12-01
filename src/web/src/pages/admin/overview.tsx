@@ -162,7 +162,7 @@ function IndexAlert({ configured, idx, error }: { configured: boolean; idx: Inde
   if (!configured) return null
   const open = (
     <Button size="sm" variant="outline" asChild>
-      <Link to="/admin/indexing">Open Indexing</Link>
+      <Link to="/admin/code/indexing">Open Indexing</Link>
     </Button>
   )
   if (error)

@@ -421,7 +421,7 @@ public static class SettingsCatalog
             { Max = 20000, Lines = 12 },
         new("Notice:Version", NoticeGroup, "Version", "Change it when the notice changes in substance: everyone accepts the new version at their next step in the app (a typo fix needs no new version).", SettingType.Text, SettingScope.Live)
             { Default = "1", Optional = false, Max = 64 },
-        new("Compliance:ReviewEveryDays", ComplianceGroup, "Review access every", "An access review (who holds privileged access, and the accounts unused for long) starts by itself this many days after the last one, and the admins are told. 0: only when started by hand (Admin → Compliance).", SettingType.WholeNumber, SettingScope.Live)
+        new("Compliance:ReviewEveryDays", ComplianceGroup, "Review access every", "An access review (who holds privileged access, and the accounts unused for long) starts by itself this many days after the last one, and the admins are told. 0: only when started by hand (Admin → Security → GRC).", SettingType.WholeNumber, SettingScope.Live)
             { Default = "90", Unit = "days", Min = 0, Max = 365, Optional = false },
         new("Compliance:UnusedDays", ComplianceGroup, "An account is unused after", "Nobody signed in to it for this many days: it is in the next access review, and disabled when the next setting says so.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "90", Unit = "days", Min = 7, Max = 3650, Optional = false },

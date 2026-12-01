@@ -234,7 +234,7 @@ function PolicyDialog({ id, mayManage, onClose }: { id: string; mayManage: boole
   )
 }
 
-/** Admin → Compliance → Policies: the company's policies, each in force or a draft, its review and who has read it. */
+/** Admin → Security → GRC → Policies: the company's policies, each in force or a draft, its review and who has read it. */
 export function PoliciesSection({ mayManage }: { mayManage: boolean }) {
   const queryClient = useQueryClient()
   const data = useQuery(policiesQuery)

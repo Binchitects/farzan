@@ -1,6 +1,6 @@
 # The controls Arena provides, and what proves each one.
 #
-# The source of truth for docs/compliance/, Admin → Compliance and the guard test
+# The source of truth for docs/compliance/, Admin → Security → GRC and the guard test
 # (tests/Llm.Tests/ComplianceControlsTests.cs), which fails when anything named here
 # is gone. Each control:
 #   id         area and number (IAM-01); never reused for something else
@@ -15,7 +15,7 @@
 #   docs       where it is documented: a file under docs/ and a section's anchor
 #   tests      what proves it: Project/Class.Method for .NET (the method carries
 #              [Trait("Control", "<id>")]), deploy/test_x.py::test_name for Python
-#   checks     what watches it live: app:<id> (inside the app, Admin → Compliance)
+#   checks     what watches it live: app:<id> (inside the app, Admin → Security → GRC)
 #              or live:<id> (from outside, deploy/scripts/compliance-check.py)
 #   operator   the part of the company that runs it
 
@@ -682,7 +682,7 @@ controls:
       and the prompt log of API requests each for a period set under
       Settings → Data retention, removed by
       the hourly sweep and audited with counts; the services' logs 90 days
-      (Loki's compactor) and metrics 30 days (Prometheus). Admin → Compliance
+      (Loki's compactor) and metrics 30 days (Prometheus). Admin → Security → GRC
       lists how long each kind of data and record is kept, and what removes it.
     frameworks:
       iso27001: [A.5.33, A.8.10, A.8.15]
@@ -1115,7 +1115,7 @@ controls:
   - id: GOV-06
     title: Policies are owned, approved, reviewed and read
     meets: >-
-      The company's policies (Admin → Compliance → Policies), adopted from the
+      The company's policies (Admin → Security → GRC → Policies), adopted from the
       templates in docs/compliance or written there: each with an owner, the
       people who must read it (everyone, the admins, or groups), and versions.
       A draft is in force once a person approves it (a later version says
@@ -1149,7 +1149,7 @@ controls:
   - id: GOV-07
     title: Audits, their findings and corrective actions are kept
     meets: >-
-      The audit programme (Admin → Compliance → Audits): each audit, internal
+      The audit programme (Admin → Security → GRC → Audits): each audit, internal
       or an external body's (a certification's stages, surveillance,
       recertification, a SOC 2 period), with its scope, auditor, dates and
       conclusion. Each finding (a major or minor nonconformity, an
@@ -1185,7 +1185,7 @@ controls:
   - id: GOV-08
     title: Suppliers are registered, agreed with and reviewed
     meets: >-
-      The supplier register (Admin → Compliance → Suppliers): each model
+      The supplier register (Admin → Security → GRC → Suppliers): each model
       provider, cloud, connector or other service, with what it provides, the
       kinds of data it receives (personal, health, confidential, code,
       payment), where, its certifications and reports, the agreements signed,
@@ -1218,7 +1218,7 @@ controls:
   - id: GOV-09
     title: AI systems are registered, classified, assessed and overseen
     meets: >-
-      The register of the company's AI systems (Admin → Compliance → AI
+      The register of the company's AI systems (Admin → Security → GRC → AI
       systems): assistants, agents, apps and models, each with its purpose,
       intended use and whom it affects, its class under the EU AI Act
       (minimal, limited, high-risk with its Annex III area, or a prohibited
@@ -1277,7 +1277,7 @@ controls:
     meets: >-
       Each day once, every compliance check's result is kept (six years), so
       an audit over a period (SOC 2 Type II) reads it day by day. For each
-      framework, Admin → Compliance says how ready the company is, from 0 to
+      framework, Admin → Security → GRC says how ready the company is, from 0 to
       100: Arena's controls that serve it holding now, their operator's parts
       attested within the year, and the checks of the management system its
       audit reads; with each gap and where it is put right. Each framework's
@@ -1315,7 +1315,7 @@ controls:
   - id: GOV-12
     title: The management system is run, reviewed and measured
     meets: >-
-      Admin → Compliance → Management: each of Arena's controls has its
+      Admin → Security → GRC → Management: each of Arena's controls has its
       owner in the company; management reviews are recorded with who took
       part, the minutes and the decisions, beside their inputs as the clause
       names them, drawn up from the system as it stood (the actions from the

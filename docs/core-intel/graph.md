@@ -141,7 +141,7 @@ sentence that says something (not a heading, badge, image, table, code or
 comment), else its package's description (`package.json`, a `.csproj`,
 `pyproject.toml`, `setup.cfg`, `setup.py`, `Cargo.toml`, `pom.xml`,
 `composer.json`), else what its code is ("A C# service of 120 files (src/,
-tests/)."). An admin can say it in their own words (Admin → Indexing → a
+tests/)."). An admin can say it in their own words (Admin → Core Intel → Code → Indexing → a
 repository → What it is for): that line stays over the passes until it is
 given back. `overview` gives it as `purpose`, and `system_map`'s hubs as
 `what`.

@@ -11,14 +11,14 @@ const system = { id: 's1', name: 'HR screening assistant', kind: 'assistant', so
   impactAssessedAt: null, impactAssessedBy: null, inUseSince: null, reviewDue: '2027-01-01T00:00:00Z', reviewOverdue: false, retiredAt: null,
   missing: ['its impact assessment', 'its human oversight', 'its evaluation'] }
 
-describe('Admin → Compliance → AI systems', () => {
+describe('Admin → Security → GRC → AI systems', () => {
   it('shows what a system needs before use, and puts it into use when asked', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
       'GET /api/admin/compliance/ai-systems': () => ({ json: { systems: [system], suggested: [{ source: 'assistant:a1', name: 'Policy helper', kind: 'assistant' }] } }),
       'POST /api/admin/compliance/ai-systems/s1/in-use': () => ({ status: 400, json: { status: 'ai-system', error: 'Not yet: its impact assessment.' } }),
     })
-    renderApp('/admin/compliance?tab=ai')
+    renderApp('/admin/security/grc?tab=ai')
     const row = await screen.findByRole('button', { name: /HR screening assistant/ })
     expect(row).toHaveTextContent('High-risk')
     expect(row).toHaveTextContent('3 to say first')

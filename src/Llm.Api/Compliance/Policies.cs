@@ -18,7 +18,7 @@ public sealed record PolicySettings(string? Title, string? Owner, Audience Audie
 
 public sealed record PolicyDraft(string? Text, string? Changes);
 
-/// <summary>A policy as Admin → Compliance → Policies lists it: the version in force, a draft if any, the review and the acknowledgements.</summary>
+/// <summary>A policy as Admin → Security → GRC → Policies lists it: the version in force, a draft if any, the review and the acknowledgements.</summary>
 public sealed record PolicyView(Guid Id, string Key, string Title, string? Owner, Audience Audience, Guid[] Groups, int ReviewMonths, int? Version,
     DateTimeOffset? ApprovedAt, string? ApprovedBy, DateTimeOffset? ReviewDue, bool ReviewOverdue, int? Draft, int Acknowledged, int Readers);
 
@@ -29,7 +29,7 @@ public sealed record PolicyVersionView(Guid Id, int Version, string? Changes, st
 public sealed record PolicyToRead(Guid VersionId, string Key, string Title, int Version, DateTimeOffset ApprovedAt, DateTimeOffset? AcknowledgedAt);
 
 /// <summary>
-/// The company's policies, governed (Admin → Compliance → Policies): each from one of the templates in docs/compliance or
+/// The company's policies, governed (Admin → Security → GRC → Policies): each from one of the templates in docs/compliance or
 /// written here, with an owner, the people who must read it, versions approved by a person, a review date its period
 /// sets, and each reader's acknowledgement of the version in force. Every step is audited.
 /// </summary>

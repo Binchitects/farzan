@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, BookOpenText, FolderKanban, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, Gauge, Shield, Sparkles } from 'lucide-react'
+import { Activity, AppWindow, BookOpenText, FolderKanban, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, FileCode, Gauge, Shield, Sparkles } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -17,6 +17,8 @@ export interface NavItem {
   feature?: string
   /** The feature permissions it needs, any of them (Admin → Access): left out for a person who holds none. */
   may?: string[]
+  /** A page made of tabs: shown while any tab is (each tab keeps its own permission and feature). */
+  tabs?: NavItem[]
 }
 
 export interface NavSection {
@@ -35,6 +37,18 @@ export const spaces: { id: Space; title: string; icon: LucideIcon }[] = [
   { id: 'admin', title: 'Admin', icon: Shield },
 ]
 export const spaceTitle = (id: Space) => spaces.find((s) => s.id === id)!.title
+
+/** Admin → Security's tabs, each with its own gate: the entry shows while any of them does. */
+export const securityTabs: NavItem[] = [
+  { title: 'Code findings', path: '/admin/security/code', icon: ScanSearch, permission: 'reviews.admin', feature: 'code-studio' },
+  { title: 'GRC', path: '/admin/security/grc', icon: BadgeCheck, permission: 'compliance.read' },
+]
+
+/** Admin → Core Intel → Code's tabs. */
+export const codeTabs: NavItem[] = [
+  { title: 'Indexing', path: '/admin/code/indexing', icon: Database, permission: 'core-intel.manage', feature: 'core-intel' },
+  { title: 'Explore', path: '/admin/code/explore', icon: Telescope, permission: 'core-intel.explore', feature: 'core-intel' },
+]
 
 /** Each tab's groups, the most used first. */
 export const navigation: NavSection[] = [
@@ -119,7 +133,7 @@ export const navigation: NavSection[] = [
     ],
   },
   {
-    title: 'People',
+    title: 'Organization',
     space: 'admin',
     adminOnly: true,
     items: [
@@ -127,19 +141,31 @@ export const navigation: NavSection[] = [
       { title: 'Groups', path: '/admin/groups', icon: UsersRound, keywords: ['teams', 'access', 'directory groups', 'permissions'], permission: 'people.read' },
       { title: 'Access', path: '/admin/access', icon: ShieldCheck, keywords: ['roles', 'permissions', 'rules', 'who may', 'deny', 'allow', 'check'], permission: 'access.read' },
       { title: 'Sign-in', path: '/admin/sign-in', icon: KeyRound, keywords: ['ldap', 'directory', 'active directory', '2fa'], permission: 'settings.read' },
+      { title: 'Broadcasts', path: '/admin/broadcasts', icon: Megaphone, keywords: ['announce', 'announcement', 'message everyone', 'banner', 'maintenance', 'notice'], permission: 'broadcasts.send' },
+      { title: 'Feedback', path: '/admin/feedback', icon: MessageSquareHeart, keywords: ['ideas', 'problems', 'praise', 'send feedback', 'suggestions', 'bugs'], permission: 'feedback.manage' },
     ],
   },
   {
-    title: 'AI',
+    title: 'Infrastructure',
     space: 'admin',
     adminOnly: true,
     items: [
       { title: 'Models', path: '/admin/models', icon: Boxes, keywords: ['switch', 'load', 'llama', 'library', 'gguf', 'permissions'], permission: 'models.read' },
       { title: 'Tools', path: '/admin/tools', icon: Wrench, keywords: ['mcp', 'core-intel', 'image generation', 'calculator', 'permissions', 'openapi', 'api'], permission: 'tools.read' },
       { title: 'Plugins', path: '/admin/plugins', icon: Blocks, keywords: ['catalog', 'install', 'jira', 'gitlab issues', 'oauth', 'integrations'], permission: 'plugins.read' },
+      { title: 'Storage', path: '/admin/storage', icon: HardDrive, keywords: ['disk', 'space', 'files', 'uploads', 'database', 'backups', 'quota', 'clean up', 'models', 'logs'], permission: 'storage.read' },
+    ],
+  },
+  {
+    title: 'Security and Setup',
+    space: 'admin',
+    adminOnly: true,
+    items: [
+      { title: 'Settings', path: '/admin/settings', icon: Settings, keywords: ['configuration', 'config', 'env', 'network access', 'ip', 'prices'], permission: 'settings.read' },
       { title: 'Safeguards', path: '/admin/safeguards', icon: ShieldAlert, keywords: ['guardrails', 'dlp', 'secrets', 'personal data', 'pii', 'blocked words', 'moderation', 'jailbreak', 'prompt injection', 'review', 'refused'], permission: 'safeguards.read' },
-      { title: 'Knowledge', path: '/admin/knowledge', icon: Library, keywords: ['documents', 'wiki', 'gitlab', 'folder', 'website', 'confluence', 'sharepoint', 'search', 'embeddings', 'rag'], permission: 'knowledge.read' },
-      { title: 'Data sources', path: '/admin/data-sources', icon: Database, keywords: ['ask your data', 'postgres', 'postgresql', 'sql', 'database', 'connection', 'read only', 'tables'], permission: 'data.manage', feature: 'data' },
+      { title: 'Security', path: '/admin/security', icon: ScanSearch, keywords: ['vulnerabilities', 'cve', 'findings', 'exploited', 'sbom', 'risks accepted', 'secrets', 'advisories', 'scanners', 'policies', 'grc', 'compliance', 'iso 27001', 'soc 2', 'hipaa', 'gdpr', 'controls', 'evidence', 'attest', 'auditor'], tabs: securityTabs },
+      { title: 'Audit log', path: '/admin/audit', icon: ScrollText, keywords: ['events', 'history', 'security'], permission: 'audit.read' },
+      { title: 'Prompt log', path: '/admin/prompts', icon: ScrollText, keywords: ['prompts', 'questions', 'answers', 'review', 'what people asked', 'log', 'report', 'injection'], permission: 'prompts.review' },
     ],
   },
   {
@@ -147,43 +173,40 @@ export const navigation: NavSection[] = [
     space: 'admin',
     adminOnly: true,
     items: [
-      { title: 'Indexing', path: '/admin/indexing', icon: Database, keywords: ['gitlab', 'repositories', 'index'], permission: 'core-intel.manage', feature: 'core-intel' },
+      { title: 'Knowledge', path: '/admin/knowledge', icon: Library, keywords: ['documents', 'wiki', 'gitlab', 'folder', 'website', 'confluence', 'sharepoint', 'search', 'embeddings', 'rag'], permission: 'knowledge.read' },
+      { title: 'Data sources', path: '/admin/data-sources', icon: Database, keywords: ['ask your data', 'postgres', 'postgresql', 'sql', 'database', 'connection', 'read only', 'tables'], permission: 'data.manage', feature: 'data' },
       { title: 'Packs', path: '/admin/packs', icon: Package, keywords: ['knowledge packs'], permission: 'core-intel.manage', feature: 'core-intel' },
+      { title: 'Code', path: '/admin/code', icon: FileCode, keywords: ['gitlab', 'repositories', 'index', 'indexing', 'explore', 'symbols', 'search code'], tabs: codeTabs },
       { title: 'Scopes', path: '/admin/scopes', icon: Boxes, keywords: ['scope', 'product', 'version', 'branches', 'access', 'repositories', 'documents', 'data'], permission: 'core-intel.scopes' },
-      { title: 'Explore', path: '/admin/explore', icon: Telescope, keywords: ['symbols', 'search code'], permission: 'core-intel.explore', feature: 'core-intel' },
-    ],
-  },
-  {
-    title: 'Governance',
-    space: 'admin',
-    adminOnly: true,
-    items: [
-      { title: 'Security', path: '/admin/security', icon: ScanSearch, keywords: ['vulnerabilities', 'cve', 'findings', 'exploited', 'sbom', 'risks accepted', 'secrets', 'advisories'], permission: 'reviews.admin', feature: 'code-studio' },
-      { title: 'Compliance', path: '/admin/compliance', icon: BadgeCheck, keywords: ['iso 27001', 'soc 2', 'hipaa', 'gdpr', 'audit', 'controls', 'evidence', 'attest', 'policy', 'auditor'], permission: 'compliance.read' },
-      { title: 'Audit log', path: '/admin/audit', icon: ScrollText, keywords: ['events', 'history', 'security'], permission: 'audit.read' },
-      { title: 'Prompt log', path: '/admin/prompts', icon: ScrollText, keywords: ['prompts', 'questions', 'answers', 'review', 'what people asked', 'log'], permission: 'prompts.review' },
-      { title: 'Feedback', path: '/admin/feedback', icon: MessageSquareHeart, keywords: ['ideas', 'problems', 'praise', 'send feedback', 'suggestions', 'bugs'], permission: 'feedback.manage' },
-      { title: 'Broadcasts', path: '/admin/broadcasts', icon: Megaphone, keywords: ['announce', 'announcement', 'message everyone', 'banner', 'maintenance', 'notice'], permission: 'broadcasts.send' },
-    ],
-  },
-  {
-    title: 'System',
-    space: 'admin',
-    adminOnly: true,
-    items: [
-      { title: 'Settings', path: '/admin/settings', icon: Settings, keywords: ['configuration', 'config', 'env'], permission: 'settings.read' },
-      { title: 'Storage', path: '/admin/storage', icon: HardDrive, keywords: ['disk', 'space', 'files', 'uploads', 'database', 'backups', 'quota', 'clean up', 'models', 'logs'], permission: 'storage.read' },
     ],
   },
 ]
 
-/** What a person sees: an admin section's pages by the permissions they hold (all of them for an Owner), without the features that are off or that they may not use. */
-export function visibleNavigation(me: { isAdmin: boolean; permissions?: string[]; featuresOff?: string[]; denied?: string[] }): NavSection[] {
+/** Pages that moved in 8.5: their old address, and where it is now (the rest of the path, query and anchor kept). */
+export const movedPages: { from: string; to: string }[] = [
+  { from: '/admin/compliance', to: '/admin/security/grc' },
+  { from: '/admin/indexing', to: '/admin/code/indexing' },
+  { from: '/admin/explore', to: '/admin/code/explore' },
+]
+
+/** Whether a person may open an admin page (or tab): its permission, or an Owner; its feature on; a feature permission held. */
+function itemVisible(me: { isAdmin: boolean; permissions?: string[]; featuresOff?: string[]; denied?: string[] }, item: NavItem, adminOnly: boolean): boolean {
+  if (item.tabs) return visibleTabs(me, item.tabs).length > 0
   const held = new Set(me.permissions ?? [])
   const off = new Set(me.featuresOff ?? [])
+  if (adminOnly && !me.isAdmin && !((item.permission && held.has(item.permission)) || item.anyOf?.some((k) => held.has(k)))) return false
+  return (!item.feature || !off.has(item.feature)) && mayOpen(me, item)
+}
+
+/** The tabs of a page the person may open, in order. */
+export function visibleTabs(me: { isAdmin: boolean; permissions?: string[]; featuresOff?: string[]; denied?: string[] }, tabs: NavItem[]): NavItem[] {
+  return tabs.filter((t) => itemVisible(me, t, true))
+}
+
+/** What a person sees: an admin section's pages by the permissions they hold (all of them for an Owner), without the features that are off or that they may not use. */
+export function visibleNavigation(me: { isAdmin: boolean; permissions?: string[]; featuresOff?: string[]; denied?: string[] }): NavSection[] {
   return navigation
-    .map((s) => (!s.adminOnly || me.isAdmin ? s : { ...s, items: s.items.filter((i) => (i.permission && held.has(i.permission)) || i.anyOf?.some((k) => held.has(k))) }))
-    .map((s) => ({ ...s, items: s.items.filter((i) => (!i.feature || !off.has(i.feature)) && mayOpen(me, i)) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => itemVisible(me, i, !!s.adminOnly)) }))
     .filter((s) => s.items.length > 0)
 }
 
@@ -199,11 +222,11 @@ export const innerPages: NavItem[] = [
 /** The tab a path's page is under; the workspace for one not in the sidebar. */
 export function spaceOf(pathname: string): Space {
   const item = findNavItem(pathname)
-  return (item && navigation.find((s) => s.items.includes(item))?.space) ?? 'work'
+  return (item && navigation.find((s) => s.items.some((i) => i === item || i.tabs?.includes(item)))?.space) ?? 'work'
 }
 
 export function findNavItem(pathname: string): NavItem | undefined {
-  const all = [...navigation.flatMap((s) => s.items), ...innerPages]
+  const all = [...navigation.flatMap((s) => [...s.items, ...s.items.flatMap((i) => i.tabs ?? [])]), ...innerPages]
   return all
     .filter((i) => (i.path === '/' ? pathname === '/' : pathname === i.path || pathname.startsWith(i.path + '/')))
     .sort((a, b) => b.path.length - a.path.length)[0]

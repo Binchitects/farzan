@@ -15,13 +15,13 @@ const risk = (over: Partial<Risk> = {}): Risk => ({
   closedAt: null, createdBy: 'admin', createdAt: '2026-10-27T00:00:00Z', updatedAt: '2026-10-27T00:00:00Z', openActions: 0, lateActions: 0, ...over,
 })
 
-describe('Admin → Compliance → Risks', () => {
+describe('Admin → Security → GRC → Risks', () => {
   it('shows the heat map and the register, a cell filtering the list', async () => {
     fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
       'GET /api/admin/compliance/risks': () => ({ json: [risk(), risk({ id: 'r2', title: 'Backups are lost', likelihood: 4, impact: 5, score: 20, level: 'critical', residualLikelihood: null, residualImpact: null, residualScore: null, residualLevel: null, reviewOverdue: true, reviewDue: '2026-01-01T00:00:00Z' })] }),
     })
-    renderApp('/admin/compliance?tab=risks')
+    renderApp('/admin/security/grc?tab=risks')
     expect(await screen.findByText('An admin account is taken over')).toBeInTheDocument()
     expect(screen.getByText('2 open, 1 with a review or an action past due. A cell filters the list.')).toBeInTheDocument()
     // As left after treatment: the first at 1×5, the second (not assessed yet) at 4×5.
@@ -39,7 +39,7 @@ describe('Admin → Compliance → Risks', () => {
       'GET /api/admin/compliance/risks/assets': () => ({ json: [{ group: 'Arena', name: "Arena's database (Postgres)" }] }),
       'POST /api/admin/compliance/risks': () => ({ json: risk() }),
     })
-    renderApp('/admin/compliance?tab=risks')
+    renderApp('/admin/security/grc?tab=risks')
     expect(await screen.findByText(/The register is empty/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Register a risk/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Register a risk' })
@@ -60,7 +60,7 @@ describe('Admin → Compliance → Risks', () => {
       'GET /api/admin/compliance/risks/r1': () => ({ json: { risk: risk(), actions: [{ id: 'a1', text: 'Two-factor for admins', owner: 'it', due: '2099-01-01T00:00:00Z', doneAt: null, doneBy: null }], events: [{ id: 'e1', at: '2026-10-27T00:00:00Z', by: 'admin', kind: 'created', text: 'security, 3×5 (high)' }] } }),
       'POST /api/admin/compliance/risks/r1/review': () => ({ json: risk() }),
     })
-    renderApp('/admin/compliance?tab=risks')
+    renderApp('/admin/security/grc?tab=risks')
     await userEvent.click(await screen.findByRole('button', { name: /An admin account is taken over/ }))
     const dialog = await screen.findByRole('dialog', { name: 'An admin account is taken over' })
     expect(within(dialog).getByText('Two-factor for admins')).toBeInTheDocument()

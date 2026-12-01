@@ -15,7 +15,7 @@ public sealed class AuditOptions
     public TimeSpan VerifyEvery { get; set; } = TimeSpan.FromDays(1);
 }
 
-/// <summary>The newest walk of the chain, for Admin → Compliance.</summary>
+/// <summary>The newest walk of the chain, for Admin → Security → GRC.</summary>
 public sealed class AuditChainState
 {
     public AuditChainReport? Last { get; set; }
@@ -68,7 +68,7 @@ public sealed partial class AuditWatch(IServiceScopeFactory scopes, IOptionsMoni
             LogBroken(logger, where);
             await scope.ServiceProvider.GetRequiredService<Notifications.Notifier>().ToAdminsAsync(new Notifications.News("alert",
                 "The audit log was changed", $"Its hash chain is broken {where}. Someone with access to the database changed it: find out who, from the database's own logs and the backups.",
-                "/admin/compliance", $"audit-chain:{report.BrokenAt}:{string.Join(',', report.AnchorsWrong)}"), ct);
+                "/admin/security/grc", $"audit-chain:{report.BrokenAt}:{string.Join(',', report.AnchorsWrong)}"), ct);
             await scope.ServiceProvider.GetRequiredService<Audit>().WriteAsync("audit.chain_broken", success: false, detail: where);
             return report;
         }

@@ -17,6 +17,21 @@ page covers the rest.
 
 ## Admin
 
+The **Admin** tab of the sidebar has four sections:
+
+| Section | Pages |
+|---|---|
+| **Organization** | People, Groups, Access, Sign-in, Broadcasts, Feedback |
+| **Infrastructure** | Models, Tools, Plugins, Storage |
+| **Security and Setup** | Settings, Safeguards, Security (its tabs: **Code findings** and **GRC**, the compliance center), Audit log, Prompt log |
+| **Core Intel** | Knowledge, Data sources, Packs, Code (its tabs: **Indexing** and **Explore**), Scopes |
+
+The **Monitoring** tab keeps Overview, Dashboards, Line, Monitoring, Alerts, Logs, Traces, Quality and Accounting. A
+page made of tabs shows to whoever may open any of its tabs, and only those tabs (GRC needs `compliance.read`, Code
+findings `reviews.admin` with Code installed). The addresses from before 8.5 still open: `/admin/compliance/…` opens
+`/admin/security/grc/…`, `/admin/indexing` opens `/admin/code/indexing` and `/admin/explore` `/admin/code/explore`,
+with their query and anchor. The command palette finds each tab by its name.
+
 Every table here (and in Usage, the Leaderboard, the dashboards' table panels
 and Core Intel's own pages) sorts by any of its columns, by a click on the column's
 heading, and has a box above it that keeps the rows holding what is typed.
@@ -31,9 +46,9 @@ heading, and has a box above it that keeps the rows holding what is typed.
 | **Storage** | What takes room and where: the disks (the host's, and the folders the app mounts), each database and its largest tables, the chat's files by kind and by person, the model library and what uses each model, Core Intel's index and packs, backups, logs and metrics, how each grew, and how long each is kept. The chat's files to find, download and delete; clean-ups that show what would go first; each person's room for files. See [Storage](#storage) below. |
 | **Models** | Every model at the gateway. The engine's models load and unload with one click (one at a time on one GPU); more are added from the model library on the host. Per model: who may use it, in the chat and with API keys. Each card is a line or two: its name, its status, one line about it, what needs a look, and Load or Unload, Edit, Remove and **Details**. **Details** (or **Why**) holds the rest: its badges, its engine and **Change engine…**, a move to another engine, how it runs, its price and token cache, each problem in full, **Keep loaded**, **Who may use it** and **Tools**. Each control shows only to who holds its permission (`models.load`, `models.edit`, `models.delete`, `models.access`). See [Models](#models) below. |
 | **Deployment** | The `.env` model the engine starts with (file, context, longest reply, multi-token prediction, thinking presets, power limits, prices) and every shipped sample with the exact `.env` block to paste to switch to it. |
-| **Indexing** | The Core Intel code index: which repositories GitLab lists are indexed and which branches of each (with each branch's latest commit), every indexed branch at its commit (hash, message, when), **Update** per repository, the reindex schedule (in words or cron, in a time zone), the GitLab push and merge webhook (its secret, shown once, the steps for GitLab, and the last deliveries), and a run's progress (a percentage overall and per repository) and log. The counts are of repositories: a repository is one row and counts once, with its branches inside it (the Repositories figure says how many branches there are). Each row is short (its name and path, its default branch at its commit and how many more); its name or **Details** opens the rest. See [Choosing what is indexed](core-intel/README.md#choosing-what-is-indexed). |
+| **Code → Indexing** | The Core Intel code index: which repositories GitLab lists are indexed and which branches of each (with each branch's latest commit), every indexed branch at its commit (hash, message, when), **Update** per repository, the reindex schedule (in words or cron, in a time zone), the GitLab push and merge webhook (its secret, shown once, the steps for GitLab, and the last deliveries), and a run's progress (a percentage overall and per repository) and log. The counts are of repositories: a repository is one row and counts once, with its branches inside it (the Repositories figure says how many branches there are). Each row is short (its name and path, its default branch at its commit and how many more); its name or **Details** opens the rest. See [Choosing what is indexed](core-intel/README.md#choosing-what-is-indexed). |
 | **Packs** | Knowledge packs, loaded like the models: the **pack library** (built packs on the host, the repository's `packs/` or `CORE_INTEL_PACK_LIBRARY_DIR`) lists each with **Load** and **Unload**. Loading links the pack into Core Intel, instantly and without a copy, and only a pack built with Core Intel's embedding model loads (another's vectors would not compare). A pack not in the library can still be installed from a URL (with its SHA-256), updated from the published index, and removed. |
-| **Explore** | What Core Intel holds, searched across every repository: **symbols and paths**; **references**, every line where a name is used, the definitions marked (as `find_references` answers a model); **code**, words in the files (`"a phrase"`, `prefix*`); and the **documentation** packs by their words, an API's name, or meaning. Each result opens: a file at its line, or a page of a pack. For "a tool found nothing: is it absent, named differently, or never indexed?". |
+| **Code → Explore** | What Core Intel holds, searched across every repository: **symbols and paths**; **references**, every line where a name is used, the definitions marked (as `find_references` answers a model); **code**, words in the files (`"a phrase"`, `prefix*`); and the **documentation** packs by their words, an API's name, or meaning. Each result opens: a file at its line, or a page of a pack. For "a tool found nothing: is it absent, named differently, or never indexed?". |
 | **Monitoring** | Live probes of the gateway, Prometheus, Alertmanager, Loki and Core Intel, and links to Prometheus's and Alertmanager's own pages. **Engines and sandboxes**: each engine, picture and video server and sandbox with its state, and **Reload**, **Restart** or **Reset**. See [Engines and sandboxes](#engines-and-sandboxes) below. |
 | **Dashboards** | Ten dashboards, drawn by the app: the model and the gateway (LLM Overview, Stack Performance), the machine (Resources, GPU Hardware, Host), the services (Stack Health & Alerts, Logs), Core Intel and its index, and usage by person. See [Dashboards](#dashboards) below. |
 | **Logs** | Every service's logs from Loki, newest first: by container, level (all, warnings and errors, errors) and text, over five minutes to a month, and **Live** for new lines as they are written. The filters are in the address, so a view can be linked. |
@@ -41,7 +56,7 @@ heading, and has a box above it that keeps the rows holding what is typed.
 | **Traces** | The slowest answers of a time range (an hour to a month), across people: when, who, the model, the whole time, the slowest step, tokens and the tools used (the sub-agents' too). Each opens its trace: the wait in line, getting ready, each round of the model with its tokens, cache share, first token and the engine's read and write speeds (llama.cpp's own timings when the stream carries them, else worked out from the times), each tool call, and each sub-agent with its time, tokens and tool calls; the slowest step is named, with why. The same trace opens from the timer under an answer in the chat. Times, tokens, sizes and tool names only: what was asked and answered is never shown. |
 | **Settings** | Every setting, grouped and searchable: applied at once, or by a restart the app does itself. See [settings.md](settings.md). **Company directory (LDAP)** has a step-by-step guide with examples for OpenLDAP and Active Directory, **Test the settings** (each step, and exactly what is wrong) and **Try a person's sign-in** ([authentication.md](authentication.md#the-company-directory-ldap--active-directory)). **Chat bots** sets up the Slack, Mattermost and Teams bots and email in, and shows the address to give each platform ([integrations.md](integrations.md)). |
 | **Audit log** | Every sign-in and every change to people or the index, with who, whom and from where. |
-| **Compliance** | ISO 27001, SOC 2, HIPAA and the GDPR: each control with what meets it, its checks now (green, amber, red), the company's part attested, and the evidence for an auditor in one download. See [compliance](compliance/README.md#the-compliance-center). |
+| **Security → GRC** | The compliance center: ISO 27001, SOC 2, HIPAA and the GDPR: each control with what meets it, its checks now (green, amber, red), the company's part attested, and the evidence for an auditor in one download. See [compliance](compliance/README.md#the-compliance-center). |
 | **Quality** | How people rate the answers, over the time window chosen (a preset or a custom range, kept in the address): per model and per assistant, the answers written, the share rated, the share rated up, and why they were rated down. The latest down-rated answers by title, model, reason and the person's words, never their content: a chat opens (read only, down to the rated answer) only when its owner shared it with the down vote, and each opening is audited. Below, the arena's leaderboard from the votes cast in the range. See [Quality](#quality) below. |
 | **Sign-in** | Local accounts, the company directory ("Check the directory now") and company sign-in: OIDC or SAML, the identity provider (its issuer or SAML entity ID), its admin and required groups, and whether SCIM is on. |
 
@@ -215,7 +230,7 @@ What each person may do is decided in one place, from three things:
   and unloads models, restarts engines and resets sandboxes with
   `runtimes.restart`, cleans up storage, takes requests out of the line with
   `usage.line`), **Safety officer** (the safeguards),
-  **Compliance officer** (Admin → Compliance: the controls and their checks;
+  **Compliance officer** (Admin → Security → GRC: the controls and their checks;
   reads the audit log; see [compliance](compliance/README.md)) and **Member**. A role is held by a person, by a group (an
   app group, a directory group linked to one, or a SCIM group) or by
   everyone, maybe until a date.
@@ -1401,7 +1416,7 @@ either list.
 
 ### Security
 
-Admin → Security (for those who may manage every review, `reviews.admin`,
+Admin → Security → **Code findings** (for those who may manage every review, `reviews.admin`,
 where Code is on) shows every repository's latest security review at
 a glance. Reviews are run in Code → Security
 ([chat.md](chat.md#security-reviews)).

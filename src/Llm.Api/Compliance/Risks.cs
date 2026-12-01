@@ -23,7 +23,7 @@ public sealed record RiskView(Guid Id, string Title, string? Description, string
     DateTimeOffset? ClosedAt, string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int OpenActions, int LateActions);
 
 /// <summary>
-/// The risk register (Admin → Compliance → Risks): risks to the company's information and its AI, each on a 5 by 5
+/// The risk register (Admin → Security → GRC → Risks): risks to the company's information and its AI, each on a 5 by 5
 /// scale before and after treatment, owned, treated (reduce with Arena's controls, accept with who, why and until
 /// when, transfer, avoid), with the treatment's actions and a review date that its level sets. Every change is in
 /// its history and the audit log.
@@ -250,7 +250,7 @@ public sealed class Risks(AppDbContext db, Identity.Audit audit, TimeProvider cl
         risk.Assets = assets.Length <= 30 ? assets : throw new RiskException("30 assets at most: name what it threatens most.");
         var known = ComplianceControls.All.Controls.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var controls = (input.Controls ?? []).Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
-        risk.Controls = controls.FirstOrDefault(c => !known.Contains(c)) is { } unknown ? throw new RiskException($"No control {unknown} (Admin → Compliance lists them).") : controls;
+        risk.Controls = controls.FirstOrDefault(c => !known.Contains(c)) is { } unknown ? throw new RiskException($"No control {unknown} (Admin → Security → GRC lists them).") : controls;
         risk.Threat = Text(input.Threat, 2000);
         risk.Owner = Text(input.Owner, 256);
         risk.Plan = Text(input.Plan, 4000);

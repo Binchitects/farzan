@@ -108,7 +108,7 @@ def controls_md(controls: dict, catalog: dict) -> str:
         out += ["**Documented in** " + ", ".join(f"[{d}]({link(d, at)})" for d in c.get("docs", [])), ""]
         out += ["**Proved by**", "", *[f"- `{t}`" for t in c.get("tests", [])], ""]
         if c.get("checks"):
-            out += ["**Watched by** " + ", ".join(f"`{x}`" for x in c["checks"]) + " (Admin → Compliance, and `./arenactl check compliance`)", ""]
+            out += ["**Watched by** " + ", ".join(f"`{x}`" for x in c["checks"]) + " (Admin → Security → GRC, and `./arenactl check compliance`)", ""]
         out += ["**The company's part** " + " ".join(c.get("operator", "").split()), ""]
     return "\n".join(out).rstrip() + "\n"
 
@@ -126,7 +126,7 @@ def framework_md(key: str, controls: dict, catalog: dict) -> str:
     out = [f"# {fw['title']}", "", NOTE, "",
            f"Arena's controls serve {served} of the {len(fw['clauses'])} clauses here. Every clause is met by the company that runs "
            "Arena, under the document beside it; where Arena has a control, the control is the technical part and its "
-           "evidence is in Admin → Compliance. The titles are short names, not the clauses' text. "
+           "evidence is in Admin → Security → GRC. The titles are short names, not the clauses' text. "
            "[Shared responsibility](../README.md#shared-responsibility), [the controls](../controls.md).", "",
            "| Clause | | Arena | The company's document |", "|---|---|---|---|"]
     for clause, title, doc in fw["clauses"]:

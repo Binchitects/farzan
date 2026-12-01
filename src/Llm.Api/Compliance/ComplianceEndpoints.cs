@@ -22,7 +22,7 @@ namespace Llm.Api.Compliance;
 /// <summary>The newest attestation of a control's operator part; <paramref name="Due"/> a year after it.</summary>
 public sealed record AttestationView(string Actor, DateTimeOffset At, string Note, DateTimeOffset Due);
 
-/// <summary>A control as Admin → Compliance shows it: as controls.yaml has it, with its state from its app checks.</summary>
+/// <summary>A control as Admin → Security → GRC shows it: as controls.yaml has it, with its state from its app checks.</summary>
 /// <param name="State">The worst of its app checks; null when it has none (its live checks run from outside).</param>
 /// <param name="Attested">The newest attestation of the operator's part, if any.</param>
 public sealed record ControlView(string Id, string Title, string Meets, IReadOnlyDictionary<string, List<string>> Frameworks, IReadOnlyList<string> Docs,

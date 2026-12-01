@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { findNavItem, navigation, serviceUrl, visibleNavigation } from './nav'
+import { findNavItem, navigation, securityTabs, serviceUrl, visibleNavigation, visibleTabs } from './nav'
 
 /** The features deploy/features lists, by id. */
 const features = readFileSync(`${process.cwd()}/../../deploy/features`, 'utf8')
@@ -32,13 +32,13 @@ describe('nav', () => {
     expect(titles([])).toContain('Science lab')
     const without = titles(['lab', 'core-intel', 'monitoring'])
     expect(without).not.toContain('Science lab')
-    expect(without).not.toContain('Indexing')
+    expect(visibleNavigation({ isAdmin: true, featuresOff: ['lab', 'core-intel', 'monitoring'] }).flatMap((s) => s.items.map((i) => i.path))).not.toContain('/admin/code')
     expect(without).not.toContain('Logs')
     expect(without).toContain('Chat')
-    // Without the code index the section keeps only Scopes, which documents and data have too.
+    // Without the code index the section keeps the documents', data's and scopes' pages.
     const section = visibleNavigation({ isAdmin: true, featuresOff: ['core-intel'] }).find((s) => s.title === 'Core Intel')
-    expect(section?.items.map((i) => i.title)).toEqual(['Scopes'])
-    for (const item of navigation.flatMap((s) => s.items)) if (item.feature) expect(features, item.title).toContain(item.feature)
+    expect(section?.items.map((i) => i.title)).toEqual(['Knowledge', 'Data sources', 'Scopes'])
+    for (const item of navigation.flatMap((s) => [...s.items, ...(s.items.flatMap((i) => i.tabs ?? []))])) if (item.feature) expect(features, item.title).toContain(item.feature)
   })
 
   it('leaves out the pages whose feature permissions a person holds none of', () => {
@@ -50,6 +50,31 @@ describe('nav', () => {
     expect(without).toContain('Code')
     expect(titles(['code.studio', 'code.read', 'review.run'])).not.toContain('Code')
     expect(findNavItem('/decks/d1')?.may).toEqual(['feature.decks'])
+  })
+
+  it('has the admin area in four sections, each page in one of them', () => {
+    const admin = navigation.filter((s) => s.space === 'admin')
+    expect(admin.map((s) => s.title)).toEqual(['Organization', 'Infrastructure', 'Security and Setup', 'Core Intel'])
+    expect(Object.fromEntries(admin.map((s) => [s.title, s.items.map((i) => i.title)]))).toEqual({
+      Organization: ['People', 'Groups', 'Access', 'Sign-in', 'Broadcasts', 'Feedback'],
+      Infrastructure: ['Models', 'Tools', 'Plugins', 'Storage'],
+      'Security and Setup': ['Settings', 'Safeguards', 'Security', 'Audit log', 'Prompt log'],
+      'Core Intel': ['Knowledge', 'Data sources', 'Packs', 'Code', 'Scopes'],
+    })
+    const paths = navigation.flatMap((s) => [...s.items, ...s.items.flatMap((i) => i.tabs ?? [])]).map((i) => i.path)
+    expect(paths.length).toBe(new Set(paths).size)
+  })
+
+  it('shows a page of tabs to whoever may open any tab, and only those tabs', () => {
+    const titles = (me: Parameters<typeof visibleNavigation>[0]) => visibleNavigation(me).flatMap((s) => s.items.map((i) => i.title))
+    // GRC alone, on an install without Code: Security is there, with GRC only.
+    expect(titles({ isAdmin: false, permissions: ['compliance.read'], featuresOff: ['code-studio'] })).toContain('Security')
+    expect(visibleTabs({ isAdmin: false, permissions: ['compliance.read'], featuresOff: [] }, securityTabs).map((t) => t.title)).toEqual(['GRC'])
+    expect(visibleTabs({ isAdmin: false, permissions: ['reviews.admin'], featuresOff: ['code-studio'] }, securityTabs)).toEqual([])
+    expect(titles({ isAdmin: false, permissions: ['reviews.admin'], featuresOff: ['code-studio'] })).not.toContain('Security')
+    expect(visibleTabs({ isAdmin: true }, securityTabs).map((t) => t.title)).toEqual(['Code findings', 'GRC'])
+    expect(titles({ isAdmin: false, permissions: ['core-intel.explore'] })).toContain('Code')
+    expect(findNavItem('/admin/security/grc/incidents/x1')?.title).toBe('GRC')
   })
 
   it('links a service beside this one, keeping the port', () => {

@@ -16,11 +16,11 @@ namespace Llm.Api.Compliance;
 /// <summary>A check's result.</summary>
 /// <param name="State">ok (met), warn (in part, or a choice to make knowingly), fail (not met), unknown (could not be told: what it reads did not answer).</param>
 /// <param name="Detail">What it found, and when it is not ok, what to change and why.</param>
-/// <param name="Fix">When it is not ok and a step here puts it right, that step (Admin → Compliance offers it as a button).</param>
+/// <param name="Fix">When it is not ok and a step here puts it right, that step (Admin → Security → GRC offers it as a button).</param>
 public sealed record CheckResult(string Id, string Title, string State, string Detail, ComplianceFix? Fix = null);
 
 /// <summary>
-/// The checks the app runs on itself for Admin → Compliance (their ids are app:ID in controls.yaml): what it is set to, and what
+/// The checks the app runs on itself for Admin → Security → GRC (their ids are app:ID in controls.yaml): what it is set to, and what
 /// it sees of the stack. deploy/scripts/compliance-check.py prints them beside its own, from outside.
 /// </summary>
 public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users, Access.AccessService access, IOptionsMonitor<AuthOptions> auth,
@@ -320,7 +320,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         }
         return open is not null
             ? (Warn, $"\"{open.Title}\" is under way, due {open.DueAt:yyyy-MM-dd}; none was closed in the last {every} days.")
-            : (Warn, closed is null ? "Access was never reviewed: start a review (Admin → Compliance → Access reviews), and keep or revoke each privileged role and unused account in it (ISO 27001 A.5.18, SOC 2 CC6.2)." : $"The last review was closed {closed:yyyy-MM-dd}, over {every} days ago: start the next.");
+            : (Warn, closed is null ? "Access was never reviewed: start a review (Admin → Security → GRC → Access reviews), and keep or revoke each privileged role and unused account in it (ISO 27001 A.5.18, SOC 2 CC6.2)." : $"The last review was closed {closed:yyyy-MM-dd}, over {every} days ago: start the next.");
     }
 
     /// <summary>None open past its month (GDPR 12(3)); amber when one is due within a week.</summary>
@@ -408,7 +408,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         var open = await db.Risks.AsNoTracking().Where(r => r.ClosedAt == null).ToListAsync(ct);
         if (open.Count == 0)
         {
-            return (Warn, "The risk register is empty: assess the risks to the information Arena holds, decide how each is treated, and review them (ISO 27001 6.1.2, SOC 2 CC3.2), under Admin → Compliance → Risks.");
+            return (Warn, "The risk register is empty: assess the risks to the information Arena holds, decide how each is treated, and review them (ISO 27001 6.1.2, SOC 2 CC3.2), under Admin → Security → GRC → Risks.");
         }
         var ids = open.Select(r => r.Id).ToList();
         var late = await db.RiskActions.AsNoTracking().Where(a => ids.Contains(a.RiskId) && a.DoneAt == null && a.Due < now).CountAsync(ct);
@@ -458,7 +458,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
                 state = Warn;
             }
         }
-        return (state, string.Join("; ", said) + (state == Ok ? "." : ": decide each Annex A control (applies or not, and why) and have it approved, under Admin → Compliance → Statement of Applicability (ISO 27001 6.1.3)."));
+        return (state, string.Join("; ", said) + (state == Ok ? "." : ": decide each Annex A control (applies or not, and why) and have it approved, under Admin → Security → GRC → Statement of Applicability (ISO 27001 6.1.3)."));
     }
 
     /// <summary>Policies in force, none past its review (red a month past), and each read by those who must within a month of its approval.</summary>
@@ -470,8 +470,8 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         if (inForce.Count == 0)
         {
             return (Warn, all.Count == 0
-                ? "No policy is approved yet: adopt the templates that apply (acceptable use, data protection and retention, AI...), fill in their brackets and approve each (ISO 27001 5.2 and A.5.1), under Admin → Compliance → Policies."
-                : $"No policy is approved yet: {all.Count} draft{(all.Count == 1 ? " waits" : "s wait")} for a person to read, fill in its brackets and approve ({string.Join(", ", all.Take(5).Select(p => p.Title))}{(all.Count > 5 ? $" and {all.Count - 5} more" : "")}), under Admin → Compliance → Policies (ISO 27001 5.2 and A.5.1).");
+                ? "No policy is approved yet: adopt the templates that apply (acceptable use, data protection and retention, AI...), fill in their brackets and approve each (ISO 27001 5.2 and A.5.1), under Admin → Security → GRC → Policies."
+                : $"No policy is approved yet: {all.Count} draft{(all.Count == 1 ? " waits" : "s wait")} for a person to read, fill in its brackets and approve ({string.Join(", ", all.Take(5).Select(p => p.Title))}{(all.Count > 5 ? $" and {all.Count - 5} more" : "")}), under Admin → Security → GRC → Policies (ISO 27001 5.2 and A.5.1).");
         }
         var overdue = inForce.Where(p => p.ReviewOverdue).ToList();
         var unread = inForce.Where(p => p.Acknowledged < p.Readers && p.ApprovedAt < now.AddDays(-30)).ToList();
@@ -506,7 +506,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         }
         if (lastInternal is null || lastInternal < now.AddDays(-365))
         {
-            Say(lastInternal is null ? "no internal audit yet: plan one within the year and record it under Admin → Compliance → Audits (ISO 27001 9.2)" : $"no internal audit since {lastInternal:yyyy-MM-dd}", Warn);
+            Say(lastInternal is null ? "no internal audit yet: plan one within the year and record it under Admin → Security → GRC → Audits (ISO 27001 9.2)" : $"no internal audit since {lastInternal:yyyy-MM-dd}", Warn);
         }
         if (late.Count > 0)
         {
@@ -582,7 +582,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         var said = $"last management review {(last is { } l ? l.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : "none")}; {objectives.Count} objective{(objectives.Count == 1 ? "" : "s")}; {owned} of {ComplianceControls.All.Controls.Count} controls owned";
         var problems = new[]
         {
-            last is null || last < now.AddDays(-365) ? "no management review within the year: hold one with its inputs and record it under Admin → Compliance → Management (ISO 27001 9.3)" : null,
+            last is null || last < now.AddDays(-365) ? "no management review within the year: hold one with its inputs and record it under Admin → Security → GRC → Management (ISO 27001 9.3)" : null,
             objectives.Count == 0 ? "no security objective set (ISO 27001 6.2)" : null,
             missed.Count > 0 ? $"objectives not met: {string.Join(", ", missed)}" : null,
             unanswered > 0 ? $"{unanswered} auditor's request{(unanswered == 1 ? "" : "s")} unanswered a fortnight" : null,

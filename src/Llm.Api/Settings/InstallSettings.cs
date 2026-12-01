@@ -93,7 +93,7 @@ public static class InstallSettings
         ["Certificates:CaFile"] = "The CA file a Helm release mounts from a Secret; compose reads the certificate served",
         ["Certificates:Probe"] = "Traefik on the stack's network, where the site's chain is read",
         ["Chat:CoreIntelChatToken"] = $"The secret {Brand.CoreIntel} and the app share for the chat, made by the installer",
-        ["Compliance:Starter"] = "Read once, at a new installation's first start, before anything can be saved; Admin → Compliance applies the same defaults a step at a time",
+        ["Compliance:Starter"] = "Read once, at a new installation's first start, before anything can be saved; Admin → Security → GRC applies the same defaults a step at a time",
         ["Dashboards:AlertmanagerUrl"] = "Alertmanager on the stack's network",
         ["Dashboards:LokiUrl"] = "Loki on the stack's network (the logging feature)",
         ["Dashboards:Path"] = "The dashboard files inside the image",

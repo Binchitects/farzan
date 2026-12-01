@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Llm.Tests;
 
-/// <summary>The company's policies (Admin → Compliance → Policies): templates, versions, approval, review and acknowledgement.</summary>
+/// <summary>The company's policies (Admin → Security → GRC → Policies): templates, versions, approval, review and acknowledgement.</summary>
 [Collection(nameof(AppCollection))]
 public sealed class PolicyTests(AppFixture app)
 {

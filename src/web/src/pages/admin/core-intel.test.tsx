@@ -145,7 +145,7 @@ describe('admin indexing webhook', () => {
         return { json: view }
       },
     })
-    renderApp('/admin/indexing')
+    renderApp('/admin/code/indexing')
     const card = await screen.findByRole('region', { name: 'Push and merge webhook' })
     expect(within(card).getByText('Off')).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: /Turn on/ }))

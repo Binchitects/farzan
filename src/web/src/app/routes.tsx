@@ -5,6 +5,8 @@ import type { RouteObject } from 'react-router'
 import { HomePage } from '@/pages/home'
 import { NotFoundPage } from '@/pages/not-found'
 import { RouteErrorPage } from '@/pages/route-error'
+import { MovedPage, TabHub } from '@/pages/admin/hub'
+import { codeTabs, movedPages, securityTabs } from './nav'
 import { RequireAdmin } from './require-admin'
 import { Shell } from './shell'
 
@@ -100,15 +102,30 @@ export const routes: RouteObject[] = [
               { path: 'models', ...lazy(() => import('@/pages/admin/models').then((m) => ({ Component: m.ModelsPage }))) },
               { path: 'settings', ...lazy(() => import('@/pages/admin/settings').then((m) => ({ Component: m.SettingsPage }))) },
               { path: 'audit', ...lazy(() => import('@/pages/admin/audit').then((m) => ({ Component: m.AuditPage }))) },
-              { path: 'compliance', ...lazy(() => import('@/pages/admin/compliance').then((m) => ({ Component: m.CompliancePage }))) },
-              { path: 'compliance/incidents/:id', ...lazy(() => import('@/pages/admin/incidents').then((m) => ({ Component: m.IncidentPage }))) },
-              { path: 'compliance/reviews/:id', ...lazy(() => import('@/pages/admin/access-review').then((m) => ({ Component: m.AccessReviewPage }))) },
-              { path: 'security', ...lazy(() => import('@/pages/admin/security').then((m) => ({ Component: m.SecurityPage }))) },
+              {
+                path: 'security',
+                element: <TabHub label="Security" tabs={securityTabs} />,
+                children: [
+                  { path: 'code', ...lazy(() => import('@/pages/admin/security').then((m) => ({ Component: m.SecurityPage }))) },
+                  { path: 'grc', ...lazy(() => import('@/pages/admin/compliance').then((m) => ({ Component: m.CompliancePage }))) },
+                  { path: 'grc/incidents/:id', ...lazy(() => import('@/pages/admin/incidents').then((m) => ({ Component: m.IncidentPage }))) },
+                  { path: 'grc/reviews/:id', ...lazy(() => import('@/pages/admin/access-review').then((m) => ({ Component: m.AccessReviewPage }))) },
+                  { path: '*', element: null },
+                ],
+              },
+              {
+                path: 'code',
+                element: <TabHub label="Code" tabs={codeTabs} />,
+                children: [
+                  { path: 'indexing', ...lazy(() => import('@/pages/admin/core-intel').then((m) => ({ Component: m.IndexingPage }))) },
+                  { path: 'explore', ...lazy(() => import('@/pages/admin/core-intel-explore').then((m) => ({ Component: m.ExplorePage }))) },
+                          { path: '*', element: null },
+                ],
+              },
+              ...movedPages.map((m) => ({ path: m.from.slice('/admin/'.length) + '/*', element: <MovedPage />, handle: { moved: true } })),
               { path: 'quality', ...lazy(() => import('@/pages/admin/quality').then((m) => ({ Component: m.QualityPage }))) },
-              { path: 'indexing', ...lazy(() => import('@/pages/admin/core-intel').then((m) => ({ Component: m.IndexingPage }))) },
               { path: 'packs', ...lazy(() => import('@/pages/admin/core-intel-packs').then((m) => ({ Component: m.PacksPage }))) },
               { path: 'scopes', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
-              { path: 'explore', ...lazy(() => import('@/pages/admin/core-intel-explore').then((m) => ({ Component: m.ExplorePage }))) },
               { path: 'monitoring', ...lazy(() => import('@/pages/admin/monitoring').then((m) => ({ Component: m.MonitoringPage }))) },
               { path: 'line', ...lazy(() => import('@/pages/admin/line').then((m) => ({ Component: m.LinePage }))) },
               { path: 'accounting', ...lazy(() => import('@/pages/admin/accounting').then((m) => ({ Component: m.AccountingPage }))) },

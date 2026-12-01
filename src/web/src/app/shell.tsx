@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import { CommandMenu } from './command-menu'
 import { useAppIcon } from '@/lib/app-icon'
 import { pluginsQuery, withPluginNav } from '@/plugins/plugins'
-import { findNavItem, mayOpen, spaceOf, spaces, spaceTitle, visibleNavigation, type NavItem, type NavSection, type Space } from './nav'
+import { findNavItem, mayOpen, navigation, spaceOf, spaces, spaceTitle, visibleNavigation, type NavItem, type NavSection, type Space } from './nav'
 import { UserMenu } from './user-menu'
 import { WhatsNew } from './whats-new'
 import { useChatWatch } from '@/pages/chat/watch'
@@ -411,7 +411,9 @@ function SidebarNav({ sections, collapsed, onNavigate }: { sections: NavSection[
 function Breadcrumbs() {
   const { pathname } = useLocation()
   const item = findNavItem(pathname)
-  const section = item && visibleNavigation({ isAdmin: true }).find((s) => s.items.includes(item))
+  // A tab (Security → GRC): its page's section, and the page's name before the tab's.
+  const hub = item && navigation.flatMap((s) => s.items).find((i) => i.tabs?.includes(item))
+  const section = item && visibleNavigation({ isAdmin: true }).find((s) => s.items.includes(hub ?? item))
   const title = pathname === '/account' ? 'Your account' : pathname === '/design' ? 'Design system' : isManual(pathname) ? 'Manual' : item?.title
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
@@ -419,6 +421,12 @@ function Breadcrumbs() {
         {section && section.space !== 'work' && (
           <>
             <li className="hidden sm:block">{spaceTitle(section.space)}</li>
+            <li className="hidden sm:block" aria-hidden="true">/</li>
+          </>
+        )}
+        {hub && (
+          <>
+            <li className="hidden sm:block">{hub.title}</li>
             <li className="hidden sm:block" aria-hidden="true">/</li>
           </>
         )}

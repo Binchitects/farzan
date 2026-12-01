@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Llm.Tests;
 
-/// <summary>Audits, findings, certificates and waivers (Admin → Compliance → Audits).</summary>
+/// <summary>Audits, findings, certificates and waivers (Admin → Security → GRC → Audits).</summary>
 [Collection(nameof(AppCollection))]
 public sealed class AuditTests(AppFixture app)
 {

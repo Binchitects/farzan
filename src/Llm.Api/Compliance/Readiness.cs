@@ -18,7 +18,7 @@ public sealed record ReadinessGap(string What, string Where);
 public sealed record FrameworkReadiness(string Framework, string Title, int Score, int Controls, int Holding, int Attested, IReadOnlyList<ReadinessGap> Gaps);
 
 /// <summary>
-/// How ready the company is for each framework's certification or audit (Admin → Compliance): Arena's controls that serve it
+/// How ready the company is for each framework's certification or audit (Admin → Security → GRC): Arena's controls that serve it
 /// holding now, their operator's parts attested within the year, and the checks of the management system it needs (risks, the
 /// Statement of Applicability, policies, audits, suppliers, AI systems...), each with what is missing and where; and, for each,
 /// the package its auditor reads.
@@ -48,10 +48,10 @@ public sealed class Readiness(AppDbContext db, ComplianceChecks checks, IService
 
     private static readonly Dictionary<string, string> Tabs = new()
     {
-        ["risks"] = "Admin → Compliance → Risks", ["soa"] = "Admin → Compliance → Statement of Applicability", ["policies"] = "Admin → Compliance → Policies",
-        ["audits"] = "Admin → Compliance → Audits", ["suppliers"] = "Admin → Compliance → Suppliers", ["ai-systems"] = "Admin → Compliance → AI systems",
-        ["access-review"] = "Admin → Compliance → Access reviews", ["incidents"] = "Admin → Compliance → Incidents", ["data-requests"] = "Admin → Compliance → Data requests",
-        ["backups"] = "./arenactl backup, and its restore drill: ./arenactl check restore", ["management"] = "Admin → Compliance → Management",
+        ["risks"] = "Admin → Security → GRC → Risks", ["soa"] = "Admin → Security → GRC → Statement of Applicability", ["policies"] = "Admin → Security → GRC → Policies",
+        ["audits"] = "Admin → Security → GRC → Audits", ["suppliers"] = "Admin → Security → GRC → Suppliers", ["ai-systems"] = "Admin → Security → GRC → AI systems",
+        ["access-review"] = "Admin → Security → GRC → Access reviews", ["incidents"] = "Admin → Security → GRC → Incidents", ["data-requests"] = "Admin → Security → GRC → Data requests",
+        ["backups"] = "./arenactl backup, and its restore drill: ./arenactl check restore", ["management"] = "Admin → Security → GRC → Management",
     };
 
     public async Task<IReadOnlyList<FrameworkReadiness>> AllAsync(CancellationToken ct)
@@ -71,12 +71,12 @@ public sealed class Readiness(AppDbContext db, ComplianceChecks checks, IService
         var gaps = new List<ReadinessGap>();
         foreach (var c in serving.Where(c => c.State is ComplianceChecks.Fail or ComplianceChecks.Warn))
         {
-            gaps.Add(new($"{c.Id} ({c.Title}) does not hold now", "Admin → Compliance → Frameworks and controls"));
+            gaps.Add(new($"{c.Id} ({c.Title}) does not hold now", "Admin → Security → GRC → Frameworks and controls"));
         }
         var unattested = serving.Where(c => c.Attested is null || c.Attested.Due < now).Select(c => c.Id).ToList();
         if (unattested.Count > 0)
         {
-            gaps.Add(new($"the company's part not attested within the year: {string.Join(" ", unattested)}", "each control's Attest, Admin → Compliance"));
+            gaps.Add(new($"the company's part not attested within the year: {string.Join(" ", unattested)}", "each control's Attest, Admin → Security → GRC"));
         }
         var parts = new List<double>();
         if (serving.Count > 0)
@@ -91,7 +91,7 @@ public sealed class Readiness(AppDbContext db, ComplianceChecks checks, IService
                 parts.Add(Value(r.State));
                 if (r.State != ComplianceChecks.Ok)
                 {
-                    gaps.Add(new($"{r.Title}: {r.Detail}", Tabs.GetValueOrDefault(id, "Admin → Compliance")));
+                    gaps.Add(new($"{r.Title}: {r.Detail}", Tabs.GetValueOrDefault(id, "Admin → Security → GRC")));
                 }
             }
         }
@@ -175,7 +175,7 @@ public sealed class Readiness(AppDbContext db, ComplianceChecks checks, IService
             if (governance.Contains("soa") && Soa.Frameworks.Contains(fw))
             {
                 Text("statement-of-applicability.csv", Soa.Csv(await services.GetRequiredService<Soa>().GetAsync(fw, ct)));
-                files.Add(("statement-of-applicability.csv", "the Statement of Applicability as it stands (its approved versions: Admin → Compliance)"));
+                files.Add(("statement-of-applicability.csv", "the Statement of Applicability as it stands (its approved versions: Admin → Security → GRC)"));
             }
             if (governance.Contains("policies"))
             {
@@ -260,7 +260,7 @@ public sealed class Readiness(AppDbContext db, ComplianceChecks checks, IService
         return $"""
             # {s.Name}: technical documentation (AI Act, Annex IV), a draft
 
-            Drafted from Admin → Compliance → AI systems; the parts marked "To write" are the provider's to complete.
+            Drafted from Admin → Security → GRC → AI systems; the parts marked "To write" are the provider's to complete.
 
             ## 1. General description
             - Intended purpose: {Or(s.Purpose)}
@@ -279,7 +279,7 @@ public sealed class Readiness(AppDbContext db, ComplianceChecks checks, IService
             {Or(s.Evaluation)}
 
             ## 5. Risk management (Article 9)
-            The risk register (Admin → Compliance → Risks) holds its risks; its impact assessment, by {s.ImpactAssessedBy ?? "nobody yet"}:
+            The risk register (Admin → Security → GRC → Risks) holds its risks; its impact assessment, by {s.ImpactAssessedBy ?? "nobody yet"}:
 
             {Or(s.ImpactAssessment)}
 

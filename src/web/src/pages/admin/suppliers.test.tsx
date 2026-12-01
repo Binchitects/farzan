@@ -7,7 +7,7 @@ import { admin, fakeApi, renderApp } from '@/test/utils'
 
 const view = { frameworks: {}, coverage: {}, controls: [], checks: [], checkedAt: new Date().toISOString() }
 
-describe('Admin → Compliance → Suppliers', () => {
+describe('Admin → Security → GRC → Suppliers', () => {
   it('offers what Arena connects to and registers it with its data', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
@@ -17,7 +17,7 @@ describe('Admin → Compliance → Suppliers', () => {
       } }),
       'POST /api/admin/compliance/suppliers': () => ({ json: {} }),
     })
-    renderApp('/admin/compliance?tab=suppliers')
+    renderApp('/admin/security/grc?tab=suppliers')
     expect(await screen.findByText('no agreement')).toBeInTheDocument()
     expect(screen.getByText(/Arena connects to these/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Register' }))

@@ -138,7 +138,7 @@ public sealed class AccessReviewTests(AppFixture app)
         Assert.Equal("the schedule", review.GetProperty("createdBy").GetString());
         var news = (await admin.JsonAsync(await admin.GetAsync("/api/notifications"))).GetProperty("items").EnumerateArray();
         Assert.Contains(news, n => n.GetProperty("title").GetString() == "An access review is due"
-            && n.GetProperty("link").GetString() == $"/admin/compliance/reviews/{review.GetProperty("id").GetGuid()}");
+            && n.GetProperty("link").GetString() == $"/admin/security/grc/reviews/{review.GetProperty("id").GetGuid()}");
         async Task<JsonElement> CheckAsync() => (await admin.JsonAsync(await admin.GetAsync("/api/admin/compliance"))).GetProperty("checks").EnumerateArray()
             .Single(c => c.GetProperty("id").GetString() == "access-review");
         // The first, started as the installation began and not late: on time.

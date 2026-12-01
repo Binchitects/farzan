@@ -193,7 +193,7 @@ function SupplierForm({ supplier, from, mayManage, onClose }: { supplier: Suppli
   )
 }
 
-/** Admin → Compliance → Suppliers: the register, and what Arena connects to that is not in it yet. */
+/** Admin → Security → GRC → Suppliers: the register, and what Arena connects to that is not in it yet. */
 export function SuppliersSection({ mayManage }: { mayManage: boolean }) {
   const data = useQuery(suppliersQuery)
   const [form, setForm] = useState<{ supplier: Supplier | null; from: Suggestion | null } | null>(null)

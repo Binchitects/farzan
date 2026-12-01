@@ -188,7 +188,7 @@ function AccessReviews({ mayStart }: { mayStart: boolean }) {
     mutationFn: () => api<{ id: string }>('/api/admin/compliance/reviews', { method: 'POST', body: {} }),
     onSuccess: ({ id }) => {
       void queryClient.invalidateQueries({ queryKey: reviewsQuery.queryKey })
-      navigate(`/admin/compliance/reviews/${id}`)
+      navigate(`/admin/security/grc/reviews/${id}`)
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
@@ -215,7 +215,7 @@ function AccessReviews({ mayStart }: { mayStart: boolean }) {
             const state = reviewState(r, now)
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm">
-                <Link to={`/admin/compliance/reviews/${r.id}`} className="min-w-48 flex-1 font-medium text-primary-ink underline-offset-2 hover:underline">
+                <Link to={`/admin/security/grc/reviews/${r.id}`} className="min-w-48 flex-1 font-medium text-primary-ink underline-offset-2 hover:underline">
                   {r.title}
                 </Link>
                 <span className="text-muted-foreground">
@@ -323,7 +323,7 @@ function ControlCard({ c, framework, checks, mayAttest, onAttest, now }: { c: Co
   )
 }
 
-/** Admin → Compliance: each control with what meets it, its checks now, the company's part attested, and the evidence in one download. */
+/** Admin → Security → GRC: each control with what meets it, its checks now, the company's part attested, and the evidence in one download. */
 export function CompliancePage() {
   const me = useOutletContext<Me>()
   const mayAttest = !!me.isAdmin || !!me.permissions?.includes('compliance.manage')

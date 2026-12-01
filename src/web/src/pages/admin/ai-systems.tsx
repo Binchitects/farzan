@@ -200,7 +200,7 @@ function SystemForm({ system, from, mayManage, onClose }: { system: AiSystem | n
   )
 }
 
-/** Admin → Compliance → AI systems: the register, and the assistants, agents, apps and models not in it yet. */
+/** Admin → Security → GRC → AI systems: the register, and the assistants, agents, apps and models not in it yet. */
 export function AiSystemsSection({ mayManage }: { mayManage: boolean }) {
   const data = useQuery(aiQuery)
   const [form, setForm] = useState<{ system: AiSystem | null; from: Suggestion | null } | null>(null)

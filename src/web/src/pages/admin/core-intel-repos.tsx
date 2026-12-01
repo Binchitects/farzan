@@ -126,7 +126,7 @@ function names(rows: RepoRow[], max = 6): string {
 const noun = (n: number) => (n === 1 ? '1 repository' : `${n.toLocaleString()} repositories`)
 
 /**
- * Admin → Indexing → Repositories: what GitLab lists, found by name, path or group and narrowed
+ * Admin → Core Intel → Code → Indexing → Repositories: what GitLab lists, found by name, path or group and narrowed
  * by state, group, language and whether it is indexed; each one's state live while it is
  * indexed, its schedule, branches and log; and changes to many at once, with an outcome for each.
  *

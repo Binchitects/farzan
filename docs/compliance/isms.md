@@ -36,7 +36,7 @@ records listed here. Running the system is the company's part.
 - **Policies**: the [information security policy](policies/information-security.md)
   and the [AI policy](policies/ai.md), with the topic policies under them.
 - **Roles**: who owns the system, each policy, each risk and each control.
-  In Arena, Admin → Access gives the roles' permissions, and Admin → Compliance
+  In Arena, Admin → Access gives the roles' permissions, and Admin → Security → GRC
   records who attested each control's operator part.
 
 | Role | Who | Arena's permission |
@@ -57,7 +57,7 @@ records listed here. Running the system is the company's part.
   effects on the people it touches. Use the [DPIA template](templates/dpia.md)
   where personal data is involved.
 - **Objectives** (6.2): measurable, and checked. Arena's live checks
-  (Admin → Compliance) measure several, for example: every admin with two-factor,
+  (Admin → Security → GRC) measure several, for example: every admin with two-factor,
   the audit chain unbroken, a backup less than a day old, data requests answered
   within 30 days, access reviews done each quarter.
 - **Changes to the system** (6.3): planned and recorded, as the
@@ -71,7 +71,7 @@ records listed here. Running the system is the company's part.
 - **Communication**: [what is told to whom, when, by whom].
 - **Documented information**: these documents are under version control
   (`docs/compliance/`, or the company's copy). Arena's controls, tests and checks
-  are in `controls.yaml`, and their evidence comes from Admin → Compliance →
+  are in `controls.yaml`, and their evidence comes from Admin → Security → GRC →
   Download evidence.
 
 ## Operation (8.1 to 8.4)
@@ -84,7 +84,7 @@ backups are restored in drills (OPS-01).
 
 ## Performance evaluation (9.1 to 9.3)
 
-- **Monitoring and measurement**: the objectives above, from Admin → Compliance's
+- **Monitoring and measurement**: the objectives above, from Admin → Security → GRC's
   checks, each month.
 - **Internal audit** (9.2): a programme covering every clause and control over
   [three years], each audit by someone who does not audit their own work. Each

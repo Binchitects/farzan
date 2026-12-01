@@ -36,7 +36,7 @@ describe('an access review', () => {
       },
       'POST /api/admin/compliance/reviews/r1/close': () => ({ json: {} }),
     })
-    renderApp('/admin/compliance/reviews/r1')
+    renderApp('/admin/security/grc/reviews/r1')
     expect(await screen.findByRole('heading', { name: 'Access review, 2026-10-26' })).toBeInTheDocument()
     for (const name of ['Privileged roles', 'Members of privileged groups', 'Unused accounts']) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close the review' })).toBeDisabled()
@@ -58,7 +58,7 @@ describe('an access review', () => {
     fakeApi(admin, {
       'GET /api/admin/compliance/reviews/r1': () => ({ json: detail([item({ decision: 'keep', decidedBy: 'cora', decidedAt: '2026-10-27T00:00:00Z' })], '2026-10-28T00:00:00Z') }),
     })
-    renderApp('/admin/compliance/reviews/r1')
+    renderApp('/admin/security/grc/reviews/r1')
     expect(await screen.findByText(/Closed by cora/)).toBeInTheDocument()
     expect(within(screen.getByRole('heading', { name: 'Privileged roles' }).closest('section')!).getByText('Kept')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()

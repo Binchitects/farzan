@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Llm.Tests;
 
-/// <summary>The risk register (Admin → Compliance → Risks): levels, treatment, acceptance, actions, reviews, its check and its record.</summary>
+/// <summary>The risk register (Admin → Security → GRC → Risks): levels, treatment, acceptance, actions, reviews, its check and its record.</summary>
 [Collection(nameof(AppCollection))]
 public sealed class RiskRegisterTests(AppFixture app)
 {

@@ -188,7 +188,7 @@ def sign_in(stack):
                                     {"X-Requested-With": "compliance-check"})
     status = json.loads(body).get("status") if code == 200 and body else None
     if status == "2fa":
-        return None, "The admin signs in with two factors: run it from a session that can (the app's checks are in Admin → Compliance)."
+        return None, "The admin signs in with two factors: run it from a session that can (the app's checks are in Admin → Security → GRC)."
     if status != "ok":
         return None, f"The admin could not sign in (HTTP {code})."
     return next((c for c in headers.get_all("Set-Cookie") or [] if c.startswith("llm_session=")), ""), None

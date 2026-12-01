@@ -22,7 +22,7 @@ describe('incidents', () => {
       'POST /api/admin/compliance/incidents': () => ({ status: 201, json: incident({ id: 'i9' }) }),
       'GET /api/admin/compliance/incidents/i9': () => ({ json: { incident: incident({ id: 'i9' }), events: [], alerts: [] } }),
     })
-    renderApp('/admin/compliance?tab=incidents')
+    renderApp('/admin/security/grc?tab=incidents')
     const section = (await screen.findByRole('heading', { name: 'Security alerts and incidents' })).closest('section')!
     const alert = (await within(section).findByText('eve exported data 5 times in an hour')).closest('li')!
     await userEvent.click(within(alert).getByRole('button', { name: 'Open an incident' }))
@@ -43,7 +43,7 @@ describe('incidents', () => {
         return { json: current }
       },
     })
-    renderApp('/admin/compliance/incidents/i1')
+    renderApp('/admin/security/grc/incidents/i1')
     expect(await screen.findByText(/8 hours late/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Authority told' }))
     await userEvent.type(await screen.findByLabelText('Which authority, when, its reference'), 'ICO, case 118')

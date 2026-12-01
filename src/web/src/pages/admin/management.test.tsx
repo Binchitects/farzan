@@ -13,7 +13,7 @@ const view = {
   checkedAt: new Date().toISOString(),
 }
 
-describe('Admin → Compliance → Management', () => {
+describe('Admin → Security → GRC → Management', () => {
   it('draws up a review from the inputs, measures objectives and answers auditors', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
@@ -29,7 +29,7 @@ describe('Admin → Compliance → Management', () => {
       }),
       'POST /api/admin/compliance/evidence-requests/r1/answer': () => ({ json: {} }),
     })
-    renderApp('/admin/compliance?tab=management')
+    renderApp('/admin/security/grc?tab=management')
     expect(await screen.findByText(/80% of 30 days, target 95%/)).toBeInTheDocument()
     expect(await screen.findByLabelText('IAM-01 owner')).toHaveValue('Security lead')
 

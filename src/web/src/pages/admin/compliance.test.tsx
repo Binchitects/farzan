@@ -30,14 +30,14 @@ const view: ComplianceView = {
   ],
 }
 
-describe('Admin → Compliance', () => {
+describe('Admin → Security → GRC', () => {
   it('shows each framework, the checks now and the controls, filtered by a framework', async () => {
     fakeApi(admin, {
       'GET /api/admin/compliance': () => ({ json: view }),
       'GET /api/admin/compliance/readiness': () => ({ json: [{ framework: 'iso27001', title: 'ISO 27001', score: 54, controls: 2, holding: 1, attested: 0,
-        gaps: [{ what: 'The Statement of Applicability is approved and current: not approved yet', where: 'Admin → Compliance → Statement of Applicability' }] }] }),
+        gaps: [{ what: 'The Statement of Applicability is approved and current: not approved yet', where: 'Admin → Security → GRC → Statement of Applicability' }] }] }),
     })
-    renderApp('/admin/compliance')
+    renderApp('/admin/security/grc')
     const iso = await screen.findByRole('button', { name: /ISO 27001/ })
     expect(iso).toHaveTextContent('2 controls, serving 2 of its 123 clauses')
     // Grouped: security, privacy and AI here; only the frameworks the controls file names.
@@ -75,7 +75,7 @@ describe('Admin → Compliance', () => {
       'GET /api/admin/compliance': () => ({ json: view }),
       'POST /api/admin/compliance/controls/IAM-01/attest': () => ({ json: { actor: 'admin', at: new Date().toISOString(), note: 'Policy v2', due: '2099-01-01T00:00:00Z' } }),
     })
-    renderApp('/admin/compliance')
+    renderApp('/admin/security/grc')
     const card = (await screen.findByText('Each person signs in as themselves')).closest('[id="IAM-01"]') as HTMLElement
     await userEvent.click(within(card).getByRole('button', { name: 'Attest' }))
     const dialog = await screen.findByRole('dialog')
@@ -97,7 +97,7 @@ describe('Admin → Compliance', () => {
         return { json: { done: 'two-factor sign-in required of admins' } }
       },
     })
-    renderApp('/admin/compliance')
+    renderApp('/admin/security/grc')
     expect(await screen.findByText('Settings → Sign-in → Require two-factor sign-in becomes admins.')).toBeInTheDocument()
     expect(screen.getByText(/1 of 2 hold; the others say what to do/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Require it of admins' }))

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Llm.Tests;
 
-/// <summary>AI governance: the register of AI systems (Admin → Compliance → AI systems), and generated media marked as such.</summary>
+/// <summary>AI governance: the register of AI systems (Admin → Security → GRC → AI systems), and generated media marked as such.</summary>
 [Collection(nameof(AppCollection))]
 public sealed class AiGovernanceTests(AppFixture app)
 {

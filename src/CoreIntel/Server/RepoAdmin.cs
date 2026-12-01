@@ -11,7 +11,7 @@ using Microsoft.Data.Sqlite;
 namespace CoreIntel.Server;
 
 /// <summary>
-/// Admin → Indexing → repositories: what GitLab lists and what is chosen for the index, each
+/// Admin → Core Intel → Code → Indexing → repositories: what GitLab lists and what is chosen for the index, each
 /// repository's state (and how far a run is with it), schedule, branches and log; changing
 /// one or many at once; updating them now.
 /// </summary>

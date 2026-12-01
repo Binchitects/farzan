@@ -27,7 +27,7 @@ describe('admin security', () => {
       }),
       'GET /api/code/security/s1': () => ({ json: { scan: { id: 's1', project: 'g/shop', status: 'done', scanners: null }, summary: null, model: null, by: 'Mo', mine: false, findings: [] } }),
     })
-    const { router } = renderApp('/admin/security')
+    const { router } = renderApp('/admin/security/code')
     expect(await screen.findByLabelText('Known exploited', { selector: 'div' })).toHaveTextContent('1')
     expect(screen.getByLabelText('Past their time to fix', { selector: 'div' })).toHaveTextContent('1')
     const rows = screen.getAllByRole('row')
@@ -49,7 +49,7 @@ describe('admin security', () => {
         json: { repositories: [], totals: { open: zero, exploited: 0, overdue: 0, fresh: 0, fixedThisWeek: 0 }, exploited: [], overdue: [], fresh: [], fixedThisWeek: [], accepted: [], advisories: null },
       }),
     })
-    renderApp('/admin/security')
+    renderApp('/admin/security/code')
     expect(await screen.findByText(/No advisories pack is installed/)).toBeInTheDocument()
     expect(screen.getByText('No repository has been reviewed yet')).toBeInTheDocument()
   })

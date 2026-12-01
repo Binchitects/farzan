@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Llm.Tests;
 
-/// <summary>The supplier register (Admin → Compliance → Suppliers).</summary>
+/// <summary>The supplier register (Admin → Security → GRC → Suppliers).</summary>
 [Collection(nameof(AppCollection))]
 public sealed class SupplierTests(AppFixture app)
 {

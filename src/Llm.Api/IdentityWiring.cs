@@ -747,7 +747,7 @@ public static class IdentityWiring
         await using var scope = app.Services.CreateAsyncScope();
         var fresh = await scope.ServiceProvider.GetRequiredService<IdentityBootstrap>().RunAsync();
         await scope.ServiceProvider.GetRequiredService<OidcClients>().RunAsync();
-        // A new installation starts from compliance's defaults (Admin → Compliance offers the rest, a step each).
+        // A new installation starts from compliance's defaults (Admin → Security → GRC offers the rest, a step each).
         if (fresh && scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Compliance.ComplianceOptions>>().Value.Starter)
         {
             await scope.ServiceProvider.GetRequiredService<Compliance.ComplianceDefaults>().StarterAsync(CancellationToken.None);

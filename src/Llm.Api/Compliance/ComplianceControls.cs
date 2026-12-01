@@ -31,7 +31,7 @@ public sealed class Control
     public string? Operator { get; set; }
 }
 
-/// <summary>Reads the controls: the copy built into the app (Admin → Compliance), or a text (the guard test reads the repository's).</summary>
+/// <summary>Reads the controls: the copy built into the app (Admin → Security → GRC), or a text (the guard test reads the repository's).</summary>
 public static partial class ComplianceControls
 {
     public const string ControlTrait = "Control";

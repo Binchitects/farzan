@@ -436,7 +436,7 @@ was missing. An empty repository deliberately gets **no** `repos` row, because
 that table is what staleness is measured against and a repository that can never
 be indexed would alert forever.
 
-The app's **Admin → Indexing** page reads the same run directly through Core Intel's
+The app's **Admin → Core Intel → Code → Indexing** page reads the same run directly through Core Intel's
 admin endpoint, so it shows the live tail without waiting for Loki, and keeps
 that log on screen after the run ends. It also says whether automatic
 reindexing is on, in the units a person reads (`every 15 minutes`), because
@@ -513,7 +513,7 @@ Nothing goes red, so nothing looks wrong.
 Two things close that hole, and they only work together.
 
 **The index reindexes itself.** In this stack the app asks Core Intel for a pass on
-the **schedule** set under **Admin → Indexing** (every 15 minutes until
+the **schedule** set under **Admin → Core Intel → Code → Indexing** (every 15 minutes until
 changed; in words, or cron, in a time zone; empty = only pushes and **Index
 now**). Core Intel's own timer, `CORE_INTEL_INDEX_INTERVAL`, is for an Core Intel that runs
 without the app (`0`, off, here). Either way the pass runs *inside* the serve
@@ -532,7 +532,7 @@ schedule](#reindexing-on-a-schedule).
 
 ### Choosing what is indexed
 
-**Admin → Indexing → Repositories** lists every repository the service account
+**Admin → Core Intel → Code → Indexing → Repositories** lists every repository the service account
 can see (each pass refreshes the list; **Refresh from GitLab** does at once). A
 standalone Core Intel has the same in its own app (**Repositories**) and its admin
 API (`/admin/repos`).
@@ -674,7 +674,7 @@ previous commit with nothing saying so — the same failure as a stopped index,
 just smaller and more frequent. Point a GitLab webhook at Core Intel and the change
 is indexed in seconds.
 
-**Admin → Indexing → Push and merge webhook → Turn on** makes the secret. The
+**Admin → Core Intel → Code → Indexing → Push and merge webhook → Turn on** makes the secret. The
 app shows it once, with the address and the steps; Core Intel keeps only its SHA-256
 (in the index database, `core_intel_meta`), and the app keeps nothing. In GitLab,
 on the group (a group webhook covers every project in it) or on one project:
@@ -877,5 +877,5 @@ without a checkout, `DIR/deploy/scripts/installer.sh install --hosts`) so
 | An agent gives up connecting (Claude Code, Qwen Code, Code Arena) | Core Intel older than 5.3 with a large or slow GitLab: it resolved every project's members before answering `initialize`. Upgrade; Code Arena connects in the background meanwhile |
 | Host-validation error | Proxy hostname missing from `--allowed-host` |
 | Container unhealthy for ~90 s at boot | Normal — the first request opens every pack |
-| Empty `repo_map`, no symbols | Index is empty; run the indexer (Admin → Indexing) |
+| Empty `repo_map`, no symbols | Index is empty; run the indexer (Admin → Core Intel → Code → Indexing) |
 | Connection error from a client | `NO_PROXY` missing the domain, or hosts entry absent |

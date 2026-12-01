@@ -20,7 +20,7 @@ public sealed record AiSystemView(Guid Id, string Name, string Kind, string? Sou
 public sealed record AiSystemSuggestion(string Source, string Name, string Kind);
 
 /// <summary>
-/// The register of the company's AI systems (Admin → Compliance → AI systems): each one's purpose, intended use and whom it
+/// The register of the company's AI systems (Admin → Security → GRC → AI systems): each one's purpose, intended use and whom it
 /// affects, its class under the EU AI Act (a prohibited practice is never put into use) and the company's role, its impact
 /// assessment (ISO 42001 6.1.4; the AI Act's assessment of fundamental rights where it applies), its human oversight and
 /// evaluation. A system is put into use only once what its class needs is said; reviewed each year (a high-risk one every six

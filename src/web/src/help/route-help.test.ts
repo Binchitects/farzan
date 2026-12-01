@@ -14,7 +14,8 @@ import { topicList, topics, type HelpTopic, type TopicId } from './topics'
 /** Every page's whole path in app/routes.tsx (not the "*" of a page not found). */
 function pagePaths(list: RouteObject[], parent = ''): string[] {
   return list.flatMap((r) => {
-    if (r.path === '*') return []
+    // A page's old address only sends to its new one (app/nav.ts movedPages).
+    if (r.path === '*' || (r.handle as { moved?: boolean } | undefined)?.moved) return []
     const here = r.path === undefined ? parent : r.path.startsWith('/') ? r.path : `${parent.replace(/\/$/, '')}/${r.path}`
     const own = r.index ? [parent || '/'] : r.path !== undefined && !r.children ? [here] : []
     return [...own, ...(r.children ? pagePaths(r.children, here) : [])]

@@ -155,14 +155,14 @@ Four things keep the index fresh, and the first two are independent:
   looking alike.
 - **A push and merge webhook.** `POST /hook/gitlab` takes a GitLab push or a
   merged merge request and indexes the repository that changed, gated by its own
-  secret (made on Admin → Indexing, kept as a hash; or `CORE_INTEL_WEBHOOK_TOKEN`;
+  secret (made on Admin → Core Intel → Code → Indexing, kept as a hash; or `CORE_INTEL_WEBHOOK_TOKEN`;
   none = the route answers 404). A push during a run is queued rather than dropped,
   and all that waited run together when the run ends. Events it has no use for
   are acknowledged rather than refused, because GitLab disables a webhook that
   keeps failing. The poll stays on as the floor.
 - **Each repository's own schedule.** Every N hours, daily or weekly at a time,
   or off, run by Core Intel's own scheduler; the rest follow the schedule for all.
-- **`core-intel index`** by hand, from the CLI or **Admin → Indexing**.
+- **`core-intel index`** by hand, from the CLI or **Admin → Core Intel → Code → Indexing**.
 
 **Indexing is embedding now.** `core-intel index` embeds as it goes, so the poller and
 the webhook produce code that `semantic_search` can actually see. Before that they

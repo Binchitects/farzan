@@ -380,7 +380,7 @@ function Part({ title, action, children }: { title: string; action?: ReactNode; 
   )
 }
 
-/** Admin → Compliance → Audits: the programme, the findings and their actions, the certificates held, the waivers. */
+/** Admin → Security → GRC → Audits: the programme, the findings and their actions, the certificates held, the waivers. */
 export function AuditsSection({ mayManage }: { mayManage: boolean }) {
   const queryClient = useQueryClient()
   const data = useQuery(auditsQuery)

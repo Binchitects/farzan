@@ -138,7 +138,7 @@ function Line({ line, framework, states, mayManage }: { line: SoaLine; framework
   )
 }
 
-/** Admin → Compliance → Statement of Applicability: each Annex A control decided, the statement approved as versions. */
+/** Admin → Security → GRC → Statement of Applicability: each Annex A control decided, the statement approved as versions. */
 export function SoaSection({ mayManage, controls }: { mayManage: boolean; controls: Control[] }) {
   const queryClient = useQueryClient()
   const [framework, setFramework] = useState('iso27001')

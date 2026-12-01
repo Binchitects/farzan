@@ -15,7 +15,7 @@
 1. Arena is reached only over HTTPS: TLS 1.2 or later with forward-secret
    ciphers (Traefik's settings), HSTS for [one year] once the certificate is
    one browsers trust (`HSTS_SECONDS`). The certificate is from [the company's
-   CA / Let's Encrypt] and renewed before its end (Admin → Compliance warns).
+   CA / Let's Encrypt] and renewed before its end (Admin → Security → GRC warns).
 2. Connections out of the stack (company sign-in, a cloud model, SMTP, the SIEM)
    use TLS and check the other end's certificate.
 

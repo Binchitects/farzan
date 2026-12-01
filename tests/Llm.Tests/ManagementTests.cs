@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Llm.Tests;
 
-/// <summary>Running the management system (Admin → Compliance → Management).</summary>
+/// <summary>Running the management system (Admin → Security → GRC → Management).</summary>
 [Collection(nameof(AppCollection))]
 public sealed class ManagementTests(AppFixture app)
 {

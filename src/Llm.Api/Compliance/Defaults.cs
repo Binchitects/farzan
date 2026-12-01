@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace Llm.Api.Compliance;
 
-/// <summary>A step Admin → Compliance offers beside a check that does not hold: done in one click, audited.</summary>
+/// <summary>A step Admin → Security → GRC offers beside a check that does not hold: done in one click, audited.</summary>
 /// <param name="Key">The check's id: POST /api/admin/compliance/fixes/{key} takes the step.</param>
 /// <param name="Label">The button's words.</param>
 /// <param name="Does">What it changes, said before the click.</param>
@@ -24,7 +24,7 @@ public sealed class ComplianceFixException(string message, int status = 400) : E
 /// <summary>
 /// Compliance's defaults. The starter, which a new installation gets at its first start (Compliance:Starter): the safeguard rules
 /// that keep personal and health data from models on other providers, the policy templates as drafts for a person to approve,
-/// chats kept a year, and the services Arena connects to in the supplier register. And the steps Admin → Compliance offers
+/// chats kept a year, and the services Arena connects to in the supplier register. And the steps Admin → Security → GRC offers
 /// beside each check that does not hold, each in one click: what a person decides stays theirs (approving a policy, assessing
 /// a risk); a step that changes a setting or a rule needs the permission of what it changes.
 /// </summary>

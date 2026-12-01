@@ -97,7 +97,7 @@ public sealed partial class FileSealingJob(IServiceScopeFactory scopes, TimeProv
         return db.Database.SqlQueryRaw<Guid>(sql, new NpgsqlParameter("magic", FileSealer.Prefix.ToArray())).ToListAsync(ct);
     }
 
-    /// <summary>How many files are not sealed yet, for Admin → Compliance.</summary>
+    /// <summary>How many files are not sealed yet, for Admin → Security → GRC.</summary>
     public static async Task<long> UnsealedAsync(AppDbContext db, CancellationToken ct)
     {
         long total = 0;

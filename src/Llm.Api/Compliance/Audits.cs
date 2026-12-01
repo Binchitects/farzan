@@ -32,7 +32,7 @@ public sealed record WaiverView(Guid Id, string Control, string Reason, string? 
 public sealed record AuditsView(IReadOnlyList<AuditView> Audits, IReadOnlyList<FindingView> Findings, IReadOnlyList<CertificateView> Certificates, IReadOnlyList<WaiverView> Waivers);
 
 /// <summary>
-/// Audits and what they find (Admin → Compliance → Audits): the audit programme, each audit's findings with their correction,
+/// Audits and what they find (Admin → Security → GRC → Audits): the audit programme, each audit's findings with their correction,
 /// root cause, corrective action and its verification (ISO 27001 9.2 and 10.2), the certificates the company holds and when
 /// they end, and the waivers of controls not met for a time. Every change is audited.
 /// </summary>

@@ -33,7 +33,7 @@
    no longer needed (Arena revokes a leaver's with their account).
 7. **Access reviews** every [90 days] (Settings → Compliance, "Review access
    every"): [the information security officer] confirms or removes each
-   privileged access and each account unused for long, in Admin → Compliance →
+   privileged access and each account unused for long, in Admin → Security → GRC →
    Access reviews, and the result is kept.
 8. **Leavers and movers**: their access ends on their last day ([HR] tells
    [IT]); a mover's old access is removed, not kept.

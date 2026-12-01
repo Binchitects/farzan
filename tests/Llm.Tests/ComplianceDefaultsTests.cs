@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Llm.Tests;
 
 /// <summary>
-/// What a new installation shows in Admin → Compliance: what Arena can hold by itself holds from the start (the starter's
+/// What a new installation shows in Admin → Security → GRC: what Arena can hold by itself holds from the start (the starter's
 /// rules, retention and register, the first anchor, the first access review), and each check left is the company's step,
 /// said with why, with a button where one click does it.
 /// </summary>
