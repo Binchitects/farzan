@@ -524,6 +524,231 @@ Left for after 8.4.0:
 - A scope's repository narrowed by folders (only by refs today); Code Arena's `/scope` command (the setting
   `coreIntel.scope` and Core Intel's `scope_use` today); the scope of a synced chat sent by Code Arena on its own.
 
+## v8.5 (asked 2026-12-01)
+
+Branch `v8.5` from `origin/main` (8.4.0, d0a272bd), in `~/arena-v8.5`; pushed after every item (`git push -u origin
+v8.5`), origin/main merged in whenever it moves (8.4.x lands there first), merged into main for 8.5.0. A
+quality-of-life release: the admin area in four sections, a security section in one place, the prompt log read and
+reported on, costs that add up again, runs that reach their answer.
+
+Headlines: **the admin area in four sections, with Security in one place** (every scanner and policy, the
+configuration's review, GRC); **reports on any filtered prompt log** (a person's prompting skill, injection attempts,
+blocked prompts, tokens, models and cost; one prompt against the whole history); **runs that go on to their final
+answer**, their tool calls folded into one line. Costs recalculated over the whole history, network controls, MCP
+2026-07-28, labels and watermarks, built-in groups, fonts and safe Python come with them.
+
+Items 3, 4 and 9 are new uses of personal data (a person's prompting judged, their requests judged against their
+projects, who exported what): each brings its controls, and **Your account → Your data** says so.
+
+### 1. The admin area in four sections
+
+- **Today.** The Admin tab has People, AI, Core Intel, Governance and System (app/nav.ts); Safeguards sits in AI,
+  Prompt log, Feedback and Broadcasts in Governance, Storage in System. Monitoring's tab (Overview, Dashboards, Line,
+  Monitoring, Alerts, Logs, Traces, Quality, Accounting) stays as it is.
+- **Fix.** Four sections:
+  - **Organization**: People, Groups, Access, Sign-in, Broadcasts, Feedback.
+  - **Infrastructure**: Models, Tools, Plugins, Storage.
+  - **Security and Setup**: Settings, Safeguards, Security (item 2), Audit log, Prompt log.
+  - **Core Intel**: Knowledge, Data sources, Packs, Code (Indexing, Scopes and Explore as its tabs).
+  Every page has one home (checked against routes.tsx in full, the deployment page included); Compliance becomes
+  Security's GRC tab and Indexing, Scopes and Explore become Code's tabs. A merged entry shows for any of its tabs'
+  permissions (`anyOf`), each tab keeps its own gate and feature: a person with only `compliance.read`, or an
+  install without Code, still reaches GRC, and Scopes stays open without the `core-intel` feature; `/scopes` for a
+  scope's own admins (not the app's) stays as it is. Old addresses
+  redirect (`/admin/compliance/*` to `/admin/security/grc/*`, `/admin/indexing` to
+  `/admin/code`, …), links inside the app, the help, the command palette, the admin assistant's map and the docs
+  point at the new ones. No page shown twice.
+- **Reuses.** The pages as they are; only the nav, routes and tabs move.
+- **Proof.** nav.test.ts: every admin route is in exactly one section, every old address redirects, a person with
+  one tab's permission sees the entry and only that tab; Playwright with axe over the four sections.
+
+### 2. Security, in one place
+
+- **Today.** The pieces are spread: safeguards' prompt-injection rules (Admin → Safeguards), SkillSpector's skill
+  checks (Settings → Chat), the code scanners and advisories (Admin → Security, `reviews.admin`, only with Code on),
+  GRC and compliance (Admin → Compliance), the prompt log (Governance).
+- **Fix.** Admin → Security with tabs:
+  - **Overview**: one page of the state: scanners installed and their last runs, advisories' age, open findings,
+    safeguards' blocks this week, skills held, controls red or amber, and the configuration's review (below).
+  - **Scanners and policies**: prompt scanning (the safeguards' injection and jailbreak rules: on, which templates,
+    the judging model; a link to Safeguards for the rules themselves), skill scanning (SkillSpector: on, refuse
+    unsafe, held skills with Allow), tool and pack scanning (an MCP server's and an API's tool descriptions checked
+    for injection when added and when they change; a pack checked when installed), prompt quality (the ready-made
+    quality ask on a schedule, item 3), code scanners and advisories (today's settings).
+  - **Configuration review**: a check of the settings against good practice, each with why and how to fix it
+    (network lists empty, 2FA not required for admins, master key in use, prompt log off, no backup, retention
+    forever, TLS checks off on a tool, scanners off, plugins with network, …), each mapped to the controls it
+    serves, its result a GRC evidence item.
+  - **Code findings** (today's Security page), **GRC** (today's Compliance page), and a link to the Prompt log.
+- **Reuses.** v7.4's security page, scanners, advisories and compliance center; the safeguards and SkillSpector as
+  they are. Nothing rebuilt, settings moved where people look for them.
+- **Proof.** API tests of the configuration review per check (each red on a seeded bad setting, green on fixed);
+  the tab shows only what the person may read; the compliance check list gains the review's controls.
+
+### 3. Prompt log analysis and reports
+
+- **Today (v8.2 item 7).** **Write a report** writes on the filtered lines (up to 2,000) with a ready-made ask;
+  **Report** counts by model, person, tag and day. No filter by model, project, verdict or key; no tokens or cost
+  in the written report; no single prompt read against the rest.
+- **Fix.** Filters added: model, project, key, group, verdict (passed, blocked, masked, warned, injection
+  suspected), surface, time range, tags, text. A verdict comes from the safeguards' events joined to the line by
+  request, chat and message (a message refused before it reached a chat is a line of its own, from its event). The
+  counts are of every filtered row, never only the 2,000 lines the model reads. **Analyse** on the filtered set: the counts first, from the rows
+  (tokens in, cached and out, models, cost, blocked and injection-flagged prompts, per person and per day), then the
+  model's reading (prompting skill and prompt quality with examples, injection attempts and what they tried, topics,
+  out-of-plan use, item 4). On one prompt: **Analyse against history** (the person's whole log, or the filtered set):
+  is it like their usual, new, a repeat, an escalation. A report exports as PDF, DOCX, XLSX, Markdown and CSV with
+  item 9's label and watermark; audited (`prompts.report.written`, with filters, model and counts).
+- **Proof.** A seeded log with known counts: the report's numbers equal the test's own; a person without
+  `prompts.review` gets nothing; one prompt's analysis sees only what its reader may; the audit line.
+
+### 4. Usage outside the plan
+
+- **Today.** A key may belong to a project (v8.2, `ApiKey.ProjectId`) and a forced project rides on people and
+  groups; a person's own key with no project puts nothing anywhere.
+- **Fix.** Every request carries a project: a chat's or session's project, its key's project (as today; its owner
+  may now set it on their own key), and **per request** the `X-Arena-Project` header or the `metadata.project`
+  field (a project the key's owner belongs to; else refused with why). A request with no project is **judged** by
+  the model for small steps on its content against the person's projects (their names, descriptions and goals):
+  related to one (it is put there, marked inferred), or **not project related**, with a sentence why; API-key
+  requests are judged the same way and never marked unrelated by default. Judged in the background, batched, on
+  the request's own words as the prompt log keeps them (the summary where there is one); a request whose words are
+  not kept (the API prompt log off, a model left out, retention past) is **not judged**, never unrelated.
+- Shown and filtered in the prompt log, Usage, Accounting and project pages (project, and how it was set: chat,
+  key, header, inferred, none).
+- **Proof.** API tests for each source of a project (key, header, metadata, a project the person is not in
+  refused), the judging on seeded prompts (related, unrelated, API key with project-like content), an upgrade test
+  for any new column.
+
+### 5. Costs recalculated over the whole history
+
+- **Today.** Settings → Prices → **Recalculate past costs** works on a picked range of days, by default only costs
+  booked as free; it runs in one request. The user's history has wrong costs (to be measured on live first: which
+  rows, by how much, why).
+- **Fix.** **Recalculate the whole history** (or a range), from the current prices and settings: a background job
+  in batches, resumable (it keeps where it got to; a restart or a stop goes on from there), with its progress; a
+  dry run first that shows the old and new totals per model, person and month; then the run; then **the cost report
+  before and after** (PDF, XLSX, CSV). Each run audited (`usage.recalculate`, old and new totals, rows changed). The
+  cause of the wrong costs fixed where it is.
+- **Proof.** Tests on a seeded ledger (prices changed, cached tokens, media, sub-agents), the job stopped and resumed
+  giving the same totals. Live is measured read-only now (what is wrong and why); the recalculation runs there after
+  the 8.5.0 upgrade, with the totals before and after in the changelog.
+
+### 6. Network access controls
+
+- **Fix.** In Settings → Network access, as a page of Security and Setup:
+  - **API keys**: who may make keys (everyone, some groups, admins), from which addresses each key may be used (a
+    key's own list, and a default for all), and a key's use from a new address noted.
+  - **Blocked addresses**: the block list, plus addresses blocked by themselves (repeated failed sign-ins, the
+    rate limit's offenders, safeguard strikes) with when, why and until when, and **Unblock**.
+  - **Admin and root addresses**: allowed addresses for admins and the owner (break-glass: the installer's
+    `arenactl unblock` and a console sign-in on the host stay); the save is refused when it would lock out the
+    person saving or leave no owner able to come in, and a new list must be confirmed from inside it within ten
+    minutes or it goes back.
+  Every change audited (`network.*`).
+- **Proof.** API tests for each list, the auto-block and unblock, the lock-out refusals and the revert, the
+  gateway refusing a key outside its addresses, the Traefik authz route.
+
+### 7. MCP 2026-07-28 (read as "MCP 2.0") in Tools
+
+- **Today.** Arena MCP serves Streamable HTTP with protocol 2025-06-18 (and 2025-03-26, 2024-11-05); servers Arena
+  connects to are spoken to the same way. No HTTP+SSE transport.
+- **Fix.** The newest revision, 2026-07-28 (its changelog read on modelcontextprotocol.io on 2026-12-01; 2025-11-25
+  is between), for the endpoints Arena serves (Arena MCP, Core Intel's MCP) and the servers it connects to: no
+  initialize handshake and no session (the protocol version, client capabilities and client info in each request's
+  `_meta`, server info in each result's), `server/discover`, the `Mcp-Method` and `Mcp-Name` headers (checked:
+  HeaderMismatch), `resultType` on every result, `ttlMs` and `cacheScope` on lists, tools listed in a fixed order,
+  `subscriptions/listen` for list changes, multi round-trip requests (`input_required`) for a tool that asks the
+  person, the renumbered errors (-32020 to -32022). A client is answered in the revision it speaks: 2025-06-18 and
+  older stay while Code Arena, Claude Code and Qwen Code still send them (said in docs/mcp.md). **The scope lock
+  without a session:** `scope_use` returns a server-minted handle, and the lock is kept on the key or token (and the
+  `Core-Intel-Scope` header) rather than on a session, as the revision says state should be.
+- **Proof.** Protocol tests per revision for the client and the server, a stateless server behind two replicas,
+  and Code Arena, Claude Code and Qwen Code connecting.
+
+### 8. "AI can make mistakes. Double-check answers."
+
+- One component under every model answer: the chat (web and rooms), Code Studio, agents and Agent Studio runs, the
+  wiki and Ask your data answers, decks, written reports, the admin assistant, Code Arena's synced chats, and in
+  every export of an answer (a footer line). Its words a setting (Settings → Chat), translated.
+- **Proof.** Vitest per surface; an export test per format; Playwright on the chat.
+
+### 9. Labels and watermarks on what leaves Arena
+
+- **Fix.** Settings → Exports: a **visible label** (classification such as Internal or Confidential, the owner,
+  free words) on each page or sheet, and an **invisible watermark** per export (who, when, an export id, signed with
+  the app's key): PDF (metadata and an invisible text layer), DOCX and XLSX (custom properties and a hidden part),
+  CSV (a comment line or column, as set), images (metadata and a pixel watermark that survives a re-save), Markdown
+  and HTML (a comment). Each export kept in `export_marks` (id, who, what, when, a hash). **Who exported this?**
+  (Security → Exports): drop a leaked file, its marks read and checked, the export it came from named.
+- **Proof.** A test per format that the mark survives open-and-save (and a JPEG re-save for images) and is found by
+  the lookup; a forged mark refused; the audit lines.
+
+### 10. Built-in groups
+
+- **Fix.** Groups that always exist and cannot be removed: **Administrators** (everyone with the admin role),
+  **Windows** (people whose account is an Active Directory account: directory sign-in against AD, or company
+  sign-in from Entra ID or AD FS),
+  **Directory**, **Company sign-in** (OIDC or SAML), **Local accounts**, **API users** (people with a key) and
+  **Guests**. Membership of all but Guests follows the person (kept on every sign-in and change); **Guests** is the
+  default group for new people unless the admin ticks other default groups. A built-in group starts with no tools,
+  models or limits of its own, so nobody's access changes on the upgrade; the admin gives each group what it may do
+  (what Guests may do is the user's to decide). The migration makes them and fills
+  them for existing people (Guests only for those in no app group), with Down.
+- **Proof.** An upgrade test from 8.4 data (people kept, the groups filled, defaults right), API tests per kind of
+  sign-in, the delete refused.
+
+### 11. Fonts in the canvas
+
+- **Fix.** The canvas (its HTML, document and chart previews, and the pictures it renders) gets fonts for every
+  language Arena speaks, served by the app (never a CDN): Vazirmatn (Persian and Arabic), Noto Sans and Noto Serif
+  (Latin, Cyrillic, Greek), Noto Sans Arabic, Hebrew, Devanagari, Thai, Noto Sans SC, TC, JP and KR (subset woff2),
+  Inter, JetBrains Mono, plus a few popular OFL families (Roboto, Open Sans, Lato, Source Serif). OFL or Apache only,
+  in THIRD-PARTY-NOTICES.md. **The download needs a yes**, with each family's size said first.
+- **Proof.** A render test per script (no tofu), the fonts' licences checked by licence-check.
+
+### 12. Python in safe mode
+
+- **Today.** Each run starts afresh, one CPU, no network, a time limit.
+- **Fix.** Safe mode on by default: memory and process limits, a read-only root with only the working folder
+  writable, no new privileges, a seccomp profile that refuses ptrace, mount and raw sockets, no network unless a tool
+  or an admin allows it for that run, output size capped; where it cannot be applied it says so. Measured: tools as
+  code (`run_code`, the default for larger models, which calls the chat's tools back), the science lab's checks and
+  the quantum lab, the studio's media steps and Ask your data's charts run the same as before.
+- **Proof.** Escape tests (network, writing outside, fork bomb, memory hog, reading the host), the lab, studio and
+  data suites before and after.
+
+### 13. Tool calls folded in the chat
+
+- **Fix.** Consecutive tool calls show as one line ("Searched code 4 times, ran Python twice, read 3 files"), with
+  their state; opened, each call with its arguments and result, as today. The final answer stays first-class; a
+  call that failed or asks the person is never hidden. The same in Code Studio, agents and Code Arena's synced chats.
+- **Proof.** Vitest of the folding (runs, a failure inside, a question inside, sub-agents), Playwright on a long run.
+
+### 14. Runs that reach their final answer
+
+- **Today.** Tool calls per answer 8 (Settings → Chat), longest answer 15 minutes, and other limits to be listed:
+  the gateway's and engine's timeouts, the output's longest, compaction, sub-agents' own caps, Code Arena's and
+  Agent Studio's steps.
+- **Fix.** Every limit that ends a run listed (in docs/chat.md); the run goes on until the model answers: when a cap
+  is reached the model is told and asked to finish, the context is compacted rather than cut, a stream that drops is
+  resumed; the guards are against real loops only (the same call with the same arguments repeated, no progress in N
+  rounds, the person's credit, a hard ceiling an admin sets), and an answer stopped by one says which and offers
+  **Go on**.
+- **Proof.** Long multi-tool tasks (40+ tool calls, a sub-agent tree, a compaction in the middle) that end with an
+  answer; a loop test that stops; the limits' tests.
+
+### Proof for the release
+
+Every suite, the upgrade tests, the offline upgrade scenario from the 8.4.0 bundle where the installer, compose or
+bundle changed, the live upgrade with the bundle, the outside-in suites, `./arenactl check compliance`,
+`tools/release-scan.py`.
+
+### Order
+
+The items in their numbers' order, each committed and pushed with its tests; live is shared with other releases, so
+it is upgraded once, at the release, with the bundle.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
