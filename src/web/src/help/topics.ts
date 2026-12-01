@@ -1096,8 +1096,40 @@ export const topics = {
     manual: { doc: 'compliance', section: 'security-alerts-and-incidents' },
   },
 
-  'admin-security': {
+  'security-overview': {
     title: 'Security',
+    about: 'Security in one place: the review of how Arena is set up, the scanners and policies in force, and what they did in the last 7 days.',
+    admin: true,
+    parts: [
+      { name: 'The numbers', text: 'Checks of the configuration not met and met in part, prompts the safeguards acted on this week, and injection signs found.' },
+      { name: 'What to look at first', text: 'The red and amber checks, each with what it found and what to change.' },
+    ],
+    tasks: [{ title: 'Find what to fix first', steps: ['Read **What to look at first**.', 'Open **The whole review** for every check and its step.'] }],
+    manual: { doc: 'admin', section: 'security-overview' },
+  },
+  'security-scanners': {
+    title: 'Scanners and policies',
+    about: 'What reads prompts, skills, tools and code before they reach a model or a person.',
+    admin: true,
+    parts: [
+      { name: 'Prompt scanning', text: 'The safeguards\' rules for injection, secrets, personal data, data sent out and dangerous commands: what each does, or that it only watches.' },
+      { name: 'Skill scanning', text: 'SkillSpector\'s checks of skills, those held as unsafe, and whether an unsafe import is refused.' },
+      { name: 'Tool scanning', text: 'Every MCP server\'s and API\'s tool names and descriptions read for orders to the model (tool poisoning).' },
+      { name: 'Code and packs', text: 'The code scanners of security reviews, and how packs are checked when installed.' },
+    ],
+    tasks: [{ title: 'Check the tools for poisoning', steps: ['Press **Scan every server\'s tools now**.', 'A flagged tool names the signs found: remove or fix it in Admin → Tools.'] }],
+    manual: { doc: 'admin', section: 'scanners-and-policies' },
+  },
+  'configuration-review': {
+    title: 'Configuration review',
+    about: 'Each setting that decides how safe Arena is, checked against what is expected, with why and how to put it right.',
+    admin: true,
+    parts: [{ name: 'Each check', text: 'Met, in part, not met or unknown, what it found, and a one-click step where there is one (compliance.manage). The same checks are evidence in GRC.' }],
+    tasks: [{ title: 'Put a check right', steps: ['Read its words for the setting to change.', 'Press its button where it has one.'] }],
+    manual: { doc: 'admin', section: 'configuration-review' },
+  },
+  'admin-security': {
+    title: 'Code findings',
     about: 'Every repository\'s latest security review at a glance: what is open, what cannot wait, what changed this week, and the risks accepted.',
     admin: true,
     parts: [

@@ -40,6 +40,9 @@ export const spaceTitle = (id: Space) => spaces.find((s) => s.id === id)!.title
 
 /** Admin → Security's tabs, each with its own gate: the entry shows while any of them does. */
 export const securityTabs: NavItem[] = [
+  { title: 'Overview', path: '/admin/security/overview', icon: Shield, permission: 'security.read' },
+  { title: 'Scanners and policies', path: '/admin/security/scanners', icon: ShieldAlert, keywords: ['prompt scanning', 'skill scanning', 'skillspector', 'tool poisoning', 'injection', 'packs'], permission: 'security.read' },
+  { title: 'Configuration review', path: '/admin/security/review', icon: BadgeCheck, keywords: ['configuration', 'hardening', 'posture', 'misconfiguration'], permission: 'security.read' },
   { title: 'Code findings', path: '/admin/security/code', icon: ScanSearch, permission: 'reviews.admin', feature: 'code-studio' },
   { title: 'GRC', path: '/admin/security/grc', icon: BadgeCheck, permission: 'compliance.read' },
 ]

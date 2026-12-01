@@ -657,6 +657,7 @@ public static class IdentityWiring
         Code.SecurityEndpoints.MapSecurityScans(app);
         Code.SecurityBatches.MapSecurityBatches(app);
         Code.SecurityOverview.MapSecurityOverview(app);
+        Compliance.SecurityPosture.MapSecurityPosture(app);
         Code.ReviewRuleEndpoints.MapReviewRules(app);
         Code.CodeHostLinks.MapCodeHostLinks(app);
         Code.Business.BusinessEndpoints.MapBusiness(app);

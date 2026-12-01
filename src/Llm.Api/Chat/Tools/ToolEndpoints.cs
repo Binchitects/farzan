@@ -188,7 +188,9 @@ public static class ToolEndpoints
             return Results.Ok(new
             {
                 ok = true, url = api.Url,
-                tools = ops.Select(o => new { name = o.Function, description = o.Definition["function"]!["description"]!.GetValue<string>(), asksFirst = o.Writes }),
+                // Each operation's words read for instructions to the model, as Admin → Security scans them.
+                tools = ops.Select(o => new { name = o.Function, description = o.Definition["function"]!["description"]!.GetValue<string>(), asksFirst = o.Writes,
+                    signs = Compliance.SecurityPosture.Signs($"{o.Function}\n{o.Definition["function"]!["description"]!.GetValue<string>()}") }),
             });
         }
         var server = new McpServer
@@ -211,7 +213,8 @@ public static class ToolEndpoints
             return Results.Ok(new
             {
                 ok = true,
-                tools = tools.OfType<System.Text.Json.Nodes.JsonObject>().Select(t => new { name = t["name"]?.GetValue<string>(), description = t["description"]?.GetValue<string>() }),
+                tools = tools.OfType<System.Text.Json.Nodes.JsonObject>().Select(t => new { name = t["name"]?.GetValue<string>(), description = t["description"]?.GetValue<string>(),
+                    signs = Compliance.SecurityPosture.Signs($"{t["name"]?.GetValue<string>()}\n{t["description"]?.GetValue<string>()}") }),
             });
         }
         catch (McpException ex) when (ex.Certificate)

@@ -38,6 +38,7 @@ public static class Permissions
     public const string UsageLine = "usage.line";
     public const string AuditRead = "audit.read";
     public const string ComplianceRead = "compliance.read";
+    public const string SecurityRead = "security.read";
     public const string ComplianceManage = "compliance.manage";
     public const string PrivacyManage = "privacy.manage";
     public const string LogsRead = "logs.read";
@@ -206,6 +207,7 @@ public static class Permissions
         new(UsageLine, "Money and usage", "Take requests out of the answers' line and stop running ones (Admin → Line), saying why: the person or the caller is told.", true),
         new(AuditRead, "Oversight", "Read the audit log.", true),
         new(ComplianceRead, "Oversight", "See the Compliance center: each control, its checks and the evidence.", true),
+        new(SecurityRead, "Oversight", "See Admin → Security: its overview, the scanners and policies in force, and the review of how Arena is set up; scan the tools' descriptions.", true),
         new(ComplianceManage, "Oversight", "Attest the company's part of the controls and run access reviews.", true),
         new(PrivacyManage, "Data", "Answer people's requests about their data: a copy, a correction, restriction, objection and erasure.", true),
         new(LogsRead, "Oversight", "Read the stack's logs and the answers' traces.", true),
@@ -410,9 +412,9 @@ public static class BuiltInRoles
             [Permissions.MonitoringRead, Permissions.HardwareRead, Permissions.LogsRead, Permissions.AlertsManage, Permissions.ModelsRead, Permissions.ModelsLoad, Permissions.RuntimesRestart,
                 Permissions.StorageManage, Permissions.UsageLine]),
         new(SafetyOfficer, "Safety officer", "The safeguards: their rules, what they did, and people's requests to review a refusal; reads the audit log.",
-            [Permissions.SafeguardsRead, Permissions.SafeguardsManage, Permissions.AuditRead]),
+            [Permissions.SafeguardsRead, Permissions.SafeguardsManage, Permissions.SecurityRead, Permissions.AuditRead]),
         new(ComplianceOfficer, "Compliance officer", "The Compliance center: the controls and their checks, the company's part attested, access reviews, people's data requests and the evidence; reads the audit log.",
-            [Permissions.ComplianceRead, Permissions.ComplianceManage, Permissions.PrivacyManage, Permissions.AuditRead]),
+            [Permissions.ComplianceRead, Permissions.ComplianceManage, Permissions.SecurityRead, Permissions.PrivacyManage, Permissions.AuditRead]),
         new(Member, "Member", "The features everyone has: held by everyone.", [.. Permissions.FeatureKeys]),
     ];
 
@@ -436,7 +438,7 @@ public static class RoleTemplates
         new("integrations-admin", "Integrations admin", "Chat bots, MCP servers, plugins and their settings.",
             [Permissions.BotsManage, Permissions.McpServersManage, Permissions.PluginsManage, Permissions.SettingsIntegrations, Permissions.SettingsTools]),
         new("security-reviewer", "Security reviewer", "Every project's reviews and automatic reviews, the safeguards' log and the audit log.",
-            [Permissions.ReviewsAdmin, Permissions.ReviewPolicy, Permissions.SafeguardsRead, Permissions.AuditRead]),
+            [Permissions.ReviewsAdmin, Permissions.ReviewPolicy, Permissions.SafeguardsRead, Permissions.SecurityRead, Permissions.AuditRead]),
         new("data-steward", "Data steward", "People's data requests, retention, legal holds, eDiscovery exports and stored files.",
             [Permissions.PrivacyManage, Permissions.RetentionManage, Permissions.LegalHoldManage, Permissions.ExportPerson, Permissions.StorageRead]),
         new("content-moderator", "Content moderator", "Rooms, the company's shared skills and assistants, and what people send about Arena.",

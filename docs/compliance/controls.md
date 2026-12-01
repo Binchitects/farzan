@@ -205,8 +205,11 @@ Each key belongs to one person and works only as them; an unknown, blocked or ex
 
 **Proved by**
 
+- `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/KeyCheckTests.An_unknown_blocked_or_expired_key_is_refused`
 - `Llm.Tests/IdentityTests.Rotating_a_key_revokes_the_old_one_first`
+
+**Watched by** `app:master-key` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** People keep their keys out of shared files and repositories.
 
@@ -288,6 +291,7 @@ The audit log keeps every sign-in, every change to people, groups, roles, settin
 
 **Proved by**
 
+- `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/IdentityTests.Everything_is_in_the_audit_log`
 - `Llm.Tests/ArenaMcpTests.An_agent_signs_in_with_the_persons_key_gets_their_chat_tools_and_each_call_is_audited`
 - `Llm.Tests/ArenaMcpTests.At_its_code_address_an_agent_gets_search_tools_and_run_code_whose_program_calls_the_tools_as_the_person`
@@ -296,7 +300,7 @@ The audit log keeps every sign-in, every change to people, groups, roles, settin
 - `Llm.Tests/EngineMoveTests.A_llama_cpp_model_moves_to_vllm_at_runtime_its_answer_in_flight_finishing_on_llama_cpp_first`
 - `Llm.Tests/FairUseTests.An_admin_takes_a_waiting_answer_out_and_stops_a_running_one_and_the_person_is_told_why`
 
-**Watched by** `app:audit-log` (Admin → Security → GRC, and `./arenactl check compliance`)
+**Watched by** `app:audit-log`, `app:prompt-log` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Someone reviews the audit log on a schedule.
 
@@ -533,6 +537,7 @@ Safeguards mask personal data before a question reaches the model while the chat
 
 **Proved by**
 
+- `Llm.Tests/SecurityPostureTests.A_tool_server_without_its_certificate_checked_fails_and_a_rule_that_only_watches_for_injection_is_amber`
 - `Llm.Tests/SafeguardsTests.Personal_data_reaches_the_model_masked_and_the_chat_keeps_it_as_written`
 - `Llm.Tests/SafeguardRulesTests.Answers_are_masked_or_withheld_and_what_tools_send_and_bring_back_is_held_by_their_rules`
 - `Llm.Tests/SafeguardDetectorTests.A_word_is_found_through_its_disguises_and_masks_what_was_written`
@@ -544,6 +549,8 @@ Safeguards mask personal data before a question reaches the model while the chat
 - `Llm.Tests/SafeguardRulesTests.Every_block_names_its_rule_what_it_found_and_where_without_the_secret_itself`
 - `Llm.Tests/QueuedMessagesTests.A_queued_message_is_edited_until_it_is_taken_in_and_one_with_files_waits_for_the_answer_to_end`
 - `Llm.Tests/SkillTransferTests.An_imported_skill_goes_through_the_safeguards_and_one_holding_a_private_key_is_refused`
+
+**Watched by** `app:injection-rules`, `app:secret-rules` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide which data may reach which model, and which models are outside the company.
 
@@ -718,6 +725,7 @@ Only Traefik's ports 80 and 443 are published, 80 only to redirect; TLS 1.2 and 
 
 **Proved by**
 
+- `Llm.Tests/SecurityPostureTests.A_tool_server_without_its_certificate_checked_fails_and_a_rule_that_only_watches_for_injection_is_amber`
 - `Llm.Tests/FoundationTests.Security_headers_are_set`
 - `Llm.Tests/IdentityTests.State_changes_without_the_csrf_header_are_refused`
 - `Llm.Tests/ForwardAuthTests.Hosts_without_a_rule_are_denied_even_to_admins`
@@ -726,7 +734,7 @@ Only Traefik's ports 80 and 443 are published, 80 only to redirect; TLS 1.2 and 
 - `Llm.Tests/ApiPassageTests.The_gateways_own_management_is_not_found_from_outside`
 - `Llm.Tests/CompanyCaTests.A_person_links_their_GitLab_token_once_the_company_CA_is_given_in_Settings_and_CoreIntel_gets_it_too`
 
-**Watched by** `live:tls`, `live:headers`, `live:csrf` (Admin → Security → GRC, and `./arenactl check compliance`)
+**Watched by** `live:tls`, `live:headers`, `live:csrf`, `app:tool-tls` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** A certificate from the company's CA or Let's Encrypt; the network around the hosts.
 
@@ -751,8 +759,11 @@ Settings → Network access holds an allow list and a block list of addresses an
 
 **Proved by**
 
+- `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/AddressFilterTests.A_list_takes_addresses_and_ranges_of_both_families_with_comments_and_says_the_first_that_is_not_one`
 - `Llm.Tests/AddressFilterTests.Traefik_is_told_which_addresses_may_come_in_and_a_list_that_would_shut_out_its_saver_is_refused`
+
+**Watched by** `app:network-allow` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Decide which networks may reach the service (the offices, the VPN) and keep the lists to them; the firewall around the hosts.
 
@@ -836,12 +847,15 @@ A plugin's code runs in the plugin runtime, each plugin its own worker, user and
 
 **Proved by**
 
+- `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/PluginRuntimeTests.A_signed_plugin_installs_once_its_publisher_is_trusted_and_its_calls_are_checked_by_its_grants`
 - `Llm.Tests/PluginRuntimeTests.A_plugin_that_crashes_five_times_in_a_row_is_turned_off_by_itself_and_on_again_by_an_admin`
 - `Llm.Tests/PluginRuntimeTests.A_granted_host_that_points_into_the_office_network_is_never_reached`
 - `Llm.Tests/PluginConformanceTests.Each_package_is_read_or_refused_as_the_framework_says`
 - `deploy/test_plugin_runtime.py::test_isolation_another_plugins_files_the_network_the_socket_and_its_own_code`
 - `deploy/test_plugin_runtime.py::test_processes_files_and_file_size_stop_at_its_own_limits`
+
+**Watched by** `app:skill-scanning`, `app:unsigned-plugins` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Trust only publishers whose keys the company holds, grant plugins the least they need, give them to the groups that need them, and read their audit (plugin.*).
 

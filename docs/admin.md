@@ -1416,6 +1416,44 @@ either list.
 
 ### Security
 
+**Admin → Security** holds security in one place. Its tabs: **Overview**, **Scanners and policies** and
+**Configuration review** (with `security.read`, which the Safety officer, the Compliance officer and the Security
+reviewer template hold, and the Auditor as every `.read`), **Code findings** (`reviews.admin`, with Code installed) and
+**GRC** (`compliance.read`, the compliance center). The prompt log is linked from the overview for whoever holds
+`prompts.review`.
+
+#### Security overview
+
+The checks of the configuration not met and met in part, the prompts the safeguards acted on in the last 7 days and
+the injection signs they found, then the red and amber checks first, each with what it found and what to change.
+
+#### Scanners and policies
+
+- **Prompt scanning**: the safeguards' rules that look for prompt injection and jailbreaks, secrets, personal data,
+  data sent out and dangerous commands: for each, what its rules do (block, mask, warn…), or that they only watch,
+  and how often they acted this week. They are changed in Admin → Safeguards.
+- **Skill scanning**: SkillSpector's checks (the `scanners` feature): skills checked, held as unsafe, let through by an
+  admin, and whether an unsafe import is refused (Settings → Chat → Refuse skills found unsafe).
+- **Tool scanning**: a tool's name and description go to the model as written, so a server can order the model about
+  through them (tool poisoning). The company's own tools are read on every look; **Scan every server's tools now**
+  lists each MCP server's tools and each API's operations (20 seconds each, nothing called) and reads their names,
+  descriptions and parameters' descriptions with the safeguards' injection detector, as what a tool brings is read.
+  Admin → Tools → **Test** shows the same signs beside each tool before it is added. Each scan is audited
+  (`security.tools.scanned`).
+- **Code and packs**: whether security reviews run the code scanners, and how packs are checked when installed.
+
+#### Configuration review
+
+Each setting that decides how safe Arena is, checked against what is expected: passwords and lockout, sessions,
+two-factor sign-in, the network allow list, the master key's use in the last 30 days, the audit log sent to a SIEM,
+the prompt log of API requests, chats' retention, backups, the certificate, secrets and files encrypted at rest, tool
+servers reached without checking their certificate, the safeguards for injection, secrets and personal data, skill
+scanning and unsigned plugins. Each says what it found and what to change, red first; where one click puts it right
+there is a button (with `compliance.manage`). They are the compliance center's checks (`app:` in
+[the controls](compliance/controls.md)), so each is evidence in GRC too.
+
+#### Code findings
+
 Admin → Security → **Code findings** (for those who may manage every review, `reviews.admin`,
 where Code is on) shows every repository's latest security review at
 a glance. Reviews are run in Code → Security

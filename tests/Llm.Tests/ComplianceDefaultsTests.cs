@@ -78,9 +78,12 @@ public sealed class ComplianceDefaultsTests(AppFixture app)
         Assert.False(byState.ContainsKey("fail"), string.Join("\n", byState.GetValueOrDefault("fail", []).Select(id => $"{id}: {checks[id].GetProperty("detail").GetString()}")));
         Assert.Equal(["certificate", "log-retention"], byState["unknown"]);
         Assert.Equal(["access-review", "ai-systems", "audit-chain", "audit-log", "chat-retention", "data-key", "data-requests", "files-sealed", "incidents",
-            "passwords", "personal-data", "records-retention", "sessions", "suppliers"], byState["ok"]);
-        // In part: the company's own steps, at most these ten, and each says what to do.
-        Assert.Equal(["audit-forwarding", "audits", "backups", "management", "notice", "policies", "risks", "soa", "two-factor", "vulnerabilities"], byState["warn"]);
+            "master-key", "passwords", "personal-data", "prompt-log", "records-retention", "secret-rules", "sessions", "skill-scanning", "suppliers", "tool-tls",
+            "unsigned-plugins"], byState["ok"]);
+        // In part: the company's own steps, at most these twelve, and each says what to do. The injection rules every database starts
+        // with only watch, and which addresses are the company's is the company's to say.
+        Assert.Equal(["audit-forwarding", "audits", "backups", "injection-rules", "management", "network-allow", "notice", "policies", "risks", "soa", "two-factor",
+            "vulnerabilities"], byState["warn"]);
         foreach (var id in byState["warn"])
         {
             Assert.Matches(@"Settings →|Admin →|Code|arenactl", checks[id].GetProperty("detail").GetString()!);

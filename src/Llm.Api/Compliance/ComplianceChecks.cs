@@ -25,7 +25,8 @@ public sealed record CheckResult(string Id, string Title, string State, string D
 /// </summary>
 public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users, Access.AccessService access, IOptionsMonitor<AuthOptions> auth,
     IOptions<IdentityOptions> identity, IOptionsMonitor<Retention.RetentionOptions> retention, StoragePlaces places, LokiDatasource loki,
-    PromDatasource prom, IOptions<StackOptions> stack, AuditWatch auditWatch, AuditChainState auditState, IOptionsMonitor<AuditOptions> auditOptions, AuditForwarder forwarder, IOptionsMonitor<ComplianceOptions> compliance, IOptionsMonitor<NoticeOptions> notice, Policies policies, Suppliers suppliers, AiSystems ai, ComplianceDefaults defaults, TimeProvider clock)
+    PromDatasource prom, IOptions<StackOptions> stack, AuditWatch auditWatch, AuditChainState auditState, IOptionsMonitor<AuditOptions> auditOptions, AuditForwarder forwarder, IOptionsMonitor<ComplianceOptions> compliance, IOptionsMonitor<NoticeOptions> notice, Policies policies, Suppliers suppliers, AiSystems ai, ComplianceDefaults defaults, TimeProvider clock,
+    IConfiguration config, Features features)
 {
     public const string Ok = "ok", Warn = "warn", Fail = "fail", Unknown = "unknown";
 
@@ -58,7 +59,24 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         ("ai-systems", "AI systems are registered, classified, assessed and reviewed"),
         ("management", "The management system is reviewed, its objectives met, auditors answered"),
         ("vulnerabilities", "Repositories are reviewed for security, and what is found fixed or accepted in time"),
+        ("network-allow", "Only the company's addresses reach Arena"),
+        ("master-key", "Nobody calls the API with the master key"),
+        ("prompt-log", "API requests are kept in the prompt log"),
+        ("tool-tls", "Every tool server's certificate is checked"),
+        ("injection-rules", "Prompt injection is looked for and refused"),
+        ("secret-rules", "Secrets are kept from the models"),
+        ("skill-scanning", "Skills are scanned before they are used"),
+        ("unsigned-plugins", "Only signed plugins run code"),
     ];
+
+    /// <summary>The checks of how Arena is set up (Admin → Security → Configuration review), each a fix in Settings or a page.</summary>
+    public static readonly IReadOnlyList<string> Configuration =
+        ["passwords", "sessions", "two-factor", "network-allow", "master-key", "audit-forwarding", "prompt-log", "chat-retention", "backups", "certificate", "data-key",
+            "files-sealed", "tool-tls", "injection-rules", "secret-rules", "personal-data", "skill-scanning", "unsigned-plugins"];
+
+    /// <summary>The checks <paramref name="ids"/> names, in <see cref="All"/>'s order.</summary>
+    public async Task<IReadOnlyList<CheckResult>> RunAsync(IReadOnlyCollection<string> ids, CancellationToken ct) =>
+        [.. (await RunAsync(ct)).Where(c => ids.Contains(c.Id)).OrderBy(c => ids.ToList().IndexOf(c.Id))];
 
     /// <summary>A newest backup older than this is amber; one older than <see cref="BackupStale"/> is red.</summary>
     public static readonly TimeSpan BackupDue = TimeSpan.FromHours(26), BackupStale = TimeSpan.FromDays(7);
@@ -96,12 +114,84 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
                 "ai-systems" => await AiSystemsAsync(ct),
                 "management" => await ManagementAsync(ct),
                 "vulnerabilities" => await VulnerabilitiesAsync(ct),
+                "network-allow" => NetworkAllow(),
+                "master-key" => await MasterKeyAsync(ct),
+                "prompt-log" => PromptLog(),
+                "tool-tls" => await ToolTlsAsync(ct),
+                "injection-rules" => await RulesAsync("injection", Fail, "Prompt injection", ct),
+                "secret-rules" => await RulesAsync("secrets", Warn, "Secrets", ct),
+                "skill-scanning" => await SkillScanningAsync(ct),
+                "unsigned-plugins" => UnsignedPlugins(),
                 _ => (Unknown, "No such check."),
             };
             results.Add(new CheckResult(id, title, state, detail, state == Ok ? null : await defaults.OfferAsync(id, ct)));
         }
         return results;
     }
+
+    /// <summary>A boolean setting as the app reads it: its saved value, else the catalog's default.</summary>
+    private bool On(string key) => bool.TryParse(config[key] ?? Settings.SettingsCatalog.ByKey[key].Default, out var on) && on;
+
+    private (string, string) NetworkAllow()
+    {
+        var allow = config[Oidc.AddressFilter.AllowKey];
+        return string.IsNullOrWhiteSpace(allow)
+            ? (Warn, "Every address may reach Arena: list the company's networks under Settings → Network access → Only these addresses may reach it (IP_ALLOW in .env is Traefik's own list in front of it).")
+            : (Ok, $"Only the addresses listed under Settings → Network access come in ({allow.Split([',', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Count(l => !l.StartsWith('#'))} lines).");
+    }
+
+    /// <summary>The master key calls as nobody: its requests are counted for no person, and it cannot be taken from one.</summary>
+    private async Task<(string, string)> MasterKeyAsync(CancellationToken ct)
+    {
+        var since = clock.GetUtcNow().AddDays(-30);
+        var used = await db.GatewayRequests.AsNoTracking().CountAsync(r => r.StartedAt >= since && r.Surface == "api" && r.KeyAlias == null, ct);
+        return used == 0
+            ? (Ok, "No request in the last 30 days used the master key.")
+            : (Warn, $"{used} request{(used == 1 ? "" : "s")} in the last 30 days used the master key, which belongs to nobody: give each caller a key of its own (Admin → People → a person → API keys) and keep the master key for the stack.");
+    }
+
+    private (string, string) PromptLog() => On("Gateway:LogPrompts")
+        ? (Ok, "Every API request is kept in the prompt log, with its person and key.")
+        : (Warn, "API requests are not kept in the prompt log (Settings → API keys → Prompt log of API requests): what a key asked cannot be looked into after the fact.");
+
+    private async Task<(string, string)> ToolTlsAsync(CancellationToken ct)
+    {
+        var unchecked_ = await db.McpServers.AsNoTracking().Where(s => s.Tls == Llm.Core.Chat.TlsCheck.Off).Select(s => s.Name).OrderBy(n => n).ToListAsync(ct);
+        return unchecked_.Count == 0
+            ? (Ok, "Every MCP server and API is reached with its certificate checked.")
+            : (Fail, $"{string.Join(", ", unchecked_)} {(unchecked_.Count == 1 ? "is" : "are")} reached without checking the certificate: whoever is in the way could pose as {(unchecked_.Count == 1 ? "it" : "them")}. Give each its CA instead (Admin → Tools → the server → Its certificate → Trust this CA).");
+    }
+
+    /// <summary>Whether an enabled rule that is not only watching looks for <paramref name="detector"/>, and what it does.</summary>
+    private async Task<(string, string)> RulesAsync(string detector, string missing, string what, CancellationToken ct)
+    {
+        var rules = await db.SafeguardRules.AsNoTracking().Where(r => r.Enabled && r.Detector == detector).Select(r => new { r.Name, r.Monitor, r.Action }).ToListAsync(ct);
+        var acting = rules.Where(r => !r.Monitor && r.Action != "allow" && r.Action != "log").ToList();
+        if (acting.Count > 0)
+        {
+            return (Ok, $"{what}: {string.Join(", ", acting.Select(r => $"“{r.Name}” ({r.Action})"))}.");
+        }
+        return rules.Count > 0
+            ? (Warn, $"{what} is only watched ({string.Join(", ", rules.Select(r => $"“{r.Name}”"))}): a rule that only logs or monitors lets it through. Make one block, mask or warn (Admin → Safeguards).")
+            : (missing, $"No safeguard rule looks for {what.ToLowerInvariant()}: add one from its template (Admin → Safeguards → Templates).");
+    }
+
+    private async Task<(string, string)> SkillScanningAsync(CancellationToken ct)
+    {
+        if (!features.IsOn("scanners"))
+        {
+            return (Warn, "The scanners feature is not installed: skills are not checked by SkillSpector before they are used, and reviews run without opengrep, Bandit, gitleaks and Trivy (arenactl features add scanners).");
+        }
+        var held = await db.Skills.AsNoTracking().CountAsync(s => s.ScanRecommendation == Llm.Core.Chat.Skill.UnsafeScan && s.ScanAllowedById == null, ct);
+        var heldNote = held == 0 ? "" : $" {held} found unsafe {(held == 1 ? "is" : "are")} held until an admin allows {(held == 1 ? "it" : "them")}.";
+        return On("Skills:RefuseUnsafe")
+            ? (Ok, $"Each skill is checked by SkillSpector as it is made, imported or changed; an import it calls unsafe is refused.{heldNote}")
+            : (Warn, $"Skills are checked by SkillSpector, but an import it calls unsafe is still taken in (Settings → Chat → Refuse skills found unsafe).{heldNote}");
+    }
+
+    private (string, string) UnsignedPlugins() => On("Plugins:AllowUnsigned")
+        ? (Fail, "Unsigned plugins with code install (Settings → Plugins → Allow unsigned plugins with code): anyone who can install one runs code nobody vouched for. Turn it off outside a test Arena.")
+        : (Ok, "Plugins that run code or add pages install only when signed by a trusted publisher.");
 
     private (string, string) Passwords()
     {

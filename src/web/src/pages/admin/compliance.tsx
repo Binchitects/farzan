@@ -96,7 +96,7 @@ const STATES: Record<State, { label: string; icon: LucideIcon; tone: string; bad
   unknown: { label: 'Unknown', icon: CircleHelp, tone: 'text-muted-foreground', badge: 'secondary' },
 }
 
-function StateBadge({ state }: { state: State | null }) {
+export function StateBadge({ state }: { state: State | null }) {
   if (!state) {
     return (
       <Badge variant="outline" title="Watched from outside, by ./arenactl check compliance, or proved by tests alone">
@@ -158,13 +158,14 @@ function AttestDialog({ control, onClose }: { control: Control; onClose: () => v
 }
 
 /** A check's one step: what it changes said beside it, done in one click and audited. */
-function FixButton({ fix }: { fix: ComplianceFix }) {
+export function FixButton({ fix }: { fix: ComplianceFix }) {
   const queryClient = useQueryClient()
   const take = useMutation({
     mutationFn: () => api<{ done: string }>(`/api/admin/compliance/fixes/${fix.key}`, { method: 'POST', body: {} }),
     onSuccess: ({ done }) => {
       toast.success(`Done: ${done}`)
       void queryClient.invalidateQueries({ queryKey: ['admin', 'compliance'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'security', 'posture'] })
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
