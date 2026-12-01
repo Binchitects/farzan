@@ -158,4 +158,30 @@ describe('account connections', () => {
     expect(screen.queryByRole('button', { name: /From an address/ })).toBeNull()
     expect(screen.getByRole('button', { name: /Check a plugin/ })).toBeInTheDocument()
   })
+
+  it('shows a plugin’s webhooks with their secret, and makes a new secret after asking', async () => {
+    const installed = {
+      id: 's1', toolId: 'mcp:s1', plugin: 'ticket-desk', title: 'Ticket desk', version: '1.2.0', url: 'plugin:ticket-desk', personAuth: null, writes: [],
+      settings: [], tls: 'Off', tlsCa: null, tlsCaNames: [],
+    }
+    let secret = 'old-secret'
+    const calls = fakeApi(admin, {
+      'GET /api/admin/plugins': () => ({ json: { problem: null, catalog: [], installed: [installed] } }),
+      'GET /api/admin/plugins/s1/state': () => ({ json: { state: 'on', reason: null, changedAt: null, signer: null, publisher: null, untrustedSigner: null, dev: null, health: { calls: 0, failures: 0, inARow: 0, lastError: null, lastErrorAt: null } } }),
+      'GET /api/admin/plugins/s1/webhooks': () => ({ json: { paths: ['/api/p/ticket-desk/webhooks/tracker'], secret, signatureHeader: 'X-Arena-Signature', timestampHeader: 'X-Arena-Timestamp' } }),
+      'POST /api/admin/plugins/s1/webhooks/secret': () => { secret = 'new-secret'; return { json: { secret } } },
+      'GET /api/plugins/mine': () => ({ json: [] }),
+    })
+    renderApp('/admin/plugins')
+    const card = await screen.findByRole('region', { name: 'Ticket desk' })
+    await userEvent.click(await within(card).findByRole('button', { name: 'Webhooks' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Webhooks' })
+    expect(within(dialog).getByRole('list', { name: 'Its webhooks' })).toHaveTextContent('/api/p/ticket-desk/webhooks/tracker')
+    expect(within(dialog).getByLabelText('Secret')).toHaveValue('old-secret')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Make a new secret' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Make it' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/admin/plugins/s1/webhooks/secret')).toBe(true))
+    await waitFor(() => expect(within(dialog).getByLabelText('Secret')).toHaveValue('new-secret'))
+  })
 })
+

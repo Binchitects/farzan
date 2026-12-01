@@ -145,6 +145,37 @@ about a whole scope. An upgrade from 8.0 to 8.3 (and from 7.x) carries every ind
   Monaco 0.58, DOMPurify 3.5, marked 18.4, Tailwind 4.3.5. KaTeX stays on 0.18 (0.18.10), as far as
   marked-katex-extension allows. React Router 8.5.1 and up close GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj.
 
+## v8.3.1 (2026-12-01)
+
+More for plugins, and limits that keep one from flooding Arena (the plugin framework 0.3.0).
+
+### :sparkles: New features & Enhancements
+
+- **Webhooks into plugins.** A plugin's route with `access: webhook` takes an outside system's POST (GitLab, a tracker) at
+  `/api/p/{plugin}/webhooks/...`, with no sign-in, only signed with the install's secret (HMAC-SHA256 of the timestamp
+  and the body, a timestamp within five minutes, a signature once), as the plugin with no person; rate limited and
+  audited (`plugin.webhook`). Admin → Plugins → its card → Webhooks shows their addresses and the secret, and makes a new
+  one (`plugin.webhook_secret`). A webhook is never one of the plugin's routes for a person, which would skip the signature.
+- **`models.chat`** in the host API: a conversation's next answer, each of the person's turns through their safeguards.
+- **`files.put`** saves pictures (checked by their bytes), PDFs, Word, Excel and PowerPoint files and zips, read and checked
+  by the person's file rules as their own upload.
+- Plugins in the chat: message actions on each answer's own menu, with that answer; a composer action's text goes into
+  the message being written.
+- A plugin's host API calls are budgeted on each replica: 50 a second (a burst of 200), the bell 20 a minute, `audit.write`
+  60 a minute; past a budget a call is refused (-32003). It keeps at most 64 MB of storage in all, and at most 10,000 events
+  wait for it.
+
+### :bug: Bugs fixed
+
+- The bots' answers stop cleanly when Arena stops, even after their services are disposed (the host's own run disposes
+  them while another stop goes on).
+- The example ticket desk keeps every ticket opened at once, each with a number of its own (the plugin framework 0.3.0).
+
+### :arrow_up: Deps updates
+
+- The plugin framework 0.3.0; the plugin runtime rebuilt on the latest node:22-alpine, with Node alone: npm, npx, corepack
+  and yarn taken out (no plugin needs them, and npm's own packages had 10 high vulnerabilities).
+
 ## v8.3.0 (2026-11-27)
 
 ### :rocket: Epics and highlights

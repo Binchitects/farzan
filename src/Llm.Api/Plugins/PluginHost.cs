@@ -24,11 +24,22 @@ namespace Llm.Api.Plugins;
 /// </summary>
 public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessService access, Audit audit, Chat.OneQuestion one, Knowledge.KnowledgeSearch knowledge,
     Notifications.Notifier notifier, IHttpClientFactory http, IOptionsMonitor<Settings.BrandingOptions> branding, IOptions<AuthOptions> auth, TimeProvider clock,
-    WebResolver resolver)
+    WebResolver resolver, Safeguards.Safeguards safeguards, IOptionsMonitor<Chat.ChatOptions> chatOptions)
 {
+    /// <summary>The kinds files.put saves besides any text (the framework's FILE_TYPES): pictures, PDF, Office files, zip.</summary>
+    public static readonly string[] FileTypes =
+    [
+        "application/json", "application/xml", "text/csv", "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip",
+    ];
+
     public const int Denied = -32001, NotFound = -32002, RateLimited = -32003, Unavailable = -32004, InvalidParams = -32602, NoMethod = -32601;
     /// <summary>A stored value at most, its keys at most, a plugin's store at most.</summary>
     public const int MostValueBytes = 64 * 1024, MostKeyLength = 200, MostKeys = 10_000;
+    /// <summary>What a plugin keeps in all (its own and every person's values together).</summary>
+    public const long MostStoredBytes = 64L * 1024 * 1024;
     public const int MostFetchBytes = 5 * 1024 * 1024;
 
     public sealed class HostApiException(int code, string message) : Exception(message)
@@ -41,7 +52,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
     /// <summary>The methods whose every call is audited: those that change something or reach out of Arena.</summary>
     private static readonly HashSet<string> Audited = new(StringComparer.Ordinal)
     {
-        "chats.post", "chats.create", "projects.addTask", "projects.updateTask", "models.complete", "files.put", "http.fetch", "notify.bell",
+        "chats.post", "chats.create", "projects.addTask", "projects.updateTask", "models.complete", "models.chat", "files.put", "http.fetch", "notify.bell",
     };
 
     /// <summary>One host API call of the plugin's: its answer, or a <see cref="HostApiException"/> with the framework's error code.</summary>
@@ -95,6 +106,19 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
         {
             await DenyAsync(plugin, method, null, "no person");
             throw Fail(Denied, $"{method} acts for a person, and this call is for nobody.");
+        }
+        // Its budgets: a plugin that calls too fast, rings the bell too often or writes the audit log too often waits.
+        foreach (var (name, budget) in PluginBudgets.For(method))
+        {
+            if (!PluginBudgets.Spend(server.Id, name, budget, clock.GetUtcNow()))
+            {
+                throw Fail(RateLimited, name switch
+                {
+                    "bell" => "The plugin rings the bell at most 20 times a minute.",
+                    "audit" => "The plugin writes the audit log at most 60 times a minute.",
+                    _ => "The plugin calls the host API at most 50 times a second.",
+                });
+            }
         }
         var ctx = new Call(server, scope, me, member, args) { DevOwner = state?.DevOwnerId };
         var result = await DispatchAsync(method, ctx, ct);
@@ -279,6 +303,40 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 return new JsonObject { ["text"] = asked.Text, ["model"] = asked.Model, ["usage"] = null };
             }
 
+            case "models.chat":
+            {
+                Needs(c, Core.Access.Permissions.Chat);
+                if (c.Args["messages"] is not JsonArray list || list.Count is 0 or > 100)
+                {
+                    throw Fail(InvalidParams, "messages is 1 to 100 turns, each { role: system, user or assistant, content }.");
+                }
+                var turns = new List<(string Role, string Content)>();
+                foreach (var t in list)
+                {
+                    var role = t?["role"]?.GetValue<string>();
+                    var content = t?["content"] is JsonValue cv && cv.TryGetValue<string>(out var words) ? words : null;
+                    if (role is not ("system" or "user" or "assistant") || content is null)
+                    {
+                        throw Fail(InvalidParams, "messages is 1 to 100 turns, each { role: system, user or assistant, content }.");
+                    }
+                    turns.Add((role, content));
+                }
+                if (turns.Sum(t => t.Content.Length) > 100_000)
+                {
+                    throw Fail(InvalidParams, "A conversation is at most 100,000 characters.");
+                }
+                var max = c.Args["maxTokens"] is JsonValue v && v.TryGetValue<int>(out var n) ? Math.Clamp(n, 1, 4000) : 2000;
+                double? temperature = c.Args["temperature"] is JsonValue tv && tv.TryGetValue<double>(out var tt) ? tt : null;
+                var model = c.Opt("model") is { } choice && choice != "default" ? choice : null;
+                var asked = await one.ChatAsync(c.Me!, turns, model, max, temperature, "plugin:" + c.Server.Plugin, ct);
+                if (asked.Problem is not null || asked.Text is null)
+                {
+                    throw Fail(Unavailable, "No model answered for this person now (their models, credit or safeguards).");
+                }
+                c.Detail = $" {asked.Model}";
+                return new JsonObject { ["text"] = asked.Text, ["model"] = asked.Model, ["usage"] = null };
+            }
+
             case "knowledge.search":
             {
                 Needs(c, Core.Access.Permissions.Knowledge);
@@ -338,20 +396,50 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 {
                     throw Fail(InvalidParams, "A file is at most 5 MB.");
                 }
-                if (!(type.StartsWith("text/", StringComparison.Ordinal) || type is "application/json" or "text/csv" or "application/xml"))
+                type = type.ToLowerInvariant();
+                if (!type.StartsWith("text/", StringComparison.Ordinal) && !FileTypes.Contains(type))
                 {
-                    throw Fail(InvalidParams, "The host API v1 saves text files (text/*, JSON, XML); other kinds come in a later version.");
+                    throw Fail(InvalidParams, $"files.put saves text, {string.Join(", ", FileTypes)}; not {type}.");
                 }
-                string text;
-                try
+                name = Path.GetFileName(name);
+                ChatAttachment file;
+                if (type.StartsWith("image/", StringComparison.Ordinal))
                 {
-                    text = new UTF8Encoding(false, true).GetString(data);
+                    // A picture is what its bytes say, not what the plugin calls it.
+                    if (Chat.Attachments.ImageType(name, data) is not { } real)
+                    {
+                        throw Fail(InvalidParams, $"{name} is not a picture.");
+                    }
+                    file = new ChatAttachment { UserId = c.Me!.Id, FileName = name, ContentType = real, Size = data.Length, Text = "", Kind = "image", Data = data, Origin = "tool" };
                 }
-                catch (DecoderFallbackException)
+                else
                 {
-                    throw Fail(InvalidParams, "The file is not UTF-8 text.");
+                    // Read as a person's upload is: its text for the model, its bytes kept beside it when it is a document.
+                    string text;
+                    bool truncated, converted;
+                    try
+                    {
+                        (text, truncated, converted) = Chat.Attachments.Extract(name, type, data, chatOptions.CurrentValue.MaxAttachmentChars);
+                    }
+                    catch (Chat.AttachmentException ex)
+                    {
+                        throw Fail(InvalidParams, ex.Message);
+                    }
+                    file = new ChatAttachment
+                    {
+                        UserId = c.Me!.Id, FileName = name, ContentType = type, Size = data.Length, Text = text, Truncated = truncated, Data = converted ? data : null, Origin = "tool",
+                    };
                 }
-                var file = new ChatAttachment { UserId = c.Me!.Id, FileName = Path.GetFileName(name), ContentType = type, Size = data.Length, Text = text, Origin = "tool" };
+                // The person's file rules, as on their own upload: refused, or its text masked (and then its bytes not kept).
+                var verdict = await safeguards.CheckFileAsync(c.Me!, name, file.Text, ct, data.Length);
+                if (!verdict.Allowed)
+                {
+                    throw Fail(Denied, $"{name} is refused by a file rule.");
+                }
+                if (verdict.Text is { } masked)
+                {
+                    (file.Text, file.Data) = (masked, file.Kind == "image" ? file.Data : null);
+                }
                 db.ChatAttachments.Add(file);
                 await db.SaveChangesAsync(ct);
                 c.Detail = $" {file.Id}";
@@ -425,6 +513,11 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                     throw Fail(InvalidParams, $"A value is at most {MostValueBytes / 1024} KB.");
                 }
                 var row = await db.PluginStore.SingleOrDefaultAsync(x => x.ServerId == c.Server.Id && x.OwnerId == owner && x.Key == key, ct);
+                var kept = await db.PluginStore.Where(x => x.ServerId == c.Server.Id).SumAsync(x => (long)x.ValueJson.Length, ct);
+                if (kept - (row?.ValueJson.Length ?? 0) + json.Length > MostStoredBytes)
+                {
+                    throw Fail(RateLimited, $"The plugin keeps {MostStoredBytes / 1024 / 1024} MB at most, everyone's values together.");
+                }
                 if (row is null)
                 {
                     if (await db.PluginStore.CountAsync(x => x.ServerId == c.Server.Id, ct) >= MostKeys)
