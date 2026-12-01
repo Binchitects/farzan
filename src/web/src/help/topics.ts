@@ -237,10 +237,11 @@ export const topics = {
     title: 'Wiki',
     about: 'The company\'s documents, code and data, searched and read directly, with no model: only what you may read.',
     parts: [
-      { name: 'Search', text: 'Words, a name in the code, a table: **Everything**, or only **Documents**, **Code** or **Data**. Documents are found by their words, then by meaning.' },
+      { name: 'Search', text: 'Words, a name in the code, a table: **Everything**, or only **Documents**, **Code**, **Data** or **Packs**. Documents are found by their words, then by meaning; the code by its names and words, then the files that answer in meaning.' },
       { name: 'Sources', text: 'The knowledge sources you may read, with how many of their documents you may read; open one to browse its documents by title.' },
       { name: 'A document', text: 'Read whole, as it was last read from its source, with **Open the original** where it lives.' },
       { name: 'Code', text: `Files and symbols in the repositories you may read in GitLab, as ${coreIntelName} indexed them, ranked: the symbol a name means first (\`MyLib::TestFunc\`, \`a.b.c\`, any case, its start or its words such as \`test func\`), then the file it names, then the files that hold the words. Each match says how it matched; **Repositories** lists them, each once.` },
+      { name: 'Scope and source', text: `**Scope** searches only one of ${coreIntelName}'s scopes you may use (a product version: its repositories at its branches, its documents, its data, its packs). **Source** keeps to one kind of source, or one source: a document source, a data connection or a knowledge pack.` },
       { name: 'Filters and pages', text: 'Narrow the code by kind (**Symbols**, **Code**, **Docs**, each with its count), repository, language, branch and path (`src/` or `*.h`). **Next** and **Previous** reach every match, 20 a page.' },
     ],
     tasks: [

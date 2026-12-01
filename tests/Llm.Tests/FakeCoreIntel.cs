@@ -39,6 +39,7 @@ public sealed class FakeCoreIntel : HttpMessageHandler
             // The wiki's search as the person: the chat token and their email, answered by the test.
             var email = request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.EmailHeader, out var e) ? e.Single() : null;
             Searches.Enqueue((email, request.RequestUri.Query));
+            SearchScopes.Enqueue(request.Headers.TryGetValues("Core-Intel-Scope", out var scoped) ? scoped.Single() : null);
             return request.Headers.Authorization?.Parameter == ChatToken && SearchAnswer is { } answer
                 ? Json(HttpStatusCode.OK, answer(request.RequestUri.Query))
                 : Json(HttpStatusCode.BadRequest, """{"error":"That branch is not indexed."}""");
@@ -131,6 +132,9 @@ public sealed class FakeCoreIntel : HttpMessageHandler
 
     /// <summary>Each wiki search core-intel was asked: the person's email and the query string.</summary>
     public System.Collections.Concurrent.ConcurrentQueue<(string? Email, string Query)> Searches { get; } = new();
+
+    /// <summary>The scope each search was asked within (its Core-Intel-Scope header), or null.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string?> SearchScopes { get; } = new();
 
     /// <summary>/admin/packs' answer instead of the usual one (a test's packs).</summary>
     public string? PacksAnswer { get; set; }

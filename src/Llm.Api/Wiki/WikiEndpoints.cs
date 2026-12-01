@@ -49,7 +49,7 @@ public static partial class WikiEndpoints
 
     /// <summary>What there is: the knowledge sources with the documents this person may read in each, and whether code and data can be searched.</summary>
     private static async Task<IResult> HomeAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, KnowledgeSearch search, KnowledgeStore store,
-        CoreIntelMcp coreIntel, Embedder embedder, AccessService access, Operations.Features features, CancellationToken ct)
+        CoreIntelMcp coreIntel, Embedder embedder, AccessService access, Operations.Features features, CoreIntel.ScopeService scopes, DataQuestions data, CancellationToken ct)
     {
         var me = await Me(p, users);
         var counts = await store.CountsAsync(await search.ReadersAsync(me, ct), ct);
@@ -61,6 +61,10 @@ public static partial class WikiEndpoints
             meaning = await embedder.ReadyAsync(ct),
             code = coreIntel.Enabled,
             data = features.Runs("data") && (await access.MembershipAsync(me, ct)).Has(Core.Access.Permissions.Data),
+            // To search within: the scopes this person may use, the data connections they may ask, and the packs.
+            scopes = (await scopes.ReadableAsync(me, ct)).Select(s => new { s.Id, s.Key, s.Name }),
+            dataSources = features.Runs("data") ? (await data.SourcesForAsync(me, ct)).Select(s => new { s.Id, s.Name }) : [],
+            packs = await db.CoreIntelSources.AsNoTracking().Where(s => s.Kind == Core.CoreIntel.SourceKinds.Pack && s.Present).OrderBy(s => s.Name).Select(s => s.Name).ToListAsync(ct),
         });
     }
 
@@ -71,17 +75,54 @@ public static partial class WikiEndpoints
     /// it only when the words find less than a page; data: the tables and columns whose names or comments hold the words.
     /// Each part says why it could not answer rather than failing the rest.
     /// </summary>
+    /// <param name="scope">Only inside this scope (its key or id), one the person may use.</param>
+    /// <param name="sourceKind">Only this kind of source: repo, documents, data or pack.</param>
+    /// <param name="source">Only this source: a knowledge source's or a data connection's id, a repository's path, or a pack's name.</param>
     private static async Task<IResult> SearchAsync(string? q, string? @in, string? repo, string? lang, string? path, string? kind, string? branch, int? page,
+        string? scope, string? sourceKind, string? source,
         ClaimsPrincipal p, UserManager<AppUser> users, KnowledgeSearch search, KnowledgeStore store,
-        Embedder embedder, CoreIntelMcp coreIntel, DataQuestions data, AccessService access, Operations.Features features, CancellationToken ct)
+        Embedder embedder, CoreIntelMcp coreIntel, DataQuestions data, AccessService access, Operations.Features features, CoreIntel.ScopeService scopes, CancellationToken ct)
     {
         var words = q?.Trim() ?? "";
         if (words.Length is 0 or > 300)
         {
             return AuthEndpoints.Problem(400, "q", "Search for something, up to 300 characters.");
         }
-        var where = @in is "knowledge" or "code" or "data" ? @in : "all";
+        var where = @in is "knowledge" or "code" or "data" or "packs" ? @in : "all";
+        // A kind of source narrows what is searched as "in" does: repositories are the code, documents the knowledge.
+        where = sourceKind switch
+        {
+            Core.CoreIntel.SourceKinds.Repo => "code",
+            Core.CoreIntel.SourceKinds.Documents => "knowledge",
+            Core.CoreIntel.SourceKinds.Data => "data",
+            Core.CoreIntel.SourceKinds.Pack => "packs",
+            _ => where,
+        };
         var me = await Me(p, users);
+        CoreIntel.ResolvedScope? within = null;
+        if (scope is { Length: > 0 })
+        {
+            var found = await scopes.FindAsync(me, scope, "the wiki", ct);
+            if (found is null)
+            {
+                return AuthEndpoints.Problem(404, "scope", CoreIntel.ScopeService.NoSuchScope);
+            }
+            within = await scopes.ResolveAsync(found, ct);
+        }
+        // One source: by its kind, its id, path or name.
+        Guid? documentSource = where == "knowledge" && Guid.TryParse(source, out var ds) ? ds : null;
+        Guid? dataSource = where == "data" && Guid.TryParse(source, out var dd) ? dd : null;
+        var pack = where == "packs" && source is { Length: > 0 } ? source : null;
+        if (where == "code" && source is { Length: > 0 } && string.IsNullOrEmpty(repo))
+        {
+            repo = source;
+        }
+        // The documents searched: the scope's, of the source asked for.
+        string[]? documentKeys = within?.DocumentKeys;
+        if (documentSource is { } only)
+        {
+            documentKeys = documentKeys is null ? [$"{only}|"] : [.. documentKeys.Where(k => k.StartsWith($"{only}|", StringComparison.Ordinal))];
+        }
         var knowledge = new List<object>();
         var code = new List<object>();
         var meaning = new List<object>();
@@ -92,12 +133,12 @@ public static partial class WikiEndpoints
         if (where is "all" or "knowledge")
         {
             var readers = await search.ReadersAsync(me, ct);
-            var found = await store.KeywordAsync(words, readers, Most, ct);
+            var found = await store.KeywordAsync(words, readers, Most, ct, documentKeys);
             if (await embedder.ReadyAsync(ct))
             {
                 try
                 {
-                    var near = await store.SearchAsync(await embedder.QueryAsync(words, ct), readers, Most, ct);
+                    var near = await store.SearchAsync(await embedder.QueryAsync(words, ct), readers, Most, ct, documentKeys);
                     found.AddRange(near.Where(n => n.Score > 0.3));
                 }
                 catch (EmbedderException ex)
@@ -118,7 +159,7 @@ public static partial class WikiEndpoints
                 {
                     ["q"] = words, ["repo"] = repo, ["lang"] = lang, ["path"] = path, ["kind"] = kind, ["branch"] = branch,
                     ["page"] = Math.Max(1, page ?? 1).ToString(CultureInfo.InvariantCulture), ["per_page"] = CodePerPage.ToString(CultureInfo.InvariantCulture),
-                }, ct);
+                }, ct, within?.Id);
                 if (found is null)
                 {
                     problems.Add($"The code could not be searched: {problem}");
@@ -138,7 +179,7 @@ public static partial class WikiEndpoints
                     {
                         try
                         {
-                            var session = await coreIntel.ConnectAsync(me.Id, me.Email ?? "", ct);
+                            var session = await coreIntel.ConnectAsync(me.Id, me.Email ?? "", ct, within?.Id);
                             meaning.AddRange(Rows(await session.CallAsync("semantic_search", new JsonObject { ["query"] = words, ["branch"] = branch, ["limit"] = 10 }, null, ct))
                                 .Where(r => r["score"]?.GetValue<double>() is not { } score || score >= MeaningFloor).Take(10).Select(Meaning));
                         }
@@ -159,19 +200,41 @@ public static partial class WikiEndpoints
         {
             var terms = words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             bool Holds(string? s) => s is not null && terms.All(t => s.Contains(t, StringComparison.OrdinalIgnoreCase));
-            foreach (var source in await data.SourcesForAsync(me, ct))
+            foreach (var connection in (await data.SourcesForAsync(me, ct, within)).Where(d => dataSource is null || d.Id == dataSource))
             {
-                foreach (var t in DataQuestions.Open(source))
+                foreach (var t in DataQuestions.Open(connection))
                 {
                     var columns = t.Columns.Where(c => Holds(c.Name) || Holds(c.Comment)).Select(c => c.Name).ToList();
-                    if (Holds(t.Name) || Holds(t.Comment) || columns.Count > 0 || Holds(source.Name))
+                    if (Holds(t.Name) || Holds(t.Comment) || columns.Count > 0 || Holds(connection.Name))
                     {
-                        tables.Add(new { sourceId = source.Id, source = source.Name, table = t.Name, t.Kind, t.Comment, columns = t.Columns.Select(c => new { c.Name, c.Type, c.Comment }), matched = columns });
+                        tables.Add(new { sourceId = connection.Id, source = connection.Name, table = t.Name, t.Kind, t.Comment, columns = t.Columns.Select(c => new { c.Name, c.Type, c.Comment }), matched = columns });
                     }
                 }
             }
         }
-        return Results.Ok(new { query = words, knowledge, code, codePage, meaning, data = tables.Take(Most), problems });
+        // The knowledge packs: their pages by the words and meaning (Core Intel's docs_search), the scope's packs only when it names any.
+        var packs = new List<object>();
+        if (where is "all" or "packs" && coreIntel.Enabled)
+        {
+            try
+            {
+                var session = await coreIntel.ConnectAsync(me.Id, me.Email ?? "", ct, within?.Id);
+                packs.AddRange(Rows(await session.CallAsync("docs_search", new JsonObject { ["query"] = words, ["lang"] = pack }, null, ct)).Take(10).Select(r => new
+                {
+                    title = r["title"]?.ToString() ?? r["doc_title"]?.ToString(), heading = r["heading"]?.ToString() ?? r["heading_path"]?.ToString(),
+                    url = r["url"]?.ToString(), source = r["source"]?.ToString(), docPath = r["doc_path"]?.ToString(),
+                    snippet = Snippet(r["text"]?.ToString() ?? r["snippet"]?.ToString() ?? "", words),
+                }));
+            }
+            catch (Exception ex) when (ex is McpException or HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                if (where == "packs")
+                {
+                    problems.Add($"The knowledge packs could not be searched: {ex.Message}");
+                }
+            }
+        }
+        return Results.Ok(new { query = words, scope = within?.Key, knowledge, code, codePage, meaning, data = tables.Take(Most), packs, problems });
     }
 
     /// <summary>core-intel's answer to a tool call: its result rows.</summary>

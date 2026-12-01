@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, BookOpenText, ChevronLeft, ChevronRight, Code2, Database, ExternalLink, FileText, Search } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronLeft, ChevronRight, Code2, Database, ExternalLink, FileText, Package, Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -20,13 +20,26 @@ import { CodeBlock } from '@/pages/chat/code-block'
 import { Markdown } from '@/pages/chat/markdown'
 import { coreIntelName } from '@/lib/brand'
 
-type Where = 'all' | 'knowledge' | 'code' | 'data'
+type Where = 'all' | 'knowledge' | 'code' | 'data' | 'packs'
 
 interface Home {
   sources: { id: string; name: string; kind: string; syncedAt: string | null; documents: number }[]
   meaning: boolean
   code: boolean
   data: boolean
+  /** To search within: the scopes the person may use, the data connections they may ask, the packs. */
+  scopes?: { id: string; key: string; name: string }[]
+  dataSources?: { id: string; name: string }[]
+  packs?: string[]
+}
+
+interface PackHit {
+  title: string | null
+  heading: string | null
+  url: string | null
+  source: string | null
+  docPath: string | null
+  snippet: string
 }
 
 interface KnowledgeHit {
@@ -100,6 +113,8 @@ interface Found {
   codePage: CodePage | null
   meaning: MeaningHit[]
   data: DataHit[]
+  packs?: PackHit[]
+  scope?: string | null
   problems: string[]
 }
 
@@ -124,11 +139,16 @@ export function WikiPage() {
   const where = (params.get('in') as Where | null) ?? 'all'
   const source = params.get('source')
   const filters = Object.fromEntries(codeFilters.flatMap((k) => (params.get(k) ? [[k, params.get(k)!]] : []))) as Partial<Record<CodeFilter, string>>
+  // Within a scope, and from one kind of source or one source ("documents:ID", "data:ID", "pack:NAME", "repo").
+  const scope = params.get('scope') ?? ''
+  const from = params.get('from') ?? ''
+  const [fromKind, fromSource] = from.includes(':') ? [from.slice(0, from.indexOf(':')), from.slice(from.indexOf(':') + 1)] : [from, '']
+  const within: Record<string, string> = { ...(scope ? { scope } : {}), ...(fromKind ? { sourceKind: fromKind } : {}), ...(fromSource ? { source: fromSource } : {}) }
   const [typed, setTyped] = useState(q)
   const home = useQuery({ queryKey: ['wiki'], queryFn: ({ signal }) => api<Home>('/api/wiki', { signal }) })
   const found = useQuery({
-    queryKey: ['wiki', 'search', q, where, filters],
-    queryFn: ({ signal }) => api<Found>(`/api/wiki/search?${new URLSearchParams({ q, in: where, ...filters })}`, { signal }),
+    queryKey: ['wiki', 'search', q, where, filters, within],
+    queryFn: ({ signal }) => api<Found>(`/api/wiki/search?${new URLSearchParams({ q, in: where, ...filters, ...within })}`, { signal }),
     enabled: q.length > 0,
     placeholderData: (previous) => previous,
   })
@@ -167,8 +187,51 @@ export function WikiPage() {
             { value: 'knowledge', label: 'Documents' },
             ...(home.data?.code ? [{ value: 'code' as const, label: 'Code' }] : []),
             ...(home.data?.data ? [{ value: 'data' as const, label: 'Data' }] : []),
+            ...(home.data?.code && (home.data.packs?.length ?? 0) > 0 ? [{ value: 'packs' as const, label: 'Packs' }] : []),
           ]}
         />
+        {(home.data?.scopes?.length ?? 0) > 0 && (
+          <Select value={scope || 'all'} onValueChange={(v) => go({ scope: v === 'all' ? null : v, page: null })}>
+            <SelectTrigger className="w-48" aria-label="Scope">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Every scope</SelectItem>
+              {home.data!.scopes!.map((s) => (
+                <SelectItem key={s.id} value={s.key}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <Select value={from || 'all'} onValueChange={(v) => go({ from: v === 'all' ? null : v, in: null, page: null })}>
+          <SelectTrigger className="w-56" aria-label="Source">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Every source</SelectItem>
+            {home.data?.code && <SelectItem value="repo">Repositories</SelectItem>}
+            <SelectItem value="documents">Documents</SelectItem>
+            {home.data?.sources.map((s) => (
+              <SelectItem key={s.id} value={`documents:${s.id}`}>
+                Documents: {s.name}
+              </SelectItem>
+            ))}
+            {home.data?.data && <SelectItem value="data">Data</SelectItem>}
+            {home.data?.dataSources?.map((s) => (
+              <SelectItem key={s.id} value={`data:${s.id}`}>
+                Data: {s.name}
+              </SelectItem>
+            ))}
+            {(home.data?.packs?.length ?? 0) > 0 && <SelectItem value="pack">Packs</SelectItem>}
+            {home.data?.packs?.map((name) => (
+              <SelectItem key={name} value={`pack:${name}`}>
+                Pack: {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </form>
       {home.error && <QueryError error={home.error} retry={() => home.refetch()} />}
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -201,7 +264,7 @@ export function WikiPage() {
           )}
         </nav>
         <section aria-label={q ? `Results for ${q}` : 'Browse'} className="min-w-0">
-          {q ? <Results found={found} where={where} filters={filters} go={go} /> : source ? <SourceDocuments source={source} name={home.data?.sources.find((s) => s.id === source)?.name} /> : <Start home={home.data} />}
+          {q ? <Results found={found} where={fromKind === 'repo' ? 'code' : fromKind === 'documents' ? 'knowledge' : fromKind === 'data' ? 'data' : fromKind === 'pack' ? 'packs' : where} filters={filters} go={go} /> : source ? <SourceDocuments source={source} name={home.data?.sources.find((s) => s.id === source)?.name} /> : <Start home={home.data} />}
         </section>
       </div>
     </>
@@ -234,9 +297,10 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
   if (found.error) return <QueryError error={found.error} retry={() => found.refetch()} />
   const f = found.data!
   const filtered = codeFilters.some((k) => k !== 'page' && filters[k])
-  const none = f.knowledge.length + f.code.length + f.meaning.length + f.data.length === 0 && !filtered
+  const none = f.knowledge.length + f.code.length + f.meaning.length + f.data.length + (f.packs?.length ?? 0) === 0 && !filtered
   return (
     <div className="grid gap-6">
+      {f.scope && <p className="text-xs text-muted-foreground">Within the scope {f.scope}: only its sources, and only what you may read in them.</p>}
       {f.problems.map((p) => (
         <Alert key={p} variant="warning">
           {p}
@@ -279,6 +343,28 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
                 {h.score !== null && <span className="text-xs text-muted-foreground tabular-nums">{Math.round(h.score * 100)}% near</span>}
               </div>
               {h.doc && <p className="text-sm text-muted-foreground">{h.doc}</p>}
+            </li>
+          ))}
+        </ResultList>
+      )}
+      {(where === 'all' || where === 'packs') && (f.packs?.length ?? 0) > 0 && (
+        <ResultList title="Knowledge packs" icon={<Package className="size-4" />}>
+          {f.packs!.map((h, i) => (
+            <li key={`${h.source}-${h.docPath}-${i}`} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {h.url ? (
+                  <a href={h.url} target="_blank" rel="noreferrer" className="min-w-0 truncate font-medium underline-offset-2 hover:underline">
+                    {h.title ?? h.docPath}
+                  </a>
+                ) : (
+                  <span className="min-w-0 truncate font-medium">{h.title ?? h.docPath}</span>
+                )}
+                {h.source && <Badge variant="outline">{h.source}</Badge>}
+                {h.heading && <span className="truncate text-xs text-muted-foreground">§ {h.heading}</span>}
+              </div>
+              <p dir="auto" className="text-sm text-muted-foreground">
+                {h.snippet}
+              </p>
             </li>
           ))}
         </ResultList>

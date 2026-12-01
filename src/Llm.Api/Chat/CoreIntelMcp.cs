@@ -564,12 +564,17 @@ public sealed class CoreIntelMcp(HttpClient http, IOptions<CoreIntelOptions> cor
     /// The wiki's code search, as the person (core-intel's /review/search): a page of names, files and words with the whole
     /// count and the facets. core-intel's own words when it refuses the search; an exception when it cannot be reached.
     /// </summary>
-    public async Task<(JsonObject? Found, string? Problem)> SearchAsync(string email, IReadOnlyDictionary<string, string?> query, CancellationToken ct)
+    /// <param name="scope">Only inside this scope (its id), as Core Intel asks the app.</param>
+    public async Task<(JsonObject? Found, string? Problem)> SearchAsync(string email, IReadOnlyDictionary<string, string?> query, CancellationToken ct, Guid? scope = null)
     {
         var args = string.Join("&", query.Where(q => !string.IsNullOrWhiteSpace(q.Value)).Select(q => $"{q.Key}={Uri.EscapeDataString(q.Value!)}"));
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{coreIntel.Value.Url.TrimEnd('/')}/review/search?{args}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
         request.Headers.Add(EmailHeader, email);
+        if (scope is { } s)
+        {
+            request.Headers.Add(ScopeHeader, s.ToString());
+        }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         using var response = await http.SendAsync(request, timeout.Token);

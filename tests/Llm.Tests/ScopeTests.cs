@@ -97,6 +97,20 @@ public sealed class ScopeTests(AppFixture app)
             Assert.All(inside, p => Assert.Equal("Product 3.3 docs " + tag, p.Source));
         }
 
+        // The wiki within the scope: only its documents; within one she may not use, the same as none; by one source, only it.
+        var inWiki = await hanna.JsonAsync(await hanna.GetAsync($"/api/wiki/search?q=upgrade&in=knowledge&scope=prod-v3.3-{tag}"));
+        Assert.NotEmpty(inWiki.GetProperty("knowledge").EnumerateArray());
+        Assert.All(inWiki.GetProperty("knowledge").EnumerateArray(), k => Assert.Equal("Product 3.3 docs " + tag, k.GetProperty("source").GetString()));
+        Assert.Equal("prod-v3.3-" + tag, inWiki.GetProperty("scope").GetString());
+        var ivanWiki = await ivan.GetAsync($"/api/wiki/search?q=upgrade&scope=prod-v3.3-{tag}");
+        var noneWiki = await ivan.GetAsync("/api/wiki/search?q=upgrade&scope=no-such-scope");
+        Assert.Equal(HttpStatusCode.NotFound, ivanWiki.StatusCode);
+        Assert.Equal(await noneWiki.Content.ReadAsStringAsync(), await ivanWiki.Content.ReadAsStringAsync());
+        var bySource = await ivan.JsonAsync(await ivan.GetAsync($"/api/wiki/search?q=upgrade&sourceKind=documents&source={v4}"));
+        Assert.NotEmpty(bySource.GetProperty("knowledge").EnumerateArray());
+        Assert.All(bySource.GetProperty("knowledge").EnumerateArray(), k => Assert.Equal("Product 4 docs " + tag, k.GetProperty("source").GetString()));
+        Assert.Contains((await hanna.JsonAsync(await hanna.GetAsync("/api/wiki"))).GetProperty("scopes").EnumerateArray(), s => s.GetProperty("id").GetGuid() == scope);
+
         // A derived scope: its parent's sources and its own; its own item can take the parent's out.
         var derived = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "prod-v4-" + tag, name = "Product 4", parent = scope, items = new[] { new { sourceId = s4 } } })))
             .GetProperty("id").GetGuid();
@@ -159,7 +173,7 @@ public sealed class ScopeTests(AppFixture app)
     {
         var admin = await KnowledgeTests.AdminAsync(app.Factory);
         var tag = Guid.NewGuid().ToString("N")[..6];
-        var (_, hannaId) = await KnowledgeTests.PersonAsync(app.Factory, admin, "authzhanna" + tag);
+        var (hanna, hannaId) = await KnowledgeTests.PersonAsync(app.Factory, admin, "authzhanna" + tag);
         var (_, _) = await KnowledgeTests.PersonAsync(app.Factory, admin, "authzivan" + tag);
         Guid source;
         await using (var sp = app.Factory.Services.CreateAsyncScope())
@@ -197,6 +211,15 @@ public sealed class ScopeTests(AppFixture app)
         Assert.Equal(nobody.GetRawText(), his.GetRawText());
         Assert.Contains("shop-" + tag, (await AskAsync("/api/authz/scopes", new { email = $"authzhanna{tag}@example.test" })).GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("shop-" + tag, (await AskAsync("/api/authz/scopes", new { email = $"authzivan{tag}@example.test" })).GetRawText(), StringComparison.Ordinal);
+        // The wiki's code search within the scope asks Core Intel within it.
+        app.CoreIntel.SearchAnswer = _ => """{"query":"x","page":1,"per_page":20,"total":0,"rows":[],"facets":{},"branches":[]}""";
+        try
+        {
+            await StatusAssert.Is(HttpStatusCode.OK, await hanna.GetAsync($"/api/wiki/search?q=upgrade&in=code&scope=shop-{tag}"));
+            Assert.Equal(scope.ToString(), app.CoreIntel.SearchScopes.Last());
+        }
+        finally { app.CoreIntel.SearchAnswer = null; }
+
         // Without Core Intel's credential: refused.
         using var bare = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/authz/scope", UriKind.Relative)) { Content = JsonContent.Create(new { email = "x", scope = "y" }) };
         Assert.Equal(HttpStatusCode.Unauthorized, (await inside.SendAsync(bare)).StatusCode);

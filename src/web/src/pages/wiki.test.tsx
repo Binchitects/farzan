@@ -19,6 +19,25 @@ const page = (n: number, total = 1) => ({
 })
 
 describe('wiki', () => {
+  it('searches within a scope and from one source, and shows the knowledge packs it finds', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/wiki': () => ({ json: { ...home, scopes: [{ id: 'sc1', key: 'product-v3.5', name: 'Product 3.5' }], dataSources: [{ id: 'db1', name: 'HR database' }], packs: ['iso'] } }),
+      'GET /api/wiki/search': () => ({
+        json: {
+          query: 'quality', scope: 'product-v3.5', knowledge: [], code: [], codePage: null, meaning: [], data: [], problems: [],
+          packs: [{ title: 'ISO 9001:2015', heading: 'Quality management systems', url: 'https://www.iso.org/standard/62085.html', source: 'iso', docPath: 'current/62085.md', snippet: 'Quality management systems — Requirements' }],
+        },
+      }),
+    })
+    renderApp('/wiki?q=quality&scope=product-v3.5&from=pack:iso')
+    const packs = await screen.findByRole('region', { name: 'Knowledge packs' })
+    expect(within(packs).getByRole('link', { name: 'ISO 9001:2015' })).toHaveAttribute('href', 'https://www.iso.org/standard/62085.html')
+    expect(screen.getByText(/Within the scope product-v3.5/)).toBeInTheDocument()
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/wiki/search?q=quality&in=all&scope=product-v3.5&sourceKind=pack&source=iso')).toBe(true))
+    expect(screen.getByRole('combobox', { name: 'Scope' })).toHaveTextContent('Product 3.5')
+    expect(screen.getByRole('combobox', { name: 'Source' })).toHaveTextContent('Pack: iso')
+  })
+
   it('searches documents, code and data at once, each in its own list, and browses a source', async () => {
     const calls = fakeApi(member, {
       'GET /api/wiki': () => ({ json: home }),

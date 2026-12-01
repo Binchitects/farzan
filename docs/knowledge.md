@@ -280,7 +280,11 @@ all of it, and make one source per audience.
 ## The wiki
 
 **Wiki** (in everyone's menu) finds and reads what the company knows with no
-model in between, each person only what they may read:
+model in between, each person only what they may read: Core Intel's documents,
+code, data and knowledge packs together. **Scope** keeps a search to one scope the
+person may use ([scopes](core-intel/scopes.md)), and **Source** to one kind of
+source or one source (a document source, a data connection, a pack); a scope they
+may not use answers as one that does not exist.
 
 - **Search**: words, a name in the code, a table. **Documents** are the
   passages of the knowledge sources that hold every word (a title holding them
