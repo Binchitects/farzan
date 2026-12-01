@@ -93,6 +93,28 @@ const answered = [
 ]
 
 describe('chat', () => {
+  it('shows the scope the chat is locked to, and the person locks it to another with the menu or /scope', async () => {
+    const scopes = [
+      { id: 'sc1', key: 'product-v3.3', name: 'Product 3.3', description: '', parent: null, role: 'read', createdAt: '', updatedAt: '' },
+      { id: 'sc2', key: 'product-v3.5', name: 'Product 3.5', description: '', parent: null, role: 'read', createdAt: '', updatedAt: '' },
+    ]
+    const calls = backend({
+      start: conversation({ scopeId: 'sc1' }),
+      extra: {
+        'GET /api/core-intel/scopes': () => ({ json: { scopes, manage: false } }),
+        'PUT /api/core-intel/chats/c1/scope': (body) => ({ json: { scopeId: (body as { scope: string | null }).scope ? 'sc2' : null, scope: (body as { scope: string | null }).scope, name: (body as { scope: string | null }).scope ? 'Product 3.5' : null } }),
+      },
+    })
+    renderApp('/chat/c1')
+    const menu = await screen.findByRole('button', { name: 'Scope: Product 3.3' })
+    await userEvent.click(menu)
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: /Product 3.5/ }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/core-intel/chats/c1/scope')?.body).toEqual({ scope: 'product-v3.5' }))
+    await ask('/scope none')
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/core-intel/chats/c1/scope').at(-1)?.body).toEqual({ scope: null }))
+    expect(calls.some((c) => c.path === '/api/chat/conversations/c1/messages')).toBe(false)
+  })
+
   it('a new chat is made with the chosen settings, and the answer streams in with its thinking', async () => {
     const calls = backend({ events: answer, saved: answered })
     const { router } = renderApp('/chat')

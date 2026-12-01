@@ -87,3 +87,8 @@ export const lines = (text: string) =>
     .split(/[\n,]/)
     .map((s) => s.trim())
     .filter(Boolean)
+
+/** Locks a chat to a scope by its key (or none): what the chat's scope menu and /scope both do. */
+export async function setChatScope(chatId: string, scope: string | null) {
+  return api<{ scopeId: string | null; scope: string | null; name: string | null }>(`/api/core-intel/chats/${chatId}/scope`, { method: 'PUT', body: { scope } })
+}

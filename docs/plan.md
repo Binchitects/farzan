@@ -514,6 +514,16 @@ access, the resolve, the audit, the admin UI. 4. Enforcement in Core Intel's too
 chats, projects, Code Arena and MCP. 6. The retrieval baseline, then each candidate measured. 7. The wiki. 8. Every
 suite, the offline scenarios, the release.
 
+Done (2026-12-01, on `v8.4`): 1 to 7. Code Arena's side is its own branch, `core-intel-names` of Binchitects/code-arena
+(the names, `coreIntel.scope`), released with 8.4.0. Measured (docs/measurements/retrieval.md): `semantic_search` from
+nDCG@10 0.377 to 0.536 (test split); passages, a reranker, graph neighbours, folder lifts and a folder map left out.
+
+Left for after 8.4.0:
+- Retrieval: questions that span repositories (every question of the set answers from one repository), and a scope that
+  is a small part of a larger index; query decomposition (a model call before each search) not measured.
+- A scope's repository narrowed by folders (only by refs today); Code Arena's `/scope` command (the setting
+  `coreIntel.scope` and Core Intel's `scope_use` today); the scope of a synced chat sent by Code Arena on its own.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,

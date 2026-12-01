@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useId, useState } from 'react'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Alert } from '@/components/ui/alert'
@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { coreIntelName } from '@/lib/brand'
-import { kindTitle, lines, scopeQuery, scopesQuery, sourcesQuery, type ScopeMemberRow, type ScopeSummary, type SourceKind } from '@/lib/scopes'
+import { kindTitle, lines, scopeQuery, scopesQuery, sourcesQuery, type ScopeDetail, type ScopeMemberRow, type ScopeSummary, type SourceKind } from '@/lib/scopes'
 import { cn } from '@/lib/utils'
 
 interface EditItem {
@@ -170,23 +170,26 @@ function NewScope({ open, scopes, onClose, onMade }: { open: boolean; scopes: Sc
 }
 
 function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; onDeleted: () => void }) {
+  const detail = useQuery(scopeQuery(id))
+  if (detail.isPending) return <PageSkeleton />
+  if (detail.isError) return <QueryError error={detail.error} retry={() => void detail.refetch()} />
+  return <ScopeForm id={id} d={detail.data} manage={manage} onDeleted={onDeleted} />
+}
+
+function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; manage: boolean; onDeleted: () => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
-  const detail = useQuery(scopeQuery(id))
-  const admin = detail.data?.scope.role === 'admin' || detail.data?.scope.role === 'manager'
+  const checkId = useId()
+  const admin = d.scope.role === 'admin' || d.scope.role === 'manager'
   const sources = useQuery({ ...sourcesQuery, enabled: admin })
-  const [items, setItems] = useState<EditItem[] | null>(null)
+  const [items, setItems] = useState<EditItem[]>(() => d.items.map((i) => ({ source: i.source, refs: i.refs.join('\n'), paths: i.paths.join('\n'), excluded: i.excluded })))
   const [adding, setAdding] = useState('')
-  useEffect(() => {
-    if (detail.data && items === null)
-      setItems(detail.data.items.map((i) => ({ source: i.source, refs: i.refs.join('\n'), paths: i.paths.join('\n'), excluded: i.excluded })))
-  }, [detail.data, items])
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['core-intel', 'scopes'] })
   const save = useMutation({
     mutationFn: () =>
       api(`/api/core-intel/scopes/${id}`, {
         method: 'PATCH',
-        body: { items: (items ?? []).map((i) => ({ sourceId: i.source, refs: lines(i.refs), paths: lines(i.paths), excluded: i.excluded })) },
+        body: { items: items.map((i) => ({ sourceId: i.source, refs: lines(i.refs), paths: lines(i.paths), excluded: i.excluded })) },
       }),
     onSuccess: () => {
       toast.success('Saved')
@@ -202,14 +205,11 @@ function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; o
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
-  if (detail.isPending) return <PageSkeleton />
-  if (detail.isError) return <QueryError error={detail.error} retry={() => void detail.refetch()} />
-  const d = detail.data
   const all = sources.data?.sources ?? []
   const byId = new Map(all.map((s) => [s.id, s]))
   const named = new Map(d.items.map((i) => [i.source, i]))
   const sourceOf = (sid: string) => byId.get(sid) ?? (named.get(sid) && { id: sid, kind: named.get(sid)!.kind, name: named.get(sid)!.name, present: named.get(sid)!.present, ref: '', detail: null, seenAt: '' })
-  const unused = all.filter((s) => !(items ?? []).some((i) => i.source === s.id))
+  const unused = all.filter((s) => !items.some((i) => i.source === s.id))
   return (
     <div className="grid gap-4">
       <Card>
@@ -250,8 +250,8 @@ function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; o
           <CardDescription>A repository's refs are branches or tags, one a line (v3.3, release/3.*); none: every ref it is indexed at. Paths narrow documents and data: the start of a document's key (a space, a folder), a connection's tables.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
-          {(items ?? []).length === 0 && <p className="text-sm text-muted-foreground">No sources of its own{d.scope.parent ? ': its parent\'s apply' : ''}.</p>}
-          {(items ?? []).map((item, n) => {
+          {items.length === 0 && <p className="text-sm text-muted-foreground">No sources of its own{d.scope.parent ? ': its parent\'s apply' : ''}.</p>}
+          {items.map((item, n) => {
             const s = sourceOf(item.source)
             return (
               <div key={item.source} className="grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-start">
@@ -263,23 +263,24 @@ function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; o
                   {s && !s.present && <Badge variant="warning">gone</Badge>}
                 </div>
                 {s?.kind === 'repo' ? (
-                  <textarea aria-label={`Refs of ${s.name}`} className={textArea} disabled={!admin} value={item.refs} onChange={(e) => setItems((all) => all!.map((x, i) => (i === n ? { ...x, refs: e.target.value } : x)))} placeholder="every indexed ref" />
+                  <textarea aria-label={`Refs of ${s.name}`} className={textArea} disabled={!admin} value={item.refs} onChange={(e) => setItems((list) => list.map((x, i) => (i === n ? { ...x, refs: e.target.value } : x)))} placeholder="every indexed ref" />
                 ) : (
                   <div />
                 )}
                 {s?.kind === 'documents' || s?.kind === 'data' ? (
-                  <textarea aria-label={`Paths of ${s?.name ?? item.source}`} className={textArea} disabled={!admin} value={item.paths} onChange={(e) => setItems((all) => all!.map((x, i) => (i === n ? { ...x, paths: e.target.value } : x)))} placeholder="all of it" />
+                  <textarea aria-label={`Paths of ${s?.name ?? item.source}`} className={textArea} disabled={!admin} value={item.paths} onChange={(e) => setItems((list) => list.map((x, i) => (i === n ? { ...x, paths: e.target.value } : x)))} placeholder="all of it" />
                 ) : (
                   <div />
                 )}
                 <div className="flex items-center gap-2">
                   {d.scope.parent && (
-                    <label className="flex items-center gap-1 text-xs">
-                      <Checkbox checked={item.excluded} disabled={!admin} onCheckedChange={(v) => setItems((all) => all!.map((x, i) => (i === n ? { ...x, excluded: v === true } : x)))} /> taken out
-                    </label>
+                    <span className="flex items-center gap-1 text-xs">
+                      <Checkbox id={`${checkId}-${n}`} checked={item.excluded} disabled={!admin} onCheckedChange={(v) => setItems((list) => list.map((x, i) => (i === n ? { ...x, excluded: v === true } : x)))} />
+                      <label htmlFor={`${checkId}-${n}`}>taken out</label>
+                    </span>
                   )}
                   {admin && (
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${s?.name ?? 'source'}`} onClick={() => setItems((all) => all!.filter((_, i) => i !== n))}>
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${s?.name ?? 'source'}`} onClick={() => setItems((list) => list.filter((_, i) => i !== n))}>
                       <Trash2 />
                     </Button>
                   )}
@@ -306,7 +307,7 @@ function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; o
                 variant="outline"
                 disabled={!adding}
                 onClick={() => {
-                  setItems((all) => [...(all ?? []), { source: adding, refs: '', paths: '', excluded: false }])
+                  setItems((list) => [...list, { source: adding, refs: '', paths: '', excluded: false }])
                   setAdding('')
                 }}
               >

@@ -7,14 +7,9 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from '@/components/ui/toaster'
 import { Tooltip } from '@/components/ui/tooltip'
-import { api, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { coreIntelName } from '@/lib/brand'
-import { scopeName, scopesQuery } from '@/lib/scopes'
-
-/** Locks the chat to a scope by its key (or none): what the menu and /scope both do. */
-export async function setChatScope(chatId: string, scope: string | null) {
-  return api<{ scopeId: string | null; scope: string | null; name: string | null }>(`/api/core-intel/chats/${chatId}/scope`, { method: 'PUT', body: { scope } })
-}
+import { scopeName, scopesQuery, setChatScope } from '@/lib/scopes'
 
 /**
  * The scope the chat is locked to, always on screen once it is: its name (or that it is one the person may no longer use), and
