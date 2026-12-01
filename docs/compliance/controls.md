@@ -956,7 +956,7 @@ Each release has a software bill of materials (CycloneDX) of every .NET, npm and
 
 ### GOV-04: Risks are assessed, treated and reviewed
 
-A register of the risks to the company's information and its AI (Admin → Compliance → Risks): each with the assets it threatens (from what Arena knows: its stores, models, knowledge, data sources and tools), its likelihood and impact before and after treatment on a 5 by 5 scale, an owner, a treatment (reduced with named controls, accepted by a person with why and until when, a year at most, transferred, avoided), the treatment's actions with their dates, and a review date its level sets (three months for critical, six for high, a year otherwise). Every change is in the risk's history and the audit log, and the register is in the evidence.
+A register of the risks to the company's information and its AI (Admin → Security → GRC → Risks): each with the assets it threatens (from what Arena knows: its stores, models, knowledge, data sources and tools), its likelihood and impact before and after treatment on a 5 by 5 scale, an owner, a treatment (reduced with named controls, accepted by a person with why and until when, a year at most, transferred, avoided), the treatment's actions with their dates, and a review date its level sets (three months for critical, six for high, a year otherwise). Every change is in the risk's history and the audit log, and the register is in the evidence.
 
 **Serves**
 
@@ -988,7 +988,7 @@ A register of the risks to the company's information and its AI (Admin → Compl
 
 ### GOV-05: The Statement of Applicability is kept and approved
 
-For each of ISO 27001's and ISO 42001's Annex A controls (Admin → Compliance → Statement of Applicability): whether it applies, and why when it does not; how far it is in place; Arena's controls that serve it and the open risks they treat. Approved as a whole by a person, once every control is decided; each approval is a version kept as it stood, and each line's change is audited. The statement as it stands, every version and the approvals are downloads and in the evidence.
+For each of ISO 27001's and ISO 42001's Annex A controls (Admin → Security → GRC → Statement of Applicability): whether it applies, and why when it does not; how far it is in place; Arena's controls that serve it and the open risks they treat. Approved as a whole by a person, once every control is decided; each approval is a version kept as it stood, and each line's change is audited. The statement as it stands, every version and the approvals are downloads and in the evidence.
 
 **Serves**
 

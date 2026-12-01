@@ -819,7 +819,7 @@ tools** has the setups); nobody hands out a GitLab token. Core Intel asks the ap
 whose a key is (`CORE_INTEL_KEY_CHECK_URL` in `docker-compose.yml`, with `CORE_INTEL_KEY`),
 and the person's username must be their GitLab username.
 
-To index a push or a merge at once, not at the next scheduled pass: **Admin →
+To index a push or a merge at once, not at the next scheduled pass: **Admin → Core Intel → Code →
 Indexing → Push and merge webhook → Turn on**, then add the webhook in GitLab
 (group or project → Settings → Webhooks) with the address and secret the page
 shows, for push and merge request events. Adding it is a one-time step for a
