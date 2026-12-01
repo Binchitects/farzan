@@ -24,7 +24,7 @@ the stack.
 | `find_references` | Every mention, product-wide, cross-repo |
 | `symbol_graph` | *"Who calls this? What implements that interface?"* — callers, callees, references, implementations and bases inside each repository, each a use tied to the definition it names (not a word match), with how it was tied ([graph.md](graph.md#the-symbol-graph)) |
 | `search_code` | Lexical search over millions of lines |
-| `semantic_search` | *"Where do we handle retry backoff for uploads?"* — when the question has no identifier in it |
+| `semantic_search` | *"Where do we handle retry backoff for uploads?"*, *"How does an upgrade carry the old names?"* — the files that answer a question in plain words, each with the lines and symbol that answered ([measured](../measurements/retrieval.md)) |
 | `which_repo` | *"Which repo do I change for X?"* — from a description, a symbol, a stack trace, or a diff |
 | `system_map` | *"How is the whole system put together?"* — its hubs, layers, cycles and groups (of what each is built from), and every link between repositories, one line each with its confidence |
 | `dependency_path` | *"How does this repo affect that one?"* — the surest chains of dependencies between them, each step with what makes it, how sure and where |
@@ -65,7 +65,14 @@ tools ([README](README.md#issues-and-the-wiki)):
 | `issue_list` · `issue_get` | A project's issues by state, words or labels; one in full with its comments |
 | `wiki_list` · `wiki_get` | The wiki's pages; one page's text |
 
-**34 tools in total**. The first twenty are contract-tested against a live
+**Scopes**, the session's own — 3 tools ([scopes](scopes.md)):
+
+| Tool | Answers |
+|---|---|
+| `scope_list` · `scope_current` | The scopes the person may use; the one this session is locked to, with its repositories and refs |
+| `scope_use` | Locks the session to another scope (or none), only when the person asks |
+
+**42 tools in total**. The first twenty are contract-tested against a live
 server — see [Checking it](#checking-it); the merge request tools against a
 fake GitLab in the tests, and against the test GitLab's seeded merge requests.
 

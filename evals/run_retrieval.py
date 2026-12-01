@@ -14,6 +14,10 @@ build mounted over it. Graded per question, then averaged over each split and ki
 * nDCG@10: the same, each found file counted more the higher it came;
 * hit@5: any answer file among the first 5.
 
+The answers are source files, so each ranking is graded on its source files only (the same filter for every way: the
+docs, the changelog and the plan, which say the question's words over again, are left out of every list alike).
+Choose on dev; test is read once a way is chosen (n is small: compare dev with the paired bootstrap, `--compare A B`).
+
 Results: evals/retrieval-results.json, and the table printed; docs/measurements/retrieval.md keeps each round's.
 """
 from __future__ import annotations
@@ -25,6 +29,9 @@ import os
 import pathlib
 import subprocess
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from make_retrieval_questions import is_source  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "evals" / "retrieval-questions.json"
@@ -38,6 +45,7 @@ def ask(methods: list[str], k: int) -> None:
     (DEV / "questions.json").write_text(QUESTIONS.read_text())
     cmd = ["docker", "run", "--rm", "--network", "arena_default", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
            "-e", "CORE_INTEL_EMBED_URL=" + os.environ.get("CORE_INTEL_EMBED_URL", "http://embed:8080"),
+           "-e", "CORE_INTEL_RERANK_URL=" + os.environ.get("CORE_INTEL_RERANK_URL", ""),
            "-v", f"{DEV}/app:/app:ro", "-v", f"{DEV}/data:/data", "-v", f"{DEV}/config.yaml:/etc/ci.yaml:ro",
            "--entrypoint", "dotnet", IMAGE, "/app/core-intel.dll", "retrieval-eval", "--config", "/etc/ci.yaml",
            "--questions", "/data/questions.json", "--out", "/data/answers.json", "--k", str(k)]
@@ -66,7 +74,7 @@ def grade() -> dict:
     for row in answers["rows"]:
         q = questions[row["id"]]
         for method, a in row["answers"].items():
-            g = grade_one(a["files"], q["answers"])
+            g = grade_one([f for f in a["files"] if is_source(f.split(":", 1)[1])], q["answers"])
             for group in (("all", "all"), (q["split"], "all"), (q["split"], q["kind"])):
                 per.setdefault((method,) + group, []).append(g)
             ms.setdefault(method, []).append(a["ms"])
@@ -88,12 +96,31 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("action", choices=["run", "grade"])
     p.add_argument("--method", action="append", default=[])
-    p.add_argument("--k", type=int, default=20)
+    p.add_argument("--k", type=int, default=40)
+    p.add_argument("--compare", nargs=2, metavar=("A", "B"), help="paired bootstrap of nDCG@10 on dev: B against A")
     a = p.parse_args()
     if a.action == "run":
         ask(a.method, a.k)
     grade()
+    if a.compare:
+        compare(*a.compare)
     return 0
+
+
+def compare(base: str, other: str, split: str = "dev", rounds: int = 10000) -> None:
+    """B's nDCG@10 minus A's, per question of the split, resampled: the mean difference and its 95% interval."""
+    import random
+    questions = {q["id"]: q for q in json.loads(QUESTIONS.read_text())}
+    diffs = []
+    for row in json.loads(ANSWERS.read_text())["rows"]:
+        q = questions[row["id"]]
+        if q["split"] != split or base not in row["answers"] or other not in row["answers"]:
+            continue
+        g = lambda m: grade_one([f for f in row["answers"][m]["files"] if is_source(f.split(":", 1)[1])], q["answers"])["ndcg@10"]
+        diffs.append(g(other) - g(base))
+    rng = random.Random(1)
+    means = sorted(sum(rng.choice(diffs) for _ in diffs) / len(diffs) for _ in range(rounds))
+    print(f"{other} - {base} on {split} (n={len(diffs)}): nDCG@10 {sum(diffs) / len(diffs):+.3f}, 95% [{means[int(rounds * .025)]:+.3f}, {means[int(rounds * .975)]:+.3f}]")
 
 
 if __name__ == "__main__":

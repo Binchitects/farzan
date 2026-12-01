@@ -50,7 +50,8 @@ public static partial class Lexical
     }
 
     /// <summary>The files of these repository rows that hold any of the question's words, best first.</summary>
-    public static List<Hit> Search(SqliteConnection conn, IReadOnlyList<long> repos, string question, int limit)
+    /// <param name="table">files_fts (the files as written) or files_words (their names split into words as well).</param>
+    public static List<Hit> Search(SqliteConnection conn, IReadOnlyList<long> repos, string question, int limit, string table = "files_fts")
     {
         var terms = Terms(question);
         if (terms.Count == 0 || repos.Count == 0) return [];
@@ -59,9 +60,9 @@ public static partial class Lexical
         var list = "[" + string.Join(",", repos) + "]";
         // bm25(files_fts, path, content): lower is better; the path's words weigh more than the body's.
         return [.. Sql.Query(conn,
-                "SELECT f.repo_id, r.path_with_namespace, f.path, bm25(files_fts, 4.0, 1.0) AS score" +
-                "  FROM files_fts JOIN files f ON f.id = files_fts.rowid JOIN repos r ON r.id = f.repo_id" +
-                "  WHERE files_fts MATCH ? AND f.repo_id IN (SELECT value FROM json_each(?))" +
+                $"SELECT f.repo_id, r.path_with_namespace, f.path, bm25({table}, 4.0, 1.0) AS score" +
+                $"  FROM {table} JOIN files f ON f.id = {table}.rowid JOIN repos r ON r.id = f.repo_id" +
+                $"  WHERE {table} MATCH ? AND f.repo_id IN (SELECT value FROM json_each(?))" +
                 "  ORDER BY score LIMIT ?", match, list, (long)limit)
             .Select(r => new Hit(r.Long("repo_id"), r.Str("path_with_namespace"), r.Str("path"), -r.Double("score")))];
     }

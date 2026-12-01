@@ -217,19 +217,28 @@ public sealed partial class Tools
         return (JsonNode)Arr(rows);
     });
 
+    /// <summary>
+    /// semantic_search: the files that answer a question (FileSearch: its words in the files and its meaning among the symbols,
+    /// fused), each with the lines that answered and the symbol when one did.
+    /// </summary>
     public JsonNode SemanticSearch(Identity identity, string query, string? branch, int limit = 10)
     {
         var text = PyStr.Strip(query ?? "");
         if (text.Length == 0) return new JsonArray();
-        double[] vector;
-        try { vector = Embed.EmbedBatch([text])[0]; }
-        catch (EmbeddingUnavailable exc) { throw new ToolError(exc.Message, exc); }
         return RunReadonly(conn =>
         {
             PackFormat.LoadVecExtension(conn);
-            var rows = Queries.SemanticSearch(Scoped(conn, identity, branch), conn, vector, limit);
-            if (rows.Count == 0) RaiseIfOnlyDenied(conn, identity, branch, ids => Queries.SemanticSearch(ids, conn, vector, limit));
-            return (JsonNode)Arr(rows);
+            var scoped = Scoped(conn, identity, branch);
+            var rows = FileSearch.Search(scoped, conn, text, Math.Clamp(limit, 1, 50));
+            if (rows.Count == 0) RaiseIfOnlyDenied(conn, identity, branch, ids => FileSearch.Search(ids, conn, text, limit).Select(f => new JsonObject { ["repo_id"] = f.RepoId }));
+            return (JsonNode)new JsonArray([.. rows.Select(f => (JsonNode)new JsonObject
+            {
+                ["repo_id"] = f.RepoId, ["path_with_namespace"] = f.Repo, ["path"] = f.Path, ["line"] = f.Line, ["end_line"] = f.EndLine,
+                ["name"] = f.Symbol?["name"]?.DeepClone() ?? f.Path[(f.Path.LastIndexOf('/') + 1)..],
+                ["kind"] = f.Symbol?["kind"]?.DeepClone() ?? "file",
+                ["signature"] = f.Symbol?["signature"]?.DeepClone(), ["scope"] = f.Symbol?["scope"]?.DeepClone(), ["doc"] = f.Symbol?["doc"]?.DeepClone(),
+                ["score"] = f.Score, ["found_by"] = f.How,
+            })]);
         });
     }
 

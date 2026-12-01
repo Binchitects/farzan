@@ -16,7 +16,7 @@ namespace CoreIntel.Store;
 public static class RetrievalEval
 {
     /// <summary>The ways of searching measured, by name.</summary>
-    public static readonly string[] Methods = ["semantic", "search_code", "bm25", "cards", "chunks", "passages", "hybrid"];
+    public static readonly string[] Methods = ["symbols", "search_code", "words", "semantic_search"];
 
     /// <param name="questions">[{"id", "question"}]: what to ask.</param>
     public static JsonObject Run(SqliteConnection conn, JsonArray questions, IReadOnlyList<string> methods, int k)
@@ -54,30 +54,17 @@ public static class RetrievalEval
 
     static List<string> Ask(SqliteConnection conn, string method, string text, IReadOnlyList<long> repos, int k) => method switch
     {
-        // semantic_search as it is: one vector per public symbol (its kind, name, doc, scope, signature, path).
-        "semantic" => Distinct(Queries.SemanticSearch(repos, conn, Embed.EmbedBatch([text])[0], k * 4)
-            .Select(r => $"{r["repo"] ?? r["path_with_namespace"]}:{r["path"]}"), k),
-        // search_code as it is: the question as an FTS5 query (every word must be in the file).
+        // semantic_search before 8.4: one vector per public symbol (its kind, name, doc, scope, signature, path).
+        "symbols" => Distinct(Queries.SemanticSearch(repos, conn, Embed.EmbedBatch([text])[0], k * 4)
+            .Select(r => $"{r["path_with_namespace"]}:{r["path"]}"), k),
+        // search_code: the question as an FTS5 query (every word must be in the file).
         "search_code" => Distinct(Queries.SearchCode(repos, conn, text, k * 4).Select(r => $"{r.Str("path_with_namespace")}:{r.Str("path")}"), k),
-        // BM25 over the files with the question's words, any of them (its stop words left out).
-        "bm25" => Distinct(Lexical.Search(conn, repos, text, k * 4).Select(r => $"{r.Repo}:{r.Path}"), k),
-        // What each file says, by meaning: its card, its chunks, or both (each file at its best passage).
-        "cards" => Distinct(Passages.Search(conn, repos, Embed.EmbedBatch([text])[0], k * 4, Passages.Card).Select(h => $"{h.Repo}:{h.Path}"), k),
-        "chunks" => Distinct(Passages.Search(conn, repos, Embed.EmbedBatch([text])[0], k * 6, Passages.Chunk).Select(h => $"{h.Repo}:{h.Path}"), k),
-        "passages" => Distinct(Passages.Search(conn, repos, Embed.EmbedBatch([text])[0], k * 6).Select(h => $"{h.Repo}:{h.Path}"), k),
-        // Every way at once, fused by their ranks (reciprocal rank fusion).
-        "hybrid" => Fuse(k, Ask(conn, "semantic", text, repos, k * 2), Ask(conn, "bm25", text, repos, k * 2), Ask(conn, "passages", text, repos, k * 2)),
+        // The words alone: BM25 over the files, any of the question's words (Lexical).
+        "words" => Distinct(Lexical.Search(conn, repos, text, k * 4).Select(r => $"{r.Repo}:{r.Path}"), k),
+        // semantic_search from 8.4: the words and the symbols, fused (FileSearch).
+        "semantic_search" => Distinct(FileSearch.Search(repos, conn, text, k).Select(f => $"{f.Repo}:{f.Path}"), k),
         _ => throw new QueryError($"no way of searching named {method}: {string.Join(", ", Methods)}"),
     };
-
-    /// <summary>Reciprocal rank fusion: each list's file counts 1 / (60 + its rank), summed over the lists.</summary>
-    public static List<string> Fuse(int k, params List<string>[] lists)
-    {
-        var score = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var list in lists)
-            for (var i = 0; i < list.Count; i++) score[list[i]] = score.GetValueOrDefault(list[i]) + 1.0 / (60 + i + 1);
-        return [.. score.OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key).Take(k)];
-    }
 
     static List<string> Distinct(IEnumerable<string> files, int k) => [.. files.Distinct(StringComparer.Ordinal).Take(k)];
 }

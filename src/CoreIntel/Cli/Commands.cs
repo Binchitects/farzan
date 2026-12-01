@@ -594,9 +594,6 @@ public static class Commands
             var written = Semantic.BuildSymbolEmbeddings(conn, limit: limit is > 0 ? limit : null,
                 progress: (done, total) => { Out.WriteLine($"  embedded {done:N0} of {total:N0}"); Out.Flush(); });
             Out.WriteLine(written > 0 ? $"embedded {written:N0} symbols" : "nothing to embed; every public symbol already has a vector");
-            // What each file says: its card and chunks, for questions about a whole scope.
-            var files = Passages.Build(conn, progress: (done, total) => { Out.WriteLine($"  passages of {done:N0} of {total:N0} files"); Out.Flush(); });
-            Out.WriteLine(files > 0 ? $"cut and embedded the passages of {files:N0} files" : "every file's passages are up to date");
             return 0;
         }
         catch (EmbeddingUnavailable exc)

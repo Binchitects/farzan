@@ -32,6 +32,12 @@ Sections used:
   header, or `scope_use` when the person asks): its code tools, company knowledge, Ask your data and citations answer only
   from inside it, the model is told so, and the header shows it. A scope someone may not use answers exactly as one that
   does not exist, everywhere.
+- **`semantic_search` answers questions about a whole scope.** It returns the files that answer, best first, each with
+  the lines and the symbol that answered: the question's words in every file (BM25 over paths and contents) and its
+  meaning among the symbols, fused by rank. Measured on 148 questions from three repositories' docs and commits
+  ([retrieval.md](docs/measurements/retrieval.md)): nDCG@10 0.536 against 0.377 before (test split; +0.153 on dev, 95%
+  interval +0.105 to +0.201), a right file among the first five for 89% of questions against 69%. Passage vectors, a
+  reranker, the symbol graph's neighbours, folder lifts and a map of folders were measured beside it and left out.
 
 
 ### :sparkles: New features & Enhancements
