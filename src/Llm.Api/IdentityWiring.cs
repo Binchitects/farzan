@@ -416,6 +416,7 @@ public static class IdentityWiring
         // Core Intel's sources and the scopes made of them.
         services.AddScoped<CoreIntel.ScopeService>();
         services.AddScoped<CoreIntel.SourceRegistry>();
+        services.AddScoped<CoreIntel.SourceReach>();
         services.AddHostedService<CoreIntel.SourceRegistrySync>();
         services.AddSingleton<Chat.Tools.ToolApprovals>();
         services.AddScoped<Chat.ChatService>();

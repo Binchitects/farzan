@@ -85,6 +85,9 @@ public sealed class ScopeServerTests : IAsyncLifetime
         _platform.Scopes["v3.3"] = (["alice@corp.example"], [("grp/alpha", ["v3.3"])], []);
         _platform.Scopes["product"] = (["alice@corp.example"], [("grp/alpha", []), ("grp/beta", [])], []);
         _platform.Scopes["secret"] = (["bob@corp.example"], [("grp/beta", [])], []);
+        // grp/hidden: only bob may read it in GitLab; a scope alice may use names it beside grp/alpha.
+        _ix.Repo(12, "grp/hidden");
+        _platform.Scopes["mixed"] = (["alice@corp.example"], [("grp/alpha", []), ("grp/hidden", [])], []);
 
         var cfg = _ix.Config() with { GitLab = GitLabConfig.Create(_platform.Url, "svc") };
         _app = CoreIntelServer.Create(cfg, configure: b => b.WebHost.UseTestServer());
@@ -251,7 +254,7 @@ public sealed class ScopeServerTests : IAsyncLifetime
         var list = await Call(s, "v3.3", "scope_list", new { });
         Assert.False(list["isError"]!.GetValue<bool>(), Text(list));
         var keys = list["structuredContent"]!["scopes"]!.AsArray().Select(x => x!["key"]!.GetValue<string>()).ToList();
-        Assert.Equal(["product", "v3.3"], keys);
+        Assert.Equal(["mixed", "product", "v3.3"], keys);
         Assert.Equal("v3.3", list["structuredContent"]!["current"]!.GetValue<string>());
 
         var refused = await Call(s, "v3.3", "scope_use", new { scope = "secret" });
@@ -265,6 +268,13 @@ public sealed class ScopeServerTests : IAsyncLifetime
         Assert.Contains("grp/beta", wider.ToJsonString(), StringComparison.Ordinal);
         var current = await Call(s, "v3.3", "scope_current", new { });
         Assert.Equal("product", current["structuredContent"]!["scope"]!.GetValue<string>());
+
+        // A scope that also names a repository she may not read: scope_current names only hers.
+        var mixed = await Session("mixed");
+        var named = await Call(mixed, "mixed", "scope_current", new { });
+        Assert.False(named["isError"]!.GetValue<bool>(), Text(named));
+        Assert.Equal(["grp/alpha"], named["structuredContent"]!["repos"]!.AsArray().Select(x => x!["path"]!.GetValue<string>()));
+        Assert.DoesNotContain("grp/hidden", named.ToJsonString(), StringComparison.Ordinal);
         Assert.Contains(_log.ToString().Split('\n'), l => l.Contains("\"scope_use\"", StringComparison.Ordinal) && l.Contains("product", StringComparison.Ordinal));
     }
 }

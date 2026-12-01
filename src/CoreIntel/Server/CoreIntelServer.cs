@@ -1020,10 +1020,12 @@ public static class McpHandlers
             {
                 if (caller.Scope is not { Length: > 0 } scope) return new JsonObject { ["scope"] = null, ["note"] = "No scope: every source the person may read." };
                 var r = rules.Find(email, scope) ?? throw new ToolError(ScopeRules.NoSuchScope);
+                // Only the repositories the person may read are named: the scope's others are not theirs to learn of.
+                var readable = ReadablePaths(caller.Identity);
                 return new JsonObject
                 {
                     ["scope"] = r.Key, ["name"] = r.Name,
-                    ["repos"] = new JsonArray([.. r.Repos.Select(x => (JsonNode)new JsonObject { ["path"] = x.Path, ["refs"] = new JsonArray([.. x.Refs.Select(f => (JsonNode)f)]) })]),
+                    ["repos"] = new JsonArray([.. r.Repos.Where(x => readable.Contains(x.Path)).Select(x => (JsonNode)new JsonObject { ["path"] = x.Path, ["refs"] = new JsonArray([.. x.Refs.Select(f => (JsonNode)f)]) })]),
                     ["packs"] = new JsonArray([.. r.Packs.Select(x => (JsonNode)x)]),
                 };
             }
@@ -1049,6 +1051,18 @@ public static class McpHandlers
                 return new JsonObject { ["scope"] = r.Key, ["name"] = r.Name, ["note"] = $"Locked to {r.Name} for the rest of this session: every answer comes from inside it." };
             }
         }
+    }
+
+    /// <summary>The paths of the repositories this identity may read (in a scope: those of it it may read).</summary>
+    static HashSet<string> ReadablePaths(Identity identity)
+    {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        if (identity.AllowedRepoIds.Count == 0) return paths;
+        using var conn = Db.ConnectReadonly(T.IndexPath);
+        foreach (var chunk in identity.AllowedRepoIds.Chunk(500))
+            foreach (var row in Sql.QueryList(conn, $"SELECT path_with_namespace FROM repos WHERE id IN ({Sql.Marks(chunk.Length)})", chunk.Cast<object?>().ToArray()))
+                paths.Add(row.Str("path_with_namespace"));
+        return paths;
     }
 
     public static async ValueTask<CallToolResult> CallTool(RequestContext<CallToolRequestParams> request, CancellationToken ct)

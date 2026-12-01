@@ -76,7 +76,7 @@ public static class ScopeEndpoints
     }
 
     /// <summary>One scope: what it holds (its own items and, resolved, with its parents'); its members for its admins.</summary>
-    private static async Task<IResult> GetAsync(string id, ClaimsPrincipal p, UserManager<AppUser> users, ScopeService scopes, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> GetAsync(string id, ClaimsPrincipal p, UserManager<AppUser> users, ScopeService scopes, AppDbContext db, SourceReach reach, CancellationToken ct)
     {
         var me = await Me(p, users);
         var scope = await scopes.FindAsync(me, id, "the scope's page", ct);
@@ -92,6 +92,24 @@ public static class ScopeEndpoints
                 source = s.Id, s.Kind, s.Name, s.Present, i.Refs, i.Paths, i.Excluded,
             }).OrderBy(i => i.Kind).ThenBy(i => i.Name).ToListAsync(ct);
         var resolved = await scopes.ResolveAsync(scope, ct);
+        var hidden = 0;
+        if (role == ScopeMember.Read)
+        {
+            // A reader is told the names of only the sources they may read themselves: the scope gives them nothing more
+            // (access is the intersection), and its other sources' names are not theirs to learn.
+            var readable = await reach.ReadableAsync(me, ct);
+            var refs = await db.CoreIntelSources.AsNoTracking().Where(s => readable.Contains(s.Id)).Select(s => s.Ref).ToListAsync(ct);
+            var mine = refs.ToHashSet(StringComparer.Ordinal);
+            hidden = items.Count(i => !readable.Contains(i.source));
+            items = [.. items.Where(i => readable.Contains(i.source))];
+            resolved = resolved with
+            {
+                Repos = [.. resolved.Repos.Where(r => mine.Contains(r.Key))],
+                Documents = [.. resolved.Documents.Where(d => mine.Contains(d.SourceId.ToString()))],
+                Data = [.. resolved.Data.Where(d => mine.Contains(d.SourceId.ToString()))],
+                Missing = [],
+            };
+        }
         string? parentKey = null;
         if (scope.ParentId is { } pid && roles.ContainsKey(pid))
         {
@@ -115,11 +133,11 @@ public static class ScopeEndpoints
         {
             scope = View(scope, role, parentKey), items,
             resolved = new { repos = resolved.Repos, documents = resolved.Documents, data = resolved.Data, packs = resolved.Packs, missing = resolved.Missing },
-            members,
+            members, hidden,
         });
     }
 
-    private static async Task<IResult?> CheckAsync(ScopeRequest body, Guid? self, AppDbContext db, ScopeService scopes, AppUser me, CancellationToken ct)
+    private static async Task<IResult?> CheckAsync(ScopeRequest body, Guid? self, AppDbContext db, ScopeService scopes, SourceReach reach, AppUser me, CancellationToken ct)
     {
         if (body.Key is { } key && !ScopeService.KeyShape().IsMatch(key.Trim().ToLowerInvariant()))
         {
@@ -148,6 +166,16 @@ public static class ScopeEndpoints
             if (items.Any(i => kinds[i.SourceId] is SourceKinds.Repo or SourceKinds.Pack && (i.Paths?.Length ?? 0) > 0))
             {
                 return AuthEndpoints.Problem(400, "items", "A repository is narrowed by its refs, a pack not at all: paths are for documents and data.");
+            }
+            if (!await scopes.ManagesAllAsync(me, ct))
+            {
+                // Who does not manage every scope adds only sources they may read themselves (those already in it stay).
+                var had = self is { } own ? await db.ScopeItems.Where(i => i.ScopeId == own).Select(i => i.SourceId).ToListAsync(ct) : [];
+                var readable = await reach.ReadableAsync(me, ct);
+                if (ids.Any(i => !had.Contains(i) && !readable.Contains(i)))
+                {
+                    return AuthEndpoints.Problem(400, "items", "A source named is not one of Core Intel's.");
+                }
             }
             if (items.Any(i => (i.Refs?.Length ?? 0) > 100 || (i.Paths?.Length ?? 0) > 500 || (i.Refs ?? []).Concat(i.Paths ?? []).Any(r => r.Trim().Length is 0 or > 500)))
             {
@@ -181,14 +209,14 @@ public static class ScopeEndpoints
     }
 
     private static async Task<IResult> CreateAsync(ScopeRequest body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, ScopeService scopes,
-        Identity.Audit audit, CancellationToken ct)
+        SourceReach reach, Identity.Audit audit, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(body.Key) || string.IsNullOrWhiteSpace(body.Name))
         {
             return AuthEndpoints.Problem(400, "key", "A scope needs a key (product-v3.3) and a name.");
         }
         var me = await Me(p, users);
-        if (await CheckAsync(body, null, db, scopes, me, ct) is { } bad)
+        if (await CheckAsync(body, null, db, scopes, reach, me, ct) is { } bad)
         {
             return bad;
         }
@@ -224,7 +252,7 @@ public static class ScopeEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(Guid id, ScopeRequest body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, ScopeService scopes,
-        Identity.Audit audit, CancellationToken ct)
+        SourceReach reach, Identity.Audit audit, CancellationToken ct)
     {
         var me = await Me(p, users);
         var (found, admin) = await AdminOfAsync(id, me, scopes, "changing the scope", ct);
@@ -237,7 +265,7 @@ public static class ScopeEndpoints
             await audit.WriteAsync("core-intel.scope.denied", found.Key, success: false, detail: "may use it, not change it", actor: me);
             return AuthEndpoints.Problem(403, "scope", "Only the scope's admins change it.");
         }
-        if (await CheckAsync(body, id, db, scopes, me, ct) is { } bad)
+        if (await CheckAsync(body, id, db, scopes, reach, me, ct) is { } bad)
         {
             return bad;
         }
@@ -338,14 +366,22 @@ public static class ScopeEndpoints
     }
 
     /// <summary>The sources a scope can be made of: for who manages scopes or admins one.</summary>
-    private static async Task<IResult> SourcesAsync(string? kind, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, ScopeService scopes, CancellationToken ct)
+    private static async Task<IResult> SourcesAsync(string? kind, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, ScopeService scopes, SourceReach reach,
+        CancellationToken ct)
     {
         var me = await Me(p, users);
-        if (!await scopes.ManagesAllAsync(me, ct) && !(await scopes.RolesAsync(me, ct)).Values.Any(r => r == ScopeMember.Admin))
+        var all = await scopes.ManagesAllAsync(me, ct);
+        if (!all && !(await scopes.RolesAsync(me, ct)).Values.Any(r => r == ScopeMember.Admin))
         {
             return AuthEndpoints.Problem(403, "sources", "For people who make or change scopes.");
         }
         var q = db.CoreIntelSources.AsNoTracking();
+        if (!all)
+        {
+            // A scope's admin who does not manage every scope chooses among the sources they may read themselves.
+            var readable = await reach.ReadableAsync(me, ct);
+            q = q.Where(s => readable.Contains(s.Id));
+        }
         if (kind is { Length: > 0 })
         {
             q = q.Where(s => s.Kind == kind);

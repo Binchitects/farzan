@@ -169,6 +169,76 @@ public sealed class ScopeTests(AppFixture app)
 
     [Fact]
     [Trait("Control", "IAM-05")]
+    public async Task A_scope_is_used_through_app_and_directory_groups_and_names_to_its_readers_only_the_sources_they_may_read()
+    {
+        await using var f = app.Create(app.ConnectionStringFor("scopeg_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
+        {
+            ["Auth:DataKey"] = "a-data-key-for-scope-tests", ["Modules:embed"] = "true",
+        });
+        var admin = await KnowledgeTests.AdminAsync(f);
+        var tag = Guid.NewGuid().ToString("N")[..4];
+        var (gina, ginaId) = await KnowledgeTests.PersonAsync(f, admin, "scopegina" + tag);
+        var (dora, doraId) = await KnowledgeTests.PersonAsync(f, admin, "scopedora" + tag);
+        var (ivan, ivanId) = await KnowledgeTests.PersonAsync(f, admin, "scopeivan" + tag);
+        var docs = await SourceIdAsync(admin, await UploadAsync(admin, "Shop docs " + tag, "shop.md", "# Shop\n\nThe shop sells frames."));
+        Guid hidden, team, directory;
+        await using (var sp = f.Services.CreateAsyncScope())
+        {
+            var db = sp.ServiceProvider.GetRequiredService<AppDbContext>();
+            // A repository nobody here may read through Core Intel (it answers for none of them).
+            var repo = new Llm.Core.CoreIntel.CoreIntelSource { Kind = Llm.Core.CoreIntel.SourceKinds.Repo, Ref = "gitlab:grp/hidden-" + tag, Name = "grp/hidden-" + tag, SeenAt = DateTimeOffset.UtcNow };
+            var app1 = new Llm.Core.Access.Group { Name = "Shop team " + tag };
+            var dir = new Llm.Core.Access.Group { Name = "Shop directory " + tag, Directory = "shop-" + tag };
+            db.CoreIntelSources.Add(repo);
+            db.Groups.AddRange(app1, dir);
+            db.GroupMembers.Add(new Llm.Core.Access.GroupMember { GroupId = app1.Id, UserId = ginaId });
+            (await db.Users.SingleAsync(u => u.Id == doraId)).DirectoryGroups = ["shop-" + tag];
+            await db.SaveChangesAsync();
+            (hidden, team, directory) = (repo.Id, app1.Id, dir.Id);
+        }
+
+        var scope = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new
+        {
+            key = "shop-" + tag, name = "Shop", items = new[] { new { sourceId = docs }, new { sourceId = hidden } },
+        }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{scope}/members", new[]
+        {
+            new { kind = "group", id = team, role = "read" },
+            new { kind = "group", id = directory, role = "read" },
+        }));
+
+        // Gina through her app group, Dora through her directory group: both may use it, and lock a chat to it.
+        foreach (var reader in new[] { gina, dora })
+        {
+            Assert.Contains((await reader.JsonAsync(await reader.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray(), x => x.GetProperty("id").GetGuid() == scope);
+            var chat = (await reader.JsonAsync(await reader.PostAsync("/api/chat/conversations", new { }))).GetProperty("id").GetGuid();
+            await StatusAssert.Is(HttpStatusCode.OK, await reader.PutAsync($"/api/core-intel/chats/{chat}/scope", new { scope = "shop-" + tag }));
+            // Its page names only the sources the reader may read: the repository is counted, never named.
+            var res = await reader.GetAsync($"/api/core-intel/scopes/{scope}");
+            var body = await res.Content.ReadAsStringAsync();
+            var page = JsonDocument.Parse(body).RootElement;
+            Assert.Equal([docs], page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("source").GetGuid()));
+            Assert.Equal(1, page.GetProperty("hidden").GetInt32());
+            Assert.Empty(page.GetProperty("resolved").GetProperty("repos").EnumerateArray());
+            Assert.DoesNotContain("grp/hidden", body, StringComparison.Ordinal);
+        }
+        // Ivan, in neither group, sees no scope.
+        Assert.Empty((await ivan.JsonAsync(await ivan.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray());
+        // Who manages every scope sees all it holds.
+        Assert.Equal(2, (await admin.JsonAsync(await admin.GetAsync($"/api/core-intel/scopes/{scope}"))).GetProperty("items").GetArrayLength());
+
+        // Ivan, the admin of a scope of his own, chooses among the sources he may read: the repository is not offered, nor taken.
+        var his = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "ivan-" + tag, name = "Ivan's" }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{his}/members", new[] { new { kind = "person", id = ivanId, role = "admin" } }));
+        var offered = (await ivan.JsonAsync(await ivan.GetAsync("/api/core-intel/sources"))).GetProperty("sources").EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).ToList();
+        Assert.Contains(docs, offered);
+        Assert.DoesNotContain(hidden, offered);
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await ivan.PatchAsync($"/api/core-intel/scopes/{his}", new { items = new[] { new { sourceId = hidden } } }));
+        await StatusAssert.Is(HttpStatusCode.OK, await ivan.PatchAsync($"/api/core-intel/scopes/{his}", new { items = new[] { new { sourceId = docs } } }));
+    }
+
+    [Fact]
+    [Trait("Control", "IAM-05")]
     public async Task CoreIntel_learns_what_a_scope_holds_for_its_people_and_the_same_nothing_for_anyone_else()
     {
         var admin = await KnowledgeTests.AdminAsync(app.Factory);
