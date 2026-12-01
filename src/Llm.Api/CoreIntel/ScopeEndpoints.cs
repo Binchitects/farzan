@@ -47,6 +47,7 @@ public static class ScopeEndpoints
         g.MapGet("/principals", PrincipalsAsync);
         g.MapPut("/chats/{id:guid}/scope", ChatScopeAsync);
         g.MapPut("/projects/{id:guid}/scope", ProjectScopeAsync);
+        g.MapPut("/workflows/{id:guid}/scope", WorkflowScopeAsync);
         g.MapPost("/sources/sync", SyncAsync).RequirePermission(Core.Access.Permissions.CoreIntelScopes);
 
         app.MapPost("/api/authz/scope", ForCoreIntelAsync)
@@ -434,6 +435,31 @@ public static class ScopeEndpoints
             await audit.WriteAsync("core-intel.scope.project", row.Name, detail: $"{was?.ToString() ?? "none"} to {scope?.Key ?? "none"}", actor: me);
         }
         return Results.Ok(new { scopeId = row.ScopeId, scope = scope?.Key, name = scope?.Name });
+    }
+
+    /// <summary>An agent's (a workflow's) scope: its runs' chats and tool steps answer only from it. Its owner sets it, to a scope they may use.</summary>
+    private static async Task<IResult> WorkflowScopeAsync(Guid id, ScopeChoice body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db,
+        ScopeService scopes, Identity.Audit audit, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        var flow = await db.Workflows.FirstOrDefaultAsync(w => w.Id == id && w.OwnerId == me.Id, ct);
+        if (flow is null)
+        {
+            return Results.NotFound();
+        }
+        Scope? scope = null;
+        if (body.Scope is { Length: > 0 } wanted && (scope = await scopes.FindAsync(me, wanted, "an agent's scope", ct)) is null)
+        {
+            return AuthEndpoints.Problem(404, "scope", ScopeService.NoSuchScope);
+        }
+        var was = flow.ScopeId;
+        flow.ScopeId = scope?.Id;
+        await db.SaveChangesAsync(ct);
+        if (was != flow.ScopeId)
+        {
+            await audit.WriteAsync("core-intel.scope.agent", flow.Name, detail: $"{was?.ToString() ?? "none"} to {scope?.Key ?? "none"}", actor: me);
+        }
+        return Results.Ok(new { scopeId = flow.ScopeId, scope = scope?.Key, name = scope?.Name });
     }
 
     private sealed record AuthzBody(string? Email, string? Scope);

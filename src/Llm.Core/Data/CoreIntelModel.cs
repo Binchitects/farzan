@@ -84,5 +84,6 @@ public partial class AppDbContext
         // A chat or project locked to a scope that is deleted is locked to none.
         builder.Entity<Chat.Conversation>().HasOne<Scope>().WithMany().HasForeignKey(c => c.ScopeId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<Projects.Project>().HasOne<Scope>().WithMany().HasForeignKey(p => p.ScopeId).OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<Studio.Workflow>().HasOne<Scope>().WithMany().HasForeignKey(w => w.ScopeId).OnDelete(DeleteBehavior.SetNull);
     }
 }

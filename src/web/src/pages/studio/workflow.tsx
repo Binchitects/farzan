@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
+import { scopeName, scopesQuery } from '@/lib/scopes'
 import { cn } from '@/lib/utils'
 import { FlowCanvas } from './flow-canvas'
 import { allSteps, insertStep, lastByStep, newStep, removeStep, stepAt, updateStep, valuesBefore, type Loc } from './flow-edit'
@@ -267,6 +268,8 @@ function Editor({ workflow }: { workflow: Workflow }) {
           )}
           {dialog === 'settings' && (
             <Settings
+              workflowId={current.id}
+              scopeId={current.scopeId ?? null}
               description={description}
               reach={reach}
               groupIds={groupIds}
@@ -307,7 +310,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
 }
 
 /** Its words, who may run it (by hand or its form, as its owner), and deleting it. */
-function Settings({ description, reach, groupIds, onChange, onDelete }: { description: string; reach: Reach; groupIds: string[]; onChange: (d: string, r: Reach, g: string[]) => void; onDelete: () => void }) {
+function Settings({ workflowId, scopeId, description, reach, groupIds, onChange, onDelete }: { workflowId: string; scopeId: string | null; description: string; reach: Reach; groupIds: string[]; onChange: (d: string, r: Reach, g: string[]) => void; onDelete: () => void }) {
   const id = useId()
   const [words, setWords] = useState(description)
   const [who, setWho] = useState<Reach>(reach)
@@ -323,6 +326,7 @@ function Settings({ description, reach, groupIds, onChange, onDelete }: { descri
       </Field>
       <Segmented label="Who may run it" value={who} onChange={setWho} options={[{ value: 'private', label: 'Only me' }, { value: 'groups', label: 'Some groups' }, { value: 'company', label: 'Everyone' }]} />
       <p className="text-xs text-muted-foreground">Others run it by hand or by its form, as you: with your tools and credit. They see how it went, not what it read.</p>
+      <AgentScope workflowId={workflowId} scopeId={scopeId} />
       {who === 'groups' && (
         <fieldset className="grid gap-1.5">
           <legend className="mb-1 text-sm font-medium">Groups</legend>
@@ -343,6 +347,43 @@ function Settings({ description, reach, groupIds, onChange, onDelete }: { descri
         </Button>
       </DialogFooter>
     </>
+  )
+}
+
+/** The scope the agent's runs are locked to: their chats and tool steps answer only from it (saved at once). */
+function AgentScope({ workflowId, scopeId }: { workflowId: string; scopeId: string | null }) {
+  const queryClient = useQueryClient()
+  const scopes = useQuery(scopesQuery)
+  const [value, setValue] = useState(scopeId ?? 'none')
+  const save = useMutation({
+    mutationFn: (key: string | null) => api(`/api/core-intel/workflows/${workflowId}/scope`, { method: 'PUT', body: { scope: key } }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['studio'] }),
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const list = scopes.data?.scopes ?? []
+  if (list.length === 0 && !scopeId) return null
+  return (
+    <Field label="Scope" hint="Its runs answer only from this scope's code, documents and data.">
+      <Select
+        value={value}
+        onValueChange={(v) => {
+          setValue(v)
+          save.mutate(v === 'none' ? null : (list.find((s) => s.id === v)?.key ?? null))
+        }}
+      >
+        <SelectTrigger aria-label="Scope">
+          <SelectValue placeholder={scopeName(list, scopeId) ?? 'None'} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">None</SelectItem>
+          {list.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   )
 }
 

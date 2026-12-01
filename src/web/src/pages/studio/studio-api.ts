@@ -95,6 +95,8 @@ export interface WorkflowBrief {
   enabled: boolean
   reach: Reach
   groupIds: string[]
+  /** The Core Intel scope its runs are locked to. */
+  scopeId?: string | null
   nextRunAt: string | null
   lastRunAt: string | null
   updatedAt: string
@@ -110,6 +112,8 @@ export interface Workflow {
   enabled: boolean
   reach: Reach
   groupIds: string[]
+  /** The Core Intel scope its runs are locked to. */
+  scopeId?: string | null
   nextRunAt: string | null
   lastRunAt: string | null
   mine: true

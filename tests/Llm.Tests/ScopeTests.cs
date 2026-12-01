@@ -123,6 +123,23 @@ public sealed class ScopeTests(AppFixture app)
         Assert.Contains("No such scope.", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         // A repository's scope item has no paths: it is narrowed by its refs.
 
+        // Her agent, locked to it: its runs' chats start there. Ivan cannot set another's agent's scope.
+        Guid flow;
+        await using (var sp = f.Services.CreateAsyncScope())
+        {
+            var db = sp.ServiceProvider.GetRequiredService<AppDbContext>();
+            var w = new Llm.Core.Studio.Workflow { OwnerId = hannaId, Name = "Release notes " + tag, Flow = "{}" };
+            db.Workflows.Add(w);
+            await db.SaveChangesAsync();
+            flow = w.Id;
+        }
+        await StatusAssert.Is(HttpStatusCode.NotFound, await ivan.PutAsync($"/api/core-intel/workflows/{flow}/scope", new { scope = "prod-v3.3-" + tag }));
+        await StatusAssert.Is(HttpStatusCode.OK, await hanna.PutAsync($"/api/core-intel/workflows/{flow}/scope", new { scope = "prod-v3.3-" + tag }));
+        await using (var sp = f.Services.CreateAsyncScope())
+        {
+            Assert.Equal(scope, (await sp.ServiceProvider.GetRequiredService<AppDbContext>().Workflows.SingleAsync(w => w.Id == flow)).ScopeId);
+        }
+
         // Every change and the refusals, audited.
         await using (var sp = f.Services.CreateAsyncScope())
         {
@@ -132,6 +149,7 @@ public sealed class ScopeTests(AppFixture app)
             Assert.Contains("core-intel.scope.changed", actions);
             Assert.Contains("core-intel.scope.chat", actions);
             Assert.Contains("core-intel.scope.denied", actions);
+            Assert.Contains("core-intel.scope.agent", actions);
         }
     }
 

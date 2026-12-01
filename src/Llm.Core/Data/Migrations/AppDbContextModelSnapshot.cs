@@ -8225,6 +8225,9 @@ namespace Llm.Core.Data.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<Guid?>("ScopeId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SecretHash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -8237,6 +8240,8 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("NextRunAt");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("ScopeId");
 
                     b.ToTable("workflows", (string)null);
                 });
@@ -10186,6 +10191,11 @@ namespace Llm.Core.Data.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Llm.Core.CoreIntel.Scope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Llm.Core.Studio.WorkflowRun", b =>

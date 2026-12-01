@@ -454,7 +454,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
             c = new Conversation
             {
                 UserId = _owner.Id, Title = title.Length > 200 ? title[..200] : title, Tools = step.Tools, Model = step.Model is "small" ? null : step.Model,
-                Thinking = step.Thinking, WorkflowId = _workflow.Id,
+                Thinking = step.Thinking, WorkflowId = _workflow.Id, ScopeId = _workflow.ScopeId,
             };
             db.Conversations.Add(c);
         }
@@ -496,7 +496,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         IToolRun run;
         try
         {
-            run = await choice.Tool.StartAsync(new ToolContext(_owner, _owner.Email ?? "", new Conversation { UserId = _owner.Id, Title = _workflow.Name }), ct);
+            run = await choice.Tool.StartAsync(new ToolContext(_owner, _owner.Email ?? "", new Conversation { UserId = _owner.Id, Title = _workflow.Name, ScopeId = _workflow.ScopeId }), ct);
         }
         catch (McpException ex)
         {

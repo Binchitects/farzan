@@ -62,13 +62,13 @@ public static class StudioEndpoints
 
     internal static object Brief(Workflow w, Guid me, string? owner) => new
     {
-        w.Id, w.Name, w.Description, w.Enabled, w.Reach, w.GroupIds, w.NextRunAt, w.LastRunAt, w.UpdatedAt, mine = w.OwnerId == me, owner,
+        w.Id, w.Name, w.Description, w.Enabled, w.Reach, w.GroupIds, w.ScopeId, w.NextRunAt, w.LastRunAt, w.UpdatedAt, mine = w.OwnerId == me, owner,
         trigger = FlowModel.Read(w.Flow).Trigger.Kind,
     };
 
     private static object Full(Workflow w, HttpRequest request) => new
     {
-        w.Id, w.Name, w.Description, w.Enabled, w.Reach, w.GroupIds, w.NextRunAt, w.LastRunAt, w.CreatedAt, w.UpdatedAt, mine = true,
+        w.Id, w.Name, w.Description, w.Enabled, w.Reach, w.GroupIds, w.ScopeId, w.NextRunAt, w.LastRunAt, w.CreatedAt, w.UpdatedAt, mine = true,
         flow = FlowModel.Shown(w.Flow), hook = $"{request.Scheme}://{request.Host}/api/studio/hooks/{w.Id}", secretSet = w.SecretHash is not null,
     };
 

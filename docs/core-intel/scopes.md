@@ -46,6 +46,8 @@ scope never opens anything to anyone.
 - **A chat**: the scope menu at the top of the chat, or `/scope product-v3.5` (and `/scope none`) in the message box.
   Only the person does it: a model never changes the chat's scope, and a tool that asks for another is refused.
 - **A project**: its owners choose its scope; every new chat in the project starts locked to it.
+- **An agent** (Agent Studio): its owner chooses its scope in its settings; its runs' chats and tool steps answer only
+  from it.
 - **Code Arena**: a session's chat is synced with Arena's, and its scope with it; Code Arena names it to Core Intel on
   every call (`Core-Intel-Scope`).
 - **An MCP client**: the `Core-Intel-Scope` header in the client's configuration (the scope's key), or the `scope_use`
@@ -66,6 +68,6 @@ from nothing until they choose another.
 ## Audit
 
 Every change is in the audit log: `core-intel.scope.created`, `.changed`, `.deleted`, `.access` (who was added and
-removed), `.chat` and `.project` (a chat's or project's scope set or taken off), and `core-intel.scope.denied` for each
+removed), `.chat`, `.project` and `.agent` (a chat's, project's or agent's scope set or taken off), and `core-intel.scope.denied` for each
 use of a scope by someone who may not use it. Core Intel's own log has each `scope_use` and, on every tool call, the
 scope it answered inside.

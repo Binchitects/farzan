@@ -22,6 +22,8 @@ public sealed class Workflow
     /// <summary>Who may run it by hand or fill its form (it runs as its owner): its owner, the groups named, or everyone.</summary>
     public string Reach { get; set; } = Private;
     public List<Guid> GroupIds { get; set; } = [];
+    /// <summary>The Core Intel scope its runs are locked to (their chats and tool steps answer only from it); null: none.</summary>
+    public Guid? ScopeId { get; set; }
     /// <summary>SHA-256 of its webhook's secret (shown once), for a webhook or GitLab trigger.</summary>
     public string? SecretHash { get; set; }
     /// <summary>When its schedule runs it next; null when no schedule runs it.</summary>
