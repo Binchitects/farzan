@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.3.1 (unreleased)
+## v8.3.1 (2026-12-01)
 
 More for plugins, and limits that keep one from flooding Arena (the plugin framework 0.3.0).
 
