@@ -31,8 +31,6 @@ public static partial class WikiEndpoints
     /// <summary>The code matches a page holds.</summary>
     public const int CodePerPage = 20;
 
-    /// <summary>How near in meaning a symbol must be to be shown at all (1 is the same).</summary>
-    public const double MeaningFloor = 0.5;
 
     public static void MapWiki(this IEndpointRouteBuilder app)
     {
@@ -181,7 +179,7 @@ public static partial class WikiEndpoints
                         {
                             var session = await coreIntel.ConnectAsync(me.Id, me.Email ?? "", ct, within?.Id);
                             meaning.AddRange(Rows(await session.CallAsync("semantic_search", new JsonObject { ["query"] = words, ["branch"] = branch, ["limit"] = 10 }, null, ct))
-                                .Where(r => r["score"]?.GetValue<double>() is not { } score || score >= MeaningFloor).Take(10).Select(Meaning));
+                                .Where(FoundByMeaning).Take(10).Select(Meaning));
                         }
                         catch (McpException ex)
                         {
@@ -277,7 +275,15 @@ public static partial class WikiEndpoints
         snippet = r["snippet"]?.ToString(),
     };
 
-    /// <summary>A symbol near the words in meaning (core-intel's semantic_search), with how near.</summary>
+    /// <summary>
+    /// Whether semantic_search's meaning pass found this file (its found_by: "words", "symbols" or both). Its score is its rank
+    /// against the best answer, not how near it is, so what is near in meaning is what the meaning found; a file only the words
+    /// found is already among what holds the words.
+    /// </summary>
+    public static bool FoundByMeaning(JsonObject r) =>
+        r["found_by"]?.ToString() is not { } how || how.Split('+').Contains("symbols", StringComparer.Ordinal);
+
+    /// <summary>A file near the words in meaning (core-intel's semantic_search): the symbol that answered, and what found it.</summary>
     private static object Meaning(JsonObject r) => new
     {
         repoId = r["repo_id"]?.GetValue<long>(),
@@ -288,7 +294,7 @@ public static partial class WikiEndpoints
         symbolKind = r["kind"]?.ToString(),
         doc = r["doc"]?.ToString(),
         snippet = (r["signature"] ?? r["snippet"])?.ToString(),
-        score = r["score"]?.GetValue<double>() is { } score ? Math.Round(score, 3) : (double?)null,
+        foundBy = r["found_by"]?.ToString(),
     };
 
     /// <summary>About 300 characters of a passage around the first of the words, whole words at its ends.</summary>
