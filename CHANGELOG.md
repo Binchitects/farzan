@@ -15,7 +15,11 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## Unreleased
+## v8.4.0 (2026-12-01)
+
+Core Intel: Farzan Graph renamed, with the company's documents and data beside its code, scopes of them with their own
+people, chats, projects, agents and coding sessions locked to a scope, and a `semantic_search` that answers questions
+about a whole scope. An upgrade from 8.0 to 8.3 (and from 7.x) carries every index, pack, key and setting.
 
 ### :rocket: Epics and highlights
 

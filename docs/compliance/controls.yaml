@@ -197,7 +197,10 @@ controls:
       people.read. Each person's effective permissions are listed with why.
       A Code workspace's forwarded port is reached only by its owner,
       signed in, at an origin of its own, or by everyone signed in who may use
-      Code once its owner shares it (audited); Arena's session cookies
+      Code once its owner shares it (audited); a Core Intel scope only narrows
+      what each source lets a person read, is used only by its own people and
+      groups, answers as one that does not exist to anyone else, and every
+      change of it and refusal of it is audited; Arena's session cookies
       never reach the program, which cannot set one for Arena's domain.
       Nobody gives more than they hold: changing a person's role needs
       access.assign, disabling people.disable alone, and no assignment, role
@@ -231,6 +234,8 @@ controls:
       - Llm.Tests/AccessBulkTests.Me_and_the_chats_config_name_the_feature_permissions_a_person_does_not_hold
       - Llm.Tests/WikiTests.People_find_and_read_the_documents_they_may_read_and_nothing_else
       - Llm.Tests/WikiTests.The_code_is_searched_as_the_person_a_page_at_a_time_with_their_filters_and_meaning_only_beside_a_short_answer
+      - Llm.Tests/ScopeTests.A_scope_is_used_only_by_its_people_derives_from_its_parent_and_never_tells_its_name_to_anyone_else
+      - Llm.Tests/ScopeTests.CoreIntel_learns_what_a_scope_holds_for_its_people_and_the_same_nothing_for_anyone_else
       - Llm.Tests/FairUseTests.An_admin_takes_a_waiting_answer_out_and_stops_a_running_one_and_the_person_is_told_why
       - Llm.Tests/ChatRewindTests.Only_the_owner_rewinds_a_room_for_everyone_and_nobody_while_an_answer_is_written
       - Llm.Tests/CodeArenaSyncTests.Only_the_owner_s_key_reads_or_adds_to_a_chat
