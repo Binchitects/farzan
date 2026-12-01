@@ -61,10 +61,11 @@ describe('scopes', () => {
   it('a reader sees what the scope holds but cannot change it', async () => {
     fakeApi(member, {
       'GET /api/core-intel/scopes': () => ({ json: { scopes: [{ ...scope, role: 'read' }], manage: false } }),
-      'GET /api/core-intel/scopes/sc1': () => ({ json: { ...detail, scope: { ...scope, role: 'read' }, members: null } }),
+      'GET /api/core-intel/scopes/sc1': () => ({ json: { ...detail, scope: { ...scope, role: 'read' }, members: null, hidden: 2 } }),
     })
     renderApp('/scopes')
     expect(await screen.findByText('You may use this scope; its admins change it.')).toBeInTheDocument()
+    expect(screen.getByText(/2 more sources are in it that you may not read yourself/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save sources' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New scope' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Scopes' })).getByText('read')).toBeInTheDocument()

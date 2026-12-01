@@ -323,6 +323,11 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
 
       {d.members && <Members id={id} members={d.members} onSaved={refresh} />}
       {!admin && <p className="text-sm text-muted-foreground">You may use this scope; its admins change it.</p>}
+      {!admin && (d.hidden ?? 0) > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {d.hidden === 1 ? 'One more source is' : `${d.hidden} more sources are`} in it that you may not read yourself: nothing of {d.hidden === 1 ? 'it' : 'them'} reaches you.
+        </p>
+      )}
     </div>
   )
 }

@@ -343,6 +343,49 @@ public sealed class ReviewTests(AppFixture app)
         Assert.True((await ToolAsync(other, theirs, $$"""Peek [call review_get {"id": "{{review.GetProperty("id").GetString()}}"}]""")).GetProperty("isError").GetBoolean());
     }
 
+    [Fact]
+    public async Task A_review_asked_for_in_a_chat_locked_to_a_scope_reads_only_within_it_and_its_room_and_forks_stay_locked()
+    {
+        GitLab();
+        var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
+        var (meId, _, me) = await PersonAsync(admin);
+        var key = "rv-" + Guid.NewGuid().ToString("N")[..8];
+        var scope = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key, name = "Review scope" }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{scope}/members", new[] { new { kind = "person", id = meId, role = "read" } }));
+        var chat = (await me.JsonAsync(await me.PostAsync("/api/chat/conversations", new { title = "Locked review" }))).GetProperty("id").GetGuid();
+        await me.Http.PatchAsJsonAsync(new Uri($"/api/chat/conversations/{chat}", UriKind.Relative), new { tools = new[] { "reviews" } });
+        await StatusAssert.Is(HttpStatusCode.OK, await me.PutAsync($"/api/core-intel/chats/{chat}/scope", new { scope = key }));
+        app.CoreIntel.McpScopes.Clear();
+
+        var done = await ToolAsync(me, chat, """Review it [call review_merge_request {"project": "g/app", "iid": 7}]""");
+        Assert.False(done.GetProperty("isError").GetBoolean(), done.GetProperty("text").GetString());
+        // Every call the review made to Core Intel named the chat's scope: Core Intel reads nothing outside it.
+        var calls = app.CoreIntel.McpScopes.Where(c => c.Method == "tools/call").ToList();
+        Assert.NotEmpty(calls);
+        Assert.All(calls, c => Assert.Equal(scope.ToString(), c.Scope));
+        var id = Guid.Parse(JsonDocument.Parse(done.GetProperty("text").GetString()!).RootElement.GetProperty("id").GetString()!);
+        using (var s = app.Factory.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
+            Assert.Equal(scope, db.CodeReviews.Single(r => r.Id == id).ScopeId);
+        }
+        // Its room to discuss it is locked to the same scope, and so is a fork of the chat.
+        var room = (await me.JsonAsync(await me.PostAsync($"/api/code/reviews/{id}/room", new { }))).GetProperty("id").GetGuid();
+        var fork = (await me.JsonAsync(await me.PostAsync($"/api/chat/conversations/{chat}/fork", new { }))).GetProperty("id").GetGuid();
+        using (var s = app.Factory.Services.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
+            Assert.Equal(scope, db.Conversations.Single(c => c.Id == room).ScopeId);
+            Assert.Equal(scope, db.Conversations.Single(c => c.Id == fork).ScopeId);
+        }
+        // A review made outside the scope is not read again from inside it.
+        var outside = (await me.JsonAsync(await me.PostAsync("/api/chat/conversations", new { title = "Open" }))).GetProperty("id").GetGuid();
+        await me.Http.PatchAsJsonAsync(new Uri($"/api/chat/conversations/{outside}", UriKind.Relative), new { tools = new[] { "reviews" } });
+        var open = await ToolAsync(me, outside, """Review it [call review_merge_request {"project": "g/app", "iid": 7}]""");
+        var openId = JsonDocument.Parse(open.GetProperty("text").GetString()!).RootElement.GetProperty("id").GetString();
+        Assert.True((await ToolAsync(me, chat, $$"""Again [call review_get {"id": "{{openId}}"}]""")).GetProperty("isError").GetBoolean());
+    }
+
     private static async Task<JsonElement> ToolAsync(TestBrowser b, Guid chat, string text)
     {
         var res = await b.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = text });

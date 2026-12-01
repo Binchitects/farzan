@@ -56,6 +56,8 @@ export interface ScopeDetail {
   }
   /** For its admins only. */
   members: ScopeMemberRow[] | null
+  /** For a reader: how many of its sources are not named, being ones they may not read themselves. */
+  hidden?: number
 }
 
 export const kindTitle: Record<SourceKind, string> = { repo: 'Repository', documents: 'Documents', data: 'Data', pack: 'Pack' }

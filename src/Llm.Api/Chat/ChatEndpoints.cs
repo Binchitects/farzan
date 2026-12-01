@@ -574,6 +574,8 @@ public static partial class ChatEndpoints
         {
             UserId = me.Id, Title = ChatForks.Title(c.Title), Thinking = c.Thinking, Tools = c.Tools is null ? null : [.. c.Tools], Model = c.Model, SystemPrompt = c.SystemPrompt,
             Temperature = c.Temperature, TopP = c.TopP, MaxTokens = c.MaxTokens, ForkedFromId = c.Id,
+            // A fork keeps the chat's scope: forking never unlocks it.
+            ScopeId = c.ScopeId,
         };
         ChatForks.Copy(db, fork, byId, last);
         db.Conversations.Add(fork);

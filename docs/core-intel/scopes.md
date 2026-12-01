@@ -48,11 +48,17 @@ scope never opens anything to anyone.
 - **A project**: its owners choose its scope; every new chat in the project starts locked to it.
 - **An agent** (Agent Studio): its owner chooses its scope in its settings; its runs' chats and tool steps answer only
   from it.
-- **Code Arena**: a session's chat is synced with Arena's, and its scope with it; Code Arena names it to Core Intel on
-  every call (`Core-Intel-Scope`).
+- **Code Arena**: its `coreIntel.scope` setting (or `ARENA_CORE_INTEL_SCOPE`), the scope's key, which Code Arena names to
+  Arena and Core Intel on every call (`Core-Intel-Scope`). A scope set on the synced chat in Arena is not yet read back by
+  Code Arena: set the same key in its setting.
 - **An MCP client**: the `Core-Intel-Scope` header in the client's configuration (the scope's key), or the `scope_use`
   tool, which the client calls only when the person asks for another scope; `scope_list` and `scope_current` say which
   there are and which is in force.
+
+A scope's page names to its readers only the sources they may read themselves (the others are counted, never named), and
+`scope_current` only the repositories they may read. A scope's admin who does not manage every scope chooses among the
+sources they may read. Reviews asked for in a locked chat, the review's room, a fork of a locked chat, and deep research
+from a locked MCP session all keep the scope.
 
 In a locked chat or session, the code tools answer only from the scope's repositories at its refs (a branch or tag
 outside it is refused; a commit id is taken as the repository's), company knowledge from its document sources, Ask your

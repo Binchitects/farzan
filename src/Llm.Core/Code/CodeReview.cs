@@ -24,6 +24,8 @@ public sealed class CodeReview
     public const string Repository = "repository";
     /// <summary>The review of several repositories it is one of; null: reviewed by itself.</summary>
     public Guid? BatchId { get; set; }
+    /// <summary>The Core Intel scope it reads within (a review asked for in a chat locked to one); none for every repository the person may read. A scope since deleted reads nothing.</summary>
+    public Guid? ScopeId { get; set; }
     public required string Project { get; set; }
     /// <summary>The merge request's number; null for a comparison of two refs.</summary>
     public int? Iid { get; set; }

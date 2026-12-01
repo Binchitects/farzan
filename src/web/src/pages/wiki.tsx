@@ -93,7 +93,8 @@ interface MeaningHit {
   symbolKind: string | null
   doc: string | null
   snippet: string | null
-  score: number | null
+  /** What found it: "symbols" (its meaning), or "words+symbols" (its words too). */
+  foundBy: string | null
 }
 
 interface DataHit {
@@ -340,7 +341,7 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
                 <Badge variant="outline">
                   {h.symbolKind ?? 'symbol'} {h.name}
                 </Badge>
-                {h.score !== null && <span className="text-xs text-muted-foreground tabular-nums">{Math.round(h.score * 100)}% near</span>}
+                {h.foundBy?.includes('words') && <span className="text-xs text-muted-foreground">its words too</span>}
               </div>
               {h.doc && <p className="text-sm text-muted-foreground">{h.doc}</p>}
             </li>

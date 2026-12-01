@@ -73,7 +73,7 @@ public sealed class WikiTests(AppFixture app)
             {"query":"MyLib::TestFunc","page":2,"per_page":20,"total":{{{total}}},"reach":2000,"rows":[{{{Row}}}],
              "facets":{"repos":[{"repo":"team/mylib","n":45}],"langs":[{"lang":"cpp","n":45}],"kinds":{"symbol":3,"code":40,"doc":2}},"branch":null,"branches":["main","v2"]}
             """;
-        app.CoreIntel.Handlers["semantic_search"] = _ => """{"result":[{"repo_id":4,"path_with_namespace":"team/mylib","path":"src/near.cpp","line":9,"name":"AddOne","kind":"function","score":0.81},{"repo_id":4,"path_with_namespace":"team/mylib","path":"src/far.cpp","line":1,"name":"Random","kind":"function","score":0.21}]}""";
+        app.CoreIntel.Handlers["semantic_search"] = _ => """{"result":[{"repo_id":4,"path_with_namespace":"team/mylib","path":"src/words.cpp","line":2,"name":"words.cpp","kind":"file","score":1,"found_by":"words"},{"repo_id":4,"path_with_namespace":"team/mylib","path":"src/near.cpp","line":9,"name":"AddOne","kind":"function","score":0.25,"found_by":"symbols"}]}""";
         try
         {
             var found = await me.JsonAsync(await me.GetAsync("/api/wiki/search?q=MyLib%3A%3ATestFunc&in=code&repo=team%2Fmylib&lang=cpp&kind=symbol&path=src%2F&branch=v2&page=2"));
@@ -90,10 +90,12 @@ public sealed class WikiTests(AppFixture app)
             // A long answer: nothing by meaning beside it.
             Assert.Empty(found.GetProperty("meaning").EnumerateArray());
 
-            // A short answer on its first page: what is near in meaning beside it, never what is far.
+            // A short answer on its first page: what the meaning found beside it, however far down the fused answer
+            // (its score is a rank, not a nearness); what only the words found is not said twice.
             total = 1;
             var short_ = await me.JsonAsync(await me.GetAsync("/api/wiki/search?q=add%20one&in=code"));
-            Assert.Equal("AddOne", Assert.Single(short_.GetProperty("meaning").EnumerateArray()).GetProperty("name").GetString());
+            var near = Assert.Single(short_.GetProperty("meaning").EnumerateArray());
+            Assert.Equal(("AddOne", "symbols"), (near.GetProperty("name").GetString(), near.GetProperty("foundBy").GetString()));
 
             // core-intel refusing the search is said, not a failure of the rest.
             app.CoreIntel.SearchAnswer = null;

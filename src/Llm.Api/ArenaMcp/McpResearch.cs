@@ -34,7 +34,7 @@ public sealed class McpResearch(AppDbContext db, AnswerJobs jobs, Safeguards.Saf
         ? "the web asks before each call (Admin → Tools) and nobody is in an agent's research to allow it: start deep research in the chat instead"
         : null;
 
-    public async Task<ToolResult> RunAsync(AppUser user, string question, Func<McpProgress, Task>? progress, CancellationToken ct)
+    public async Task<ToolResult> RunAsync(AppUser user, string question, Func<McpProgress, Task>? progress, CancellationToken ct, Guid? scope = null)
     {
         // Checked as a message sent with Deep research on: its length, the rate, the research a day, blocked words, secrets.
         var checker = (await small.ForAsync(user, ct))?.Name ?? (await policy.ForAsync(user, await models.ListAsync(ct), ct)).Default?.Name;
@@ -45,7 +45,8 @@ public sealed class McpResearch(AppDbContext db, AnswerJobs jobs, Safeguards.Saf
         }
         await safeguards.MarkResearchAsync(user.Id, ct);
         var text = verdict.Text ?? question;
-        var chat = new Conversation { UserId = user.Id, Title = TitlePrefix + ChatService.TitleFrom(text) };
+        // The research's chat keeps the MCP session's scope: it reads only what the agent may.
+        var chat = new Conversation { UserId = user.Id, Title = TitlePrefix + ChatService.TitleFrom(text), ScopeId = scope };
         var asked = new ChatMessage { ConversationId = chat.Id, Role = "user", Sequence = 1, Content = text };
         chat.CurrentLeafId = asked.Id;
         db.Conversations.Add(chat);

@@ -299,7 +299,7 @@ public static class CodeEndpoints
         {
             return AuthEndpoints.Problem(409, "running", "The review is not done yet.");
         }
-        var room = new Conversation { UserId = me.Id, Title = $"Review: {r.Project} {r.Title}"[..Math.Min(200, $"Review: {r.Project} {r.Title}".Length)], Kind = RoomMember.Room };
+        var room = new Conversation { UserId = me.Id, Title = $"Review: {r.Project} {r.Title}"[..Math.Min(200, $"Review: {r.Project} {r.Title}".Length)], Kind = RoomMember.Room, ScopeId = r.ScopeId };
         db.Conversations.Add(room);
         var message = new ChatMessage { ConversationId = room.Id, Role = "user", Sequence = 1, Content = RoomText(r, "Review"), AuthorId = me.Id, ForPeople = true };
         db.ChatMessages.Add(message);

@@ -15,6 +15,22 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.4.1 (2026-12-01)
+
+### :bug: Bugs fixed
+
+- **A review asked for in a chat locked to a scope read outside it.** The chat's `reviews` tool now records the scope on
+  the review (`code_reviews.ScopeId`) and every call the review makes to Core Intel names it; `review_get` in a locked chat
+  reads only reviews made in that scope. The review's room keeps the scope, a fork of a locked chat stays locked, and deep
+  research from a locked MCP session keeps the session's scope.
+- **A scope's page named every source in it to its readers**, and `scope_current` every repository, whatever the reader
+  could read themselves. Readers now see only the sources they may read (the rest counted), and a scope's admin who does
+  not manage every scope is offered, and may add, only sources they may read.
+- **The wiki's Near in meaning showed almost nothing.** It kept files above a score, but `semantic_search`'s score is a
+  rank against the best answer since 8.4: files only the meaning found fell below it. It now shows what the meaning pass
+  found.
+- The docs said Code Arena sends the synced chat's scope: it sends its `coreIntel.scope` setting.
+
 ## v8.4.0 (2026-12-01)
 
 Core Intel: Farzan Graph renamed, with the company's documents and data beside its code, scopes of them with their own
@@ -32,7 +48,7 @@ about a whole scope. An upgrade from 8.0 to 8.3 (and from 7.x) carries every ind
   A scope only narrows: each source's own access still applies, so nothing is opened to anyone. Admin → Core Intel →
   Scopes ([scopes.md](docs/core-intel/scopes.md)).
 - **A chat locked to a scope.** Set by its person from the chat's scope menu or `/scope product-v3.5`, from a project
-  (its new chats start there), from Code Arena (the synced session's scope) or from an MCP client (the `Core-Intel-Scope`
+  (its new chats start there), from Code Arena (its `coreIntel.scope` setting) or from an MCP client (the `Core-Intel-Scope`
   header, or `scope_use` when the person asks): its code tools, company knowledge, Ask your data and citations answer only
   from inside it, the model is told so, and the header shows it. A scope someone may not use answers exactly as one that
   does not exist, everywhere.

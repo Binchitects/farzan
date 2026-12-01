@@ -133,6 +133,9 @@ public sealed class FakeCoreIntel : HttpMessageHandler
     /// <summary>Each wiki search core-intel was asked: the person's email and the query string.</summary>
     public System.Collections.Concurrent.ConcurrentQueue<(string? Email, string Query)> Searches { get; } = new();
 
+    /// <summary>Each MCP request's method and the scope it was asked within (its Core-Intel-Scope header), or null.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<(string Method, string? Scope)> McpScopes { get; } = new();
+
     /// <summary>The scope each search was asked within (its Core-Intel-Scope header), or null.</summary>
     public System.Collections.Concurrent.ConcurrentQueue<string?> SearchScopes { get; } = new();
 
@@ -161,6 +164,7 @@ public sealed class FakeCoreIntel : HttpMessageHandler
         var method = body!.Value.GetProperty("method").GetString()!;
         McpCalls.Add((method, email, session, body.Value.TryGetProperty("params", out var p) ? p : null));
         HostTokens.Enqueue((email, request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.TokenHeader("github"), out var gt) ? gt.Single() : null));
+        McpScopes.Enqueue((method, request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.ScopeHeader, out var ms) ? ms.Single() : null));
         if (auth != ChatToken)
         {
             return Json(HttpStatusCode.Unauthorized, """{"error":"unknown token"}""");
