@@ -310,13 +310,13 @@ export function ChatHeader({
         <ChatSettingsPopover config={config} settings={settings} onChange={onChange} />
         {canvas && (
           <Tooltip content={canvas.open ? 'Hide the canvas' : 'Canvas: documents and code you and the model edit'}>
-            <Button variant={canvas.open ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5" onClick={canvas.onToggle} aria-pressed={canvas.open} aria-label={`Canvas (${canvas.count})`}>
+            <Button variant={canvas.open ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5" onClick={canvas.onToggle} aria-pressed={canvas.open} aria-label={`Canvas ${canvas.count}`}>
               <FilePen /> <span className="hidden tabular-nums sm:inline">{canvas.count}</span>
             </Button>
           </Tooltip>
         )}
         <Tooltip content={filesOpen ? 'Hide files' : 'Files in this chat'}>
-          <Button variant={filesOpen ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5" onClick={onToggleFiles} aria-pressed={filesOpen} aria-label={`Files (${filesCount})`}>
+          <Button variant={filesOpen ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5" onClick={onToggleFiles} aria-pressed={filesOpen} aria-label={`Files ${filesCount}`}>
             <FolderOpen /> <span className="hidden tabular-nums sm:inline">{filesCount}</span>
           </Button>
         </Tooltip>

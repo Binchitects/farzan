@@ -178,7 +178,7 @@ export function Matrix({ data }: { data: AccessOverview }) {
         </div>
       )}
       {changed.length > 0 && (
-        <section className="sticky bottom-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 shadow-md" aria-label="Changes not saved">
+        <section className="sticky bottom-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 pr-36 shadow-md" aria-label="Changes not saved">
           <span className="text-sm">
             {changed.length} role{changed.length === 1 ? '' : 's'} changed: {changed.map((id) => data.roles.find((r) => r.id === id)!.name).join(', ')}
           </span>

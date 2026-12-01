@@ -64,7 +64,7 @@ function backend(opts: { canvas?: Canvas; versions?: CanvasVersion[]; extra?: Re
 }
 
 async function openCanvas() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Canvas (1)' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Canvas 1' }))
   const panel = await screen.findByRole('complementary', { name: 'Canvas' })
   await userEvent.click(await within(panel).findByRole('button', { name: /^Plan/ }))
   return panel
@@ -214,7 +214,7 @@ describe('canvas', () => {
       await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'Name the team size{Enter}')
       const panel = await screen.findByRole('complementary', { name: 'Canvas' })
       expect(await within(panel).findByRole('textbox', { name: 'Plan: text' })).toHaveValue(text2)
-      expect(screen.getByRole('button', { name: 'Canvas (1)' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Canvas 1' })).toHaveAttribute('aria-pressed', 'true')
     } finally {
       media.mockRestore()
     }
@@ -258,7 +258,7 @@ describe('canvas', () => {
       },
     })
     renderApp('/chat/c1')
-    await userEvent.click(await screen.findByRole('button', { name: 'Canvas (1)' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Canvas 1' }))
     const panel = await screen.findByRole('complementary', { name: 'Canvas' })
     await userEvent.click(within(panel).getByRole('button', { name: /New code/ }))
     const form = within(panel).getByRole('form', { name: 'New code' })

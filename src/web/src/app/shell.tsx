@@ -164,7 +164,7 @@ function SignedIn({ me }: { me: Me }) {
           </Button>
           <Breadcrumbs />
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="outline" size="sm" className="h-8 gap-2 text-muted-foreground sm:w-56 sm:justify-start" onClick={() => setPaletteOpen(true)} aria-label="Search and commands">
+            <Button variant="outline" size="sm" className="h-8 gap-2 text-muted-foreground sm:w-56 sm:justify-start" onClick={() => setPaletteOpen(true)} aria-label="Search… Ctrl K" aria-keyshortcuts="Control+K" title="Search and commands">
               <Search />
               <span className="hidden sm:inline">Search…</span>
               <Kbd className="ml-auto hidden sm:inline-flex">Ctrl K</Kbd>

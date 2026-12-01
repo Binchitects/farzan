@@ -15,7 +15,7 @@ const opens: [string, string | RegExp][] = [
   ['/admin/packs', 'Add a pack'],
   ['/chat', 'Chat settings'],
   ['/chat', /^Tools/],
-  ['/', 'Search and commands'],
+  ['/', 'Search… Ctrl K'],
   ['/admin/settings', 'Help for this page'],
 ]
 

@@ -74,7 +74,6 @@ function Node({ step, loc, props }: { step: FlowStep; loc: Loc; props: CanvasPro
       type="button"
       onClick={() => props.onSelect?.(loc)}
       aria-pressed={chosen}
-      aria-label={`${stepLabels[step.kind]}: ${step.name || step.id}`}
       className={cn(
         'flex w-72 max-w-full items-start gap-3 rounded-xl border bg-card p-3 text-left shadow-xs transition outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
         chosen && 'border-primary ring-2 ring-primary/30',
@@ -86,6 +85,8 @@ function Node({ step, loc, props }: { step: FlowStep; loc: Loc; props: CanvasPro
         <Icon className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
+        {/* Its name is what it shows, after its kind for a screen reader: "Ask a model: Email it …". */}
+        <span className="sr-only">{stepLabels[step.kind]}:</span>{" "}
         <span className="flex items-center gap-1.5 text-sm font-medium">
           <span className="truncate">{step.name || stepLabels[step.kind]}</span>
           <span className="shrink-0 font-mono text-[0.65rem] text-muted-foreground">{step.id}</span>
@@ -140,7 +141,6 @@ export function FlowCanvas(props: CanvasProps) {
         type="button"
         onClick={() => props.onSelect?.('trigger')}
         aria-pressed={props.selected === 'trigger'}
-        aria-label={`Trigger: ${triggerLabels[props.flow.trigger.kind]}`}
         className={cn(
           'flex w-72 max-w-full items-start gap-3 rounded-xl border-2 border-dashed bg-card p-3 text-left outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
           props.selected === 'trigger' && 'border-primary',
@@ -149,6 +149,7 @@ export function FlowCanvas(props: CanvasProps) {
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400">
           <TriggerIcon className="size-4" aria-hidden="true" />
         </span>
+        <span className="sr-only">Trigger:</span>{" "}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{triggerLabels[props.flow.trigger.kind]}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">{when(props.flow.trigger)}</span>

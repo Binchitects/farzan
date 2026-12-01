@@ -88,7 +88,7 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="relative" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}>
+        <Button variant="ghost" size="icon-sm" className="relative" aria-label={unread ? `Notifications ${unread > 9 ? '9+' : unread} new` : 'Notifications'} title={unread > 9 ? `${unread} new` : undefined}>
           <Bell />
           {unread > 0 && (
             <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground tabular-nums">

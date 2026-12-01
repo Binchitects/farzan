@@ -78,8 +78,9 @@ export function FilesPanel({
     <aside aria-label="Files" className="flex h-full min-h-0 flex-col bg-card">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
         {current ? (
-          <Button variant="ghost" size="sm" className="-ml-1 min-w-0" onClick={() => onSelect(null)} aria-label="All files">
-            <ArrowLeft /> <span className="truncate">{current.name}</span>
+          <Button variant="ghost" size="sm" className="-ml-1 min-w-0" onClick={() => onSelect(null)}>
+            <ArrowLeft /> <span className="sr-only">All files, back from </span>
+            <span className="truncate">{current.name}</span>
           </Button>
         ) : (
           <h2 className="text-sm font-semibold">Files ({files.length})</h2>

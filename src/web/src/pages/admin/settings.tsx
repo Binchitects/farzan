@@ -236,8 +236,9 @@ export function SettingsPage() {
           {installShown.length > 0 && <InstallationPanel rows={installShown} searching={!!q} />}
         </div>
       </div>
+      {/* pr-36: the bar's buttons stay clear of the admin assistant's button, which floats in the corner above it. */}
       {dirty.length > 0 && (
-        <section className="sticky bottom-4 z-20 mt-6 flex flex-wrap items-center gap-3 rounded-xl border bg-popover/95 p-3 shadow-lg backdrop-blur" aria-label="Unsaved changes">
+        <section className="sticky bottom-4 z-20 mt-6 flex flex-wrap items-center gap-3 rounded-xl border bg-popover/95 p-3 pr-36 shadow-lg backdrop-blur" aria-label="Unsaved changes">
           <span className="text-sm font-medium">
             {dirty.length} unsaved change{dirty.length === 1 ? '' : 's'}
           </span>

@@ -228,7 +228,7 @@ describe('chat', () => {
     const panel = await screen.findByRole('complementary', { name: 'Files' })
     expect(within(panel).getByRole('figure', { name: 'Code: hello.py' })).toBeInTheDocument()
     // On a narrow screen the panel opens over the page (a sheet): the button stays pressed behind it.
-    expect(screen.getByRole('button', { name: 'Files (1)', hidden: true })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Files 1', hidden: true })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('a page the model writes has a Preview that runs it sandboxed, beside its code', async () => {
@@ -300,7 +300,7 @@ describe('chat', () => {
     await userEvent.click(within(a).getAllByRole('button', { name: 'Raw answer' })[0]!)
     expect(within(a).getByRole('figure', { name: 'Code: json' })).toHaveTextContent('"end_line": 24')
 
-    await userEvent.click(screen.getByRole('button', { name: /^Files \(1\)$/, hidden: true }))
+    await userEvent.click(screen.getByRole('button', { name: /^Files 1$/, hidden: true }))
     const panel = await screen.findByRole('complementary', { name: 'Files' })
     await userEvent.click(within(panel).getByRole('button', { name: /parse\.c.*read by Core Intel from group\/app/ }))
     expect(within(panel).getByRole('link', { name: /Open in GitLab/ })).toHaveAttribute('href', 'https://gitlab.example.com/group/app/-/blob/HEAD/src/parse.c')
@@ -460,20 +460,20 @@ describe('chat', () => {
   it("a chat's tools are chosen in the composer, before and after the chat exists", async () => {
     const calls = backend({ events: answer, saved: answered, extra: { 'PATCH /api/chat/conversations/c1': () => ({ status: 204 }) } })
     renderApp('/chat')
-    await userEvent.click(await screen.findByRole('button', { name: 'Tools: 2 of 2 on' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tools 2 of 2 on' }))
     const coreIntel = await screen.findByRole('switch', { name: /Core Intel/ })
     // How a tool asks is a mark on its row; its details are behind its info button.
     expect(screen.getByLabelText('Asks you before each call')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'About Calculator' }))
     expect(screen.getByText('Asks you before each call.')).toBeInTheDocument()
     await userEvent.click(coreIntel)
-    expect(screen.getByRole('button', { name: 'Tools: 1 of 2 on' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tools 1 of 2 on' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await ask('hello there')
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/chat/conversations')?.body).toEqual({ tools: ['calculator'] }))
     // In a saved chat (once the thread, and its own composer, is on screen), a change is saved at once.
     expect(await within(await screen.findByRole('region', { name: 'Answer' })).findByText(/Here is code/)).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: /^Tools:/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Tools \d/ }))
     await userEvent.click(await screen.findByRole('switch', { name: /Calculator/ }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ tools: ['core-intel'] }))
   })
@@ -515,7 +515,7 @@ describe('chat', () => {
     await userEvent.click(within(within(a).getByRole('list', { name: 'Pictures' })).getByRole('button', { name: 'View a-red-fox.png' }))
     expect(await screen.findByRole('dialog', { name: 'a-red-fox.png' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
-    await userEvent.click(screen.getByRole('button', { name: /^Files \(1\)$/, hidden: true }))
+    await userEvent.click(screen.getByRole('button', { name: /^Files 1$/, hidden: true }))
     const panel = await screen.findByRole('complementary', { name: 'Files' })
     expect(within(panel).getByText(/made in this chat/)).toBeInTheDocument()
   })
@@ -1288,14 +1288,14 @@ describe('chat', () => {
   it('deep research has no switch in the box: it is a tool in the Tools menu, for those an admin gave it to', async () => {
     backend({ config: { tools: [...config.tools, researchTool] } })
     const first = renderApp('/chat')
-    await userEvent.click(await screen.findByRole('button', { name: 'Tools: 3 of 3 on' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tools 3 of 3 on' }))
     expect(await screen.findByRole('switch', { name: /Deep research/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Deep research' })).not.toBeInTheDocument()
     first.unmount()
 
     backend({})
     renderApp('/chat')
-    await userEvent.click(await screen.findByRole('button', { name: 'Tools: 2 of 2 on' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tools 2 of 2 on' }))
     await screen.findByRole('switch', { name: /Core Intel/ })
     expect(screen.queryByRole('switch', { name: /Deep research/ })).not.toBeInTheDocument()
   })
@@ -1414,7 +1414,7 @@ describe('chat', () => {
       },
     })
     renderApp('/chat/c1')
-    await userEvent.click(await screen.findByRole('button', { name: /^Files \(/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Files \d/ }))
     const panel = await screen.findByRole('complementary', { name: 'Files' })
     await userEvent.click(within(panel).getByRole('button', { name: /handbook\.pdf/ }))
     const list = await within(panel).findByRole('list', { name: 'Pages of handbook.pdf' })

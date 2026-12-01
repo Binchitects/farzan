@@ -40,8 +40,8 @@ describe('Automations', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/studio/w2'))
     expect(calls.find((c) => c.path === '/api/studio' && c.method === 'POST')?.body).toEqual({ name: 'Morning digest', description: 'The news by email.', flow: template.flow, enabled: false })
     const canvas = await screen.findByRole('region', { name: 'The workflow' })
-    expect(within(canvas).getByRole('button', { name: 'Trigger: On a schedule' })).toHaveTextContent('0 8 * * 1-5 · UTC')
-    expect(within(canvas).getByRole('button', { name: 'Agent with tools: Find the news' })).toHaveTextContent('News · web')
+    expect(within(canvas).getByRole('button', { name: /^Trigger:\s*On a schedule/ })).toHaveTextContent('0 8 * * 1-5 · UTC')
+    expect(within(canvas).getByRole('button', { name: /^Agent with tools:\s*Find the news/ })).toHaveTextContent('News · web')
   })
 
   it('a schedule is chosen in words, and a webhook step keeps its address sealed until a new one is typed', async () => {
@@ -60,8 +60,8 @@ describe('Automations', () => {
     })
     renderApp('/studio/w1')
     const canvas = await screen.findByRole('region', { name: 'The workflow' })
-    expect(within(canvas).getByRole('button', { name: 'Post to a chat channel: Post it' })).toHaveTextContent('To the channel set')
-    await userEvent.click(within(canvas).getByRole('button', { name: 'Trigger: On a schedule' }))
+    expect(within(canvas).getByRole('button', { name: /^Post to a chat channel:\s*Post it/ })).toHaveTextContent('To the channel set')
+    await userEvent.click(within(canvas).getByRole('button', { name: /^Trigger:\s*On a schedule/ }))
     const panel = screen.getByRole('complementary', { name: 'Settings of what is chosen' })
     expect(within(panel).getByText('Weekdays at 09:00.')).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('combobox', { name: 'Repeat' }))

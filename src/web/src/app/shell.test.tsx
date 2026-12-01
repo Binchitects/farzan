@@ -150,7 +150,7 @@ describe('shell', () => {
     fakeApi(admin)
     const { router } = renderApp('/')
     await screen.findByRole('navigation', { name: 'Main' })
-    await userEvent.click(screen.getByRole('button', { name: 'Search and commands' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Search… Ctrl K' }))
     await userEvent.type(await screen.findByPlaceholderText('Go to a page or run a command…'), 'account')
     const options = await screen.findAllByRole('option')
     expect(options[0]).toHaveTextContent('Your account')

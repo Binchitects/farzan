@@ -66,8 +66,8 @@ test('a stylesheet the browser failed to fetch is fetched again', async ({ page 
 test('the command palette goes to a page', async ({ page, isMobile }) => {
   await page.goto('/')
   // The shortcut exists once the shell is up (after it knows who is signed in).
-  await page.getByRole('button', { name: 'Search and commands' }).waitFor()
-  if (isMobile) await page.getByRole('button', { name: 'Search and commands' }).click()
+  await page.getByRole('button', { name: 'Search… Ctrl K' }).waitFor()
+  if (isMobile) await page.getByRole('button', { name: 'Search… Ctrl K' }).click()
   else await page.keyboard.press('Control+K')
   await page.getByPlaceholder('Go to a page or run a command…').fill('account')
   // The best match is highlighted first: the page named so, not one that merely lists it as a keyword.
@@ -158,7 +158,7 @@ test('the bell lists each kind of news, leads to it, and can say it on the deskt
   const cleared: string[] = []
   await page.route('**/api/notifications/n*', (route) => (route.request().method() === 'DELETE' ? (cleared.push(route.request().url()), route.fulfill({ status: 204 })) : route.fallback()))
   await page.goto('/studio')
-  await page.getByRole('button', { name: 'Notifications, 4 new' }).click()
+  await page.getByRole('button', { name: 'Notifications 4 new' }).click()
   const bell = page.getByRole('dialog', { name: 'Notifications' })
   // By day: a list under each day's heading.
   const news = bell.getByLabel('News', { exact: true })

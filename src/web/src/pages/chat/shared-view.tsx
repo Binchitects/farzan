@@ -130,7 +130,7 @@ export function SharedChatPage() {
             <Eye /> Read-only
           </Badge>
           <Tooltip content={filesOpen ? 'Hide files' : 'Files in this chat'}>
-            <Button variant={filesOpen ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5" onClick={() => setFilesOpen(!filesOpen)} aria-pressed={filesOpen} aria-label={`Files (${files.length})`}>
+            <Button variant={filesOpen ? 'secondary' : 'ghost'} size="sm" className="h-8 gap-1.5" onClick={() => setFilesOpen(!filesOpen)} aria-pressed={filesOpen} aria-label={`Files ${files.length}`}>
               <FolderOpen /> <span className="tabular-nums">{files.length}</span>
             </Button>
           </Tooltip>

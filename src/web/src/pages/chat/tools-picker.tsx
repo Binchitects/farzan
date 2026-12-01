@@ -25,8 +25,8 @@ export function ToolsPicker({ tools, value, onChange, onCustomize }: { tools: Ch
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className={cn('h-8 gap-1.5 px-2', count > 0 && 'text-primary-ink')} aria-label={`Tools: ${count} of ${tools.length} on`}>
-          <Wrench /> <span className="hidden sm:inline">Tools</span>
+        <Button type="button" variant="ghost" size="sm" className={cn('h-8 gap-1.5 px-2', count > 0 && 'text-primary-ink')} aria-label={`Tools ${count} of ${tools.length} on`}>
+          <Wrench /> <span className="hidden sm:inline">Tools</span>{' '}
           <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-foreground">{count}</span>
         </Button>
       </PopoverTrigger>

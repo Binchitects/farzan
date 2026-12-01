@@ -87,8 +87,9 @@ export function CanvasPanel({
     <aside aria-label="Canvas" className="flex h-full min-h-0 flex-col bg-card">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
         {selected ? (
-          <Button variant="ghost" size="sm" className="-ml-1 min-w-0" onClick={back} aria-label="All canvases">
-            <ArrowLeft /> <span className="truncate">{canvas?.title ?? 'Canvas'}</span>
+          <Button variant="ghost" size="sm" className="-ml-1 min-w-0" onClick={back}>
+            <ArrowLeft /> <span className="sr-only">All canvases, back from </span>
+            <span className="truncate">{canvas?.title ?? 'Canvas'}</span>
           </Button>
         ) : (
           <h2 className="text-sm font-semibold">Canvas ({list.data?.length ?? 0})</h2>

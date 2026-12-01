@@ -43,7 +43,7 @@ const used = (scope: Locator, title: string | RegExp) => scope.locator('.tool-na
 
 /** Turns these tools on for the chat on screen (the composer's Tools menu), whatever Admin → Tools has on by default. */
 async function toolsOn(page: Page, ...names: RegExp[]) {
-  await page.getByRole('button', { name: /^Tools: \d+ of \d+ on$/ }).click()
+  await page.getByRole('button', { name: /^Tools \d+ of \d+ on$/ }).click()
   for (const name of names) {
     const toggle = page.getByRole('switch', { name })
     if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click()
@@ -153,7 +153,7 @@ test.describe("Core Intel's answers and images", () => {
       await expectAccessible(page, info, `core-intel-${theme}`)
       await screenshot(page, info, `chat-core-intel-${theme}${isMobile ? '-phone' : ''}`)
 
-      await page.getByRole('button', { name: /^Files \(\d+\)$/ }).click()
+      await page.getByRole('button', { name: /^Files \d+$/ }).click()
       const panel = page.getByRole('complementary', { name: 'Files' })
       // All of them in one zip: the pictures, and the file core-intel read under its repository.
       const saving = page.waitForEvent('download')
@@ -211,7 +211,7 @@ test.describe('document pages', () => {
     })
     await page.route(`**${base}/pages/*`, (route) => route.fulfill({ body: png, contentType: 'image/png' }))
     await page.goto(`/chat/${docChat.id}`)
-    await page.getByRole('button', { name: /^Files \(1\)$/ }).click()
+    await page.getByRole('button', { name: /^Files 1$/ }).click()
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('button', { name: /plan\.docx/ }).click()
     const pages = panel.getByRole('list', { name: 'Pages of plan.docx' })
@@ -693,7 +693,7 @@ test.describe('chat with the model', () => {
     await expect(answer).toContainText('AMBER-FALCON', { timeout: 120_000 })
     await expect(answer).toContainText(/4,?200/)
     await done(page)
-    await page.getByRole('button', { name: /^Files \(\d+\)$/ }).click()
+    await page.getByRole('button', { name: /^Files \d+$/ }).click()
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('button', { name: /budget\.xlsx/ }).click()
     // A workbook shows its pages first; the text the model read is a tab away.
@@ -710,7 +710,7 @@ test.describe('chat with the model', () => {
     await expect(page.getByRole('region', { name: 'Answer' }).last()).toContainText('TANGERINE-42', { timeout: 120_000 })
     await done(page)
     await expect(page.getByRole('region', { name: 'You' }).last().getByText('secret.txt')).toBeVisible()
-    await page.getByRole('button', { name: /^Files \(\d+\)$/ }).click()
+    await page.getByRole('button', { name: /^Files \d+$/ }).click()
     const panel = page.getByRole('complementary', { name: 'Files' })
     await panel.getByRole('button', { name: /secret\.txt/ }).click()
     await expect(panel).toContainText('TANGERINE-42')
@@ -873,7 +873,7 @@ test.describe('organising chats', () => {
 test.describe('tools', () => {
   test('the composer turns tools on and off for a chat', async ({ page }) => {
     await page.goto('/chat')
-    const button = page.getByRole('button', { name: /^Tools: \d+ of \d+ on$/ })
+    const button = page.getByRole('button', { name: /^Tools \d+ of \d+ on$/ })
     const before = Number((await button.getAttribute('aria-label'))!.match(/(\d+) of/)![1])
     await button.click()
     // On or off to begin with, as Admin → Tools has it here: off, then on, or the other way round.
@@ -881,9 +881,9 @@ test.describe('tools', () => {
     const on = (await calculator.getAttribute('aria-checked')) === 'true'
     await calculator.click()
     await expect(calculator).toHaveAttribute('aria-checked', String(!on))
-    await expect(page.getByRole('button', { name: new RegExp(`^Tools: ${on ? before - 1 : before + 1} of`) })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(`^Tools ${on ? before - 1 : before + 1} of`) })).toBeVisible()
     await calculator.click()
-    await expect(page.getByRole('button', { name: new RegExp(`^Tools: ${before} of`) })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(`^Tools ${before} of`) })).toBeVisible()
   })
 
   test('the model uses the calculator, and draws with the image tool', async ({ page, request }) => {
@@ -943,12 +943,12 @@ test.describe('tools', () => {
     await ask(page, 'Call the delegate tool once with two sub-agents (this is a test of sub-agents): one draws a red apple, the other a blue cup, each with the image tool at 512x512.')
     const answer = page.getByRole('region', { name: 'Answer' }).last()
     // Each picture is in the Files list as soon as its sub-agent has it, before the answer is over.
-    await expect(page.getByRole('button', { name: /^Files \([12]\)$/ })).toBeVisible({ timeout: 480_000 })
+    await expect(page.getByRole('button', { name: /^Files [12]$/ })).toBeVisible({ timeout: 480_000 })
     await done(page)
     const pictures = answer.getByRole('list', { name: 'Pictures' }).last()
     await expect(pictures.getByRole('img')).toHaveCount(2)
     await page.reload()
-    await expect(page.getByRole('button', { name: 'Files (2)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Files 2' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Answer' }).last().getByRole('list', { name: 'Pictures' }).last().getByRole('img')).toHaveCount(2)
     expect((await page.request.delete(`/api/chat/conversations/${id}`, { headers: { 'X-Requested-With': 'e2e' } })).status()).toBe(204)
   })
@@ -1021,7 +1021,7 @@ test.describe('tools', () => {
       })
       .toBe(true)
     await page.goto('/chat')
-    await page.getByRole('button', { name: /^Notifications, \d+ new$/ }).click()
+    await page.getByRole('button', { name: /^Notifications (\d+|9\+) new$/ }).click()
     await page.getByRole('dialog', { name: 'Notifications' }).getByRole('button', { name: /^Answer ready:/ }).first().click()
     await expect(page).toHaveURL(new RegExp(`/chat/${id}$`))
     await expect(page.getByRole('region', { name: 'Answer' }).last()).toContainText(/forty/i)
@@ -1038,7 +1038,7 @@ test.describe('tools', () => {
     try {
       await page.goto('/chat')
       await thinking(page, 'No thinking')
-      await page.getByRole('button', { name: /^Tools: \d+ of \d+ on$/ }).click()
+      await page.getByRole('button', { name: /^Tools \d+ of \d+ on$/ }).click()
       await page.getByRole('switch', { name: /^Web/ }).click()
       await page.keyboard.press('Escape')
       await ask(page, 'Use web_search to find the Python documentation for asyncio.gather, open that page with fetch_page, and tell me in one sentence what return_exceptions=True does. Give the page address.')

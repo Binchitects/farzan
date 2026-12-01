@@ -124,6 +124,15 @@ about a whole scope. An upgrade from 8.0 to 8.3 (and from 7.x) carries every ind
   show Core Intel's own lines from the upgrade on. A `deploy/config/code-intel.yaml` changed by hand is kept beside the
   new `core-intel.yaml`, to merge. People's MCP clients name the server `core-intel` (Connect your tools).
 
+### :bug: Bugs fixed
+
+- **Names that say what is shown** (WCAG 2.5.3, found by axe-core 4.14): the notifications button says the count it
+  shows ("9+"), the search button its words and its shortcut (Ctrl K), the chat's Files, Canvas and Tools buttons their
+  numbers as shown, a panel's back button the title it shows, and Agent Studio's step and trigger cards their own text
+  after their kind.
+- The admin assistant's floating button no longer covers the Save button of Settings' and the access matrix's bars.
+- CI no longer runs the Code Arena page's browser check, gone with Code Arena in 8.2.
+
 ### :arrow_up: Deps updates
 
 - **Node 26 (the LTS) everywhere Arena runs Node**: the web's and Core Intel's builds and the plugin runtime

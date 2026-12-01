@@ -52,7 +52,7 @@ describe('shared chats', () => {
     expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Revoke link' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Files (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Files 1' }))
     expect(await screen.findByRole('complementary', { name: 'Files' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Close files' }))
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Files' })).toBeNull())
