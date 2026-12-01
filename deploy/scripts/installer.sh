@@ -1808,10 +1808,10 @@ merge_env() {   # merge_env plan|do (the release's .env.example and compose file
   local -A have=() known=() req=()
   while IFS= read -r key; do have["$key"]=1; done < <(env_keys "$env")
   # From before 8.4: carry_env renames these (and sets CORE_INTEL_HOST to the old address): not new, nor unread.
-  local -A carried=()
+  local -A carried=() from_old=()
   local onew
   if [[ -n "$(old_service_name)" ]]; then
-    while IFS=$'\t' read -r key onew; do [[ -n "$key" && -n "${have[$key]:-}" ]] && { have["$onew"]=1; carried["$key"]=1; }; done < <(old_env_keys)
+    while IFS=$'\t' read -r key onew; do [[ -n "$key" && -n "${have[$key]:-}" ]] && { have["$onew"]=1; carried["$key"]=1; from_old["$onew"]="$key"; }; done < <(old_env_keys)
     have[CORE_INTEL_HOST]=1
   fi
   while IFS= read -r key; do req["$key"]=1; done < <(required_keys "$BUNDLE/deploy")
@@ -1823,7 +1823,8 @@ merge_env() {   # merge_env plan|do (the release's .env.example and compose file
   done < <(example_set_keys "$example")
   # One of the secrets the installer makes, there but empty (an earlier upgrade added it so): made now.
   local empty=()
-  for key in $GEN_SECRETS; do [[ -n "${have[$key]:-}" && -z "$(env_get "$key")" ]] && empty+=("$key"); done
+  # A key carried from an older name (before the plan's carry has renamed it) is as empty as its old line.
+  for key in $GEN_SECRETS; do [[ -n "${have[$key]:-}" && -z "$(env_get "${from_old[$key]:-$key}")" ]] && empty+=("$key"); done
   if [[ ${#empty[@]} -gt 0 ]]; then
     for key in "${empty[@]}"; do
       if [[ $1 == do ]]; then env_edit "$env" "$key" "$key=$(gen_secret)" && did ".env: $key was empty: a new secret, generated"; else would "make $key in .env: it is empty"; fi

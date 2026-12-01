@@ -2181,6 +2181,10 @@ class UpgradeFrom83Tests(unittest.TestCase):
     def test_An_upgrade_from_8_3_carries_code_intel_to_core_intel_and_a_rollback_puts_it_back(self):
         deploy = self.old_install()
         data = self.dir / "data"
+        # The plan says the key is carried, not made anew.
+        plan = self.r.run("upgrade", "--dir", str(self.dir), "--dry-run")
+        self.assertIn(".env: CODE_INTEL_KEY as CORE_INTEL_KEY", self.output(plan))
+        self.assertNotIn("make CORE_INTEL_KEY", self.output(plan))
         r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s")
         self.assertEqual(r.returncode, 0, self.output(r))
         out = self.output(r)
