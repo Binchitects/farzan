@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import ts from "typescript";
+import { transformWithOxc } from "vite";
 
 const source = readFileSync(new URL("../src/components/time-window.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+const { code: outputText } = await transformWithOxc(source, "source.ts", { lang: "ts" });
 const { days, label, problem } = await import(`data:text/javascript,${encodeURIComponent(outputText)}`);
 
 const now = new Date("2026-11-07T15:00:00Z");

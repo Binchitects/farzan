@@ -15,7 +15,7 @@
 
 ARG DOTNET_TAG=10.0-noble
 # The web builds on the same Node image as the platform's (src/web).
-ARG NODE_TAG=22-alpine
+ARG NODE_TAG=26.13.1-trixie-slim
 
 # ------------------------------------------------------------- frontend -----
 FROM node:${NODE_TAG} AS frontend

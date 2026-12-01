@@ -2,7 +2,7 @@
 
 ## Getting set up
 
-You need Docker; the .NET SDK and Node 22 are optional (`tools/dn` runs the SDK
+You need Docker; the .NET SDK and Node 26 are optional (`tools/dn` runs the SDK
 in a container). [docs/development.md](docs/development.md) has the layout and
 every build and test command. The short version:
 

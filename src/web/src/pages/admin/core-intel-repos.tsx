@@ -303,7 +303,7 @@ export function RepositoriesCard({ gitlabUrl, running = false }: { gitlabUrl: st
       id: 'repo',
       // Found by its name, its path and its group.
       accessorFn: (r) => `${r.repo} ${r.name} ${r.group}`,
-      sortingFn: (a, b) => a.original.repo.localeCompare(b.original.repo),
+      sortFn: (a, b) => a.original.repo.localeCompare(b.original.repo),
       header: ({ column }) => <SortHeader column={column} title="Repository" />,
       cell: ({ row: { original: r } }) => (
         // Two short lines: its name (opening its details) and its path; its branches, purpose and languages are in Details.

@@ -34,7 +34,7 @@ export function StoragePeople({ personMegabytes }: { personMegabytes: number | n
       id: 'person',
       accessorFn: (p) => `${p.displayName} ${p.userName} ${p.email ?? ''}`,
       header: ({ column }) => <SortHeader column={column} title="Person" />,
-      sortingFn: (a, b) => (a.original.displayName || a.original.userName).localeCompare(b.original.displayName || b.original.userName),
+      sortFn: (a, b) => (a.original.displayName || a.original.userName).localeCompare(b.original.displayName || b.original.userName),
       cell: ({ row: { original: p } }) => (
         <div className="min-w-40">
           <Link to={`/admin/people/${p.id}`} className="font-medium underline-offset-2 hover:underline">

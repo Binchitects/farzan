@@ -64,7 +64,7 @@ export function GroupPage() {
       id: 'person',
       accessorFn: (m) => `${m.displayName} ${m.userName} ${m.email}`,
       header: ({ column }) => <SortHeader column={column} title="Person" />,
-      sortingFn: (a, b) => a.original.displayName.localeCompare(b.original.displayName),
+      sortFn: (a, b) => a.original.displayName.localeCompare(b.original.displayName),
       cell: ({ row: { original: m } }) => (
         <Link to={`/admin/people/${m.id}`} className="flex min-w-48 items-center gap-2.5 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring">
           <Avatar name={m.displayName || m.userName} className="size-8" />

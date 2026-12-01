@@ -45,7 +45,7 @@ const columns: ColumnDef<FileRow>[] = [
     id: 'name',
     accessorFn: (f) => `${f.name} ${f.chatTitle ?? ''}`,
     header: ({ column }) => <SortHeader column={column} title="File" />,
-    sortingFn: (a, b) => a.original.name.localeCompare(b.original.name),
+    sortFn: (a, b) => a.original.name.localeCompare(b.original.name),
     cell: ({ row: { original: f } }) => (
       <div className="min-w-48">
         <p className="font-medium break-all">{f.name}</p>
@@ -60,7 +60,7 @@ const columns: ColumnDef<FileRow>[] = [
     id: 'person',
     accessorFn: (f) => `${f.person} ${f.email ?? ''}`,
     header: ({ column }) => <SortHeader column={column} title="Whose" />,
-    sortingFn: (a, b) => a.original.person.localeCompare(b.original.person),
+    sortFn: (a, b) => a.original.person.localeCompare(b.original.person),
     cell: ({ row: { original: f } }) => (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         {f.person}

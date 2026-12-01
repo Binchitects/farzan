@@ -7,7 +7,7 @@ outside it, forks, writes too much, opens too many files, exits, throws where no
 the protocol and tries to reach what is not its own. Each break must fail its own call only: the runtime answers,
 the hello plugin beside it answers, and the chaos plugin is started again.
 
-Needs Docker and the node:22-alpine image (the runtime's base, in the offline bundle); skipped without them.
+Needs Docker and the node:26.13.1-trixie-slim image (the runtime's base, in the offline bundle); skipped without them.
 """
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ def docker(*args: str, check: bool = True, timeout: int = 300) -> subprocess.Com
 def have_docker() -> str | None:
     if shutil.which("docker") is None:
         return "no docker"
-    if docker("image", "inspect", "node:22-alpine", check=False).returncode != 0:
-        return "no node:22-alpine image (the runtime's base)"
+    if docker("image", "inspect", "node:26.13.1-trixie-slim", check=False).returncode != 0:
+        return "no node:26.13.1-trixie-slim image (the runtime's base)"
     return None
 
 
@@ -170,7 +170,7 @@ class PluginRuntimeTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.rt.stop()
         # The runtime made its files as root and as the plugins' users: removed from inside a container.
-        subprocess.run(["docker", "run", "--rm", "-v", f"{cls.tmp}:/x", "--network", "none", "node:22-alpine",
+        subprocess.run(["docker", "run", "--rm", "-v", f"{cls.tmp}:/x", "--network", "none", "node:26.13.1-trixie-slim",
                         "sh", "-c", "rm -rf /x/* /x/.[!.]*"], capture_output=True, check=False)
         shutil.rmtree(cls.tmp, ignore_errors=True)
         docker("rmi", "-f", IMAGE, check=False)

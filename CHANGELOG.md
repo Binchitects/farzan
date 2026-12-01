@@ -124,6 +124,18 @@ about a whole scope. An upgrade from 8.0 to 8.3 (and from 7.x) carries every ind
   show Core Intel's own lines from the upgrade on. A `deploy/config/code-intel.yaml` changed by hand is kept beside the
   new `core-intel.yaml`, to merge. People's MCP clients name the server `core-intel` (Connect your tools).
 
+### :arrow_up: Deps updates
+
+- **Node 26 (the LTS) everywhere Arena runs Node**: the web's and Core Intel's builds and the plugin runtime
+  (`node:26.13.1-trixie-slim`, Debian's: the runtime's caps now set by bash's `ulimit`), CI and the docs. Node 22 was
+  two LTS releases behind.
+- **The web apps' packages at their newest**: React 19.3.1, React Router 8.5.3 (Core Intel's web moved from 7 to 8),
+  TanStack Table 9 (the table wrapper on its features and row-model slots), TanStack Query 5.108, TypeScript 7 (the
+  native compiler; Core Intel's web tests transform TypeScript with Vite's Oxc), Vite 8.4, Vitest 5.1, Playwright 1.65,
+  radix-ui 1.8, react-hook-form 7.92 with its resolvers 7, jsdom 31, jest-dom 8, lucide-react 1.85, Mermaid 12.4,
+  Monaco 0.58, DOMPurify 3.5, marked 18.4, Tailwind 4.3.5. KaTeX stays on 0.18 (0.18.10), as far as
+  marked-katex-extension allows. React Router 8.5.1 and up close GHSA-2rq8-3rm6-2w8f and GHSA-qhgm-jj2j-75wj.
+
 ## v8.3.0 (2026-11-27)
 
 ### :rocket: Epics and highlights

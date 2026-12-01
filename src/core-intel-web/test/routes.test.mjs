@@ -8,13 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { transformWithOxc } from "vite";
 
 const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
 
 /** help.ts as a module, its import of react-router pointed at the one installed here. */
 async function loadHelp() {
-  const { outputText } = ts.transpileModule(read("help.ts"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  const { code: outputText } = await transformWithOxc(read("help.ts"), "source.ts", { lang: "ts" });
   const dir = mkdtempSync(join(tmpdir(), "core-intel-help-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "help.mjs");

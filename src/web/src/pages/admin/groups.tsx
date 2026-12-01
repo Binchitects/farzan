@@ -28,7 +28,7 @@ const columns: ColumnDef<GroupSummary>[] = [
     id: 'name',
     accessorFn: (g) => `${g.name} ${g.description ?? ''} ${g.directory ?? ''}`,
     header: ({ column }) => <SortHeader column={column} title="Group" />,
-    sortingFn: (a, b) => a.original.name.localeCompare(b.original.name),
+    sortFn: (a, b) => a.original.name.localeCompare(b.original.name),
     cell: ({ row: { original: g } }) => (
       <div className="min-w-48">
         <p className="flex flex-wrap items-center gap-1.5 font-medium">

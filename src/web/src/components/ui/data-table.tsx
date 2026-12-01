@@ -1,19 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import {
+  columnFilteringFeature,
+  columnVisibilityFeature,
+  createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  filterFns,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type Column,
-  type ColumnDef,
-  type HeaderContext,
+  globalFilteringFeature,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  useTable,
+  type Column as CoreColumn,
+  type ColumnDef as CoreColumnDef,
+  type ColumnVisibilityState,
+  type HeaderContext as CoreHeaderContext,
+  type RowData,
   type RowSelectionState,
   type SortingState,
-  type Table as TableType,
-  type VisibilityState,
+  type Table as CoreTable,
+  type TableFeatures,
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Search } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -25,17 +35,40 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Input } from './input'
 import { Skeleton } from './skeleton'
 
-export type { ColumnDef } from '@tanstack/react-table'
+/**
+ * What every table here can do (TanStack Table 9 registers each feature it uses): search across the columns, sort by any,
+ * page, select rows, show and hide columns. The built-in filter and sort functions, so a column's "auto" finds one.
+ */
+const features = tableFeatures({
+  columnFilteringFeature,
+  globalFilteringFeature,
+  rowSortingFeature,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  columnVisibilityFeature,
+  filteredRowModel: createFilteredRowModel(),
+  sortedRowModel: createSortedRowModel(),
+  paginatedRowModel: createPaginatedRowModel(),
+  filterFns,
+  sortFns,
+})
+type Features = typeof features
+
+/** A column of a table here, as v8 named it: its row's type, and its value's. */
+export type ColumnDef<T extends RowData, V = unknown> = CoreColumnDef<Features, T, V>
+export type Column<T extends RowData> = CoreColumn<Features, T, unknown>
+export type TableType<T extends RowData> = CoreTable<Features, T>
+type HeaderContext<T extends RowData> = CoreHeaderContext<Features, T, unknown>
 
 declare module '@tanstack/react-table' {
-  interface ColumnMeta<TData, TValue> {
+  interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue> {
     /** Classes for the column's header and cells: text-right for numbers. */
     className?: string
   }
 }
 
 /** A sortable column header: click toggles ascending, descending, off. */
-export function SortHeader<T>({ column, title }: { column: Column<T>; title: string }) {
+export function SortHeader<T extends RowData>({ column, title }: { column: Column<T>; title: string }) {
   const sorted = column.getIsSorted()
   return (
     <button
@@ -51,13 +84,13 @@ export function SortHeader<T>({ column, title }: { column: Column<T>; title: str
 }
 
 /** A column's header: a plain title sorts on click whenever the column can sort, so every table sorts by any of its columns. */
-function Header<T>({ header, column, context }: { header: ColumnDef<T>['header']; column: Column<T>; context: HeaderContext<T, unknown> }) {
+function Header<T extends RowData>({ header, column, context }: { header: ColumnDef<T>['header']; column: Column<T>; context: HeaderContext<T> }) {
   if (typeof header === 'string' && column.getCanSort()) return <SortHeader column={column} title={header} />
   return flexRender(header, context)
 }
 
 /** The selection column; put it first. */
-export function selectColumn<T>(): ColumnDef<T> {
+export function selectColumn<T extends RowData>(): ColumnDef<T> {
   return {
     id: 'select',
     enableSorting: false,
@@ -73,7 +106,7 @@ export function selectColumn<T>(): ColumnDef<T> {
   }
 }
 
-export interface DataTableProps<T> {
+export interface DataTableProps<T extends RowData> {
   columns: ColumnDef<T, never>[] | ColumnDef<T>[]
   data: T[] | undefined
   /** What the rows are, for labels: "people", "events". */
@@ -99,7 +132,7 @@ export interface DataTableProps<T> {
   footer?: ReactNode
 }
 
-export function DataTable<T>({
+export function DataTable<T extends RowData>({
   columns,
   data,
   noun,
@@ -120,8 +153,9 @@ export function DataTable<T>({
   const [sorting, setSorting] = useState<SortingState>(initialSorting)
   const [globalFilter, setGlobalFilter] = useState('')
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
-  const table = useReactTable({
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({})
+  const table = useTable({
+    features,
     data: data ?? [],
     columns: columns as ColumnDef<T>[],
     state: { sorting, globalFilter, rowSelection, columnVisibility },
@@ -130,16 +164,12 @@ export function DataTable<T>({
     onRowSelectionChange: setRowSelection,
     onColumnVisibilityChange: setColumnVisibility,
     getRowId,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize } },
+    initialState: { pagination: { pageIndex: 0, pageSize } },
   })
   const selected = table.getSelectedRowModel().rows.map((r) => r.original)
   const rows = table.getRowModel().rows
   const total = table.getFilteredRowModel().rows.length
-  const { pageIndex } = table.getState().pagination
+  const { pageIndex } = table.state.pagination
   const hideable = table.getAllColumns().filter((c) => c.getCanHide() && typeof c.columnDef.header === 'string')
 
   return (

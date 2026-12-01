@@ -83,7 +83,7 @@ CORE_INTEL_EMBED_URL=http://localhost:8081 \
 
 ## The web apps
 
-Both need Node 22.
+Both need Node 26 (the LTS).
 
 ```bash
 cd src/web

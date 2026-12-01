@@ -268,9 +268,9 @@ class Plugin {
     const entry = path.join(code, this.entry)
     if (!entry.startsWith(code + '/') || !fs.existsSync(entry)) throw Object.assign(new Error(`its entry ${this.entry} is not in the package`), { kind: 'error' })
     const l = this.limits
-    // busybox's ulimit: -u processes, -n files, -f blocks of 512 bytes, -t CPU seconds, -c core files.
-    const ulimit = `ulimit -u ${l.processes} -n ${l.openFiles} -f ${l.fileMb * 2048} -t ${l.cpuSeconds} -c 0`
-    const child = spawn('/bin/sh', ['-c', `${ulimit} && exec "$0" --max-old-space-size=${l.memoryMb} --max-semi-space-size=8 "$1"`, NODE, entry], {
+    // bash's ulimit (the image is Debian's): -u processes, -n files, -f blocks of 1024 bytes, -t CPU seconds, -c core files.
+    const ulimit = `ulimit -u ${l.processes} -n ${l.openFiles} -f ${l.fileMb * 1024} -t ${l.cpuSeconds} -c 0`
+    const child = spawn('/bin/bash', ['-c', `${ulimit} && exec "$0" --max-old-space-size=${l.memoryMb} --max-semi-space-size=8 "$1"`, NODE, entry], {
       cwd: code,
       env: { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: home, TMPDIR: home, NODE_ENV: 'production', ARENA_PLUGIN_PROTOCOL: '1' },
       stdio: ['ignore', 'pipe', 'pipe', 'pipe'],

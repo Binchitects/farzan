@@ -143,7 +143,7 @@ lists them. The same files give the same package.
 
 It needs the .NET SDK 10 and Node.js 20 or newer; without them, Docker or
 Podman runs each in its container (`mcr.microsoft.com/dotnet/sdk:10.0`,
-`node:22-alpine`), with this checkout mounted and the files written as you.
+`node:26.13.1-trixie-slim`), with this checkout mounted and the files written as you.
 Without Node and without an engine, the IDE's page built already
 (`src/CodeArena/web`) is used. The packs come from nuget.org; `--offline`
 takes them from `tools/offline-nuget/` (`tools/fetch-code-arena-packs.sh`

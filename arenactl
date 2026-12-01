@@ -52,7 +52,7 @@ DIST = ROOT / "dist"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").exists() else "0.0.0"
 WINDOWS = os.name == "nt"
 DOTNET_SDK_IMAGE = "mcr.microsoft.com/dotnet/sdk:10.0"
-NODE_IMAGE = "node:22-alpine"
+NODE_IMAGE = "node:26.13.1-trixie-slim"
 # The secrets compose insists on, as placeholders: an image never depends on them (make-installer.sh does the same).
 PLACEHOLDERS = ["APP_KEY", "DB_PASSWORD", "ENGINE_KEY", "CORE_INTEL_KEY"]
 

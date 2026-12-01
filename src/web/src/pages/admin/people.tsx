@@ -37,7 +37,7 @@ const columns: ColumnDef<Person>[] = [
     id: 'person',
     accessorFn: (p) => `${p.displayName} ${p.userName} ${p.email}`,
     header: ({ column }) => <SortHeader column={column} title="Person" />,
-    sortingFn: (a, b) => a.original.displayName.localeCompare(b.original.displayName),
+    sortFn: (a, b) => a.original.displayName.localeCompare(b.original.displayName),
     cell: ({ row: { original: p } }) => (
       <div className="flex min-w-48 items-center gap-2.5">
         <Avatar name={p.displayName || p.userName} className="size-8" />
