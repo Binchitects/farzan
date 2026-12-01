@@ -3494,6 +3494,9 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasDefaultValue("change");
 
+                    b.Property<Guid?>("ScopeId")
+                        .HasColumnType("uuid");
+
                     b.PrimitiveCollection<List<Guid>>("ShareGroups")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

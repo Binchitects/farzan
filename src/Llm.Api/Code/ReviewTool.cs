@@ -48,7 +48,7 @@ public sealed class ReviewTool(AppDbContext db, ReviewEngine engine, CoreIntelMc
             if (name == "review_get")
             {
                 return Guid.TryParse(Schema.Str(args, "id"), out var rid) && await db.CodeReviews.AsNoTracking().Include(r => r.Findings)
-                        .SingleOrDefaultAsync(r => r.Id == rid && r.UserId == context.User.Id, token) is { } found
+                        .SingleOrDefaultAsync(r => r.Id == rid && r.UserId == context.User.Id && (context.Conversation.ScopeId == null || r.ScopeId == context.Conversation.ScopeId), token) is { } found
                     ? new ToolResult(Shape(found).ToJsonString(Mcp.Plain))
                     : new ToolResult("There is no such review of yours.", IsError: true);
             }
@@ -60,7 +60,7 @@ public sealed class ReviewTool(AppDbContext db, ReviewEngine engine, CoreIntelMc
             }
             var review = new CodeReview
             {
-                UserId = context.User.Id, Project = project, Iid = name == "review_merge_request" ? iid : null,
+                UserId = context.User.Id, ScopeId = context.Conversation.ScopeId, Project = project, Iid = name == "review_merge_request" ? iid : null,
                 FromRef = Schema.Str(args, "from")?.Trim(), ToRef = Schema.Str(args, "to")?.Trim(), Title = iid is { } i ? $"!{i}" : $"{Schema.Str(args, "to")} over {Schema.Str(args, "from")}",
             };
             db.CodeReviews.Add(review);

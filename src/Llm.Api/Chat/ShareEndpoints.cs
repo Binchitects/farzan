@@ -222,7 +222,7 @@ public static class ShareEndpoints
             return AuthEndpoints.Problem(400, "message", why);
         }
         var model = c.Model is { } wanted && (await policy.AllowedAsync(me, [wanted], ct)).Contains(wanted) ? wanted : null;
-        var fork = new Conversation { UserId = me.Id, Title = ChatForks.Title(c.Title), Thinking = c.Thinking, Tools = c.Tools is null ? null : [.. c.Tools], Model = model };
+        var fork = new Conversation { UserId = me.Id, Title = ChatForks.Title(c.Title), Thinking = c.Thinking, Tools = c.Tools is null ? null : [.. c.Tools], Model = model, ScopeId = c.ScopeId };
         var files = await ChatForks.CopyFilesAsync(db, ChatService.PathTo(visible, last.Id), me.Id, ct);
         ChatForks.Copy(db, fork, visible, last, files);
         db.Conversations.Add(fork);

@@ -485,7 +485,7 @@ public sealed partial class McpTools(
     private ToolContext Context(AppUser user, Func<McpProgress, Task>? progress, IReadOnlyList<ToolChoice> served, McpCatalog? catalog = null, Guid? scope = null) =>
         new(user, user.Email!.ToLowerInvariant(), new Conversation { UserId = user.Id, Title = "Arena MCP", ScopeId = scope }, progress is null ? null : Reporter(progress))
         {
-            Research = (question, token) => research.RunAsync(user, question, progress, token),
+            Research = (question, token) => research.RunAsync(user, question, progress, token, scope),
             NoResearch = McpResearch.Refusal(served),
             CodeFunctions = catalog is null ? null : () => CodeFunctions(catalog),
             CallFromCode = catalog is null ? null : async (name, args, token) =>

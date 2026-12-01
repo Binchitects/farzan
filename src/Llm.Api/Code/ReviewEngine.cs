@@ -78,7 +78,7 @@ public sealed partial class ReviewEngine(IServiceScopeFactory scopes, IHostAppli
             review.Status = CodeReview.Running;
             await StepAsync(db, review, "Reading the change", ct);
             var coreIntel = services.GetRequiredService<CoreIntelMcp>();
-            var session = await coreIntel.ConnectAsync(user.Id, user.Email!, ct);
+            var session = await coreIntel.ConnectAsync(user.Id, user.Email!, ct, review.ScopeId);
             if (review.Scope == CodeReview.Repository)
             {
                 await ReviewRepositoryAsync(services, db, session, review, user, ct);
