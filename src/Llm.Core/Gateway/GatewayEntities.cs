@@ -41,6 +41,12 @@ public sealed class GatewayRequest
     public Guid? ConversationId { get; set; }
     /// <summary>The project it counts to (Llm.Core.Projects.Project): its chat's, or the one its caller tagged it with.</summary>
     public Guid? ProjectId { get; set; }
+    /// <summary>How the request got its project: chat (its chat's), key (a project's key), header (X-Arena-Project), metadata (metadata.project), tag (Code Arena's project:ID), forced (one an admin put on the person), inferred (the judge read it as that project's); null: none.</summary>
+    public string? ProjectSource { get; set; }
+    /// <summary>The judge's reading of a request with no project (ProjectJudge): related (put in a project, inferred), unrelated (to every project of the person's), unjudged (its words are not kept), no-project (the person is in none).</summary>
+    public string? ProjectFit { get; set; }
+    /// <summary>Why, in a sentence: the judge's, or what kept it from judging.</summary>
+    public string? ProjectFitReason { get; set; }
     /// <summary>The model's name as callers ask for it.</summary>
     public required string Model { get; set; }
     /// <summary>Where it was answered: llamacpp, vllm:flash@1, remote:gpu2, imagegen…</summary>

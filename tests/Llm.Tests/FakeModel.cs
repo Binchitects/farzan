@@ -23,6 +23,7 @@ namespace Llm.Tests;
 /// "Summary of N characters." (N: the length of what it was given). Asked to sort a question
 /// for Auto, it answers the kind a [kind:X] marker names (lookup without one; [kind:?] is not
 /// JSON); asked for a chat's title, "Title: "Named &lt;the first three words&gt;".".
+/// Asked by the project judge, each request carrying [project N] is project N's, the others unrelated.
 ///   [budget]   refuses as LiteLLM does when credit is used up
 ///   [harm]      flagged (as weapons) by the safeguards' judge; [injection] and [topic:X] too
 ///   [slow check]  the safeguards' check takes 10 seconds to answer
@@ -499,6 +500,18 @@ public sealed class FakeModel : HttpMessageHandler
         if (system0.StartsWith("You write the summary of a code review", StringComparison.Ordinal))
         {
             chunks = [Delta(new JsonObject { ["content"] = "The change parses headers.\n\nLook at the loop first.\n{\"verdict\": \"changes\", \"risk\": \"medium\"}" }), Finish("stop"), Usage(250, 0, 30)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
+        // The project judge: each request R<n> is project <N> when it carries [project N], else unrelated.
+        if (system0.StartsWith("You decide whether each request a person sent", StringComparison.Ordinal))
+        {
+            var lines = lastUser.Split('\n').Where(l => l.StartsWith('R')).Select(l =>
+            {
+                var n = l[1..l.IndexOf(':', StringComparison.Ordinal)];
+                var marked = System.Text.RegularExpressions.Regex.Match(l, @"\[project (\d+)\]");
+                return $"{{\"r\": {n}, \"project\": {(marked.Success ? marked.Groups[1].Value : "null")}, \"why\": \"{(marked.Success ? "Work on it." : "Nothing to do with work.")}\"}}";
+            });
+            chunks = [Delta(new JsonObject { ["content"] = string.Join('\n', lines) }), Finish("stop"), Usage(100, 0, 20)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
         // A chat's title: "Title: <the message's first three words>."

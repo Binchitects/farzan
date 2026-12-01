@@ -62,13 +62,13 @@ const number = (s: string) => (s.trim() === '' ? null : Number(s))
 
 /** The form for a key's name and limits (each empty: as many as you may). */
 function KeyDialog({ title, start, onClose, onSave, saving }: {
-  title: string; start?: OwnKey; onClose: () => void; onSave: (body: { name: string; projectId?: string } & KeyLimits) => void; saving: boolean
+  title: string; start?: OwnKey; onClose: () => void; onSave: (body: { name: string; projectId?: string | null; setProject?: boolean } & KeyLimits) => void; saving: boolean
 }) {
   const own = start?.limits
-  // A new key may be a project's: one of those the person adds to.
-  const projects = useQuery({ ...projectsQuery, enabled: !start })
+  // A key may be a project's: one of those the person adds to; its owner moves it (what it asks from then on counts there).
+  const projects = useQuery(projectsQuery)
   const open = (projects.data ?? []).filter((p) => p.status === 'active' && (p.role === 'owner' || p.role === 'contributor'))
-  const [project, setProject] = useState('none')
+  const [project, setProject] = useState(start?.projectId ?? 'none')
   const [form, setForm] = useState({
     name: start?.name ?? '',
     requestsPerMinute: own?.requestsPerMinute?.toString() ?? '',
@@ -85,7 +85,7 @@ function KeyDialog({ title, start, onClose, onSave, saving }: {
       tokensPerMinute: number(form.tokensPerMinute),
       parallel: number(form.parallel),
       monthlyBudget: number(form.monthlyBudget),
-      ...(project !== 'none' ? { projectId: project } : {}),
+      ...(start ? { projectId: project === 'none' ? null : project, setProject: project !== (start.projectId ?? 'none') } : project !== 'none' ? { projectId: project } : {}),
     })
   }
   return (
@@ -99,10 +99,13 @@ function KeyDialog({ title, start, onClose, onSave, saving }: {
           <Field label="Name" hint="What uses it: CI, laptop, a script.">
             <Input value={form.name} onChange={set('name')} maxLength={80} required autoFocus />
           </Field>
-          {!start && open.length > 0 && (
-            <Field label="For a project" hint="Its requests count to the project (those that name no other), as Code Arena's sessions do.">
+          {(open.length > 0 || start?.projectId) && (
+            <Field
+              label="For a project"
+              hint={`Its requests count to the project (those that name no other with the X-Arena-Project header or metadata.project), as Code Arena's sessions do.${start ? ' A change applies to what it asks from now on.' : ''}`}
+            >
               <Select value={project} onValueChange={setProject}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="For a project">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -152,7 +155,7 @@ export function OwnKeys() {
   const [editing, setEditing] = useState<OwnKey | 'new' | null>(null)
   const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ownKeysKey }), queryClient.invalidateQueries({ queryKey: ['account', 'keys'] })])
   const make = useMutation({
-    mutationFn: (body: { name: string; projectId?: string } & KeyLimits) => api<{ apiKey: string; key: OwnKey }>('/api/account/keys/own', { body }),
+    mutationFn: (body: { name: string; projectId?: string | null } & KeyLimits) => api<{ apiKey: string; key: OwnKey }>('/api/account/keys/own', { body }),
     onSuccess: async () => {
       setEditing(null)
       await refresh()
@@ -160,7 +163,7 @@ export function OwnKeys() {
     onError: (e) => toast.error(errorMessage(e)),
   })
   const change = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: { name: string } & KeyLimits }) => api<OwnKey>(`/api/account/keys/own/${id}`, { method: 'PUT', body }),
+    mutationFn: ({ id, body }: { id: string; body: { name: string; projectId?: string | null; setProject?: boolean } & KeyLimits }) => api<OwnKey>(`/api/account/keys/own/${id}`, { method: 'PUT', body }),
     onSuccess: async (k) => {
       setEditing(null)
       toast.success(`${k.name}: ${limitsText(k.effective)}`)

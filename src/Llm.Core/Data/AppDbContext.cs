@@ -1196,6 +1196,11 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Refusal).HasMaxLength(16);
             e.Property(x => x.Error).HasMaxLength(500);
             e.Property(x => x.SourceId).HasMaxLength(100);
+            e.Property(x => x.ProjectSource).HasMaxLength(12);
+            e.Property(x => x.ProjectFit).HasMaxLength(12);
+            e.Property(x => x.ProjectFitReason).HasMaxLength(300);
+            // What the project judge has still to read: newest first, those with no project it has not judged.
+            e.HasIndex(x => new { x.StartedAt, x.UserId }).HasDatabaseName("ix_requests_to_judge").HasFilter("project_id IS NULL AND project_fit IS NULL");
             // The month's spend by person and credit (the credit page, the ledger) reads this index alone.
             e.HasIndex(x => x.StartedAt).IncludeProperties(x => new { x.Person, x.CreditKind, x.Cost });
             e.HasIndex(x => new { x.Person, x.StartedAt });

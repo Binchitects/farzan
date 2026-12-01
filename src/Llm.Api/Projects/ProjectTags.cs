@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Llm.Api.Access;
 using Llm.Core.Data;
 using Llm.Core.Gateway;
+using Llm.Core.Identity;
 using Llm.Core.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,16 +70,21 @@ public static class ProjectTags
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
+            // How the caller named its project is kept only once the project is taken (below).
+            var named = row.ProjectSource;
+            row.ProjectSource = null;
             if (row.UserId is not { } user)
             {
                 continue;
             }
+            row.ProjectSource = named;
             // Named nothing: the key's project, else the one put on the person.
             if (chatIds[i] is null && projectIds[i] is null)
             {
                 if (row.KeyHash is { } hash && keyProjects.TryGetValue(hash, out var kp))
                 {
                     row.ProjectId = kp;
+                    row.ProjectSource = "key";
                 }
                 else
                 {
@@ -88,6 +94,7 @@ public static class ProjectTags
                         forced[user] = put;
                     }
                     row.ProjectId = put;
+                    row.ProjectSource = put is null ? null : "forced";
                 }
                 continue;
             }
@@ -97,6 +104,7 @@ public static class ProjectTags
                 row.ProjectId = c.WorkProjectId;
                 if (c.WorkProjectId is not null)
                 {
+                    row.ProjectSource = "chat";
                     continue;
                 }
             }
@@ -111,9 +119,45 @@ public static class ProjectTags
                 if (may)
                 {
                     row.ProjectId = pid;
+                    row.ProjectSource = row.ProjectSource is "header" or "metadata" ? row.ProjectSource : "tag";
                 }
             }
         }
+    }
+
+    /// <summary>The header a caller names the project of its request with (a project's id or name).</summary>
+    public const string ProjectHeader = "X-Arena-Project";
+
+    /// <summary>
+    /// The project a request names itself, with the X-Arena-Project header or metadata.project (an id, or the name of a project):
+    /// an active project the person may add to, and how it was named; or why it is refused. Nothing named: neither.
+    /// </summary>
+    public static async Task<(Guid? Project, string? Source, string? Refusal)> RequestedAsync(HttpContext http, System.Text.Json.Nodes.JsonObject? json, AppUser user,
+        AppDbContext db, AccessService access, CancellationToken ct)
+    {
+        var (asked, source) = http.Request.Headers[ProjectHeader].ToString().Trim() is { Length: > 0 } h ? (h, "header")
+            : json?["metadata"]?["project"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var m) && m.Trim() is { Length: > 0 } mt ? (mt, "metadata")
+            : (null, null);
+        if (asked is null)
+        {
+            return (null, null, null);
+        }
+        if (asked.Length > 200)
+        {
+            return (null, null, "A project is named by its id or its name (at most 200 characters).");
+        }
+        var candidates = Guid.TryParse(asked, out var id)
+            ? await db.Projects.AsNoTracking().Where(p => p.Id == id && p.Status == Project.Active).ToListAsync(ct)
+            : await db.Projects.AsNoTracking().Where(p => p.Status == Project.Active && EF.Functions.ILike(p.Name, asked.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal), "\\")).ToListAsync(ct);
+        var membership = await access.MembershipAsync(user, ct);
+        foreach (var p in candidates)
+        {
+            if (ProjectAccess.Holds(await ProjectAccess.RoleAsync(db, p, user.Id, membership, ct), ProjectMember.Contributor))
+            {
+                return (p.Id, source, null);
+            }
+        }
+        return (null, null, $"There is no active project \"{asked}\" you may add to ({(source == "header" ? ProjectHeader : "metadata.project")}): name one of yours, by its id or name, or leave it out.");
     }
 
     /// <summary>A chat put in a project (or taken out: null): every request of it in the ledger counts there from now on.</summary>

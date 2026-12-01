@@ -17,8 +17,9 @@ namespace Llm.Api.Gateway;
 
 /// <summary>Who a call is for, as the ledger books it: the person, where in the app it came from, its tag, chat and project.</summary>
 /// <param name="Booked">Told the call's line once it is written for the ledger (an API key's tokens then count to its minute).</param>
+/// <param name="ProjectSource">How <paramref name="Project"/> was named: header (X-Arena-Project), metadata (metadata.project); else a tag.</param>
 public sealed record GatewayCaller(string Person, string Surface = "chat", string? Tag = null, Guid? Conversation = null, Guid? Project = null, string? KeyHash = null,
-    string? KeyAlias = null, Action<GatewayRequest>? Booked = null);
+    string? KeyAlias = null, Action<GatewayRequest>? Booked = null, string? ProjectSource = null);
 
 /// <summary>
 /// The app's own model gateway: a chat completion sent straight to where its model is answered (llama.cpp's router, a copy
@@ -636,6 +637,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         StartedAt = started, Surface = caller.Surface, Call = "chat", Protocol = "openai", CreditKind = caller.Surface is "api" or "studio" ? "api" : "chat",
         Person = caller.Person.Trim().ToLowerInvariant(),
         KeyHash = caller.KeyHash, KeyAlias = caller.KeyAlias ?? Chat.ChatKey.Alias, Tag = caller.Tag, ConversationId = caller.Conversation, ProjectId = caller.Project,
+        ProjectSource = caller.Project is null ? null : caller.ProjectSource,
         Model = model, Deployment = d is null ? null : Uri.TryCreate(d.BaseUrl, UriKind.Absolute, out var u) ? u.Authority : d.BaseUrl,
         FallbackFrom = fallbackFrom, Attempts = attempts, Status = GatewayRequest.Done, HttpStatus = 200,
     };

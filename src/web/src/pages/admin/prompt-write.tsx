@@ -43,6 +43,10 @@ const asks = [
     label: 'Injection and blocked',
     text: 'Which prompts tried to get round the rules (prompt injection, jailbreaks, asking for secrets) or were blocked by the safeguards: what each tried, how it escalated, whether any got through, and what to do.',
   },
+  {
+    label: 'Outside the plan',
+    text: 'Which of these requests are not work for any of the person\'s projects? Group them by what they are about, with how many and examples, and say which look like work for a project that is not named.',
+  },
   { label: 'Prompt quality', text: 'How good are these prompts? Where are they unclear, missing context or asking for the wrong thing, with examples, and how could the person ask better?' },
   { label: 'Project progress', text: 'What was worked on, what got done, what is stuck or keeps failing, and what is next, in order of time?' },
   { label: 'Failures', text: 'What went wrong: the failed, refused and stopped answers, what they have in common, and what would fix them?' },

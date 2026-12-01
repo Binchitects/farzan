@@ -12,7 +12,10 @@ namespace Llm.Api.Quality;
 
 /// <summary>What the numbers of a filtered log are on: the person, the model, the project, the chat, where, the time, and the verdict.</summary>
 public sealed record LogNumbersFilter(string? Person = null, string? Model = null, Guid? Project = null, Guid? Run = null, string? Source = null,
-    DateTimeOffset? From = null, DateTimeOffset? To = null, string? Verdict = null);
+    DateTimeOffset? From = null, DateTimeOffset? To = null, string? Verdict = null, string? Fit = null);
+
+/// <summary>How requests got their project, or why they have none: a chat's, a key's, a header's…, or the judge's reading.</summary>
+public sealed record LogFit(string Project, string How, int Requests, decimal Cost);
 
 public sealed record LogCount(string Name, int Requests, long Input, long Cached, long Output, decimal Cost);
 
@@ -28,7 +31,7 @@ public sealed record LogVerdict(string Detector, string Outcome, int Count);
 /// </summary>
 public sealed record LogNumbers(DateTimeOffset From, DateTimeOffset To, int Requests, int People, long Input, long Cached, long Output, decimal Cost,
     IReadOnlyList<LogCount> Models, IReadOnlyList<LogCount> Persons, IReadOnlyList<LogDay> Days, IReadOnlyList<LogVerdict> Safeguards, int Blocked, int InjectionAttempts,
-    IReadOnlyList<string> NotNarrowed);
+    IReadOnlyList<string> NotNarrowed, IReadOnlyList<LogFit>? Fits = null);
 
 /// <summary>
 /// Admin → Prompt log → Analyse (prompts.review): the filtered log's exact numbers, as JSON and as a report file, and the
@@ -81,12 +84,25 @@ public static class PromptLogAnalysis
                 ? db.Conversations.Any(c => c.Id == r.ConversationId && c.WorkProjectId == project)
                 : r.ProjectId == project);
         }
+        // The plan: in a project (how it got there), or not, by the project judge's reading (Projects.ProjectJudge).
+        requests = f.Fit switch
+        {
+            "in-project" => requests.Where(r => r.ProjectId != null),
+            "inferred" => requests.Where(r => r.ProjectSource == "inferred"),
+            "unrelated" or "unjudged" or "no-project" => requests.Where(r => r.ProjectId == null && r.ProjectFit == f.Fit),
+            "unread" => requests.Where(r => r.ProjectId == null && r.ProjectFit == null),
+            _ => requests,
+        };
         requests = f.Source switch
         {
             "chat" => requests.Where(r => r.Surface == "chat"),
             "api" => requests.Where(r => r.Surface == "api" || r.Surface == "studio"),
             _ => requests,
         };
+        var fits = (await requests.GroupBy(r => new { InProject = r.ProjectId != null, r.ProjectSource, r.ProjectFit })
+            .Select(g => new { g.Key.InProject, g.Key.ProjectSource, g.Key.ProjectFit, Count = g.Count(), Cost = g.Sum(x => x.Cost) }).ToListAsync(ct))
+            .Select(g => new LogFit(g.InProject ? "in a project" : "in no project", g.InProject ? g.ProjectSource ?? "booked" : g.ProjectFit ?? "not read yet", g.Count, g.Cost))
+            .OrderByDescending(x => x.Requests).ToList();
         var rows = await requests.Select(r => new Ledger(r.UserId, r.Model, r.StartedAt, r.PromptTokens, r.CachedTokens, r.CompletionTokens, r.Cost)).ToListAsync(ct);
         var ids = rows.Where(r => r.UserId != null).Select(r => r.UserId!.Value).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName ?? "someone", ct);
@@ -122,7 +138,7 @@ public static class PromptLogAnalysis
         verdicts = [.. verdicts.OrderByDescending(v => v.Count).ThenBy(v => v.Detector, StringComparer.Ordinal).ThenBy(v => v.Outcome, StringComparer.Ordinal)];
         return (new LogNumbers(from, to, rows.Count, rows.Where(r => r.UserId != null).Select(r => r.UserId).Distinct().Count(),
             rows.Sum(r => (long)r.PromptTokens), rows.Sum(r => (long)r.CachedTokens), rows.Sum(r => (long)r.CompletionTokens), rows.Sum(r => r.Cost),
-            models, persons, days, verdicts, verdicts.Where(v => v.Outcome == "blocked").Sum(v => v.Count), verdicts.Where(v => v.Detector == "injection").Sum(v => v.Count), []), null);
+            models, persons, days, verdicts, verdicts.Where(v => v.Outcome == "blocked").Sum(v => v.Count), verdicts.Where(v => v.Detector == "injection").Sum(v => v.Count), [], fits), null);
     }
 
     /// <summary>The numbers in Markdown, as the written report carries them: exact, never the model's own.</summary>
@@ -146,6 +162,14 @@ public static class PromptLogAnalysis
                 b.Append(inv, $"| {v.Detector} | {v.Outcome} | {v.Count:N0} |\n");
             }
         }
+        if (n.Fits is { Count: > 0 } fits)
+        {
+            b.Append("\n| Project | How | Requests | Cost |\n|---|---|--:|--:|\n");
+            foreach (var x in fits)
+            {
+                b.Append(inv, $"| {x.Project} | {x.How} | {x.Requests:N0} | {ReportFiles.Money(x.Cost)} |\n");
+            }
+        }
         if (n.NotNarrowed.Count > 0)
         {
             b.Append(inv, $"\nThese numbers are of every request in the time and for the person, model and project chosen; they do not follow the {string.Join(", ", n.NotNarrowed)} filter.\n");
@@ -166,6 +190,8 @@ public static class PromptLogAnalysis
         [new ReportChart("Requests a day", ["Requests"], [.. n.Days.Select(d => (new DateTimeOffset(d.Day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), new double[] { d.Requests }))])],
         [
             Table("By model", n.Models), Table("By person", n.Persons),
+            new ReportTable("Projects: how each request got its own, or why it has none", [new("Project"), new("How"), new("Requests", ReportKind.Number), new("Cost", ReportKind.Money)],
+                [.. (n.Fits ?? []).Select(x => new object?[] { x.Project, x.How, x.Requests, x.Cost })]),
             new ReportTable("What the safeguards did", [new("Detector"), new("Outcome"), new("Times", ReportKind.Number)], [.. n.Safeguards.Select(v => new object?[] { v.Detector, v.Outcome, v.Count })]),
         ],
         by) { ChartsAsTables = true };
@@ -178,7 +204,7 @@ public static class PromptLogAnalysis
     private static string Said(LogNumbersFilter f) => string.Join("; ", new[]
     {
         f.Person is { Length: > 0 } p ? $"person {p}" : null, f.Model is { Length: > 0 } m ? $"model {m}" : null, f.Project is { } pr ? $"project {pr}" : null,
-        f.Run is { } r ? $"run {r}" : null, f.Source is "chat" or "api" ? $"source {f.Source}" : null, f.Verdict is { Length: > 0 } v ? $"verdict {v}" : null,
+        f.Run is { } r ? $"run {r}" : null, f.Fit is { Length: > 0 } fit ? $"plan {fit}" : null, f.Source is "chat" or "api" ? $"source {f.Source}" : null, f.Verdict is { Length: > 0 } v ? $"verdict {v}" : null,
         f.From is { } from ? $"from {from:O}" : null, f.To is { } to ? $"to {to:O}" : null,
     }.OfType<string>());
 

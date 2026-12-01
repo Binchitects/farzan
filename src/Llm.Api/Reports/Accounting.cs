@@ -187,7 +187,18 @@ public static class Accounting
     /// <summary>A uuid as the ledger's rows hold it: its text (LedgerSql gives every value it does not know as text).</summary>
     private static Guid? Uuid(object? v) => v switch { Guid g => g, string s when Guid.TryParse(s, out var g) => g, _ => null };
 
-    private sealed record Used(string? Person, Guid? Project, string Model, string Surface, string Kind, long Requests, long Tokens, double Seconds, decimal Charged, long Input, long Cached, long Output);
+    /// <param name="Fit">For use in no project: the project judge's reading (unrelated, unjudged, no-project), "" while not read yet.</param>
+    /// <summary>Use in no project, by the project judge's reading.</summary>
+    internal static string NoProjectName(string fit) => fit switch
+    {
+        "unrelated" => "(in no project: not project related)",
+        "unjudged" => "(in no project: not judged)",
+        "no-project" => "(in no project: the person is in none)",
+        _ => "(in no project)",
+    };
+
+    private sealed record Used(string? Person, Guid? Project, string Model, string Surface, string Kind, long Requests, long Tokens, double Seconds, decimal Charged, long Input, long Cached, long Output,
+        string Fit = "");
 
     /// <summary>What a report is narrowed to, in words: "model Qwen3-4B, person ann@example.test".</summary>
     public static string Narrowing(AccountFilter f) => string.Join(", ", new[]
@@ -284,13 +295,14 @@ public static class Accounting
         var table = await sql.QueryAsync($"""
             select r.person, r.project_id, coalesce(r.model, ''), coalesce(r.surface, ''), coalesce(r.credit_kind, ''), count(*),
                    coalesce(sum(r.prompt_tokens),0) + coalesce(sum(r.completion_tokens),0), coalesce(sum(r.duration_ms),0) / 1000.0, coalesce(sum(r.cost),0),
-                   coalesce(sum(greatest(r.prompt_tokens - r.cached_tokens, 0)),0), coalesce(sum(r.cached_tokens),0), coalesce(sum(r.completion_tokens),0)
+                   coalesce(sum(greatest(r.prompt_tokens - r.cached_tokens, 0)),0), coalesce(sum(r.cached_tokens),0), coalesce(sum(r.completion_tokens),0),
+                   case when r.project_id is null then coalesce(r.project_fit, '') else '' end
             from gateway.requests r
             where r.started_at >= @from and r.started_at < @to and r.status <> 'refused'{nar}
-            group by 1, 2, 3, 4, 5
+            group by 1, 2, 3, 4, 5, 13
             """, window, ct);
         var rows = table.Rows.Select(r => new Used(((string?)r[0])?.ToLowerInvariant(), Uuid(r[1]), (string)r[2]!, (string)r[3]!, (string)r[4]!, Num(r[5]), Num(r[6]),
-            Dbl(r[7]), Dec(r[8]), Num(r[9]), Num(r[10]), Num(r[11]))).ToList();
+            Dbl(r[7]), Dec(r[8]), Num(r[9]), Num(r[10]), Num(r[11]), (string)r[12]!)).ToList();
         var byTime = (await sql.QueryAsync($"""
             select floor(extract(epoch from r.started_at)/@secs)*@secs, count(*), coalesce(sum(r.prompt_tokens),0) + coalesce(sum(r.completion_tokens),0), coalesce(sum(r.cost),0)
             from gateway.requests r
@@ -396,8 +408,9 @@ public static class Accounting
         var ids = rows.Where(r => r.Project is not null).Select(r => r.Project!.Value).Distinct().ToList();
         var names = await db.Projects.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         int PeopleIn(IEnumerable<Used> some) => some.Select(x => x.Person).Where(p => p is not null).Distinct().Count();
-        var projects = rows.GroupBy(r => r.Project)
-            .Select(g => Row("project", g.Key, g.Key is { } id ? names.GetValueOrDefault(id) ?? "(a deleted project)" : "(in no project)", null, null, PeopleIn(g), g)).ToList();
+        // Use in no project split by the project judge's reading: outside every project of the person's, not judged, of people in none, not read yet.
+        var projects = rows.GroupBy(r => (r.Project, r.Project is null ? r.Fit : ""))
+            .Select(g => Row("project", g.Key.Project, g.Key.Project is { } id ? names.GetValueOrDefault(id) ?? "(a deleted project)" : NoProjectName(g.Key.Item2), null, null, PeopleIn(g), g)).ToList();
         var models = rows.GroupBy(r => r.Model).Select(g => Row("model", null, g.Key.Length > 0 ? g.Key : "(no model)", null, null, PeopleIn(g), g) with { Key = g.Key }).ToList();
         var sources = rows.GroupBy(r => r.Surface).Select(g => Row("source", null, Projects.ProjectReport.Surface(g.Key), null, null, PeopleIn(g), g) with { Key = g.Key }).ToList();
         var kinds = rows.GroupBy(r => r.Kind).Select(g => Row("kind", null, KindName(g.Key), null, null, PeopleIn(g), g) with { Key = g.Key }).ToList();

@@ -782,6 +782,8 @@ controls:
       nist800171: [03.01.01, 03.01.05]
     docs: [chat.md#projects, code-arena.md#projects]
     tests:
+      - Llm.Tests/ProjectFitTests.A_request_names_its_project_by_header_or_metadata_one_not_theirs_is_refused_and_an_owner_moves_their_key_into_a_project
+      - Llm.Tests/ProjectFitTests.Requests_with_no_project_are_read_against_the_persons_projects_an_api_keys_judged_like_any_and_words_not_kept_are_not_judged
       - Llm.Tests/ProjectTests.A_project_s_people_hold_their_roles_and_it_is_not_there_for_anyone_else
       - Llm.Tests/ProjectTests.A_global_project_is_everyones_to_add_to_and_making_one_is_a_permission
       - Llm.Tests/ProjectTests.A_projects_usage_is_its_chats_requests_and_those_tagged_with_it_and_a_moved_chat_takes_its_own

@@ -22,7 +22,8 @@ public sealed record KeyLimitsSet(int? RequestsPerMinute, int? TokensPerMinute, 
 
 /// <summary>A key asked for, or changed: its name and its own limits (each null: as many as the person may).</summary>
 /// <param name="ProjectId">For a new key: a project the person may add to, whose key it is (its requests count there).</param>
-public sealed record KeyRequest(string? Name, int? RequestsPerMinute, int? TokensPerMinute, int? Parallel, decimal? MonthlyBudget, Guid? ProjectId = null);
+/// <param name="SetProject">On a change: ProjectId is the key's project from now on (null: none), else the project stays.</param>
+public sealed record KeyRequest(string? Name, int? RequestsPerMinute, int? TokensPerMinute, int? Parallel, decimal? MonthlyBudget, Guid? ProjectId = null, bool SetProject = false);
 
 /// <summary>Why a key could not be made, changed or revoked: said to the person as it is.</summary>
 public sealed class OwnKeyException(int status, string code, string message) : Exception(message)
@@ -108,15 +109,9 @@ public sealed class OwnKeys(AppDbContext db, ApiKeys keys, RateLimits rateLimits
             throw new OwnKeyException(429, "too_many_keys",
                 $"You made {PeopleService.OwnKeysPerHour} new keys in the last hour, the most there may be. Make the next in {minutes} minute{(minutes == 1 ? "" : "s")}.");
         }
-        // A project's key: of a project the person may add to, active.
         if (request.ProjectId is { } project)
         {
-            var membership = await access.MembershipAsync(user, ct);
-            if (await db.Projects.AsNoTracking().SingleOrDefaultAsync(x => x.Id == project && x.Status == Llm.Core.Projects.Project.Active, ct) is not { } p
-                || !Projects.ProjectAccess.Holds(await Projects.ProjectAccess.RoleAsync(db, p, user.Id, membership, ct), Llm.Core.Projects.ProjectMember.Contributor))
-            {
-                throw new OwnKeyException(403, "project", "That project is not one you may add to.");
-            }
+            await MayUseProjectAsync(user, project, ct);
         }
         var limits = new OwnLimits(request.RequestsPerMinute, request.TokensPerMinute, request.Parallel, request.MonthlyBudget);
         var person = (await rateLimits.ForAsync(user, ct)).Key;
@@ -170,6 +165,15 @@ public sealed class OwnKeys(AppDbContext db, ApiKeys keys, RateLimits rateLimits
             own.Name = name;
         }
         (own.RequestsPerMinute, own.TokensPerMinute, own.Parallel, own.MonthlyBudget) = (request.RequestsPerMinute, request.TokensPerMinute, request.Parallel, request.MonthlyBudget);
+        // The project its requests count to from now on (those before stay where they were booked).
+        if (request.SetProject && request.ProjectId != own.ProjectId)
+        {
+            if (request.ProjectId is { } project)
+            {
+                await MayUseProjectAsync(user, project, ct);
+            }
+            own.ProjectId = request.ProjectId;
+        }
         await db.SaveChangesAsync(ct);
         places.Forget(token);
         await audit.WriteAsync("person.key_changed", user.UserName, detail: $"{own.Name}: {Describe(own)}", actor: user);
@@ -188,6 +192,17 @@ public sealed class OwnKeys(AppDbContext db, ApiKeys keys, RateLimits rateLimits
         await keys.RevokeAsync([token], ct);
         places.Forget(token);
         await audit.WriteAsync("person.key_revoked", user.UserName, detail: own?.Name ?? key.Alias, actor: user);
+    }
+
+    /// <summary>A project's key: of an active project the person may add to.</summary>
+    private async Task MayUseProjectAsync(AppUser user, Guid project, CancellationToken ct)
+    {
+        var membership = await access.MembershipAsync(user, ct);
+        if (await db.Projects.AsNoTracking().SingleOrDefaultAsync(x => x.Id == project && x.Status == Llm.Core.Projects.Project.Active, ct) is not { } p
+            || !Projects.ProjectAccess.Holds(await Projects.ProjectAccess.RoleAsync(db, p, user.Id, membership, ct), Llm.Core.Projects.ProjectMember.Contributor))
+        {
+            throw new OwnKeyException(403, "project", "That project is not one you may add to.");
+        }
     }
 
     private async Task<GatewayKey> KeyOfAsync(AppUser user, string token, CancellationToken ct) =>
@@ -209,7 +224,7 @@ public sealed class OwnKeys(AppDbContext db, ApiKeys keys, RateLimits rateLimits
         string.Join(", ", new[]
         {
             k.RequestsPerMinute is { } r ? $"{r} requests a minute" : null, k.TokensPerMinute is { } t ? $"{t} tokens a minute" : null,
-            k.Parallel is { } p ? $"{p} at once" : null, k.MonthlyBudget is { } b ? $"${b} in 30 days" : null,
+            k.Parallel is { } p ? $"{p} at once" : null, k.MonthlyBudget is { } b ? $"${b} in 30 days" : null, k.ProjectId is { } pr ? $"project {pr}" : null,
         }.OfType<string>()) is { Length: > 0 } said ? said : "no limits of its own";
 }
 

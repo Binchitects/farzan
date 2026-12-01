@@ -743,10 +743,18 @@ public static class AnswerCacheEndpoints
             }
             body = Encoding.UTF8.GetBytes(json.ToJsonString());
         }
+        // The project the caller names for this request (a header, or metadata.project): one the person may add to, else refused.
+        var (named, namedBy, notTheirs) = await Projects.ProjectTags.RequestedAsync(http, json, admitted.User, http.RequestServices.GetRequiredService<Core.Data.AppDbContext>(),
+            http.RequestServices.GetRequiredService<Access.AccessService>(), ct);
+        if (notTheirs is not null)
+        {
+            await RefuseAsync(StatusCodes.Status403Forbidden, notTheirs, "project_not_allowed", again: false);
+            return;
+        }
         HttpResponseMessage res;
         try
         {
-            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>()),
+            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy),
                 route.FallbackOf(json!["model"]?.ToString()) is { } fb ? [fb] : [], work, passErrors: true, endpoint: legacy ? "/completions" : "/chat/completions");
         }
         catch (Chat.ChatGatewayException ex)
@@ -900,19 +908,19 @@ public static class AnswerCacheEndpoints
     /// Who an API key's request is for, as the ledger books it: the key's person, a workspace's key as Code's, its tag,
     /// chat and project (Code Arena names them: chat:ID, project:ID); its tokens count to the key's minute once it ends.
     /// </summary>
-    private static GatewayCaller OwnCaller(Admitted a, JsonObject json, IServiceScopeFactory scopes)
+    private static GatewayCaller OwnCaller(Admitted a, JsonObject json, IServiceScopeFactory scopes, Guid? named = null, string? namedBy = null)
     {
         var tags = (json["metadata"]?["tags"] as JsonArray ?? []).Select(t => t is JsonValue v && v.TryGetValue<string>(out var x) ? x : null).OfType<string>().ToList();
         Guid? Id(string prefix) => tags.FirstOrDefault(t => t.StartsWith(prefix, StringComparison.Ordinal)) is { } t && Guid.TryParse(t[prefix.Length..], out var g) ? g : null;
         var tag = tags.FirstOrDefault(t => !t.StartsWith(Projects.ProjectTags.ChatPrefix, StringComparison.Ordinal) && !t.StartsWith(Projects.ProjectTags.ProjectPrefix, StringComparison.Ordinal));
         var limited = a.TokensPerMinute is not null;
-        return new GatewayCaller(a.Key.Email, a.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", tag, Id(Projects.ProjectTags.ChatPrefix), Id(Projects.ProjectTags.ProjectPrefix),
+        return new GatewayCaller(a.Key.Email, a.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", tag, Id(Projects.ProjectTags.ChatPrefix), named ?? Id(Projects.ProjectTags.ProjectPrefix),
             a.Key.Hash, a.Key.Alias, limited ? row => _ = Task.Run(async () =>
             {
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<RateWindows>().AddTokensAsync(a.Key.Hash, row.StartedAt,
                     Math.Max(0, row.PromptTokens - row.CachedTokens) + row.CompletionTokens, CancellationToken.None);
-            }) : null);
+            }) : null, named is null ? null : namedBy);
     }
 
     /// <summary>An error as Anthropic's clients read it, with its Retry-After and rate-limit headers.</summary>

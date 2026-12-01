@@ -1862,6 +1862,46 @@ instead of the model:
   management (keys, people, teams, models, spend) and its pages are not found
   from outside.
 
+### Projects of API requests, and use outside the plan
+
+A request counts to a project when it comes from a chat or Code Arena session in
+it, names it, or comes with a project's key:
+
+- **Named by the request**: the `X-Arena-Project` header, or `metadata.project`
+  in the body (OpenAI's `metadata`), each a project's id or its name. It must be
+  an active project the key's person may add to (contributor or owner);
+  otherwise the request is refused with 403 `project_not_allowed` and why.
+- **The key's project**: a key made for a project (Your account → API keys →
+  **For a project**), or moved into one later by its owner (**Edit**): what it
+  asks from then on counts there; what it asked before stays where it was booked.
+- **Code Arena** names its chat and project with its tags (`chat:ID`,
+  `project:ID`), as before; and a project an admin puts on people or groups
+  takes what names no other.
+
+Each request in the ledger says how it got its project: `chat`, `key`,
+`header`, `metadata`, `tag`, `forced` or `inferred`.
+
+**Use outside the plan.** Settings → API keys → **Judge requests with no
+project** (on as installed): every few minutes the model for small steps
+(or **Model that judges requests with no project**) reads the requests of the
+last 30 days that came with no project, a batch of twenty a person at a time,
+against that person's own projects (their names, descriptions and goals). A
+request that is work for one of them is counted there, marked `inferred`, with
+the model's reason; one that is not is **not project related**. A request made
+with an API key is read exactly as a chat's: it is never taken as unrelated for
+coming through a key. What cannot be read is said so, never called unrelated: a
+request whose words are not kept (the prompt log of API requests off, its model
+left out of it, kept no longer) is **not judged**; the master key's has no
+person; a person in no project has no plan to be outside of. An API request's
+words are its line in the prompt log (the same person, key and model, at that
+time); a chat's, its question. The model's calls are billed to the person, as
+their chats' small steps are.
+
+Admin → Accounting splits use in no project into *not project related*, *not
+judged* and *the person is in none*; the prompt log's **Numbers** has a **Plan**
+filter and a table of how each request got its project or why it has none, and
+**Analyse and report** a ready-made ask, **Outside the plan**.
+
 ### Rate limits for API keys
 
 How much each API key may use a minute at the gateway: **requests a minute**,

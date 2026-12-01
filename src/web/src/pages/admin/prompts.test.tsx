@@ -244,6 +244,9 @@ describe('prompt log', () => {
     expect(screen.getByRole('table', { name: 'What the safeguards did' })).toHaveTextContent('injection')
     expect(screen.getByRole('link', { name: /Excel/ }).getAttribute('href')).toContain('person=ann')
     expect(calls.some((c) => c.path.startsWith('/api/admin/prompts/numbers?') && c.path.includes('person=ann') && c.path.includes('source=api'))).toBe(true)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Plan' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Not project related' }))
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith('/api/admin/prompts/numbers?') && c.path.includes('fit=unrelated'))).toBe(true))
   })
 
   it('is in the menu only for those who may review prompts', () => {

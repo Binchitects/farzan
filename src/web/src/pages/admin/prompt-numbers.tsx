@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Field } from '@/components/ui/field'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Download } from 'lucide-react'
 import { QueryError } from '@/components/app/query-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -30,6 +33,19 @@ export interface LogNumbers {
   safeguards: { detector: string; outcome: string; count: number }[]
   blocked: number
   injectionAttempts: number
+  /** How requests got their project, or why they have none (the project judge's reading). */
+  fits?: { project: string; how: string; requests: number; cost: number }[] | null
+}
+
+/** The plan, as the numbers are narrowed by it: in a project, or not and why. */
+const PLAN: Record<string, string> = {
+  all: 'Any',
+  'in-project': 'In a project',
+  inferred: 'Put in a project by the judge',
+  unrelated: 'Not project related',
+  unjudged: 'Not judged (words not kept)',
+  'no-project': 'Of people in no project',
+  unread: 'Not read yet',
 }
 
 /** The filters the numbers follow: the ledger has no words, tags or tools. */
@@ -50,7 +66,9 @@ const n = (v: number) => v.toLocaleString()
  * and what the safeguards did. Saved as PDF, Excel or CSV. Each look is audited.
  */
 export function PromptNumbers({ filters, query }: { filters: NumbersFilters; query: URLSearchParams }) {
+  const [plan, setPlan] = useState('all')
   const p = new URLSearchParams(query)
+  if (plan !== 'all') p.set('fit', plan)
   if (filters.person) p.set('person', filters.person)
   if (filters.model) p.set('model', filters.model)
   if (filters.source !== 'all') p.set('source', filters.source)
@@ -78,6 +96,20 @@ export function PromptNumbers({ filters, query }: { filters: NumbersFilters; que
         {filters.source !== 'all' ? ` in the ${filters.source === 'api' ? 'API' : 'chat'}` : ''}, {new Date(d.from).toLocaleDateString()} to {new Date(d.to).toLocaleDateString()}.
         Words, tags and tools are not in the ledger: these numbers do not follow those filters.
       </p>
+      <Field label="Plan" className="w-64">
+        <Select value={plan} onValueChange={setPlan}>
+          <SelectTrigger aria-label="Plan">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(PLAN).map(([v, label]) => (
+              <SelectItem key={v} value={v}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
       <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {figures.map(([label, value, note]) => (
           <div key={label} className="rounded-lg border p-3">
@@ -96,6 +128,29 @@ export function PromptNumbers({ filters, query }: { filters: NumbersFilters; que
       </div>
       <Counts title="By model" first="Model" rows={d.models} />
       <Counts title="By person" first="Person" rows={d.persons} />
+      {d.fits && d.fits.length > 0 && (
+        <table className="w-full text-sm" aria-label="Projects">
+          <caption className="mb-1 text-left font-medium">Projects: how each request got its own, or why it has none</caption>
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="py-1">Project</th>
+              <th>How</th>
+              <th className="text-right">Requests</th>
+              <th className="text-right">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.fits.map((x) => (
+              <tr key={`${x.project}-${x.how}`} className="border-t">
+                <td className="py-1">{x.project}</td>
+                <td>{x.how}</td>
+                <td className="text-right tabular-nums">{n(x.requests)}</td>
+                <td className="text-right tabular-nums">{money(x.cost)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {d.safeguards.length > 0 && (
         <table className="w-full text-sm" aria-label="What the safeguards did">
           <caption className="mb-1 text-left font-medium">What the safeguards did</caption>

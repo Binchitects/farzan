@@ -5923,9 +5923,24 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pictures");
 
+                    b.Property<string>("ProjectFit")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("project_fit");
+
+                    b.Property<string>("ProjectFitReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("project_fit_reason");
+
                     b.Property<Guid?>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
+
+                    b.Property<string>("ProjectSource")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("project_source");
 
                     b.Property<int>("PromptTokens")
                         .HasColumnType("integer")
@@ -6010,6 +6025,10 @@ namespace Llm.Core.Data.Migrations
 
                     b.HasIndex("ProjectId", "StartedAt")
                         .HasFilter("project_id IS NOT NULL");
+
+                    b.HasIndex("StartedAt", "UserId")
+                        .HasDatabaseName("ix_requests_to_judge")
+                        .HasFilter("project_id IS NULL AND project_fit IS NULL");
 
                     b.HasIndex("UserId", "StartedAt");
 
