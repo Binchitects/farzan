@@ -1550,13 +1550,35 @@ median and the 95th percentile, tokens), the chat's answers by model, the
 people who asked most, the tags and each day; **CSV** saves it. Each report
 is in the audit log as `prompts.report`.
 
-**Write a report** writes one on the lines the filters find now (up to 2,000,
-newest first) with a model you choose, as you (your credit and safeguards):
-say what it is about, or pick a ready-made ask (prompt quality, a project's
-progress, failures, topics). A long log is read a part at a time, then one
-report is written from the notes; it shows as it is written and **Markdown**
-saves it. Each is in the audit log as `prompts.report.written`, with the
-filters, the model and how many lines.
+**Safeguards** filters by what the safeguards did: blocked, injection attempts
+(any rule looking for injection that acted), masked, warned, asked for a reason,
+sent to another model or logged only. Those lines are the safeguards' own
+records (a blocked question never reached its chat), marked **Safeguards**, with
+the rule and what it found; a rule that only monitors is left out.
+
+**Numbers** counts every request the person, model, place (chat or API), chat
+and time chosen match, from the ledger (what usage and accounting count, never
+only the lines a model reads): requests and people, tokens in (those read from
+the cache apart) and out, cost, by model and by person, and what the safeguards
+did by detector and outcome, with the blocks and the injection signs. The words,
+tag and tool filters are not in the ledger: the numbers say they do not follow
+them. **PDF**, **Excel** and **CSV** save them. Each look is audited
+(`prompts.numbers`, `prompts.numbers.file`).
+
+**Analyse and report** writes a report on the lines the filters find now (up to
+2,000, newest first) with a model you choose, as you (your credit and
+safeguards): say what it is about, or pick a ready-made ask (a person's
+prompting skill, injection attempts and blocked prompts, prompt quality, a
+project's progress, failures, topics). A long log is read a part at a time, then
+one report is written from the notes; it shows as it is written. Under it the
+exact numbers above are put as they are (the model is given them and told to use
+no other totals). **PDF**, **Word** and **Markdown** save it
+(`prompts.report.file`). **Against history**, on any line, reads that one prompt
+against its person's whole log (or against the filtered lines, when the log is
+narrowed to that person): whether it is like their usual prompts, new, a repeat
+or an escalation, and what the lines around it show. Each is in the audit log
+as `prompts.report.written`, with the filters, the model, how many lines and
+whether one prompt was read against them.
 
 Search by words (in the question, and in an API answer), by person (user name
 or email), by state and by where (all, chat, API); **Older** goes on 50 at a

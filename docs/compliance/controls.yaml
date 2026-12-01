@@ -733,6 +733,7 @@ controls:
       airmf: [MEASURE 2.10]
     docs: [compliance/README.md#personal-and-health-data]
     tests:
+      - Llm.Tests/PromptLogAnalysisTests.The_numbers_count_every_request_the_filters_match_with_the_safeguards_verdicts_for_reviewers_only_and_audited
       - Llm.Tests/PersonalDataTests.Health_and_identity_data_are_found_by_what_names_them_and_their_check_digits
       - Llm.Tests/PersonalDataTests.A_wrong_check_digit_or_a_number_nothing_names_is_not_taken_for_one
       - Llm.Tests/PersonalDataTests.The_apps_log_lines_carry_no_personal_data_but_keep_the_addresses_security_needs

@@ -116,6 +116,24 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   return data as T
 }
 
+/** A file the API makes (a report as PDF, Word or Excel): its bytes and the name the server gave it. Errors as api() throws them. */
+export async function apiFile(path: string, init: ApiInit = {}): Promise<{ blob: Blob; name: string }> {
+  const res = await fetch(path, {
+    method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
+    signal: init.signal,
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'fetch', ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...init.headers },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  if (!res.ok) {
+    const data = safeJson(await res.text()) as { status?: string; error?: string; title?: string } | undefined
+    throw new ApiError(res.status, data?.status ?? String(res.status), data?.error ?? data?.title ?? `Request failed (HTTP ${res.status}).`, data)
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const name = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'file'
+  return { blob: await res.blob(), name: decodeURIComponent(name) }
+}
+
 function safeJson(text: string): unknown {
   try {
     return JSON.parse(text)

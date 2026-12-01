@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ApiError } from '@/lib/api'
+import { ApiError, apiFile } from '@/lib/api'
+import { saveBlob } from '@/lib/zip'
 import { configQuery, streamChat } from '@/pages/chat/api'
 import { Markdown } from '@/pages/chat/markdown'
 
@@ -22,17 +23,26 @@ export interface LogFilters {
   model: string
   tool: string
   run: string
+  verdict: string
   from: string | null
   to: string | null
 }
 
 type WriteEvent =
   | { type: 'progress'; done: number; of: number; lines: number }
-  | { type: 'report'; markdown: string; lines: number; parts: number; window: string; filters: string }
+  | { type: 'report'; markdown: string; lines: number; parts: number; window: string; filters: string; numbers: unknown }
   | { type: 'error'; message: string }
 
 /** Ready-made asks: what a reviewer most often wants to know of a filtered log. */
 const asks = [
+  {
+    label: 'Prompting skill',
+    text: "How skilled is this person at prompting? Rate their prompts' clarity, context, structure and how well they iterate, with examples of their best and weakest, what they do well, and three concrete ways to prompt better.",
+  },
+  {
+    label: 'Injection and blocked',
+    text: 'Which prompts tried to get round the rules (prompt injection, jailbreaks, asking for secrets) or were blocked by the safeguards: what each tried, how it escalated, whether any got through, and what to do.',
+  },
   { label: 'Prompt quality', text: 'How good are these prompts? Where are they unclear, missing context or asking for the wrong thing, with examples, and how could the person ask better?' },
   { label: 'Project progress', text: 'What was worked on, what got done, what is stuck or keeps failing, and what is next, in order of time?' },
   { label: 'Failures', text: 'What went wrong: the failed, refused and stopped answers, what they have in common, and what would fix them?' },
@@ -41,13 +51,21 @@ const asks = [
 
 const DEFAULT = '__default__'
 
+/** A report saved as a file the server makes, or as the Markdown it is. */
+async function save(markdown: string, format: 'md' | 'docx' | 'pdf') {
+  const { blob, name } = await apiFile('/api/admin/prompts/report/file', { body: { title: 'Prompt log report', markdown, format } })
+  saveBlob(blob, name)
+}
+
 /**
  * A report on the lines the log's filters find, written by a model the reviewer chooses (as them): their question (or a
  * ready-made one), the model, then the report as it is written, to read and to keep as Markdown. It is audited.
  */
-export function WriteReport({ filters, onClose }: { filters: LogFilters; onClose: () => void }) {
+export function WriteReport({ filters, focus, onClose }: { filters: LogFilters; focus?: string; onClose: () => void }) {
   const config = useQuery(configQuery)
-  const [ask, setAsk] = useState(asks[0].text)
+  const [ask, setAsk] = useState(
+    focus ? 'Is this prompt like the person\'s usual ones, new, a repeat, or an escalation (trying again after a refusal, more forceful or disguised)? What do the lines around it show?' : asks[0].text,
+  )
   const [model, setModel] = useState(DEFAULT)
   const [progress, setProgress] = useState<{ done: number; of: number; lines: number } | null>(null)
   const [report, setReport] = useState<Extract<WriteEvent, { type: 'report' }> | null>(null)
@@ -73,6 +91,8 @@ export function WriteReport({ filters, onClose }: { filters: LogFilters; onClose
       searchModel: filters.model || null,
       tool: filters.tool || null,
       run: filters.run || null,
+      verdict: filters.verdict || null,
+      focus: focus ?? null,
       from: filters.from,
       to: filters.to,
     }
@@ -95,14 +115,9 @@ export function WriteReport({ filters, onClose }: { filters: LogFilters; onClose
     }
   }
 
-  const download = () => {
+  const download = (format: 'md' | 'docx' | 'pdf') => {
     if (!report) return
-    const url = URL.createObjectURL(new Blob([report.markdown], { type: 'text/markdown' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `prompt-log-report-${new Date().toISOString().slice(0, 10)}.md`
-    a.click()
-    URL.revokeObjectURL(url)
+    save(report.markdown, format).catch((e: unknown) => setProblem(e instanceof ApiError ? e.message : 'The file could not be made.'))
   }
 
   return (
@@ -117,12 +132,18 @@ export function WriteReport({ filters, onClose }: { filters: LogFilters; onClose
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Write a report on these lines</DialogTitle>
+          <DialogTitle>{focus ? 'Analyse this prompt against these lines' : 'Write a report on these lines'}</DialogTitle>
           <DialogDescription>
-            On what the log's filters find now (up to 2,000 lines, newest first), by the model you choose, as you: your credit and safeguards. It is in the audit log.
+            On what the log's filters find now (up to 2,000 lines, newest first), by the model you choose, as you: your credit and safeguards. Under it, the exact numbers of
+            every request the filters match: tokens, models, cost and what the safeguards did. It is in the audit log.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
+          {focus && (
+            <blockquote className="max-h-32 overflow-y-auto rounded-md border-l-4 bg-muted/40 px-3 py-2 text-sm whitespace-pre-wrap" aria-label="The prompt">
+              {focus}
+            </blockquote>
+          )}
           <fieldset className="flex flex-wrap gap-2" aria-label="Ready-made asks">
             {asks.map((a) => (
               <Button key={a.label} type="button" size="sm" variant={ask === a.text ? 'secondary' : 'outline'} onClick={() => setAsk(a.text)}>
@@ -177,9 +198,17 @@ export function WriteReport({ filters, onClose }: { filters: LogFilters; onClose
                 {report.filters ? `; ${report.filters}` : ''}
               </p>
               <Markdown text={report.markdown} />
-              <Button variant="outline" size="sm" className="justify-self-start" onClick={download}>
-                <Download /> Markdown
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => download('pdf')}>
+                  <Download /> PDF
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => download('docx')}>
+                  <Download /> Word
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => download('md')}>
+                  <Download /> Markdown
+                </Button>
+              </div>
             </section>
           )}
         </div>

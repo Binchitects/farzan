@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CircleCheck, CircleStop, CircleX, Clock, Download, FileText, LoaderCircle, Tag } from 'lucide-react'
+import { Ban, CircleCheck, CircleStop, CircleX, Clock, Download, FileText, LoaderCircle, ScanSearch, Tag } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -26,12 +26,14 @@ import { useTimeWindow } from '@/lib/use-time-window'
 import { cn } from '@/lib/utils'
 import { Markdown } from '@/pages/chat/markdown'
 import { PromptDetail } from './prompt-detail'
+import { PromptNumbers } from './prompt-numbers'
 import { WriteReport } from './prompt-write'
 
 type State = 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'refused'
 
 interface Logged {
-  source: 'chat' | 'api'
+  /** Where it was asked; "safeguard": a safeguards' record (a verdict's line: a blocked question never reached its chat). */
+  source: 'chat' | 'api' | 'safeguard'
   /** The question (a chat's message, an API request's line): what its tags and summary are set on. */
   id?: string | null
   /** Its tags (a chat question: its chat's) and what it is about. */
@@ -68,6 +70,17 @@ interface LoggedFile {
 
 type Source = 'all' | 'chat' | 'api'
 
+/** What the safeguards did, as the log is filtered by it: its lines are their records. */
+const verdicts: Record<string, string> = {
+  blocked: 'Blocked',
+  injection: 'Injection attempts',
+  masked: 'Masked',
+  warned: 'Warned',
+  justified: 'Asked for a reason',
+  rerouted: 'Sent to another model',
+  logged: 'Logged only',
+}
+
 /** Each state's badge: its words, icon and colour. */
 const states: Record<State, { label: string; icon: ReactNode; variant: 'default' | 'secondary' | 'success' | 'warning' | 'destructive' }> = {
   waiting: { label: 'Waiting', icon: <Clock />, variant: 'secondary' },
@@ -85,12 +98,14 @@ const states: Record<State, { label: string; icon: ReactNode; variant: 'default'
  */
 export function PromptLogPage() {
   // What is searched, in the address: a link opens the same search, a reload keeps it.
-  const filters = useFilters(['q', 'person', 'source', 'state', 'tag', 'model', 'tool', 'run'] as const, { source: 'all', state: 'all' })
+  const filters = useFilters(['q', 'person', 'source', 'state', 'tag', 'model', 'tool', 'run', 'verdict'] as const, { source: 'all', state: 'all' })
   const search = { ...filters.values, source: filters.values.source as Source, state: filters.values.state as State | 'all' }
   const setSearch = (next: Partial<typeof search>) => filters.set(next)
   const [form, setForm] = useState({ q: search.q, person: search.person, model: search.model, tool: search.tool })
   const [view, setView] = useState('log')
   const [writing, setWriting] = useState(false)
+  // One prompt to read against the lines: its person's whole log, or the filtered lines.
+  const [focus, setFocus] = useState<{ text: string; person: string | null } | null>(null)
   const known = useQuery(tagsQuery)
   // When it was asked, in the address; any time until a window is chosen.
   const time = useTimeWindow({ from: allTime.from, to: 'now' })
@@ -107,6 +122,7 @@ export function PromptLogPage() {
       if (search.model) p.set('model', search.model)
       if (search.tool) p.set('tool', search.tool)
       if (search.run) p.set('run', search.run)
+      if (search.verdict) p.set('verdict', search.verdict)
       if (pageParam) p.set('before', pageParam)
       return api<{ items: Logged[]; next: string | null }>(`/api/admin/prompts?${p}`, { signal })
     },
@@ -127,8 +143,12 @@ export function PromptLogPage() {
       <Tabs value={view} onValueChange={setView}>
         <TabsList className="mb-4">
           <TabsTrigger value="log">Log</TabsTrigger>
+          <TabsTrigger value="numbers">Numbers</TabsTrigger>
           <TabsTrigger value="report">Report</TabsTrigger>
         </TabsList>
+        <TabsContent value="numbers">
+          <PromptNumbers filters={{ person: search.person, model: search.model, source: search.source, verdict: search.verdict, run: search.run }} query={time.query()} />
+        </TabsContent>
         <TabsContent value="report">
           <PromptReport />
         </TabsContent>
@@ -156,6 +176,21 @@ export function PromptLogPage() {
               {(Object.keys(states) as State[]).map((s) => (
                 <SelectItem key={s} value={s}>
                   {states[s].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field label="Safeguards" className="w-48">
+          <Select value={search.verdict || 'any'} onValueChange={(verdict) => setSearch({ verdict: verdict === 'any' ? '' : verdict })}>
+            <SelectTrigger aria-label="Safeguards">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="any">Any verdict</SelectItem>
+              {Object.entries(verdicts).map(([v, label]) => (
+                <SelectItem key={v} value={v}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -191,7 +226,7 @@ export function PromptLogPage() {
         <TimeWindow value={time.range} onChange={time.set} presets={[allTime, ...reportPresets]} />
         <Button type="submit">Search</Button>
         <Button type="button" variant="outline" onClick={() => setWriting(true)}>
-          <FileText /> Write a report
+          <FileText /> Analyse and report
         </Button>
         {filters.active > 0 && (
           <Button
@@ -220,13 +255,25 @@ export function PromptLogPage() {
           onClose={() => setWriting(false)}
         />
       )}
+      {focus && (
+        <WriteReport
+          focus={focus.text}
+          // The person's whole log by default (any time, every filter but theirs off); the filtered lines when they were narrowed to that person.
+          filters={
+            search.person && focus.person && search.person === focus.person
+              ? { ...search, from: time.query().get('from'), to: time.query().get('to') }
+              : { q: '', person: focus.person ?? '', source: 'all', state: 'all', tag: '', model: '', tool: '', run: '', verdict: '', from: null, to: null }
+          }
+          onClose={() => setFocus(null)}
+        />
+      )}
       {log.error && <QueryError error={log.error} retry={() => log.refetch()} />}
       {log.isPending && <Skeleton className="h-40" />}
       {log.data && items.length === 0 && <p className="text-sm text-muted-foreground">Nothing found.</p>}
       <ul className="grid gap-4" aria-label="Prompt log">
         {items.map((i, n) => (
           <li key={`${i.at}-${i.source}-${n}`}>
-            <Entry item={i} />
+            <Entry item={i} onAnalyse={() => setFocus({ text: i.question, person: i.person?.userName ?? null })} />
           </li>
         ))}
       </ul>
@@ -241,7 +288,7 @@ export function PromptLogPage() {
   )
 }
 
-function Entry({ item: i }: { item: Logged }) {
+function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) {
   const [tagging, setTagging] = useState(false)
   const [whole, setWhole] = useState(false)
   const queryClient = useQueryClient()
@@ -265,7 +312,7 @@ function Entry({ item: i }: { item: Logged }) {
             ) : (
               <span className="text-muted-foreground">{name}</span>
             )}
-            <Badge variant="outline">{i.source === 'api' ? 'API' : 'Chat'}</Badge>
+            <Badge variant="outline">{i.source === 'api' ? 'API' : i.source === 'safeguard' ? 'Safeguards' : 'Chat'}</Badge>
             {i.title && <span className="min-w-0 truncate text-muted-foreground">in “{i.title}”</span>}
             {i.deleted && <Badge variant="outline">chat deleted</Badge>}
             <TagList tags={i.tags} />
@@ -280,20 +327,23 @@ function Entry({ item: i }: { item: Logged }) {
           <time dateTime={i.at} title={new Date(i.at).toLocaleString()} className="text-xs whitespace-nowrap text-muted-foreground">
             {when(i.at)}
           </time>
-          {i.id && (
+          <Button variant="ghost" size="sm" onClick={onAnalyse} title="Read this prompt against the person's whole log">
+            <ScanSearch /> Against history
+          </Button>
+          {i.id && i.source !== 'safeguard' && (
             <Button variant="ghost" size="sm" onClick={() => setWhole(true)}>
               <FileText /> {i.source === 'api' && i.run ? 'The whole run' : 'All of it'}
             </Button>
           )}
-          {i.id && (
+          {i.id && i.source !== 'safeguard' && (
             <Button variant="ghost" size="icon-sm" aria-label="Tags and summary" title={i.source === 'chat' ? 'Tags and summary of its chat' : 'Tags and summary'} onClick={() => setTagging(true)}>
               <Tag />
             </Button>
           )}
         </div>
       </header>
-      {whole && i.id && <PromptDetail source={i.source} id={i.id} run={i.run ?? null} onClose={() => setWhole(false)} />}
-      {i.id && (
+      {whole && i.id && i.source !== 'safeguard' && <PromptDetail source={i.source} id={i.id} run={i.run ?? null} onClose={() => setWhole(false)} />}
+      {i.id && i.source !== 'safeguard' && (
         <TagsDialog
           open={tagging}
           onOpenChange={setTagging}

@@ -32,6 +32,7 @@ public static class PromptLogEndpoints
         g.MapGet("/files/{source}/{id:guid}", FileAsync);
         g.MapPromptLogDetail();
         g.MapPromptLogReports();
+        g.MapPromptLogAnalysis();
     }
 
     /// <summary>A file of a question (a picture, a document) or one its answer made (a picture, a file Python wrote), read at /files/SOURCE/ID.</summary>
@@ -68,6 +69,33 @@ public static class PromptLogEndpoints
         return rounds.Any(r => r.Status == MessageStatus.Stopped) ? (PromptLogEntry.Stopped, null) : (PromptLogEntry.Done, null);
     }
 
+    /// <summary>The safeguards' records of a verdict as lines of the log, newest first: the rule and what it found as the line's error.</summary>
+    private static async Task<List<Row>> VerdictRowsAsync(string verdict, Guid? who, string? model, Guid? run, string? text, DateTimeOffset start, DateTimeOffset end, int take,
+        AppDbContext db, CancellationToken ct)
+    {
+        var events = db.SafeguardEvents.AsNoTracking().Where(e => e.At >= start && e.At < end && !e.Monitor);
+        events = verdict == "injection" ? events.Where(e => e.Detector == "injection") : events.Where(e => e.Outcome == verdict);
+        if (who is { } w)
+        {
+            events = events.Where(e => e.UserId == w);
+        }
+        if (model is not null)
+        {
+            events = events.Where(e => e.Model == model);
+        }
+        if (run is { } r)
+        {
+            events = events.Where(e => e.ConversationId == r);
+        }
+        if (text is not null)
+        {
+            events = events.Where(e => e.Excerpt != null && EF.Functions.ILike(e.Excerpt, Like(text), "\\"));
+        }
+        var found = await events.OrderByDescending(e => e.At).Take(take).ToListAsync(ct);
+        return [.. found.Select(e => new Row("safeguard", e.At, e.UserId ?? Guid.Empty, e.Model, e.Excerpt ?? $"({e.Detector} in the {e.Stage})", null, e.ConversationId, null, false, null,
+            e.Outcome == "blocked" ? PromptLogEntry.Refused : PromptLogEntry.Done, $"{e.RuleName}: {e.Outcome}, {e.Detail}", null, e.Id))];
+    }
+
     private static string Cut(string? s) => s is null ? "" : s.Length <= Shown ? s : s[..(Shown - 1)] + "…";
 
     /// <summary>What the person typed of a Code Arena message, without the files that went with it (after "&lt;attached&gt;").</summary>
@@ -77,7 +105,14 @@ public static class PromptLogEndpoints
 
     /// <summary>What a search asks for: the words, the person, where, the state, the tag, the time, the model, the project, the tool, the run.</summary>
     public sealed record LogFilter(string? Q = null, string? Person = null, string? Source = null, string? State = null, string? Tag = null, DateTimeOffset? From = null,
-        DateTimeOffset? To = null, DateTimeOffset? Before = null, string? Model = null, Guid? Project = null, string? Tool = null, Guid? Run = null);
+        DateTimeOffset? To = null, DateTimeOffset? Before = null, string? Model = null, Guid? Project = null, string? Tool = null, Guid? Run = null, string? Verdict = null);
+
+    /// <summary>
+    /// What the safeguards did with a prompt, as a search asks for it: an outcome of a rule (blocked, masked, warned, asked for a
+    /// reason, logged, sent to another model), or "injection" (any rule looking for injection acted). Such lines are the
+    /// safeguards' own records: a blocked question never reached its chat.
+    /// </summary>
+    public static readonly string[] Verdicts = ["blocked", "masked", "warned", "justified", "logged", "rerouted", "injection"];
 
     /// <summary>The newest lines that match, at most <paramref name="take"/> (the chat's and the API's, each up to it), newest first.</summary>
     internal static async Task<(List<Row>? Rows, IResult? Problem)> FindAsync(LogFilter filter, int take, AppDbContext db, Chat.AnswerJobs jobs, TimeProvider clock, CancellationToken ct)
@@ -102,6 +137,12 @@ public static class PromptLogEndpoints
         }
         var end = before ?? to ?? clock.GetUtcNow().AddMinutes(1);
         var start = from ?? DateTimeOffset.MinValue;
+        if (filter.Verdict is { Length: > 0 } verdict)
+        {
+            return Verdicts.Contains(verdict)
+                ? (await VerdictRowsAsync(verdict, who, model, run, text, start, end, take, db, ct), null)
+                : (null, AuthEndpoints.Problem(400, "verdict", $"A verdict is one of {string.Join(", ", Verdicts)}."));
+        }
         var rows = new List<Row>();
         if (source != "api")
         {
@@ -199,7 +240,7 @@ public static class PromptLogEndpoints
     /// <param name="tool">Its answer called this tool.</param>
     /// <param name="run">A step of this chat or Code Arena session.</param>
     private static async Task<IResult> SearchAsync(string? q, string? person, string? source, string? state, string? tag, DateTimeOffset? from, DateTimeOffset? to, DateTimeOffset? before,
-        string? model, Guid? project, string? tool, Guid? run, AppDbContext db, Audit audit, Chat.AnswerJobs jobs, TimeProvider clock, CancellationToken ct)
+        string? model, Guid? project, string? tool, Guid? run, string? verdict, AppDbContext db, Audit audit, Chat.AnswerJobs jobs, TimeProvider clock, CancellationToken ct)
     {
         source = source is "chat" or "api" ? source : "all";
         state = state is not null && States.Contains(state) ? state : null;
@@ -207,7 +248,7 @@ public static class PromptLogEndpoints
         tool = tool?.Trim() is { Length: > 0 } t0 ? t0 : null;
         var text = q?.Trim() is { Length: > 0 } t ? t : null;
         var tagged = Tags.Tagging.One(tag);
-        var (found, problem) = await FindAsync(new LogFilter(q, person, source, state, tag, from, to, before, model, project, tool, run), Page, db, jobs, clock, ct);
+        var (found, problem) = await FindAsync(new LogFilter(q, person, source, state, tag, from, to, before, model, project, tool, run, verdict), Page, db, jobs, clock, ct);
         if (problem is not null)
         {
             return problem;
@@ -219,7 +260,7 @@ public static class PromptLogEndpoints
         await audit.WriteAsync("prompts.viewed", person, detail: string.Join("; ", new[]
         {
             $"source {source}", state is null ? null : $"state {state}", model is null ? null : $"model {model}", project is null ? null : $"project {project}",
-            tool is null ? null : $"tool {tool}", run is null ? null : $"run {run}", tagged is null ? null : $"tag {tagged}", text is null ? null : $"text \"{text}\"", person is null ? null : $"person {person}",
+            tool is null ? null : $"tool {tool}", run is null ? null : $"run {run}", verdict is { Length: > 0 } ? $"verdict {verdict}" : null, tagged is null ? null : $"tag {tagged}", text is null ? null : $"text \"{text}\"", person is null ? null : $"person {person}",
             from is null ? null : $"from {from.Value.ToString("O", CultureInfo.InvariantCulture)}", to is null ? null : $"to {to.Value.ToString("O", CultureInfo.InvariantCulture)}",
             $"{page.Count} shown",
         }.OfType<string>()));

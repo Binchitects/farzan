@@ -265,7 +265,7 @@ public static partial class CanvasEndpoints
         print(json.dumps({'ok': os.path.exists('canvas.pdf'), 'error': (r.stderr or r.stdout).strip()[-200:]}))
         """;
 
-    private static async Task<byte[]> PdfAsync(SandboxClient sandbox, byte[] docx, CancellationToken ct)
+    internal static async Task<byte[]> PdfAsync(SandboxClient sandbox, byte[] docx, CancellationToken ct)
     {
         var run = await sandbox.RunAsync(PdfScript, [new SandboxFile("canvas.docx", docx)], 150, ct);
         return run.Files.FirstOrDefault(f => f.Name == "canvas.pdf")?.Bytes

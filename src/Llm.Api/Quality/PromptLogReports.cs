@@ -12,7 +12,8 @@ namespace Llm.Api.Quality;
 
 /// <summary>What to write about a filtered log: the reader's question, the model to write it with, and the log's filters.</summary>
 public sealed record LogReportRequest(string? Ask, string? Model = null, string? Q = null, string? Person = null, string? Source = null, string? State = null, string? Tag = null,
-    DateTimeOffset? From = null, DateTimeOffset? To = null, string? SearchModel = null, Guid? Project = null, string? Tool = null, Guid? Run = null);
+    DateTimeOffset? From = null, DateTimeOffset? To = null, string? SearchModel = null, Guid? Project = null, string? Tool = null, Guid? Run = null, string? Verdict = null,
+    string? Focus = null);
 
 /// <summary>
 /// A report written on a filtered prompt log, with a model the person chooses (one they may use, as them: their credit and
@@ -75,7 +76,14 @@ public static class PromptLogReports
             await Endpoints.AuthEndpoints.Problem(400, "ask", "Say what the report is about, up to 2,000 characters.").ExecuteAsync(http);
             return;
         }
-        var filter = new PromptLogEndpoints.LogFilter(body.Q, body.Person, body.Source, body.State, body.Tag, body.From, body.To, null, body.SearchModel, body.Project, body.Tool, body.Run);
+        var focus = body.Focus?.Trim() is { Length: > 0 } fo ? fo : null;
+        if (focus is { Length: > 20_000 })
+        {
+            await Endpoints.AuthEndpoints.Problem(400, "focus", "The prompt to look at is at most 20,000 characters.").ExecuteAsync(http);
+            return;
+        }
+        var filter = new PromptLogEndpoints.LogFilter(body.Q, body.Person, body.Source, body.State, body.Tag, body.From, body.To, null, body.SearchModel, body.Project, body.Tool, body.Run,
+            body.Verdict);
         var (rows, problem) = await PromptLogEndpoints.FindAsync(filter, MostLines, db, jobs, clock, ct);
         if (problem is not null)
         {
@@ -90,9 +98,29 @@ public static class PromptLogReports
             body.Q is { Length: > 0 } q ? $"words \"{q}\"" : null, body.Person is { Length: > 0 } who ? $"person {who}" : null, body.Source is "chat" or "api" ? $"source {body.Source}" : null,
             body.State is { Length: > 0 } st && st != "all" ? $"state {st}" : null, body.Tag is { Length: > 0 } tag ? $"tag {tag}" : null, body.SearchModel is { Length: > 0 } sm ? $"model {sm}" : null,
             body.Project is { } pr ? $"project {pr}" : null, body.Tool is { Length: > 0 } tool ? $"tool {tool}" : null, body.Run is { } run ? $"run {run}" : null,
-            body.From is { } f ? $"from {f:O}" : null, body.To is { } t ? $"to {t:O}" : null,
+            body.Verdict is { Length: > 0 } v ? $"verdict {v}" : null, body.From is { } f ? $"from {f:O}" : null, body.To is { } t ? $"to {t:O}" : null,
         }.OfType<string>());
-        await audit.WriteAsync("prompts.report.written", null, detail: $"{lines.Count} lines; {(said.Length > 0 ? said : "no filter")}; model {body.Model ?? "default"}; asked: {(ask.Length > 300 ? ask[..300] + "…" : ask)}");
+        // The numbers of every request the filters match, exact: the report carries them as they are, and the model writes on them.
+        var (numbers, _) = await PromptLogAnalysis.CountAsync(new LogNumbersFilter(body.Person, body.SearchModel, body.Project, body.Run, body.Source,
+            body.From ?? (rows!.Count > 0 ? rows.Min(r => r.At) : null), body.To, body.Verdict), db, clock, ct);
+        if (numbers is not null)
+        {
+            numbers = numbers with
+            {
+                NotNarrowed = [.. new[] { body.Q is { Length: > 0 } ? "words" : null, body.Tag is { Length: > 0 } ? "tag" : null, body.Tool is { Length: > 0 } ? "tool" : null,
+                    body.State is { Length: > 0 } and not "all" ? "state" : null }.OfType<string>()],
+            };
+        }
+        var numbersMd = numbers is null ? "" : PromptLogAnalysis.Markdown(numbers);
+        await audit.WriteAsync("prompts.report.written", null, detail: $"{lines.Count} lines; {(said.Length > 0 ? said : "no filter")}; model {body.Model ?? "default"}; asked: {(ask.Length > 300 ? ask[..300] + "…" : ask)}{(focus is null ? "" : "; one prompt against them")}");
+        var focusSaid = focus is null ? "" : $"""
+
+            The reader wants it about ONE prompt, set against these lines: is it like the person's usual prompts, new, a repeat, part of a series, an
+            escalation (trying again after a refusal, more forceful or disguised), and what the lines before and after it show. The prompt:
+            <<<
+            {(focus.Length > 4000 ? focus[..4000] + "…" : focus)}
+            >>>
+            """;
 
         http.Response.ContentType = "text/event-stream";
         http.Response.Headers.CacheControl = "no-cache";
@@ -111,7 +139,7 @@ public static class PromptLogReports
                 You read part {i + 1} of {parts.Count} of a log of questions people asked an AI assistant and the answers they got (each line: when, who,
                 where, the model, how it ended, the question, the answer). The reader wants a report on this: "{ask}".
                 Write notes on what this part shows for that: facts with counts, who and when, short quotes as examples, what went wrong. At most 300 words.
-                Only what the lines say; no advice yet.
+                Only what the lines say; no advice yet.{focusSaid}
                 """, body.Model, 900, "log-report", ct);
             if (noted.Problem is not null)
             {
@@ -128,12 +156,18 @@ public static class PromptLogReports
             {(parts.Count == 1 ? "Here are the lines." : "Here are notes on its parts, read one at a time.")}
             In Markdown: a title, a summary of a few sentences, then sections with what was found (numbers, who, when, short quotes as examples),
             then what to do about it. Say plainly what the log cannot tell. Write in the language the reader wrote in.
+            The exact numbers of every request these filters match (tokens, models, cost, what the safeguards did) follow; use them, never other totals,
+            and do not repeat their tables: they are put under your report as they are.
+            {numbersMd}{focusSaid}
             """, body.Model, 3000, "log-report", ct);
         if (written.Problem is not null)
         {
             await SendAsync(http.Response, new { type = "error", message = "The model could not write the report. Choose another model." }, ct);
             return;
         }
-        await SendAsync(http.Response, new { type = "report", markdown = written.Text, lines = lines.Count, parts = parts.Count, window, filters = said }, ct);
+        var markdown = numbersMd.Length > 0 ? $"{(written.Text ?? "").TrimEnd()}\n\n{numbersMd}" : written.Text;
+        await SendAsync(http.Response, new { type = "report", markdown, lines = lines.Count, parts = parts.Count, window, filters = said,
+            // As the app's API writes them (camelCase), as /numbers gives them.
+            numbers = numbers is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(numbers, JsonSerializerOptions.Web) }, ct);
     }
 }
