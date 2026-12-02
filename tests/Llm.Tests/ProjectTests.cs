@@ -724,7 +724,9 @@ public sealed class ProjectTests(AppFixture app)
         var bytes = await csv.Content.ReadAsByteArrayAsync();
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
         var lines = System.Text.Encoding.UTF8.GetString(bytes[3..]).Split("\r\n");
-        Assert.Equal("Exports Ünïcode test", lines[0]);
+        // The export's mark first (Settings → Exports), then the report.
+        Assert.Matches(@"^# ArenaExport: [A-Z0-9]{12}\.[0-9a-f]{16}$", lines[0]);
+        Assert.Equal("Exports Ünïcode test", lines[1]);
         // A viewer's export has their own row only, and says so.
         var at = Array.IndexOf(lines, "People");
         Assert.StartsWith("Only your own row", lines[at + 1], StringComparison.Ordinal);

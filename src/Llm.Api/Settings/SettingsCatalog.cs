@@ -35,6 +35,7 @@ public static class SettingsCatalog
     private const string StorageGroup = "Storage";
     private const string Api = "API keys";
     private const string Network = "Network access";
+    private const string ExportsGroup = "Exports";
     private const string BotsGroup = "Chat bots";
     private const string SecurityGroup = "Security alerts";
     private const string RoomsGroup = "Rooms and calls";
@@ -54,6 +55,14 @@ public static class SettingsCatalog
             { Default = $"{Brand.Product}", Optional = false, Max = 60 },
         new("Branding:SignInHeadline", Branding, "Sign-in headline", "The sentence beside the sign-in form.", SettingType.Text, SettingScope.Live)
             { Default = "Your organisation's model, code search and usage, in one place.", Max = 160 },
+        new("Exports:ShowLabel", ExportsGroup, "Label every export", "Reports, written reports, canvases and chats saved carry a visible label: the classification, the owner, who exported it and when (in the page or sheet's title, a first line, a CSV comment).", SettingType.Boolean, SettingScope.Live)
+            { Default = "false" },
+        new("Exports:Classification", ExportsGroup, "Classification", "The label's first words: Internal, Confidential, Restricted, as the company classifies.", SettingType.Text, SettingScope.Live)
+            { Default = "Internal", Max = 60 },
+        new("Exports:Owner", ExportsGroup, "Owner", "Whose the information is: the company's name, as the label says it.", SettingType.Text, SettingScope.Live)
+            { Max = 100 },
+        new("Exports:Watermark", ExportsGroup, "Mark every export", "Each exported file gets a signed code (in a Word, Excel or PowerPoint file's properties, after a PDF's end, in a comment of Markdown, HTML or CSV, in a picture's metadata) and its hash is kept, so a leaked copy names who exported it and when (Admin → Security → Exports). Off: files leave unmarked and unrecorded.", SettingType.Boolean, SettingScope.Live)
+            { Default = "true" },
         new("Branding:AiNotice", Branding, "Notice under answers", "The words shown wherever a model answers (the chat, Code Studio, agents, the wiki and Ask your data, reports, the admin assistant) and written into every export of an answer. It cannot be left empty.", SettingType.Text, SettingScope.Live)
             { Default = BrandingOptions.DefaultAiNotice, Max = 160, Optional = false },
         new("Branding:SupportContact", Branding, "Where to get help", "An email address or a link, shown on the sign-in page and in the account menu. Empty hides it.", SettingType.Text, SettingScope.Live)

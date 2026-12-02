@@ -222,25 +222,20 @@ public static partial class CanvasEndpoints
                     ? await Decks.DeckEndpoints.FileAsync(d, me, db, clock, ct)
                     : Results.NotFound();
             case "md":
-                return Results.File(Encoding.UTF8.GetBytes(branding.CurrentValue.WithNotice(canvas.Content)), "text/markdown; charset=utf-8", name + ".md");
+                return new Compliance.MarkedFile(l => Encoding.UTF8.GetBytes(Quality.PromptLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l)),
+                    "text/markdown; charset=utf-8", name + ".md", "md");
             case "file" or null:
                 return Results.File(Encoding.UTF8.GetBytes(canvas.Content), "text/plain; charset=utf-8", FileName(canvas));
             case "docx":
-                return Results.File(CanvasDocx.Build(canvas.Title, branding.CurrentValue.WithNotice(canvas.Content), clock.GetUtcNow()),
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name + ".docx");
+                return new Compliance.MarkedFile(l => CanvasDocx.Build(canvas.Title, Quality.PromptLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l), clock.GetUtcNow()),
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name + ".docx", "docx");
             case "pdf":
                 if (sandbox.Unavailable() is { } why)
                 {
                     return AuthEndpoints.Problem(503, "no_sandbox", why.Replace("run code", "make PDFs", StringComparison.Ordinal));
                 }
-                try
-                {
-                    return Results.File(await PdfAsync(sandbox, CanvasDocx.Build(canvas.Title, branding.CurrentValue.WithNotice(canvas.Content), clock.GetUtcNow()), ct), "application/pdf", name + ".pdf");
-                }
-                catch (SandboxException ex)
-                {
-                    return AuthEndpoints.Problem(502, "pdf", ex.Message);
-                }
+                return new Compliance.MarkedFile(l => PdfAsync(sandbox, CanvasDocx.Build(canvas.Title, Quality.PromptLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l), clock.GetUtcNow()), ct),
+                    "application/pdf", name + ".pdf", "pdf");
             default:
                 return AuthEndpoints.Problem(400, "format", "Export as md, docx, pdf or file.");
         }

@@ -1502,6 +1502,31 @@ advisory, is sent at once to everyone with `reviews.admin` (the security
 team), as well as to the review's person. The page warns when no advisories
 pack is installed, or when the advisories are more than a week old.
 
+### Labels and marks on exports
+
+Settings → **Exports** decides what every file leaving Arena carries: the reports
+(Accounting, usage, dashboards, projects, the prompt log's numbers) as PDF,
+Excel or CSV, the prompt log's written reports and canvases as Markdown, Word or
+PDF, and a chat saved as Markdown, a web page or JSON.
+
+- **Label every export** (off as installed): a visible label, the
+  **Classification** (Internal as installed), the **Owner**, and who exported it
+  and when: in a report's subtitle, a document's first line, a CSV's first
+  comment line.
+- **Mark every export** (on): a code of 12 letters and digits, signed with the
+  app's data key, written where the format keeps it out of the way (a Word, Excel
+  or PowerPoint file's custom properties, a comment after a PDF's end, a comment
+  in Markdown and HTML, a CSV's first comment line, a PNG's text chunk, a JPEG's
+  comment), and each export recorded with who, when, what, its label and its
+  SHA-256. A picture saved again keeps neither its metadata nor its hash: no mark
+  in its pixels is made.
+
+**Admin → Security → Exports** (`security.read`) names who exported a file
+that turned up where it should not: drop it, and an exact copy is found by its
+bytes, a changed one (a Word file edited and saved, a Markdown file with lines
+added) by the code written into it. A code that was not signed here names no
+one. Every look is audited (`export.lookup`).
+
 ### Feedback
 
 **Feedback** (Oversight, with `feedback.manage`, a permission of its own) lists

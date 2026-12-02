@@ -63,11 +63,13 @@ public static class ReportFiles
     {
         var file = Safe(name) + "-" + doc.From.UtcDateTime.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture)
             + "-" + doc.To.UtcDateTime.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        // Labelled in its subtitle (Settings → Exports), then marked and recorded as it leaves (Compliance.MarkedFile).
+        ReportDocument Labelled(string? label) => label is null ? doc : doc with { Subtitle = $"{label} · {doc.Subtitle}" };
         return (format ?? "pdf").ToLowerInvariant() switch
         {
-            "pdf" => Results.File(ReportPdf.Render(doc), "application/pdf", file + ".pdf"),
-            "xlsx" => Results.File(ReportXlsx.Render(doc), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file + ".xlsx"),
-            "csv" => Results.File(ReportCsv.Render(doc), "text/csv; charset=utf-8", file + ".csv"),
+            "pdf" => new Compliance.MarkedFile(l => ReportPdf.Render(Labelled(l)), "application/pdf", file + ".pdf", "pdf"),
+            "xlsx" => new Compliance.MarkedFile(l => ReportXlsx.Render(Labelled(l)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file + ".xlsx", "xlsx"),
+            "csv" => new Compliance.MarkedFile(l => ReportCsv.Render(Labelled(l)), "text/csv; charset=utf-8", file + ".csv", "csv"),
             _ => null,
         };
     }

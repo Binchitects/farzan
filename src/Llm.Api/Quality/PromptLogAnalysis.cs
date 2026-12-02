@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 using System.Globalization;
 using System.Text;
+using Llm.Api.Compliance;
 using Llm.Api.Endpoints;
 using Llm.Api.Identity;
 using Llm.Api.Reports;
@@ -237,6 +238,9 @@ public static class PromptLogAnalysis
         return file;
     }
 
+    /// <summary>Markdown with the export's label (when shown) as its first line.</summary>
+    public static string Labelled(string markdown, string? label) => label is null ? markdown : $"*{label}*\n\n{markdown}";
+
     /// <summary>A written report, as the person saves it: Markdown, Word or PDF (PDF made from the Word file in the sandbox).</summary>
     public sealed record ReportFile(string? Title, string? Markdown, string? Format);
 
@@ -256,9 +260,9 @@ public static class PromptLogAnalysis
         switch ((body.Format ?? "md").ToLowerInvariant())
         {
             case "md":
-                return Results.File(Encoding.UTF8.GetBytes(markdown), "text/markdown; charset=utf-8", name + ".md");
+                return new MarkedFile(l => Encoding.UTF8.GetBytes(Labelled(markdown, l)), "text/markdown; charset=utf-8", name + ".md", "md");
             case "docx":
-                return Results.File(Chat.CanvasDocx.Build(title, markdown, clock.GetUtcNow()), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name + ".docx");
+                return new MarkedFile(l => Chat.CanvasDocx.Build(title, Labelled(markdown, l), clock.GetUtcNow()), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name + ".docx", "docx");
             case "pdf":
                 if (sandbox.Unavailable() is { } why)
                 {
@@ -266,7 +270,8 @@ public static class PromptLogAnalysis
                 }
                 try
                 {
-                    return Results.File(await Chat.CanvasEndpoints.PdfAsync(sandbox, Chat.CanvasDocx.Build(title, markdown, clock.GetUtcNow()), ct), "application/pdf", name + ".pdf");
+                    return new MarkedFile(l => Chat.CanvasEndpoints.PdfAsync(sandbox, Chat.CanvasDocx.Build(title, Labelled(markdown, l), clock.GetUtcNow()), ct),
+                        "application/pdf", name + ".pdf", "pdf");
                 }
                 catch (Chat.Tools.SandboxException ex)
                 {

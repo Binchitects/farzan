@@ -1003,6 +1003,7 @@ export const topics = {
       'sign-in-and-sessions': { name: 'Sign-in and sessions', text: 'How long sessions last and how often they are checked, how many wrong passwords lock an account or an address, and for how long, the sign-ins a minute from one address, how long the tokens of apps that sign in with Arena last, and the admin group those apps see.' },
       'company-directory-ldap': { name: 'Company directory (LDAP)', text: 'Sign-in with the company directory (LDAP or Active Directory): the server, a read-only service account, where people and groups are, and the admin and required groups. A guide opens the group, with OpenLDAP and Active Directory examples. **Test the settings** checks the values in the form before you save them, step by step, and says exactly what is wrong; **Try a person\'s sign-in** checks someone\'s username and password as signing in would. Neither saves anything.' },
       'company-sign-in': { name: 'Company sign-in', text: 'Sign-in at the company\'s identity provider, by OIDC or SAML: the provider, its admin and required groups, and the button\'s label. Below the settings: what to register at the provider, a test, and SCIM.' },
+      exports: { name: 'Exports', text: 'A label on every report, written report, canvas and chat saved (the classification, the owner, who exported it and when), and a signed mark in each with its hash kept, so a leaked copy names who exported it (Admin → Security → Exports).' },
       'network-access': { name: 'Network access', text: `Which addresses may reach ${productName} at all, checked before every request to every page, the gateway and ${coreIntelName}: an allow list (empty: every address) and a block list, refused whatever the allow list says. One address or range a line (10.0.0.0/8, 2001:db8::/32, 192.168.1.20), # starts a comment. A list that would refuse your own address is not saved. IP_ALLOW in .env is a list of the same kind kept by Traefik itself, below this one.` },
       chat: { name: 'Chat', text: 'The chat\'s limits: tool calls, attachments, when a chat compacts, answers at once and the wait in line, sub-agents, the longest answer and tool call, memory and the leaderboard.' },
       model: { name: 'Model', text: 'The model new chats use, the model for sub-agents and small steps, the thinking levels, how many models the engine holds at once, the time zone of working hours, the engine\'s threads and the memory kept for the rest, how long the gateway and a vLLM model are waited for, and the Hugging Face address (a mirror inside the company).' },
@@ -1127,6 +1128,14 @@ export const topics = {
     parts: [{ name: 'Each check', text: 'Met, in part, not met or unknown, what it found, and a one-click step where there is one (compliance.manage). The same checks are evidence in GRC.' }],
     tasks: [{ title: 'Put a check right', steps: ['Read its words for the setting to change.', 'Press its button where it has one.'] }],
     manual: { doc: 'admin', section: 'configuration-review' },
+  },
+  'security-exports': {
+    title: 'Exports',
+    about: 'Who exported a file that turned up where it should not: every export carries a signed code, and its hash is kept.',
+    admin: true,
+    parts: [{ name: 'The lookup', text: 'Drop a file: an exact copy is found by its bytes, a changed one by the code written into it. A code not signed here names no one.' }],
+    tasks: [{ title: 'Trace a leaked report', steps: ['Drop the file.', 'Read who exported it, when, and what it was.'] }],
+    manual: { doc: 'admin', section: 'labels-and-marks-on-exports' },
   },
   'security-network': {
     title: 'Network',

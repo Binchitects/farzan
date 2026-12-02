@@ -24,6 +24,8 @@ public static class GovernanceWiring
         services.AddSingleton<Gateway.SpendLog>();
         services.AddSingleton<Gateway.LedgerSql>();
         services.AddScoped<Gateway.CostRecalculation>();
+        services.Configure<Compliance.ExportOptions>(config.GetSection("Exports"));
+        services.AddScoped<Compliance.ExportMarks>();
         services.AddSingleton<Gateway.CostRecalculationRunner>();
         services.AddHostedService(sp => sp.GetRequiredService<Gateway.CostRecalculationRunner>());
         services.AddScoped<Dashboards.PromptUsage>();
@@ -38,5 +40,6 @@ public static class GovernanceWiring
         Storage.StorageEndpoints.MapStorage(app);
         Compliance.ComplianceEndpoints.MapCompliance(app);
         Gateway.CostRecalculationEndpoints.MapCostRecalculations(app);
+        Compliance.ExportMarkEndpoints.MapExportMarks(app);
     }
 }

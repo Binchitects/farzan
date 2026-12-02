@@ -100,6 +100,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Gateway.ApiKey> ApiKeys => Set<Gateway.ApiKey>();
     public DbSet<Gateway.CostRecalculationJob> CostRecalculations => Set<Gateway.CostRecalculationJob>();
     public DbSet<Identity.AddressBan> AddressBans => Set<Identity.AddressBan>();
+    public DbSet<Compliance.ExportMark> ExportMarks => Set<Compliance.ExportMark>();
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<ProductFeedbackImage> ProductFeedbackImages => Set<ProductFeedbackImage>();
     public DbSet<PromptLogEntry> PromptLog => Set<PromptLogEntry>();
@@ -1213,6 +1214,19 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.ProjectId, x.StartedAt }).HasFilter("project_id IS NOT NULL");
             e.HasIndex(x => x.ConversationId).HasFilter("conversation_id IS NOT NULL");
             e.HasOne<Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+            Snake(e.Metadata);
+        });
+        builder.Entity<Compliance.ExportMark>(e =>
+        {
+            e.ToTable("export_marks");
+            e.Property(x => x.Code).HasMaxLength(12);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Person).HasMaxLength(256);
+            e.Property(x => x.What).HasMaxLength(300);
+            e.Property(x => x.Format).HasMaxLength(12);
+            e.Property(x => x.Label).HasMaxLength(200);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+            e.HasIndex(x => x.Sha256);
             Snake(e.Metadata);
         });
         builder.Entity<Identity.AddressBan>(e =>

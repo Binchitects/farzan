@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toaster'
 import { setChatScope } from '@/lib/scopes'
-import { api, ApiError, errorMessage, infoQuery, mayUse, type Me } from '@/lib/api'
+import { api, ApiError, apiFile, errorMessage, infoQuery, mayUse, type Me } from '@/lib/api'
 import { refusalEvent, safeguardQuestion, type SafeguardAnswer, type SafeguardQuestion } from './safeguard'
 import { AskReview, SafeguardAsk } from './safeguard-dialogs'
 import { takeShared } from '@/lib/shared'
@@ -785,6 +785,11 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
   const exportChat = (kind: ExportKind) => {
     const name = title ?? data?.title ?? 'Chat'
     const save = (text: string, type: string, file: string) => saveBlob(new Blob([text], { type }), file)
+    // Marked (and labelled) by the server as every export is (Settings → Exports), then saved.
+    const marked = (text: string, format: 'md' | 'html' | 'json', file: string) =>
+      apiFile('/api/exports/mark', { body: { name: file, format, content: text } })
+        .then(({ blob }) => saveBlob(blob, file))
+        .catch((e: unknown) => toast.error(errorMessage(e)))
     if (kind === 'summary') {
       if (!id) return
       toast.promise(
@@ -793,11 +798,11 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
       )
       return
     }
-    if (kind === 'json') return save(chatToJson({ id: id ?? '', title: name }, path), 'application/json', exportName(name, '', 'json'))
+    if (kind === 'json') return void marked(chatToJson({ id: id ?? '', title: name }, path), 'json', exportName(name, '', 'json'))
     const md = chatToMarkdown(name, path, new Date(), aiNotice)
-    if (kind === 'md') return save(md, 'text/markdown', exportName(name, '', 'md'))
+    if (kind === 'md') return void marked(md, 'md', exportName(name, '', 'md'))
     const html = markdownToHtml(name, md)
-    if (kind === 'html') return save(html, 'text/html', exportName(name, '', 'html'))
+    if (kind === 'html') return void marked(html, 'html', exportName(name, '', 'html'))
     // PDF: the page opens on its own, and the browser's print saves it as PDF.
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
     const page = window.open(url, '_blank')

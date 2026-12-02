@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, BookOpenText, FolderKanban, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, FileCode, Gauge, Globe, Shield, Sparkles } from 'lucide-react'
+import { Activity, AppWindow, BookOpenText, FolderKanban, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, FileCode, FileSearch, Gauge, Globe, Shield, Sparkles } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -43,6 +43,7 @@ export const securityTabs: NavItem[] = [
   { title: 'Overview', path: '/admin/security/overview', icon: Shield, permission: 'security.read' },
   { title: 'Scanners and policies', path: '/admin/security/scanners', icon: ShieldAlert, keywords: ['prompt scanning', 'skill scanning', 'skillspector', 'tool poisoning', 'injection', 'packs'], permission: 'security.read' },
   { title: 'Configuration review', path: '/admin/security/review', icon: BadgeCheck, keywords: ['configuration', 'hardening', 'posture', 'misconfiguration'], permission: 'security.read' },
+  { title: 'Exports', path: '/admin/security/exports', icon: FileSearch, keywords: ['leak', 'watermark', 'label', 'drm', 'who exported', 'trace', 'classification'], permission: 'security.read' },
   { title: 'Network', path: '/admin/security/network', icon: Globe, keywords: ['ip', 'addresses', 'blocked', 'unblock', 'ban', 'allow list', 'firewall', 'admins', 'owners', 'api keys'], permission: 'security.read' },
   { title: 'Code findings', path: '/admin/security/code', icon: ScanSearch, permission: 'reviews.admin', feature: 'code-studio' },
   { title: 'GRC', path: '/admin/security/grc', icon: BadgeCheck, permission: 'compliance.read' },
