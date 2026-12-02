@@ -95,7 +95,7 @@ public static class GroupEndpoints
             : [];
         return Results.Ok(groups.Select(x => new
         {
-            x.Id, x.Name, x.Description, x.Directory, x.Scim, x.Priority, x.CreatedAt,
+            x.Id, x.Name, x.Description, x.Directory, x.Scim, x.BuiltIn, x.Priority, x.CreatedAt,
             members = x.Directory is { } d ? directoryPeople.Count(m => AccessService.InDirectoryGroup(m, d)) : counts.GetValueOrDefault(x.Id),
             x.RetentionDays, credits = CreditsRequest.Of(x), x.CreditPerMember, x.CostCentre, x.RequestsPerMinute, x.TokensPerMinute, x.RequireTwoFactor, x.AnswersAtOnce, x.SubAgentsAtOnce,
         }));
@@ -133,7 +133,7 @@ public static class GroupEndpoints
         object? Kinds(Func<CreditKind, decimal> spent) => month is null ? null : Credits.Kinds.ToDictionary(Credits.Name, k => spent(k));
         return Results.Ok(new
         {
-            group.Id, group.Name, group.Description, group.Directory, group.Scim, group.Priority, group.CreatedAt,
+            group.Id, group.Name, group.Description, group.Directory, group.Scim, group.BuiltIn, group.Priority, group.CreatedAt,
             members = people.OrderBy(u => u.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .Select(u => new { u.Id, u.UserName, u.DisplayName, u.Email, u.IsDisabled, spend = Spent(u), spent = Kinds(k => month!.Of(u.Email ?? "", k)) }),
             policies = new
@@ -207,11 +207,17 @@ public static class GroupEndpoints
         ? AuthEndpoints.Problem(400, "priority", $"A priority is {MinPriority} to {MaxPriority}: higher goes first in the answers' line, 0 is everyone's.")
         : null;
 
+    private const string KeptByArena = "Arena keeps this group's members by their accounts (how they sign in, an Owner, an API key): they are not chosen by hand.";
+
     private static async Task<IResult> DeleteAsync(Guid id, AppDbContext db, Audit audit, Models.KeyAccessWatcher keys)
     {
         if (await db.Groups.SingleOrDefaultAsync(x => x.Id == id) is not { } group)
         {
             return Results.NotFound();
+        }
+        if (group.BuiltIn is not null)
+        {
+            return AuthEndpoints.Problem(400, "built_in", $"{group.Name} is one of Arena's own groups: it cannot be removed (give it nothing, or take its people out, instead).");
         }
         db.Groups.Remove(group);
         await db.SaveChangesAsync();
@@ -233,6 +239,10 @@ public static class GroupEndpoints
         if (group.Scim)
         {
             return AuthEndpoints.Problem(400, "scim", ScimOwned);
+        }
+        if (BuiltInGroups.IsKept(group))
+        {
+            return AuthEndpoints.Problem(400, "built_in", KeptByArena);
         }
         var ids = (body.UserIds ?? []).Distinct().ToList();
         var people = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).Select(u => new { u.Id, u.UserName }).ToListAsync();
@@ -264,6 +274,10 @@ public static class GroupEndpoints
         if (await db.Groups.AnyAsync(x => x.Id == id && x.Scim))
         {
             return AuthEndpoints.Problem(400, "scim", ScimOwned);
+        }
+        if (await db.Groups.AsNoTracking().SingleAsync(x => x.Id == id) is var kept && BuiltInGroups.IsKept(kept))
+        {
+            return AuthEndpoints.Problem(400, "built_in", KeptByArena);
         }
         db.GroupMembers.Remove(member);
         await db.SaveChangesAsync();

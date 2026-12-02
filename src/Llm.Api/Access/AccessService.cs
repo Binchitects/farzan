@@ -173,7 +173,9 @@ public sealed class AccessService(AppDbContext db, AccessSnapshotCache cache, IO
     public async Task<int> PriorityAsync(AppUser user, CancellationToken ct = default)
     {
         var groups = (await MembershipAsync(user, ct)).Groups;
-        return groups.Count == 0 ? 0 : await db.Groups.AsNoTracking().Where(g => groups.Contains(g.Id)).MaxAsync(g => (int?)g.Priority, ct) ?? 0;
+        // Arena's own groups count only once an admin gives them a priority: a member of a group at -2 stays at -2 though they are a Guest too.
+        return groups.Count == 0 ? 0 : await db.Groups.AsNoTracking().Where(g => groups.Contains(g.Id) && (g.BuiltIn == null || g.Priority != 0))
+            .MaxAsync(g => (int?)g.Priority, ct) ?? 0;
     }
 
     /// <summary>

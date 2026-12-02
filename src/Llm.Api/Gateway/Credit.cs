@@ -223,7 +223,8 @@ public sealed class Credit(AppDbContext db, AccessService access, CreditBook boo
     public async Task<List<ChargeRow>> ChargebackAsync(DateTimeOffset fromMonth, DateTimeOffset toMonth, CancellationToken ct = default)
     {
         var spend = await book.MonthlyAsync(fromMonth, toMonth.AddMonths(1), ct);
-        var groups = await db.Groups.AsNoTracking().OrderBy(g => g.Name).ToListAsync(ct);
+        // Arena's own groups (Guests, Local accounts…) only once an admin gives one a cost centre: they are kinds of account, not teams to charge.
+        var groups = await db.Groups.AsNoTracking().Where(g => g.BuiltIn == null || g.CostCentre != null).OrderBy(g => g.Name).ToListAsync(ct);
         var members = new Dictionary<Guid, HashSet<string>>();
         foreach (var g in groups)
         {

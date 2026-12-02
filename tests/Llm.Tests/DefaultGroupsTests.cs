@@ -25,7 +25,9 @@ public sealed class DefaultGroupsTests(AppFixture app)
     private async Task<Guid[]> GroupsOfAsync(Guid person)
     {
         await using var scope = app.Factory.Services.CreateAsyncScope();
-        return [.. await scope.ServiceProvider.GetRequiredService<AppDbContext>().GroupMembers.Where(m => m.UserId == person).Select(m => m.GroupId).ToListAsync()];
+        // The groups people are put in: not those Arena keeps by how they sign in (Local accounts, Directory…).
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return [.. await db.GroupMembers.Where(m => m.UserId == person && db.Groups.Any(g => g.Id == m.GroupId && g.BuiltIn == null)).Select(m => m.GroupId).ToListAsync()];
     }
 
     [Fact]

@@ -384,7 +384,8 @@ public static class Accounting
         var groups = new List<AccountRow>();
         var grouped = new HashSet<string>(StringComparer.Ordinal);
         var centres = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in await db.Groups.AsNoTracking().OrderBy(g => g.Name).ToListAsync(ct))
+        // Arena's own groups only with a cost centre given (as in the chargeback).
+        foreach (var g in await db.Groups.AsNoTracking().Where(g => g.BuiltIn == null || g.CostCentre != null).OrderBy(g => g.Name).ToListAsync(ct))
         {
             var members = (await credit.MembersAsync(g, ct)).Select(e => e.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
             grouped.UnionWith(members);

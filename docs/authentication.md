@@ -120,6 +120,25 @@ The username must equal the person's GitLab username: Core Intel uses it to answ
 with their own repository access, in the chat and for coding agents with their
 API key.
 
+### Arena's own groups
+
+Seven groups are always there and cannot be removed. Six are kept by Arena,
+every five minutes and when a person is made, from their account (they are
+not chosen by hand, and cannot be default groups): **Administrators** (the
+Owners), **Windows** (an Active Directory account: directory sign-in whose entry
+is Active Directory's, `CN=…`, or company sign-in from Entra ID or AD FS),
+**Directory** (LDAP), **Company sign-in** (OIDC, SAML or SCIM), **Local
+accounts** and **API users** (a key of theirs used in the last 90 days). The
+seventh, **Guests**, is where new people go unless an admin chooses other
+default groups; its members are chosen as any app group's. None of them gives
+anything by itself: no tools, models, limits or priority until an admin sets
+them (a built-in group at priority 0 does not lift a member of a lower one), and
+the chargeback and Accounting leave them out until one is given a cost centre.
+
+On the upgrade to 8.5 they are made (a group already named so is taken over,
+with its members); Guests becomes the default for new people only where no group
+was one, and the people in no app group join it.
+
 ### Default groups for new people
 
 **Admin → Access → Groups** marks the app groups new people join: tick

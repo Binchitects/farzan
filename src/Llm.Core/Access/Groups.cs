@@ -33,6 +33,12 @@ public sealed class Group
     /// <summary>A new person joins it as they first sign in (local, directory, company sign-in, SCIM). App groups only: the directory or the provider decides the others.</summary>
     public bool JoinsNewPeople { get; set; }
 
+    /// <summary>
+    /// A group Arena keeps (Llm.Api.Access.BuiltInGroups): administrators, windows, directory, company-sign-in, local,
+    /// api-users or guests. It cannot be removed; all but Guests have the members their accounts say, kept by Arena.
+    /// </summary>
+    public string? BuiltIn { get; set; }
+
     /// <summary>What the group may spend in a calendar month on the chat's answers; null: no group limit of that kind (Credits).</summary>
     public decimal? ChatCredit { get; set; }
     /// <summary>... on its members' API keys' text requests.</summary>

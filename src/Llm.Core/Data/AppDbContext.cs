@@ -589,6 +589,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
 
         builder.Entity<Group>(e =>
         {
+            e.Property(x => x.BuiltIn).HasMaxLength(24);
+            e.HasIndex(x => x.BuiltIn).IsUnique().HasFilter("\"BuiltIn\" IS NOT NULL");
             e.ToTable("groups");
             e.Property(g => g.Name).HasMaxLength(100);
             e.Property(g => g.Description).HasMaxLength(500);

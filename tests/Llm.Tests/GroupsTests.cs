@@ -58,7 +58,8 @@ public sealed class GroupsTests(AppFixture app)
         Assert.Equal(2, list.EnumerateArray().Single(g => g.GetProperty("id").GetGuid() == id).GetProperty("members").GetInt32());
         Assert.Contains(id, (await MembershipAsync(ann)).Groups);
         var detail = await admin.JsonAsync(await admin.GetAsync($"/api/admin/people/{ann}"));
-        Assert.Equal([name], detail.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("name").GetString()));
+        // Theirs, and those Arena keeps for every local account (and Guests, where new people go).
+        Assert.Equal([name], detail.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("name").GetString()).Where(n => !BuiltInGroupNames.Contains(n)));
 
         await StatusAssert.Is(HttpStatusCode.NoContent, await admin.Http.DeleteAsync(new Uri($"/api/admin/groups/{id}/members/{ann}", UriKind.Relative)));
         Assert.DoesNotContain(id, (await MembershipAsync(ann)).Groups);

@@ -28,19 +28,15 @@ public static class AccessGroups
     }
 
     /// <summary>Whether a group can be a default: an app group, whose members are chosen here.</summary>
-    public static bool CanBeDefault(Group g) => g.Directory is null && !g.Scim;
+    public static bool CanBeDefault(Group g) => g.Directory is null && !g.Scim && !BuiltInGroups.IsKept(g);
 
     /// <summary>
     /// Puts a new person in every default group, each written to the audit log. Called once, where each kind of
     /// account is first made; a group that is not an app group any more is skipped.
     /// </summary>
-    public static async Task JoinAsync(AppDbContext db, Audit audit, Models.KeyAccessWatcher keys, AppUser user, CancellationToken ct = default)
+    public static async Task JoinAsync(AppDbContext db, Audit audit, Models.KeyAccessWatcher keys, AppUser user, IServiceProvider services, CancellationToken ct = default)
     {
-        var groups = await db.Groups.AsNoTracking().Where(g => g.JoinsNewPeople && g.Directory == null && !g.Scim).ToListAsync(ct);
-        if (groups.Count == 0)
-        {
-            return;
-        }
+        var groups = (await db.Groups.AsNoTracking().Where(g => g.JoinsNewPeople && g.Directory == null && !g.Scim).ToListAsync(ct)).Where(CanBeDefault).ToList();
         var already = await db.GroupMembers.Where(m => m.UserId == user.Id).Select(m => m.GroupId).ToListAsync(ct);
         foreach (var g in groups.Where(g => !already.Contains(g.Id)))
         {
@@ -48,6 +44,8 @@ public static class AccessGroups
             await audit.WriteAsync("group.add_member", user.UserName, detail: $"{g.Name} (a default group for new people)");
         }
         await db.SaveChangesAsync(ct);
+        // And the groups Arena keeps: how they sign in, an Owner, a key.
+        await BuiltInGroups.SyncAsync(services, user.Id, ct);
         // Their key carries the models their groups may use.
         keys.Wake();
     }

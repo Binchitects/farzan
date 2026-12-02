@@ -165,7 +165,7 @@ public sealed class AssistantTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.Forbidden, await PutAsync(owner, $"/api/assistants/{id}/sharing", new { reach = "Groups", groups = new[] { elsewhere } }));
         await StatusAssert.Is(HttpStatusCode.BadRequest, await PutAsync(owner, $"/api/assistants/{id}/sharing", new { reach = "Groups", groups = Array.Empty<Guid>() }));
         var mine = await owner.JsonAsync(await owner.GetAsync("/api/sharing/groups"));
-        Assert.Equal([team], mine.EnumerateArray().Select(g => g.GetProperty("id").GetGuid()));
+        Assert.Equal([team], mine.EnumerateArray().Where(g => !BuiltInGroupNames.Contains(g.GetProperty("name").GetString())).Select(g => g.GetProperty("id").GetGuid()));
         await StatusAssert.Is(HttpStatusCode.NoContent, await PutAsync(owner, $"/api/assistants/{id}/sharing", new { reach = "Groups", groups = new[] { team } }));
 
         // A member: it is in the gallery, its page opens, a chat with it reads it, its file opens.

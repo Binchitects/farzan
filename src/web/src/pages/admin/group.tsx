@@ -56,8 +56,10 @@ export function GroupPage() {
   const g = group.data
   // App groups only: a directory or SCIM group's members are someone else's to change.
   const app = g.directory === null && !g.scim
+  // Arena's own groups: none removed; all but Guests have the members their accounts say.
+  const kept = !!g.builtIn && g.builtIn !== 'guests'
   // Each change is its part of groups.manage: editing, deleting, choosing members, setting policies.
-  const may = { edit: holds(me, 'groups.edit'), remove: holds(me, 'groups.delete'), members: app && holds(me, 'groups.members'), policies: holds(me, 'groups.policies') }
+  const may = { edit: holds(me, 'groups.edit'), remove: !g.builtIn && holds(me, 'groups.delete'), members: app && !kept && holds(me, 'groups.members'), policies: holds(me, 'groups.policies') }
 
   const columns: ColumnDef<GroupMember>[] = [
     {
@@ -115,7 +117,15 @@ export function GroupPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{g.name}</h1>
           {g.description && <p className="mt-1 text-muted-foreground">{g.description}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {app ? <Badge variant="secondary">App group</Badge> : <Badge variant="outline">{g.scim ? 'SCIM group' : 'Directory group'}</Badge>}
+            {g.builtIn ? (
+              <Badge variant="secondary" title={kept ? 'Arena keeps its members by their accounts' : 'Where new people go, unless other groups are chosen'}>
+                Built in{kept ? ', members kept by Arena' : ''}
+              </Badge>
+            ) : app ? (
+              <Badge variant="secondary">App group</Badge>
+            ) : (
+              <Badge variant="outline">{g.scim ? 'SCIM group' : 'Directory group'}</Badge>
+            )}
             {!!g.priority && <PriorityBadge priority={g.priority} />}
             {g.directory && <span className="font-mono text-xs text-muted-foreground">{g.directory}</span>}
           </div>

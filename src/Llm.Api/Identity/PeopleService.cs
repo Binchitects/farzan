@@ -20,6 +20,7 @@ public sealed class PeopleException(string message) : Exception(message);
 
 /// <summary>Every change to a person goes through here, so the rules live in one place.</summary>
 public sealed partial class PeopleService(
+    IServiceProvider services,
     UserManager<AppUser> users,
     AppDbContext db,
     ApiKeys keys,
@@ -98,7 +99,7 @@ public sealed partial class PeopleService(
     }
 
     /// <summary>A new person, however they came, joins the groups set under Admin → Access → Groups (before their key is made, which carries their models).</summary>
-    public Task JoinDefaultGroupsAsync(AppUser user) => Access.AccessGroups.JoinAsync(db, audit, keyWatcher, user);
+    public Task JoinDefaultGroupsAsync(AppUser user) => Access.AccessGroups.JoinAsync(db, audit, keyWatcher, user, services);
 
     /// <summary>
     /// A person made here (by an admin, the directory, company sign-in or SCIM), once they are in their default groups:

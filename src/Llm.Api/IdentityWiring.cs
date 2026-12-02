@@ -467,6 +467,8 @@ public static class IdentityWiring
         services.Configure<Meetings.MeetingOptions>(config.GetSection("Meetings"));
         services.AddSingleton<Meetings.MeetingEngine>();
         services.AddSingleton<Meetings.MeetingReminders>();
+        services.AddSingleton<Access.BuiltInGroups>();
+        services.AddHostedService(sp => sp.GetRequiredService<Access.BuiltInGroups>());
         services.AddSingleton<Projects.ProjectJudge>();
         services.AddHostedService(sp => sp.GetRequiredService<Projects.ProjectJudge>());
         if (Operations.Features.On(config, "meetings"))

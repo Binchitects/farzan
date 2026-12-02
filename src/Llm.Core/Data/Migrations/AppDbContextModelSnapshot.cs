@@ -277,6 +277,10 @@ namespace Llm.Core.Data.Migrations
                     b.Property<decimal?>("ApiCredit")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("BuiltIn")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.Property<decimal?>("ChatCredit")
                         .HasColumnType("numeric");
 
@@ -341,6 +345,10 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("numeric");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BuiltIn")
+                        .IsUnique()
+                        .HasFilter("\"BuiltIn\" IS NOT NULL");
 
                     b.HasIndex("Name")
                         .IsUnique();
