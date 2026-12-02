@@ -206,7 +206,7 @@ public static partial class CanvasEndpoints
     /// through LibreOffice in the sandbox) or file (a code canvas as its file).
     /// </summary>
     private static async Task<IResult> ExportAsync(Guid id, string? format, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, SandboxClient sandbox,
-        TimeProvider clock, CancellationToken ct)
+        TimeProvider clock, Microsoft.Extensions.Options.IOptionsMonitor<Settings.BrandingOptions> branding, CancellationToken ct)
     {
         var me = await Me(p, users);
         if (await OwnedAsync(db, id, me, ct) is not { } canvas)
@@ -222,11 +222,11 @@ public static partial class CanvasEndpoints
                     ? await Decks.DeckEndpoints.FileAsync(d, me, db, clock, ct)
                     : Results.NotFound();
             case "md":
-                return Results.File(Encoding.UTF8.GetBytes(canvas.Content), "text/markdown; charset=utf-8", name + ".md");
+                return Results.File(Encoding.UTF8.GetBytes(branding.CurrentValue.WithNotice(canvas.Content)), "text/markdown; charset=utf-8", name + ".md");
             case "file" or null:
                 return Results.File(Encoding.UTF8.GetBytes(canvas.Content), "text/plain; charset=utf-8", FileName(canvas));
             case "docx":
-                return Results.File(CanvasDocx.Build(canvas.Title, canvas.Content, clock.GetUtcNow()),
+                return Results.File(CanvasDocx.Build(canvas.Title, branding.CurrentValue.WithNotice(canvas.Content), clock.GetUtcNow()),
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name + ".docx");
             case "pdf":
                 if (sandbox.Unavailable() is { } why)
@@ -235,7 +235,7 @@ public static partial class CanvasEndpoints
                 }
                 try
                 {
-                    return Results.File(await PdfAsync(sandbox, CanvasDocx.Build(canvas.Title, canvas.Content, clock.GetUtcNow()), ct), "application/pdf", name + ".pdf");
+                    return Results.File(await PdfAsync(sandbox, CanvasDocx.Build(canvas.Title, branding.CurrentValue.WithNotice(canvas.Content), clock.GetUtcNow()), ct), "application/pdf", name + ".pdf");
                 }
                 catch (SandboxException ex)
                 {

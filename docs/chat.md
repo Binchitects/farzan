@@ -769,6 +769,17 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
 A question that never reached the server goes back into the box with its
 attachments, instead of being lost.
 
+## AI can make mistakes
+
+Under the chat's message box, and wherever else a model writes an answer (the
+science lab, meeting minutes, Code Studio's reviews, security reviews and fixes,
+Ask your data, Automations' steps, the admin assistant, the prompt log's written
+reports), one line says: *AI can make mistakes. Double-check answers.* Every
+export of a model's answer ends with it too: a chat saved as Markdown or a web
+page, a canvas as Markdown, Word or PDF, a written report as Markdown, Word or
+PDF. An admin changes its words under Settings → Branding → **Notice under
+answers**; it cannot be left empty.
+
 ## Long files and assistants
 
 With the embedder (the `embed` module), files are read by their passages

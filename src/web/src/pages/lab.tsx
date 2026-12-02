@@ -22,6 +22,7 @@ import { conversationQuery, streamChat } from './chat/api'
 import { Markdown } from './chat/markdown'
 import { LabFigures } from './chat/drawing'
 import type { Conversation, Message } from './chat/types'
+import { AiNotice } from '@/components/app/ai-notice'
 
 /** A science of the lab, as the server says it: its tools are those the person may use. */
 interface LabField {
@@ -447,6 +448,7 @@ export function LabNotebookPage() {
                   </p>
                 )}
                 {m.content.trim().length > 0 && <Markdown text={m.content} />}
+                {m.content.trim().length > 0 && <AiNotice className="justify-start" />}
                 {m.toolCalls?.map((t) => <ToolCell key={t.id} name={t.function.name} args={parse(t.function.arguments) ?? {}} result={results.get(t.id)} />)}
                 {m.error && <Alert variant="destructive">{m.error}</Alert>}
               </li>

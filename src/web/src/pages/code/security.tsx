@@ -20,6 +20,7 @@ import { api, errorMessage, mayUse, meQuery } from '@/lib/api'
 import { Markdown } from '@/pages/chat/markdown'
 import { securityScanQuery, type ScanBrief, type SecurityFinding } from './api'
 import { severityVariant } from './severity'
+import { AiNotice } from '@/components/app/ai-notice'
 
 
 /** Who found a finding, in words: the model's review, the scanners, or both. */
@@ -398,6 +399,7 @@ export function SecurityScanPage() {
           </CardHeader>
           <CardContent>
             <Markdown text={d.summary} />
+            <AiNotice className="justify-start" />
           </CardContent>
         </Card>
       )}

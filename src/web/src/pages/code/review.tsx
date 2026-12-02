@@ -18,6 +18,7 @@ import { decideFinding, reviewAgain, reviewQuery, reviewRoom, type Finding } fro
 import { ReviewState } from './code'
 import { ShareReview } from './review-share'
 import { PluginIdePanels } from '@/plugins/plugin-page'
+import { AiNotice } from '@/components/app/ai-notice'
 
 const severityVariant = { critical: 'destructive', major: 'warning', minor: 'default', nit: 'secondary' } as const
 
@@ -174,6 +175,7 @@ export function ReviewPage() {
           </CardHeader>
           <CardContent>
             <Markdown text={d.summary} />
+            <AiNotice className="justify-start" />
           </CardContent>
         </Card>
       )}

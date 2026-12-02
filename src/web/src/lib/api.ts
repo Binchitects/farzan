@@ -10,6 +10,8 @@ export interface AppInfo {
   /** Branding (Settings page). */
   signInHeadline?: string | null
   supportContact?: string | null
+  /** Shown wherever a model answers: "AI can make mistakes. Double-check answers." (Settings → Branding). */
+  aiNotice?: string
   /** The licence, and where this version's source is (the AGPL offers it to everyone who uses it). */
   license?: string
   source?: string

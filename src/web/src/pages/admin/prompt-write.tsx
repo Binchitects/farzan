@@ -12,6 +12,7 @@ import { ApiError, apiFile } from '@/lib/api'
 import { saveBlob } from '@/lib/zip'
 import { configQuery, streamChat } from '@/pages/chat/api'
 import { Markdown } from '@/pages/chat/markdown'
+import { AiNotice } from '@/components/app/ai-notice'
 
 /** The log's filters as the report takes them (the page's search, its time window as from and to). */
 export interface LogFilters {
@@ -202,6 +203,7 @@ export function WriteReport({ filters, focus, onClose }: { filters: LogFilters; 
                 {report.filters ? `; ${report.filters}` : ''}
               </p>
               <Markdown text={report.markdown} />
+              <AiNotice className="justify-start" />
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => download('pdf')}>
                   <Download /> PDF

@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { FlowCanvas } from './flow-canvas'
 import { allSteps, insertStep, lastByStep, newStep, removeStep, stepAt, updateStep, valuesBefore, type Loc } from './flow-edit'
 import { StepEditor, TriggerEditor } from './step-editor'
+import { AiNotice } from '@/components/app/ai-notice'
 import {
   answerApproval, newSecret, removeWorkflow, runQuery, runsQuery, runWorkflow, saveWorkflow, stepLabels, stopRun, triggerLabels, workflowQuery,
   type Flow, type FlowField, type Reach, type Run, type RunStatus, type SharedWorkflow, type Workflow,
@@ -509,6 +510,7 @@ function StepDetail({ step }: { step: Run['steps'][number] }) {
         </details>
       )}
       {step.output && <pre className="max-h-64 overflow-auto rounded bg-muted/50 p-2 text-xs whitespace-pre-wrap">{step.output}</pre>}
+      {step.output && <AiNotice className="justify-start" />}
       {step.error && <p className="text-xs text-destructive-ink">{step.error}</p>}
       {step.link && (
         <a href={step.link} className="flex w-fit items-center gap-1 text-xs text-primary hover:underline" target={step.link.startsWith('/api/') ? undefined : '_self'}>

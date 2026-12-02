@@ -18,6 +18,7 @@ import { Markdown } from '@/pages/chat/markdown'
 import { reviewBatchQuery, type ReviewBatch } from './api'
 import { ReviewState } from './code'
 import { coreIntelName } from '@/lib/brand'
+import { AiNotice } from '@/components/app/ai-notice'
 
 const severityVariant = { critical: 'destructive', major: 'warning', minor: 'secondary', nit: 'outline' } as const
 const severities = ['critical', 'major', 'minor', 'nit'] as const
@@ -96,7 +97,12 @@ export function ReviewBatchPage() {
               <CardDescription>How they depend on each other, as {coreIntelName} resolved it, and the model&apos;s look at them together.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
-              {d.report ? <Markdown text={d.report} /> : <p className="text-sm text-muted-foreground">{b.cross ? 'No look across: fewer than two repositories were reviewed.' : 'Not asked to look across them.'}</p>}
+              {d.report ? (
+                <>
+                  <Markdown text={d.report} />
+                  <AiNotice className="justify-start" />
+                </>
+              ) : <p className="text-sm text-muted-foreground">{b.cross ? 'No look across: fewer than two repositories were reviewed.' : 'Not asked to look across them.'}</p>}
               {d.links && (
                 <div className="grid gap-1">
                   <h3 className="text-sm font-semibold">How they depend on each other</h3>

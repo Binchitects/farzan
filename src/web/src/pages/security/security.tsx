@@ -25,6 +25,7 @@ import { Markdown } from '@/pages/chat/markdown'
 import { securityBatchesQuery, securityBatchQuery, securityScansQuery, type BatchBrief, type ScanBrief, type SecurityFinding } from '@/pages/code/api'
 import { ScanState } from '@/pages/code/security'
 import { repositoriesOf, severities, severityVariant } from '@/pages/code/severity'
+import { AiNotice } from '@/components/app/ai-notice'
 
 type Severity = SecurityFinding['severity']
 
@@ -331,7 +332,12 @@ export function SecurityBatchPage() {
               <CardDescription>What they share, from their findings, and the model&apos;s look at what one&apos;s weakness means for the others.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-6">
-              {d.report ? <Markdown text={d.report} /> : <p className="text-sm text-muted-foreground">{b.cross ? 'No look across: fewer than two repositories were reviewed.' : 'Not asked to look across them.'}</p>}
+              {d.report ? (
+                <>
+                  <Markdown text={d.report} />
+                  <AiNotice className="justify-start" />
+                </>
+              ) : <p className="text-sm text-muted-foreground">{b.cross ? 'No look across: fewer than two repositories were reviewed.' : 'Not asked to look across them.'}</p>}
               <div className="grid gap-4 lg:grid-cols-2">
                 <div className="grid content-start gap-2">
                   <h3 className="text-sm font-semibold">Weaknesses in more than one</h3>

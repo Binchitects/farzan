@@ -21,6 +21,7 @@ const maxSkills = 5
 import type { ChatModel } from './types'
 import { UploadChips } from './upload-chips'
 import type { Uploads } from './uploads'
+import { AiNotice } from '@/components/app/ai-notice'
 
 /**
  * Where the question is written. Enter sends, Shift+Enter adds a line; files come
@@ -249,6 +250,7 @@ export function Composer({
     }
   }
   return (
+    <>
     <form
       className={cn('@container relative rounded-2xl border bg-card shadow-sm transition-shadow focus-within:border-primary/50 focus-within:shadow-md', big && 'shadow-md')}
       onSubmit={(e) => {
@@ -364,5 +366,7 @@ export function Composer({
         </div>
       </div>
     </form>
+    <AiNotice className="mt-1.5" />
+    </>
   )
 }

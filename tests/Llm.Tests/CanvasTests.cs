@@ -274,7 +274,8 @@ public sealed class CanvasTests(AppFixture app)
 
         var md = await b.GetAsync($"/api/chat/canvases/{id}/export?format=md");
         await StatusAssert.Is(HttpStatusCode.OK, md);
-        Assert.Equal(text, await md.Content.ReadAsStringAsync());
+        // As written, with the notice under it: a model wrote it, or helped.
+        Assert.Equal(text + "\n\n---\n\n*AI can make mistakes. Double-check answers.*\n", await md.Content.ReadAsStringAsync());
         Assert.Equal("Q3 report.md", md.Content.Headers.ContentDisposition?.FileNameStar ?? md.Content.Headers.ContentDisposition?.FileName);
 
         var docx = await b.GetAsync($"/api/chat/canvases/{id}/export?format=docx");

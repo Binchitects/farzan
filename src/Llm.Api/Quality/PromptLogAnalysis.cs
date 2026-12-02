@@ -240,7 +240,8 @@ public static class PromptLogAnalysis
     /// <summary>A written report, as the person saves it: Markdown, Word or PDF (PDF made from the Word file in the sandbox).</summary>
     public sealed record ReportFile(string? Title, string? Markdown, string? Format);
 
-    private static async Task<IResult> ReportFileAsync(ReportFile body, Chat.Tools.SandboxClient sandbox, Audit audit, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> ReportFileAsync(ReportFile body, Chat.Tools.SandboxClient sandbox, Audit audit, TimeProvider clock,
+        Microsoft.Extensions.Options.IOptionsMonitor<Settings.BrandingOptions> branding, CancellationToken ct)
     {
         var markdown = body.Markdown ?? "";
         if (markdown.Length is 0 or > 400_000)
@@ -250,6 +251,8 @@ public static class PromptLogAnalysis
         var title = string.IsNullOrWhiteSpace(body.Title) ? "Prompt log report" : body.Title.Trim();
         var name = ReportFiles.Safe(title) + "-" + clock.GetUtcNow().UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
         await audit.WriteAsync("prompts.report.file", title, detail: $"{body.Format ?? "md"}; {markdown.Length} characters");
+        // A model wrote it: whoever reads the file later is told so.
+        markdown = branding.CurrentValue.WithNotice(markdown);
         switch ((body.Format ?? "md").ToLowerInvariant())
         {
             case "md":

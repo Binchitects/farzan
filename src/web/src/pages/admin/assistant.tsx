@@ -13,6 +13,7 @@ import { waitingText } from '@/pages/chat/format'
 import { Markdown } from '@/pages/chat/markdown'
 import { Thinking, ToolCard, useFollow } from '@/pages/chat/parts'
 import type { Message, ToolCall } from '@/pages/chat/types'
+import { AiNotice } from '@/components/app/ai-notice'
 
 /** One step it took (a search of the API's routes, a read), as the chat's tool calls are shown: running, then what came back. */
 interface Step {
@@ -134,6 +135,7 @@ function Answer({ t, live, onAnswer }: { t: Turn; live: boolean; onAnswer: (p: P
         <ToolCard key={s.id} call={asCall(s)} result={asResult(s)} live={live} />
       ))}
       {words && <Markdown text={words} live={live} />}
+      {words && !live && <AiNotice className="justify-start" />}
       {live && words && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle" aria-hidden="true" />}
       {t.proposals.map((p) => (
         <ProposalCard key={p.id} p={p} onYes={() => onAnswer(p, true)} onNo={() => onAnswer(p, false)} />

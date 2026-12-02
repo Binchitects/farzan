@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { errorMessage } from '@/lib/api'
 import { askData, runSql, sourcesQuery, type DataAnswer, type DataSourceBrief } from './data-api'
 import { PinDialog } from './pin-dialog'
+import { AiNotice } from '@/components/app/ai-notice'
 
 /** What was asked of which database, its answer (and the SQL as the person changed it). */
 interface Asked extends DataAnswer {
@@ -224,6 +225,7 @@ function AnswerCard({ answer, source, onChange, onFollowUp }: { answer: Asked; s
       </CardHeader>
       <CardContent className="grid gap-3">
         {answer.explanation && <p className="text-sm">{answer.explanation}</p>}
+        <AiNotice className="justify-start" />
         {answer.error && (
           <Alert variant="destructive">
             {answer.error}

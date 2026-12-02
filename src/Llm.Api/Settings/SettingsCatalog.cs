@@ -54,6 +54,8 @@ public static class SettingsCatalog
             { Default = $"{Brand.Product}", Optional = false, Max = 60 },
         new("Branding:SignInHeadline", Branding, "Sign-in headline", "The sentence beside the sign-in form.", SettingType.Text, SettingScope.Live)
             { Default = "Your organisation's model, code search and usage, in one place.", Max = 160 },
+        new("Branding:AiNotice", Branding, "Notice under answers", "The words shown wherever a model answers (the chat, Code Studio, agents, the wiki and Ask your data, reports, the admin assistant) and written into every export of an answer. It cannot be left empty.", SettingType.Text, SettingScope.Live)
+            { Default = BrandingOptions.DefaultAiNotice, Max = 160, Optional = false },
         new("Branding:SupportContact", Branding, "Where to get help", "An email address or a link, shown on the sign-in page and in the account menu. Empty hides it.", SettingType.Text, SettingScope.Live)
             { Max = 200 },
         new("Branding:SourceUrl", Branding, "Where the source is", "The complete source of the version you run, linked as \"Source\" beside the version. The AGPL has every user of it offered the source: a modified version points this at its own (LICENSING.md).", SettingType.Url, SettingScope.Live)

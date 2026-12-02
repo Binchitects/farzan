@@ -149,5 +149,9 @@ public sealed class PromptLogAnalysisTests(AppFixture app)
             Assert.StartsWith(type, file.Content.Headers.ContentType!.ToString(), StringComparison.Ordinal);
         }
         await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/prompts/report/file", new { markdown = "", format = "md" }));
+        // A model wrote it: the file says so, in the words of Settings → Branding.
+        var md = await (await admin.PostAsync("/api/admin/prompts/report/file", new { title = "t", markdown = "# Hi", format = "md" })).Content.ReadAsStringAsync();
+        Assert.EndsWith("*AI can make mistakes. Double-check answers.*\n", md, StringComparison.Ordinal);
+        Assert.Equal("AI can make mistakes. Double-check answers.", (await admin.JsonAsync(await admin.GetAsync("/api/info"))).GetProperty("aiNotice").GetString());
     }
 }

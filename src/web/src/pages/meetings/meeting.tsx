@@ -35,6 +35,7 @@ import {
   type MeetingSpeaker,
 } from './api'
 import { MeetingState } from './meetings'
+import { AiNotice } from '@/components/app/ai-notice'
 
 /** Each speaker's colour, in the order they first speak (then again). */
 const voices = ['text-primary-ink', 'text-success-ink', 'text-warning-ink', 'text-destructive-ink', 'text-muted-foreground']
@@ -277,6 +278,7 @@ export function MeetingPage() {
                 </CardHeader>
                 <CardContent className="text-sm">
                   <Markdown text={d.summary} />
+                  <AiNotice className="justify-start" />
                 </CardContent>
               </Card>
             )}

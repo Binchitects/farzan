@@ -115,6 +115,8 @@ api.MapGet("/info", async (Microsoft.Extensions.Options.IOptionsMonitor<Llm.Api.
         version = AppInfo.Current.Version,
         signInHeadline = b.SignInHeadline,
         supportContact = string.IsNullOrWhiteSpace(b.SupportContact) ? null : b.SupportContact,
+        // Shown wherever a model answers: that it can be wrong.
+        aiNotice = string.IsNullOrWhiteSpace(b.AiNotice) ? Llm.Api.Settings.BrandingOptions.DefaultAiNotice : b.AiNotice,
         // The AGPL's offer of the source to everyone who uses it over a network (LICENSING.md).
         license = "AGPL-3.0-only",
         source = b.SourceUrl,

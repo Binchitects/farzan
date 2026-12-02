@@ -78,6 +78,7 @@ import { useRoomCall } from './room-call'
 import { CallBar, CallButton } from './call-bar'
 import { CodeGoalLine } from './code-goal'
 import { coreIntelName } from '@/lib/brand'
+import { useAiNotice } from '@/components/app/ai-notice'
 
 /** The id a question is shown under until the server gives it its own. */
 let localCount = 0
@@ -166,6 +167,7 @@ const suggestions = [
 ]
 
 function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; config: ChatConfig; onAdopt: (id: string) => void; onOpenList: () => void; startIn?: string | null }) {
+  const aiNotice = useAiNotice()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const loaded = useQuery({ ...conversationQuery(id ?? ''), enabled: !!id })
@@ -792,7 +794,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
       return
     }
     if (kind === 'json') return save(chatToJson({ id: id ?? '', title: name }, path), 'application/json', exportName(name, '', 'json'))
-    const md = chatToMarkdown(name, path)
+    const md = chatToMarkdown(name, path, new Date(), aiNotice)
     if (kind === 'md') return save(md, 'text/markdown', exportName(name, '', 'md'))
     const html = markdownToHtml(name, md)
     if (kind === 'html') return save(html, 'text/html', exportName(name, '', 'html'))

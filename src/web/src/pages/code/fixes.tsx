@@ -21,6 +21,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Markdown } from '@/pages/chat/markdown'
 import { coreIntelName } from '@/lib/brand'
+import { AiNotice } from '@/components/app/ai-notice'
 
 type FixStatus = 'queued' | 'working' | 'ready' | 'failed' | 'opened' | 'stopped'
 
@@ -390,6 +391,7 @@ export function FixPage() {
           {f.summary && (
             <section aria-label="What it did" className="rounded-lg border bg-card p-3 text-sm">
               <Markdown text={f.summary} />
+              <AiNotice className="justify-start" />
             </section>
           )}
           <section aria-label="The change" className="grid gap-2">
