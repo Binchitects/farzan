@@ -145,6 +145,43 @@ try:
 except OSError:
     pass
 del cpu, mem, fsize, what, value
+# Safe mode: beside the job's own user, its limits and a container with no network and a read-only root, the code itself
+# may write only in its folder (its TMPDIR is in it; the container's /tmp is every job's, so not there) and /dev/null,
+# open no internet socket, and change no limit. An audit hook is
+# called for every such act and cannot be taken away; a refusal is a PermissionError that says why.
+def _safe_mode():
+    import socket as _socket
+    _home = os.path.realpath(".")
+    _roots = (_home, os.path.realpath(os.environ.get("TMPDIR") or _home))
+    _write = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+    def _inside(path):
+        try:
+            real = os.path.realpath(os.fsdecode(path) if not isinstance(path, int) else "")
+        except (TypeError, ValueError):
+            return True
+        return real == "/dev/null" or any(real == r or real.startswith(r + os.sep) for r in _roots)
+    def _refuse(what, where):
+        raise PermissionError(f"safe mode: {what} {where!r} is not allowed (only this run's own folder is written; there is no network)")
+    def _hook(event, args):
+        if event == "open" and args and isinstance(args[0], (str, bytes, os.PathLike)):
+            mode, flags = args[1], args[2] if len(args) > 2 else 0
+            writes = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (isinstance(flags, int) and flags & _write)
+            if writes and not _inside(args[0]):
+                _refuse("writing", args[0])
+        elif event in ("os.remove", "os.rmdir", "os.mkdir", "os.chmod", "os.chown", "os.truncate", "os.utime", "shutil.rmtree") and args:
+            if not isinstance(args[0], int) and not _inside(args[0]):
+                _refuse(event.split(".")[-1], args[0])
+        elif event in ("os.rename", "os.link", "os.symlink") and len(args) > 1:
+            if not _inside(args[0]) or not _inside(args[1]):
+                _refuse(event.split(".")[-1], args[1])
+        elif event in ("socket.connect", "socket.bind", "socket.sendto") and args:
+            if getattr(args[0], "family", None) in (_socket.AF_INET, _socket.AF_INET6):
+                _refuse("a network socket to", args[1] if len(args) > 1 else "")
+        elif event == "resource.setrlimit":
+            _refuse("changing the limit", args[0] if args else "")
+    sys.addaudithook(_hook)
+_safe_mode()
+del _safe_mode
 import warnings
 warnings.filterwarnings("ignore", message=".*non-interactive.*")
 _before = set(os.listdir("."))

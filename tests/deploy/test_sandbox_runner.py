@@ -209,3 +209,60 @@ class WatchdogTests(RunnerBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SafeModeTests(unittest.TestCase):
+    """The job's prelude in safe mode: its code writes only in its folder (its TMPDIR inside it), opens no network socket and
+    changes no limit, each refusal saying so; what jobs do (files of their own, the tools' socket) still works. A program
+    run from a job is measured in the real sandbox (docs/measurements/sandbox-safe-mode.md): here, as the test's own user,
+    the job's limit of 64 processes is already used up by the test's other processes."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(f"runner_safe_{id(self)}", RUNNER)
+        self.runner = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, {"SANDBOX_JOBS_DIR": tempfile.mkdtemp(), "SANDBOX_WORK_DIR": tempfile.mkdtemp(), "SANDBOX_PRIVATE_DIR": tempfile.mkdtemp()}):
+            spec.loader.exec_module(self.runner)
+        self.work = Path(tempfile.mkdtemp(prefix="safe-work-"))
+        self.outside = Path(tempfile.mkdtemp(prefix="safe-outside-"))
+        (self.outside / "theirs.txt").write_text("not yours")
+        self.addCleanup(shutil.rmtree, self.work, True)
+        self.addCleanup(shutil.rmtree, self.outside, True)
+
+    def run_code(self, code: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-c", self.runner.PRELUDE, "30", str(1024 * 1024 * 1024), str(64 * 1024 * 1024)], input=code, text=True,
+                              capture_output=True, cwd=self.work, env={"PATH": os.environ["PATH"], "HOME": str(self.work), "TMPDIR": str(self.work / ".tmp")}, timeout=60)
+
+    def test_its_own_folder_and_its_tmpdir_are_written_and_nothing_else_not_even_the_shared_tmp(self):
+        (self.work / ".tmp").mkdir()
+        done = self.run_code("import os, tempfile\nopen('mine.txt','w').write('ok')\nwith tempfile.NamedTemporaryFile('w') as t: t.write('ok')\nos.mkdir('sub')\nos.remove('mine.txt')\nprint('fine')")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("fine", done.stdout)
+        for code in (f"open({str(self.outside / 'new.txt')!r}, 'w')", f"open({str(self.outside / 'theirs.txt')!r}, 'a')",
+                     f"import os\nos.remove({str(self.outside / 'theirs.txt')!r})", f"import os\nos.rename('x', {str(self.outside / 'y')!r})",
+                     f"import os\nos.open({str(self.outside / 'z')!r}, os.O_CREAT | os.O_WRONLY)", f"import os\nos.symlink('/etc/passwd', {str(self.outside / 'l')!r})",
+                     f"import shutil\nshutil.rmtree({str(self.outside)!r})", f"import os\nos.chmod({str(self.outside / 'theirs.txt')!r}, 0o777)",
+                     "open('/tmp/shared-with-other-jobs.txt', 'w')"):
+            refused = self.run_code(code)
+            self.assertNotEqual(refused.returncode, 0, code)
+            self.assertIn("safe mode", refused.stderr, code)
+        self.assertEqual((self.outside / "theirs.txt").read_text(), "not yours")
+        self.assertEqual(sorted(p.name for p in self.outside.iterdir()), ["theirs.txt"])
+        # A link inside that points outside is followed to where it leads.
+        escape = self.run_code(f"import os\nos.symlink({str(self.outside)!r}, 'door')\nopen('door/through.txt', 'w')")
+        self.assertIn("safe mode", escape.stderr)
+
+    def test_no_network_socket_and_no_limit_changed_but_a_unix_socket_works(self):
+        net = self.run_code("import socket\ns = socket.socket()\ns.connect(('127.0.0.1', 9))")
+        self.assertIn("safe mode: a network socket", net.stderr)
+        udp = self.run_code("import socket\ns = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)\ns.sendto(b'x', ('::1', 9))")
+        self.assertIn("safe mode", udp.stderr)
+        limit = self.run_code("import resource\nresource.setrlimit(resource.RLIMIT_CPU, (10, 10))")
+        self.assertIn("safe mode: changing the limit", limit.stderr)
+        fine = self.run_code("import socket\na, b = socket.socketpair(socket.AF_UNIX)\na.send(b'hi')\nprint(b.recv(2).decode())")
+        self.assertEqual(fine.returncode, 0, fine.stderr)
+        self.assertEqual(fine.stdout.split(), ["hi"])
+
+    def test_memory_past_its_limit_is_an_error_not_the_machines(self):
+        hog = self.run_code("x = bytearray(2 * 1024 * 1024 * 1024)")
+        self.assertNotEqual(hog.returncode, 0)
+        self.assertIn("MemoryError", hog.stderr)

@@ -439,7 +439,13 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
     pictures in the answer, other files in the Files panel and on the card, to
     open or download, and a plotly chart saved as HTML opens running. Each run
     starts afresh, has one CPU and no network, and stops at its time limit (60 s
-    unless changed).
+    unless changed). It runs in **safe mode**: as a user of its own, with limits on
+    memory, processes, files and their size, in a container with no network and a
+    read-only root, and its code may write only in its own folder (not the
+    container's shared `/tmp`), open no network socket and change no limit; a
+    refusal says "safe mode" and why. What the science lab, the studio, Ask your
+    data and tools as code use runs as before
+    ([measured](measurements/sandbox-safe-mode.md)).
   - **Tools as code** (`run_code`; not in the chat's **Tools** menu, as the model's tool mode decides it): instead of calling tools one by one, each
     result filling the model's window, the model writes a short Python program
     in the same sandbox that calls the chat's other tools as functions
