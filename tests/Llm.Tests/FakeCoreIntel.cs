@@ -162,6 +162,11 @@ public sealed class FakeCoreIntel : HttpMessageHandler
         var email = request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.EmailHeader, out var e) ? e.Single() : null;
         var session = request.Headers.TryGetValues("mcp-session-id", out var s) ? s.Single() : null;
         var method = body!.Value.GetProperty("method").GetString()!;
+        // A legacy server (2025-06-18): the modern revision's probe has no session, and is refused as such servers refuse it.
+        if (method == "server/discover")
+        {
+            return Json(HttpStatusCode.BadRequest, """{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"Bad Request: No valid session ID provided"}}""");
+        }
         McpCalls.Add((method, email, session, body.Value.TryGetProperty("params", out var p) ? p : null));
         HostTokens.Enqueue((email, request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.TokenHeader("github"), out var gt) ? gt.Single() : null));
         McpScopes.Enqueue((method, request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.ScopeHeader, out var ms) ? ms.Single() : null));

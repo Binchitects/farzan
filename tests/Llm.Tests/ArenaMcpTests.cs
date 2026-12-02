@@ -134,7 +134,7 @@ public sealed class ArenaMcpTests(AppFixture app)
         Assert.True(init.GetProperty("result").GetProperty("capabilities").TryGetProperty("tools", out _));
         Assert.True(res.Headers.Contains("Mcp-Session-Id"));
         Assert.Equal("2024-11-05", (await RpcAsync(agent, "initialize", new { protocolVersion = "2024-11-05" })).Answer.GetProperty("result").GetProperty("protocolVersion").GetString());
-        Assert.Equal("2025-06-18", (await RpcAsync(agent, "initialize", new { protocolVersion = "1999-01-01" })).Answer.GetProperty("result").GetProperty("protocolVersion").GetString());
+        Assert.Equal("2025-11-25", (await RpcAsync(agent, "initialize", new { protocolVersion = "1999-01-01" })).Answer.GetProperty("result").GetProperty("protocolVersion").GetString());
         var ping = (await RpcAsync(agent, "ping", id: "p-1")).Answer;
         Assert.Equal("p-1", ping.GetProperty("id").GetString());
         Assert.Equal(JsonValueKind.Object, ping.GetProperty("result").ValueKind);

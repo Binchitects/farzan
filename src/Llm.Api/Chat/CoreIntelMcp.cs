@@ -33,13 +33,34 @@ public sealed class McpSession(McpEndpoint endpoint, string? sessionId, string p
     /// <summary>Longest one tool call may take; the server is told when it is given up on.</summary>
     public TimeSpan CallTimeout { get; init; } = TimeSpan.FromMinutes(60);
 
+    /// <summary>The revision spoken with this server: the modern one carries its version on every request, and there is no session.</summary>
+    public string Protocol => protocol;
+
+    /// <summary>Each listed tool's x-mcp-header parameters (the modern revision): their paths in the arguments, and the header each goes in.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<(string[] Path, string Header)>> _headers = new(StringComparer.Ordinal);
+
     public async Task<JsonArray> ToolsAsync(CancellationToken ct)
     {
         using var limit = Mcp.SetupLimit(ct);
         try
         {
             var result = await Mcp.RequestAsync(endpoint, sessionId, protocol, Interlocked.Increment(ref _id), "tools/list", new JsonObject(), null, limit.Token);
-            return result?["tools"] as JsonArray ?? [];
+            var tools = result?["tools"] as JsonArray ?? [];
+            if (protocol != Mcp.Modern)
+            {
+                return tools;
+            }
+            // A tool whose x-mcp-header marks are not valid is left out (the revision says so); the rest are kept with theirs.
+            var kept = new JsonArray();
+            foreach (var tool in tools.OfType<JsonObject>())
+            {
+                if (Mcp.ParamHeaders(tool["inputSchema"] as JsonObject) is { } marks && tool["name"]?.GetValue<string>() is { } name)
+                {
+                    _headers[name] = marks;
+                    kept.Add(tool.DeepClone());
+                }
+            }
+            return kept;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -74,7 +95,8 @@ public sealed class McpSession(McpEndpoint endpoint, string? sessionId, string p
         JsonNode? result;
         try
         {
-            result = await Mcp.RequestAsync(endpoint, sessionId, protocol, id, "tools/call", @params, onProgress, limit.Token);
+            result = await Mcp.RequestAsync(endpoint, sessionId, protocol, id, "tools/call", @params, onProgress, limit.Token,
+                _headers.TryGetValue(name, out var marks) ? Mcp.ParamValues(marks, arguments) : null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -123,7 +145,11 @@ public sealed record McpEndpoint(HttpClient Http, Uri Url, IReadOnlyDictionary<s
 /// </summary>
 public static class Mcp
 {
-    public const string Protocol = "2025-06-18";
+    /// <summary>The legacy revision asked for in initialize, when a server does not speak the modern one.</summary>
+    public const string Protocol = "2025-11-25";
+
+    /// <summary>The modern revision: tried first (server/discover); stateless, its version and the client's on every request.</summary>
+    public const string Modern = "2026-07-28";
 
     /// <summary>Opening a session and listing its tools: a server that takes longer is not up.</summary>
     public static readonly TimeSpan SetupTimeout = TimeSpan.FromSeconds(60);
@@ -186,6 +212,14 @@ public static class Mcp
         using var limit = SetupLimit(ct);
         try
         {
+            if (await DiscoverAsync(endpoint, limit.Token) is { } discovered)
+            {
+                return new McpSession(endpoint, null, Modern)
+                {
+                    Instructions = discovered["instructions"]?.GetValue<string>(),
+                    CallTimeout = callTimeout ?? TimeSpan.FromMinutes(60),
+                };
+            }
             using var req = Build(endpoint, null, null, new JsonObject
             {
                 ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "initialize",
@@ -221,14 +255,124 @@ public static class Mcp
     }
 
     /// <summary>
+    /// The modern revision, asked first: server/discover as it asks every request (its _meta and headers). A server that lists
+    /// the modern revision is spoken to so; anything else (a legacy server's 400, 404 or 405, or its silence) is answered by
+    /// the initialize handshake. Null: legacy.
+    /// </summary>
+    private static async Task<JsonObject?> DiscoverAsync(McpEndpoint endpoint, CancellationToken ct)
+    {
+        using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        probe.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            using var req = Build(endpoint, null, Modern, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "server/discover", ["params"] = new JsonObject() });
+            using var res = await endpoint.Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, probe.Token);
+            if (!res.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            var (found, result) = await ReadAsync(endpoint, res, 1, null, Modern, null, new StreamPosition(), probe.Token);
+            return found && result is JsonObject r && r["supportedVersions"] is JsonArray versions && versions.Any(v => v?.ToString() == Modern) ? r : null;
+        }
+        catch (HttpRequestException ex) when (Tools.ServerTls.IsCertificateError(ex))
+        {
+            throw new McpException($"{endpoint.Server}'s certificate is not trusted.") { Certificate = true };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or McpException or JsonException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A tool's x-mcp-header marks (the modern revision): each the path of properties to a primitive parameter and its header
+    /// name; null when one is not valid (an empty or non-token name, one used twice, not reached by properties alone, not
+    /// a string, integer or boolean), which leaves the tool out.
+    /// </summary>
+    public static IReadOnlyList<(string[] Path, string Header)>? ParamHeaders(JsonObject? schema)
+    {
+        var found = new List<(string[], string)>();
+        bool Walk(JsonObject node, string[] path)
+        {
+            foreach (var (key, value) in node)
+            {
+                if (key == "properties" && value is JsonObject props)
+                {
+                    foreach (var (name, prop) in props)
+                    {
+                        if (prop is JsonObject p && !Walk(p, [.. path, name]))
+                        {
+                            return false;
+                        }
+                    }
+                }
+                else if (key == "x-mcp-header")
+                {
+                    var header = value is JsonValue hv && hv.TryGetValue<string>(out var h) ? h : null;
+                    var type = node["type"]?.ToString();
+                    if (header is not { Length: > 0 } || path.Length == 0 || !header.All(c => c > 32 && c < 127 && "()<>@,;:\\\"/[]?={}".IndexOf(c) < 0)
+                        || type is not ("string" or "integer" or "boolean") || found.Any(f => string.Equals(f.Item2, header, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return false;
+                    }
+                    found.Add((path, header));
+                }
+                else if (value is JsonObject inner && key is not "properties" && path.Length > 0 && inner.ContainsKey("x-mcp-header"))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (schema is not null && !Walk(schema, []))
+        {
+            return null;
+        }
+        // A mark anywhere else (items, anyOf, $ref…): not reached by properties alone.
+        var marks = schema?.ToJsonString().Split("\"x-mcp-header\"").Length - 1 ?? 0;
+        return marks == found.Count ? found : null;
+    }
+
+    /// <summary>The Mcp-Param-* headers of a call: each marked parameter's value, encoded; absent or null values left out.</summary>
+    public static Dictionary<string, string> ParamValues(IReadOnlyList<(string[] Path, string Header)> marks, JsonObject arguments)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, header) in marks)
+        {
+            JsonNode? at = arguments;
+            foreach (var step in path)
+            {
+                at = at is JsonObject o ? o[step] : null;
+            }
+            if (at is JsonValue v)
+            {
+                var text = v.TryGetValue<bool>(out var b) ? (b ? "true" : "false") : v.TryGetValue<string>(out var str) ? str : v.ToJsonString();
+                headers["Mcp-Param-" + header] = HeaderSafe(text);
+            }
+        }
+        return headers;
+    }
+
+    /// <summary>A header value as the revision sends it: plain visible ASCII as is, anything else as =?base64?…?=.</summary>
+    public static string HeaderSafe(string value) =>
+        value.Length > 0 && value.All(c => c >= 0x20 && c <= 0x7E) && value[0] != ' ' && value[^1] != ' '
+            && !(value.StartsWith("=?base64?", StringComparison.Ordinal) && value.EndsWith("?=", StringComparison.Ordinal))
+            ? value
+            : "=?base64?" + Convert.ToBase64String(Encoding.UTF8.GetBytes(value)) + "?=";
+
+    /// <summary>
     /// One request and its answer. Notifications on the way (progress) go to
     /// <paramref name="onNotification"/>; a stream that breaks before the answer is
     /// resumed from its last event, when the server numbers its events.
     /// </summary>
     internal static async Task<JsonNode?> RequestAsync(McpEndpoint endpoint, string? session, string protocol,
-        int id, string method, JsonObject @params, Func<JsonObject, Task>? onNotification, CancellationToken ct)
+        int id, string method, JsonObject @params, Func<JsonObject, Task>? onNotification, CancellationToken ct, IReadOnlyDictionary<string, string>? extra = null)
     {
         using var req = Build(endpoint, session, protocol, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = @params });
+        foreach (var (name, value) in extra ?? new Dictionary<string, string>())
+        {
+            req.Headers.TryAddWithoutValidation(name, value);
+        }
         var res = await SendAsync(endpoint, req, ct);
         var position = new StreamPosition();
         for (var resumed = 0; ; resumed++)
@@ -265,6 +409,11 @@ public static class Mcp
     /// <summary>Tells the server a call is given up on, so it can stop the work (best effort: a few seconds).</summary>
     internal static async Task CancelAsync(McpEndpoint endpoint, string? session, string protocol, int id, string reason)
     {
+        // The modern revision: the closed response stream is the cancellation; there is no notification to send.
+        if (protocol == Modern)
+        {
+            return;
+        }
         try
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -283,10 +432,25 @@ public static class Mcp
 
     private static HttpRequestMessage Build(McpEndpoint endpoint, string? session, string? protocol, JsonObject body)
     {
+        // The modern revision: the version, the client and its capabilities in each request's _meta, mirrored into headers.
+        if (protocol == Modern && body["method"]?.GetValue<string>() is { } method && body["id"] is not null)
+        {
+            var p = body["params"] as JsonObject ?? [];
+            var meta = p["_meta"] as JsonObject ?? [];
+            meta["io.modelcontextprotocol/protocolVersion"] = Modern;
+            meta["io.modelcontextprotocol/clientInfo"] = new JsonObject { ["name"] = "llm-app", ["version"] = AppInfo.Current.Version };
+            meta["io.modelcontextprotocol/clientCapabilities"] = new JsonObject();
+            p["_meta"] = meta;
+            body["params"] = p;
+        }
         var req = new HttpRequestMessage(HttpMethod.Post, endpoint.Url) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
         req.Headers.Accept.ParseAdd("application/json");
         req.Headers.Accept.ParseAdd("text/event-stream");
         Headers(req, endpoint, session, protocol);
+        if (protocol == Modern)
+        {
+            Standard(req, body);
+        }
         return req;
     }
 
@@ -310,6 +474,21 @@ public static class Mcp
         if (protocol is not null)
         {
             req.Headers.Add("MCP-Protocol-Version", protocol);
+        }
+    }
+
+    /// <summary>The modern revision's standard headers: the method, and the name (a tool's or prompt's, a resource's address) it acts on.</summary>
+    private static void Standard(HttpRequestMessage req, JsonObject body)
+    {
+        if (body["method"]?.GetValue<string>() is not { } method || body["id"] is null)
+        {
+            return;
+        }
+        req.Headers.TryAddWithoutValidation("Mcp-Method", method);
+        var p = body["params"] as JsonObject;
+        if ((method is "tools/call" or "prompts/get" ? p?["name"] : method == "resources/read" ? p?["uri"] : null) is JsonValue v && v.TryGetValue<string>(out var name))
+        {
+            req.Headers.TryAddWithoutValidation("Mcp-Name", HeaderSafe(name));
         }
     }
 
@@ -392,6 +571,11 @@ public static class Mcp
             if (message["error"] is JsonObject err)
             {
                 throw new McpException(err["message"]?.GetValue<string>() ?? $"{endpoint.Server} reported an error.");
+            }
+            // A result asking for more (the modern revision's input requests: a person's answer, a model's, the folders): not given from a chat.
+            if (message["result"]?["resultType"]?.GetValue<string>() is "input_required")
+            {
+                throw new McpException($"{endpoint.Server} asked for input before it answers (elicitation, sampling or roots), which Arena does not give its tools.");
             }
             return (true, message["result"]);
         }

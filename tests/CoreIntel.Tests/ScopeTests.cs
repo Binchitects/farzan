@@ -277,4 +277,16 @@ public sealed class ScopeServerTests : IAsyncLifetime
         Assert.DoesNotContain("grp/hidden", named.ToJsonString(), StringComparison.Ordinal);
         Assert.Contains(_log.ToString().Split('\n'), l => l.Contains("\"scope_use\"", StringComparison.Ordinal) && l.Contains("product", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void A_lock_is_kept_on_the_session_and_without_one_on_the_key_never_shared_between_keys()
+    {
+        Assert.Equal("s-1", ScopeSessions.Key("s-1", "Bearer a"));
+        var a = ScopeSessions.Key(null, "Bearer key-a");
+        Assert.StartsWith("token:", a, StringComparison.Ordinal);
+        Assert.Equal(a, ScopeSessions.Key("", "Bearer key-a"));
+        Assert.NotEqual(a, ScopeSessions.Key("", "Bearer key-b"));
+        Assert.DoesNotContain("key-a", a, StringComparison.Ordinal);
+        Assert.Equal("", ScopeSessions.Key(null, null));
+    }
 }

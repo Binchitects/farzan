@@ -280,6 +280,14 @@ public sealed class FakeMcp : HttpMessageHandler
         {
             return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"error":"bad api key"}""", Encoding.UTF8, "application/json") };
         }
+        // A legacy server (2025-06-18): the modern revision's probe has no session, and is refused as such servers refuse it.
+        if (method == "server/discover")
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("""{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"Bad Request: No valid session ID provided"}}""", Encoding.UTF8, "application/json"),
+            };
+        }
         if (method == "initialize" && Hold is { } hold)
         {
             await hold.Task.WaitAsync(cancellationToken);

@@ -474,7 +474,7 @@ public static partial class CoreIntelServer
         // The scope: the session's own (scope_use, as the person asked), else the one the client's configuration or the chat names.
         // A chat's scope is the chat's: a model's scope_use cannot widen it.
         var named = PyStr.Strip(ctx.Request.Headers[ScopeRules.Header].ToString());
-        var session = ctx.Request.Headers["Mcp-Session-Id"].ToString();
+        var session = ScopeSessions.Key(ctx.Request.Headers["Mcp-Session-Id"].ToString(), ctx.Request.Headers.Authorization.ToString());
         caller.Scope = via != "chat" && ScopeSessions.Get(session) is { } chosen ? (chosen.Length == 0 ? null : chosen) : (named.Length == 0 ? null : named);
         ctx.Items[CallerItem] = caller;
         ctx.User = new CoreIntelPrincipal(caller);
@@ -1032,14 +1032,16 @@ public static class McpHandlers
             default:
             {
                 if (caller.Via == "chat") throw new ToolError("This chat's scope is set in the chat itself: the person changes it there, never a tool.");
-                var session = _http?.HttpContext?.Request.Headers["Mcp-Session-Id"].ToString() ?? "";
-                if (session.Length == 0) throw new ToolError("scope_use needs a session (Mcp-Session-Id): set the Core-Intel-Scope header in the client's configuration instead.");
+                var request = _http?.HttpContext?.Request;
+                // A legacy client's session, else (the stateless revision) the key or token it signs in with.
+                var session = ScopeSessions.Key(request?.Headers["Mcp-Session-Id"].ToString(), request?.Headers.Authorization.ToString());
+                if (session.Length == 0) throw new ToolError("scope_use needs a session or a key to keep the lock on: set the Core-Intel-Scope header in the client's configuration instead.");
                 var wanted = PyStr.Strip(args.OptStr("scope") ?? "");
                 if (wanted is "" or "none")
                 {
                     ScopeSessions.Set(session, "");
                     AuditLog.Event("scope_use", new JsonObject { ["user"] = email, ["scope"] = null, ["was"] = caller.Scope });
-                    return new JsonObject { ["scope"] = null, ["note"] = "No scope for the rest of this session: every source the person may read." };
+                    return new JsonObject { ["scope"] = null, ["note"] = "No scope for the rest of this session (with no session: for this key): every source the person may read." };
                 }
                 if (rules.Find(email, wanted) is not { } r)
                 {
@@ -1048,7 +1050,7 @@ public static class McpHandlers
                 }
                 ScopeSessions.Set(session, r.Key);
                 AuditLog.Event("scope_use", new JsonObject { ["user"] = email, ["scope"] = r.Key, ["was"] = caller.Scope });
-                return new JsonObject { ["scope"] = r.Key, ["name"] = r.Name, ["note"] = $"Locked to {r.Name} for the rest of this session: every answer comes from inside it." };
+                return new JsonObject { ["scope"] = r.Key, ["name"] = r.Name, ["note"] = $"Locked to {r.Name} for the rest of this session (with no session: for this key): every answer comes from inside it." };
             }
         }
     }

@@ -150,10 +150,37 @@ with the tools direct at `/mcp`.
 
 ## The protocol
 
-- Streamable HTTP, protocol 2025-06-18; 2025-03-26 and 2024-11-05 are
-  answered too. Served: `initialize`, `ping`, `tools/list`, `tools/call`,
-  `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list`,
-  `resources/read`.
+- Streamable HTTP, protocol **2026-07-28** (the revision that drops the
+  handshake and sessions), beside the legacy 2025-11-25, 2025-06-18, 2025-03-26
+  and 2024-11-05 for clients that still open with `initialize` (Code Arena,
+  Claude Code and Qwen Code do today). Served: `server/discover`, `initialize`
+  (legacy), `ping` (legacy), `tools/list`, `tools/call`, `prompts/list`,
+  `prompts/get`, `resources/list`, `resources/templates/list`, `resources/read`.
+- **The 2026-07-28 revision**: a request carrying
+  `_meta["io.modelcontextprotocol/protocolVersion"]` is served statelessly. Its
+  `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers (the name
+  `=?base64?…?=` when not plain ASCII) must match the body: otherwise 400 and
+  HeaderMismatch (-32020); a version not served is 400 and
+  UnsupportedProtocolVersion (-32022) with `supported` and `requested`; a method
+  not served is 404 (-32601). Every result has `resultType: "complete"` and the
+  server's identity in `_meta["io.modelcontextprotocol/serverInfo"]`; the lists,
+  `server/discover` and `resources/read` say `ttlMs` (a minute) and
+  `cacheScope: "private"`; tools come in a fixed order (by name); a file not
+  found is -32602. No `Mcp-Session-Id` is given; a closed response stream
+  cancels a call. `initialize` agrees only on a legacy revision (an unknown one:
+  2025-11-25).
+- **Arena as a client** (the MCP servers and APIs admins add, plugins, Core
+  Intel): it asks `server/discover` first, as the revision asks; a server that
+  lists 2026-07-28 is spoken to so (each request's `_meta` and headers, tools'
+  `x-mcp-header` parameters mirrored as `Mcp-Param-*`, a tool marked wrongly left
+  out of the list); any other answer (a legacy server's 400, 404 or 405, or
+  silence for 15 seconds) falls back to `initialize` with 2025-11-25. A result
+  that asks for input (`resultType: "input_required"`: elicitation, sampling or
+  roots) fails the call with why: Arena gives its tools none.
+- **Core Intel's MCP** (the official C# SDK) serves both eras the same way. A
+  `scope_use` lock is kept on the legacy session, or, with the stateless
+  revision, on the key or token the client signs in with (every connection made
+  with it); the `Core-Intel-Scope` header works for both.
 - Requests are `POST /mcp`. `GET` and `DELETE` answer 405: the server sends
   nothing unasked, and there are no sessions to end. It is stateless: each
   request carries the key, a person's tool list is kept a minute, and the

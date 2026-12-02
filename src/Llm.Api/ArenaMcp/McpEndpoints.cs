@@ -70,8 +70,24 @@ public static class McpEndpoints
     /// <summary>Tools as code: the address an agent is given to call the person's tools from a program.</summary>
     public const string CodePath = Path + "/code";
 
-    /// <summary>The protocol versions served, newest first.</summary>
-    public static readonly string[] Versions = ["2025-06-18", "2025-03-26", "2024-11-05"];
+    /// <summary>The protocol versions served, newest first: the modern one (stateless, its version on every request) and the legacy ones (an initialize handshake).</summary>
+    public static readonly string[] Versions = [Modern, "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+    /// <summary>The revision that carries its version, client info and capabilities on every request (no initialize, no session).</summary>
+    public const string Modern = "2026-07-28";
+
+    /// <summary>The legacy versions, which open with initialize: what initialize may agree on.</summary>
+    public static readonly string[] Legacy = [.. Versions.Skip(1)];
+
+    /// <summary>The _meta keys of the modern revision.</summary>
+    public const string MetaVersion = "io.modelcontextprotocol/protocolVersion", MetaServerInfo = "io.modelcontextprotocol/serverInfo",
+        MetaClientInfo = "io.modelcontextprotocol/clientInfo", MetaCapabilities = "io.modelcontextprotocol/clientCapabilities";
+
+    /// <summary>The modern revision's error codes (renumbered in it): headers that do not match the body, a version not served.</summary>
+    public const int HeaderMismatch = -32020, UnsupportedVersion = -32022;
+
+    /// <summary>How long a client may keep a list before asking again (the catalog is kept a minute here too).</summary>
+    public const int ListTtlMs = 60_000;
 
     /// <summary>How often a running call says it is still running (proxies drop a silent connection).</summary>
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(15);
@@ -158,14 +174,6 @@ public static class McpEndpoints
             return;
         }
         var said = http.Request.Headers["MCP-Protocol-Version"].ToString();
-        if (said.Length > 0 && !Versions.Contains(said))
-        {
-            await RefuseAsync(http, StatusCodes.Status400BadRequest, $"MCP-Protocol-Version {said} is not served here; these are: {string.Join(", ", Versions)}.");
-            return;
-        }
-        // Without the header, the client speaks 2025-03-26 (the specification says to assume so).
-        var protocol = said.Length > 0 ? said : "2025-03-26";
-        var session = http.Request.Headers["Mcp-Session-Id"].ToString();
 
         using var reader = new StreamReader(http.Request.Body);
         var raw = await reader.ReadToEndAsync(ct);
@@ -189,6 +197,21 @@ public static class McpEndpoints
         // The model a new chat of theirs starts with: an agent with no model of its own takes it (Code Arena).
         async Task<string?> DefaultModelAsync(CancellationToken token) => (await policy.ForAsync(user, await models.ListAsync(token), token)).Default?.Name ?? models.DefaultName;
         var code = http.Request.Path.Equals(CodePath, StringComparison.OrdinalIgnoreCase);
+        // The modern revision: the version in the request's own _meta, the headers checked against the body, no session.
+        if (kind == JsonValueKind.Object && ChatService.Arguments(raw) is { } modern && (modern["params"] as JsonObject)?["_meta"] is JsonObject meta && meta[MetaVersion] is JsonValue mv
+            && mv.TryGetValue<string>(out var asked))
+        {
+            await ModernAsync(http, modern, asked, said, new Handler(user, asked, "", code, tools, prompts, calls, Product(branding), DefaultModelAsync), ct);
+            return;
+        }
+        if (said.Length > 0 && !Versions.Contains(said))
+        {
+            await RefuseAsync(http, StatusCodes.Status400BadRequest, $"MCP-Protocol-Version {said} is not served here; these are: {string.Join(", ", Versions)}.");
+            return;
+        }
+        // Without the header, the client speaks 2025-03-26 (the specification says to assume so).
+        var protocol = said.Length > 0 ? said : "2025-03-26";
+        var session = http.Request.Headers["Mcp-Session-Id"].ToString();
         var handler = new Handler(user, protocol, session, code, tools, prompts, calls, Product(branding), DefaultModelAsync);
 
         // A batch (2025-03-26 allows them): each answered, together, as JSON.
@@ -244,6 +267,73 @@ public static class McpEndpoints
             http.Response.Headers["Mcp-Session-Id"] = Guid.NewGuid().ToString("N");
         }
         await WriteAsync(http, StatusCodes.Status200OK, answer);
+    }
+
+    /// <summary>
+    /// A request of the modern revision: its version served, MCP-Protocol-Version, Mcp-Method and Mcp-Name matching its body
+    /// (400 and HeaderMismatch otherwise, a version not served 400 and UnsupportedProtocolVersion with the ones that are), a
+    /// method not served 404; then answered as the legacy ones are, with resultType and the server's identity in each result,
+    /// and never a session.
+    /// </summary>
+    private static async Task ModernAsync(HttpContext http, JsonObject message, string asked, string said, Handler handler, CancellationToken ct)
+    {
+        var id = message["id"];
+        if (!IsRequest(message))
+        {
+            // This revision has no notifications from the client over HTTP: a closed stream cancels.
+            http.Response.StatusCode = StatusCodes.Status202Accepted;
+            return;
+        }
+        if (asked != Modern)
+        {
+            await WriteAsync(http, StatusCodes.Status400BadRequest, Error(id, UnsupportedVersion, "Unsupported protocol version",
+                new JsonObject { ["supported"] = new JsonArray([.. Versions.Select(v => (JsonNode)v)]), ["requested"] = asked }));
+            return;
+        }
+        var method = message["method"]!.GetValue<string>();
+        var @params = message["params"] as JsonObject ?? [];
+        var named = method is "tools/call" or "prompts/get" ? Str(@params, "name") : method == "resources/read" ? Str(@params, "uri") : null;
+        var mismatch = said != asked ? $"MCP-Protocol-Version {(said.Length == 0 ? "is missing" : $"'{said}' does not match the body's {asked}")}"
+            : http.Request.Headers["Mcp-Method"].ToString() is var hm && hm != method ? $"Mcp-Method {(hm.Length == 0 ? "is missing" : $"'{hm}' does not match the body's {method}")}"
+            : named is not null && HeaderValue(http.Request.Headers["Mcp-Name"].ToString()) is var hn && hn != named
+                ? $"Mcp-Name {(hn is null or "" ? "is missing" : $"'{hn}' does not match the body's {named}")}" : null;
+        if (mismatch is not null)
+        {
+            await WriteAsync(http, StatusCodes.Status400BadRequest, Error(id, HeaderMismatch, $"Header mismatch: {mismatch}"));
+            return;
+        }
+        if (!Served.Contains(method))
+        {
+            await WriteAsync(http, StatusCodes.Status404NotFound, Error(id, -32601, $"{method} is not served here."));
+            return;
+        }
+        if (method == "tools/call" && http.Request.Headers.Accept.ToString().Contains("text/event-stream", StringComparison.OrdinalIgnoreCase))
+        {
+            await StreamAsync(http, handler, message, ct);
+            return;
+        }
+        var answer = await handler.AnswerAsync(message, null, ct);
+        await WriteAsync(http, StatusCodes.Status200OK, answer);
+    }
+
+    /// <summary>The methods the modern revision may ask for here.</summary>
+    private static readonly string[] Served = ["server/discover", "tools/list", "tools/call", "prompts/list", "prompts/get", "resources/list", "resources/templates/list", "resources/read"];
+
+    /// <summary>A header value as sent: its "=?base64?…?=" form decoded.</summary>
+    internal static string? HeaderValue(string value)
+    {
+        if (value.StartsWith("=?base64?", StringComparison.Ordinal) && value.EndsWith("?=", StringComparison.Ordinal) && value.Length >= 11)
+        {
+            try
+            {
+                return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(value[9..^2]));
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+        }
+        return value;
     }
 
     /// <summary>A tool call as server-sent events: its progress as it comes, a comment line while it runs, then its answer.</summary>
@@ -309,6 +399,8 @@ public static class McpEndpoints
     private sealed class Handler(AppUser user, string protocol, string session, bool code, McpTools tools, McpPrompts prompts, McpCalls calls, string product,
         Func<CancellationToken, Task<string?>> defaultModel)
     {
+        private bool IsModern => protocol == Modern;
+
         private Task<McpCatalog> CatalogAsync(bool fresh, CancellationToken ct) => code ? tools.CodeCatalogAsync(user, fresh, ct) : tools.CatalogAsync(user, fresh, ct);
 
         /// <summary>A notification: a cancelled call is stopped; the rest need nothing.</summary>
@@ -326,11 +418,31 @@ public static class McpEndpoints
             var id = message["id"]!;
             var method = message["method"]!.GetValue<string>();
             var @params = message["params"] as JsonObject ?? [];
+            var answer = await AnswerOfAsync(id, method, @params, notify, ct);
+            // The modern revision: every result says what kind it is, and who answered; lists say how long they keep.
+            if (IsModern && answer["result"] is JsonObject result)
+            {
+                result["resultType"] = "complete";
+                var meta = result["_meta"] as JsonObject ?? [];
+                meta[MetaServerInfo] = new JsonObject { ["name"] = "arena", ["title"] = product, ["version"] = AppInfo.Current.Version };
+                result["_meta"] = meta;
+                if (method is "server/discover" or "tools/list" or "prompts/list" or "resources/list" or "resources/templates/list" or "resources/read")
+                {
+                    result["ttlMs"] = ListTtlMs;
+                    result["cacheScope"] = "private";
+                }
+            }
+            return answer;
+        }
+
+        private async Task<JsonObject> AnswerOfAsync(JsonNode id, string method, JsonObject @params, Func<JsonObject, Task>? notify, CancellationToken ct)
+        {
             return method switch
             {
                 "initialize" => Result(id, await InitializeAsync(@params, ct)),
+                "server/discover" => Result(id, await DiscoverAsync(ct)),
                 "ping" => Result(id, []),
-                "tools/list" => Result(id, new JsonObject { ["tools"] = (await CatalogAsync(fresh: false, ct)).Tools.DeepClone() }),
+                "tools/list" => Result(id, new JsonObject { ["tools"] = Ordered((await CatalogAsync(fresh: false, ct)).Tools) }),
                 "tools/call" => await CallAsync(id, @params, notify, ct),
                 "prompts/list" => Result(id, new JsonObject { ["prompts"] = await prompts.ListAsync(user, ct) }),
                 "prompts/get" => await prompts.GetAsync(user, Str(@params, "name") ?? "", @params["arguments"]?.DeepClone() as JsonObject ?? [], ct) is { } prompt
@@ -340,10 +452,36 @@ public static class McpEndpoints
                 "resources/templates/list" => Result(id, new JsonObject { ["resourceTemplates"] = new JsonArray() }),
                 "resources/read" => await tools.ReadAsync(user, Str(@params, "uri") ?? "", ct) is { } file
                     ? Result(id, file)
-                    : Error(id, -32002, $"There is no file of yours at {Str(@params, "uri")}."),
+                    : Error(id, IsModern ? -32602 : -32002, $"There is no file of yours at {Str(@params, "uri")}."),
                 _ => Error(id, -32601, $"{method} is not served here."),
             };
         }
+
+        /// <summary>The tools in a fixed order (by name), so a client's cache and the model's prompt cache stay the same.</summary>
+        private static JsonArray Ordered(JsonArray tools) =>
+            [.. tools.OfType<JsonObject>().OrderBy(t => t["name"]?.GetValue<string>(), StringComparer.Ordinal).Select(t => (JsonNode)t.DeepClone())];
+
+        /// <summary>server/discover: the versions served, what the server offers, and how to use it; any version may ask.</summary>
+        private async Task<JsonObject> DiscoverAsync(CancellationToken ct)
+        {
+            var catalog = await CatalogAsync(fresh: true, ct);
+            return new JsonObject
+            {
+                ["supportedVersions"] = new JsonArray([.. Versions.Select(v => (JsonNode)v)]),
+                ["capabilities"] = Capabilities(),
+                ["instructions"] = catalog.Instructions,
+                ["ttlMs"] = ListTtlMs,
+                ["cacheScope"] = "private",
+                ["_meta"] = new JsonObject { ["arena/defaultModel"] = await defaultModel(ct) },
+            };
+        }
+
+        private static JsonObject Capabilities() => new()
+        {
+            ["tools"] = new JsonObject { ["listChanged"] = false },
+            ["prompts"] = new JsonObject { ["listChanged"] = false },
+            ["resources"] = new JsonObject(),
+        };
 
         private async Task<JsonObject> InitializeAsync(JsonObject @params, CancellationToken ct)
         {
@@ -351,13 +489,9 @@ public static class McpEndpoints
             var catalog = await CatalogAsync(fresh: true, ct);
             return new JsonObject
             {
-                ["protocolVersion"] = asked is not null && Versions.Contains(asked) ? asked : Versions[0],
-                ["capabilities"] = new JsonObject
-                {
-                    ["tools"] = new JsonObject { ["listChanged"] = false },
-                    ["prompts"] = new JsonObject { ["listChanged"] = false },
-                    ["resources"] = new JsonObject(),
-                },
+                // initialize is the legacy revisions' handshake: it agrees on one of them.
+                ["protocolVersion"] = asked is not null && Legacy.Contains(asked) ? asked : Legacy[0],
+                ["capabilities"] = Capabilities(),
                 ["serverInfo"] = new JsonObject { ["name"] = "arena", ["title"] = product, ["version"] = AppInfo.Current.Version },
                 ["instructions"] = catalog.Instructions,
                 // MCP's place for what a client may use beyond the protocol: the person's default chat model.
@@ -413,8 +547,15 @@ public static class McpEndpoints
 
     private static JsonObject Result(JsonNode id, JsonObject result) => new() { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result };
 
-    private static JsonObject Error(JsonNode? id, int code, string message) =>
-        new() { ["jsonrpc"] = "2.0", ["id"] = id?.DeepClone(), ["error"] = new JsonObject { ["code"] = code, ["message"] = message } };
+    private static JsonObject Error(JsonNode? id, int code, string message, JsonObject? data = null)
+    {
+        var error = new JsonObject { ["code"] = code, ["message"] = message };
+        if (data is not null)
+        {
+            error["data"] = data;
+        }
+        return new() { ["jsonrpc"] = "2.0", ["id"] = id?.DeepClone(), ["error"] = error };
+    }
 
     private static async Task WriteAsync(HttpContext http, int status, JsonNode body)
     {
