@@ -287,6 +287,8 @@ describe('chat', () => {
     backend({ start: conversation({ messages, currentLeafId: 'a2' }), config: { gitlabUrl: 'https://gitlab.example.com' } })
     renderApp('/chat/c1')
     const a = await screen.findByRole('region', { name: 'Answer' })
+    // Its tool calls are folded into one line: opened, each is as it was.
+    await userEvent.click(await within(a).findByRole('button', { name: /tool calls: / }))
     await userEvent.click(await within(a).findByRole('button', { name: /Find symbol.*2 results/ }))
     const places = within(a).getByRole('list', { name: 'Places in the code' })
     const links = within(places).getAllByRole('link')

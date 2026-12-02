@@ -775,6 +775,17 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
 A question that never reached the server goes back into the box with its
 attachments, instead of being lost.
 
+## Tool calls, folded
+
+An answer that calls tools round after round shows each run of finished rounds
+as one line: how many calls, what they were (the most called first, "Search code
+×4, Read file ×2"), how many failed, and how long they took; a click opens it to
+each round as it was, its thinking and each call with its arguments and result.
+The answer's words stay in full view, and never folded are the round still
+running, a call waiting for your yes, the model's questions to you, a memory it
+offers, and a round that ended in an error; a run with a failed call is open
+from the start. Code Arena's chats kept in Arena fold the same way.
+
 ## AI can make mistakes
 
 Under the chat's message box, and wherever else a model writes an answer (the

@@ -20,6 +20,8 @@ import { parseRef, useFileRefs } from './file-refs'
 import { Markdown } from './markdown'
 import { answerUsage, seconds, waitingText } from './format'
 import { NoticeLine, Thinking, ToolCard } from './parts'
+import { ToolFold } from './tool-fold'
+import { foldable } from './tool-fold-rules'
 import { useNow } from './use-now'
 import { PlanCard } from './plan-card'
 import { QuestionCard } from './questions'
@@ -573,7 +575,9 @@ export function AnswerTurn({
       {notices.map((n, i) => (
         <NoticeLine key={i} text={n.text} />
       ))}
-      {assistants.map((a, i) => {
+      {(() => {
+        // Each round as it was written; runs of finished tool rounds folded into one line (ToolFold), opened on a click.
+        const round = (a: Message, i: number) => {
         const isLast = i === assistants.length - 1
         return (
           <div key={a.id} data-message={a.id} className="scroll-mt-4 rounded-lg">
@@ -622,7 +626,33 @@ export function AnswerTurn({
             )}
           </div>
         )
-      })}
+        }
+        const out: ReactNode[] = []
+        let run: [Message, number][] = []
+        const flush = () => {
+          const calls = run.reduce((n, [a]) => n + (a.toolCalls?.length ?? 0), 0)
+          if (run.length > 0 && calls >= 2) {
+            out.push(
+              <ToolFold key={`fold-${run[0]![0].id}`} rounds={run.map(([a]) => a)} results={results}>
+                {run.map(([a, i]) => round(a, i))}
+              </ToolFold>,
+            )
+          } else {
+            out.push(...run.map(([a, i]) => round(a, i)))
+          }
+          run = []
+        }
+        assistants.forEach((a, i) => {
+          if (foldable(a, results, { running: live && i === assistants.length - 1, approvals })) {
+            run.push([a, i])
+          } else {
+            flush()
+            out.push(round(a, i))
+          }
+        })
+        flush()
+        return out
+      })()}
       {waiting && (
         <output className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="flex gap-1" aria-hidden="true">
