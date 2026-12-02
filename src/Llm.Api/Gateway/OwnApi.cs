@@ -48,6 +48,11 @@ public static class OwnApi
             await ErrorAsync(http, 403, "permission_denied", holder.Disabled ? "This account is disabled." : "Your API access is off. Ask an admin to turn it on (Admin → People).");
             return true;
         }
+        if (Oidc.NetworkAccess.KeyRefusal(http.RequestServices.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress) is { } elsewhere)
+        {
+            await ErrorAsync(http, 403, "permission_denied", elsewhere);
+            return true;
+        }
         var routes = (await own.AllRoutesAsync(ct)).Where(r => r.CopyOf is null && Listed.Contains(r.Mode)).GroupBy(r => r.Name).Select(g => g.First())
             .Where(r => r.Mode == "embedding" || holder.Models.Count == 0 || holder.Models.Contains(r.Name, StringComparer.Ordinal)).ToList();
 

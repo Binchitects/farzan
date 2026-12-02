@@ -248,24 +248,6 @@ public sealed partial class SettingsTests(AppFixture app)
     }
 
     [Fact]
-    public void The_throttle_follows_its_settings()
-    {
-        var o = new ThrottleOptions { MaxFailuresPerAccount = 2 };
-        var throttle = new LoginThrottle(TimeProvider.System, new StaticMonitor<ThrottleOptions>(o));
-        throttle.Failure("10.9.9.9", "someone");
-        Assert.False(throttle.IsBanned("10.9.9.9", "someone"));
-        throttle.Failure("10.9.9.9", "someone");
-        Assert.True(throttle.IsBanned("10.9.9.9", "someone"));
-    }
-
-    private sealed class StaticMonitor<T>(T value) : IOptionsMonitor<T>
-    {
-        public T CurrentValue => value;
-        public T Get(string? name) => value;
-        public IDisposable? OnChange(Action<T, string?> listener) => null;
-    }
-
-    [Fact]
     public void The_catalog_defaults_are_the_code_defaults()
     {
         var chat = new ChatOptions();

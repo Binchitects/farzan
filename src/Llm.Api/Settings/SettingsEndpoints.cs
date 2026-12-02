@@ -46,14 +46,13 @@ public static class SettingsEndpoints
                 return AuthEndpoints.Problem(403, "owner", $"Only an Owner changes {SettingsCatalog.ByKey.GetValueOrDefault(owners.Key)?.Label ?? owners.Key}: it decides who is an admin.");
             }
             // Network access: never a list that shuts out the person saving it (their address as Traefik saw it).
-            if (body.Changes.Any(c => c.Key is Oidc.AddressFilter.AllowKey or Oidc.AddressFilter.BlockKey) && http.Connection.RemoteIpAddress is { } mine)
+            if (body.Changes.Any(c => Oidc.NetworkAccess.Guarded.Contains(c.Key)) && http.Connection.RemoteIpAddress is { } mine)
             {
                 var config = services.GetRequiredService<IConfiguration>();
-                string? Next(string key) => body.Changes.LastOrDefault(c => c.Key == key) is { } c ? c.Value : config[key];
-                if (Oidc.AddressFilter.Refusal(mine, Oidc.AddressFilter.Parse(Next(Oidc.AddressFilter.AllowKey)).Ranges,
-                        Oidc.AddressFilter.Parse(Next(Oidc.AddressFilter.BlockKey)).Ranges) is { } why)
+                string? Next(string key) => body.Changes.LastOrDefault(c => c.Key == key) is { } c ? (c.Reset ? null : c.Value) : config[key];
+                if (Oidc.NetworkAccess.ShutsOut(mine, Next, member.IsOwner) is { } why)
                 {
-                    return AuthEndpoints.Problem(400, "addresses", $"Not saved: your own address would be refused ({why}). Add it to the allow list, or take it off the block list.");
+                    return AuthEndpoints.Problem(400, "addresses", $"Not saved: your own address would be refused ({why}). Add it to the list, or take it off the block list.");
                 }
             }
             try

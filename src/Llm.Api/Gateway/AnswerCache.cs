@@ -578,7 +578,7 @@ public static class AnswerCacheEndpoints
                 }
                 completions = true;
             }
-            var (letIn, refusal) = await http.RequestServices.GetRequiredService<Admission>().CheckAsync(key, json, ct);
+            var (letIn, refusal) = await http.RequestServices.GetRequiredService<Admission>().CheckAsync(key, json, ct, http.Connection.RemoteIpAddress);
             if (refusal is not null)
             {
                 var holder = key is { Length: > 0 } ? await http.RequestServices.GetRequiredService<KeyBook>().ForAsync(key, ct) : null;

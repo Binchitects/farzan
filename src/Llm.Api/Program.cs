@@ -83,6 +83,8 @@ app.UseAuthentication();
 // Code's forwarded ports (their own hosts under the domain): answered here, before anything of Arena's API.
 app.UseTwoFactorEnrolment();
 Llm.Api.Compliance.NoticeGate.UseNoticeGate(app);
+// The admin API only from the admins' (and Owners') addresses, when those lists are set.
+app.Use((http, next) => Llm.Api.Oidc.NetworkAccess.GuardAsync(http, () => next(http)));
 app.UseAuthorization();
 app.UseRateLimiter();
 // A feature that is off (deploy/features): its API answers 404.

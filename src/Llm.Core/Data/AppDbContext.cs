@@ -99,6 +99,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Gateway.GatewayRequest> GatewayRequests => Set<Gateway.GatewayRequest>();
     public DbSet<Gateway.ApiKey> ApiKeys => Set<Gateway.ApiKey>();
     public DbSet<Gateway.CostRecalculationJob> CostRecalculations => Set<Gateway.CostRecalculationJob>();
+    public DbSet<Identity.AddressBan> AddressBans => Set<Identity.AddressBan>();
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<ProductFeedbackImage> ProductFeedbackImages => Set<ProductFeedbackImage>();
     public DbSet<PromptLogEntry> PromptLog => Set<PromptLogEntry>();
@@ -1212,6 +1213,16 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.ProjectId, x.StartedAt }).HasFilter("project_id IS NOT NULL");
             e.HasIndex(x => x.ConversationId).HasFilter("conversation_id IS NOT NULL");
             e.HasOne<Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+            Snake(e.Metadata);
+        });
+        builder.Entity<Identity.AddressBan>(e =>
+        {
+            e.ToTable("address_bans");
+            e.Property(x => x.Address).HasMaxLength(64);
+            e.Property(x => x.Login).HasMaxLength(256);
+            e.Property(x => x.Reason).HasMaxLength(24);
+            // A sign-in asks whether its address is banned now.
+            e.HasIndex(x => new { x.Address, x.Until });
             Snake(e.Metadata);
         });
         builder.Entity<Gateway.CostRecalculationJob>(e =>

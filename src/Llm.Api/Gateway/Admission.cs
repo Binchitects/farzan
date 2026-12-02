@@ -25,9 +25,10 @@ public sealed record Admitted(KeyHolder Key, AppUser User, string Model, int? To
 /// refusal says what the clients already read ("Limit type: requests. Current limit: N", "Budget has been exceeded").
 /// </summary>
 public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCore.Identity.UserManager<AppUser> users, RateLimits rates, RateWindows windows, Credit credit,
-    Safeguards.Safeguards safeguards, EngineRoute route, MediaControl media, ModelGateway gateway, TimeProvider clock)
+    Safeguards.Safeguards safeguards, EngineRoute route, MediaControl media, ModelGateway gateway, TimeProvider clock, IConfiguration config)
 {
-    public async Task<(Admitted? Admitted, AdmissionRefusal? Refusal)> CheckAsync(string? secret, JsonObject body, CancellationToken ct)
+    /// <param name="from">The caller's address: an API key is used only from Access:KeyAddresses, when set.</param>
+    public async Task<(Admitted? Admitted, AdmissionRefusal? Refusal)> CheckAsync(string? secret, JsonObject body, CancellationToken ct, System.Net.IPAddress? from = null)
     {
         var holder = secret is { Length: > 0 } ? await keys.ForAsync(secret, ct) : null;
         if (holder is null)
@@ -45,6 +46,10 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
         if (holder.ApiOff)
         {
             return (null, new(403, "permission_denied", "Your API access is off. Ask an admin to turn it on (Admin → People).", "api_off"));
+        }
+        if (Oidc.NetworkAccess.KeyRefusal(config, from) is { } elsewhere)
+        {
+            return (null, new(403, "permission_denied", elsewhere, "address"));
         }
         var model = body["model"] is JsonValue mv && mv.TryGetValue<string>(out var m) ? m : null;
         if (model is null)

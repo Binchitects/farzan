@@ -1409,6 +1409,30 @@ refuses every request rather than let one in unchecked: the web and Core Intel t
 answer 500 until the app is back. Behind another proxy or load balancer, the
 address Traefik sees is that proxy's.
 
+Three more lists, written the same way, narrow it further (each empty: no narrowing;
+each refuses a value that would leave out the address of the person saving it):
+
+- **Admins only from these addresses**: the admin API (every Admin page) answers
+  only requests from these; from elsewhere an admin keeps the rest of Arena (their
+  chats, their account) and is told why.
+- **Owners only from these addresses**: the same for the Owners, on top of the
+  admins' list.
+- **API keys only from these addresses**: requests made with an API key (the
+  gateway, every model, embeddings, pictures and speech) are taken only from these.
+  Who may make keys at all is a feature permission (Admin → Access, API keys).
+
+**Admin → Security → Network** (`security.read`; the changes need
+`settings.manage`) shows who may reach Arena and from where: **Kept from signing
+in**, the addresses the sign-in throttle banned by themselves (too many wrong
+passwords from one address, or for one account from it; how many and how long:
+Settings → Sign-in and sessions), kept in the database so every replica refuses
+them, each with **Unblock**; **Blocked addresses**, the block list, with **Block**
+(an address or range; never one that holds your own) and **Unblock** (the line of
+that address; an address inside a wider range says which range to change in
+Settings); and the allowed lists above in words. Every change is audited
+(`network.ban.lifted`, `network.blocked`, `network.unblocked`, and the settings'
+own entries).
+
 `IP_ALLOW` in `.env` (comma separated) is Traefik's own allow list in front of
 everything, even while the app is down; the installer asks for it
 ([deployment.md](deployment.md)). The Helm chart's ingress does not apply

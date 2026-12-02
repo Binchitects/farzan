@@ -343,6 +343,18 @@ public static class SettingsCatalog
             "One address or range a line, as above: refused whatever the list above says. A list that would block your own address is refused.",
             SettingType.Text, SettingScope.Live)
             { Max = 20_000, Lines = 5, Dangerous = true, Impact = "Every request from these addresses is refused at once (403)." },
+        new(global::Llm.Api.Oidc.NetworkAccess.AdminKey, Network, "Admins only from these addresses",
+            "One address or range a line, as above: the admin API (every Admin page) answers only requests from these; from elsewhere an admin keeps the rest of Arena and is told why. Empty: wherever Arena is reached. A list that would leave out your own address is refused.",
+            SettingType.Text, SettingScope.Live)
+            { Max = 20_000, Lines = 4, Dangerous = true, Impact = "Admin pages refuse requests from other addresses at once (403)." },
+        new(global::Llm.Api.Oidc.NetworkAccess.OwnerKey, Network, "Owners only from these addresses",
+            "The same for the Owners (who hold every permission), on top of the admins' list: their admin requests only from these. Empty: as the admins. A list that would leave out your own address, as an Owner, is refused.",
+            SettingType.Text, SettingScope.Live)
+            { Max = 20_000, Lines = 4, Dangerous = true, Impact = "An Owner's admin requests from other addresses are refused at once (403)." },
+        new(global::Llm.Api.Oidc.NetworkAccess.KeysKey, Network, "API keys only from these addresses",
+            "One address or range a line, as above: requests made with an API key (the gateway, every model and Core Intel over MCP) are taken only from these. Empty: from every address that may reach Arena. Who may make keys at all is Admin → Access (API keys).",
+            SettingType.Text, SettingScope.Live)
+            { Max = 20_000, Lines = 4, Impact = "Requests with an API key from other addresses are refused at once (403)." },
         new("Retention:PromptLogDays", Retention, "Keep API requests in the prompt log for", "Each API request's last question and its answer (Admin → Prompt log, with prompts.review); the chat's are kept with the chats. 0: forever.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "90", Min = 0, Max = 3650, Unit = "days", Optional = false },
         new("Gateway:FirstByteTimeout", Api, "Longest wait for an answer to start", "How long the gateway waits for a model to start its answer (a long prompt is read first), for the chat and API keys alike. Past it, another copy of the model or its fallback is asked, else the request fails with why. Longer than Code Arena's 15 minutes, so a long prompt is its to give up on.", SettingType.Duration, SettingScope.Live)

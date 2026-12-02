@@ -681,6 +681,7 @@ public static class IdentityWiring
         Lab.LabEndpoints.MapLab(app);
         app.MapForwardAuth();
         Oidc.AddressFilter.MapAddressFilter(app);
+        Oidc.NetworkAccess.MapNetworkAccess(app);
         app.MapKeyCheck();
         app.MapOidc();
         Company.CompanyEndpoints.MapCompany(app);

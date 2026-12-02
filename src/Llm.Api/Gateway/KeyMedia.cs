@@ -135,7 +135,7 @@ public static class KeyMedia
         {
             check["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = input });
         }
-        var (admitted, refusal) = await services.GetRequiredService<Admission>().CheckAsync(key, check, ct);
+        var (admitted, refusal) = await services.GetRequiredService<Admission>().CheckAsync(key, check, ct, http.Connection.RemoteIpAddress);
         if (refusal is not null || admitted is null)
         {
             if (key is { Length: > 0 } && await services.GetRequiredService<KeyBook>().ForAsync(key, ct) is { } holder)

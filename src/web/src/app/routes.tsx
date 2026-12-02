@@ -109,6 +109,7 @@ export const routes: RouteObject[] = [
                   { path: 'overview', ...lazy(() => import('@/pages/admin/security-posture').then((m) => ({ Component: m.SecurityOverviewPage }))) },
                   { path: 'scanners', ...lazy(() => import('@/pages/admin/security-posture').then((m) => ({ Component: m.SecurityScannersPage }))) },
                   { path: 'review', ...lazy(() => import('@/pages/admin/security-posture').then((m) => ({ Component: m.SecurityReviewPage }))) },
+                  { path: 'network', ...lazy(() => import('@/pages/admin/security-network').then((m) => ({ Component: m.SecurityNetworkPage }))) },
                   { path: 'code', ...lazy(() => import('@/pages/admin/security').then((m) => ({ Component: m.SecurityPage }))) },
                   { path: 'grc', ...lazy(() => import('@/pages/admin/compliance').then((m) => ({ Component: m.CompliancePage }))) },
                   { path: 'grc/incidents/:id', ...lazy(() => import('@/pages/admin/incidents').then((m) => ({ Component: m.IncidentPage }))) },

@@ -1128,6 +1128,18 @@ export const topics = {
     tasks: [{ title: 'Put a check right', steps: ['Read its words for the setting to change.', 'Press its button where it has one.'] }],
     manual: { doc: 'admin', section: 'configuration-review' },
   },
+  'security-network': {
+    title: 'Network',
+    about: 'Who may reach Arena and from where: addresses kept from signing in, blocked addresses, and the allowed addresses for everyone, admins, Owners and API keys.',
+    admin: true,
+    parts: [
+      { name: 'Kept from signing in', text: 'Addresses that tried too many wrong passwords, by themselves for a while, with Unblock (settings.manage).' },
+      { name: 'Blocked addresses', text: 'The block list, with Block and Unblock; your own address can never be blocked from here.' },
+      { name: 'Allowed addresses', text: 'The lists of Settings → Network access in words: everyone, admins, Owners, API keys.' },
+    ],
+    tasks: [{ title: 'Let someone sign in again', steps: ['Find their address under **Kept from signing in**.', 'Press **Unblock**.'] }],
+    manual: { doc: 'admin', section: 'network-access' },
+  },
   'admin-security': {
     title: 'Code findings',
     about: 'Every repository\'s latest security review at a glance: what is open, what cannot wait, what changed this week, and the risks accepted.',

@@ -80,7 +80,7 @@ public sealed partial class SignInService(
         // "CORP\jsmith" is jsmith (no username here holds a backslash): one name for the
         // directory, the lockout and the throttle, however the domain in front is typed.
         login = LdapDirectory.SignInName(login);
-        if (throttle.IsBanned(Ip, login))
+        if (await throttle.IsBannedAsync(Ip, login))
         {
             await audit.WriteAsync("sign_in", login, success: false, detail: "address banned");
             return SignInOutcome.Banned;
@@ -158,7 +158,7 @@ public sealed partial class SignInService(
         {
             return SignInOutcome.Invalid; // the password step expired or never happened
         }
-        if (throttle.IsBanned(Ip, user.UserName!))
+        if (await throttle.IsBannedAsync(Ip, user.UserName!))
         {
             return SignInOutcome.Banned;
         }
@@ -214,7 +214,7 @@ public sealed partial class SignInService(
     public async Task<string?> TryRefusalAsync(string login)
     {
         var (key, shown, user) = await GuessedAsync(login);
-        if (throttle.IsBanned(Ip, key))
+        if (await throttle.IsBannedAsync(Ip, key))
         {
             return $"too many wrong passwords for \"{shown}\" (or for many names) from this address: sign-ins, tries and tests of it from here are refused for a while (how long: Settings → Sign-in and sessions)";
         }
@@ -227,7 +227,7 @@ public sealed partial class SignInService(
     public async Task TryRefusedAsync(string login)
     {
         var (key, _, user) = await GuessedAsync(login);
-        throttle.Failure(Ip, key);
+        await throttle.FailureAsync(Ip, key);
         if (user is not null)
         {
             await CountFailureAsync(user);
@@ -427,7 +427,7 @@ public sealed partial class SignInService(
     {
         if (countsAsGuess)
         {
-            throttle.Failure(Ip, login);
+            await throttle.FailureAsync(Ip, login);
         }
         await audit.WriteAsync("sign_in", login, success: false, detail: detail);
         return outcome;

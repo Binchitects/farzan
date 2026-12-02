@@ -27,6 +27,7 @@ Every person has their own account. Passwords must score 3 or more on zxcvbn, wi
 
 **Proved by**
 
+- `Llm.Tests/NetworkAccessTests.An_address_that_guesses_is_kept_from_signing_in_for_every_replica_until_an_admin_unblocks_it`
 - `Llm.Tests/IdentityTests.Wrong_password_and_unknown_name_get_the_same_answer`
 - `Llm.Tests/IdentityTests.A_person_changes_their_own_password_only_with_the_current_one_and_a_strong_new_one`
 - `Llm.Tests/IdentityTests.Five_failures_ban_that_account_from_that_address_but_not_colleagues_behind_it`
@@ -206,6 +207,7 @@ Each key belongs to one person and works only as them; an unknown, blocked or ex
 
 **Proved by**
 
+- `Llm.Tests/NetworkAccessTests.An_api_key_is_used_only_from_the_keys_addresses`
 - `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/KeyCheckTests.An_unknown_blocked_or_expired_key_is_refused`
 - `Llm.Tests/IdentityTests.Rotating_a_key_revokes_the_old_one_first`
@@ -764,6 +766,8 @@ Settings → Network access holds an allow list and a block list of addresses an
 
 **Proved by**
 
+- `Llm.Tests/NetworkAccessTests.Block_and_unblock_change_the_block_list_never_with_the_admins_own_address_and_a_wider_range_is_left_to_the_admin`
+- `Llm.Tests/NetworkAccessTests.The_admin_api_answers_only_from_the_admins_and_owners_addresses_and_no_list_shuts_out_its_saver`
 - `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/AddressFilterTests.A_list_takes_addresses_and_ranges_of_both_families_with_comments_and_says_the_first_that_is_not_one`
 - `Llm.Tests/AddressFilterTests.Traefik_is_told_which_addresses_may_come_in_and_a_list_that_would_shut_out_its_saver_is_refused`
