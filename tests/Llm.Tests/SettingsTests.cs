@@ -81,7 +81,7 @@ public sealed partial class SettingsTests(AppFixture app)
         Assert.DoesNotContain("smtp-secret-from-the-environment", view.GetRawText(), StringComparison.Ordinal);
         Assert.Equal("environment", Setting(view, "Ldap:AdminGroup").GetProperty("source").GetString());
         Assert.Equal("default", Setting(view, "Chat:MaxToolRounds").GetProperty("source").GetString());
-        Assert.Equal("8", Setting(view, "Chat:MaxToolRounds").GetProperty("value").GetString());
+        Assert.Equal("200", Setting(view, "Chat:MaxToolRounds").GetProperty("value").GetString());
         // The permission that changes each, so the page holds the ones the person may not change.
         Assert.Equal("settings.chat", Setting(view, "Chat:MaxToolRounds").GetProperty("permission").GetString());
         Assert.Equal("signin.directory", Setting(view, "Ldap:AdminGroup").GetProperty("permission").GetString());
@@ -94,7 +94,7 @@ public sealed partial class SettingsTests(AppFixture app)
         await using var _f = f;
         var admin = await Admin(f);
         var monitor = f.Services.GetRequiredService<IOptionsMonitor<ChatOptions>>();
-        Assert.Equal(8, monitor.CurrentValue.MaxToolRounds);
+        Assert.Equal(200, monitor.CurrentValue.MaxToolRounds);
 
         var saved = await Save(admin, new { key = "Chat:MaxToolRounds", value = "3" });
         await StatusAssert.Is(HttpStatusCode.OK, saved);
@@ -102,7 +102,7 @@ public sealed partial class SettingsTests(AppFixture app)
         Assert.Equal("saved", Setting(await admin.JsonAsync(saved), "Chat:MaxToolRounds").GetProperty("source").GetString());
 
         await StatusAssert.Is(HttpStatusCode.OK, await Save(admin, new { key = "Chat:MaxToolRounds", reset = true }));
-        Assert.Equal(8, monitor.CurrentValue.MaxToolRounds);
+        Assert.Equal(200, monitor.CurrentValue.MaxToolRounds);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed partial class SettingsTests(AppFixture app)
             Assert.True(errors.TryGetProperty(key, out _), key);
         }
         Assert.False(errors.TryGetProperty("Chat:MaxToolRounds", out _));
-        Assert.Equal(8, f.Services.GetRequiredService<IOptionsMonitor<ChatOptions>>().CurrentValue.MaxToolRounds);
+        Assert.Equal(200, f.Services.GetRequiredService<IOptionsMonitor<ChatOptions>>().CurrentValue.MaxToolRounds);
     }
 
     [Fact]

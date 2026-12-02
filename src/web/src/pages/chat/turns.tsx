@@ -653,6 +653,17 @@ export function AnswerTurn({
         flush()
         return out
       })()}
+      {!live && last?.details?.stopped && (
+        // The rounds were ended before the model was done (a loop, or the ceiling): said, and offered to go on.
+        <div className="my-2 flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm" role="status">
+          <span className="min-w-0 flex-1">The tool calls ended before the model was done: {last.details.stopped.why}.</span>
+          {onAnswer && (
+            <Button size="sm" variant="outline" onClick={() => void onAnswer('Go on from where you stopped.')}>
+              Go on
+            </Button>
+          )}
+        </div>
+      )}
       {waiting && (
         <output className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="flex gap-1" aria-hidden="true">

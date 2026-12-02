@@ -775,6 +775,26 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
 A question that never reached the server goes back into the box with its
 attachments, instead of being lost.
 
+## Runs that reach their answer
+
+An answer's rounds of tool calls go on until the model writes its answer: no
+small cap on rounds makes it answer before it is done. What ends them sooner:
+
+- **A loop**: the same tool called with the same arguments a third time in one
+  answer (however its arguments are spaced or ordered). Asking again would teach
+  it nothing new.
+- **The ceiling**: Settings → Chat → **Most rounds of tool calls per answer**
+  (200 as installed, at most 1,000), against an answer that would never end.
+
+Either way the model is told why on its last round and answers with what it
+has; the answer says so (*The tool calls ended before the model was done: …*)
+with **Go on**, which asks it to carry on from there. Sub-agents work the same
+way, each up to 20 rounds and 40 calls; the admin assistant up to 40 rounds. An
+answer cut at the model's output limit is carried on by itself (up to 64
+times), and a chat too long for the model is compacted, as before. There is no
+time limit on an answer; a tool call's own is Settings → Chat → **Longest tool
+call** (an hour).
+
 ## Tool calls, folded
 
 An answer that calls tools round after round shows each run of finished rounds
@@ -2489,13 +2509,12 @@ The chat's limits are under Admin → Settings → Chat ([settings.md](settings.
 
 | Setting | Default | What it is |
 |---|---|---|
-| Tool calls per answer | 8 | how many rounds of tool use one answer may take |
+| Most rounds of tool calls per answer | 200 | a ceiling against an answer that never ends: the rounds go on until the model answers (below) |
 | Tool definitions sent whole up to | 6,000 characters | past it, tools go on demand (below); 0: always whole |
 | Tool result the model reads whole up to | 24,000 characters | a longer result goes as its start, its error lines, its outline and its end, and the whole of it becomes a file in the chat that the model reads on with `read_file`; 0: always whole |
 | Largest attachment | 20 MB | per file (up to 100 MB) |
 | Text kept per attachment | 200,000 characters | longer files are cut and marked |
 | Passages of long files per question (Settings → Company knowledge) | 12,000 characters | with the embedder, what of the chat's long files and its assistant's files comes with each question |
-| Longest single answer | 15 minutes | an answer still running after this is stopped |
 | Memory | on | answers read people's memories, and the model offers new ones; off for everyone when unticked |
 | Arena leaderboard for everyone | on | everyone sees the leaderboard of Compare's votes; off: admins only (Admin → Quality) |
 

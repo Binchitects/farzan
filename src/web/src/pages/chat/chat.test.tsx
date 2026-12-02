@@ -695,6 +695,27 @@ describe('chat', () => {
     await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('second wait'))
   })
 
+  it('an answer whose tool rounds were ended says why and goes on when asked', async () => {
+    const calls = backend({
+      extra: {
+        'GET /api/chat/conversations/c1': () => ({
+          json: conversation({
+            currentLeafId: 'a1',
+            messages: [
+              msg('q1', null, 'user', { content: 'Find every caller' }),
+              msg('a1', 'q1', 'assistant', { content: 'Here is what I have so far.', status: 'complete', details: { stopped: { kind: 'loop', why: 'find_references was called with the same arguments 3 times' } } }),
+            ],
+          }),
+        }),
+      },
+    })
+    renderApp('/chat/c1')
+    const ended = await screen.findByText(/The tool calls ended before the model was done/)
+    expect(ended).toHaveTextContent('find_references was called with the same arguments 3 times')
+    await userEvent.click(screen.getByRole('button', { name: 'Go on' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/chat/conversations/c1/messages' && (c.body as { content: string }).content === 'Go on from where you stopped.')).toBe(true))
+  })
+
   it("a question from Code Arena shows what was typed with its files apart, and Code Arena's own note as a notice", async () => {
     const asked = 'Why does this fail?\n\n<attached>\n<file path="src/app.ts">\nconst a = 1\n</file>\n<selection path="src/util.ts" lines="10-20">\nexport const b = 2\n</selection>\n</attached>'
     backend({

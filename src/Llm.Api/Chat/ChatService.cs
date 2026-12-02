@@ -563,6 +563,8 @@ public sealed partial class ChatService(
         // A tool the person may turn off for this chat: one of theirs it has on (not those the chat brings itself: its history, its checklist).
         bool CanTurnOff(string tool) => allowed.Any(t => t.Tool.Id == tool) && tool is not (ChatHistoryTool.ToolId or ChecklistTool.ToolId or Projects.ProjectWorkTool.ToolId);
 
+        // The rounds go on until the model answers: only a real loop or the admin's ceiling ends them first (LoopGuard).
+        var loop = new LoopGuard(research ? Math.Max(ResearchRounds, chat.CurrentValue.MaxToolRounds) : chat.CurrentValue.MaxToolRounds);
         for (var round = 0; ; round++)
         {
             var msg = new ChatMessage { ConversationId = conversation.Id, ParentId = parent, Role = "assistant", Sequence = ++next, Model = modelName, AuthorId = user.Id };
@@ -627,8 +629,7 @@ public sealed partial class ChatService(
             if (tools.Count > 0 && chat.CurrentValue.MaxToolRounds > 0)
             {
                 Tools(request, researchByAgents ? WithoutWeb(demand.Request(), runs) : demand.Request(),
-                    last: round >= (research ? Math.Max(ResearchRounds, chat.CurrentValue.MaxToolRounds) : chat.CurrentValue.MaxToolRounds)
-                        || (researchByAgents && delegations >= ResearchDelegations));
+                    last: loop.Last(round) || (researchByAgents && delegations >= ResearchDelegations), note: loop.Why is null ? null : loop.Note);
             }
             if (checkRound == round && request["tool_choice"] is null)
             {
@@ -980,6 +981,14 @@ public sealed partial class ChatService(
             }
             if (calls.Count == 0 || runs.Count == 0)
             {
+                if (loop.Why is { } why)
+                {
+                    // Ended by a loop or the ceiling, not by the model: the answer says so, and the page offers to go on.
+                    var details = msg.DetailsJson is { } dj ? JsonNode.Parse(dj) as JsonObject ?? [] : [];
+                    details["stopped"] = new JsonObject { ["kind"] = loop.Kind, ["why"] = why };
+                    msg.DetailsJson = details.ToJsonString();
+                    await emit(new { type = "notice", kind = "rounds_ended", text = $"The tool rounds ended before the model was done: {why}. Ask it to go on." });
+                }
                 // Written in full: a stop now must not lose it.
                 await FinishAsync(conversation, CancellationToken.None);
                 await emit(new { type = "done", id = msg.Id });
@@ -995,6 +1004,7 @@ public sealed partial class ChatService(
             })]);
             // A tool named as another harness names it, arguments not quite JSON: mended before they are kept, said under the result.
             var mended = MendCalls(toolCalls, runs.Keys.Append(OnDemandTools.Function).ToList());
+            loop.Saw(toolCalls);
             msg.ToolCallsJson = toolCalls.ToJsonString();
             await db.SaveChangesAsync(ct);
             messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = msg.Content, ["tool_calls"] = toolCalls.DeepClone() });
@@ -1490,10 +1500,13 @@ public sealed partial class ChatService(
     /// A sub-agent's rounds of tool calls, and what of one tool result it keeps in its context:
     /// each round reads its whole context again, so a few whole pages make every later call slow.
     /// </summary>
-    private const int AgentRounds = 6;
+    private const int AgentRounds = 20;
 
-    /// <summary>A sub-agent's tool calls in all: past them it answers with what it has (measured: unbounded, they opened 12 pages each).</summary>
-    private const int AgentCalls = 5;
+    /// <summary>
+    /// A sub-agent's tool calls in all: past them it answers with what it has (measured, unbounded: they opened 12 pages
+    /// each). Raised in 8.5 so a sub-agent finishes its part; a loop (the same call three times) ends it sooner (LoopGuard).
+    /// </summary>
+    private const int AgentCalls = 40;
 
     /// <summary>The longest a sub-agent's step may write: its reply is for the assistant, and every token takes time.</summary>
     private const int AgentMaxTokens = 1_200;
@@ -1526,7 +1539,7 @@ public sealed partial class ChatService(
     /// conversation again. On the last allowed round they stay, calling them is switched off, and
     /// the newest tool result says so (a model that still sees its tools may write a call as text).
     /// </summary>
-    public static void Tools(JsonObject request, JsonArray tools, bool last)
+    public static void Tools(JsonObject request, JsonArray tools, bool last, string? note = null)
     {
         request["tools"] = tools.DeepClone();
         if (!last)
@@ -1536,7 +1549,7 @@ public sealed partial class ChatService(
         request["tool_choice"] = "none";
         if (request["messages"] is JsonArray { Count: > 0 } messages && messages[^1] is JsonObject { } newest && newest["role"]?.GetValue<string>() == "tool")
         {
-            newest["content"] = newest["content"]?.GetValue<string>() + "\n\n" + LastRoundNote;
+            newest["content"] = newest["content"]?.GetValue<string>() + "\n\n" + (note ?? LastRoundNote);
         }
     }
 
@@ -1688,6 +1701,7 @@ public sealed partial class ChatService(
         // Without thinking, a cap on each step's words (within the model's longest answer), and the room kept for it; a model that thinks needs its room.
         var stepTokens = kit.Thinking is null or "off" ? AgentMaxTokens : (int?)null;
         var budget = new PromptBudget(its?.Context ?? 32768, PromptBudget.Room(its?.Context ?? 32768, its?.MaxOutput, stepTokens));
+        var agentLoop = new LoopGuard(Math.Min(chat.CurrentValue.MaxToolRounds, AgentRounds));
         for (var round = 0; ; round++)
         {
             var request = new JsonObject
@@ -1706,7 +1720,8 @@ public sealed partial class ChatService(
             }
             if (tools.Count > 0 && chat.CurrentValue.MaxToolRounds > 0)
             {
-                Tools(request, demand.Request(), last: round >= Math.Min(chat.CurrentValue.MaxToolRounds, AgentRounds) || steps.Count >= AgentCalls);
+                var lastRound = agentLoop.Last(round) || steps.Count >= AgentCalls;
+                Tools(request, demand.Request(), last: lastRound, note: agentLoop.Why is null ? null : agentLoop.Note);
             }
             if (round > 0 && !budget.Fits(budget.Tokens(request, ImageWeight)) && CutToolResults(messages, 1))
             {
@@ -1782,6 +1797,7 @@ public sealed partial class ChatService(
                 ["type"] = "function",
                 ["function"] = new JsonObject { ["name"] = kv.Value.Name ?? "", ["arguments"] = kv.Value.Args.ToString() },
             })]);
+            agentLoop.Saw(toolCalls);
             messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = text.ToString(), ["tool_calls"] = toolCalls });
             var loadedBefore = demand.Loaded.Count;
             foreach (var call in toolCalls.OfType<JsonObject>())

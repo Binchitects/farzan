@@ -57,7 +57,7 @@ public sealed class AssistantChanges(TimeProvider clock)
 /// </summary>
 public static class AdminAssistant
 {
-    public const int MostRounds = 12;
+    public const int MostRounds = 40;
     public const int MostRead = 12_000;
     private const string Self = "/api/admin-assistant";
 

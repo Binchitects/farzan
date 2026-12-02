@@ -6,7 +6,8 @@ namespace Llm.Api.Chat;
 public sealed class ChatOptions
 {
 
-    public int MaxToolRounds { get; set; } = 8;
+    /// <summary>A ceiling, not a target: rounds go on until the model answers, a loop (LoopGuard) ending them sooner.</summary>
+    public int MaxToolRounds { get; set; } = 200;
 
     /// <summary>Tool definitions past this many characters go on demand (OnDemandTools); 0: always whole.</summary>
     public int ToolTextChars { get; set; } = 6000;

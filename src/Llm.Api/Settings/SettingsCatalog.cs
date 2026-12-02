@@ -154,8 +154,8 @@ public static class SettingsCatalog
         new("CompanySignIn:ButtonLabel", CompanySignIn, "Button label", "The sign-in page says \"Sign in with\" and this: Microsoft, Okta, GitLab, your company account.", SettingType.Text, SettingScope.Live)
             { Default = "your company account", Optional = false, Max = 60 },
 
-        new("Chat:MaxToolRounds", Chat, "Tool calls per answer", $"How many rounds of tool use ({Brand.CoreIntel} searches) one answer may take before it must answer.", SettingType.WholeNumber, SettingScope.Live)
-            { Default = "8", Min = 1, Max = 32, Optional = false },
+        new("Chat:MaxToolRounds", Chat, "Most rounds of tool calls per answer", $"A ceiling against an answer that would never end: the rounds of tool use ({Brand.CoreIntel} searches, Python, the web…) go on until the model answers, and one that calls the same tool with the same arguments a third time is told to answer then. Reached, the model answers with what it has, and the answer offers to go on.", SettingType.WholeNumber, SettingScope.Live)
+            { Default = "200", Min = 1, Max = 1000, Optional = false },
         new("Tools:DisableAfterFailures", Chat, "Turn off a failing tool", "Failed calls in a row after which a server's, a plugin's or an admin's own tool is turned off, and the admins hear of it (Admin → Tools turns it back on). 0: never.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "25", Min = 0, Max = 10_000 },
         new("Chat:ToolTextChars", Chat, "Tool definitions sent whole up to", "Past this many characters of tool definitions, a chat gets in full only the tools it has loaded, and a line for each of the others that the model loads when a question needs it (it stays loaded in that chat). Saves thousands of tokens before the first answer of every chat. 0: always every tool whole.", SettingType.WholeNumber, SettingScope.Live)
