@@ -749,6 +749,24 @@ bundle changed, the live upgrade with the bundle, the outside-in suites, `./aren
 The items in their numbers' order, each committed and pushed with its tests; live is shared with other releases, so
 it is upgraded once, at the release, with the bundle.
 
+Done (2026-12-02, on `v8.5`): 1 to 10 and 12 to 14. As built, beside the plan above:
+- 2: the configuration review is the compliance center's checks (eight new, each evidence in GRC); tool scanning reads
+  every MCP server's and API's tool words on demand and in Test; packs keep their SHA-256 check at install (no scan of
+  their text). `security.read` is new (the Safety and Compliance officers, the Security reviewer template).
+- 4: the key's project existed (v8.2): its owner now moves it; the judge reads the prompt log's line of the same person,
+  key and model (first in, first out), a chat's question for a chat.
+- 5: the recalculation needs `settings.manage` (it needed `usage.read`); measured on live, read-only: 218 parts of chat
+  answers have no cost and October's answers are booked at $0.49 against $0.63 at today's prices; 227 ledger requests
+  differ. The run on live waits for the 8.5.0 upgrade.
+- 6: a key's own address list and "a key used from a new address" are left: one list for all keys.
+- 7: the 2026-07-28 revision (read as MCP 2.0); Core Intel's SDK (2.2.0) speaks it already; Arena's client takes no
+  `subscriptions/listen` (it asks for lists again) and gives tools no input (`input_required` fails the call with why).
+- 9: no pixel mark in pictures (metadata and the hash only).
+- 12: no network per run (the sandbox has none at all); the shared `/tmp` is not writable by jobs.
+- 14: Code Arena's own agent (Binchitects/code-arena) keeps its limits: its repository's work.
+
+Left: 11 (fonts in the canvas, waiting for a yes to download them), and the release.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
