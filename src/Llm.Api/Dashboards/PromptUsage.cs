@@ -225,9 +225,6 @@ public sealed class PromptUsage(AppDbContext db, Gateway.LedgerSql sql)
     private static decimal Dec(object? v) => v is null ? 0 : Convert.ToDecimal(v, CultureInfo.InvariantCulture);
 }
 
-/// <summary>Past costs to work out again: the time range, only those booked as free or every one, and whether to change them (else they are only counted).</summary>
-public sealed record RecalculateRequest(DateTimeOffset From, DateTimeOffset To, bool OnlyFree = true, bool Apply = false);
-
 /// <summary>
 /// Usage → prompts: a person's own (everyone), everyone's (admins: by person, group, model, date; no
 /// chat titles, only who, when, which model, tokens and cost). And the admins' recalculation of past costs.
@@ -239,7 +236,6 @@ public static class PromptEndpoints
         app.MapGet("/api/usage/prompts", MineAsync).PersonOnly();
         var admin = app.MapGroup("/api/admin/usage").RequirePermissions(Llm.Core.Access.Permissions.UsageRead, Llm.Core.Access.Permissions.UsageRead);
         admin.MapGet("/prompts", EveryoneAsync);
-        admin.MapPost("/recalculate", RecalculateAsync);
     }
 
     private static string? Check(DateTimeOffset from, DateTimeOffset to, string? source) =>
@@ -292,22 +288,5 @@ public static class PromptEndpoints
         var me = (await users.GetUserAsync(principal))!;
         return Results.Ok(await prompts.ListAsync(new PromptFilter(from, to, source ?? "all", model, ids, emails, Viewer: me.Id),
             Math.Clamp(limit ?? PromptUsage.DefaultLimit, 1, PromptUsage.MaxLimit), ct));
-    }
-
-    /// <summary>Counts what would change; with apply, changes it (audited).</summary>
-    private static async Task<IResult> RecalculateAsync(RecalculateRequest body, CostRecalculation recalculation, CancellationToken ct)
-    {
-        if (Check(body.From, body.To, null) is { } bad)
-        {
-            return AuthEndpoints.Problem(400, "range", bad);
-        }
-        try
-        {
-            return Results.Ok(await recalculation.RunAsync(body.From, body.To, body.OnlyFree, body.Apply, ct));
-        }
-        catch (Npgsql.NpgsqlException ex)
-        {
-            return AuthEndpoints.Problem(503, "log", "The gateway's request log cannot be changed right now: " + ex.Message);
-        }
     }
 }

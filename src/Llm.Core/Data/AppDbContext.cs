@@ -98,6 +98,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Code.CodeFix> CodeFixes => Set<Code.CodeFix>();
     public DbSet<Gateway.GatewayRequest> GatewayRequests => Set<Gateway.GatewayRequest>();
     public DbSet<Gateway.ApiKey> ApiKeys => Set<Gateway.ApiKey>();
+    public DbSet<Gateway.CostRecalculationJob> CostRecalculations => Set<Gateway.CostRecalculationJob>();
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<ProductFeedbackImage> ProductFeedbackImages => Set<ProductFeedbackImage>();
     public DbSet<PromptLogEntry> PromptLog => Set<PromptLogEntry>();
@@ -1211,6 +1212,19 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.ProjectId, x.StartedAt }).HasFilter("project_id IS NOT NULL");
             e.HasIndex(x => x.ConversationId).HasFilter("conversation_id IS NOT NULL");
             e.HasOne<Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+            Snake(e.Metadata);
+        });
+        builder.Entity<Gateway.CostRecalculationJob>(e =>
+        {
+            e.ToTable("cost_recalculations", "gateway");
+            e.Property(x => x.State).HasMaxLength(12);
+            e.Property(x => x.RequestsBefore).HasPrecision(18, 9);
+            e.Property(x => x.RequestsAfter).HasPrecision(18, 9);
+            e.Property(x => x.AnswersBefore).HasPrecision(18, 9);
+            e.Property(x => x.AnswersAfter).HasPrecision(18, 9);
+            e.Property(x => x.Breakdown).HasColumnType("jsonb");
+            e.Property(x => x.Error).HasMaxLength(1000);
+            e.HasIndex(x => x.State);
             Snake(e.Metadata);
         });
         builder.Entity<Gateway.ApiKey>(e =>

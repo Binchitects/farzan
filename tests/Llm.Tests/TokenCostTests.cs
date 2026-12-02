@@ -219,7 +219,7 @@ public sealed class TokenCostTests(AppFixture app)
         var (other, _, _) = await PersonAsync(f);
         Assert.Empty((await other.JsonAsync(await other.GetAsync($"/api/usage/prompts?{Now}"))).GetProperty("rows").EnumerateArray());
         await StatusAssert.Is(HttpStatusCode.Forbidden, await other.GetAsync($"/api/admin/usage/prompts?{Now}"));
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await other.PostAsync("/api/admin/usage/recalculate", new { from = DateTimeOffset.UtcNow.AddDays(-1), to = DateTimeOffset.UtcNow }));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await other.PostAsync("/api/admin/costs/recalculations", new { from = DateTimeOffset.UtcNow.AddDays(-1), to = DateTimeOffset.UtcNow }));
 
         // Admins see everyone's, by person or group: who, when, the model, tokens and cost, never a chat's title.
         var admin = await AdminAsync(f);
@@ -343,10 +343,10 @@ public sealed class TokenCostTests(AppFixture app)
             changes = new object[] { new { key = "Prices:PerVideoSecond", value = "0.08" } },
         }));
         var from = start;
-        var again = await admin.JsonAsync(await admin.PostAsync("/api/admin/usage/recalculate", new { from, to = from.AddMilliseconds(1), onlyFree = false, apply = true }));
-        Assert.Equal(1, again.GetProperty("requests").GetProperty("rows").GetInt32());
-        Assert.Equal(0.10m, again.GetProperty("requests").GetProperty("before").GetDecimal());
-        Assert.Equal(0.16m, again.GetProperty("requests").GetProperty("after").GetDecimal());
+        var again = await RecalculateAsync(f, admin, new { from, to = from.AddMilliseconds(1), onlyFree = false, apply = true });
+        Assert.Equal(1, again.GetProperty("requestRows").GetInt32());
+        Assert.Equal(0.10m, again.GetProperty("requestsBefore").GetDecimal());
+        Assert.Equal(0.16m, again.GetProperty("requestsAfter").GetDecimal());
         Assert.Equal(0.16m, await SpendAsync(f, request));
     }
 
@@ -426,20 +426,19 @@ public sealed class TokenCostTests(AppFixture app)
             await db.SaveChangesAsync();
         }
         var admin = await AdminAsync(f);
-        async Task<JsonElement> RunAsync(bool apply, bool onlyFree = true) =>
-            await admin.JsonAsync(await admin.PostAsync("/api/admin/usage/recalculate", new { from, to, onlyFree, apply }));
+        Task<JsonElement> RunAsync(bool apply, bool onlyFree = true) => RecalculateAsync(f, admin, new { from, to, onlyFree, apply });
 
         // Counted first: the free completion by its tokens (cached ones at the cached price), the picture at one picture.
         var counted = await RunAsync(apply: false);
         var completion = (600 * 0.20m + 400 * 0.02m + 100 * 0.80m) / 1_000_000m;
-        Assert.Equal(2, counted.GetProperty("requests").GetProperty("rows").GetInt32());
-        Assert.Equal(0m, counted.GetProperty("requests").GetProperty("before").GetDecimal());
-        Assert.Equal(completion + 0.01m, counted.GetProperty("requests").GetProperty("after").GetDecimal());
+        Assert.Equal(2, counted.GetProperty("requestRows").GetInt32());
+        Assert.Equal(0m, counted.GetProperty("requestsBefore").GetDecimal());
+        Assert.Equal(completion + 0.01m, counted.GetProperty("requestsAfter").GetDecimal());
         // Speech is not: the log keeps no length.
-        Assert.Equal(1, counted.GetProperty("requests").GetProperty("unpriced").GetInt32());
-        Assert.Equal(2, counted.GetProperty("answers").GetProperty("rows").GetInt32());
-        Assert.Equal(3 * Round + 0.01m, counted.GetProperty("answers").GetProperty("after").GetDecimal());
-        Assert.False(counted.GetProperty("applied").GetBoolean());
+        Assert.Equal(1, counted.GetProperty("unpriced").GetInt32());
+        Assert.Equal(2, counted.GetProperty("answerRows").GetInt32());
+        Assert.Equal(3 * Round + 0.01m, counted.GetProperty("answersAfter").GetDecimal());
+        Assert.False(counted.GetProperty("apply").GetBoolean());
         // Nothing changed by counting, and nothing was audited.
         Assert.Equal(0m, await SpendAsync(f, model + "-1"));
         using (var scope = f.Services.CreateScope())
@@ -450,7 +449,7 @@ public sealed class TokenCostTests(AppFixture app)
         }
 
         var applied = await RunAsync(apply: true);
-        Assert.True(applied.GetProperty("applied").GetBoolean());
+        Assert.True(applied.GetProperty("apply").GetBoolean());
         Assert.Equal(completion, await SpendAsync(f, model + "-1"));
         Assert.Equal(0.01m, await SpendAsync(f, model + "-2"));
         Assert.Equal(0m, await SpendAsync(f, model + "-3"));
@@ -472,13 +471,34 @@ public sealed class TokenCostTests(AppFixture app)
         }
         // Done once: nothing is left to change. Every cost, not only the free ones, prices the one booked at 0.5 again;
         // not the pictures booked with a cost (four for an API key, say: the log keeps no count).
-        Assert.Equal(0, (await RunAsync(apply: false)).GetProperty("requests").GetProperty("rows").GetInt32());
+        Assert.Equal(0, (await RunAsync(apply: false)).GetProperty("requestRows").GetInt32());
         var every = await RunAsync(apply: true, onlyFree: false);
-        Assert.Equal(1, every.GetProperty("requests").GetProperty("rows").GetInt32());
-        Assert.Equal((100 * 0.20m + 10 * 0.80m) / 1_000_000m, every.GetProperty("requests").GetProperty("after").GetDecimal());
+        Assert.Equal(1, every.GetProperty("requestRows").GetInt32());
+        Assert.Equal((100 * 0.20m + 10 * 0.80m) / 1_000_000m, every.GetProperty("requestsAfter").GetDecimal());
         Assert.Equal(0.04m, await SpendAsync(f, model + "-6"));
         Assert.Equal(0.01m, await SpendAsync(f, model + "-2"));
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/usage/recalculate", new { from = to, to = from }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/costs/recalculations", new { from = to, to = from }));
+    }
+
+    /// <summary>A recalculation started, run to its end by the runner (as its loop would), and read back.</summary>
+    private static async Task<JsonElement> RecalculateAsync(WebApplicationFactory<Program> f, TestBrowser admin, object body)
+    {
+        var job = await admin.JsonAsync(await admin.PostAsync("/api/admin/costs/recalculations", body));
+        var id = job.GetProperty("id").GetString();
+        var runner = f.Services.GetRequiredService<Llm.Api.Gateway.CostRecalculationRunner>();
+        for (var tries = 0; tries < 400; tries++)
+        {
+            // The background loop may hold the job: then this call does nothing, and the job's end is waited for.
+            await runner.RunAsync(CancellationToken.None);
+            var now = (await admin.JsonAsync(await admin.GetAsync("/api/admin/costs/recalculations"))).EnumerateArray().Single(j => j.GetProperty("id").GetString() == id);
+            if (now.GetProperty("state").GetString() is "done" or "failed")
+            {
+                Assert.Equal("done", now.GetProperty("state").GetString());
+                return now;
+            }
+            await Task.Delay(25);
+        }
+        throw new TimeoutException("The recalculation did not end.");
     }
 
     /// <summary>A request's cost in the ledger, by the id it was booked or imported under.</summary>

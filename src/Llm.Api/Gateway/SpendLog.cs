@@ -89,14 +89,18 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
     /// no cost. Applied, each changed row is written; otherwise only counted.
     /// </summary>
     public async Task<SpendChange> RepriceAsync(DateTimeOffset from, DateTimeOffset to, bool onlyFree, IReadOnlyDictionary<string, TokenPrice> models, PriceOptions defaults,
-        bool apply, CancellationToken ct)
+        bool apply, CancellationToken ct) => (await RepriceAsync(from, to, onlyFree, models, defaults, apply, breakdown: false, ct)).Change;
+
+    /// <summary>The same, with what changed by month, model and person (before and after) when <paramref name="breakdown"/>.</summary>
+    public async Task<(SpendChange Change, List<CostChange> By)> RepriceAsync(DateTimeOffset from, DateTimeOffset to, bool onlyFree, IReadOnlyDictionary<string, TokenPrice> models,
+        PriceOptions defaults, bool apply, bool breakdown, CancellationToken ct)
     {
         var standard = TokenPrice.Of(null, null, null, defaults);
         const string Cte = """
             with p as (
               select * from unnest(@names::text[], @input::numeric[], @cached::numeric[], @output::numeric[]) as t(name, i, c, o)
             ), r as (
-              select g.id, g.cost as old,
+              select g.id, g.cost as old, g.started_at, g.model, g.person,
                 case
                   when g.call = 'image' then case when g.cost = 0 then @image else g.cost end
                   when g.call = 'video' and g.seconds is not null then g.seconds::numeric * @video
@@ -143,6 +147,20 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
             await reader.ReadAsync(ct);
             change = new SpendChange((int)reader.GetInt64(0), reader.GetDecimal(1), reader.GetDecimal(2), (int)reader.GetInt64(3));
         }
+        var by = new List<CostChange>();
+        if (breakdown && change.Rows > 0)
+        {
+            await using var grouped = Command(Cte + """
+                select to_char(started_at at time zone 'UTC', 'YYYY-MM'), coalesce(model, ''), coalesce(person, ''), count(*), sum(old), sum(new)
+                from r where new is not null and abs(new - old) > 1e-12
+                group by 1, 2, 3
+                """);
+            await using var reader = await grouped.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                by.Add(new CostChange(reader.GetString(0), reader.GetString(1), reader.GetString(2), (int)reader.GetInt64(3), reader.GetDecimal(4), reader.GetDecimal(5)));
+            }
+        }
         if (apply && change.Rows > 0)
         {
             await using var update = Command(Cte + """
@@ -152,8 +170,11 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
             await update.ExecuteNonQueryAsync(ct);
         }
         await tx.CommitAsync(ct);
-        return change;
+        return (change, by);
     }
+
+    /// <summary>What changed in a month, for a model and a person: how many, and their cost before and after.</summary>
+    public sealed record CostChange(string Month, string Model, string Person, int Rows, decimal Before, decimal After);
 
     public static string Money(decimal value) => value.ToString(value is > 0 and < 0.01m ? "$0.0000" : "$0.00", CultureInfo.InvariantCulture);
 

@@ -117,9 +117,14 @@ describe('usage: each prompt and what it cost', () => {
   })
 })
 
-describe('settings: past costs worked out again', () => {
-  it('counts first, then recalculates only when confirmed', async () => {
-    const counted = { requests: { rows: 12, before: 0, after: 0.42, unpriced: 3 }, answers: { rows: 5, before: 0, after: 0.01, unpriced: 0 }, applied: false }
+describe('settings: costs recalculated', () => {
+  it('runs a dry run of the whole history, then a run only when confirmed, with its progress, a stop and its report', async () => {
+    const job = (o: object) => ({
+      id: 'j1', from: '2026-09-26T00:00:00Z', to: '2026-12-02T00:00:00Z', onlyFree: false, apply: false, state: 'running', cursor: '2026-10-26T00:00:00Z', done: 0.45,
+      createdAt: '2026-12-02T00:00:00Z', finishedAt: null, error: null, requestRows: 12, requestsBefore: 0.1, requestsAfter: 0.42, answerRows: 5, answersBefore: 0, answersAfter: 0.01,
+      unpriced: 3, breakdown: { months: {}, models: {}, people: {} }, ...o,
+    })
+    let jobs: object[] = []
     const calls = fakeApi(admin, {
       'GET /api/admin/config': () => ({
         json: {
@@ -134,20 +139,30 @@ describe('settings: past costs worked out again', () => {
           }],
         },
       }),
-      'POST /api/admin/usage/recalculate': (body) => ({ json: { ...counted, applied: (body as { apply: boolean }).apply } }),
+      'GET /api/admin/costs/recalculations': () => ({ json: jobs }),
+      'POST /api/admin/costs/recalculations': (body) => {
+        jobs = [job({ apply: (body as { apply: boolean }).apply })]
+        return { json: jobs[0] }
+      },
+      'POST /api/admin/costs/recalculations/j1/stop': () => {
+        jobs = [job({ state: 'stopped' })]
+        return { json: jobs[0] }
+      },
     })
     renderApp('/admin/settings#prices')
-    // The price's unit is beside it.
     expect(await screen.findByText('$ per 1M tokens')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Count/ }))
-    expect(await screen.findByText(/12 requests at the gateway: \$0\.00 → \$0\.42/)).toBeInTheDocument()
-    expect(screen.getByText(/3 cannot be priced again/)).toBeInTheDocument()
-    expect(calls.filter((c) => c.path === '/api/admin/usage/recalculate').map((c) => (c.body as { apply: boolean; onlyFree: boolean }))).toEqual([
-      expect.objectContaining({ apply: false, onlyFree: true }),
-    ])
-    await userEvent.click(screen.getByRole('button', { name: 'Recalculate 17' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Recalculate' }))
-    await waitFor(() => expect(calls.filter((c) => c.path === '/api/admin/usage/recalculate').at(-1)?.body).toMatchObject({ apply: true, onlyFree: true }))
-    expect(await screen.findAllByText(/\(done\)/, { selector: 'li' })).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: /Dry run/ }))
+    const run = await screen.findByRole('article', { name: 'Dry run, running' })
+    expect(within(run).getByText(/12 requests at the gateway: \$0\.10 → \$0\.42/)).toBeInTheDocument()
+    expect(within(run).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '45')
+    expect(within(run).getByRole('link', { name: /Excel/ })).toHaveAttribute('href', '/api/admin/costs/recalculations/j1/file?format=xlsx')
+    // The whole history: no time sent.
+    expect(calls.find((c) => c.path === '/api/admin/costs/recalculations' && c.method === 'POST')?.body).toEqual({ onlyFree: false, apply: false })
+    await userEvent.click(within(run).getByRole('button', { name: /Stop/ }))
+    expect(await screen.findByRole('article', { name: 'Dry run, stopped' })).toBeInTheDocument()
+    jobs = [job({ state: 'done', done: 1 })]
+    await userEvent.click(screen.getByRole('button', { name: 'Recalculate' }))
+    await userEvent.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Recalculate' }))
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/admin/costs/recalculations' && c.method === 'POST').at(-1)?.body).toMatchObject({ apply: true }))
   })
 })

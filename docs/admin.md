@@ -2055,19 +2055,26 @@ free by mistake. A transcription is asked as `verbose_json`, which gives its
 length, and priced by it. The video server is not behind the gateway: the app
 books each clip in the ledger itself, as the chat's request, with its length.
 
-**Recalculate past costs** (Settings → Prices): requests booked before a model
-had a price (or before cached input had one) cost nothing, or too little. Pick
-the days, count, then **Recalculate**: requests in the ledger
-(what usage, credit, chargeback and the dashboards count) and the parts of chat
-answers (what each answer shows) are worked out again at today's prices.
-**Only costs booked as free** (on by default) leaves the others as they are; off,
-every cost in the range is worked out again. A picture request booked as free
-counts as one picture; one with a cost keeps it either way, since the log does
-not say how many pictures it made (an API key can ask for several at once).
-Speech and transcriptions in the log cannot be priced again
-(their length is not kept), nor pictures, video and speech whose files were
-deleted since. Each recalculation is audited (`usage.recalculate`, with the
-counts and totals). It never runs by itself, not on upgrade either.
+**Recalculate costs** (Settings → Prices): past costs worked out again at today's
+prices and settings, the whole history unless a time is chosen: requests in the
+ledger (what usage, credit, chargeback and the dashboards count) and the parts of
+chat answers (what each answer shows). **Only costs booked as free** (off by
+default) leaves the others as they are. **Dry run** counts what would change;
+**Recalculate** changes it. Either runs on the server a day at a time and keeps
+where it got to: it goes on after a restart, **Stop** halts it after the day under
+way and **Resume** goes on from there; one runs at a time (the database's lock,
+whichever replica leads). Each shows how far it got and its totals before and
+after, and saves its report as PDF, Excel or CSV: the totals, and what changed by
+month, by model and by person. A picture request booked as free counts as one
+picture; one with a cost keeps it either way, since the log does not say how many
+pictures it made (an API key can ask for several at once). Speech and
+transcriptions in the log cannot be priced again (their length is not kept), nor
+pictures, video and speech whose files were deleted since. Starting, stopping,
+resuming, a failure and the end are audited (`usage.recalculate.started`,
+`.stopped`, `.resumed`, `.failed`, and `usage.recalculate` or
+`usage.recalculate.counted` with the old and new totals), and so is each report
+saved. Who reads usage (`usage.read`) sees them; starting, stopping and resuming
+need `settings.manage`. It never runs by itself, not on upgrade either.
 
 ## Usage & cost
 
