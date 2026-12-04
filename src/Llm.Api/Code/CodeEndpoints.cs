@@ -408,6 +408,7 @@ public static class CodeEndpoints
             ? $"About the project {project}" + (body.Iid is { } iid ? $", merge request !{iid}" : body.Ref is { Length: > 0 } r ? $", at {r}" : "") + ":\n\n"
             : "";
         var c = new Conversation { UserId = me.Id, Title = ChatService.TitleFrom(question), Tools = ["core-intel"], WorkProjectId = await Projects.ProjectChats.StartAsync(db, access, me, ct) };
+        c.ScopeId = await Projects.ProjectChats.ScopeOfAsync(db, c.WorkProjectId, ct);
         db.Conversations.Add(c);
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { id = c.Id, message = where + question });

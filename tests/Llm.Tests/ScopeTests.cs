@@ -294,4 +294,57 @@ public sealed class ScopeTests(AppFixture app)
         using var bare = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/authz/scope", UriKind.Relative)) { Content = JsonContent.Create(new { email = "x", scope = "y" }) };
         Assert.Equal(HttpStatusCode.Unauthorized, (await inside.SendAsync(bare)).StatusCode);
     }
+
+    [Fact]
+    [Trait("Control", "IAM-05")]
+    public async Task A_projects_chats_and_Code_Arena_sessions_start_locked_to_its_scope_and_Code_Arena_reads_a_lock_made_on_the_web()
+    {
+        await using var f = app.Create(app.ConnectionStringFor("scope_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
+        {
+            ["Auth:DataKey"] = "a-data-key-for-scope-tests",
+        });
+        var admin = await KnowledgeTests.AdminAsync(f);
+        var tag = Guid.NewGuid().ToString("N")[..4];
+        var name = "scopepat" + tag;
+        var person = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = name, email = $"{name}@example.test" }));
+        var (patId, key) = (person.GetProperty("id").GetGuid(), person.GetProperty("apiKey").GetString()!);
+        var pat = await new TestBrowser(f).SignedInAsync(name, person.GetProperty("password").GetString()!);
+        var scope = (await admin.JsonAsync(await admin.PostAsync("/api/core-intel/scopes", new { key = "shop-" + tag, name = "Shop", items = Array.Empty<object>() }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync($"/api/core-intel/scopes/{scope}/members", new[] { new { kind = "person", id = patId, role = "read" } }));
+        var made = await admin.PostAsync("/api/projects", new { name = "Shop " + tag });
+        await StatusAssert.Is(HttpStatusCode.Created, made);
+        var project = (await admin.JsonAsync(made)).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PostAsync($"/api/projects/{project}/members", new { userIds = new[] { patId }, role = "contributor" }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PutAsync($"/api/core-intel/projects/{project}/scope", new { scope = "shop-" + tag }));
+        async Task<Guid?> ChatScopeAsync(Guid chat)
+        {
+            var c = await pat.JsonAsync(await pat.GetAsync($"/api/chat/conversations/{chat}"));
+            return c.GetProperty("scopeId").ValueKind == JsonValueKind.Null ? null : c.GetProperty("scopeId").GetGuid();
+        }
+
+        // A chat put in the project is locked to its scope; taken out of it, the project's lock goes with it.
+        var chat = (await pat.JsonAsync(await pat.PostAsync("/api/chat/conversations", new { }))).GetProperty("id").GetGuid();
+        Assert.Null(await ChatScopeAsync(chat));
+        await StatusAssert.Is(HttpStatusCode.OK, await pat.PutAsync($"/api/chat/conversations/{chat}/project", new { projectId = project }));
+        Assert.Equal(scope, await ChatScopeAsync(chat));
+        await StatusAssert.Is(HttpStatusCode.OK, await pat.PutAsync($"/api/chat/conversations/{chat}/project", new { projectId = (Guid?)null }));
+        Assert.Null(await ChatScopeAsync(chat));
+
+        // A Code Arena session started in the project is locked to it, and its reads say so.
+        using var arena = f.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"https://{AppFixture.Domain}"), AllowAutoRedirect = false, HandleCookies = false });
+        arena.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        arena.DefaultRequestHeaders.Add("X-Requested-With", "code-arena");
+        static async Task<JsonElement> Json(HttpResponseMessage res) => JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.Clone();
+        var session = await Json(await arena.PostAsJsonAsync("/api/code-arena/chats", new { @ref = "20261204-1200-" + tag, place = "/w", projectId = project }));
+        Assert.Equal(scope, session.GetProperty("scopeId").GetGuid());
+        var id = session.GetProperty("id").GetGuid();
+        var read = await Json(await arena.GetAsync($"/api/code-arena/chats/{id}"));
+        Assert.Equal(scope, read.GetProperty("scopeId").GetGuid());
+
+        // The lock taken off on the web changes no message: the short answer that nothing moved says it all the same.
+        await StatusAssert.Is(HttpStatusCode.OK, await pat.PutAsync($"/api/core-intel/chats/{id}/scope", new { scope = (string?)null }));
+        var again = await Json(await arena.GetAsync($"/api/code-arena/chats/{id}?stamp={Uri.EscapeDataString(read.GetProperty("stamp").GetString()!)}"));
+        Assert.True(again.GetProperty("unchanged").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, again.GetProperty("scopeId").ValueKind);
+    }
 }

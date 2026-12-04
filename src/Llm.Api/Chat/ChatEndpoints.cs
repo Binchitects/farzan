@@ -258,6 +258,8 @@ public static partial class ChatEndpoints
         {
             return refused;
         }
+        // A project's chats start locked to its scope.
+        c.ScopeId = await Projects.ProjectChats.ScopeOfAsync(db, c.WorkProjectId, ct);
         db.Conversations.Add(c);
         await db.SaveChangesAsync(ct);
         if (assistant is not null)

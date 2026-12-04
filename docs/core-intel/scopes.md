@@ -45,7 +45,9 @@ scope never opens anything to anyone.
 
 - **A chat**: the scope menu at the top of the chat, or `/scope product-v3.5` (and `/scope none`) in the message box.
   Only the person does it: a model never changes the chat's scope, and a tool that asks for another is refused.
-- **A project**: its owners choose its scope; every new chat in the project starts locked to it.
+- **A project**: its owners choose its scope (the project's Settings tab). A chat put in the project, and a Code Arena
+  session started in it, is locked to it; a chat moved to another project takes that project's scope, unless its person
+  locked it to one of their own.
 - **An agent** (Agent Studio): its owner chooses its scope in its settings; its runs' chats and tool steps answer only
   from it.
 - **Code Arena**: its `coreIntel.scope` setting (or `ARENA_CORE_INTEL_SCOPE`), the scope's key, which Code Arena names to

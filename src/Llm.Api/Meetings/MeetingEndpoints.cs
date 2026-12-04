@@ -433,6 +433,7 @@ public static class MeetingEndpoints
         };
         db.ChatAttachments.Add(attachment);
         var c = new Conversation { UserId = me.Id, Title = ChatService.TitleFrom($"About: {m.Title}"), WorkProjectId = await Projects.ProjectChats.StartAsync(db, access, me, ct) };
+        c.ScopeId = await Projects.ProjectChats.ScopeOfAsync(db, c.WorkProjectId, ct);
         db.Conversations.Add(c);
         await db.SaveChangesAsync(ct);
         var question = body.Question?.Trim() is { Length: > 0 } q ? q : "What did we decide, and who does what next?";

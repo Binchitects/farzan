@@ -503,7 +503,11 @@ def scopes(admin, person, pid):
     for s in listed.get("sources", []) if code == 200 else []:
         by_kind.setdefault(s["kind"], []).append(s)
     packs, repos = by_kind.get("pack", []), by_kind.get("repo", [])
-    if not rec("scopes", "admin lists Core Intel's sources", code == 200 and bool(packs), f"HTTP {code}, {len(packs)} packs, {len(repos)} repositories"):
+    if not rec("scopes", "admin lists Core Intel's sources", code == 200, f"HTTP {code}, {len(packs)} packs, {len(repos)} repositories"):
+        return
+    if not packs:
+        # A pack is the one source every person may read: a stack with none (a new offline install) has nothing to show.
+        print("  note  no knowledge pack installed: the scope checks need one (Admin -> Core Intel -> Packs)")
         return
     items = [{"sourceId": packs[0]["id"]}] + [{"sourceId": r["id"]} for r in repos[:1]]
     key = f"ft-{secrets.token_hex(3)}"
