@@ -160,7 +160,7 @@ jobs:
   kubernetes:
     # The Kubernetes installer (installer.sh --kubernetes) on a kind cluster: the cluster's requirements, the chart
     # installed with helm --atomic --wait, the app answering through its Service, then status and an upgrade that
-    # keeps the release's values. The app's and the web's images are built here; what needs a GPU, core-intel, the
+    # keeps the release's values. The app's, the web's and the plugin runtime's images are built here; what needs a GPU, core-intel, the
     # sandbox and the monitoring are left out (deploy/helm/kind-values.yaml).
     needs: [api, web]
     runs-on: ubuntu-24.04
@@ -171,11 +171,12 @@ jobs:
         run: |
           docker build -t arena-app:ci --build-arg APP_VERSION=0.0.0-ci.${{ github.run_number }} -f src/Llm.Api/Dockerfile .
           docker build -t arena-web:ci --build-arg APP_VERSION=0.0.0-ci.${{ github.run_number }} -f src/web/Dockerfile .
+          docker build -t arena-plugins:ci deploy/services/plugins
       - uses: helm/kind-action@v1.12.0
         with: { cluster_name: arena, version: v0.27.0 }
       - name: The images, an ingress controller and a TLS Secret
         run: |
-          kind load docker-image arena-app:ci arena-web:ci --name arena
+          kind load docker-image arena-app:ci arena-web:ci arena-plugins:ci --name arena
           kubectl label node arena-control-plane ingress-ready=true
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/kind/deploy.yaml
           kubectl -n ingress-nginx wait --for=condition=complete job --all --timeout=300s

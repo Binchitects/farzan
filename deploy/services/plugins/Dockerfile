@@ -7,6 +7,11 @@ FROM node:26.13.1-trixie-slim
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only OR LicenseRef-Farzan-Commercial" \
       org.opencontainers.image.vendor="Binchitects" \
       org.opencontainers.image.source="https://github.com/Binchitects/farzan"
+# Node alone: npm, npx, corepack and yarn (and the packages npm carries, with their own vulnerabilities) are not needed to
+# run a plugin, and are not there for its code to reach.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+ && node -e "process.exit(0)"
 COPY supervisor.mjs /opt/plugins/supervisor.mjs
 # Root, to give each worker its own uid; compose takes every capability but those away, and the network.
 USER root

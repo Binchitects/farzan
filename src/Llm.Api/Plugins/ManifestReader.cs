@@ -248,9 +248,13 @@ internal sealed partial class ManifestReader(JsonObject doc)
                 throw Fail("manifest.route.path", $"routes[{i}] needs a path like /tickets/{{id}}.");
             }
             var access = Str(r["access"]) ?? "person";
-            if (access is not ("person" or "manager"))
+            if (access is not ("person" or "manager" or "webhook"))
             {
-                throw Fail("manifest.route.access", $"routes[{i}].access is person or manager.");
+                throw Fail("manifest.route.access", $"routes[{i}].access is person, manager or webhook.");
+            }
+            if (access == "webhook" && method != "POST")
+            {
+                throw Fail("manifest.route.webhook", $"routes[{i}] is a webhook: an outside system calls it with POST only.");
             }
             if (routes.Any(x => x.Method == method && x.Path == path))
             {

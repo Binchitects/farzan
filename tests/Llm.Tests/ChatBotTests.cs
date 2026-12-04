@@ -23,6 +23,22 @@ namespace Llm.Tests;
 [Collection(nameof(AppCollection))]
 public sealed class ChatBotTests(AppFixture app) : IDisposable
 {
+    [Fact]
+    public async Task The_bots_answers_stop_once_whatever_comes_first_a_stop_or_the_services_disposed()
+    {
+        // The host's own run disposes the services while another stop goes on: the stop after it finds nothing left to do.
+        var scopes = new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+        var disposedFirst = new BotAnswers(scopes, Microsoft.Extensions.Logging.Abstractions.NullLogger<BotAnswers>.Instance);
+        disposedFirst.Dispose();
+        await disposedFirst.StopAsync(CancellationToken.None);
+        disposedFirst.Dispose();
+
+        var stoppedFirst = new BotAnswers(scopes, Microsoft.Extensions.Logging.Abstractions.NullLogger<BotAnswers>.Instance);
+        await stoppedFirst.StopAsync(CancellationToken.None);
+        stoppedFirst.Dispose();
+        await stoppedFirst.StopAsync(CancellationToken.None);
+    }
+
     private const string SlackSecret = "slack-signing-secret-for-tests";
     private const string TeamsApp = "00000000-aaaa-bbbb-cccc-000000000001";
 

@@ -68,7 +68,7 @@ public static partial class PluginRules
         ["chats.list"] = "chats.read", ["chats.get"] = "chats.read", ["chats.messages"] = "chats.read", ["chats.post"] = "chats.write", ["chats.create"] = "chats.write",
         ["projects.list"] = "projects.read", ["projects.get"] = "projects.read", ["projects.tasks"] = "projects.read",
         ["projects.addTask"] = "projects.write", ["projects.updateTask"] = "projects.write",
-        ["models.list"] = "models.use", ["models.complete"] = "models.use",
+        ["models.list"] = "models.use", ["models.complete"] = "models.use", ["models.chat"] = "models.use",
         ["knowledge.search"] = "knowledge.search", ["knowledge.sources"] = "knowledge.search",
         ["files.list"] = "files.read", ["files.get"] = "files.read", ["files.content"] = "files.read", ["files.put"] = "files.write",
         ["people.me"] = null, ["people.get"] = "people.read", ["people.search"] = "people.read",
@@ -83,7 +83,7 @@ public static partial class PluginRules
     {
         "chats.list", "chats.get", "chats.messages", "chats.post", "chats.create",
         "projects.list", "projects.get", "projects.tasks", "projects.addTask", "projects.updateTask",
-        "models.list", "models.complete", "knowledge.search", "knowledge.sources",
+        "models.list", "models.complete", "models.chat", "knowledge.search", "knowledge.sources",
         "files.list", "files.get", "files.content", "files.put", "people.me",
     };
 
