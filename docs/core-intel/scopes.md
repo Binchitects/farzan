@@ -50,9 +50,10 @@ scope never opens anything to anyone.
   locked it to one of their own.
 - **An agent** (Agent Studio): its owner chooses its scope in its settings; its runs' chats and tool steps answer only
   from it.
-- **Code Arena**: its `coreIntel.scope` setting (or `ARENA_CORE_INTEL_SCOPE`), the scope's key, which Code Arena names to
-  Arena and Core Intel on every call (`Core-Intel-Scope`). A scope set on the synced chat in Arena is not yet read back by
-  Code Arena: set the same key in its setting.
+- **Code Arena** (0.8.1 on): the scope its session's chat in Arena is locked to (its project's, or one chosen in the chat's
+  scope menu or with `/scope`), else its `coreIntel.scope` setting (or `ARENA_CORE_INTEL_SCOPE`), the scope's key. Code
+  Arena names it to Arena and Core Intel on every call (`Core-Intel-Scope`), and reads a lock changed on the web as soon as
+  Arena tells it the chat changed (at its next turn while it is answering).
 - **An MCP client**: the `Core-Intel-Scope` header in the client's configuration (the scope's key), or the `scope_use`
   tool, which the client calls only when the person asks for another scope; `scope_list` and `scope_current` say which
   there are and which is in force.

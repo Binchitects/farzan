@@ -15,6 +15,24 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.4.2 (unreleased)
+
+### :sparkles: New features & Enhancements
+
+- **A project's owners choose its Core Intel scope on its Settings tab.**
+- **`functional-test.py` checks Core Intel scopes on a running stack**: a reader sees only the sources they may read (the
+  rest counted) and cannot change the scope; its admin is offered and may add only those. A stack with no knowledge pack
+  skips them with a note.
+
+### :bug: Bugs fixed
+
+- **A project's scope locked nothing.** It was saved but no chat took it: a chat put in the project, a Code Arena session
+  started in it, and the new chats, rooms, meetings and code questions of a person an admin put in it are now locked to
+  it. A chat moved to another project takes that project's scope, unless its person locked it to one of their own.
+- **Code Arena could not learn the scope its session's chat is locked to.** Arena's reads of a synced chat now say it
+  (`scopeId`), the short "nothing moved" answer too, since a lock made on the web moves no message. Code Arena 0.8.1
+  names that scope to Arena and Core Intel instead of its `coreIntel.scope` setting.
+
 ## v8.4.1 (2026-12-01)
 
 ### :bug: Bugs fixed
