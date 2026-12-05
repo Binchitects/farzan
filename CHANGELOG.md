@@ -15,6 +15,69 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.5.0 (2026-12-05)
+
+Quality of life: an admin area in four sections with a Security section of its own, reports on the prompt log, every
+request of a key booked to a project, a whole history's costs recalculated, network access controls, MCP 2026-07-28,
+labelled exports, built-in groups, safe-mode Python, folded tool calls, fonts for every script in the canvas, and
+answers that run on to their final words.
+
+### :rocket: Epics and highlights
+
+- **Admin → Security.** Keeping Arena safe in one place: an overview of the posture, scanners and policies (prompt,
+  skill and tool scanning, the code scanners), a configuration review against good practice (each check with why and
+  a fix, its result evidence in GRC), Exports, Network, code findings and GRC. `security.read` lets a security officer
+  read it all.
+- **The prompt log answers questions.** A filter by the safeguards' verdict; a Numbers tab that counts every filtered
+  row (tokens, cost, models, people, days, verdicts, project fit), as a file too; written reports with a focus, as Word
+  or PDF, with the numbers; one prompt read against the person's history.
+- **Runs go on to their final answer.** A task of dozens of tool rounds is answered after its last round: the cap of 8
+  calls per answer is gone (the admin's ceiling is 200 by default). A model that calls the same tool with the same
+  arguments a third time is told to answer with what it has, and the answer says why and offers to go on.
+
+### :sparkles: New features & Enhancements
+
+- **The admin area in four sections**: Organization, Infrastructure, Security, and Setup / Core Intel. Pages that moved
+  redirect from their old addresses; the command menu, breadcrumbs and help find the new places.
+- **Usage outside a plan, booked to a project.** A key's requests name a project (`X-Arena-Project` or
+  `metadata.project`); a key's owner moves the key between projects. A request with no project is judged against the
+  person's projects in the background (by the chat's question or the prompt log's line) and shown as fitting or not,
+  with why.
+- **A whole history's costs recalculated.** Settings → Prices → Recalculate costs works out every request and chat
+  answer again at today's prices, day by day in the background, survives a restart, can be stopped and resumed, and
+  shows what changed per model and month (as a file too). Only one runs at a time across the app's replicas.
+- **Network access controls.** Admin pages, the owner's actions and API keys can each be limited to address lists (a save
+  that would shut out the person saving is refused); repeated failed sign-ins ban an address, kept across restarts, and
+  Security → Network lists the bans with Lift, and blocks addresses by hand.
+- **MCP 2026-07-28.** Arena's MCP server speaks the newest revision (`server/discover`, the `io.modelcontextprotocol`
+  metadata, the method and name headers checked, cache hints) beside the older ones; Arena's MCP client asks a server
+  for it first and falls back.
+- **"AI can make mistakes. Double-check answers."** under every composer and answer, in the labs, meetings, code
+  reviews, data answers and the studio, and at the end of every export of an answer. Its words are a setting
+  (Branding → Notice under answers).
+- **Labelled exports.** Every file Arena hands out (reports, canvas files, prompt-log reports, CSV) carries the label set in
+  Settings → Exports and a mark: who, when and an export id in its metadata (a line of its own in a CSV), kept with the
+  file's hash. Security → Exports names the export a leaked file came from, by the file or its id.
+- **Built-in groups.** Administrators, Windows (Active Directory and Entra ID accounts), Directory, Company sign-in, Local
+  accounts and API users follow each person by how they sign in; Guests is the default group for new people unless
+  the admin ticks others. A group of the same name is adopted; a built-in group cannot be deleted, and starts with no
+  tools, models or limits of its own, so nobody's access changes on the upgrade.
+- **Fonts in the canvas.** Every preview has fonts for each script Arena speaks, served by the stack: Inter, Noto Sans
+  and Noto Serif, Vazirmatn, Noto Sans Arabic, Hebrew, Devanagari, Thai, SC, TC, JP and KR, Roboto, Open Sans, Source
+  Serif 4 and JetBrains Mono (OFL 1.1), by their plain names; text in no font of its own gets one that has its script.
+- **Python in safe mode.** Sandbox jobs may write only in their own folder, open no network socket and change no limit;
+  everything the labs, studio, data answers and tools-as-code use runs as before (measured,
+  `docs/measurements/sandbox-safe-mode.md`).
+- **Tool calls folded in the chat.** A run of tool rounds is one line (what was called, how many failed, how long it
+  took); opened, each call with its arguments and result. A run with a failure opens by itself.
+
+### :boom: Breaking changes & Deprecations
+
+- `POST /api/admin/usage/recalculate` is gone: `/api/admin/costs/recalculations` starts, stops and resumes a
+  recalculation, and starting one needs `settings.manage` (it needed `usage.read`).
+- `Chat:MaxToolRounds` defaults to 200 (it was 8) and may be up to 1000; the admin assistant takes up to 40 rounds.
+- Admin pages moved to their sections; their old addresses redirect.
+
 ## v8.4.2 (2026-12-04)
 
 ### :sparkles: New features & Enhancements
