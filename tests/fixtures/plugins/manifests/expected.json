@@ -70,5 +70,9 @@
   ],
   "valid-everything.yaml": [],
   "valid-minimal.yaml": [],
-  "valid-v2-shape.yaml": []
+  "valid-v2-shape.yaml": [],
+  "valid-webhook.yaml": [],
+  "webhook-get.yaml": [
+    "manifest.route.webhook"
+  ]
 }

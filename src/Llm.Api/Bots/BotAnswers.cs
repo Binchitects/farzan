@@ -105,11 +105,32 @@ public sealed partial class BotAnswers(IServiceScopeFactory scopes, ILogger<BotA
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _stopping.CancelAsync();
+        // A stop may come after the services are disposed: the host's own run disposes them while another stop goes on.
+        if (Volatile.Read(ref _disposed) == 1)
+        {
+            return;
+        }
+        try
+        {
+            await _stopping.CancelAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
         await Task.WhenAll(_running.Values).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
-    public void Dispose() => _stopping.Dispose();
+    private int _disposed;
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            _stopping.Cancel();
+            _stopping.Dispose();
+        }
+    }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "{Platform}: a question could not be answered")]
     private static partial void LogFailed(ILogger logger, string platform, Exception ex);

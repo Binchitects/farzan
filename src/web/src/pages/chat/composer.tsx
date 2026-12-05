@@ -57,6 +57,8 @@ export function Composer({
   initialText,
   fill,
   onFilled,
+  addText,
+  onAdded,
   attach = true,
   voice = true,
 }: {
@@ -99,6 +101,9 @@ export function Composer({
   /** Words put in the box in place of what it holds (a question rewound to, to edit and send again), once: then onFilled. */
   fill?: string | null
   onFilled?: () => void
+  /** Words added at the end of what the box holds (a plugin's composer action), once: then onAdded. */
+  addText?: string | null
+  onAdded?: () => void
   /** Files may go with a message (the person holds feature.uploads): else no Attach, and nothing pasted is attached. */
   attach?: boolean
   /** A spoken message (feature.speech). */
@@ -106,6 +111,13 @@ export function Composer({
 }) {
   const [text, setText] = useState(initialText ?? '')
   const area = useRef<HTMLTextAreaElement>(null)
+  // The focus a skill just chosen moves to its first field, a frame later; the person's own click or key in the composer
+  // first keeps it where they put it.
+  const focusLater = useRef<number | null>(null)
+  const goneOn = () => {
+    if (focusLater.current !== null) cancelAnimationFrame(focusLater.current)
+    focusLater.current = null
+  }
   const picker = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (focusSignal) area.current?.focus()
@@ -117,6 +129,13 @@ export function Composer({
     area.current?.focus()
     onFilled?.()
   }, [fill, onFilled])
+  useEffect(() => {
+    if (!addText) return
+    // oxlint-disable-next-line react/set-state-in-effect -- words a plugin gives, added once: the page then lets them go
+    setText((t) => (t && !/\s$/.test(t) ? `${t} ${addText}` : `${t}${addText}`))
+    area.current?.focus()
+    onAdded?.()
+  }, [addText, onAdded])
 
   // The / menu: the skills are fetched once a message starts with "/".
   const menuId = useId()
@@ -176,7 +195,13 @@ export function Composer({
       setChosen((c) => [...c, skill])
     }
     const first = skill.parameters[0]?.name
-    requestAnimationFrame(() => (first ? fieldsOf(skill.name).current[first] : area.current)?.focus())
+    // Its first field (else the box) once it is drawn, unless the person has gone on meanwhile (a click or
+    // a key in the composer): the focus stays where they put it.
+    if (focusLater.current !== null) cancelAnimationFrame(focusLater.current)
+    focusLater.current = requestAnimationFrame(() => {
+      focusLater.current = null
+      ;(first ? fieldsOf(skill.name).current[first] : area.current)?.focus()
+    })
   }
 
   const hasContent = text.trim().length > 0 || uploads.attachments.length > 0 || chosen.length > 0
@@ -250,6 +275,9 @@ export function Composer({
   }
   return (
     <form
+      // A click or a key anywhere here first (the box, a skill's fields) keeps the focus where the person put it.
+      onPointerDownCapture={goneOn}
+      onKeyDownCapture={goneOn}
       className={cn('@container relative rounded-2xl border bg-card shadow-sm transition-shadow focus-within:border-primary/50 focus-within:shadow-md', big && 'shadow-md')}
       onSubmit={(e) => {
         e.preventDefault()

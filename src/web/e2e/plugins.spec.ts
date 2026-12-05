@@ -120,3 +120,18 @@ test('IDE panels show on the Code page; one that throws shows its card while the
   await expect(page.locator('[data-plugin-error]')).toContainText('Chaos is not working', { timeout: 15_000 })
 })
 
+test('a composer action puts its text in the message being written', async ({ page, request }) => {
+  expect((await request.post('/api/p/ticket-desk/tickets', { headers: { ...headers, 'X-Arena-Bridge': '1' }, data: { title: 'The VPN drops' } })).status()).toBe(201)
+  await page.goto('/chat')
+  const box = page.getByRole('textbox', { name: 'Message' })
+  await box.fill('About')
+  await page.getByRole('button', { name: 'Plugins', exact: true }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Plugins' })
+  await sheet.getByRole('button', { name: 'Mention a ticket' }).click()
+  // The first open ticket it lists (the desktop and phone runs open theirs at once).
+  const pick = sheet.locator('iframe[data-slot="composer-action"]').contentFrame().getByRole('button', { name: /^T-\d+$/ }).first()
+  const ticket = await pick.textContent()
+  await pick.click()
+  await expect(box).toHaveValue(`About ${ticket} `)
+})
+

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+import { useQuery } from '@tanstack/react-query'
 import { Blocks, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import type { NavItem, NavSection } from '@/app/nav'
@@ -74,4 +75,10 @@ export function lastAnswerOf(turns: { answer: { id: string; role: string; conten
     if (a) return { id: a.id, content: a.content }
   }
   return null
+}
+
+/** Whether any plugin the person may use has IDE panels (Code Studio's Plugins tab shows only then). */
+export function useIdePanels() {
+  const plugins = useQuery(pluginsQuery)
+  return (plugins.data ?? []).some((p) => p.idePanels.length > 0)
 }

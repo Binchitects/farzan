@@ -619,6 +619,10 @@ public static class IdentityWiring
     /// a custom header cross-origin after a CORS preflight this app never approves,
     /// so another site (or a sibling subdomain) cannot make them on someone's behalf.
     /// </summary>
+    /// <summary>/api/p/{plugin}/webhooks/...: a plugin's webhook.</summary>
+    private static bool PluginWebhookPath(PathString path) =>
+        path.Value?.Split('/') is ["", "api", "p", { Length: > 0 }, "webhooks", ..];
+
     public static IApplicationBuilder UseCsrfGuard(this IApplicationBuilder app) =>
         app.Use(async (ctx, next) =>
         {
@@ -627,9 +631,10 @@ public static class IdentityWiring
             // Events for tasks (/api/hooks) and workflows (/api/studio/hooks), the chat bots' platforms and inbound mail come from other systems, with no
             // session: their secrets are the guard.
             // A SAML identity provider's answer is a form the browser posts from the provider's page: its signature is the guard.
+            // A plugin's webhook (/api/p/{plugin}/webhooks/...) comes from an outside system: its signature with the install's secret is the guard.
             if (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/api/authz") && !ctx.Request.Path.StartsWithSegments("/api/hooks") && !ctx.Request.Path.StartsWithSegments("/api/studio/hooks") &&
                 !ctx.Request.Path.StartsWithSegments("/api/bots") && !ctx.Request.Path.StartsWithSegments("/api/mail/inbound") &&
-                !ctx.Request.Path.StartsWithSegments("/api/auth/company/saml/acs") &&
+                !ctx.Request.Path.StartsWithSegments("/api/auth/company/saml/acs") && !PluginWebhookPath(ctx.Request.Path) &&
                 !(HttpMethods.IsGet(m) || HttpMethods.IsHead(m) || HttpMethods.IsOptions(m)) &&
                 !ctx.Request.Headers.ContainsKey("X-Requested-With"))
             {
@@ -723,6 +728,7 @@ public static class IdentityWiring
         Plugins.PluginEndpoints.MapPlugins(app);
         Plugins.PluginAdminEndpoints.MapPluginAdmin(app);
         Plugins.PluginFrontEndpoints.MapPluginFront(app);
+        Plugins.PluginWebhooks.MapPluginWebhooks(app);
         ArenaMcp.McpEndpoints.MapArenaMcp(app);
         Knowledge.KnowledgeEndpoints.MapKnowledge(app);
         Wiki.WikiEndpoints.MapWiki(app);
