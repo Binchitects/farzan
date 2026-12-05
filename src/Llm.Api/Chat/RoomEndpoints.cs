@@ -217,6 +217,7 @@ public static partial class RoomEndpoints
                 UserId = me.Id, Title = string.IsNullOrWhiteSpace(body.Title) ? "New room" : body.Title.Trim()[..Math.Min(200, body.Title.Trim().Length)],
                 WorkProjectId = await Projects.ProjectChats.StartAsync(db, access, me, ct),
             };
+            c.ScopeId = await Projects.ProjectChats.ScopeOfAsync(db, c.WorkProjectId, ct);
             db.Conversations.Add(c);
         }
         if (body.Title is { Length: > 0 } title && body.From is not null)

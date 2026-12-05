@@ -97,6 +97,8 @@ export interface Project extends Omit<ProjectSummary, 'mine' | 'members' | 'chat
   createdAt: string
   ownerId: string
   isOwner: boolean
+  /** The Core Intel scope its chats start locked to (its owners choose it). */
+  scopeId: string | null
   members: ProjectMemberRow[]
   repositories: { path: string; host: string | null; addedAt: string }[]
   items: { kind: ItemKind; id: string; name: string; addedAt: string; mine: boolean }[]

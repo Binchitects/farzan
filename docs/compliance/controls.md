@@ -161,6 +161,7 @@ What a person may do comes from roles (built in, or made by the company) held di
 - `Llm.Tests/ScopeTests.A_scope_is_used_only_by_its_people_derives_from_its_parent_and_never_tells_its_name_to_anyone_else`
 - `Llm.Tests/ScopeTests.CoreIntel_learns_what_a_scope_holds_for_its_people_and_the_same_nothing_for_anyone_else`
 - `Llm.Tests/ScopeTests.A_scope_is_used_through_app_and_directory_groups_and_names_to_its_readers_only_the_sources_they_may_read`
+- `Llm.Tests/ScopeTests.A_projects_chats_and_Code_Arena_sessions_start_locked_to_its_scope_and_Code_Arena_reads_a_lock_made_on_the_web`
 - `Llm.Tests/FairUseTests.An_admin_takes_a_waiting_answer_out_and_stops_a_running_one_and_the_person_is_told_why`
 - `Llm.Tests/ChatRewindTests.Only_the_owner_rewinds_a_room_for_everyone_and_nobody_while_an_answer_is_written`
 - `Llm.Tests/CodeArenaSyncTests.Only_the_owner_s_key_reads_or_adds_to_a_chat`

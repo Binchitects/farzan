@@ -202,4 +202,19 @@ describe('projects', () => {
     expect(screen.getByRole('combobox', { name: 'State of Refunds in a day' })).toBeDisabled()
     expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument()
   })
+  it('an owner chooses the Core Intel scope the project’s chats start locked to', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/projects/p1': () => ({ json: project({ role: 'owner', scopeId: null }) }),
+      'GET /api/projects/p1/report': () => ({ json: report }),
+      'GET /api/core-intel/scopes': () => ({
+        json: { scopes: [{ id: 'sc1', key: 'payments', name: 'Payments 3.3', description: '', parent: null, role: 'read', createdAt: '', updatedAt: '' }], manage: false },
+      }),
+      'PUT /api/core-intel/projects/p1/scope': () => ({ json: { scopeId: 'sc1', scope: 'payments', name: 'Payments 3.3' } }),
+    })
+    renderApp('/projects/p1')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Scope' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Payments 3.3' }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/core-intel/projects/p1/scope')?.body).toEqual({ scope: 'payments' }))
+  })
 })

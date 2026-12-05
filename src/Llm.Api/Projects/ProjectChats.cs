@@ -37,6 +37,22 @@ public static class ProjectChats
         return hits.Count > 0 ? hits[0].Id : null;
     }
 
+    /// <summary>The Core Intel scope a project's chats start locked to (its owners choose it): null for none, or no project.</summary>
+    public static async Task<Guid?> ScopeOfAsync(AppDbContext db, Guid? project, CancellationToken ct) =>
+        project is { } id ? await db.Projects.AsNoTracking().Where(p => p.Id == id).Select(p => p.ScopeId).FirstOrDefaultAsync(ct) : null;
+
+    /// <summary>
+    /// A chat moved from one project to another: locked to the new project's scope when it had none, or had the old project's
+    /// (one the person chose for the chat stays).
+    /// </summary>
+    public static async Task MoveScopeAsync(AppDbContext db, Conversation c, Guid? from, Guid? to, CancellationToken ct)
+    {
+        if (c.ScopeId is null || c.ScopeId == await ScopeOfAsync(db, from, ct))
+        {
+            c.ScopeId = await ScopeOfAsync(db, to, ct);
+        }
+    }
+
     /// <summary>The project a new chat, room or meeting of the person goes in: the first an admin put on them, else none.</summary>
     public static async Task<Guid?> StartAsync(AppDbContext db, AccessService access, AppUser me, CancellationToken ct) =>
         (await ProjectAccess.ForcedAsync(db, me.Id, await access.MembershipAsync(me, ct), ct)).Cast<Guid?>().FirstOrDefault();

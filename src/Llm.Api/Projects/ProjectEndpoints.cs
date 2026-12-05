@@ -348,7 +348,7 @@ public static class ProjectEndpoints
             : new { id = (Guid?)null, title = (string?)null, kind = chats.FirstOrDefault(x => x.Id == c)?.Origin == CodeArenaSync.Origin ? "session" : "chat" };
         return Results.Ok(new
         {
-            p.Id, p.Name, p.Description, p.Global, p.Status, p.StartsOn, p.DueOn, p.MonthlyBudget, p.AlertPercent, p.StopAtBudget, p.Tags, p.Brief, p.CreatedAt, p.UpdatedAt,
+            p.Id, p.Name, p.Description, p.Global, p.Status, p.StartsOn, p.DueOn, p.MonthlyBudget, p.AlertPercent, p.StopAtBudget, p.Tags, p.Brief, p.CreatedAt, p.UpdatedAt, p.ScopeId,
             role, ownerId = p.OwnerId, owner = owner is null ? null : Name(owner), isOwner = p.OwnerId == me.Id,
             members, repositories, items = things, chats = shown,
             otherChats = otherOwners.Select(o => new { person = otherNames.GetValueOrDefault(o.Key) ?? "(a former person)", count = o.Count() }),
@@ -698,6 +698,7 @@ public static class ProjectEndpoints
         {
             var from = c.WorkProjectId;
             c.WorkProjectId = projectId;
+            await ProjectChats.MoveScopeAsync(db, c, from, projectId, ct);
             await db.SaveChangesAsync(ct);
             // Its plan is the project's now: a goal and its tasks, as the chat keeps them from here on.
             if (projectId is { } into)

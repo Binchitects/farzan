@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Power, ScrollText, ShieldCheck, Trash2 } from 'lucide-react'
+import { KeyRound, Power, ScrollText, ShieldCheck, Trash2, Webhook } from 'lucide-react'
 import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -49,6 +49,8 @@ export function PluginRuntimePanel({ id, name, may }: { id: string; name: string
   const [grants, setGrants] = useState(false)
   const [worker, setWorker] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [hooks, setHooks] = useState(false)
+  const webhooks = useQuery({ queryKey: ['admin', 'plugins', id, 'webhooks'], queryFn: ({ signal }) => api<Webhooks>(`/api/admin/plugins/${id}/webhooks`, { signal }) })
   const toggle = useMutation({
     mutationFn: (on: boolean) => api(`/api/admin/plugins/${id}/state`, { method: 'PUT', body: { on } }),
     onSuccess: () => {
@@ -84,7 +86,9 @@ export function PluginRuntimePanel({ id, name, may }: { id: string; name: string
         <Button size="sm" variant="outline" onClick={() => setGrants(true)}><KeyRound /> What it may reach</Button>
         <Button size="sm" variant="outline" onClick={() => setWorker(true)}><ScrollText /> Worker and logs</Button>
         {own?.settings && <Button size="sm" variant="outline" onClick={() => setSettings(true)}>Its own settings</Button>}
+        {(webhooks.data?.paths.length ?? 0) > 0 && <Button size="sm" variant="outline" onClick={() => setHooks(true)}><Webhook /> Webhooks</Button>}
       </div>
+      {webhooks.data && webhooks.data.paths.length > 0 && <WebhooksDialog id={id} data={webhooks.data} open={hooks} onClose={() => setHooks(false)} />}
       <GrantsDialog id={id} open={grants} onClose={() => setGrants(false)} mayGrant={may.grant} />
       <WorkerDialog id={id} open={worker} onClose={() => setWorker(false)} />
       {own?.settings && (
@@ -211,3 +215,47 @@ export function PublishersCard({ mayGrant }: { mayGrant: boolean }) {
     </Card>
   )
 }
+
+interface Webhooks { paths: string[]; secret: string | null; signatureHeader: string; timestampHeader: string }
+
+/** A plugin's webhooks: their addresses, the secret their callers sign with, and how; a new secret refuses the old one. */
+function WebhooksDialog({ id, data, open, onClose }: { id: string; data: Webhooks; open: boolean; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const make = useMutation({
+    mutationFn: () => api<{ secret: string }>(`/api/admin/plugins/${id}/webhooks/secret`, { method: 'POST', body: {} }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'plugins', id, 'webhooks'] })
+      toast.success('A new secret: callers signing with the old one are refused from now on.')
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Webhooks</DialogTitle>
+          <DialogDescription>
+            Addresses an outside system (GitLab, a tracker) may POST to with no sign-in. Each call carries {data.timestampHeader} (Unix seconds) and{' '}
+            {data.signatureHeader}: sha256= and the HMAC-SHA256 of the timestamp, a dot and the body, with this secret.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="grid gap-1 text-sm" aria-label="Its webhooks">
+          {data.paths.map((p) => <li key={p}><code className="break-all">{origin}{p}</code></li>)}
+        </ul>
+        <Field label="Secret">
+          <Input readOnly value={data.secret ?? ''} placeholder="None yet: make one, or the webhooks take no call" className="font-mono" />
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button loading={make.isPending} onClick={async () => {
+            if (data.secret && !(await confirm({ title: 'Make a new secret?', description: 'Callers signing with the old one are refused from then on.', confirm: 'Make it' }))) return
+            make.mutate()
+          }}>{data.secret ? 'Make a new secret' : 'Make the secret'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+

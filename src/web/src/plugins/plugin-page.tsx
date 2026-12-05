@@ -46,12 +46,6 @@ export function PluginPanels({ slot, chatId = null, projectId = null }: { slot: 
   )
 }
 
-/** Whether any plugin the person may use has IDE panels (Code Studio's Plugins tab shows only then). */
-export function useIdePanels() {
-  const plugins = useQuery(pluginsQuery)
-  return (plugins.data ?? []).some((p) => p.idePanels.length > 0)
-}
-
 /**
  * The plugins' IDE panels in Code Studio, each in its own frame: on the Code page's Plugins tab (no review), or beside a
  * review, which each panel is told (its repository, merge request or branches, and title).

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { PluginAnswerMenu } from '@/plugins/plugin-chat'
 import { Textarea } from '@/components/ui/input'
 import { Tooltip } from '@/components/ui/tooltip'
 import { MediaPlayer, ReadAloud } from './media'
@@ -526,6 +527,7 @@ export function AnswerTurn({
         )}
         {feedbackIn && last && !last.id.startsWith('local-') && <FeedbackButtons key={last.id} chatId={feedbackIn} message={last} />}
         {text && <ReadAloud text={text} />}
+        {text && last && !last.id.startsWith('local-') && <PluginAnswerMenu message={{ id: last.id, content: text }} />}
         {onRegenerate && question && <AnswerAgainMenu config={config} busy={busy} lengths={!!(last && text)} onAgain={(o) => onRegenerate(question, o?.length && last ? { ...o, answerId: last.id } : o)} />}
         {onFork && last && !last.toolCalls?.length && !last.id.startsWith('local-') && (
           <Tooltip content="Fork into a new chat from here">

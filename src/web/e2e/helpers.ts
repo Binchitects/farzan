@@ -26,7 +26,10 @@ export function watchConsole(page: Page): string[] {
     // The service worker's script, its fetch cut short (the test went on to the next page, or Chrome reloaded its
     // certificates): Chrome says so itself, and the app goes on without the worker until the next page.
     if (m.type() !== 'error' || t.includes('401') || t.includes('ERR_CERT_VERIFIER_CHANGED') || t.includes('SSL certificate error occurred when fetching the script') ||
-      t.includes('An unknown error occurred when fetching the script') || t.startsWith("Blocked script execution in 'about:srcdoc'") || (noEngine && t.includes('502'))) return
+      t.includes('An unknown error occurred when fetching the script') || t.startsWith("Blocked script execution in 'about:srcdoc'") || (noEngine && t.includes('502')) ||
+      // The chat's watch stream is always open: when a network interface comes or goes on the host (Docker attaching a
+      // container to its bridge), Chrome cuts it and says so, and the EventSource connects again by itself.
+      (t.includes('ERR_NETWORK_CHANGED') && (m.location().url ?? '').endsWith('/api/chat/watch'))) return
     errors.push(`${t} (${m.location().url || 'no url'})`)
   })
   page.on('pageerror', (e) => errors.push(e.message))

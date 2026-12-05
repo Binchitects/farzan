@@ -490,7 +490,50 @@ def main():
     code, answer = person.app("POST", "/api/account/password", {"current": "wrong-password", "next": "another " + pw3})
     rec("reset", "changing it needs the current password", answer.get("status") == "incorrect", f"HTTP {code}")
 
+    scopes(admin, person, pid)
     return finish(admin, pid, email, args.keep)
+
+
+def scopes(admin, person, pid):
+    """A Core Intel scope only narrows: its readers see only the sources they may read themselves (the rest counted),
+    and a scope's admin who does not manage every scope may add only those. The test person reads no repository."""
+    print("\n8. Core Intel scopes")
+    code, listed = admin.app("GET", "/api/core-intel/sources")
+    by_kind = {}
+    for s in listed.get("sources", []) if code == 200 else []:
+        by_kind.setdefault(s["kind"], []).append(s)
+    packs, repos = by_kind.get("pack", []), by_kind.get("repo", [])
+    if not rec("scopes", "admin lists Core Intel's sources", code == 200, f"HTTP {code}, {len(packs)} packs, {len(repos)} repositories"):
+        return
+    if not packs:
+        # A pack is the one source every person may read: a stack with none (a new offline install) has nothing to show.
+        print("  note  no knowledge pack installed: the scope checks need one (Admin -> Core Intel -> Packs)")
+        return
+    items = [{"sourceId": packs[0]["id"]}] + [{"sourceId": r["id"]} for r in repos[:1]]
+    key = f"ft-{secrets.token_hex(3)}"
+    code, made = admin.app("POST", "/api/core-intel/scopes", {"key": key, "name": f"Functional test {key}", "items": items})
+    sid = made.get("id")
+    if not rec("scopes", "admin makes a scope", code == 201 and bool(sid), f"HTTP {code}"):
+        return
+    try:
+        code, _ = admin.app("PUT", f"/api/core-intel/scopes/{sid}/members", [{"kind": "person", "id": pid, "role": "read"}])
+        rec("scopes", "admin makes the person its reader", code == 204, f"HTTP {code}")
+        code, seen = person.app("GET", f"/api/core-intel/scopes/{sid}")
+        named = [i["kind"] for i in seen.get("items", [])]
+        rec("scopes", "the reader sees the pack, a repository only counted", code == 200 and named == ["pack"]
+            and seen.get("hidden") == len(repos[:1]) and seen.get("members") is None, f"HTTP {code} {named} hidden {seen.get('hidden')}")
+        code = person.app("PATCH", f"/api/core-intel/scopes/{sid}", {"items": items[:1]})[0]
+        rec("scopes", "the reader cannot change it", code == 403, f"HTTP {code}")
+        admin.app("PUT", f"/api/core-intel/scopes/{sid}/members", [{"kind": "person", "id": pid, "role": "admin"}])
+        code, offered = person.app("GET", "/api/core-intel/sources")
+        kinds = sorted({s["kind"] for s in offered.get("sources", [])})
+        rec("scopes", "its admin is offered only sources they may read", code == 200 and "repo" not in kinds, f"HTTP {code} {kinds}")
+        if len(repos) > 1:
+            code = person.app("PATCH", f"/api/core-intel/scopes/{sid}", {"items": items + [{"sourceId": repos[1]["id"]}]})[0]
+            rec("scopes", "its admin cannot add a repository they may not read", code == 400, f"HTTP {code}")
+    finally:
+        code = admin.app("DELETE", f"/api/core-intel/scopes/{sid}")[0]
+        rec("scopes", "admin deletes the scope", code == 204, f"HTTP {code}")
 
 
 def finish(admin, pid, email, keep):

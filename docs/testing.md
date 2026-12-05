@@ -116,6 +116,7 @@ emitted), `dcgm-exporter`, `alloy` (a log line reaches Loki), `langfuse-worker`
 | S3.3 | the registered OIDC clients are exactly the configured ones | exists — `OidcTests.A_client_the_configuration_does_not_name_is_removed_at_start` |
 | S3.4 | `config/directory/users.yml` is hash-free and Core Intel can read it | exists — `IdentityTests.The_directory_for_core_intel_lists_people_without_passwords` |
 | S3.5 | a changed `APP_KEY` makes the app refuse to start instead of resetting its keys | exists — `KeyRingTests` |
+| S3.6 | a Core Intel scope names to its reader only the sources they may read (the rest counted), and its admin who does not manage every scope may add only those, on a running stack | exists — `functional-test.py` (checks named `scopes`), `ScopeTests` |
 
 ### S4 — Gateway *(good)*
 

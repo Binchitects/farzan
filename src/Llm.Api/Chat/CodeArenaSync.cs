@@ -79,7 +79,8 @@ public sealed record SyncAppend(Guid? Parent, bool Branch, List<SyncMessage>? Me
 /// The branch on screen as Code Arena reads it: the messages after <paramref name="Base"/> (the last message both sides have; null:
 /// from the start), <paramref name="Fork"/> when what Code Arena last had is not on the branch any more (the web edited a question,
 /// answered again or showed another branch: Code Arena goes on from <paramref name="Base"/>), the branch's last summary, and
-/// whether more follow (<paramref name="More"/>: read again after the last one given).
+/// whether more follow (<paramref name="More"/>: read again after the last one given), and the Core Intel scope the chat is
+/// locked to (<paramref name="ScopeId"/>: Code Arena names it to Core Intel and Arena on every call).
 /// </summary>
 public sealed record SyncRead(
     Guid Id,
@@ -95,7 +96,8 @@ public sealed record SyncRead(
     object? Summary,
     IEnumerable<SyncMessage> Messages,
     string? Status = null,
-    IReadOnlyList<Guid>? Ids = null);
+    IReadOnlyList<Guid>? Ids = null,
+    Guid? ScopeId = null);
 
 /// <summary>
 /// Code Arena's chats kept in step with the person's chats here, both ways, signed in by their API key (as Arena MCP is):
@@ -538,6 +540,8 @@ public static partial class CodeArenaSync
             Model = Clip(body.Model, 200),
             Title = Clip(body.Title, 200) ?? "New chat",
         };
+        // A project's sessions start locked to its scope.
+        c.ScopeId = await Projects.ProjectChats.ScopeOfAsync(db, c.WorkProjectId, http.RequestAborted);
         db.Conversations.Add(c);
         await db.SaveChangesAsync(http.RequestAborted);
         return Results.Ok(new { id = c.Id, created = true, projectId = c.WorkProjectId, projectName = await ProjectNameAsync(db, c.WorkProjectId, http.RequestAborted),
@@ -572,7 +576,8 @@ public static partial class CodeArenaSync
         }
         if (stamp is not null && stamp == Stamp(c.CurrentLeafId, await SummarizedAsync(db, id, http.RequestAborted)))
         {
-            return Results.Ok(new { unchanged = true, stamp });
+            // The scope too: one locked on the web changes no message.
+            return Results.Ok(new { unchanged = true, stamp, scopeId = c.ScopeId });
         }
         var tree = await TreeAsync(db, id, http.RequestAborted);
         return Results.Ok(await ReadFromAsync(db, c, tree, since, Math.Clamp(limit, 0, MostRead), OutwardOf(safeguards, chat), http.RequestAborted));
@@ -1104,7 +1109,7 @@ public static partial class CodeArenaSync
             .ToDictionaryAsync(a => a.Id, ct);
         var stamp = Stamp(c.CurrentLeafId, tree.Nodes.Where(n => n.Summarized).MaxBy(n => n.Sequence)?.Id);
         return new SyncRead(c.Id, c.Title, c.Model, c.Origin, c.OriginPlace, tree.Path.Count, stamp, @base, fork, start + page.Count < tree.Path.Count, summary,
-            [.. page.Select(i => Out(bodies[i], files, outward))]);
+            [.. page.Select(i => Out(bodies[i], files, outward))], ScopeId: c.ScopeId);
     }
 
     private static HashSet<string> CallIds(string? json)

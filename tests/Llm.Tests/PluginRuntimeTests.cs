@@ -66,6 +66,16 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
             ["Plugins:DevInstalls"] = "true",
         }, services);
 
+    /// <summary>
+    /// The plugins' background work run by the test alone, when it says: not the app's own loop (every five seconds), which
+    /// could deliver an event, or claim it, before the test looks.
+    /// </summary>
+    private static void ByHand(IServiceCollection services)
+    {
+        services.Remove(services.Single(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) && d.ImplementationType == typeof(Llm.Api.Plugins.PluginWork)));
+        services.AddSingleton<Llm.Api.Plugins.PluginWork>();
+    }
+
     /// <summary>tickets.example.com (the ticket desk's one host) as a name that points into the office network.</summary>
     private sealed class PrivateTickets : Llm.Api.Chat.Tools.WebResolver
     {
@@ -229,7 +239,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     [Fact]
     public async Task A_chat_message_runs_the_plugins_hooks_and_events_and_a_failing_hook_never_stops_the_chat()
     {
-        await using var f = NewApp();
+        await using var f = NewApp(services: ByHand);
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         await TrustAsync(admin);
         await InstallAsync(admin, "ticket-desk");
@@ -246,7 +256,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
         await using var scope = f.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await db.PluginEvents.AnyAsync(e => e.Type == "chat.message.created"));
-        var work = f.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<Llm.Api.Plugins.PluginWork>().Single();
+        var work = f.Services.GetRequiredService<Llm.Api.Plugins.PluginWork>();
         Assert.True(await work.EventsAsync(CancellationToken.None) >= 1);
         Assert.False(await db.PluginEvents.AnyAsync(e => e.Type == "chat.message.created" && e.ServerId == db.McpServers.Single(s => s.Plugin == "ticket-desk").Id));
         var last = await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method = "storage.get", @params = new { key = "last-message-at" } }));
@@ -303,6 +313,135 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     }
 
     [Fact]
+    public async Task A_webhook_is_taken_only_signed_with_the_installs_secret_once_and_never_as_a_persons_route()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await TrustAsync(admin);
+        var id = await InstallAsync(admin, "ticket-desk");
+        Assert.Equal(HttpStatusCode.Created, (await BridgeAsync(admin, "/api/p/ticket-desk/tickets", new { title = "The VPN drops" })).StatusCode);
+        var outside = f.CreateClient();
+        var body = System.Text.Encoding.UTF8.GetBytes("""{"id":"T-1","status":"closed"}""");
+        async Task<HttpResponseMessage> CallAsync(string? secret, long? at = null, string? signature = null, byte[]? sent = null)
+        {
+            var ts = (at ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/p/ticket-desk/webhooks/tracker", UriKind.Relative)) { Content = new ByteArrayContent(sent ?? body) };
+            req.Content.Headers.ContentType = new("application/json");
+            req.Headers.Add(Llm.Api.Plugins.PluginWebhooks.TimestampHeader, ts);
+            req.Headers.Add(Llm.Api.Plugins.PluginWebhooks.SignatureHeader, signature ?? Llm.Api.Plugins.PluginWebhooks.Sign(secret ?? "x", ts, body));
+            return await outside.SendAsync(req);
+        }
+        // No secret made yet: there is no webhook for the outside.
+        Assert.Equal(HttpStatusCode.NotFound, (await CallAsync("anything")).StatusCode);
+        var made = await admin.JsonAsync(await admin.PostAsync($"/api/admin/plugins/{id}/webhooks/secret", new { }));
+        var secret = made.GetProperty("secret").GetString()!;
+        var listed = await admin.JsonAsync(await admin.GetAsync($"/api/admin/plugins/{id}/webhooks"));
+        Assert.Equal(["/api/p/ticket-desk/webhooks/tracker"], listed.GetProperty("paths").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(secret, listed.GetProperty("secret").GetString());
+
+        // Wrong secret, an old timestamp, a body changed after signing: each refused, the plugin never asked.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync("not-the-secret")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(secret, DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds())).StatusCode);
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(secret, long.Parse(ts, System.Globalization.CultureInfo.InvariantCulture),
+            Llm.Api.Plugins.PluginWebhooks.Sign(secret, ts, body), System.Text.Encoding.UTF8.GetBytes("""{"id":"T-1","status":"open"}"""))).StatusCode);
+        // Signed: taken, as the plugin; the same signature again is refused.
+        var ok = await CallAsync(secret, long.Parse(ts, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("closed", (await admin.JsonAsync(ok)).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await CallAsync(secret, long.Parse(ts, System.Globalization.CultureInfo.InvariantCulture))).StatusCode);
+        // A person cannot reach the webhook's handler as one of the plugin's routes, which would skip the signature.
+        Assert.Equal(HttpStatusCode.NotFound, (await BridgeAsync(admin, "/api/p/ticket-desk/tracker", new { id = "T-1", status = "open" })).StatusCode);
+        // A new secret: the old one is refused from then on.
+        await admin.PostAsync($"/api/admin/plugins/{id}/webhooks/secret", new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(secret)).StatusCode);
+        await using var scope = f.Services.CreateAsyncScope();
+        var actions = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditEvents.AsNoTracking().Where(e => e.Action.StartsWith("plugin.webhook")).Select(e => e.Action).ToListAsync();
+        Assert.Contains("plugin.webhook_secret", actions);
+        Assert.Contains("plugin.webhook", actions);
+    }
+
+    [Fact]
+    public async Task A_plugin_asks_a_model_a_conversation_and_saves_a_picture_but_not_a_program_or_a_picture_that_is_not_one()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await TrustAsync(admin);
+        await InstallAsync(admin, "chaos");
+        async Task<JsonElement> HostAsync(string method, object args) =>
+            await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/chaos/host", new { method, @params = args }));
+        // The chaos plugin asks for neither models.use nor files.write: refused, as anything it was not granted.
+        Assert.Equal(-32001, (await HostAsync("models.chat", new { messages = new[] { new { role = "user", content = "hi" } } })).GetProperty("error").GetProperty("code").GetInt32());
+        await InstallAsync(admin, "ticket-desk");
+        async Task<JsonElement> DeskAsync(string method, object args) =>
+            await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method, @params = args }));
+        var chat = await DeskAsync("models.chat", new { messages = new object[] { new { role = "system", content = "Be brief." }, new { role = "user", content = "Which port does Postgres use?" } }, temperature = 0.2 });
+        Assert.StartsWith("Answer to: Which port does Post", chat.GetProperty("result").GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(-32602, (await DeskAsync("models.chat", new { messages = new[] { new { role = "tool", content = "x" } } })).GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Equal(-32602, (await DeskAsync("models.chat", new { messages = Array.Empty<object>() })).GetProperty("error").GetProperty("code").GetInt32());
+
+        // A picture is saved as one; a program, or text called a picture, is refused.
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE, 0, 0, 0, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0, 0, 0, 3, 1, 1, 0, 0x18, 0xDD, 0x8D, 0xB0, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+        var saved = await DeskAsync("files.put", new { name = "dot.png", contentType = "image/png", base64 = Convert.ToBase64String(png) });
+        Assert.Equal("image/png", saved.GetProperty("result").GetProperty("contentType").GetString());
+        Assert.Equal(-32602, (await DeskAsync("files.put", new { name = "fix.exe", contentType = "application/x-msdownload", base64 = Convert.ToBase64String("MZ"u8.ToArray()) }))
+            .GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Equal(-32602, (await DeskAsync("files.put", new { name = "fake.png", contentType = "image/png", base64 = Convert.ToBase64String("not a picture"u8.ToArray()) }))
+            .GetProperty("error").GetProperty("code").GetInt32());
+        await using var scope = f.Services.CreateAsyncScope();
+        Assert.Equal("image", await scope.ServiceProvider.GetRequiredService<AppDbContext>().ChatAttachments.AsNoTracking().Where(a => a.FileName == "dot.png").Select(a => a.Kind).SingleAsync());
+    }
+
+    [Fact]
+    public void A_budget_takes_its_burst_then_one_as_each_fills_again()
+    {
+        var server = Guid.NewGuid();
+        var at = DateTimeOffset.UtcNow;
+        var budget = new Llm.Api.Plugins.PluginBudgets.Budget(PerSecond: 2, Burst: 3);
+        Assert.True(Enumerable.Range(0, 3).All(_ => Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at)));
+        Assert.False(Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at));
+        // Half a second later: one more (two a second); another plugin's bucket is its own.
+        Assert.True(Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at.AddSeconds(0.5)));
+        Assert.False(Llm.Api.Plugins.PluginBudgets.Spend(server, "t", budget, at.AddSeconds(0.5)));
+        Assert.True(Llm.Api.Plugins.PluginBudgets.Spend(Guid.NewGuid(), "t", budget, at));
+    }
+
+    [Fact]
+    public async Task A_plugin_cannot_flood_the_bell_keep_more_than_its_share_or_pile_up_events()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await TrustAsync(admin);
+        var id = await InstallAsync(admin, "ticket-desk");
+        async Task<JsonElement> DeskAsync(string method, object args) =>
+            await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method, @params = args }));
+        // The bell: its burst of 10, then refused.
+        var rang = new List<JsonElement>();
+        for (var i = 0; i < 11; i++)
+        {
+            rang.Add(await DeskAsync("notify.bell", new { title = $"Ring {i}" }));
+        }
+        Assert.All(rang.Take(10), r => Assert.False(r.TryGetProperty("error", out _), r.ToString()));
+        Assert.Equal(-32003, rang[10].GetProperty("error").GetProperty("code").GetInt32());
+
+        // Storage: 64 MB in all, whoever's values they are.
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.PluginStore.Add(new Llm.Core.Chat.PluginStoreEntry { ServerId = id, OwnerId = Guid.NewGuid(), Key = "big", ValueJson = new string('x', (int)Llm.Api.Plugins.PluginHost.MostStoredBytes) });
+        await db.SaveChangesAsync();
+        var full = await DeskAsync("storage.set", new { key = "one-more", value = "x" });
+        Assert.Equal(-32003, full.GetProperty("error").GetProperty("code").GetInt32());
+
+        // Events: at most MostWaiting kept for a plugin that does not take them.
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO plugin_events (\"Id\", \"ServerId\", \"Type\", \"DataJson\", \"At\", \"DueAt\", \"Tries\") " +
+            "SELECT gen_random_uuid(), {0}, 'chat.message.created', '{{}}', now(), now() + interval '1 day', 0 FROM generate_series(1, {1})", id, Llm.Api.Plugins.PluginEvents.MostWaiting);
+        var events = scope.ServiceProvider.GetRequiredService<Llm.Api.Plugins.PluginEvents>();
+        await events.EmitAsync("chat.message.created", new System.Text.Json.Nodes.JsonObject { ["chatId"] = Guid.NewGuid().ToString() }, null, CancellationToken.None);
+        Assert.Equal(Llm.Api.Plugins.PluginEvents.MostWaiting, await db.PluginEvents.CountAsync(e => e.ServerId == id));
+    }
+
+    [Fact]
     public async Task The_same_plugin_installed_twice_at_once_is_installed_once_and_the_other_is_told_so()
     {
         await using var f = NewApp();
@@ -318,7 +457,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     [Fact]
     public async Task A_person_made_is_announced_to_the_plugins_allowed_to_them()
     {
-        await using var f = NewApp();
+        await using var f = NewApp(services: ByHand);
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         await TrustAsync(admin);
         await InstallAsync(admin, "ticket-desk");
@@ -327,7 +466,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
         await using var scope = f.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await db.PluginEvents.AnyAsync(e => e.Type == "person.created"));
-        var work = f.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<Llm.Api.Plugins.PluginWork>().Single();
+        var work = f.Services.GetRequiredService<Llm.Api.Plugins.PluginWork>();
         Assert.True(await work.EventsAsync(CancellationToken.None) >= 1);
         var joined = await admin.JsonAsync(await BridgeAsync(admin, "/api/plugins/ticket-desk/host", new { method = "storage.get", @params = new { key = "people-joined" } }));
         Assert.Equal(1, joined.GetProperty("result").GetInt32());

@@ -27,6 +27,8 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage, meQuery } from '@/lib/api'
+import { coreIntelName } from '@/lib/brand'
+import { scopeName, scopesQuery } from '@/lib/scopes'
 import { formatValue, money } from '@/lib/format'
 import { skillsQuery } from '@/lib/skills'
 import { liveFallback, useUsageLive } from '@/lib/usage-live'
@@ -998,6 +1000,55 @@ function People({ project: p }: { project: Project }) {
 }
 
 /** Owners': its name and dates, whether it is global, its budget, archiving and deleting it. */
+/** The scope the project's chats start locked to, Code Arena's sessions in it too (saved at once). */
+function ProjectScope({ projectId, scopeId }: { projectId: string; scopeId: string | null }) {
+  const queryClient = useQueryClient()
+  const scopes = useQuery(scopesQuery)
+  const [value, setValue] = useState(scopeId ?? 'none')
+  const save = useMutation({
+    mutationFn: (key: string | null) => api(`/api/core-intel/projects/${projectId}/scope`, { method: 'PUT', body: { scope: key } }),
+    onSuccess: () => {
+      toast.success('Saved')
+      void queryClient.invalidateQueries({ queryKey: ['projects', projectId] })
+    },
+    onError: (e) => {
+      setValue(scopeId ?? 'none')
+      toast.error(errorMessage(e))
+    },
+  })
+  const list = scopes.data?.scopes ?? []
+  if (list.length === 0 && !scopeId) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{coreIntelName} scope</CardTitle>
+        <CardDescription>A chat put in the project, and a Code Arena session started in it, answers only from this scope&apos;s code, documents and data. One a person locked to another scope keeps theirs.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Select
+          value={value}
+          onValueChange={(v) => {
+            setValue(v)
+            save.mutate(v === 'none' ? null : (list.find((s) => s.id === v)?.key ?? null))
+          }}
+        >
+          <SelectTrigger aria-label="Scope" className="w-72 max-w-full">
+            <SelectValue placeholder={scopeName(list, scopeId) ?? 'None'} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">None</SelectItem>
+            {list.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </CardContent>
+    </Card>
+  )
+}
+
 function Settings({ project: p, onDeleted }: { project: Project; onDeleted: () => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
@@ -1115,6 +1166,7 @@ function Settings({ project: p, onDeleted }: { project: Project; onDeleted: () =
           </form>
         </CardContent>
       </Card>
+      <ProjectScope projectId={p.id} scopeId={p.scopeId ?? null} />
       <Card>
         <CardHeader>
           <CardTitle>Archive or delete</CardTitle>
