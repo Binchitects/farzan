@@ -762,10 +762,13 @@ Done (2026-12-02, on `v8.5`): 1 to 10 and 12 to 14. As built, beside the plan ab
 - 7: the 2026-07-28 revision (read as MCP 2.0); Core Intel's SDK (2.2.0) speaks it already; Arena's client takes no
   `subscriptions/listen` (it asks for lists again) and gives tools no input (`input_required` fails the call with why).
 - 9: no pixel mark in pictures (metadata and the hash only).
+- 11: the fonts are in the preview runner (pages, components, pictures and diagrams), by their plain names too; 16
+  families (yes given 2026-12-05). Lato has no variable package: left out. Pictures Python draws keep the sandbox
+  image's Noto fonts (Vazirmatn not added there). A page with Tailwind gets Tailwind's own font stack unless it names one.
 - 12: no network per run (the sandbox has none at all); the shared `/tmp` is not writable by jobs.
 - 14: Code Arena's own agent (Binchitects/code-arena) keeps its limits: its repository's work.
 
-Left: 11 (fonts in the canvas, waiting for a yes to download them), and the release.
+Left: the release.
 
 ## Next
 

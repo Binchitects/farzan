@@ -656,6 +656,15 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
     `react-dom` and `lucide-react`, and style itself with Tailwind classes. Any
     other import is refused with a sentence naming it.
   - A Mermaid diagram and an SVG picture are drawn in the chat's theme.
+  - **Fonts.** Every preview has fonts for each script Arena speaks, served
+    by the stack (never a CDN): Inter, Noto Sans and Noto Serif (Latin,
+    Cyrillic, Greek), Vazirmatn (Persian), Noto Sans Arabic, Hebrew,
+    Devanagari, Thai, SC, TC, JP and KR, and Roboto, Open Sans, Source Serif 4
+    and JetBrains Mono. A page names one by its plain name (`'Vazirmatn'`) or
+    the package's (`'Vazirmatn Variable'`); text in no font of its own gets one
+    that has its script. The browser fetches only the parts of a font the
+    text needs. All are OFL 1.1 (`THIRD-PARTY-NOTICES.md`). Pictures Python
+    draws use the sandbox image's own Noto fonts.
   - A page or picture Python wrote, or one attached, previews too, from the
     file itself (a plotly chart carries its 4.7 MB library, past the text the
     model reads).
@@ -2862,8 +2871,9 @@ use and edit one); a new chat takes `assistantId`.
   script runs and its Tailwind CDN script comes from the stack; a page can read
   neither the app's cookies nor its storage, and both the app's API and another
   site are refused (and reported); a React component with state, an icon and
-  Tailwind classes; a missing library named; an SVG and a Mermaid diagram; and
-  the runner's policy (sandboxed, no network, framed by the chat only).
+  Tailwind classes; a missing library named; an SVG and a Mermaid diagram; each
+  script in the font a page names and in the default one; and the runner's
+  policy (sandboxed, no network, framed by the chat only).
 - **Browser, with or without a model (in CI too):** the Tools menu turns a
   tool off for a chat; the Tools and Groups pages pass axe in both themes; a
   very long title leaves no sideways scrolling; a chat forked, archived, found under Archived chats,

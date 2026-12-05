@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { describe, expect, it } from 'vitest'
 import { isFromRunner, isToRunner, previewKindOf } from './kind'
+import { plainFontNames } from './font-names'
 import { compileComponent, componentOf, importsOf, PreviewError, repairMermaid, reporter, rewriteHtml } from './page'
 
 describe('what can be previewed', () => {
@@ -43,6 +44,11 @@ describe('a page', () => {
     expect(page).toContain('<script src="/preview/assets/tw.js">')
     expect(page).toContain('<script src="/preview/assets/mermaid.js">')
     expect(page).not.toContain('cdn.')
+  })
+
+  it('gets the fonts ahead of its own styles', () => {
+    const page = rewriteHtml('<html><head><style>p{}</style></head></html>', { ...assets, fonts: '/preview/assets/fonts.css' })
+    expect(page.indexOf('<link rel="stylesheet" href="/preview/assets/fonts.css">')).toBeLessThan(page.indexOf('<style>'))
   })
 
   it('keeps the reporter first without a head, after a doctype', () => {
@@ -91,5 +97,17 @@ describe('a diagram a model got slightly wrong', () => {
     expect(repairMermaid('stateDiagram-v2\n    RefundDecision <<choice>>\n    state Fork <<fork>>')).toBe('stateDiagram-v2\n    state RefundDecision <<choice>>\n    state Fork <<fork>>')
     const fine = 'flowchart TD\n  A --> B'
     expect(repairMermaid(fine)).toBe(fine)
+  })
+})
+
+describe('the fonts', () => {
+  it('are known by their plain names too, however the minifier quoted them', () => {
+    const css = `@font-face{font-family:Inter Variable;src:url(/a.woff2)}\n@font-face{font-family:"Source Serif 4 Variable";src:url(/b.woff2)}\n@font-face {\n  font-family: 'Vazirmatn Variable';\n  src: url(/c.woff2);\n}\n:root{--x:1}`
+    const out = plainFontNames(css)
+    expect(out.startsWith(css)).toBe(true)
+    expect(out).toContain("@font-face{font-family:'Inter';src:url(/a.woff2)}")
+    expect(out).toContain("font-family:'Source Serif 4';src:url(/b.woff2)")
+    expect(out).toContain("font-family:'Vazirmatn';")
+    expect(plainFontNames(':root{--x:1}')).toBe(':root{--x:1}')
   })
 })

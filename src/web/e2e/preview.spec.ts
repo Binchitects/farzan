@@ -109,6 +109,38 @@ test('a picture and a diagram', async ({ page }) => {
   await expect(page.frameLocator('#pv').getByText('Finish')).toBeVisible()
 })
 
+// Each language Arena speaks, in the font the page names (by its plain name), and in no font at all.
+const scripts = [
+  ['Inter', 'Latin, Кириллица, Ελληνικά'],
+  ['Vazirmatn', 'سلام دنیا'],
+  ['Noto Sans Arabic', 'مرحبا بالعالم'],
+  ['Noto Sans Hebrew', 'שלום עולם'],
+  ['Noto Sans Devanagari', 'नमस्ते दुनिया'],
+  ['Noto Sans Thai', 'สวัสดีชาวโลก'],
+  ['Noto Sans SC', '你好世界'],
+  ['Noto Sans TC', '你好世界'],
+  ['Noto Sans JP', 'こんにちは世界'],
+  ['Noto Sans KR', '안녕하세요 세계'],
+  ['Noto Serif', 'Serif'],
+  ['Roboto', 'Roboto'],
+  ['Open Sans', 'Open Sans'],
+  ['Source Serif 4', 'Source Serif'],
+  ['JetBrains Mono', 'mono()'],
+] as const
+
+test('a page has the fonts of every script, served from here', async ({ page }) => {
+  const body = scripts.map(([font, text]) => `<p style="font-family: '${font}'">${text}</p>`).join('')
+  const seen = await preview(page, 'html', `<!doctype html><html><head><meta charset="utf-8"></head><body>${body}<p id="plain">فارسی 中文 עברית</p></body></html>`)
+  expect(seen.filter((m) => m.type === 'blocked')).toEqual([])
+  const loaded = await page.frameLocator('#pv').locator('body').evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, ''))
+  })
+  for (const [font] of scripts) expect(loaded, font).toContain(font)
+  // Text in no font of its own takes Arena's: Vazirmatn for Persian, Noto for Chinese and Hebrew.
+  for (const font of ['Vazirmatn Variable', 'Noto Sans SC Variable', 'Noto Sans Hebrew Variable']) expect(loaded, font).toContain(font)
+})
+
 test('the runner cannot be framed by another site', async ({ request }) => {
   const res = await request.get('/preview.html')
   expect(res.status()).toBe(200)

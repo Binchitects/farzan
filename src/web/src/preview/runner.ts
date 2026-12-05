@@ -8,6 +8,7 @@
  */
 import tailwindUrl from '@tailwindcss/browser?url'
 import mermaidUrl from 'mermaid/dist/mermaid.min.js?url'
+import fontsUrl from './fonts.css?url'
 import { isToRunner, type FromRunner, type PreviewKind } from './kind'
 import { arenaBridge, compileComponent, componentOf, PreviewError, repairMermaid, rewriteHtml, type ModuleName } from './page'
 
@@ -30,6 +31,9 @@ window.addEventListener('securitypolicyviolation', (e) => {
     send({ type: 'blocked', uri })
   }
 })
+// The fonts, for a component, a picture and a diagram (a page gets them in its own head).
+const fonts = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: fontsUrl })
+document.head.append(fonts)
 send({ type: 'ready' })
 
 async function render(kind: PreviewKind, code: string, theme: 'light' | 'dark', inline: boolean, user: string) {
@@ -37,7 +41,7 @@ async function render(kind: PreviewKind, code: string, theme: 'light' | 'dark', 
     if (kind === 'html') {
       // The page replaces this one; its own reporter (injected) keeps talking to the chat.
       document.open()
-      document.write(rewriteHtml(code, { tailwind: tailwindUrl, mermaid: mermaidUrl }, user))
+      document.write(rewriteHtml(code, { tailwind: tailwindUrl, mermaid: mermaidUrl, fonts: fontsUrl }, user))
       document.close()
       send({ type: 'rendered' })
       return

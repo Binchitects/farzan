@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial */
+/* Copyright (C) 2026 Binchitects */
+/*
+ * The fonts a preview may use, served from here (the preview has no network): every script Arena speaks, and a few
+ * popular families. Each is known by its plain name too ('Inter' as well as 'Inter Variable', vite.preview.config.ts),
+ * and the browser fetches only the parts of a font a page's text needs (unicode-range).
+ */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/noto-sans';
+@import '@fontsource-variable/noto-serif';
+@import '@fontsource-variable/vazirmatn';
+@import '@fontsource-variable/noto-sans-arabic';
+@import '@fontsource-variable/noto-sans-hebrew';
+@import '@fontsource-variable/noto-sans-devanagari';
+@import '@fontsource-variable/noto-sans-thai';
+@import '@fontsource-variable/noto-sans-sc';
+@import '@fontsource-variable/noto-sans-tc';
+@import '@fontsource-variable/noto-sans-jp';
+@import '@fontsource-variable/noto-sans-kr';
+@import '@fontsource-variable/roboto';
+@import '@fontsource-variable/open-sans';
+@import '@fontsource-variable/source-serif-4';
+
+:root {
+  --arena-sans: 'Inter Variable', 'Noto Sans Variable', 'Vazirmatn Variable', 'Noto Sans Arabic Variable', 'Noto Sans Hebrew Variable',
+    'Noto Sans Devanagari Variable', 'Noto Sans Thai Variable', 'Noto Sans SC Variable', 'Noto Sans TC Variable', 'Noto Sans JP Variable',
+    'Noto Sans KR Variable', system-ui, sans-serif;
+  --arena-serif: 'Noto Serif Variable', 'Source Serif 4 Variable', var(--arena-sans);
+  --arena-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+/* A page that names no font of its own; any font-family it sets wins. */
+:where(html) { font-family: var(--arena-sans); }
+:where(code, pre, kbd, samp) { font-family: var(--arena-mono); }

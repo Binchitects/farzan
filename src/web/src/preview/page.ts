@@ -33,14 +33,15 @@ user:{name:${JSON.stringify(user).replace(/</g, '\\u003c')}}};})();`
 
 /**
  * A page as the preview runs it: the reporter and window.arena first, and the libraries it would
- * fetch from a CDN (Tailwind, Mermaid) served from here instead.
+ * fetch from a CDN (Tailwind, Mermaid) served from here instead, and the fonts, ahead of the page's own styles.
  */
-export function rewriteHtml(html: string, assets: { tailwind: string; mermaid: string }, user = ''): string {
+export function rewriteHtml(html: string, assets: { tailwind: string; mermaid: string; fonts?: string }, user = ''): string {
   const local = html
     .replace(/<script\b([^>]*?)\bsrc=["']https?:\/\/cdn\.tailwindcss\.com[^"']*["']([^>]*)>/gi, `<script$1src="${assets.tailwind}"$2>`)
     .replace(/<script\b([^>]*?)\bsrc=["']https?:\/\/[^"']*@tailwindcss\/browser[^"']*["']([^>]*)>/gi, `<script$1src="${assets.tailwind}"$2>`)
     .replace(/<script\b([^>]*?)\bsrc=["']https?:\/\/[^"']*\/mermaid(?:@[^/"']*)?\/dist\/mermaid(?:\.min)?\.js["']([^>]*)>/gi, `<script$1src="${assets.mermaid}"$2>`)
-  const first = reporter + `<script>${arenaBridge(user)}</script>`
+  const fonts = assets.fonts ? `<link rel="stylesheet" href="${assets.fonts}">` : ''
+  const first = reporter + `<script>${arenaBridge(user)}</script>` + fonts
   const head = /<head\b[^>]*>/i.exec(local)
   if (head) return local.slice(0, head.index + head[0].length) + first + local.slice(head.index + head[0].length)
   const doctype = /^\s*<!doctype[^>]*>/i.exec(local)
