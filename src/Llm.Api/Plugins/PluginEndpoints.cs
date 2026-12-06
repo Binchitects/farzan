@@ -187,6 +187,10 @@ public static class PluginEndpoints
         {
             return AskYes(permissions, package.Manifest.Title);
         }
+        // One install of a plugin at a time, on every replica: the check that it is not installed, the name chosen (a second
+        // gets "Title 2" once the first is saved, which the unique name would not refuse) and the save are one step.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({"plugin-install:" + package.Manifest.Name}))", ct);
         if (await db.McpServers.AnyAsync(s => s.Plugin == package.Manifest.Name, ct))
         {
             return AuthEndpoints.Problem(409, "installed", $"{package.Manifest.Title} is installed already: update it or change its settings.");
@@ -216,6 +220,7 @@ public static class PluginEndpoints
             // The same plugin installed at the same moment by another request (its name is unique): that one is the install.
             return AuthEndpoints.Problem(409, "installed", $"{package.Manifest.Title} is installed already: update it or change its settings.");
         }
+        await tx.CommitAsync(ct);
         var adminId = (await users.GetUserAsync(principal))?.Id;
         var release = PluginContent.Release(server, package, adminId);
         db.PluginReleases.Add(release);
