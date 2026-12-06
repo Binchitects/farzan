@@ -1,0 +1,61 @@
+{
+ "provenance": "rust-docs=abc123",
+ "docs": [
+  {
+   "path": "book/ch04-01-what-is-ownership.md",
+   "title": "What Is Ownership?",
+   "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+   "symbols": []
+  },
+  {
+   "path": "cargo/reference/manifest.md",
+   "title": "The Manifest Format",
+   "url": "https://doc.rust-lang.org/cargo/reference/manifest.html",
+   "symbols": []
+  },
+  {
+   "path": "errors/E0382.md",
+   "title": "Error code E0382",
+   "url": "https://doc.rust-lang.org/error_codes/E0382.html",
+   "symbols": [
+    {
+     "name": "E0382",
+     "kind": "error",
+     "namespace": "rustc",
+     "signature": "rustc error E0382"
+    }
+   ]
+  },
+  {
+   "path": "std/vec/struct.Vec.md",
+   "title": "Struct std::vec::Vec",
+   "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html",
+   "symbols": [
+    {
+     "name": "std::vec::Vec",
+     "kind": "struct",
+     "namespace": "std",
+     "signature": "struct std::vec::Vec"
+    },
+    {
+     "name": "Vec",
+     "kind": "struct",
+     "namespace": "std",
+     "signature": "struct std::vec::Vec"
+    },
+    {
+     "name": "Vec::push",
+     "kind": "member",
+     "namespace": "std",
+     "signature": "std::vec::Vec::push"
+    },
+    {
+     "name": "std::vec::Vec::push",
+     "kind": "member",
+     "namespace": "std",
+     "signature": "std::vec::Vec::push"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+{
+ "provenance": "fixture=rgv1",
+ "docs": [
+  {
+   "path": "docker/cli/docker-container-run.md",
+   "title": "docker container run",
+   "url": "https://docs.docker.com/reference/cli/docker/container/run/",
+   "symbols": [
+    {
+     "name": "docker container run",
+     "kind": "command",
+     "namespace": "docker",
+     "signature": "docker container run [OPTIONS] IMAGE [COMMAND] [ARG...]"
+    },
+    {
+     "name": "docker run",
+     "kind": "command",
+     "namespace": "docker",
+     "signature": "docker container run [OPTIONS] IMAGE [COMMAND] [ARG...]"
+    }
+   ]
+  },
+  {
+   "path": "docker/engine/network/_index.md",
+   "title": "Networking overview",
+   "url": "https://docs.docker.com/manuals/engine/network/",
+   "symbols": []
+  },
+  {
+   "path": "docker/reference/dockerfile.md",
+   "title": "Dockerfile reference",
+   "url": "https://docs.docker.com/reference/dockerfile/",
+   "symbols": [
+    {
+     "name": "FROM",
+     "kind": "instruction",
+     "namespace": "Dockerfile",
+     "signature": "Dockerfile FROM"
+    },
+    {
+     "name": "Dockerfile FROM",
+     "kind": "instruction",
+     "namespace": "Dockerfile",
+     "signature": "Dockerfile FROM"
+    },
+    {
+     "name": "RUN",
+     "kind": "instruction",
+     "namespace": "Dockerfile",
+     "signature": "Dockerfile RUN"
+    },
+    {
+     "name": "Dockerfile RUN",
+     "kind": "instruction",
+     "namespace": "Dockerfile",
+     "signature": "Dockerfile RUN"
+    }
+   ]
+  },
+  {
+   "path": "kubernetes/concepts/workloads/pods/_index.md",
+   "title": "Pods",
+   "url": "https://kubernetes.io/docs/concepts/workloads/pods/",
+   "symbols": []
+  },
+  {
+   "path": "libvirt/formatdomain.md",
+   "title": "Domain XML format",
+   "url": "https://libvirt.org/formatdomain.html",
+   "symbols": []
+  },
+  {
+   "path": "podman/podman-run.1.md",
+   "title": "podman-run - Run a command in a new container",
+   "url": "https://docs.podman.io/en/latest/markdown/podman-run.1.html",
+   "symbols": [
+    {
+     "name": "podman-run",
+     "kind": "command",
+     "namespace": "podman",
+     "signature": "podman run"
+    },
+    {
+     "name": "podman run",
+     "kind": "command",
+     "namespace": "podman",
+     "signature": "podman-run"
+    }
+   ]
+  },
+  {
+   "path": "vmware/govmomi/USAGE.md",
+   "title": "govc usage",
+   "url": "https://github.com/vmware/govmomi/blob/main/govc/USAGE.md",
+   "symbols": [
+    {
+     "name": "govc vm.create",
+     "kind": "command",
+     "namespace": "govc",
+     "signature": "govc vm.create"
+    }
+   ]
+  }
+ ]
+}

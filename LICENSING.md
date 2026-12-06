@@ -145,7 +145,7 @@ Also under their own licenses: the language, speech, picture and video models
 Admin → Models → **Find on Hugging Face** shows it before a download), Laya
 (Apache-2.0), sqlite-vec's Linux build in `native/` (MIT or Apache-2.0, taken from
 its published wheel and checked against its SHA-256), the Lucide icons (ISC), and
-the knowledge packs (CC-BY-4.0, CC-BY-SA-3.0, PSF-2.0, GFDL-1.3, ODC-By-1.0 or public
+the knowledge packs (CC-BY-4.0, CC-BY-SA-3.0, PSF-2.0, GFDL-1.3, ODC-By-1.0, MIT, Apache-2.0, BSD-3-Clause, LGPL-2.1-or-later (libvirt's documentation text only) or public
 domain, per pack: the iso pack is ISO Open Data's catalogue, © ISO, under ODC-By-1.0, and
 holds no standard's text; the security pack's parts are under MITRE's CWE and CAPEC terms,
 CC-BY-SA-4.0, CC-BY-4.0, MIT and Apache-2.0, and the grc pack's under US public domain and

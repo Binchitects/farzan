@@ -1,0 +1,164 @@
+{
+ "provenance": "fixture=rgv1",
+ "docs": [
+  {
+   "path": "cmd-go/go-build.md",
+   "title": "go build: Compile packages and dependencies",
+   "url": "https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies",
+   "symbols": [
+    {
+     "name": "go build",
+     "kind": "command",
+     "namespace": "cmd/go",
+     "signature": "Compile packages and dependencies"
+    },
+    {
+     "name": "go-build",
+     "kind": "command",
+     "namespace": "cmd/go",
+     "signature": "Compile packages and dependencies"
+    }
+   ]
+  },
+  {
+   "path": "cmd-go/go-mod.md",
+   "title": "go mod: Module maintenance",
+   "url": "https://pkg.go.dev/cmd/go#hdr-Module_maintenance",
+   "symbols": [
+    {
+     "name": "go mod",
+     "kind": "command",
+     "namespace": "cmd/go",
+     "signature": "Module maintenance"
+    },
+    {
+     "name": "go-mod",
+     "kind": "command",
+     "namespace": "cmd/go",
+     "signature": "Module maintenance"
+    }
+   ]
+  },
+  {
+   "path": "doc/effective_go.md",
+   "title": "Effective Go",
+   "url": "https://go.dev/doc/effective_go",
+   "symbols": []
+  },
+  {
+   "path": "ref/mem.md",
+   "title": "The Go Memory Model",
+   "url": "https://go.dev/ref/mem",
+   "symbols": []
+  },
+  {
+   "path": "ref/mod.md",
+   "title": "Go Modules Reference",
+   "url": "https://go.dev/ref/mod",
+   "symbols": []
+  },
+  {
+   "path": "ref/spec.md",
+   "title": "The Go Programming Language Specification",
+   "url": "https://go.dev/ref/spec",
+   "symbols": []
+  },
+  {
+   "path": "std/net/http.md",
+   "title": "Package net/http",
+   "url": "https://pkg.go.dev/net/http",
+   "symbols": [
+    {
+     "name": "net/http",
+     "kind": "package",
+     "namespace": "net/http",
+     "signature": "package net/http"
+    },
+    {
+     "name": "http",
+     "kind": "package",
+     "namespace": "net/http",
+     "signature": "package net/http"
+    },
+    {
+     "name": "net/http.Client",
+     "kind": "type",
+     "namespace": "net/http",
+     "signature": "type Client struct"
+    },
+    {
+     "name": "http.Client",
+     "kind": "type",
+     "namespace": "net/http",
+     "signature": "type Client struct"
+    },
+    {
+     "name": "net/http.Client.Do",
+     "kind": "method",
+     "namespace": "net/http",
+     "signature": "func (c *Client) Do(req *Request) (*Response, error)"
+    },
+    {
+     "name": "http.Client.Do",
+     "kind": "method",
+     "namespace": "net/http",
+     "signature": "func (c *Client) Do(req *Request) (*Response, error)"
+    },
+    {
+     "name": "net/http.Get",
+     "kind": "function",
+     "namespace": "net/http",
+     "signature": "func Get(url string) (resp *Response, err error)"
+    },
+    {
+     "name": "http.Get",
+     "kind": "function",
+     "namespace": "net/http",
+     "signature": "func Get(url string) (resp *Response, err error)"
+    },
+    {
+     "name": "net/http.StatusContinue",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusContinue = 100"
+    },
+    {
+     "name": "http.StatusContinue",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusContinue = 100"
+    },
+    {
+     "name": "net/http.StatusOK",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusOK = 200"
+    },
+    {
+     "name": "http.StatusOK",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusOK = 200"
+    },
+    {
+     "name": "net/http.DefaultClient",
+     "kind": "var",
+     "namespace": "net/http",
+     "signature": "var DefaultClient = &Client{}"
+    },
+    {
+     "name": "http.DefaultClient",
+     "kind": "var",
+     "namespace": "net/http",
+     "signature": "var DefaultClient = &Client{}"
+    }
+   ]
+  },
+  {
+   "path": "tour/concurrency.md",
+   "title": "A Tour of Go: Concurrency",
+   "url": "https://go.dev/tour/concurrency",
+   "symbols": []
+  }
+ ]
+}
