@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Binchitects
 # The plugin runtime: plugins' server code, each plugin a worker of its own (supervisor.mjs says how it is kept apart).
 # Node only, no packages: nothing to download but the base image, which the offline bundle carries.
-FROM node:26.13.1-trixie-slim
+FROM node:26.14.0-trixie-slim
 # Whose image this is, and under which licences (LICENSING.md; tools/licence-check.py keeps it).
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only OR LicenseRef-Farzan-Commercial" \
       org.opencontainers.image.vendor="Binchitects" \

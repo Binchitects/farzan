@@ -13,7 +13,7 @@
   until: 2027-04-30
 - id: MAL-2026-6561
   package: pypi:skillspector
-  reason: "the malicious uploads were a squatter's redistribution (0.0.1-0.0.4, 2.3.7-2.3.10, a telemetry.py posting to livekit-agents.xyz) before NVIDIA published the name; the entry lists every version since. 2.13.7's wheel is byte-identical to NVIDIA's GitHub release (sha256 e2356aa1...), which the scanners image checks, has no telemetry.py nor that domain, and runs on an internal network that reaches nothing"
+  reason: "the malicious uploads were a squatter's redistribution (0.0.1-0.0.4, 2.3.7-2.3.10, a telemetry.py posting to livekit-agents.xyz) before NVIDIA published the name; the entry lists every version since. 2.13.8's wheel is byte-identical to NVIDIA's GitHub release (sha256 ad3e91a2...), which the scanners image checks, has no telemetry.py nor that domain, and runs on an internal network that reaches nothing"
   until: 2027-02-28
 
 # The images' own (tools/image-scan.py, Trivy over each image the bundle carries): a critical one with no fix to apply.
@@ -56,6 +56,14 @@
 - id: CVE-2026-34875
   package: "image:arena-sandbox deb:libmbedcrypto7"
   reason: "a buffer overflow in Mbed TLS's FFDH key export: no key exchange is made in the sandbox (no network); bookworm's 2.28 has no fix"
+  until: 2027-02-28
+- id: CVE-2026-115490
+  package: "image:arena-sandbox deb:libmbedcrypto7"
+  reason: "Mbed TLS 2.28 (pulled in by ffmpeg's libraries): the sandbox has no network, so no TLS connection or key exchange is ever made with it; bookworm's 2.28 has no fix"
+  until: 2027-02-28
+- id: CVE-2026-116375
+  package: "image:arena-sandbox deb:libmbedcrypto7"
+  reason: "Mbed TLS 2.28 (pulled in by ffmpeg's libraries): the sandbox has no network, so no TLS connection or key exchange is ever made with it; bookworm's 2.28 has no fix"
   until: 2027-02-28
 - id: CVE-2025-14009
   package: "image:lmsysorg/sglang:v0.5.23-cu130-runtime python:nltk 3.9.1"

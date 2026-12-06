@@ -365,7 +365,7 @@ vLLM serves **one model per process** and has no router mode. Keep the pattern t
 ## 6. What must be downloaded (for your approval)
 
 Docker Hub was blocked here when this was written; since 2026-10-30 it answers, and the stack's defaults are vLLM's
-own `vllm/vllm-openai:v0.34.0` and NVIDIA's own `nvidia/dcgm-exporter:4.9.0` from it (nvcr.io still answers 403).
+own `vllm/vllm-openai:v0.34.0` and NVIDIA's own `nvidia/dcgm-exporter:4.10.0` from it (nvcr.io still answers 403).
 Since 2026-11-03 the stack's vLLM is `arena-vllm`, built on that image (`VLLM_IMAGE`) by `services/vllm.Dockerfile`
 with vLLM's GGUF plugin: vLLM 0.31 moved GGUF out of its tree (`vllm-gguf-plugin>=0.0.2`, its `extra-quant` extra), and
 neither vLLM's image nor its PyPI wheel has it. Where Docker Hub cannot be reached, `vllm-build.yml` builds the same from

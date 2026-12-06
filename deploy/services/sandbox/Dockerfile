@@ -31,18 +31,18 @@ RUN apt-get update \
  && fc-cache -f
 
 RUN pip install --no-cache-dir --only-binary=:all: --no-binary=odfpy \
-      numpy==2.5.3 pandas==3.0.6 matplotlib==3.11.2 pillow==13.0.0 \
+      numpy==2.5.5 pandas==3.0.6 matplotlib==3.11.2 pillow==13.0.0 \
       openpyxl==3.1.5 scipy==1.18.1 sympy==1.14.0 \
       duckdb==1.5.5 pyarrow==25.0.1 statsmodels==0.15.0 scikit-learn==1.9.1 seaborn==0.13.2 \
-      python-docx==1.2.0 python-pptx==1.0.2 xlsxwriter==3.2.9 odfpy==1.4.1 reportlab==5.0.1 \
-      pypdf==6.21.4 pdfplumber==0.11.10 lxml==6.1.3 beautifulsoup4==4.15.0 markdown==3.11 \
-      pyyaml==6.0.3 jinja2==3.1.6 tabulate==0.10.0 chardet==7.6.0 rapidfuzz==3.14.6 networkx==3.7 \
-      pint==0.26.1 holidays==0.105 tzdata==2026.4 numpy-financial==1.1.0 \
+      python-docx==1.2.0 python-pptx==1.0.2 xlsxwriter==3.3.5 odfpy==1.4.1 reportlab==5.1.3 \
+      pypdf==6.21.4 pdfplumber==0.11.11 lxml==6.2.1 beautifulsoup4==4.15.0 markdown==3.11.4 \
+      pyyaml==6.0.4 jinja2==3.1.6 tabulate==0.10.0 chardet==7.7.0 rapidfuzz==3.14.7 networkx==3.7 \
+      pint==0.26.2 holidays==0.105 tzdata==2026.6 numpy-financial==1.1.0 \
       qrcode==8.2 graphviz==0.21 pytesseract==0.3.13 \
-      opencv-python-headless==5.0.0.93 scikit-image==0.26.0 imageio==2.37.4 tifffile==2026.9.20 \
-      pywavelets==1.10.0 pillow-heif==1.8.0 \
-      polars==1.44.2 plotly==7.1.0 xgboost-cpu==3.4.1 lightgbm==4.7.0 numba==0.67.0 llvmlite==0.49.0 \
-      geopandas==1.1.4 shapely==2.1.2 pyproj==3.8.0 pyogrio==0.13.0 \
+      opencv-python-headless==5.1.0.95 scikit-image==0.26.0 imageio==2.38.2 tifffile==2026.11.26 \
+      pywavelets==1.10.0 pillow-heif==1.9.0 \
+      polars==1.44.2 plotly==7.2.0 xgboost-cpu==3.4.1 lightgbm==4.7.0 numba==0.67.0 llvmlite==0.49.0 \
+      geopandas==1.2.1 shapely==2.2.0 pyproj==3.8.0 pyogrio==0.13.0 \
  # Matplotlib's font cache, built now: at run time its directory is read only.
  && MPLCONFIGDIR=/opt/mplconfig python -c "import matplotlib.pyplot" \
  && chmod -R a+rX /opt/mplconfig \
@@ -70,7 +70,7 @@ RUN pip install --no-cache-dir --only-binary=:all: vtracer==0.6.15 resvg-py==0.5
 
 # The science lab's chemistry and biology (its Chemistry and Biology tools, and any program): RDKit for molecules
 # and reactions, Biopython for sequences. Wheels of their own, a layer of their own.
-RUN pip install --no-cache-dir --only-binary=:all: rdkit==2026.9.1 biopython==1.88 \
+RUN pip install --no-cache-dir --only-binary=:all: rdkit==2026.9.3 biopython==1.88 \
  && python -c "import rdkit.Chem, Bio.Seq"
 
 # The science lab's quantum computing (its Quantum tools, and any program): Qiskit with Aer's simulators, Cirq, Stim
@@ -79,8 +79,8 @@ RUN pip install --no-cache-dir --only-binary=:all: rdkit==2026.9.1 biopython==1.
 # (pip freeze), so nothing there changes. A layer of its own.
 RUN pip freeze > /tmp/installed.txt \
  && pip install --no-cache-dir --only-binary=:all: -c /tmp/installed.txt \
-      qiskit==2.6.1 qiskit-aer==0.18.2 cirq-core==1.7.0 stim==1.16.0 pymatching==2.4.0 \
-      pennylane==0.45.1 pennylane-lightning==0.45.0 qutip==5.3.1 pyscf==2.14.0 openfermion==1.8.1 \
+      qiskit==2.6.3 qiskit-aer==0.18.4 cirq-core==1.7.0 stim==1.16.0 pymatching==2.4.0 \
+      pennylane==0.45.1 pennylane-lightning==0.45.0 qutip==5.3.1 pyscf==2.15.1 openfermion==1.8.1 \
  && rm /tmp/installed.txt \
  && python -c "import qiskit, qiskit_aer, cirq, stim, pymatching, pennylane, qutip, pyscf, openfermion" \
  && find / -xdev -perm /6000 -type f -exec chmod a-s {} + \

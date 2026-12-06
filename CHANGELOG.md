@@ -15,6 +15,24 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.4.3 (2026-12-06)
+
+### :arrow_up: Deps updates
+
+- **Images**: llama.cpp b13004 (from b12767; llamacpp, embed, the ROCm and Core Intel standalone stacks), Node
+  26.14.0 (the web build, Core Intel's and the plugin runtime), Loki 3.7.11, NVIDIA's dcgm-exporter 4.10.0, and the
+  floating bases taken again (Python 3.13, Go 1.27, Alpine 3, Debian trixie, .NET 10.0, Valkey 9.2, SearXNG).
+- **.NET packages**: ASP.NET Core, EF Core and their kin 10.0.15, Npgsql 10.0.4, the MCP SDK 2.4.1, OpenIddict 7.10.1,
+  the LDAP library 4.1.0, Microsoft.Data.SqlClient 7.1.2, ZstdSharp 0.9.1; tests: Testcontainers 4.17.0 and the
+  test SDK 18.12.0.
+- **npm**: the web app's and Core Intel's web's packages to their latest within their majors (KaTeX stays on 0.18 for
+  marked-katex-extension).
+- **Python in the images**: the sandbox's 23 packages to their latest within their majors (NumPy 2.5.5,
+  Shapely 2.2, GeoPandas 1.2, Qiskit 2.6.3, RDKit 2026.9.3, among them; pandas stays 3.0.6, as Cirq 1.7 needs below 3.1), the scanners' PyYAML 6.0.4 and SkillSpector
+  2.13.8 (its wheel checked against NVIDIA's GitHub release), the studio's spaCy, timm, librosa and sentencepiece.
+- **Image scan**: two new critical advisories in Mbed TLS 2.28 (CVE-2026-115490, CVE-2026-116375) in the sandbox,
+  which ffmpeg's libraries pull in, are accepted until 2027-02-28: the sandbox has no network, and bookworm has no fix.
+
 ## v8.4.2 (2026-12-04)
 
 ### :sparkles: New features & Enhancements
