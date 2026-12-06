@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.5.0 (2026-12-05)
+## v8.5.0 (2026-12-07)
 
 Quality of life: an admin area in four sections with a Security section of its own, reports on the prompt log, every
 request of a key booked to a project, a whole history's costs recalculated, network access controls, MCP 2026-07-28,
