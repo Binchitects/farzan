@@ -251,6 +251,40 @@ certificates, validation reports, control mappings and DoD annexes are left
 out too. PP-Configurations state no requirements of their own; their pages
 name the PPs and modules they combine.
 
+## Rust, Go and virtualization: the rust, golang and virtualization packs
+
+Three packs of documentation under open licences, built by `tools/dev-docs-packs.py` (which also fetches them) and renewed
+every week by `tools/packs-weekly.py`.
+
+| Pack | What is in it | Licence |
+|---|---|---|
+| `rust` | the Book, Reference, Rust by Example, Cargo Book, Rustonomicon, Edition Guide, Async Book, the rustc book (with its lint listing), the Unstable Book, the Style Guide, Clippy's book; the standard library (`std`, `core`, `alloc`) as rustdoc renders it, with each type's methods; the error index (E0001 and on) | MIT OR Apache-2.0 |
+| `golang` | the language specification and memory model, Effective Go, the module reference, the guides and release notes of go.dev/doc, the Tour of Go, the `go` command's help (a page per command), and the doc comments of every exported name of the standard library | BSD-3-Clause AND CC-BY-4.0 |
+| `virtualization` | Docker (manuals for the engine, Compose, Build, Desktop and Hub; the CLI reference written from Docker's own data files; the Dockerfile and Compose file references), the Compose Specification, Moby, Podman, Buildah and Skopeo manual pages, Kubernetes, kind, K3s, containerd, the OCI image, runtime and distribution specifications, Microsoft's Hyper-V documentation, govmomi and govc, pyvmomi, libvirt | Apache-2.0 AND CC-BY-4.0 AND LGPL-2.1-or-later |
+
+Each source is a facet a search can be kept to (`lang="book"`, `"std"`, `"errors"`; `"ref"`, `"cmd-go"`; `"docker"`,
+`"docker-cli"`, `"podman"`, `"kubernetes"`, `"hyper-v"`, `"vmware"`, `"libvirt"`), and each page links to its page upstream.
+Names are symbols: Rust paths (`std::vec::Vec`, `Vec::push`, `E0382`, a lint's name), Go's packages and names
+(`net/http.Client.Do`, `http.Client.Do`) and commands (`go build`), commands (`docker run`, `podman-run`, `podman run`,
+`govc vm.create`) and Dockerfile instructions (`FROM`).
+
+**Left out, and why.** QEMU's documentation (GPL-2.0), the VirtualBox manual (GPL-3.0), Proxmox VE's (AGPL-3.0) and Vagrant's
+(BUSL-1.1) are not under licences that let a pack hold them; VMware's product documentation is proprietary and behind its
+own terms, so only its open API clients' documentation (govmomi, govc, pyvmomi) is in. libvirt's documentation is LGPL-2.1-or-later:
+the pack holds its text, not its code. The Docker Engine API's OpenAPI file, the Kubernetes API reference (generated from the
+source) and Clippy's per-lint pages (generated from the source) are not in the packs; the intrinsics of `core::arch` (tens of
+thousands of one-line pages) are not either.
+
+```bash
+python3 tools/dev-docs-packs.py --fetch .packwork/devdocs-sources --pack rust      # sparse, shallow checkouts and the rust-docs component
+python3 tools/dev-docs-packs.py --from .packwork/devdocs-sources --out .packwork/docsrc/rust --pack rust
+core-intel pack build --source rust --work-dir "$PWD/.packwork/docsrc/rust" --out packs/rust-1.0.kpack --version 1.0
+```
+
+The fetch is about 400 MB for the three (Kubernetes and Docker's documentation, the Go source and the rust-docs component are
+most of it). Docker's CLI reference needs PyYAML (`python3-yaml`) to read the data files its site is generated from. The
+provenance is each checkout's commit and the rust-docs archive's SHA-256; Go's checkout is at the newest stable release's tag.
+
 ## ISO standards: the iso pack
 
 The `iso` pack is ISO's catalogue of every deliverable, as ISO publishes it in

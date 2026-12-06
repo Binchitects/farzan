@@ -1,0 +1,14 @@
+% podman-run 1
+
+## NAME
+podman\-run - Run a command in a new container
+
+## SYNOPSIS
+**podman run** [*options*] *image* [*command* [*arg* ...]]
+
+## DESCRIPTION
+Run a process in a new container. **podman run** starts a process with its own file system, its own networking, and its own isolated process tree.
+
+## OPTIONS
+
+@@option name
