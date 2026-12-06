@@ -18,7 +18,7 @@ namespace Llm.Core.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -8307,6 +8307,65 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("safeguard_events", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Safeguards.SafeguardLevel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Default")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.PrimitiveCollection<List<Guid>>("Groups")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("Off")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<List<Guid>>("People")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<Guid>>("Roles")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Default")
+                        .IsUnique()
+                        .HasFilter("\"Default\"");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("safeguard_levels", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Safeguards.SafeguardRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8358,6 +8417,10 @@ namespace Llm.Core.Data.Migrations
                     b.PrimitiveCollection<List<string>>("Kinds")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<Guid>>("Levels")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
 
                     b.Property<int?>("MaxFileMb")
                         .HasColumnType("integer");
@@ -10416,6 +10479,14 @@ namespace Llm.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Llm.Core.Safeguards.SafeguardLevel", b =>
+                {
+                    b.HasOne("Llm.Core.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Llm.Core.Safeguards.SafeguardRule", b =>

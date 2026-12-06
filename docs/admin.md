@@ -405,6 +405,21 @@ tool results and in attached files, dangerous commands from agents and in
 answers, data sent out through links and from what tools bring, file-sharing
 sites, programs, competitors.
 
+**Levels** say how strictly the rules treat people. Arena starts with four:
+Strict, Standard (the default: everyone is on it until another level is given
+to them), Relaxed and Off. A level is given to **groups**, **roles** and
+**people**; a rule says **at which levels** it applies (none ticked: every
+level but Off, which is how every rule behaved before levels). Someone's level
+is the one that names them (their exception), else the strictest of the levels
+their groups and roles give (the highest strictness), else the default. A key
+has its owner's level; a key the app does not know, the default's. **Off**
+applies only the rules that name it. The **What each level gets** table shows
+every rule against every level, and **What a person gets** their level, why,
+and the rules that apply to them. The default level cannot be removed or
+turned Off; removing a level takes it off the rules that named it, and one that
+named only it is switched off rather than widened to everyone. Each change is
+in the audit log as `safeguard.level`.
+
 The **Test bench** shows which rules fire for a text and what they would do,
 without sending or recording anything. **What they did** lists every time a
 rule acted (who, where, the rule, the kinds it found, never a secret or

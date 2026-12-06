@@ -8,7 +8,7 @@ import type { RulesResponse, SafeguardEvent } from './safeguards-api'
 
 const rule = (id: string, name: string, extra: object = {}) => ({
   rule: {
-    id, name, description: null, order: 10, enabled: true, monitor: false, detector: 'secrets', stages: ['question', 'file', 'api'], groups: [], people: [], models: [],
+    id, name, description: null, order: 10, enabled: true, monitor: false, detector: 'secrets', stages: ['question', 'file', 'api'], groups: [], people: [], levels: [], models: [],
     action: 'block', message: null, rerouteModel: null, strike: false, kinds: [], patterns: null, topics: null, categories: [], domains: [], domainsAllowed: false,
     extensions: [], maxFileMb: null, modelCheck: false, updatedAt: '2026-10-21T00:00:00Z', ...extra,
   },
@@ -32,6 +32,16 @@ const asked: SafeguardEvent = {
   person: { id: 'p1', name: 'Rae' }, review: 'asked', reviewReason: 'I lead it.', reviewNote: null, reviewedAt: null, reviewedBy: null, allowedUntil: null,
 }
 
+const level = (id: string, name: string, rank: number, extra: object = {}) => ({
+  id, name, description: null, rank, default: false, off: false, groups: [], roles: [], people: [], updatedAt: '2026-12-06T00:00:00Z', ...extra,
+})
+const levels = {
+  levels: [level('l-strict', 'Strict', 3), level('l-standard', 'Standard', 2, { default: true }), level('l-relaxed', 'Relaxed', 1, { groups: ['g1'] }), level('l-off', 'Off', 0, { off: true })],
+  table: [
+    { rule: 'r1', name: 'Secrets in what people send', enabled: true, action: 'block', detector: 'secrets', named: [], at: { 'l-strict': true, 'l-standard': true, 'l-relaxed': true, 'l-off': false } },
+  ],
+}
+
 function backend() {
   return fakeApi(admin, {
     'GET /api/admin/safeguards/rules': () => ({ json: rules }),
@@ -39,6 +49,9 @@ function backend() {
     'GET /api/admin/safeguards/stats': () => ({ json: { days: [{ day: '2026-10-21', outcomes: { blocked: 2 }, monitor: 1 }], rules: [], people: 1, waiting: 1 } }),
     'GET /api/admin/safeguards/events': (_b, _i, url) => ({ json: url.searchParams.get('review') === 'asked' ? [asked] : [asked] }),
     'GET /api/admin/groups': () => ({ json: [{ id: 'g1', name: 'Security' }] }),
+    'GET /api/admin/access': () => ({ json: { version: 1, permissions: [], resourceKinds: [], roles: [{ id: 'ro1', key: 'analyst', name: 'Analyst', description: null, builtIn: false, permissions: [], holders: [] }], rules: [] } }),
+    'GET /api/admin/safeguards/levels': () => ({ json: levels }),
+    'PUT /api/admin/safeguards/levels/l-relaxed': () => ({ json: {} }),
     'GET /api/admin/people': () => ({ json: { warning: null, people: [] } }),
     'POST /api/admin/safeguards/rules': () => ({ status: 201, json: {} }),
     'POST /api/admin/safeguards/rules/order': () => ({ status: 204 }),
@@ -80,5 +93,25 @@ describe('Admin → Safeguards', () => {
     await userEvent.type(screen.getByLabelText('A note for Rae'), 'Fine.')
     await userEvent.click(screen.getByRole('button', { name: 'Allow it' }))
     await waitFor(() => expect(calls.find((c) => c.path === '/api/admin/safeguards/events/e1/decide')?.body).toEqual({ allow: true, note: 'Fine.' }))
+  })
+
+  it('shows the levels with who has them, what each applies, and changes a level', async () => {
+    const calls = backend()
+    renderApp('/admin/safeguards')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Levels' }))
+    expect(await screen.findByText('Groups: Security')).toBeInTheDocument()
+    expect(screen.getByText('Default')).toBeInTheDocument()
+    // A tick where the rule applies, a dash where it does not (Off).
+    const row = screen.getByRole('row', { name: /Secrets in what people send/ })
+    expect(within(row).getAllByLabelText('Applies')).toHaveLength(3)
+    expect(within(row).getAllByLabelText('Does not apply')).toHaveLength(1)
+    // The default level cannot be removed.
+    expect(screen.getByRole('button', { name: 'Remove Standard' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change Relaxed' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Analyst' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/admin/safeguards/levels/l-relaxed')?.body).toMatchObject({ name: 'Relaxed', rank: 1, groups: ['g1'], roles: ['ro1'] }))
   })
 })

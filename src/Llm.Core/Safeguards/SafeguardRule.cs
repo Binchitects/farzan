@@ -28,6 +28,8 @@ public sealed class SafeguardRule
     /// <summary>The groups and people it applies to; both empty: everyone.</summary>
     public List<Guid> Groups { get; set; } = [];
     public List<Guid> People { get; set; } = [];
+    /// <summary>The levels (<see cref="SafeguardLevel"/>) it applies at; none: every level except one that is Off.</summary>
+    public List<Guid> Levels { get; set; } = [];
     /// <summary>The models it applies to: names, "*" patterns, or "@external" (any model on another server or provider); empty: all.</summary>
     public List<string> Models { get; set; } = [];
 
@@ -75,6 +77,31 @@ public sealed class SafeguardRule
 /// words, never a secret or personal data) and an excerpt for the review when the text holds neither. The person may
 /// ask for a refusal to be reviewed; an admin allows it (the same text then passes that rule for a day) or confirms it.
 /// </summary>
+/// <summary>
+/// How strictly the rules treat someone: a named level (Strict, Standard, Relaxed, Off, or the company's own). A level is given to
+/// groups, roles and people; a rule says which levels it applies at. Someone named on a level has it (their exception); else of
+/// the levels their groups and roles give, the strictest (highest rank) wins; else the default level's. Off: no rule applies
+/// unless it names that level.
+/// </summary>
+public sealed class SafeguardLevel
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    /// <summary>Strictness: the higher, the stricter. The strictest of someone's levels wins.</summary>
+    public int Rank { get; set; }
+    /// <summary>The level of everyone no group, role or person puts on another. One level is the default.</summary>
+    public bool Default { get; set; }
+    /// <summary>No rule applies at this level, except rules that name it.</summary>
+    public bool Off { get; set; }
+    public List<Guid> Groups { get; set; } = [];
+    public List<Guid> Roles { get; set; } = [];
+    public List<Guid> People { get; set; } = [];
+    public Guid? CreatedById { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class SafeguardEvent
 {
     public const string Asked = "asked";
@@ -124,6 +151,15 @@ public static class SafeguardTables
             e.Property(x => x.RerouteModel).HasMaxLength(200);
             e.Property(x => x.Plugin).HasMaxLength(100);
             e.HasIndex(x => x.Order);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<SafeguardLevel>(e =>
+        {
+            e.ToTable("safeguard_levels");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => x.Default).IsUnique().HasFilter("\"Default\"");
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<SafeguardEvent>(e =>

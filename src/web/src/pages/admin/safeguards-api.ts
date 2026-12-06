@@ -17,6 +17,8 @@ export interface SafeguardRule {
   stages: Stage[]
   groups: string[]
   people: string[]
+  /** The levels it applies at; none: every level except one that is Off. */
+  levels: string[]
   models: string[]
   action: RuleAction
   message: string | null
@@ -147,7 +149,43 @@ export const actionText: Record<RuleAction, { title: string; about: string }> = 
 }
 
 export const emptyRule: RuleDraft = {
-  name: '', description: null, enabled: true, monitor: false, detector: 'words', stages: ['question'], groups: [], people: [], models: [], action: 'block',
+  name: '', description: null, enabled: true, monitor: false, detector: 'words', stages: ['question'], groups: [], people: [], levels: [], models: [], action: 'block',
   message: null, rerouteModel: null, strike: false, kinds: [], patterns: null, topics: null, categories: [], domains: [], domainsAllowed: false, extensions: [],
   maxFileMb: null, modelCheck: false,
 }
+
+/** How strictly the rules treat people: given to groups, roles and people; the strictest of someone's wins, and a person named on one has it. */
+export interface SafeguardLevel {
+  id: string
+  name: string
+  description: string | null
+  rank: number
+  default: boolean
+  off: boolean
+  groups: string[]
+  roles: string[]
+  people: string[]
+  updatedAt: string
+}
+
+export type LevelDraft = Omit<SafeguardLevel, 'id' | 'updatedAt'>
+
+export interface LevelsResponse {
+  levels: SafeguardLevel[]
+  /** Every rule against every level: whether it applies there. */
+  table: { rule: string; name: string; enabled: boolean; action: RuleAction; detector: Detector; named: string[]; at: Record<string, boolean> }[]
+}
+
+export interface LevelLookup {
+  person: { id: string; userName: string; displayName: string | null }
+  level: SafeguardLevel | null
+  why: string
+  rules: { id: string; name: string; action: RuleAction; detector: Detector; stages: Stage[]; monitor: boolean; limited: boolean }[]
+}
+
+export const levelsQuery = {
+  queryKey: ['admin', 'safeguards', 'levels'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<LevelsResponse>('/api/admin/safeguards/levels', { signal }),
+}
+
+export const emptyLevel: LevelDraft = { name: '', description: null, rank: 2, default: false, off: false, groups: [], roles: [], people: [] }

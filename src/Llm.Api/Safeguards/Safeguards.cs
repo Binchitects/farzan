@@ -326,8 +326,9 @@ public sealed partial class Safeguards(AppDbContext db, IOptionsMonitor<Safeguar
             }
             groups = known;
         }
+        var level = await LevelCachedAsync(user, ct);
         var external = model is not null && rules.Any(r => r.Models.Contains("@external")) && (await ExternalAsync(ct)).Contains(model);
-        return [.. rules.Where(r => Covers(r, user, groups) && ModelMatches(r, model, external))];
+        return [.. rules.Where(r => LevelRules.AppliesAt(r, level) && Covers(r, user, groups) && ModelMatches(r, model, external))];
     }
 
     private static bool Covers(SafeguardRule rule, AppUser? user, IReadOnlySet<Guid> groups) =>

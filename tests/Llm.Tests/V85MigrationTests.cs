@@ -84,4 +84,40 @@ public sealed class V85MigrationTests(AppFixture app)
         Assert.False((await db.Groups.AsNoTracking().SingleAsync(g => g.BuiltIn == "guests")).JoinsNewPeople);
         Assert.Equal("Guests", (await db.Groups.AsNoTracking().SingleAsync(g => g.BuiltIn == "guests")).Name);
     }
+
+    [Fact]
+    public async Task Safeguard_levels_are_made_with_standard_the_default_and_rules_that_name_no_level_apply_as_before()
+    {
+        var cs = app.ConnectionStringFor("v85_" + Guid.NewGuid().ToString("N")[..8]);
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseNpgsql(cs);
+        options.UseOpenIddict<Guid>();
+        await using var db = new AppDbContext(options.Options);
+        var all = db.Database.GetMigrations().ToList();
+        var migrator = db.GetService<IMigrator>();
+        var before = all[all.FindIndex(m => m.EndsWith("_SafeguardLevels", StringComparison.Ordinal)) - 1];
+        await migrator.MigrateAsync(before);
+        var rule = Guid.NewGuid();
+        await using (var conn = new NpgsqlConnection(cs))
+        {
+            await conn.OpenAsync();
+            await V61MigrationTests.InsertAsync(conn, "safeguard_rules", new()
+            {
+                ["Id"] = rule, ["Name"] = "Old rule", ["Order"] = 10, ["Enabled"] = true, ["Monitor"] = false, ["Detector"] = "words", ["Stages"] = new[] { "question" },
+                ["Groups"] = Array.Empty<Guid>(), ["People"] = Array.Empty<Guid>(), ["Models"] = Array.Empty<string>(), ["Action"] = "block", ["Strike"] = false,
+                ["Kinds"] = Array.Empty<string>(), ["Categories"] = Array.Empty<string>(), ["Domains"] = Array.Empty<string>(), ["DomainsAllowed"] = false,
+                ["Extensions"] = Array.Empty<string>(), ["ModelCheck"] = false, ["CreatedAt"] = DateTimeOffset.UtcNow, ["UpdatedAt"] = DateTimeOffset.UtcNow,
+            });
+        }
+        await db.Database.MigrateAsync();
+
+        var levels = await db.SafeguardLevels.AsNoTracking().OrderByDescending(l => l.Rank).ToListAsync();
+        Assert.Equal(["Strict", "Standard", "Relaxed", "Off"], levels.Select(l => l.Name));
+        Assert.Equal("Standard", levels.Single(l => l.Default).Name);
+        Assert.Equal("Off", levels.Single(l => l.Off).Name);
+        // The rule that was there names no level: it applies at every level but Off, as it applied to everyone before.
+        var old = await db.SafeguardRules.AsNoTracking().SingleAsync(r => r.Id == rule);
+        Assert.Empty(old.Levels);
+        Assert.Equal([true, true, true, false], levels.Select(l => Llm.Api.Safeguards.LevelRules.AppliesAt(old, l)));
+    }
 }

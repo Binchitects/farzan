@@ -18,7 +18,7 @@ public sealed record RuleRequest(
     string Name, string Detector, List<string> Stages, string Action,
     string? Description = null, bool Enabled = true, bool Monitor = false, List<Guid>? Groups = null, List<Guid>? People = null, List<string>? Models = null,
     string? Message = null, string? RerouteModel = null, bool Strike = false, List<string>? Kinds = null, string? Patterns = null, string? Topics = null,
-    List<string>? Categories = null, List<string>? Domains = null, bool DomainsAllowed = false, List<string>? Extensions = null, int? MaxFileMb = null, bool ModelCheck = false);
+    List<string>? Categories = null, List<string>? Domains = null, bool DomainsAllowed = false, List<string>? Extensions = null, int? MaxFileMb = null, bool ModelCheck = false, List<Guid>? Levels = null);
 
 /// <summary>A text for the test bench: where it is, whose (a person's groups decide which rules apply) and for which model.</summary>
 public sealed record TrialRequest(string Text, string Stage = "question", Guid? Person = null, string? Model = null, string? FileName = null, int? FileMb = null);
@@ -54,6 +54,7 @@ public static class SafeguardEndpoints
         g.MapGet("/events", EventsAsync);
         g.MapGet("/stats", StatsAsync);
         g.MapPost("/events/{id:guid}/decide", DecideAsync);
+        SafeguardLevelEndpoints.Map(g);
 
         var mine = app.MapGroup("/api/safeguards").PersonOnly();
         mine.MapGet("/mine", MineAsync);
@@ -125,7 +126,7 @@ public static class SafeguardEndpoints
 
     private static object Shape(SafeguardRule r) => new
     {
-        r.Id, r.Name, r.Description, r.Order, r.Enabled, r.Monitor, r.Detector, r.Stages, r.Groups, r.People, r.Models, r.Action, r.Message, r.RerouteModel,
+        r.Id, r.Name, r.Description, r.Order, r.Enabled, r.Monitor, r.Detector, r.Stages, r.Groups, r.People, r.Levels, r.Models, r.Action, r.Message, r.RerouteModel,
         r.Strike, r.Kinds, r.Patterns, r.Topics, r.Categories, r.Domains, r.DomainsAllowed, r.Extensions, r.MaxFileMb, r.ModelCheck, r.UpdatedAt,
     };
 
@@ -224,6 +225,7 @@ public static class SafeguardEndpoints
         rule.Stages = [.. r.Stages.Distinct()];
         rule.Groups = [.. (r.Groups ?? []).Distinct()];
         rule.People = [.. (r.People ?? []).Distinct()];
+        rule.Levels = [.. (r.Levels ?? []).Distinct()];
         rule.Models = [.. (r.Models ?? []).Select(m => m.Trim()).Where(m => m.Length > 0).Distinct()];
         rule.Action = r.Action;
         rule.Message = string.IsNullOrWhiteSpace(r.Message) ? null : r.Message.Trim();
@@ -304,6 +306,7 @@ public static class SafeguardEndpoints
     private static string Describe(SafeguardRule r) =>
         $"{(r.Enabled ? "" : "off; ")}{(r.Monitor ? "monitor; " : "")}{r.Detector} on {string.Join(", ", r.Stages)}: {r.Action}" +
         (r.Groups.Count + r.People.Count > 0 ? $"; for {r.Groups.Count} groups and {r.People.Count} people" : "") +
+        (r.Levels.Count > 0 ? $"; at {r.Levels.Count} levels" : "") +
         (r.Models.Count > 0 ? $"; models {string.Join(", ", r.Models)}" : "");
 
     /// <summary>The test bench: a text through the rules as they stand, nothing recorded; monitor rules show what they would do.</summary>

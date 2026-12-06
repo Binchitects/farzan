@@ -25,6 +25,7 @@ import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { groupsQuery } from './groups-api'
 import { peopleQuery } from './people-api'
+import { LevelChoices, Levels } from './safeguard-levels'
 import {
   actionText, detectorText, emptyRule, eventsQuery, rulesQuery, stageText, statsQuery, templatesQuery,
   type Detector, type RuleAction, type RuleDraft, type RulesResponse, type SafeguardEvent, type SafeguardRule, type Stage, type TrialResult,
@@ -50,6 +51,7 @@ export function SafeguardsPage() {
         <Tabs defaultValue={new URLSearchParams(window.location.search).get('tab') ?? 'rules'}>
           <TabsList>
             <TabsTrigger value="rules">Rules</TabsTrigger>
+            <TabsTrigger value="levels">Levels</TabsTrigger>
             <TabsTrigger value="test">Test bench</TabsTrigger>
             <TabsTrigger value="events">What they did</TabsTrigger>
             <TabsTrigger value="reviews">
@@ -58,6 +60,9 @@ export function SafeguardsPage() {
           </TabsList>
           <TabsContent value="rules" className="mt-4">
             <Rules data={rules.data} />
+          </TabsContent>
+          <TabsContent value="levels" className="mt-4">
+            <Levels />
           </TabsContent>
           <TabsContent value="test" className="mt-4">
             <Bench />
@@ -391,6 +396,7 @@ function RuleDialog({ data, id, start, onClose, onSaved }: { data: RulesResponse
               </div>
             )}
           </div>
+          <LevelChoices value={r.levels} onChange={(v) => set('levels', v)} />
           <Field label="Models" hint="Empty: all. Names, * patterns, or @external for every model on another server or provider (cloud).">
             <Input value={r.models.join(', ')} onChange={(e) => set('models', lines(e.target.value))} placeholder="all models" />
           </Field>
