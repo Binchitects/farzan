@@ -15,6 +15,15 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## Unreleased
+
+### :bug: Bugs fixed
+
+- **An API key's requests beyond the chat model's places were refused as busy.** A key that sent six requests at once to
+  a llama.cpp model with two places had two refused at once with 503 ("busy: 3 answers of the chat wait for it"): those
+  waiting were its own requests. An API request is now refused only while more of the chat's answers wait than the
+  model has places; the key's own wait their turn in the line.
+
 ## v8.4.3 (2026-12-06)
 
 ### :arrow_up: Deps updates

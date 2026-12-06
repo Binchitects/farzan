@@ -85,6 +85,38 @@ public sealed class ConcurrencyTests(AppFixture app) : IDisposable
     private static Task Nothing(AnswerGate.Line _) => Task.CompletedTask;
 
     [Fact]
+    public async Task A_keys_API_requests_waiting_in_the_line_are_not_counted_as_the_chats_answers_waiting()
+    {
+        // The live stack's key check: six requests at once on a model with two places, two refused as "busy: 3 answers of
+        // the chat wait", which were the key's own. An API key is refused only for the chat's answers waiting.
+        var gate = Gate(perPerson: 0, places: new Dictionary<string, int> { ["big"] = 2 });
+        var key = Guid.NewGuid();
+        var running = new List<AnswerGate.Place>();
+        for (var i = 0; i < 2; i++)
+        {
+            running.Add(await gate.EnterAsync(key, 0, "big", Nothing, default, atOnce: 0, kind: "api"));
+        }
+        var queued = Enumerable.Range(0, 3).Select(_ => gate.EnterAsync(key, 0, "big", Nothing, default, atOnce: 0, kind: "api")).ToList();
+        var chat = gate.EnterAsync(Guid.NewGuid(), "big", Nothing, default);
+        Assert.Equal((2, 4), gate.Now("big"));
+        Assert.Equal((3, 1), (gate.WaitingOf("big", "api"), gate.WaitingOf("big", "chat")));
+        Assert.Equal(0, gate.WaitingOf("small", "api"));
+        foreach (var p in running)
+        {
+            p.Dispose();
+        }
+        // In order, the chat's answer among them: each goes on as one ends.
+        var all = queued.Append(chat).ToList();
+        while (all.Count > 0)
+        {
+            var next = await Task.WhenAny(all).WaitAsync(TimeSpan.FromSeconds(5));
+            (await next).Dispose();
+            all.Remove(next);
+        }
+        Assert.Equal((0, 0), gate.Now("big"));
+    }
+
+    [Fact]
     public async Task People_on_one_model_never_wait_for_another_models_line()
     {
         var gate = Gate();
