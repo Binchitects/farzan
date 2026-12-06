@@ -79,6 +79,18 @@ said: `## Our offices {table}`. Steps under a heading that says agenda,
 outline or contents are an agenda; others a process. A heading alone is a
 section.
 
+## Starters
+
+A starter is the outline of a deck to begin new ones from. **Starters** (beside *Open a PowerPoint file* on the Decks page) has three lists:
+
+- **Built in**: eight talks people give most, each laid out as a real talk (its slides in order, in the layouts that show the idea, with the animations and transitions already on): quarterly review, project kickoff, product launch, pitch, status update, training session, proposal and retrospective. Words in [brackets] are what to replace.
+- **Mine**: starters you saved. Open a deck, choose **Save as a starter** from its menu, name it, and say whether to share it. Its slides, layouts, animations, transitions and shapes are kept as an outline; the deck's own pictures (files) and where its slides came from in a PowerPoint file are left out, as a starter may be shared.
+- **Shared**: starters other people shared with everyone who makes decks. You can use them; only their owner changes or removes them.
+
+**Use** a starter in one of two ways. Leave *About…* empty and the deck is the starter as it is (no model: its [brackets] are yours to fill in, by hand or by asking). Or say what the talk is about, and the model writes every slide on the starter's structure: the same slides, order and layouts, each [bracket] replaced with what your words call for; the slides it kept as they were keep the starter's animation, transition and shapes. The look chosen on the Decks page (company template or design) applies.
+
+A starter is a Markdown outline ([An outline](#an-outline)), so one can also be written by hand over the API (`POST /api/decks/starters` with `name`, `outline`, `shared`) and is checked as an outline is: a `#` title and at least one `##` slide. Each person keeps up to 100; names are unique among one's own.
+
 ## Changing it
 
 - **By asking**, below the slide, for example: "a slide on costs after the

@@ -282,3 +282,39 @@ export const transitionKeyframes: Record<Exclude<Transition, 'none'>, string> = 
 }
 
 export const speedMilliseconds = { slow: 1000, med: 600, fast: 300 } as const
+
+/** A starter: the outline of a deck to begin new ones from (built in, the person's own, or shared by another). */
+export interface Starter {
+  id: string
+  name: string
+  /** A built-in's group, "Mine", or whose a shared one is. */
+  category: string
+  description: string
+  outline: string
+  shared: boolean
+  mine: boolean
+  builtIn: boolean
+  slides: number
+  /** The slides' titles, the first twelve. */
+  titles: string[]
+}
+
+export interface Starters {
+  builtIn: Starter[]
+  mine: Starter[]
+  shared: Starter[]
+}
+
+export const startersQuery = {
+  queryKey: ['decks', 'starters'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<Starters>('/api/decks/starters', { signal }),
+}
+
+/** A deck from a starter: as it is (no words), or written for the topic on its structure. */
+export const makeFromStarter = (id: string, body: { about?: string; templateId?: string; look?: DeckLook }) => api<Deck>(`/api/decks/starters/${encodeURIComponent(id)}/use`, { body })
+
+export const saveStarter = (body: { name: string; description?: string; deckId?: string; outline?: string; shared?: boolean }) => api<Starter>('/api/decks/starters', { body })
+
+export const changeStarter = (id: string, body: { name?: string; description?: string; outline?: string; shared?: boolean }) => api<Starter>(`/api/decks/starters/${id}`, { method: 'PUT', body })
+
+export const removeStarter = (id: string) => api(`/api/decks/starters/${id}`, { method: 'DELETE' })

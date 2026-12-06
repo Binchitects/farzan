@@ -56,3 +56,20 @@ public sealed class DeckTemplate
     public bool IsDefault { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// A starter a person saved: the outline of a deck (as Markdown, slide by slide), to make new decks from. Their own, or shared
+/// with everyone who makes decks.
+/// </summary>
+public sealed class DeckStarter
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid OwnerId { get; set; }
+    public required string Name { get; set; }
+    public string Description { get; set; } = "";
+    /// <summary>The deck as an outline, Markdown the deck maker reads (<c>#</c> title, <c>## Heading {layout}</c> slides…).</summary>
+    public required string Outline { get; set; }
+    public bool Shared { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

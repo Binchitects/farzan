@@ -94,7 +94,7 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
     public const int MostSourceChars = 60_000;
 
     public async Task<(Deck? Deck, List<DeckSlide> Slides, IResult? Problem)> CreateAsync(AppUser me, string about, Guid? templateId, CancellationToken ct, DeckLook? look = null,
-        Guid? fileId = null, Guid? canvasId = null)
+        Guid? fileId = null, Guid? canvasId = null, string? starter = null)
     {
         about = about.Trim();
         // A file or a canvas of the person's: what the deck is made from, their words (if any) saying how.
@@ -106,6 +106,11 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
                 return (null, [], AuthEndpoints.Problem(404, "file", "That file is not one of yours, or it has no words to make a deck from."));
             }
             source = $"The document \"{file.FileName}\":\n{file.Text}";
+        }
+        else if (starter is not null)
+        {
+            source = "The starter outline (its slides, in order, with their layouts; the words in [brackets] are what to replace). Write the deck on this structure: "
+                     + "the same slides, order and layouts, every [bracket] replaced with what the person's words call for; add or leave out a slide only when their words need it.\n\n" + starter;
         }
         else if (canvasId is { } c)
         {
@@ -146,6 +151,21 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
                 : (about.Length > 0 ? about : "Make a deck that presents this, its main points and figures.") + "\n\n"
                   + (source.Length > MostSourceChars ? source[..MostSourceChars] + "\n[the rest left out]" : source);
             made = await MakeAsync(me, asked, ct);
+            if (starter is not null && made.Problem is null)
+            {
+                // The slides the model kept as they were keep the starter's own motion and shapes.
+                var (_, own) = DeckOutline.Parse(starter);
+                for (var i = 0; i < Math.Min(own.Count, made.Slides.Count); i++)
+                {
+                    if (own[i].Layout == made.Slides[i].Layout)
+                    {
+                        made.Slides[i].Transition = own[i].Transition;
+                        made.Slides[i].Animation = own[i].Animation;
+                        made.Slides[i].Build = own[i].Build;
+                        made.Slides[i].Shapes = own[i].Shapes;
+                    }
+                }
+            }
         }
         if (made.Problem is not null)
         {

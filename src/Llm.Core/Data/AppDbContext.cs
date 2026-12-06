@@ -93,6 +93,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Decks.DeckVersion> DeckVersions => Set<Decks.DeckVersion>();
     public DbSet<Decks.DeckTemplate> DeckTemplates => Set<Decks.DeckTemplate>();
     public DbSet<Decks.DeckSource> DeckSources => Set<Decks.DeckSource>();
+    public DbSet<Decks.DeckStarter> DeckStarters => Set<Decks.DeckStarter>();
     public DbSet<Studio.Workflow> Workflows => Set<Studio.Workflow>();
     public DbSet<Studio.WorkflowRun> WorkflowRuns => Set<Studio.WorkflowRun>();
     public DbSet<Studio.WorkflowRunStep> WorkflowRunSteps => Set<Studio.WorkflowRunStep>();
@@ -910,6 +911,15 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.OwnerId, x.UpdatedAt });
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Decks.DeckTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<Decks.DeckStarter>(e =>
+        {
+            e.ToTable("deck_starters");
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.HasIndex(x => new { x.OwnerId, x.Name }).IsUnique();
+            e.HasIndex(x => x.Shared);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Decks.DeckVersion>(e =>
         {

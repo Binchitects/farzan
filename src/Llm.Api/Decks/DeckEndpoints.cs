@@ -42,6 +42,7 @@ public static class DeckEndpoints
     {
         var g = app.MapGroup("/api/decks").RequireFeature("decks").PersonOnly().RequirePermission(Core.Access.Permissions.Decks);
         g.MapGet("", ListAsync);
+        g.MapDeckStarters();
         g.MapGet("/config", ConfigAsync);
         g.MapPost("", MakeAsync);
         g.MapPost("/import", ImportAsync).DisableAntiforgery();

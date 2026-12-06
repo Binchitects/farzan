@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Download, FileText, FolderOpen, History, MoreHorizontal, Palette, Pencil, Play, Plus, Presentation, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Download, FileText, FolderOpen, History, MoreHorizontal, Palette, Pencil, Play, Plus, Presentation, RefreshCw, Sparkles, Trash2, Upload, LayoutTemplate } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -25,6 +25,7 @@ import {
   removeDeck, restoreDeck, speedLabels, themeFor, transitionLabels, type Deck, type DeckLook, type DeckTemplate, type Slide, type Transition,
 } from './decks-api'
 import { DeckPrint, Present } from './present'
+import { SaveStarterForm, StartersForm } from './starters'
 import { SlideForm } from './slide-form'
 import { SlideView } from './slide-view'
 
@@ -39,6 +40,7 @@ export function DecksPage() {
   const [look, setLook] = useState<string | null>(null)
   const [file, setFile] = useState<{ id: string; name: string } | null>(null)
   const [templates, setTemplates] = useState(false)
+  const [starters, setStarters] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const make = useMutation({
     mutationFn: () => {
@@ -95,6 +97,9 @@ export function DecksPage() {
                   }}
                 />
               </label>
+            </Button>
+            <Button variant="outline" onClick={() => setStarters(true)}>
+              <LayoutTemplate /> Starters
             </Button>
             {mayBrand && (
               <Button variant="outline" onClick={() => setTemplates(true)}>
@@ -189,6 +194,17 @@ export function DecksPage() {
           ))}
         </ul>
       )}
+      <Dialog open={starters} onOpenChange={setStarters}>
+        <DialogContent className="sm:max-w-2xl">
+          {starters && (
+            <StartersForm
+              templateId={(look ?? chosenLook).startsWith('template:') ? (look ?? chosenLook).split(':')[1] : BuiltIn}
+              look={(look ?? chosenLook).startsWith('design:') ? { ...defaultLook, design: (look ?? chosenLook).split(':')[1] as string } : undefined}
+              onMade={(d) => navigate(`/decks/${d.id}`)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={templates} onOpenChange={setTemplates}>
         <DialogContent className="sm:max-w-lg">{templates && <TemplatesForm />}</DialogContent>
       </Dialog>
@@ -318,7 +334,7 @@ export function DeckPage() {
   const config = useQuery(deckConfigQuery)
   const [chosen, setChosen] = useState(0)
   const [change, setChange] = useState('')
-  const [dialog, setDialog] = useState<'slide' | 'versions' | 'rename' | 'look' | null>(null)
+  const [dialog, setDialog] = useState<'slide' | 'versions' | 'rename' | 'look' | 'starter' | null>(null)
   const [name, setName] = useState('')
   const [presenting, setPresenting] = useState<number | null>(null)
   const [printing, setPrinting] = useState(false)
@@ -432,6 +448,9 @@ export function DeckPage() {
                     <RefreshCw /> Ask the numbers again
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem onSelect={() => setDialog('starter')}>
+                  <LayoutTemplate /> Save as a starter
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setDialog('look')}>
                   <Palette /> Footer, numbers and transition
                 </DropdownMenuItem>
@@ -567,6 +586,7 @@ export function DeckPage() {
               onClose={() => setDialog(null)}
             />
           )}
+          {dialog === 'starter' && <SaveStarterForm deckId={d.id} title={d.title} onSaved={() => { setDialog(null); toast.success('Saved as a starter.') }} />}
           {dialog === 'look' && <LookForm look={d.look} onSave={(look) => edit.mutate({ look }, { onSuccess: () => setDialog(null) })} saving={edit.isPending} />}
           {dialog === 'versions' && (
             <VersionsForm
