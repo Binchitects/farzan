@@ -768,7 +768,50 @@ Done (2026-12-02, on `v8.5`): 1 to 10 and 12 to 14. As built, beside the plan ab
 - 12: no network per run (the sandbox has none at all); the shared `/tmp` is not writable by jobs.
 - 14: Code Arena's own agent (Binchitects/code-arena) keeps its limits: its repository's work.
 
-Left: the release.
+### Added to 8.5 (asked 2026-12-06): seven more, all in 8.5.0
+
+The release waits for these; the bundle built before them is dropped. One at a time, each committed and pushed with its
+tests (`git push -u origin v8.5`). Order: engines first (they change the images and need measuring on the GPUs), then
+safeguards, then the canvas.
+
+15. **Engines to their latest.** llama.cpp (b13004 now), vLLM, SGLang, LMDeploy, Ollama, stable-diffusion.cpp, Strata
+    each to the newest release that runs the models Arena offers, so new architectures load. Each bump: release notes
+    read for flags that changed, the engine's argument builder and parser tests updated, the model loaded on live
+    (read-only measure) before the release. Downloads (images, wheels) are listed with sizes and need a yes.
+16. **Every flag of every engine in the model form's Advanced box.** Today llama.cpp's presets, a few vLLM and SGLang
+    fields and `engine-options.txt` are known; the Advanced box lists, per engine, every flag its `--help` shows
+    (name, type, default, what it does, from the engine's own help text read at build time), searchable, with the
+    ones Arena owns (port, host, model path, GPU split) shown but locked. A flag set is saved on the model and
+    passed through; a flag the installed engine does not know is refused with why.
+17. **Stretch the context on the other engines.** YaRN/RoPE scaling is llama.cpp-only today (`Yarn`, `CanStretch`).
+    vLLM (`--rope-scaling`, `--max-model-len`), SGLang (`--json-model-override-args`, `--context-length`) and LMDeploy
+    (`--session-len`, `--rope-scaling-factor`) get the same "Stretch" switch and factor in the form, a quality warning
+    (long-context quality drops past the trained length), the advisor's memory estimate for the longer KV cache, and
+    a measured needle-in-a-haystack check before it is offered.
+18. **Looped models and a loop add-on.** Looped language models (Ouro-style: the same layers run several times per
+    token) run where the engine supports them; a model with a loop count shows it in the form (**Loops**, default the
+    model's own, a smaller number for speed), the profile reader knows the architecture, and the advisor counts
+    compute (not memory) of the extra loops. The **loop add-on**: a per-model setting that runs a chosen block of
+    layers N extra times (layer repetition) on engines that allow it, off by default, with a quality and speed
+    measurement shown beside it. Read as: (a) looped architectures, (b) layer looping as an add-on; to confirm.
+19. **Safeguard levels.** Named levels (Strict, Standard, Relaxed, Off, and the admin's own) each set what every rule
+    does (block, mask, warn, log, off) and its strictness; a **level per group or role** (Guests strict, Staff
+    standard, Safety officers relaxed on their own tests), a person with several groups gets the strictest unless an
+    exception is set, a default level for everyone else, API keys take their owner's or their own. Today a rule
+    applies to groups or people one rule at a time; levels replace that bookkeeping and show **what a person gets** as
+    a table. Audited (`safeguard.level`); moving someone to a lower level needs `settings.safeguards` and says so in
+    the audit log.
+20. **Canvas templates.** Starter templates for presentations, reports, one-pagers, dashboards and posters (themes,
+    layouts, placeholders, fonts, colours); the model fills one in; **save as template** from any canvas, kept per
+    person or shared with a group or all (admin sets who may share); a template library page; imported and exported as
+    a file.
+21. **Canvas shapes, animations and transitions.** A shape library (arrows, callouts, stars, flow-chart and UML
+    shapes, icons, charts frames), animations (entrance, emphasis, exit, motion path), slide and page transitions
+    (fade, push, zoom, morph between slides), a timeline to order them, played in the preview, and exported to
+    PPTX/PDF/HTML/video where the format has them (PPTX animations and transitions as its own XML; the rest as CSS
+    or Web Animations in HTML, an MP4 for video).
+
+Left after these: the release.
 
 ## Next
 
