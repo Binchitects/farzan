@@ -22,7 +22,7 @@ import { api, errorMessage, meQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import {
   BuiltIn, changeDeck, deckConfigQuery, deckQuery, decksQuery, deckVersionsQuery, defaultLook, designLabels, editDeck, importDeck, makeDeck, makePicture, refreshDeck,
-  removeDeck, restoreDeck, themeFor, type Deck, type DeckLook, type DeckTemplate, type Slide,
+  removeDeck, restoreDeck, speedLabels, themeFor, transitionLabels, type Deck, type DeckLook, type DeckTemplate, type Slide, type Transition,
 } from './decks-api'
 import { DeckPrint, Present } from './present'
 import { SlideForm } from './slide-form'
@@ -611,12 +611,13 @@ function LookForm({ look, onSave, saving }: { look: DeckLook; onSave: (look: Dec
   const [footer, setFooter] = useState(look.footer ?? '')
   const [numbers, setNumbers] = useState(look.numbers)
   const [transition, setTransition] = useState(look.transition)
+  const [speed, setSpeed] = useState<NonNullable<DeckLook['speed']>>(look.speed ?? 'med')
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault()
-        onSave({ ...look, footer: footer.trim() || null, numbers, transition })
+        onSave({ ...look, footer: footer.trim() || null, numbers, transition, speed })
       }}
     >
       <DialogHeader>
@@ -630,15 +631,30 @@ function LookForm({ look, onSave, saving }: { look: DeckLook; onSave: (look: Dec
         <input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /> Slide numbers (3 / 12)
       </label>
       <Field label="From one slide to the next">
-        <Select value={transition} onValueChange={(v) => setTransition(v as DeckLook['transition'])}>
+        <Select value={transition} onValueChange={(v) => setTransition(v as Transition)}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">At once</SelectItem>
-            <SelectItem value="fade">Fade</SelectItem>
-            <SelectItem value="push">Push up</SelectItem>
-            <SelectItem value="wipe">Wipe</SelectItem>
+            {(Object.keys(transitionLabels) as Transition[]).map((t) => (
+              <SelectItem key={t} value={t}>
+                {transitionLabels[t]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field label="How fast">
+        <Select value={speed} onValueChange={(v) => setSpeed(v as NonNullable<DeckLook['speed']>)} disabled={transition === 'none'}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(speedLabels) as (keyof typeof speedLabels)[]).map((k) => (
+              <SelectItem key={k} value={k}>
+                {speedLabels[k]}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </Field>

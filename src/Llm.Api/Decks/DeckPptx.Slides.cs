@@ -280,6 +280,8 @@ public static partial class DeckPptx
                     }
                     break;
             }
+            // What a click may bring in: the layout's shapes but its title, before the footer and the number are added.
+            var layoutXml = _shapes.ToString();
             // The footer and the slide's number, on every slide but the title and the closing slide.
             if (s.Layout is not ("title" or "closing"))
             {
@@ -292,16 +294,12 @@ public static partial class DeckPptx
                     TextBox([$"{number} / {total}"], M + Wide * 0.75, 0.935, Wide * 0.25, 0.05, 11, color: "tx2", align: "r", anchor: "ctr");
                 }
             }
-            var transition = look.Transition switch
-            {
-                "fade" => "<p:transition spd=\"med\"><p:fade/></p:transition>",
-                "push" => "<p:transition spd=\"med\"><p:push dir=\"u\"/></p:transition>",
-                "wipe" => "<p:transition spd=\"med\"><p:wipe dir=\"r\"/></p:transition>",
-                _ => "",
-            };
+            var own = s.Shapes is { Count: > 0 } free ? FreeShapes(free) : [];
+            var transition = TransitionXml(s.Transition ?? look.Transition, look.Speed);
+            var timing = Timing(s.Animation ?? "none", s.Build == "items", Animatable(layoutXml, own, s.Build == "items")) ?? "";
             return $"""
                 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                <p:sld xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld name="Slide {number}"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{_shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition}</p:sld>
+                <p:sld xmlns:a="{A}" xmlns:r="{R}" xmlns:p="{P}"><p:cSld name="Slide {number}"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{_shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>
                 """;
         }
 

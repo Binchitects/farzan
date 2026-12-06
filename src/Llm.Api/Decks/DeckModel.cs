@@ -69,8 +69,30 @@ public sealed class DeckLook
     public string Design { get; set; } = "arena";
     public string? Footer { get; set; }
     public bool Numbers { get; set; } = true;
-    /// <summary>none, fade, push or wipe.</summary>
+    /// <summary>One of <see cref="DeckModel.Transitions"/>: how a slide comes after the one before.</summary>
     public string Transition { get; set; } = "none";
+    /// <summary>slow, med or fast.</summary>
+    public string Speed { get; set; } = "med";
+}
+
+/// <summary>
+/// A shape of the slide's own, placed over what its layout shows: its kind, its place and size in percent of the slide, its
+/// colours (a theme colour of the look, a #RRGGBB or none), the words in it, and how it turns.
+/// </summary>
+public sealed class DeckShape
+{
+    /// <summary>One of <see cref="DeckModel.ShapeKinds"/>.</summary>
+    public string Kind { get; set; } = "rect";
+    public double X { get; set; } = 10;
+    public double Y { get; set; } = 10;
+    public double W { get; set; } = 20;
+    public double H { get; set; } = 15;
+    /// <summary>accent1 to accent6, tx1, tx2, bg1, bg2, #RRGGBB or none.</summary>
+    public string? Fill { get; set; } = "accent1";
+    public string? Line { get; set; }
+    public string? Text { get; set; }
+    /// <summary>Degrees, clockwise.</summary>
+    public int Rotation { get; set; }
 }
 
 /// <summary>One slide: its layout and what it holds.</summary>
@@ -93,6 +115,14 @@ public sealed class DeckSlide
     public string? By { get; set; }
     public DeckChart? Chart { get; set; }
     public DeckPicture? Picture { get; set; }
+    /// <summary>Shapes of its own over what the layout shows, at most <see cref="DeckModel.MostShapes"/>.</summary>
+    public List<DeckShape>? Shapes { get; set; }
+    /// <summary>How what it holds comes in: one of <see cref="DeckModel.Animations"/> (null: none).</summary>
+    public string? Animation { get; set; }
+    /// <summary>together (all at once on a click) or items (its points one at a time, then its shapes); null: together.</summary>
+    public string? Build { get; set; }
+    /// <summary>How this slide comes in, over the deck's: one of <see cref="DeckModel.Transitions"/> (null: the deck's).</summary>
+    public string? Transition { get; set; }
     public string? Notes { get; set; }
     /// <summary>The slide of the PowerPoint file it was read from, when the deck is one opened to revise.</summary>
     public DeckOrigin? Origin { get; set; }
@@ -107,7 +137,20 @@ public static class DeckModel
     public static readonly string[] Layouts = ["title", "section", "agenda", "bullets", "two", "comparison", "chart", "table", "timeline", "process", "stats", "cards", "picture", "quote", "closing"];
     public static readonly string[] Charts = ["bar", "hbar", "stacked", "line", "area", "pie", "doughnut", "scatter"];
     public static readonly string[] Designs = ["arena", "midnight", "paper", "bold", "minimal"];
-    public static readonly string[] Transitions = ["none", "fade", "push", "wipe"];
+    public static readonly string[] Transitions = ["none", "fade", "push", "wipe", "split", "cover", "uncover", "zoom", "dissolve", "blinds", "checker", "circle", "diamond", "wheel", "comb", "bars"];
+    public static readonly string[] Speeds = ["slow", "med", "fast"];
+    /// <summary>How what a slide holds comes in on a click: its entrance effect.</summary>
+    public static readonly string[] Animations = ["none", "fade", "fly", "zoom", "wipe", "dissolve", "blinds", "wheel", "circle"];
+    public static readonly string[] Builds = ["together", "items"];
+    public const int MostShapes = 12;
+    /// <summary>The shapes a slide may hold, by name, with PowerPoint's own name for each.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ShapeKinds = new Dictionary<string, string>
+    {
+        ["rect"] = "rect", ["round"] = "roundRect", ["ellipse"] = "ellipse", ["triangle"] = "triangle", ["diamond"] = "diamond", ["pentagon"] = "pentagon", ["hexagon"] = "hexagon",
+        ["star"] = "star5", ["heart"] = "heart", ["cloud"] = "cloud", ["arrow-right"] = "rightArrow", ["arrow-left"] = "leftArrow", ["arrow-up"] = "upArrow", ["arrow-down"] = "downArrow",
+        ["chevron"] = "chevron", ["callout"] = "wedgeRectCallout", ["plus"] = "mathPlus", ["donut"] = "donut", ["line"] = "line",
+    };
+    private static readonly string[] ThemeColors = ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "tx1", "tx2", "bg1", "bg2"];
 
     /// <summary>How many items each layout of items shows at most.</summary>
     public static int MostItems(string layout) => layout switch { "stats" => 4, "cards" => 4, "process" => 5, "timeline" => 6, "agenda" => 8, _ => 0 };
@@ -126,6 +169,33 @@ public static class DeckModel
     {
         var t = s?.Trim();
         return string.IsNullOrEmpty(t) ? null : t.Length > most ? t[..most] : t;
+    }
+
+    /// <summary>A colour as kept: a theme colour of the look, a #RRGGBB (upper case), or null for none or anything else.</summary>
+    public static string? Colour(string? c)
+    {
+        var t = c?.Trim();
+        if (string.IsNullOrEmpty(t) || t.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        if (ThemeColors.Contains(t.ToLowerInvariant()))
+        {
+            return t.ToLowerInvariant();
+        }
+        return t.Length == 7 && t[0] == '#' && t[1..].All(Uri.IsHexDigit) ? t.ToUpperInvariant() : null;
+    }
+
+    private static DeckShape? CleanShape(DeckShape s)
+    {
+        var kind = s.Kind?.Trim().ToLowerInvariant() is { } k && ShapeKinds.ContainsKey(k) ? k : "rect";
+        static double Percent(double v, double low, double high) => double.IsFinite(v) ? Math.Round(Math.Clamp(v, low, high), 1) : low;
+        var (x, y) = (Percent(s.X, 0, 99), Percent(s.Y, 0, 99));
+        var (w, h) = (Percent(s.W, 1, 100 - x), Percent(s.H, kind == "line" ? 0 : 1, 100 - y));
+        // A line is a line: no fill, its own colour (the fill's, when it has no line colour said).
+        var fill = kind == "line" ? null : Colour(s.Fill);
+        var line = Colour(s.Line) ?? (kind == "line" ? Colour(s.Fill) ?? "tx1" : null);
+        return new DeckShape { Kind = kind, X = x, Y = y, W = w, H = h, Fill = fill, Line = line, Text = kind == "line" ? null : Cut(s.Text, 300), Rotation = ((s.Rotation % 360) + 360) % 360 };
     }
 
     private static List<string>? Lines(List<string>? lines, int most = 8) =>
@@ -180,10 +250,18 @@ public static class DeckModel
             By = Cut(s.By, 200),
             Chart = chart,
             Picture = picture,
+            Shapes = s.Shapes?.Take(MostShapes).Select(CleanShape).OfType<DeckShape>().ToList() is { Count: > 0 } shapes ? shapes : null,
+            Animation = Pick(s.Animation, Animations, "none"),
+            Build = Pick(s.Build, Builds, "together"),
+            Transition = Pick(s.Transition, Transitions, null),
             Notes = Cut(s.Notes, 4000),
             Origin = s.Origin is { Slide: > 0 } o ? new DeckOrigin { Slide = o.Slide, Read = Cut(o.Read, 64) } : null,
         };
     }
+
+    /// <summary>A choice as kept: one of the known names, or null when it is the usual one (or not known).</summary>
+    private static string? Pick(string? v, string[] known, string? usual) =>
+        v?.Trim().ToLowerInvariant() is { } k && known.Contains(k) && k != usual ? k : null;
 
     private static DeckChart? CleanChart(DeckChart c)
     {
@@ -236,6 +314,9 @@ public static class DeckModel
                     {
                         part.Title = slide.Title is { } t ? t + " (continued)" : null;
                         part.Picture = null;
+                        part.Shapes = null;
+                        part.Animation = null;
+                        part.Build = null;
                         part.Notes = null;
                         part.Origin = null;
                     }
@@ -275,6 +356,7 @@ public static class DeckModel
         Footer = Cut(look?.Footer, 120),
         Numbers = look?.Numbers ?? true,
         Transition = look?.Transition?.Trim().ToLowerInvariant() is { } t && Transitions.Contains(t) ? t : "none",
+        Speed = look?.Speed?.Trim().ToLowerInvariant() is { } sp && Speeds.Contains(sp) ? sp : "med",
     };
 
     public static string Write(DeckLook look) => JsonSerializer.Serialize(look, Json);

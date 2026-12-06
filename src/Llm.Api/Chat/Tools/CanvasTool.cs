@@ -47,7 +47,12 @@ public sealed class CanvasTool(Canvases canvases, Decks.SlideCanvases slides, Ac
         "cards; stats give the [figure]); \"| a | b |\" table rows (the first the header); \"> quote\" then \"— who\"; \"![a visual description](file:)\" a " +
         "picture the deck makes; a chart as a block: ```chart then {\"type\": \"bar|hbar|stacked|line|area|pie|doughnut|scatter\", \"categories\": [...], " +
         "\"series\": [{\"name\": \"...\", \"values\": [...]}]} or {\"type\": \"bar\", \"ask\": {\"source\": \"a database\", \"question\": \"...\"}} then ```; " +
-        "\"Subtitle: ...\" a caption; \"Notes: ...\" what to say (two to four sentences, on every slide). Choose the layout that shows the idea: steps a process, " +
+        "\"Subtitle: ...\" a caption; \"Notes: ...\" what to say (two to four sentences, on every slide). Only when the person asks for motion or shapes: " +
+        "\"Transition: zoom\" (fade, push, wipe, split, cover, uncover, zoom, dissolve, blinds, checker, circle, diamond, wheel, comb, bars) how a slide comes in; " +
+        "\"Animation: fly, items\" (fade, fly, zoom, wipe, dissolve, blinds, wheel, circle; then together or items) how its points come in on clicks; " +
+        "shapes as a block: ```shapes then [{\"kind\": \"star\", \"x\": 70, \"y\": 8, \"w\": 20, \"h\": 20, \"fill\": \"accent2\", \"text\": \"New\"}] then ``` " +
+        "(kinds rect, round, ellipse, triangle, diamond, pentagon, hexagon, star, heart, cloud, arrow-right, arrow-left, arrow-up, arrow-down, chevron, callout, plus, donut, line; " +
+        "x, y, w, h in percent of the slide; fill and line accent1 to accent6, tx1, tx2, bg1, bg2 or #RRGGBB). Choose the layout that shows the idea: steps a process, " +
         "dates a timeline, a few figures stats. Never make up numbers: a chart's come from the person's words or a database. The deck opens beside the chat; give " +
         "its link (deck in the result) in a sentence and do not write the slides out in your answer.";
 

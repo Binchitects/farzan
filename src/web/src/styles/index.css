@@ -1690,6 +1690,38 @@
 }
 
 /*
+ * Presenting: how a slide comes in (its transition, the deck's or its own) and how what it holds comes in on a click (its
+ * animation). The speed is --deck-speed. Nothing moves for someone who asked their system for less motion.
+ */
+@keyframes deck-t-fade { from { opacity: 0 } }
+@keyframes deck-t-push { from { transform: translateX(100%) } }
+@keyframes deck-t-uncover { from { transform: translateX(-100%) } }
+@keyframes deck-t-wipe { from { clip-path: inset(0 100% 0 0) } }
+@keyframes deck-t-split { from { clip-path: inset(0 50% 0 50%) } }
+@keyframes deck-t-comb { from { clip-path: inset(50% 0 50% 0) } }
+@keyframes deck-t-blinds { from { clip-path: inset(0 0 100% 0) } }
+@keyframes deck-t-zoom { from { opacity: 0; transform: scale(0.4) } }
+@keyframes deck-t-dissolve { from { opacity: 0; filter: blur(10px) } }
+@keyframes deck-t-circle { from { clip-path: circle(0% at 50% 50%) } to { clip-path: circle(75% at 50% 50%) } }
+@keyframes deck-t-diamond { from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%) } to { clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%) } }
+@keyframes deck-in-fly { from { opacity: 0; transform: translateY(40%) } }
+@keyframes deck-in-zoom { from { opacity: 0; transform: scale(0) } }
+@keyframes deck-in-wipe { from { clip-path: inset(0 100% 0 0) } }
+@keyframes deck-in-blinds { from { clip-path: inset(0 0 100% 0) } }
+@keyframes deck-in-circle { from { clip-path: circle(0% at 50% 50%) } to { clip-path: circle(100% at 50% 50%) } }
+.deck-come { animation: var(--deck-come) var(--deck-speed, 600ms) ease-out both; }
+.deck-in { animation: var(--deck-in, deck-t-fade) 500ms ease-out both; }
+.deck-in-fly { --deck-in: deck-in-fly; }
+.deck-in-zoom { --deck-in: deck-in-zoom; }
+.deck-in-wipe { --deck-in: deck-in-wipe; }
+.deck-in-dissolve { --deck-in: deck-t-dissolve; }
+.deck-in-blinds { --deck-in: deck-in-blinds; }
+.deck-in-wheel, .deck-in-circle { --deck-in: deck-in-circle; }
+@media (prefers-reduced-motion: reduce) {
+  .deck-come, .deck-in { animation: none; }
+}
+
+/*
  * What Monaco's widgets (its right-click menu, hovers, the suggestions) use but only VS Code's workbench defines: its
  * design tokens, on VS Code's scale. Without them a menu has square corners and no border. The menu's border is
  * menu.border, else (Monaco gives the colour's id, not its variable) nothing: a white menu over a white editor in a light

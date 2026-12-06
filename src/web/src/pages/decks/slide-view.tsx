@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { DeckChartView } from './deck-chart'
-import { readableOn, type DeckItem, type DeckLook, type DeckTheme, type Slide } from './decks-api'
+import { animationSteps, readableOn, type DeckItem, type DeckLook, type DeckTheme, type Slide, type SlideShape } from './decks-api'
 
 /** The built-in look's theme: the app's blue and ink, its six accents. */
 const builtIn: Record<string, string> = {
@@ -24,11 +24,14 @@ function Line({ text, className }: { text: string; className?: string }) {
   )
 }
 
-function Points({ items, className }: { items: string[]; className?: string }) {
+/** How a thing comes in on a click: its class (the animation, on the click that brings it in) and its style (hidden before). */
+type Motion = (step: number) => { className?: string; style?: CSSProperties }
+
+function Points({ items, className, from = 0, motion }: { items: string[]; className?: string; from?: number; motion?: Motion }) {
   return (
     <ul className={cn('grid content-start gap-[1.1cqw] text-[2.3cqw] leading-snug', className)}>
       {items.map((b, i) => (
-        <li key={i} className="flex gap-[1cqw]">
+        <li key={i} className={cn('flex gap-[1cqw]', motion?.(from + i).className)} style={motion?.(from + i).style}>
           <span className="text-[var(--deck-accent)]" aria-hidden="true">
             •
           </span>
@@ -36,6 +39,51 @@ function Points({ items, className }: { items: string[]; className?: string }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** The outline of each shape kind in a 100 by 100 box (stretched to the shape's size); a line is drawn by its own element. */
+const outlines: Record<Exclude<SlideShape['kind'], 'line'>, string> = {
+  rect: 'M0 0H100V100H0Z',
+  round: 'M14 0H86Q100 0 100 14V86Q100 100 86 100H14Q0 100 0 86V14Q0 0 14 0Z',
+  ellipse: 'M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z',
+  triangle: 'M50 0L100 100H0Z',
+  diamond: 'M50 0L100 50L50 100L0 50Z',
+  pentagon: 'M50 0L100 38L81 100H19L0 38Z',
+  hexagon: 'M25 0H75L100 50L75 100H25L0 50Z',
+  star: 'M50 0L62 36H100L69 58L81 100L50 74L19 100L31 58L0 36H38Z',
+  heart: 'M50 100C10 66 0 44 0 28C0 10 14 0 28 0C40 0 47 8 50 16C53 8 60 0 72 0C86 0 100 10 100 28C100 44 90 66 50 100Z',
+  cloud: 'M25 90C8 90 0 76 6 62C0 46 14 32 30 36C34 14 62 8 72 28C90 22 104 42 94 58C102 76 90 90 75 90Z',
+  'arrow-right': 'M0 28H62V0L100 50L62 100V72H0Z',
+  'arrow-left': 'M100 28H38V0L0 50L38 100V72H100Z',
+  'arrow-up': 'M28 100V38H0L50 0L100 38H72V100Z',
+  'arrow-down': 'M28 0V62H0L50 100L100 62H72V0Z',
+  chevron: 'M0 0H66L100 50L66 100H0L34 50Z',
+  callout: 'M0 0H100V72H38L18 100L22 72H0Z',
+  plus: 'M34 0H66V34H100V66H66V100H34V66H0V34H34Z',
+  donut: 'M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0ZM50 24A26 26 0 1 0 50 76A26 26 0 1 0 50 24Z',
+}
+
+/** A shape of the slide's own, placed in percent of the slide: filled, outlined and turned as it says, its words in the middle. */
+function ShapeView({ shape, color, on, className, style }: { shape: SlideShape; color: (c: string | null | undefined) => string | undefined; on: (fill: string) => string; className?: string; style?: CSSProperties }) {
+  const fill = color(shape.fill)
+  const stroke = color(shape.line)
+  const place = { left: `${shape.x}%`, top: `${shape.y}%`, width: `${shape.w}%`, height: `${shape.h}%`, transform: shape.rotation ? `rotate(${shape.rotation}deg)` : undefined, ...style }
+  return (
+    <div className={cn('absolute', className)} style={place} data-shape={shape.kind}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+        {shape.kind === 'line' ? (
+          <line x1="0" y1="50" x2="100" y2="50" stroke={stroke ?? 'currentColor'} strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        ) : (
+          <path d={outlines[shape.kind]} fill={fill ?? 'none'} fillRule="evenodd" stroke={stroke ?? 'none'} strokeWidth={stroke ? 1.5 : 0} vectorEffect="non-scaling-stroke" />
+        )}
+      </svg>
+      {shape.text && shape.kind !== 'line' && (
+        <span className="absolute inset-0 flex items-center justify-center p-[6%] text-center text-[1.9cqw] leading-tight" style={{ color: fill ? on(fill) : undefined }}>
+          <Line text={shape.text} />
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -54,8 +102,10 @@ function Words({ item }: { item: DeckItem }) {
  * follow its width (container units), so a thumbnail and a full screen are the same slide. A thumbnail leaves charts out.
  * With a look and its number: the footer and "n / total" at the bottom, as the file has them.
  */
-export function SlideView({ slide, theme, thumbnail, making, className, look, number, total }: {
+export function SlideView({ slide, theme, thumbnail, making, className, look, number, total, reveal }: {
   slide: Slide; theme?: DeckTheme | null; thumbnail?: boolean; making?: boolean; className?: string; look?: DeckLook | null; number?: number; total?: number
+  /** Presenting: how many clicks of the slide's animation have come (all of it when not said). */
+  reveal?: number
 }) {
   const c = { ...builtIn, ...theme?.colors }
   const accents = [1, 2, 3, 4, 5, 6].map((i) => c[`accent${i}`] ?? builtIn[`accent${i}`]!)
@@ -70,6 +120,16 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
     fontFamily: `${theme?.fonts?.minor ? `"${theme.fonts.minor}", ` : ''}Calibri, Carlito, Inter Variable, ui-sans-serif, system-ui, sans-serif`,
   } as CSSProperties
   const heading = { fontFamily: theme?.fonts?.major ? `"${theme.fonts.major}", Calibri, Carlito, Inter Variable, sans-serif` : undefined }
+  // Its animation: what has not come yet is hidden, what came on the last click comes in with the effect.
+  const steps = animationSteps(slide)
+  const effect = slide.animation ?? 'none'
+  const motion: Motion = (step) => {
+    if (reveal === undefined || steps === 0) return {}
+    const k = slide.build === 'items' ? step : 0
+    if (k >= reveal) return { style: { visibility: 'hidden' } }
+    return k === reveal - 1 ? { className: `deck-in deck-in-${effect}` } : {}
+  }
+  const colour = (name: string | null | undefined) => (!name ? undefined : name.startsWith('#') ? name : ({ tx1: c.dk1, tx2: c.dk2, bg1: c.lt1, bg2: c.lt2 } as Record<string, string | undefined>)[name] ?? c[name])
   const title = slide.title ?? ''
   const picture = slide.picture
   const items = slide.items ?? []
@@ -88,8 +148,8 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
     case 'two':
       body = (
         <>
-          <Points items={slide.left ?? []} className="flex-1" />
-          <Points items={slide.right ?? []} className="flex-1" />
+          <Points items={slide.left ?? []} className="flex-1" motion={motion} />
+          <Points items={slide.right ?? []} className="flex-1" from={slide.left?.length ?? 0} motion={motion} />
         </>
       )
       break
@@ -102,7 +162,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
           <div className="px-[1cqw] py-[0.8cqw] text-center text-[2cqw] font-bold" style={{ background: side.fill, color: on(side.fill) }}>
             {side.head ?? ''}
           </div>
-          <Points items={side.points} className="flex-1 bg-[var(--deck-tint)] p-[1.2cqw] text-[1.9cqw]" />
+          <Points items={side.points} className="flex-1 bg-[var(--deck-tint)] p-[1.2cqw] text-[1.9cqw]" from={i === 0 ? 0 : (slide.left?.length ?? 0)} motion={motion} />
         </div>
       ))
       break
@@ -110,7 +170,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
       body = (
         <ol className={cn('grid flex-1 content-start gap-x-[3cqw] gap-y-[1.6cqw]', items.length > 4 && 'grid-cols-2')}>
           {items.map((item, i) => (
-            <li key={i} className="flex items-center gap-[1.4cqw] text-[2.2cqw]">
+            <li key={i} className={cn('flex items-center gap-[1.4cqw] text-[2.2cqw]', motion(i).className)} style={motion(i).style}>
               <span className="flex size-[4.2cqw] shrink-0 items-center justify-center rounded-full text-[1.8cqw] font-bold" style={{ background: accents[0], color: on(accents[0]!) }}>
                 {i + 1}
               </span>
@@ -150,7 +210,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
       break
     case 'stats':
       body = items.map((item, i) => (
-        <div key={i} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-[1cqw] text-center">
+        <div key={i} className={cn('flex min-w-0 flex-1 flex-col items-center justify-center gap-[1cqw] text-center', motion(i).className)} style={motion(i).style}>
           <span className="text-[6.5cqw] leading-none font-bold" style={{ color: accents[i % 6], ...heading }}>
             {item.value ?? ''}
           </span>
@@ -162,7 +222,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
       break
     case 'cards':
       body = items.map((item, i) => (
-        <div key={i} className="flex min-w-0 flex-1 flex-col">
+        <div key={i} className={cn('flex min-w-0 flex-1 flex-col', motion(i).className)} style={motion(i).style}>
           <div className="h-[0.5cqw]" style={{ background: accents[i % 6] }} />
           <div className="grid flex-1 content-start gap-[0.6cqw] rounded-b-[1cqw] bg-[var(--deck-tint)] p-[1.5cqw] text-[1.8cqw]">
             <Words item={item} />
@@ -172,7 +232,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
       break
     case 'process':
       body = items.map((item, i) => (
-        <div key={i} className="flex min-w-0 flex-1 flex-col gap-[1.5cqw]">
+        <div key={i} className={cn('flex min-w-0 flex-1 flex-col gap-[1.5cqw]', motion(i).className)} style={motion(i).style}>
           <div
             className="flex h-[8cqw] items-center justify-center px-[2.5cqw] text-[1.9cqw] font-bold"
             style={{ background: accents[i % 6], color: on(accents[i % 6]!), clipPath: i === 0 ? 'polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%)' : 'polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%, 12% 50%)' }}
@@ -188,7 +248,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
         <div className="relative flex flex-1">
           <div className="absolute inset-x-0 top-[38%] h-[0.3cqw] bg-[var(--deck-muted)]" aria-hidden="true" />
           {items.map((item, i) => (
-            <div key={i} className="relative flex min-w-0 flex-1 flex-col items-center text-center">
+            <div key={i} className={cn('relative flex min-w-0 flex-1 flex-col items-center text-center', motion(i).className)} style={motion(i).style}>
               <span className="flex h-[36%] items-end pb-[1.2cqw] text-[1.9cqw] font-bold" style={{ color: accents[i % 6] }}>
                 {item.title ?? ''}
               </span>
@@ -202,7 +262,7 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
     case 'bullets':
       body = (
         <>
-          <Points items={slide.bullets ?? []} className="flex-[56]" />
+          <Points items={slide.bullets ?? []} className="flex-[56]" motion={motion} />
           {picture && pictureBox('flex-[41] min-w-0 h-full')}
         </>
       )
@@ -277,7 +337,12 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
           <h2 className="absolute inset-x-[6%] top-[5%] flex h-[16%] items-end text-[3.75cqw] leading-tight font-bold text-[var(--deck-title)]" style={heading}>
             <Line text={title} className="line-clamp-2" />
           </h2>
-          <div className="absolute inset-x-[6%] top-[25%] bottom-[8%] flex gap-[3cqw]">{body}</div>
+          <div
+            className={cn('absolute inset-x-[6%] top-[25%] bottom-[8%] flex gap-[3cqw]', ['table', 'chart', 'picture'].includes(slide.layout) && motion(0).className)}
+            style={['table', 'chart', 'picture'].includes(slide.layout) ? motion(0).style : undefined}
+          >
+            {body}
+          </div>
         </>
       )}
       {look && number && total && slide.layout !== 'title' && slide.layout !== 'closing' && (
@@ -286,6 +351,11 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
           {look.numbers && <span>{`${number} / ${total}`}</span>}
         </div>
       )}
+      {slide.shapes?.map((shape, j) => {
+        const listed = (slide.bullets?.length ?? 0) + (slide.left?.length ?? 0) + (slide.right?.length ?? 0) + (slide.items?.length ?? 0)
+        const m = motion(Math.max(listed, 1) + j)
+        return <ShapeView key={j} shape={shape} color={colour} on={on} className={m.className} style={m.style} />
+      })}
     </div>
   )
 }

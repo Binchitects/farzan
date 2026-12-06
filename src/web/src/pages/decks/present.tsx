@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
-import type { DeckLook, DeckTheme, Slide } from './decks-api'
+import { animationSteps, speedMilliseconds, transitionKeyframes, type DeckLook, type DeckTheme, type Slide } from './decks-api'
 import { SlideView } from './slide-view'
 
 /**
@@ -12,14 +12,24 @@ import { SlideView } from './slide-view'
  * Page Down, the one before on ← or Page Up; Escape ends it. Its notes stay off the screen.
  */
 export function Present({ slides, theme, look, start, onClose }: { slides: Slide[]; theme?: DeckTheme | null; look?: DeckLook | null; start: number; onClose: (at: number) => void }) {
-  const [at, setAt] = useState(start)
+  const [place, setPlace] = useState({ at: start, step: 0 })
+  const { at, step } = place
   const last = slides.length - 1
+  // A click brings in the next of the slide's animation, then the next slide; going back undoes them the same way.
+  const forward = useCallback(
+    () => setPlace((p) => (p.step < animationSteps(slides[p.at]!) ? { at: p.at, step: p.step + 1 } : p.at < last ? { at: p.at + 1, step: 0 } : p)),
+    [slides, last],
+  )
+  const back = useCallback(
+    () => setPlace((p) => (p.step > 0 ? { at: p.at, step: p.step - 1 } : p.at > 0 ? { at: p.at - 1, step: animationSteps(slides[p.at - 1]!) } : p)),
+    [slides],
+  )
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) setAt((n) => Math.min(last, n + 1))
-      else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) setAt((n) => Math.max(0, n - 1))
-      else if (e.key === 'Home') setAt(0)
-      else if (e.key === 'End') setAt(last)
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) forward()
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) back()
+      else if (e.key === 'Home') setPlace({ at: 0, step: 0 })
+      else if (e.key === 'End') setPlace({ at: last, step: animationSteps(slides[last]!) })
       else if (e.key === 'Escape') onClose(at)
       else return
       e.preventDefault()
@@ -32,22 +42,27 @@ export function Present({ slides, theme, look, start, onClose }: { slides: Slide
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('fullscreenchange', onScreen)
     }
-  }, [at, last, onClose])
+  }, [at, last, slides, onClose, forward, back])
   const slide = slides[at]
   if (!slide) return null
+  // How this slide comes in: its own transition, else the deck's; none for the first.
+  const transition = slide.transition ?? look?.transition ?? 'none'
+  const come = (transition === 'none' ? undefined : { '--deck-come': transitionKeyframes[transition], '--deck-speed': `${speedMilliseconds[look?.speed ?? 'med']}ms` }) as CSSProperties | undefined
   return createPortal(
     <dialog open aria-modal="true" aria-label={`Presenting, slide ${at + 1} of ${slides.length}`} className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-black p-0">
-      <button type="button" className="w-[min(100vw,calc(100dvh*16/9))] cursor-default outline-none" aria-label="Next slide" onClick={() => setAt((n) => Math.min(last, n + 1))}>
-        <SlideView slide={slide} theme={theme} look={look} number={at + 1} total={slides.length} />
+      <button type="button" className="w-[min(100vw,calc(100dvh*16/9))] cursor-default outline-none" aria-label="Next slide" onClick={forward}>
+        <div key={at} className={come ? 'deck-come' : undefined} style={come}>
+          <SlideView slide={slide} theme={theme} look={look} number={at + 1} total={slides.length} reveal={step} />
+        </div>
       </button>
       <div className="group absolute inset-x-0 bottom-0 flex h-16 items-center justify-center gap-2 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100">
-        <Button variant="secondary" size="icon-sm" aria-label="The slide before" onClick={() => setAt((n) => Math.max(0, n - 1))} disabled={at === 0}>
+        <Button variant="secondary" size="icon-sm" aria-label="The slide before" onClick={back} disabled={at === 0 && step === 0}>
           <ChevronLeft />
         </Button>
         <span className="rounded bg-black/60 px-2 py-1 text-xs text-white tabular-nums">
           {at + 1} / {slides.length}
         </span>
-        <Button variant="secondary" size="icon-sm" aria-label="The next slide" onClick={() => setAt((n) => Math.min(last, n + 1))} disabled={at === last}>
+        <Button variant="secondary" size="icon-sm" aria-label="The next slide" onClick={forward} disabled={at === last && step >= animationSteps(slide)}>
           <ChevronRight />
         </Button>
         <Button variant="secondary" size="icon-sm" aria-label="Stop presenting" onClick={() => onClose(at)}>

@@ -69,6 +69,9 @@ written as you: your default model, your credit and your safeguards.
 | `![a visual description](file:)` | a picture the picture model makes |
 | a ` ```chart ` block holding `{"type": "pie", "categories": [...], "series": [{"name": "...", "values": [...]}]}` | a chart |
 | `Subtitle: …` | a section's subtitle, a picture's caption |
+| `Transition: zoom` | how the slide comes in (see [Shapes, animations and transitions](#shapes-animations-and-transitions)) |
+| `Animation: fly, items` | how its points come in on clicks: an effect, then `together` or `items` |
+| a ` ```shapes ` block holding `[{"kind": "star", "x": 70, "y": 8, "w": 20, "h": 20, "fill": "accent2", "text": "New"}]` | shapes of its own |
 | `Notes: …` (to the next heading) | what to say |
 
 A slide's layout is read from what it holds (a table, steps, a quote), or
@@ -89,10 +92,38 @@ section.
   and how it is drawn) and the speaker notes. The buttons beside it move the
   slide up or down, copy it, add a slide after it, or take it out.
 - **Footer, numbers and transition** (in **⋯**): a footer and slide numbers
-  (3 / 12) on every slide but the first and the closing one, and a fade, push
-  or wipe from one slide to the next in PowerPoint.
+  (3 / 12) on every slide but the first and the closing one, and how one slide
+  comes after another (see below), at a slow, medium or fast speed.
 - **Versions**: every change, asked or by hand, is a version. **Versions**
   lists them, and **Put back** makes an old one the newest.
+
+## Shapes, animations and transitions
+
+Under **Change by hand**, a slide has more than its layout:
+
+- **Shapes** of its own over what the layout shows (up to 12): a rectangle,
+  rounded rectangle, ellipse, triangle, diamond, pentagon, hexagon, star,
+  heart, cloud, an arrow (right, left, up, down), chevron, callout, plus,
+  donut or a line. Each has its place and size in percent of the slide
+  (left, top, width, height), a turn in degrees, a fill and an outline (one of
+  the look's colours, `accent1` to `accent6`, `tx1`, `tx2`, `bg1`, `bg2`, or
+  `#RRGGBB`) and words in it. In PowerPoint they are its own shapes, to edit
+  there.
+- **Comes in with**: what the slide holds comes in on a click with an effect:
+  fade in, fly in, zoom in, wipe, dissolve, blinds, wheel or circle. **On a
+  click** says all at once, or one point or shape at a time. In PowerPoint
+  these are its entrance animations; presenting here shows them (a click, →
+  or Space brings in the next, then the next slide; ← takes one back).
+- **This slide comes in**: a transition for this slide over the deck's: fade,
+  push, wipe, split, cover, uncover, zoom, dissolve, blinds, checkerboard,
+  circle, diamond, wheel, comb or random bars. The deck's own is under
+  **Footer, numbers and transition**, with its speed.
+
+In a chat's slides canvas the same are lines of the Markdown (`Transition:`,
+`Animation:` and a `shapes` block), so the model can write them when asked,
+and a deck made again from the text keeps them. Nothing moves for someone
+whose system asks for less motion. The browser draws the effects with its own
+motion, close to PowerPoint's but not the same.
 
 ## Revising a PowerPoint file
 

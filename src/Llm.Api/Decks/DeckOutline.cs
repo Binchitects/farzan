@@ -15,6 +15,8 @@ namespace Llm.Api.Decks;
 /// <item><c>- point</c>; <c>### Heading</c> a column (two columns, a comparison); <c>1. [42%] **Title** — words</c> an item
 /// (an agenda's, a process's, a timeline's, a card, a figure; <c>1. Title: words</c> as people write it too).</item>
 /// <item><c>| cells |</c> a table; <c>&gt; quote</c> and <c>— who</c>; <c>![prompt](file:id)</c> a picture; a fenced <c>chart</c> block its chart as JSON.</item>
+/// <item><c>Transition: zoom</c> how the slide comes in; <c>Animation: fly, items</c> how it builds (an effect, then <c>together</c> or <c>items</c>);
+/// a fenced <c>shapes</c> block its own shapes as JSON.</item>
 /// <item><c>Notes:</c> starts what to say, to the next heading; <c>&lt;!-- slide 3 … --&gt;</c> where a slide came from in a file being revised.</item>
 /// </list>
 /// </summary>
@@ -100,6 +102,18 @@ public static partial class DeckOutline
             {
                 w.AppendLine("```chart").AppendLine(JsonSerializer.Serialize(c, DeckModel.Json)).AppendLine("```");
             }
+            if (s.Transition is { } transition)
+            {
+                w.Append("Transition: ").AppendLine(transition);
+            }
+            if (s.Animation is { } animation)
+            {
+                w.Append("Animation: ").Append(animation).AppendLine(s.Build is { } build ? ", " + build : "");
+            }
+            if (s.Shapes is { Count: > 0 } shapes)
+            {
+                w.AppendLine("```shapes").AppendLine(JsonSerializer.Serialize(shapes, DeckModel.Json)).AppendLine("```");
+            }
             if (s.Notes is { } notes)
             {
                 w.Append("Notes: ").AppendLine(notes);
@@ -115,6 +129,7 @@ public static partial class DeckOutline
         DeckSlide? slide = null;
         List<string>? notes = null;
         List<string>? chart = null;
+        List<string>? shapes = null;
         string? title = null;
         string? said = null;
         var subtitleNext = false;
@@ -149,6 +164,29 @@ public static partial class DeckOutline
         foreach (var raw in markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
             var line = raw.Trim();
+            if (shapes is not null)
+            {
+                if (line == "```")
+                {
+                    try
+                    {
+                        if (slide is not null)
+                        {
+                            slide.Shapes = JsonSerializer.Deserialize<List<DeckShape>>(string.Join("\n", shapes), DeckModel.Json);
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        // Shapes that do not read are left out; the slide keeps the rest.
+                    }
+                    shapes = null;
+                }
+                else
+                {
+                    shapes.Add(raw);
+                }
+                continue;
+            }
             if (chart is not null)
             {
                 if (line == "```")
@@ -230,6 +268,23 @@ public static partial class DeckOutline
             if (line == "```chart")
             {
                 chart = [];
+                continue;
+            }
+            if (line == "```shapes")
+            {
+                shapes = [];
+                continue;
+            }
+            if (line.StartsWith("transition:", StringComparison.OrdinalIgnoreCase))
+            {
+                slide.Transition = line[11..].Trim();
+                continue;
+            }
+            if (line.StartsWith("animation:", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = line[10..].Split(',', 2, StringSplitOptions.TrimEntries);
+                slide.Animation = parts[0];
+                slide.Build = parts.Length > 1 ? parts[1] : null;
                 continue;
             }
             if (slide.Layout == "title" && subtitleNext)

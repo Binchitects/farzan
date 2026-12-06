@@ -8,7 +8,8 @@ import { Field } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api, errorMessage } from '@/lib/api'
-import { chartLabels, layoutLabels, mostItems, type ChartType, type DeckItem, type Layout, type Slide } from './decks-api'
+import { chartLabels, layoutLabels, mostItems, type Animation, type ChartType, type DeckItem, type Layout, type Slide, type SlideShape, type Transition } from './decks-api'
+import { deckOwn, SlideExtras } from './slide-extras'
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean)
 
@@ -50,6 +51,10 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
   const [source, setSource] = useState(slide.chart?.ask?.source ?? sources[0] ?? '')
   const [question, setQuestion] = useState(slide.chart?.ask?.question ?? '')
   const [chartType, setChartType] = useState<ChartType>(slide.chart?.type ?? 'bar')
+  const [shapes, setShapes] = useState<SlideShape[]>(slide.shapes ?? [])
+  const [animation, setAnimation] = useState<Animation>(slide.animation ?? 'none')
+  const [build, setBuild] = useState<'together' | 'items'>(slide.build ?? 'together')
+  const [transition, setTransition] = useState<Transition | typeof deckOwn>(slide.transition ?? deckOwn)
   const [notes, setNotes] = useState(slide.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -82,6 +87,8 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
         by: by.trim() || null, chart, picture: ['bullets', 'picture'].includes(layout) ? picture : null, notes: notes.trim() || null,
         leftTitle: layout === 'comparison' ? leftTitle.trim() || null : null, rightTitle: layout === 'comparison' ? rightTitle.trim() || null : null,
         items: mostItems[layout] ? parseItems(items, layout === 'stats') : null, table: layout === 'table' ? parseTable(table) : null,
+        shapes: shapes.length > 0 ? shapes : null, animation: animation === 'none' ? null : animation, build: animation === 'none' || build === 'together' ? null : build,
+        transition: transition === deckOwn ? null : transition,
         // A slide changed here is the deck's own now, not the file's it was read from.
         origin: slide.origin,
       })
@@ -242,6 +249,7 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
           {slide.chart?.note && <p className="text-xs break-words text-muted-foreground">{slide.chart.note}</p>}
         </fieldset>
       )}
+      <SlideExtras shapes={shapes} onShapes={setShapes} animation={animation} onAnimation={setAnimation} build={build} onBuild={setBuild} transition={transition} onTransition={setTransition} />
       <Field label="Speaker notes">
         <Textarea rows={3} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>

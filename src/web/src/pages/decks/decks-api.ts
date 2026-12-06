@@ -21,7 +21,28 @@ export interface DeckLook {
   design: string
   footer?: string | null
   numbers: boolean
-  transition: 'none' | 'fade' | 'push' | 'wipe'
+  transition: Transition
+  /** How fast a transition runs. */
+  speed?: 'slow' | 'med' | 'fast'
+}
+
+export type Transition = 'none' | 'fade' | 'push' | 'wipe' | 'split' | 'cover' | 'uncover' | 'zoom' | 'dissolve' | 'blinds' | 'checker' | 'circle' | 'diamond' | 'wheel' | 'comb' | 'bars'
+export type Animation = 'none' | 'fade' | 'fly' | 'zoom' | 'wipe' | 'dissolve' | 'blinds' | 'wheel' | 'circle'
+export type ShapeKind =
+  | 'rect' | 'round' | 'ellipse' | 'triangle' | 'diamond' | 'pentagon' | 'hexagon' | 'star' | 'heart' | 'cloud' | 'arrow-right' | 'arrow-left' | 'arrow-up' | 'arrow-down'
+  | 'chevron' | 'callout' | 'plus' | 'donut' | 'line'
+
+/** A shape of the slide's own: its place and size in percent of the slide, colours (a theme colour, #RRGGBB or none), words and turn. */
+export interface SlideShape {
+  kind: ShapeKind
+  x: number
+  y: number
+  w: number
+  h: number
+  fill?: string | null
+  line?: string | null
+  text?: string | null
+  rotation?: number
 }
 
 export interface DeckChart {
@@ -49,6 +70,13 @@ export interface Slide {
   by?: string | null
   chart?: DeckChart | null
   picture?: { prompt: string; fileId?: string | null } | null
+  shapes?: SlideShape[] | null
+  /** How what it holds comes in on a click. */
+  animation?: Animation | null
+  /** Together on one click, or its points and shapes one a click. */
+  build?: 'together' | 'items' | null
+  /** How this slide comes in, over the deck's. */
+  transition?: Transition | null
   notes?: string | null
   /** The slide of the PowerPoint file it was read from (a deck opened to revise). */
   origin?: { slide: number; read?: string | null } | null
@@ -193,6 +221,37 @@ export const mostItems: Partial<Record<Layout, number>> = { stats: 4, cards: 4, 
 
 export const defaultLook: DeckLook = { design: 'arena', footer: null, numbers: true, transition: 'none' }
 
+export const transitionLabels: Record<Transition, string> = {
+  none: 'At once', fade: 'Fade', push: 'Push', wipe: 'Wipe', split: 'Split', cover: 'Cover', uncover: 'Uncover', zoom: 'Zoom', dissolve: 'Dissolve', blinds: 'Blinds',
+  checker: 'Checkerboard', circle: 'Circle', diamond: 'Diamond', wheel: 'Wheel', comb: 'Comb', bars: 'Random bars',
+}
+
+export const animationLabels: Record<Animation, string> = {
+  none: 'None', fade: 'Fade in', fly: 'Fly in', zoom: 'Zoom in', wipe: 'Wipe', dissolve: 'Dissolve', blinds: 'Blinds', wheel: 'Wheel', circle: 'Circle',
+}
+
+export const shapeLabels: Record<ShapeKind, string> = {
+  rect: 'Rectangle', round: 'Rounded rectangle', ellipse: 'Ellipse', triangle: 'Triangle', diamond: 'Diamond', pentagon: 'Pentagon', hexagon: 'Hexagon', star: 'Star', heart: 'Heart',
+  cloud: 'Cloud', 'arrow-right': 'Arrow right', 'arrow-left': 'Arrow left', 'arrow-up': 'Arrow up', 'arrow-down': 'Arrow down', chevron: 'Chevron', callout: 'Callout', plus: 'Plus',
+  donut: 'Donut', line: 'Line',
+}
+
+/** The colours a shape may take from the look: its theme's. */
+export const themeColors = ['accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'tx1', 'tx2', 'bg1', 'bg2'] as const
+
+export const speedLabels = { slow: 'Slow', med: 'Medium', fast: 'Fast' } as const
+
+export const mostShapes = 12
+
+/** The steps a slide's animation takes: clicks before everything is in (none without an animation). */
+export function animationSteps(slide: Slide): number {
+  if (!slide.animation || slide.animation === 'none') return 0
+  const shapes = slide.shapes?.length ?? 0
+  if (slide.build !== 'items') return 1
+  const listed = (slide.bullets?.length ?? 0) + (slide.left?.length ?? 0) + (slide.right?.length ?? 0) + (slide.items?.length ?? 0)
+  return Math.max(listed, 1) + shapes
+}
+
 /** A deck chart as a query result, for the data chart: a column of names, a column for each series. */
 export function chartResult(chart: DeckChart): DataResult {
   return {
@@ -215,3 +274,11 @@ export function readableOn(fill: string, ink: string, paper: string) {
   const l = luminance(fill)
   return ratio(l, luminance(ink)) > ratio(l, luminance(paper)) ? ink : paper
 }
+
+/** The keyframes that draw each transition in the browser (a few share one: checkerboard dissolves, bars and blinds wipe, a wheel opens as a circle). */
+export const transitionKeyframes: Record<Exclude<Transition, 'none'>, string> = {
+  fade: 'deck-t-fade', push: 'deck-t-push', cover: 'deck-t-push', uncover: 'deck-t-uncover', wipe: 'deck-t-wipe', split: 'deck-t-split', comb: 'deck-t-comb', blinds: 'deck-t-blinds',
+  zoom: 'deck-t-zoom', dissolve: 'deck-t-dissolve', checker: 'deck-t-dissolve', circle: 'deck-t-circle', wheel: 'deck-t-circle', diamond: 'deck-t-diamond', bars: 'deck-t-wipe',
+}
+
+export const speedMilliseconds = { slow: 1000, med: 600, fast: 300 } as const
