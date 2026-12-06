@@ -485,12 +485,14 @@ public sealed partial class EngineRoute
     }
 
     /// <summary>
-    /// For an API key's request to a llama.cpp model: refused (to try again shortly) while more people wait in the chat's line
-    /// for it than it has places. The chat's line is fair (AnswerGate); an API key does not jump it.
+    /// For an API key's request to a llama.cpp model: refused (to try again shortly) while more of the chat's answers wait in
+    /// the line for it than it has places. The chat's line is fair (AnswerGate); an API key does not jump it. API requests
+    /// already in the line wait their turn there and do not count: else a key's own requests beyond the model's places
+    /// (an agent's sub-agents at once) would have it refuse its next ones.
     /// </summary>
     private string? LineFull(string model)
     {
-        var (_, waiting) = gate.Now(model);
+        var waiting = gate.WaitingOf(model, "chat");
         var places = gate.PlacesOf(model);
         return places > 0 && waiting > places ? $"{model} is busy: {waiting} answers of the chat wait for it. Try again in 30 seconds." : null;
     }

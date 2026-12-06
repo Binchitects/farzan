@@ -323,6 +323,15 @@ public sealed class AnswerGate(IOptionsMonitor<ChatOptions> options, TimeProvide
         }
     }
 
+    /// <summary>The requests of one kind ("chat" or "api") waiting for one model.</summary>
+    public int WaitingOf(string model, string kind)
+    {
+        lock (_lock)
+        {
+            return _waiting.Count(w => w.Model == model && w.Kind == kind);
+        }
+    }
+
     private Line? LineFor(Waiter me)
     {
         lock (_lock)
