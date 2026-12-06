@@ -9,9 +9,10 @@
 
 services:
   sglang:
-    image: arena-sglang:${SGLANG_VERSION:-0.5.23}
+    image: arena-sglang:${SGLANG_VERSION:-1.0.0}
     build:
       context: ./services
       dockerfile: sglang.Dockerfile
       args:
-        SGLANG_VERSION: ${SGLANG_VERSION:-0.5.23}
+        SGLANG_VERSION: ${SGLANG_VERSION:-1.0.0}
+        PIP_INDEX_URL: ${SGLANG_PIP_INDEX:-}

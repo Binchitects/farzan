@@ -1,0 +1,237 @@
+{
+  "kind": "ollama",
+  "version": "0.40.21",
+  "flags": [
+    {
+      "name": "LLAMA_ARG_FIT",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "on",
+      "env": "LLAMA_ARG_FIT",
+      "group": "Environment",
+      "help": "Enable llama.cpp automatic fit of unset memory options (default \"on\")"
+    },
+    {
+      "name": "LLAMA_ARG_FIT_TARGET",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "LLAMA_ARG_FIT_TARGET",
+      "group": "Environment",
+      "help": "Target free VRAM margin per device for llama.cpp fit (MiB)"
+    },
+    {
+      "name": "OLLAMA_CONTEXT_LENGTH",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "4k/32k/256k based on VRAM",
+      "env": "OLLAMA_CONTEXT_LENGTH",
+      "group": "Environment",
+      "help": "Context length to use unless otherwise specified (default: 4k/32k/256k based on VRAM)"
+    },
+    {
+      "name": "OLLAMA_DEBUG",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_DEBUG",
+      "group": "Environment",
+      "help": "Show additional debug information (e.g. OLLAMA_DEBUG=1)"
+    },
+    {
+      "name": "OLLAMA_FLASH_ATTENTION",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_FLASH_ATTENTION",
+      "group": "Environment",
+      "help": "Enabled flash attention"
+    },
+    {
+      "name": "OLLAMA_GPU_OVERHEAD",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_GPU_OVERHEAD",
+      "group": "Environment",
+      "help": "Reserve a portion of VRAM per GPU (bytes)"
+    },
+    {
+      "name": "OLLAMA_HOST",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "127.0.0.1:11434",
+      "env": "OLLAMA_HOST",
+      "group": "Environment",
+      "help": "IP Address for the ollama server (default 127.0.0.1:11434)"
+    },
+    {
+      "name": "OLLAMA_IGPU_ENABLE",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_IGPU_ENABLE",
+      "group": "Environment",
+      "help": "Enable integrated GPUs"
+    },
+    {
+      "name": "OLLAMA_KEEP_ALIVE",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "5m",
+      "env": "OLLAMA_KEEP_ALIVE",
+      "group": "Environment",
+      "help": "The duration that models stay loaded in memory (default \"5m\")"
+    },
+    {
+      "name": "OLLAMA_KV_CACHE_TYPE",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "f16",
+      "env": "OLLAMA_KV_CACHE_TYPE",
+      "group": "Environment",
+      "help": "Quantization type for the K/V cache (default: f16)"
+    },
+    {
+      "name": "OLLAMA_LLM_LIBRARY",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_LLM_LIBRARY",
+      "group": "Environment",
+      "help": "Set LLM library to bypass autodetection"
+    },
+    {
+      "name": "OLLAMA_LOAD_TIMEOUT",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "5m",
+      "env": "OLLAMA_LOAD_TIMEOUT",
+      "group": "Environment",
+      "help": "How long to allow model loads to stall before giving up (default \"5m\")"
+    },
+    {
+      "name": "OLLAMA_MAX_LOADED_MODELS",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_MAX_LOADED_MODELS",
+      "group": "Environment",
+      "help": "Maximum number of loaded models per GPU"
+    },
+    {
+      "name": "OLLAMA_MAX_QUEUE",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_MAX_QUEUE",
+      "group": "Environment",
+      "help": "Maximum number of queued requests"
+    },
+    {
+      "name": "OLLAMA_MAX_TRANSFER_STREAMS",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": "4",
+      "env": "OLLAMA_MAX_TRANSFER_STREAMS",
+      "group": "Environment",
+      "help": "Maximum parallel transfer streams for safetensors model pulls/pushes (default 4)"
+    },
+    {
+      "name": "OLLAMA_MODELS",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_MODELS",
+      "group": "Environment",
+      "help": "The path to the models directory"
+    },
+    {
+      "name": "OLLAMA_NOPRUNE",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_NOPRUNE",
+      "group": "Environment",
+      "help": "Do not prune model blobs on startup"
+    },
+    {
+      "name": "OLLAMA_NO_CLOUD",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_NO_CLOUD",
+      "group": "Environment",
+      "help": "Disable Ollama cloud features (remote inference and web search)"
+    },
+    {
+      "name": "OLLAMA_NUM_PARALLEL",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_NUM_PARALLEL",
+      "group": "Environment",
+      "help": "Maximum number of parallel requests (0 selects the backend default)"
+    },
+    {
+      "name": "OLLAMA_ORIGINS",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_ORIGINS",
+      "group": "Environment",
+      "help": "A comma separated list of allowed origins"
+    },
+    {
+      "name": "OLLAMA_SCHED_SPREAD",
+      "aliases": [],
+      "value": "VALUE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "OLLAMA_SCHED_SPREAD",
+      "group": "Environment",
+      "help": "Always schedule model across all GPUs"
+    }
+  ]
+}

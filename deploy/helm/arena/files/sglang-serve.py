@@ -114,5 +114,5 @@ if __name__ == "__main__":
         print(f"serve.py: {e}", file=sys.stderr, flush=True)
         sys.exit(1)
     key = os.environ.pop("SGLANG_API_KEY", "")
-    sys.argv = ["sglang.launch_server", *run, *(["--api-key", key] if key else [])]
+    sys.argv = ["sglang.launch_server", *run, *(["--api-key", key, "--admin-api-key", key] if key else [])]
     runpy.run_module("sglang.launch_server", run_name="__main__", alter_sys=True)

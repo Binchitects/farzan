@@ -99,17 +99,19 @@ export const serverKinds: Record<ServerKind, {
   quantization: boolean
   /** Tool-call and reasoning parsers the app sets (Strata, FreeToken and Ollama read both themselves). */
   parsers: boolean
+  /** Context stretched past its training with YaRN, which the app sets (FreeToken's, vLLM's, SGLang's and LMDeploy's config overrides). */
+  stretch: boolean
   /** Its flag for the share of each GPU, for people at once, and the most people at once. */
   share: string
   parallel: string
   maxParallel: number
 }> = {
-  vllm: { label: 'vLLM', snapshot: true, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, share: '--gpu-memory-utilization', parallel: '--max-num-seqs', maxParallel: 1024 },
-  sglang: { label: 'SGLang', snapshot: true, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, share: '--mem-fraction-static', parallel: '--max-running-requests', maxParallel: 1024 },
-  lmdeploy: { label: 'LMDeploy', snapshot: true, gguf: false, speculative: false, tiers: false, sleep: false, replicas: true, quantization: false, parsers: true, share: '--cache-max-entry-count, of what is free once its weights are in', parallel: '--max-batch-size', maxParallel: 1024 },
-  strata: { label: 'Strata', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, share: 'what of the GPUs it fills; the experts beyond it stay in RAM', parallel: '--parallel', maxParallel: 8 },
-  freetoken: { label: 'FreeToken', snapshot: true, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, share: '--memory-ratio, of its one GPU; the experts beyond it stay in RAM', parallel: '--max-running-requests', maxParallel: 1024 },
-  ollama: { label: 'Ollama', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, share: 'what of the GPUs it fills; the layers beyond it stay in RAM', parallel: 'OLLAMA_NUM_PARALLEL', maxParallel: 1024 },
+  vllm: { label: 'vLLM', snapshot: true, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, stretch: true, share: '--gpu-memory-utilization', parallel: '--max-num-seqs', maxParallel: 1024 },
+  sglang: { label: 'SGLang', snapshot: true, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, stretch: true, share: '--mem-fraction-static', parallel: '--max-running-requests', maxParallel: 1024 },
+  lmdeploy: { label: 'LMDeploy', snapshot: true, gguf: false, speculative: false, tiers: false, sleep: false, replicas: true, quantization: false, parsers: true, stretch: true, share: '--cache-max-entry-count, of what is free once its weights are in', parallel: '--max-batch-size', maxParallel: 1024 },
+  strata: { label: 'Strata', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the experts beyond it stay in RAM', parallel: '--parallel', maxParallel: 8 },
+  freetoken: { label: 'FreeToken', snapshot: true, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: true, share: '--memory-ratio, of its one GPU; the experts beyond it stay in RAM', parallel: '--max-running-requests', maxParallel: 1024 },
+  ollama: { label: 'Ollama', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the layers beyond it stay in RAM', parallel: 'OLLAMA_NUM_PARALLEL', maxParallel: 1024 },
 }
 
 /** The kinds that run one server a model. */

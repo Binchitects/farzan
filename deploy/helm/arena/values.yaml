@@ -64,9 +64,9 @@ images:
   scanners: { repository: arena-scanners, tag: "" }
   studio: { repository: arena-studio, tag: "" }
   postgres: { repository: pgvector/pgvector, tag: 0.8.7-pg16-bookworm }
-  llamacpp: { repository: ghcr.io/ggml-org/llama.cpp, tag: server-cuda-b13004 }
+  llamacpp: { repository: ghcr.io/ggml-org/llama.cpp, tag: server-cuda-b13024 }
   # A build that is known to work: master-cuda moves under its flags.
-  sdcpp: { repository: ghcr.io/leejet/stable-diffusion.cpp, digest: "sha256:1aee2217d5e20ddfb19dfcbca21db3cbe1dcb0ae3b9bc4151773e503dca8aede" }
+  sdcpp: { repository: ghcr.io/leejet/stable-diffusion.cpp, digest: "sha256:dc3c26a201072a87828a9d291efc061bd19ae6fce8c1487e8024f1c6a878900c" }
   audio: { repository: arena-audio, tag: "" }
   searxng: { repository: ghcr.io/searxng/searxng, tag: latest }
   prometheus: { repository: prom/prometheus, tag: v3.16.0 }
@@ -80,13 +80,13 @@ images:
   # GGUF files from the library need) and pushed with the others; vLLM's own or NGC's image serves snapshots only. Nothing is
   # pulled while it is off.
   vllm: { repository: arena-vllm, tag: "" }
-  # SGLang (sglang.enabled): its own image (ROCm: lmsysorg/sglang v0.5.23-rocm720-mi30x), or arena-sglang built from
-  # deploy/services/sglang.Dockerfile and pushed to your registry; nothing is pulled while it is off.
-  sglang: { repository: lmsysorg/sglang, tag: v0.5.23-cu130-runtime }
+  # SGLang (sglang.enabled): its own image (ROCm: lmsysorg/sglang v1.0.0-rocm720-mi30x), or arena-sglang (the default: built from
+  # deploy/services/sglang.Dockerfile, from PyPI) and pushed to your registry; nothing is pulled while it is off.
+  sglang: { repository: arena-sglang, tag: "1.0.0" }
   # LMDeploy (lmdeploy.enabled): arena-lmdeploy, built from deploy/services/lmdeploy.Dockerfile and pushed to your registry.
   lmdeploy: { repository: arena-lmdeploy, tag: "0.18.0" }
   # Strata (strata.enabled): its own image, from GitHub's registry.
-  strata: { repository: ghcr.io/niko1221/strata, tag: 0.2.22-cuda13 }
+  strata: { repository: ghcr.io/niko1221/strata, tag: 0.2.28-cuda13 }
   # FreeToken (freetoken.enabled): arena-freetoken, built from deploy/services/freetoken.Dockerfile and pushed to your registry.
   freetoken: { repository: arena-freetoken, tag: "" }
   # Ollama (ollama.enabled): arena-ollama, built from deploy/services/ollama.Dockerfile and pushed to your registry.

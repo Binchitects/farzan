@@ -33,7 +33,7 @@ import urllib.request
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$")
 # Options that would put a secret on the command line (ps shows it to anyone in the container), or move what the supervisor owns.
-FORBIDDEN = {"--api-key", "--host", "--port", "--served-model-name", "--ssl-keyfile", "--ssl-certfile"}
+FORBIDDEN = {"--api-key", "--admin-api-key", "--host", "--port", "--served-model-name", "--ssl-keyfile", "--ssl-certfile"}
 # Names with TOKEN in them that hold a count of tokens, not a token: SGLang's cap on every answer.
 COUNTS = {"SGLANG_MAX_NEW_TOKENS_LIMIT"}
 LOG_LINES = 20

@@ -426,6 +426,12 @@ def build_images(engine: Engine, profiles: list[str], pull: bool = True, service
             others.remove("lmdeploy")
             step("the LMDeploy engine's image (lmdeploy-build.yml, from PyPI)")
             attempt("lmdeploy", lambda: compose.run("build", "lmdeploy", extra=("lmdeploy-build.yml",)))
+        # SGLang's image likewise: arena-sglang, built from PyPI by sglang-build.yml (8-12 GB; lmsysorg's is on Docker Hub).
+        if "sglang" in others and not engine.has_image(svcs["sglang"].get("image", "")) and \
+                (proxy() or os.environ.get("SGLANG_PIP_INDEX") or (services and "sglang" in services)):
+            others.remove("sglang")
+            step("the SGLang engine's image (sglang-build.yml, from PyPI)")
+            attempt("sglang", lambda: compose.run("build", "sglang", extra=("sglang-build.yml",)))
         step(f"the release's own images: {len(built)} built ({engine.name} compose build)")
         if "core-intel" in built:
             # core-intel's sqlite-vec, fetched here and checked against its pinned SHA-256: the image takes this copy, so its

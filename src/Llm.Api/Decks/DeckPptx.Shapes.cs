@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Llm.Api.Decks;
 
@@ -185,6 +186,38 @@ public static partial class DeckPptx
                 _ => "",
             };
             return inner.Length == 0 ? "" : $"<p:transition spd=\"{(speed is "slow" or "fast" ? speed : "med")}\">{inner}</p:transition>";
+        }
+    }
+
+    /// <summary>
+    /// A slide's own motion, read from a file: its transition by PowerPoint's name (the ones the deck knows; others are left to the file,
+    /// which keeps them while the slide is not changed) and its entrance animation (the effect of the first one the deck knows, and
+    /// whether the points come one at a time), so a slide changed here keeps how it came in.
+    /// </summary>
+    private static void ReadMotion(XElement root, DeckSlide slide)
+    {
+        if (root.Descendants(P + "transition").FirstOrDefault()?.Elements().FirstOrDefault(e => e.Name.Namespace == P) is { } t)
+        {
+            slide.Transition = t.Name.LocalName switch
+            {
+                "fade" => "fade", "push" => "push", "wipe" => "wipe", "split" => "split", "cover" => "cover", "pull" => "uncover", "zoom" => "zoom", "dissolve" => "dissolve",
+                "blinds" => "blinds", "checker" => "checker", "circle" => "circle", "diamond" => "diamond", "wheel" => "wheel", "comb" => "comb", "randomBar" => "bars", _ => null,
+            };
+        }
+        var entrances = root.Descendants(P + "cTn").Where(c => (string?)c.Attribute("presetClass") == "entr" && int.TryParse((string?)c.Attribute("presetID"), CultureInfo.InvariantCulture, out _)).ToList();
+        if (entrances.Count == 0)
+        {
+            return;
+        }
+        string? Effect(XElement c) => (string?)c.Attribute("presetID") switch
+        {
+            "10" => "fade", "2" => "fly", "23" or "53" => "zoom", "22" => "wipe", "9" => "dissolve", "3" => "blinds", "21" => "wheel", "6" => "circle", _ => null,
+        };
+        if (entrances.Select(Effect).FirstOrDefault(e => e is not null) is { } effect)
+        {
+            slide.Animation = effect;
+            // Several clicks (or one for a paragraph of a shape): the points come one at a time.
+            slide.Build = entrances.Count(c => (string?)c.Attribute("nodeType") == "clickEffect") > 1 ? "items" : "together";
         }
     }
 }

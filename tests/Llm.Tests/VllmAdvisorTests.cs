@@ -49,7 +49,8 @@ public sealed class VllmAdvisorTests
         Assert.True(stretched.Limits!.Yarn);
         Assert.Equal(131072, stretched.Limits.Context.Max);
         Assert.Contains(VllmAdvisor.Advise(At(EngineKinds.Vllm, 262144, true), plain, hw).Problems, p => p.Field == "context");
-        // Strata takes no rope settings.
+        // FreeToken takes it as vLLM does (--hf-overrides); Strata and Ollama take no rope settings.
+        Assert.DoesNotContain(VllmAdvisor.Advise(At(EngineKinds.FreeToken, 131072, true), plain, hw).Problems, p => p.Field is "context" or "yarn");
         var strata = VllmAdvisor.Advise(At(EngineKinds.Strata, 32768, true), plain, hw);
         Assert.Contains(strata.Problems, p => p.Field == "yarn" && p.Message.StartsWith("Strata cannot stretch", StringComparison.Ordinal));
 
@@ -61,6 +62,8 @@ public sealed class VllmAdvisorTests
             over["rope_scaling"]!["original_max_position_embeddings"]!.GetValue<int>(), over["max_position_embeddings"]!.GetValue<int>()));
         var sglang = ModelCatalog.ServerArgs(At(EngineKinds.Sglang, 100000, true), "/library", 1, trained: 32768);
         Assert.Equal("yarn", JsonNode.Parse(sglang[sglang.ToList().IndexOf("--json-model-override-args") + 1])!["rope_scaling"]!["rope_type"]!.GetValue<string>());
+        var freetoken = ModelCatalog.ServerArgs(At(EngineKinds.FreeToken, 100000, true), "/library", 1, trained: 32768);
+        Assert.Equal(3.06, JsonNode.Parse(freetoken[freetoken.ToList().IndexOf("--hf-overrides") + 1])!["rope_scaling"]!["factor"]!.GetValue<double>());
         var lmdeploy = ModelCatalog.ServerArgs(At(EngineKinds.Lmdeploy, 100000, true), "/library", 1, trained: 32768);
         Assert.Equal("3.06", lmdeploy[lmdeploy.ToList().IndexOf("--rope-scaling-factor") + 1]);
         // Within its training, or YaRN off: nothing.
@@ -387,5 +390,66 @@ public sealed class VllmAdvisorTests
         Assert.Contains(problems, p => p.Field == "kvCpuGb" && p.Error);
         Assert.Contains(problems, p => p.Field == "parallel" && p.Error && p.Message.Contains("1 to 8", StringComparison.Ordinal));
         Assert.DoesNotContain(ModelAdvisor.KindProblems(M()), p => p.Error);
+    }
+
+    private static VllmProfile Tiny(string architecture) =>
+        VllmAdvisor.Profile(JsonNode.Parse($$"""{"architectures":["{{architecture}}"],"num_hidden_layers":4,"num_attention_heads":8,"num_key_value_heads":2,"head_dim":64,"max_position_embeddings":32768,"rope_theta":1000000}""")!.AsObject(), GiB);
+
+    [Fact]
+    public void The_loop_add_on_is_vLLMs_for_the_architectures_it_has_adapters_for_on_one_GPU_a_copy_and_says_its_cost()
+    {
+        var hw = FakeHardware.Four96();
+        LocalModel Looped(int passes, string? adapter = null, string kind = EngineKinds.Vllm, string devices = "0")
+        {
+            var m = Model("m", 8192, devices, parallel: 1);
+            (m.EngineKind, m.LoopPasses, m.LoopAdapter) = (kind, passes, adapter);
+            return m;
+        }
+        var qwen = Tiny("Qwen3_5ForCausalLM");
+        var ok = VllmAdvisor.Advise(Looped(3), qwen, hw);
+        Assert.True(ok.Limits!.Loop);
+        Assert.DoesNotContain(ok.Problems, p => p.Error);
+        // Its cost: the middle half of the layers again, twice: half as much compute again; said, not blocking.
+        Assert.Contains(ok.Problems, p => p.Field == "loopCost" && !p.Error && p.Message.Contains("1.5 times", StringComparison.Ordinal));
+        // Off: nothing said, and an architecture without adapters has no switch.
+        Assert.DoesNotContain(VllmAdvisor.Advise(Looped(0), qwen, hw).Problems, p => p.Field.StartsWith("loop", StringComparison.Ordinal));
+        var llama = VllmAdvisor.Advise(Looped(3), Tiny("LlamaForCausalLM"), hw);
+        Assert.False(llama.Limits!.Loop);
+        Assert.Contains(llama.Problems, p => p.Field == "loop" && p.Error);
+        // 2 to 4 passes; an adapter is a .safetensors file; one GPU a copy.
+        Assert.Contains(VllmAdvisor.Advise(Looped(9), qwen, hw).Problems, p => p.Field == "loopPasses" && p.Error);
+        Assert.Contains(VllmAdvisor.Advise(Looped(3, "adapter.bin"), qwen, hw).Problems, p => p.Field == "loopAdapter" && p.Error);
+        Assert.DoesNotContain(VllmAdvisor.Advise(Looped(2, "looped/ckpt_200.safetensors"), qwen, hw).Problems, p => p.Field == "loopAdapter");
+        Assert.Contains(VllmAdvisor.Advise(Looped(3, devices: "0,1"), qwen, hw).Problems, p => p.Field == "loop" && p.Error);
+        // Another engine does not run it.
+        Assert.Contains(VllmAdvisor.Advise(Looped(3, kind: EngineKinds.Sglang), qwen, hw).Problems, p => p.Field == "loop" && p.Message.Contains("vLLM", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_loop_add_on_names_its_architecture_in_the_override_beside_YaRNs_and_sets_the_plugins_environment()
+    {
+        var m = Model("looped", 100000, "0", parallel: 1);
+        (m.Yarn, m.LoopPasses, m.LoopAdapter, m.LoopCd) = (true, 3, "looped/ckpt_200.safetensors", true);
+        var args = ModelCatalog.ServerArgs(m, "/library", 1, trained: 32768, architecture: "Qwen3_5ForCausalLM");
+        var over = JsonNode.Parse(args[args.ToList().IndexOf("--hf-overrides") + 1])!;
+        Assert.Equal("LoopedQwen3_5ForCausalLM", (string?)over["architectures"]![0]);
+        Assert.Equal("yarn", (string?)over["rope_scaling"]!["rope_type"]);
+        Assert.Single(args, a => a == "--hf-overrides");
+        var env = ModelCatalog.LoopEnvironment(m, "/library/").ToDictionary(e => e.Key, e => e.Value);
+        Assert.Equal(("3", "/library/looped/ckpt_200.safetensors", "0.15"), (env["VLLM_LOOPED_NUM_PASSES"], env["VLLM_LOOPED_CKPT"], env["VLLM_LOOPED_CD_OMEGA"]));
+        // Two passes take no LoopCD; no file means the plugin's own adapter; an unknown architecture or another engine runs as it is.
+        (m.LoopPasses, m.LoopAdapter) = (2, null);
+        env = ModelCatalog.LoopEnvironment(m, "/library").ToDictionary(e => e.Key, e => e.Value);
+        Assert.Equal(("v3.1", "0"), (env["VLLM_LOOPED_CKPT"], env["VLLM_LOOPED_CD_OMEGA"]));
+        Assert.DoesNotContain("LoopedLlamaForCausalLM", string.Join(' ', ModelCatalog.ServerArgs(m, "/library", 1, trained: 32768, architecture: "LlamaForCausalLM")));
+        Assert.Null(ModelCatalog.Looped(m, "LlamaForCausalLM"));
+        m.EngineKind = EngineKinds.Sglang;
+        Assert.Null(ModelCatalog.Looped(m, "Qwen3_5ForCausalLM"));
+        // The entries carry the environment of a looped model only.
+        var entry = ModelCatalog.VllmEntries(new LocalModel { Name = "l", File = "hf/x/l@r", EngineKind = EngineKinds.Vllm, LoopPasses = 4, Context = 8192 }, "/library", new Dictionary<string, int>(), new HashSet<int>(), 8100,
+            architecture: "Qwen3_5ForConditionalGeneration").Single();
+        Assert.Equal("4", entry.Env!["VLLM_LOOPED_NUM_PASSES"]);
+        Assert.Null(ModelCatalog.VllmEntries(new LocalModel { Name = "p", File = "hf/x/p@r", EngineKind = EngineKinds.Vllm, Context = 8192 }, "/library", new Dictionary<string, int>(), new HashSet<int>(), 8100,
+            architecture: "Qwen3_5ForConditionalGeneration").Single().Env);
     }
 }

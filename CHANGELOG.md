@@ -31,12 +31,25 @@ answers that run on to their final words.
 - **The prompt log answers questions.** A filter by the safeguards' verdict; a Numbers tab that counts every filtered
   row (tokens, cost, models, people, days, verdicts, project fit), as a file too; written reports with a focus, as Word
   or PDF, with the numbers; one prompt read against the person's history.
+- **Safeguard levels.** Strict, Standard, Relaxed and Off (and the admin's own), each rule saying which levels it applies at; a
+  level for a group, a role or a person, the strictest of a person's levels wins unless an exception names them, a default
+  level for everyone else, API keys take their owner's. The Levels tab shows what each level gets and what a person gets.
+- **Every option of every engine in the model form.** The Advanced box lists each engine's own options from its `--help`
+  (name, what it takes, its default, what it does), searchable; the ones Arena sets are locked; an option the engine does
+  not know is refused.
+- **More in decks.** Shapes of a slide's own (19 kinds), nine entrance animations (all at once or a point at a time, clicks
+  in Present, PowerPoint's own timing in the file), 15 transitions at three speeds; and **Starters**: eight built-in outlines
+  and one's own, saved from a deck and shared, a deck begun from one as it is or written for a topic.
 - **Runs go on to their final answer.** A task of dozens of tool rounds is answered after its last round: the cap of 8
   calls per answer is gone (the admin's ceiling is 200 by default). A model that calls the same tool with the same
   arguments a third time is told to answer with what it has, and the answer says why and offers to go on.
 
 ### :sparkles: New features & Enhancements
 
+- **Loop add-on for vLLM models**: a model's middle layers run 2 to 4 times a token with an adapter (Looped Qwen3.8-27B and the
+  like): passes, adapter file and LoopCD in the form, the plugin pinned in the vLLM image, the cost shown by the advisor.
+- **Engines to their latest**: llama.cpp b13024, SGLang 1.0.0, Ollama 0.40.21, Strata 0.2.28, stable-diffusion.cpp master-1202.
+  Stretch (YaRN) on vLLM, SGLang, LMDeploy and FreeToken too; a Loop switch for Strata's looped models.
 - **The admin area in four sections**: Organization, Infrastructure, Security, and Setup / Core Intel. Pages that moved
   redirect from their old addresses; the command menu, breadcrumbs and help find the new places.
 - **Usage outside a plan, booked to a project.** A key's requests name a project (`X-Arena-Project` or

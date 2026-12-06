@@ -89,7 +89,7 @@ public sealed class MediaModelsTests(AppFixture app)
             Files = [new() { Role = "diffusion", Path = "image/f/flux.gguf" }, new() { Role = "llm", Path = "image/f/qwen.gguf" }, new() { Role = "vae", Path = "image/f/vae.safetensors" }],
         };
         var sd = SdArgs.Of(flux);
-        Assert.Equal(["--max-vram", "2", "--diffusion-fa", "--steps", "4", "--cfg-scale", "1"], sd.Args);
+        Assert.Equal(["--max-vram", "2", "--flash-attn", "off,diffusion=on", "--steps", "4", "--cfg-scale", "1"], sd.Args);
         Assert.Null(sd.VaeGpuMb);
         var conf = SdArgs.Conf(sd, 7, true);
         Assert.StartsWith("gen=7\nwant=on\nmodel=FLUX.2-klein-4B\n", conf, StringComparison.Ordinal);
@@ -102,7 +102,7 @@ public sealed class MediaModelsTests(AppFixture app)
             Files = [new() { Role = "diffusion", Path = "video/w/wan.gguf" }, new() { Role = "t5xxl", Path = "video/w/t5.gguf" }],
         };
         var video = SdArgs.Of(wan);
-        Assert.Equal(["--max-vram", "3", "--diffusion-fa", "--vae-tiling", "--cfg-scale", "5", "--flow-shift", "5", "--sampling-method", "euler",
+        Assert.Equal(["--max-vram", "3", "--flash-attn", "off,diffusion=on", "--vae-tiling", "--cfg-scale", "5", "--flow-shift", "5", "--sampling-method", "euler",
             "--seed", "1", "--negative-prompt", "blurry, text"], video.Args);
         // On the GPU when 13 GB is free as it loads (today's VAE_GPU_MB), with 12 GB and its weights in RAM; else on the CPU.
         Assert.Equal(13312, video.VaeGpuMb);

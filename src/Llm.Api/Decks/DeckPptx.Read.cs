@@ -90,6 +90,7 @@ public static partial class DeckPptx
                     .SelectMany(s => s.Descendants(A + "p")).Select(p => string.Concat(p.Descendants(A + "t").Select(t => t.Value)).Trim()).Where(l => l.Length > 0);
                 slide.Notes = string.Join("\n", said) is { Length: > 0 } n ? n : null;
             }
+            ReadMotion(root, slide);
             // The layout that shows what it holds.
             var layoutType = package.Target(path, "slideLayout") is { } layoutPath ? (string?)package.Xml(layoutPath)?.Root?.Attribute("type") : null;
             if (slide.Layout != "title")

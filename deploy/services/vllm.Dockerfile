@@ -42,6 +42,21 @@ RUN site="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"]
  && printf '[vllm.general_plugins]\narena_gguf_rope = arena_gguf_rope:register\n' > "$site/arena_gguf_rope-1.dist-info/entry_points.txt" \
  && python3 -c "import importlib.metadata as m; assert 'arena_gguf_rope' in [e.name for e in m.entry_points(group='vllm.general_plugins')]; import arena_gguf_rope"
 
+# The loop add-on's vLLM plugin (vllm-looped-qwen38, MIT, github.com/jasontitus/loopedqwen; pure Python, no new dependencies):
+# a model with its loop add-on on runs the middle layers of Qwen 3.5 and Qwen 4 models several times a token. Its source is
+# pinned by commit and checked by SHA-256 (looped-fetch.py); pip changes neither vLLM nor torch (--no-deps). It registers
+# its architectures as vLLM starts: a model without the add-on is not touched, but vLLM's compile cache of every process moves to
+# a folder of its own by pass count. The adapter's weights (240 MB) are a library file, or the plugin downloads them: never in the image.
+ARG LOOPED_VERSION=0.3.1
+ARG LOOPED_COMMIT=e70db3bc26791b3ef1461dd451df47425dc059c0
+ARG LOOPED_SHA256=34e9c75e104f4bacb9cf5f4e898277b8727b43dcb30d33dd18950d8ef4247961
+COPY looped-fetch.py /tmp/looped-fetch.py
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python3 /tmp/looped-fetch.py /tmp/looped \
+ && python3 -m pip install --no-deps /tmp/looped \
+ && rm -rf /tmp/looped /tmp/looped-fetch.py \
+ && python3 -c "import importlib.metadata as m, vllm_looped_qwen38; assert 'looped_qwen38' in [e.name for e in m.entry_points(group='vllm.general_plugins')]; print('vllm-looped-qwen38', m.version('vllm-looped-qwen38'))"
+
 ENV HF_HUB_OFFLINE=1 \
     HF_HOME=/tmp/hf \
     VLLM_NO_USAGE_STATS=1 \

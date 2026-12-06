@@ -25,7 +25,7 @@ public sealed record LocalModelRequest(
     string? ExtraPreset, bool? Thinking, bool? Tools, decimal? InputPerMtok, decimal? OutputPerMtok, string[]? Clear = null, string? Devices = null,
     decimal? CachedInputPerMtok = null, string? EngineKind = null, string? Engine = null, int? Replicas = null, double? GpuMemoryUtilization = null,
     string? Quantization = null, string? SpecDecode = null, int? KvCpuGb = null, bool? Sleep = null, string? Fallback = null, string? KvTier = null, int? KvDiskGb = null,
-    string? ToolParser = null, string? ReasoningParser = null)
+    string? ToolParser = null, string? ReasoningParser = null, int? LoopPasses = null, string? LoopAdapter = null, bool? LoopCd = null)
 {
     /// <summary>A value to empty: a missing one is left as it is.</summary>
     public bool Clears(string field) => Clear?.Contains(field, StringComparer.OrdinalIgnoreCase) == true;
@@ -66,6 +66,17 @@ public static class ModelEndpoints
         g.MapGet("/library", LibraryAsync);
         ModelDiskEndpoints.Map(g);
         g.MapGet("/library/snapshots", SnapshotsAsync);
+        // Every flag of an engine (Advanced box of the model form), each with the field that sets it, when the app does: those are locked.
+        g.MapGet("/engine-flags/{kind}", (string kind) => EngineFlags.Of(kind) is { } c
+            ? Results.Ok(new
+            {
+                c.Kind, c.Version,
+                flags = EngineFlags.Listing(kind).Select(x => new
+                {
+                    x.Flag.Name, x.Flag.Aliases, x.Flag.Value, x.Flag.Kind, x.Flag.Choices, x.Flag.Default, x.Flag.Group, x.Flag.Help, lockedBy = x.LockedByField,
+                }),
+            })
+            : AuthEndpoints.Problem(404, "kind", "No engine of that kind has options to add."));
         g.MapPost("/advice", AdviceAsync);
         g.MapPost("", AddAsync);
         g.MapPatch("/{name}", UpdateAsync);
@@ -151,7 +162,7 @@ public static class ModelEndpoints
                 // it, as the gateway says them; its people at once (Parallel).
                 file = m.File, m.Projector, context = m.Context, window = ModelCatalog.Window(m), output = ModelCatalog.OutputLimit(m), m.MaxOutput, m.Placement, m.GpuLayers,
                 m.CpuMoe, m.KvType, m.Parallel, m.Ubatch,
-                m.Mtp, m.DraftHead, m.DraftMax, m.Yarn, m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty,
+                m.Mtp, m.DraftHead, m.DraftMax, m.Yarn, m.LoopPasses, m.LoopAdapter, m.LoopCd, m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty,
                 m.ExtraPreset, m.Thinking, m.Tools, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, price = Price(m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok),
                 vision = m.Projector is { Length: > 0 }, atGateway = At(m.Name) is not null, access = Access(m.Name),
                 profile = files.GetValueOrDefault(m.File),
@@ -172,7 +183,7 @@ public static class ModelEndpoints
                     ? new
                     {
                         engineKind = l.EngineKind, file = l.File, l.Projector, l.Context, l.MaxOutput, l.Placement, l.Devices, l.GpuLayers, l.CpuMoe, l.KvType, l.Parallel, l.Ubatch,
-                        l.Mtp, l.DraftHead, l.DraftMax, l.Yarn, l.ExtraPreset, l.Replicas, l.GpuMemoryUtilization, l.Quantization, l.SpecDecode, l.KvCpuGb, l.KvTier, l.KvDiskGb, l.Sleep,
+                        l.Mtp, l.DraftHead, l.DraftMax, l.Yarn, l.LoopPasses, l.LoopAdapter, l.LoopCd, l.ExtraPreset, l.Replicas, l.GpuMemoryUtilization, l.Quantization, l.SpecDecode, l.KvCpuGb, l.KvTier, l.KvDiskGb, l.Sleep,
                         l.ToolParser, l.ReasoningParser,
                     }
                     : null,
@@ -938,6 +949,10 @@ public static class ModelEndpoints
         Leave(draft, kind);
         Merge(draft, body, file);
         VllmDefaults(draft, body);
+        if (EngineFlags.Check(kind, draft.ExtraPreset) is { } badOptions)
+        {
+            return (AuthEndpoints.Problem(400, "extra", badOptions), null);
+        }
         if (TokenPrice.Check(draft.InputPerMtok, draft.CachedInputPerMtok, draft.OutputPerMtok, prices) is { } price)
         {
             return (AuthEndpoints.Problem(400, "price", price), null);
@@ -996,6 +1011,10 @@ public static class ModelEndpoints
         here.Left = null;
         var back = m.Left is { } left ? JsonSerializer.Deserialize<LocalModel>(left) : null;
         var across = m.EngineKind == EngineKinds.LlamaCpp || to == EngineKinds.LlamaCpp;
+        // Its options (Advanced) are its kind's own flags: none go to another, and a move back takes up the ones it left.
+        m.ExtraPreset = back is not null && back.EngineKind == to ? back.ExtraPreset : null;
+        // The loop add-on is vLLM's: a move to another kind leaves it off, and a move back to vLLM takes up what it left.
+        (m.LoopPasses, m.LoopAdapter, m.LoopCd) = back is not null && back.EngineKind == to && to == EngineKinds.Vllm ? (back.LoopPasses, back.LoopAdapter, back.LoopCd) : (0, null, true);
         if (m.EngineKind == EngineKinds.LlamaCpp)
         {
             // llama.cpp's own: its projector, layers by hand, experts in RAM, prompt step, YaRN, preset lines, MTP and draft.
@@ -1113,9 +1132,9 @@ public static class ModelEndpoints
     /// <summary>Every setting of <paramref name="from"/> onto <paramref name="m"/>, and those it left on another kind (its name, its move and when it was added stay).</summary>
     internal static void Assign(LocalModel m, LocalModel from)
     {
-        (m.File, m.Projector, m.Context, m.MaxOutput, m.Placement, m.GpuLayers, m.CpuMoe, m.KvType, m.Parallel, m.Ubatch, m.Mtp, m.DraftHead, m.DraftMax, m.Yarn) =
+        (m.File, m.Projector, m.Context, m.MaxOutput, m.Placement, m.GpuLayers, m.CpuMoe, m.KvType, m.Parallel, m.Ubatch, m.Mtp, m.DraftHead, m.DraftMax, m.Yarn, m.LoopPasses, m.LoopAdapter, m.LoopCd) =
             (from.File, from.Projector, from.Context, from.MaxOutput, from.Placement, from.GpuLayers, from.CpuMoe, from.KvType, from.Parallel, from.Ubatch, from.Mtp,
-                from.DraftHead, from.DraftMax, from.Yarn);
+                from.DraftHead, from.DraftMax, from.Yarn, from.LoopPasses, from.LoopAdapter, from.LoopCd);
         (m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty, m.ExtraPreset, m.Thinking, m.Tools, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, m.Devices) =
             (from.Temperature, from.TopP, from.TopK, from.MinP, from.PresencePenalty, from.ExtraPreset, from.Thinking, from.Tools, from.InputPerMtok, from.CachedInputPerMtok,
                 from.OutputPerMtok, from.Devices);
@@ -1144,6 +1163,9 @@ public static class ModelEndpoints
         m.DraftHead = body.Clears("draftHead") ? null : body.DraftHead is { } h ? (h.Trim() is { Length: > 0 } head ? head : null) : m.DraftHead;
         m.DraftMax = body.DraftMax ?? m.DraftMax;
         m.Yarn = body.Yarn ?? m.Yarn;
+        m.LoopPasses = body.LoopPasses ?? m.LoopPasses;
+        m.LoopAdapter = body.Clears("loopAdapter") ? null : body.LoopAdapter is { } la ? (la.Trim() is { Length: > 0 } adapter ? adapter : null) : m.LoopAdapter;
+        m.LoopCd = body.LoopCd ?? m.LoopCd;
         m.Temperature = body.Clears("temperature") ? null : body.Temperature ?? m.Temperature;
         m.TopP = body.Clears("topP") ? null : body.TopP ?? m.TopP;
         m.TopK = body.Clears("topK") ? null : body.TopK ?? m.TopK;

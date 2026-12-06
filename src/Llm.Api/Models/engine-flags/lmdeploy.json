@@ -1,0 +1,919 @@
+{
+  "kind": "lmdeploy",
+  "version": "0.18.0",
+  "flags": [
+    {
+      "name": "--adapters",
+      "aliases": [],
+      "value": "[ADAPTERS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Used to set path(s) of lora adapter(s). One can input key-value pairs in xxx=yyy format for multiple lora adapters. If only have one adapter, one can only input the path of the adapter. Default: None. Type: str"
+    },
+    {
+      "name": "--allow-credentials",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Whether to allow credentials for cors. Default: False"
+    },
+    {
+      "name": "--allow-headers",
+      "aliases": [],
+      "value": "ALLOW_HEADERS [ALLOW_HEADERS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "A list of allowed http headers for cors. Default: ['*']. Type: str"
+    },
+    {
+      "name": "--allow-methods",
+      "aliases": [],
+      "value": "ALLOW_METHODS [ALLOW_METHODS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "A list of allowed http methods for cors. Default: ['*']. Type: str"
+    },
+    {
+      "name": "--allow-origins",
+      "aliases": [],
+      "value": "ALLOW_ORIGINS [ALLOW_ORIGINS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "A list of allowed origins for cors. Default: ['*']. Type: str"
+    },
+    {
+      "name": "--allow-terminate-by-client",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Enable server to be terminated by request from client. Default: False"
+    },
+    {
+      "name": "--allowed-media-domains",
+      "aliases": [],
+      "value": "ALLOWED_MEDIA_DOMAINS [ALLOWED_MEDIA_DOMAINS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Exact hostnames allowed for HTTP(S) media URLs. Default: None. Type: str"
+    },
+    {
+      "name": "--api-keys",
+      "aliases": [],
+      "value": "[API_KEYS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Optional list of space separated API keys. Default: None. Type: str"
+    },
+    {
+      "name": "--async",
+      "aliases": [],
+      "value": "{0,1}",
+      "kind": "choice",
+      "choices": [
+        "0",
+        "1"
+      ],
+      "default": "1, enabled",
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "Enable async execution . Set to 0 to disable async mode, 1 to enable it. Type: int"
+    },
+    {
+      "name": "--backend",
+      "aliases": [],
+      "value": "{pytorch,turbomind}",
+      "kind": "choice",
+      "choices": [
+        "pytorch",
+        "turbomind"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Set the inference backend. Default: turbomind. Type: str"
+    },
+    {
+      "name": "--cache-block-seq-len",
+      "aliases": [],
+      "value": "CACHE_BLOCK_SEQ_LEN",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The length of the token sequence in a k/v block. For Turbomind Engine, if the GPU compute capability is >= 8.0, it should be a multiple of 32, otherwise it should be a multiple of 64. For Pytorch Engine, if Lora Adapter is specified, this parameter will be ignored. Default: 64. Type: int"
+    },
+    {
+      "name": "--cache-max-entry-count",
+      "aliases": [],
+      "value": "CACHE_MAX_ENTRY_COUNT",
+      "kind": "float",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The percentage of free gpu memory occupied by the k/v cache, excluding weights . Default: 0.8. Type: float"
+    },
+    {
+      "name": "--chat-template",
+      "aliases": [],
+      "value": "CHAT_TEMPLATE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "A JSON file or string that specifies the chat template configuration. Please refer to https://lmdeploy.readth edocs.io/en/latest/advance/chat_template.html for the specification. Default: None. Type: str"
+    },
+    {
+      "name": "--communicator",
+      "aliases": [],
+      "value": "{nccl,native,cuda-ipc}",
+      "kind": "choice",
+      "choices": [
+        "nccl",
+        "native",
+        "cuda-ipc"
+      ],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "Communication backend for multi-GPU inference. The \"native\" option is deprecated and serves as an alias for \"cuda-ipc\". Default: nccl. Type: str"
+    },
+    {
+      "name": "--cp",
+      "aliases": [],
+      "value": "CP",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "context parallelism size in attention for turbomind backend, tp must be a multiple of cp. Default: 1. Type: int"
+    },
+    {
+      "name": "--cudagraph-capture-batch-sizes",
+      "aliases": [],
+      "value": "CUDAGRAPH_CAPTURE_BATCH_SIZES [CUDAGRAPH_CAPTURE_BATCH_SIZES ...]",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Batch sizes to capture CUDA graphs for in the PyTorch engine. If not specified, the engine infers them from max_batch_size. max_batch_size is always captured. Default: None. Type: int"
+    },
+    {
+      "name": "--device",
+      "aliases": [],
+      "value": "{cuda,ascend,maca,camb}",
+      "kind": "choice",
+      "choices": [
+        "cuda",
+        "ascend",
+        "maca",
+        "camb"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The device type of running. Default: cuda. Type: str"
+    },
+    {
+      "name": "--disable-fastapi-docs",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Disable FastAPI's OpenAPI schema, Swagger UI, and ReDoc endpoint. Default: False"
+    },
+    {
+      "name": "--disable-metrics",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "disable metrics system. Default: False"
+    },
+    {
+      "name": "--dist-init-addr",
+      "aliases": [],
+      "value": "DIST_INIT_ADDR",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "(the engine's help says nothing more about it)"
+    },
+    {
+      "name": "--distributed-executor-backend",
+      "aliases": [],
+      "value": "{uni,mp,ray}",
+      "kind": "choice",
+      "choices": [
+        "uni",
+        "mp",
+        "ray"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The distributed executor backend for pytorch engine. Default: None. Type: str"
+    },
+    {
+      "name": "--dllm-block-length",
+      "aliases": [],
+      "value": "DLLM_BLOCK_LENGTH",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Block length for dllm. Default: None. Type: int"
+    },
+    {
+      "name": "--dllm-confidence-threshold",
+      "aliases": [],
+      "value": "DLLM_CONFIDENCE_THRESHOLD",
+      "kind": "float",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The confidence threshold for dllm. Default: 0.85. Type: float"
+    },
+    {
+      "name": "--dllm-denoising-steps",
+      "aliases": [],
+      "value": "DLLM_DENOISING_STEPS",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The number of denoising steps for dllm. Default: None. Type: int"
+    },
+    {
+      "name": "--dllm-unmasking-strategy",
+      "aliases": [],
+      "value": "{low_confidence_dynamic,low_confidence_static,sequential}",
+      "kind": "choice",
+      "choices": [
+        "low_confidence_dynamic",
+        "low_confidence_static",
+        "sequential"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The unmasking strategy for dllm. Default: low_confidence_dynamic. Type: str"
+    },
+    {
+      "name": "--download-dir",
+      "aliases": [],
+      "value": "DOWNLOAD_DIR",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Directory to download and load the weights, default to the default cache directory of huggingface. Type: str"
+    },
+    {
+      "name": "--dp",
+      "aliases": [],
+      "value": "DP",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "data parallelism. dp_rank is required when pytorch engine is used. Default: 1. Type: int"
+    },
+    {
+      "name": "--dtype",
+      "aliases": [],
+      "value": "{auto,float16,bfloat16}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "float16",
+        "bfloat16"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "data type for model weights and activations. The \"auto\" option will use FP16 precision for FP32 and FP16 models, and BF16 precision for BF16 models. This option will be ignored if the model is a quantized model. Default: auto. Type: str"
+    },
+    {
+      "name": "--eager-mode",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Whether to enable eager mode. If True, cuda graph would be disabled. Default: False"
+    },
+    {
+      "name": "--empty-init",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Build the PyTorch runtime without loading model weights or KV cache. Use checkpoint-engine IPC to load weights, then wake kv_cache explicitly. Default: False"
+    },
+    {
+      "name": "--enable-abort-handling",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Enable server to handle client abort requests. Default: False"
+    },
+    {
+      "name": "--enable-eplb",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "enable eplb for specified model. Default: False"
+    },
+    {
+      "name": "--enable-microbatch",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "enable microbatch for specified model. Default: False"
+    },
+    {
+      "name": "--enable-prefix-caching",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Enable cache and match prefix. Default: False"
+    },
+    {
+      "name": "--enable-return-routed-experts",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Whether to output routed expert ids for replay. Default: False"
+    },
+    {
+      "name": "--ep",
+      "aliases": [],
+      "value": "EP",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "expert parallelism. dp is required when pytorch engine is used. Default: 1. Type: int"
+    },
+    {
+      "name": "--generation-config",
+      "aliases": [],
+      "value": "GENERATION_CONFIG",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The folder path to the generation config. Defaults to \"auto\", the generation config will be loaded from model path. If set to \"lmdeploy\", no generation config is loaded, lmdeploy defaults will be used. If set to a folder path, the generation config will be loaded from the specified folder path. Type: str"
+    },
+    {
+      "name": "--hf-overrides",
+      "aliases": [],
+      "value": "HF_OVERRIDES",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Extra arguments to be forwarded to the HuggingFace config. Default: None. Type: loads"
+    },
+    {
+      "name": "--kernel-block-size",
+      "aliases": [],
+      "value": "KERNEL_BLOCK_SIZE",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The length of the token sequence in a k/v block for kernels. Only supported by Pytorch Engine. When set to a different value than --cache-block-seq-len, memory allocators and prefix cache use --cache-block-seq-len as the block size, while kernels use --kernel-block- size. Default: -1. Type: int"
+    },
+    {
+      "name": "--kv-transfer-config",
+      "aliases": [],
+      "value": "KV_TRANSFER_CONFIG",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "External KV-cache connector configuration for the PyTorch engine. Mooncake Store requires MOONCAKE_CONFIG_PATH (or kv_connector_extra_config.mooncake_config_path) and does not support distributed_executor_backend=\"mp\". Example: '{\"kv_connector\":\"MooncakeStoreConnector\",\"kv _role\":\"kv_both\"}'. Default: None. Type: loads"
+    },
+    {
+      "name": "--language-model-only",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Run as text-only LLM: do not load vision/multimodal encoder modules. Default: False"
+    },
+    {
+      "name": "--log-level",
+      "aliases": [],
+      "value": "{CRITICAL,FATAL,ERROR,WARN,WARNING,INFO,DEBUG,NOTSET,REQUEST}",
+      "kind": "choice",
+      "choices": [
+        "CRITICAL",
+        "FATAL",
+        "ERROR",
+        "WARN",
+        "WARNING",
+        "INFO",
+        "DEBUG",
+        "NOTSET",
+        "REQUEST"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Set the log level. Default: WARNING. Type: str"
+    },
+    {
+      "name": "--logprobs-mode",
+      "aliases": [],
+      "value": "{None,raw_logits,raw_logprobs}",
+      "kind": "choice",
+      "choices": [
+        "None",
+        "raw_logits",
+        "raw_logprobs"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The mode of logprobs. Default: None. Type: str"
+    },
+    {
+      "name": "--max-batch-size",
+      "aliases": [],
+      "value": "MAX_BATCH_SIZE",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Maximum batch size. If not specified, the engine will automatically set it according to the device. Default: None. Type: int"
+    },
+    {
+      "name": "--max-concurrent-requests",
+      "aliases": [],
+      "value": "MAX_CONCURRENT_REQUESTS",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "This refers to the number of concurrent requests that the server can handle. The server is designed to process the engine’s tasks once the maximum number of concurrent requests is reached, regardless of any additional requests sent by clients concurrently during that time. Default to None. Type: int"
+    },
+    {
+      "name": "--max-log-len",
+      "aliases": [],
+      "value": "MAX_LOG_LEN",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Max number of prompt characters or prompt tokens being printed in log. Default: Unlimited. Type: int"
+    },
+    {
+      "name": "--max-prefill-iters",
+      "aliases": [],
+      "value": "MAX_PREFILL_ITERS",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "the max number of forward passes in prefill stage. Default: 1. Type: int"
+    },
+    {
+      "name": "--max-prefill-token-num",
+      "aliases": [],
+      "value": "MAX_PREFILL_TOKEN_NUM",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "the max number of tokens per iteration during prefill. Default: 8192. Type: int"
+    },
+    {
+      "name": "--migration-backend",
+      "aliases": [],
+      "value": "{DLSlime,Mooncake}",
+      "kind": "choice",
+      "choices": [
+        "DLSlime",
+        "Mooncake"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "kvcache migration management backend when PD disaggregation. Default: DLSlime. Type: str"
+    },
+    {
+      "name": "--model-format",
+      "aliases": [],
+      "value": "{hf,awq,gptq,compressed-tensors,fp8,mxfp4}",
+      "kind": "choice",
+      "choices": [
+        "hf",
+        "awq",
+        "gptq",
+        "compressed-tensors",
+        "fp8",
+        "mxfp4"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The format of input model. `hf` means `hf_llama`, `awq` and `gptq` refer to 4-bit grouped quantization, `compressed-tensors` refers to pack-quantized grouped int4 checkpoints and is usually auto-detected from the model config, `fp8` refers to blocked fp8 checkpoints, and `mxfp4` refers to MXFP4 expert weights. Default: None. Type: str"
+    },
+    {
+      "name": "--model-name",
+      "aliases": [],
+      "value": "MODEL_NAME",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The name of the served model. It can be accessed by the RESTful API `/v1/models`. If it is not specified, `model_path` will be adopted. Default: None. Type: str"
+    },
+    {
+      "name": "--moe-a2a-backend",
+      "aliases": [],
+      "value": "{auto,default,deepep}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "default",
+        "deepep"
+      ],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "Communication backend for MoE all-to-all. The \"auto\" option selects \"default\" for single-node inference and \"deepep\" for multi-node inference. Type: str"
+    },
+    {
+      "name": "--nnodes",
+      "aliases": [],
+      "value": "NNODES",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The total node nums. Default: 1. Type: int"
+    },
+    {
+      "name": "--node-rank",
+      "aliases": [],
+      "value": "NODE_RANK",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The current node rank. Default: 0. Type: int"
+    },
+    {
+      "name": "--num-gpu-blocks",
+      "aliases": [],
+      "value": "NUM_GPU_BLOCKS",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Explicit number of GPU KV cache blocks for PyTorch engine. Use 0 to auto-size from cache-max-entry-count. Default: 0. Type: int"
+    },
+    {
+      "name": "--num-tokens-per-iter",
+      "aliases": [],
+      "value": "NUM_TOKENS_PER_ITER",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "the number of tokens processed in a forward pass. Default: 0. Type: int"
+    },
+    {
+      "name": "--piecewise-cudagraph-max-tokens",
+      "aliases": [],
+      "value": "PIECEWISE_CUDAGRAPH_MAX_TOKENS",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Enable piecewise CUDA graph in the PyTorch engine and capture prefill token buckets up to this value. If not specified, piecewise CUDA graph is disabled. Default: None. Type: int"
+    },
+    {
+      "name": "--prefix-cache-decode-state-interval",
+      "aliases": [],
+      "value": "PREFIX_CACHE_DECODE_STATE_INTERVAL",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Token interval for SSM decode-state prefix-cache checkpoints. 0 disables decode checkpoint saves while keeping prefill/chunk checkpoints. Use a positive multiple of block size only for long SSM decoding where later requests can reuse decode prefixes; smaller values improve hit granularity but use more checkpoint memory and copy work. Only used by the PyTorch engine. Default: 0. Type: int"
+    },
+    {
+      "name": "--prefix-cache-state-budget",
+      "aliases": [],
+      "value": "PREFIX_CACHE_STATE_BUDGET",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Extra SSM state-cache slots budgeted for prefix-cache checkpoints. 0 adds no extra slots, but checkpoints may borrow idle runtime state slots. Only used by the PyTorch engine. Default: 0. Type: int"
+    },
+    {
+      "name": "--proxy-url",
+      "aliases": [],
+      "value": "PROXY_URL",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The proxy url for api server. Default: None. Type: str"
+    },
+    {
+      "name": "--quant-policy",
+      "aliases": [],
+      "value": "QUANT_POLICY",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "KV cache quant policy: none/int4/int8/fp8/fp8_e5m2/turbo_quant (or 0/4/8/16/17/42). For DSA models, fp8 uses the fp8_ds_mla layout. Default: 0. Type: _parse"
+    },
+    {
+      "name": "--reasoning-parser",
+      "aliases": [],
+      "value": "REASONING_PARSER",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The registered reasoning parser name: dict_keys(['default', 'deepseek-v3', 'deepseek-v4', 'deepseek-v32', 'deepseek-v3.2']). Legacy names: ['qwen-qwq', 'intern-s1', 'deepseek-r1']. Default to None. Type: str"
+    },
+    {
+      "name": "--revision",
+      "aliases": [],
+      "value": "REVISION",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The specific model version to use. It can be a branch name, a tag name, or a commit id. If unspecified, will use the default version. Type: str"
+    },
+    {
+      "name": "--role",
+      "aliases": [],
+      "value": "{Hybrid,Prefill,Decode}",
+      "kind": "choice",
+      "choices": [
+        "Hybrid",
+        "Prefill",
+        "Decode"
+      ],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "Hybrid for Non-Disaggregated Engine; Prefill for Disaggregated Prefill Engine; Decode for Disaggregated Decode Engine. Default: Hybrid. Type: str"
+    },
+    {
+      "name": "--rope-scaling-factor",
+      "aliases": [],
+      "value": "ROPE_SCALING_FACTOR",
+      "kind": "float",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "TurboMind engine arguments",
+      "help": "Rope scaling factor. Default: 0.0. Type: float"
+    },
+    {
+      "name": "--server-name",
+      "aliases": [],
+      "value": "SERVER_NAME",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Host ip for serving. Default: 0.0.0.0. Type: str"
+    },
+    {
+      "name": "--server-port",
+      "aliases": [],
+      "value": "SERVER_PORT",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Server port. Effective default is 23333 when unset. In DP mode with --proxy-url, ports are auto-selected unless this flag is explicitly set. Type: int"
+    },
+    {
+      "name": "--session-len",
+      "aliases": [],
+      "value": "SESSION_LEN",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "The max session length of a sequence. Default: None. Type: int"
+    },
+    {
+      "name": "--speculative-algorithm",
+      "aliases": [],
+      "value": "{eagle,eagle3,deepseek_mtp,hy3_mtp,qwen3_5_mtp,dflash}",
+      "kind": "choice",
+      "choices": [
+        "eagle",
+        "eagle3",
+        "deepseek_mtp",
+        "hy3_mtp",
+        "qwen3_5_mtp",
+        "dflash"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Speculative decoding arguments",
+      "help": "The speculative algorithm to use. `None` means speculative decoding is disabled. Default: None. Type: str"
+    },
+    {
+      "name": "--speculative-dflash-block-size",
+      "aliases": [],
+      "value": "SPECULATIVE_DFLASH_BLOCK_SIZE",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Speculative decoding arguments",
+      "help": "DFlash only. Runtime draft block length, including the current target token. Overrides --speculative-num- draft-tokens with block_size - 1 proposed tokens and must not exceed the DFlash checkpoint block_size. Default: None. Type: int"
+    },
+    {
+      "name": "--speculative-draft-model",
+      "aliases": [],
+      "value": "SPECULATIVE_DRAFT_MODEL",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Speculative decoding arguments",
+      "help": "The path to speculative draft model. Default: None. Type: str"
+    },
+    {
+      "name": "--speculative-num-draft-tokens",
+      "aliases": [],
+      "value": "SPECULATIVE_NUM_DRAFT_TOKENS",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Speculative decoding arguments",
+      "help": "The number of speculative tokens to generate per step. Default: 1. Type: int"
+    },
+    {
+      "name": "--ssl",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Enable SSL. Requires OS Environment variables 'SSL_KEYFILE' and 'SSL_CERTFILE'. Default: False"
+    },
+    {
+      "name": "--tool-call-parser",
+      "aliases": [],
+      "value": "TOOL_CALL_PARSER",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The registered tool parser name dict_keys(['deepseek-v32', 'deepseek-v4', 'glm47', 'internlm', 'intern-s1', 'qwen3coder', 'interns2-preview', 'kimi_k2', 'kimi-k2', 'llama3', 'qwen', 'qwen2d5', 'qwen3']). Default to None. Type: str"
+    },
+    {
+      "name": "--tp",
+      "aliases": [],
+      "value": "TP",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "PyTorch engine arguments",
+      "help": "GPU number used in tensor parallelism. Should be 2^n. Default: 1. Type: int"
+    },
+    {
+      "name": "--trust-remote-code",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Whether to trust remote code from model repositories. Default: False"
+    },
+    {
+      "name": "--vision-max-batch-size",
+      "aliases": [],
+      "value": "VISION_MAX_BATCH_SIZE",
+      "kind": "int",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Vision model arguments",
+      "help": "the vision model batch size. Default: 1. Type: int"
+    }
+  ]
+}

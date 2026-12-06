@@ -626,10 +626,12 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `gitleaks` | 8.30.1 | MIT |
 | `lean4` | 4.35.0 | Apache-2.0 |
 | `lmdeploy` | 0.18.0 | Apache-2.0 |
+| `ollama` | 0.40.21 | MIT |
 | `opengrep` | 1.33.1 | LGPL-2.1-only |
-| `sglang` | 0.5.23 | Apache-2.0 |
+| `sglang` | 1.0.0 | Apache-2.0 |
 | `trivy` | 0.76.2 | Apache-2.0 |
 | `vllm` | 0.34.0 | Apache-2.0 |
+| `vllm-looped-qwen38` | 0.3.1 | MIT |
 
 ## Base images
 
@@ -644,8 +646,8 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `mcr.microsoft.com/dotnet/sdk` | 10.0 | LicenseRef-Distribution-Packages |
 | `mcr.microsoft.com/dotnet/sdk` | 10.0-noble | LicenseRef-Distribution-Packages |
 | `node` | 26.14.0-trixie-slim | LicenseRef-Distribution-Packages |
-| `ollama/ollama` | 0.40.18 | MIT AND LicenseRef-Distribution-Packages |
 | `pgvector/pgvector` | 0.8.7-pg16-bookworm | PostgreSQL AND LicenseRef-Distribution-Packages |
+| `python` | 3.12-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim-bookworm | LicenseRef-Distribution-Packages |
 | `vllm/vllm-openai` | v0.34.0 | Apache-2.0 AND LicenseRef-Distribution-Packages |

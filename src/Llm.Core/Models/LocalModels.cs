@@ -87,6 +87,15 @@ public sealed class LocalModel
     public int DraftMax { get; set; } = 3;
     /// <summary>A context past the one it was trained for, stretched with YaRN.</summary>
     public bool Yarn { get; set; }
+    /// <summary>
+    /// The loop add-on (vLLM, one GPU): how many times the model's middle layers run for each token (2 to 4; 0: off). A small adapter,
+    /// trained for the model, goes with them (see <see cref="LoopAdapter"/>); the base weights are not changed.
+    /// </summary>
+    public int LoopPasses { get; set; }
+    /// <summary>The loop adapter: a .safetensors file in the library (its .json beside it), or null for the plugin's own (it downloads it from Hugging Face).</summary>
+    public string? LoopAdapter { get; set; }
+    /// <summary>Whether the last pass is stepped on from the one before it (LoopCD, costs nothing); only from three passes.</summary>
+    public bool LoopCd { get; set; } = true;
     /// <summary>Sampling for requests that set none; null: the model's own recommendation (its file), else the engine's.</summary>
     public double? Temperature { get; set; }
     public double? TopP { get; set; }

@@ -779,6 +779,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.KvTier).HasMaxLength(20);
             e.Property(m => m.DraftHead).HasMaxLength(1000);
             e.Property(m => m.DraftMax).HasDefaultValue(3);
+            e.Property(m => m.LoopPasses).HasDefaultValue(0);
+            e.Property(m => m.LoopAdapter).HasMaxLength(1000);
+            e.Property(m => m.LoopCd).HasDefaultValue(true);
             e.Property(m => m.ExtraPreset).HasMaxLength(4000);
             e.Property(m => m.Left).HasColumnType("jsonb");
             e.OwnsOne(m => m.Move, mv => mv.ToJson());

@@ -23,6 +23,7 @@ import http.client
 import http.server
 import json
 import os
+import re
 import signal
 import socket
 import socketserver
@@ -64,6 +65,13 @@ def plan(argv: list[str]) -> dict:
     env = {"OLLAMA_MODELS": MODELS, "OLLAMA_NUM_PARALLEL": parallel, "OLLAMA_CONTEXT_LENGTH": context, "OLLAMA_KV_CACHE_TYPE": kv,
            "OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KEEP_ALIVE": "-1", "OLLAMA_MAX_LOADED_MODELS": "1", "OLLAMA_NO_CLOUD": "1",
            "OLLAMA_NOPRUNE": "1"}
+    # The admin's own settings (Advanced): --env NAME=VALUE, Ollama's environment variables (the app refuses the ones it sets).
+    for i, a in enumerate(argv[:-1]):
+        if a == "--env":
+            key, sep, val = argv[i + 1].partition("=")
+            if not sep or not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) or not key.startswith(("OLLAMA_", "LLAMA_ARG_", "CUDA_", "GGML_")):
+                raise ValueError(f"--env takes NAME=VALUE for one of Ollama's variables, not {argv[i + 1]}")
+            env[key] = val
     return {"path": path, "name": name, "host": host, "port": int(port), "modelfile": modelfile, "env": env}
 
 

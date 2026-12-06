@@ -53,7 +53,7 @@ public static class SdArgs
         }
         if (m.FlashAttention)
         {
-            args.Add("--diffusion-fa");
+            args.AddRange(["--flash-attn", "off,diffusion=on"]);
         }
         if (m.VaeTiling)
         {

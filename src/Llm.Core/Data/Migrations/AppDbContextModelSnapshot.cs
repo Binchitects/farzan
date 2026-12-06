@@ -7297,6 +7297,20 @@ namespace Llm.Core.Data.Migrations
                     b.Property<string>("Left")
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("LoopAdapter")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("LoopCd")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("LoopPasses")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<int?>("MaxOutput")
                         .HasColumnType("integer");
 

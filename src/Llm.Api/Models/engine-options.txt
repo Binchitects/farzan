@@ -1,10 +1,11 @@
 # llama-server's long option names: the keys an engine preset may use. A preset with any
-# other key stops the engine (llama.cpp build 10902). After an engine upgrade:
+# other key stops the engine (llama.cpp build 13024). After an engine upgrade:
 #   docker compose exec llamacpp /app/llama-server --help | grep -oE '(^|[ ,])--[a-z0-9][a-z0-9-]*' | sed 's/^[ ,]*--//' | sort -u
 adaptive-decay
 adaptive-target
 agent
 alias
+allow-unauthenticated-tools
 api-key
 api-key-file
 api-prefix
@@ -25,6 +26,8 @@ chat-template-kwargs
 checkpoint-min-step
 check-tensors
 completion-bash
+connect
+connect-code
 cont-batching
 context-shift
 control-vector
@@ -49,7 +52,6 @@ cpu-strict-batch-draft
 cpu-strict-draft
 ctx-checkpoints
 ctx-size
-defrag-thold
 device
 device-draft
 docker-repo
@@ -126,6 +128,7 @@ lora-scaled
 main-gpu
 mcp-servers-config
 mcp-servers-json
+media-allow-private-urls
 media-path
 metrics
 min-p
@@ -142,8 +145,11 @@ model-draft
 models-autoload
 models-dir
 models-max
+models-memory-margin
 models-preset
 model-url
+moe-cache-cpu-share
+moe-cache-mib
 mtmd-batch-max-tokens
 n-cpu-ffn
 n-cpu-moe
@@ -182,6 +188,7 @@ no-warmup
 no-webui
 no-webui-mcp-proxy
 n-predict
+n-ubatch
 numa
 offline
 op-offload
@@ -191,6 +198,7 @@ override-tensor-draft
 parallel
 path
 perf
+ple
 poll
 poll-batch
 poll-batch-draft
@@ -222,10 +230,12 @@ rope-freq-base
 rope-freq-scale
 rope-scale
 rope-scaling
+rpc
 samplers
 sampler-seq
 sampling-seq
 seed
+shard
 skip-chat-parsing
 sleep-idle-seconds
 slot-prompt-similarity
@@ -247,6 +257,7 @@ spec-draft-n-cpu-moe
 spec-draft-ngl
 spec-draft-n-max
 spec-draft-n-min
+spec-draft-n-ubatch
 spec-draft-override-tensor
 spec-draft-p-min
 spec-draft-poll
@@ -254,6 +265,7 @@ spec-draft-poll-batch
 spec-draft-prio
 spec-draft-prio-batch
 spec-draft-p-split
+spec-draft-sampling
 spec-draft-threads
 spec-draft-threads-batch
 spec-draft-type-k
@@ -298,15 +310,20 @@ timeout
 tools
 tools-runtime
 top-k
+top-n-sigma
 top-nsigma
 top-p
+tts-lang
+tts-voice
 typical
 typical-p
 ubatch-size
 ui
+ui-agent
 ui-config
 ui-config-file
 ui-mcp-proxy
+ui-mcp-proxy-allow-private-urls
 usage
 verbose
 verbosity

@@ -79,6 +79,39 @@ describe('admin models: vLLM', () => {
     expect(sent).toMatchObject({ name: 'gpt-oss-120b', engineKind: 'vllm', file: 'hf/openai/gpt-oss-120b@main', devices: '2,3', replicas: 2, sleep: false, fallback: 'Qwen', kvType: 'fp8', maxOutput: 8192 })
   })
 
+  it('offers the loop add-on for a model it has adapters for: passes, its adapter and LoopCD, sent with the model and said what it costs', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/models': () => ({ json: { engine: engine(), small: null, models } }),
+      'GET /api/admin/models/library': () => ({ json: [] }),
+      'GET /api/admin/models/library/snapshots': () => ({ json: snapshots }),
+      'GET /api/admin/models/media/files': () => ({ json: [] }),
+      'POST /api/admin/models/advice': () => ({
+        json: {
+          ...advice,
+          limits: { ...advice.limits, loop: true },
+          problems: [{ field: 'loopCost', message: 'The middle layers run 3 times a token: about 1.5 times the compute of the model as it is.', error: false }],
+        },
+      }),
+      'POST /api/admin/models': () => ({ status: 201, json: { restarting: true, warning: null } }),
+    })
+    renderApp('/admin/models')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a model' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a model' })
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'File or model' }))
+    await userEvent.click(await screen.findByRole('option', { name: /gpt-oss-120b@main · .* · vLLM/ }))
+    const form = await within(dialog).findByRole('form', { name: 'The vLLM model' })
+    // Off by default: only the switch's passes are there.
+    await userEvent.click(await within(form).findByRole('combobox', { name: 'Loop passes' }))
+    await userEvent.click(await screen.findByRole('option', { name: '3 passes' }))
+    await userEvent.type(within(form).getByLabelText('Loop adapter'), 'looped/ckpt_200.safetensors')
+    expect(within(form).getByRole('switch', { name: 'LoopCD' })).toBeChecked()
+    expect(await within(form).findByText(/run 3 times a token: about 1.5 times the compute/)).toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('button', { name: 'Add model' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/admin/models')).toBe(true))
+    const sent = calls.find((c) => c.method === 'POST' && c.path === '/api/admin/models')!.body as Record<string, unknown>
+    expect(sent).toMatchObject({ engineKind: 'vllm', loopPasses: 3, loopAdapter: 'looped/ckpt_200.safetensors', loopCd: true })
+  })
+
   it("says how an FP4 snapshot's weights run on its GPUs and what memory they take", async () => {
     const fp4 = [{ ...snapshots[0], path: 'hf/nvidia/flash-nvfp4@r', repo: 'nvidia/Qwen3.8-Flash-Next-NVFP4', precision: 'NVFP4 + FP8' }]
     const precision = {

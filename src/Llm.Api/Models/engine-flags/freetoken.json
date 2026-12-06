@@ -1,0 +1,951 @@
+{
+  "kind": "freetoken",
+  "version": "0.2.3",
+  "flags": [
+    {
+      "name": "--allowed-local-media-path",
+      "aliases": [],
+      "value": "ALLOWED_LOCAL_MEDIA_PATH",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Directory that file:// image refs may be read from. Unset (default) rejects local files."
+    },
+    {
+      "name": "--allowed-media-domains",
+      "aliases": [],
+      "value": "ALLOWED_MEDIA_DOMAINS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Comma-separated hostname allowlist for client-supplied image URLs. Empty (default) allows any domain."
+    },
+    {
+      "name": "--anthropic-inline-system",
+      "aliases": [],
+      "value": "{auto,preserve,fold}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "preserve",
+        "fold"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Preserve inline system instructions when supported by the renderer, or fold them into nearby user/tool content without hoisting the prompt prefix."
+    },
+    {
+      "name": "--api-key",
+      "aliases": [],
+      "value": "API_KEY",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Require this key on every route except /health, sent as 'Authorization: Bearer <key>' or 'x-api-key: <key>'. Defaults to $FREETOKEN_API_KEY; unset serves without authentication."
+    },
+    {
+      "name": "--attention-backend",
+      "aliases": [
+        "--attn"
+      ],
+      "value": "ATTENTION_BACKEND",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The attention backend to use. If two backends are specified, the first one is used for prefill and the second one for decode."
+    },
+    {
+      "name": "--cache-type",
+      "aliases": [],
+      "value": "{naive,radix}",
+      "kind": "choice",
+      "choices": [
+        "naive",
+        "radix"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "KV cache strategy (naive | radix). For hybrid GDN models 'radix' is materialized as a GDN-aware radix (cross-request GDN-state prefix reuse); pass 'naive' to opt out."
+    },
+    {
+      "name": "--cors-origins",
+      "aliases": [],
+      "value": "CORS_ORIGINS",
+      "kind": "value",
+      "choices": [],
+      "default": "local Tauri/Vite dev origins",
+      "env": null,
+      "group": "Options",
+      "help": "Comma-separated CORS allow-list for browser/webview clients . '' disables, '*' allows any."
+    },
+    {
+      "name": "--cuda-graph-max-bs",
+      "aliases": [
+        "--graph"
+      ],
+      "value": "CUDA_GRAPH_MAX_BS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The maximum batch size for CUDA graph capture. None means auto-tuning based on the GPU memory."
+    },
+    {
+      "name": "--decode-log-interval",
+      "aliases": [],
+      "value": "DECODE_LOG_INTERVAL",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Print one decode scheduler status line every N decode forwards."
+    },
+    {
+      "name": "--disable-moe-prefill-overlap",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Disable two-buffer overlap for prefill MoE expert copies. By default, prefill overlap is enabled and requires --moe-cache-size >= 2 * num_experts."
+    },
+    {
+      "name": "--disable-pynccl",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Disable PyNCCL for tensor parallelism."
+    },
+    {
+      "name": "--dtype",
+      "aliases": [],
+      "value": "{auto,float16,bfloat16,float32}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "float16",
+        "bfloat16",
+        "float32"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Data type for model weights and activations. 'auto' will use FP16 for FP32/FP16 models and BF16 for BF16 models."
+    },
+    {
+      "name": "--dummy-weight",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Use dummy weights for testing."
+    },
+    {
+      "name": "--embed-weights",
+      "aliases": [],
+      "value": "{gpu,host}",
+      "kind": "choice",
+      "choices": [
+        "gpu",
+        "host"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Where the input token embedding tables live. 'gpu' (default) keeps them in VRAM; 'host' keeps them in pinned host RAM and each lookup reads its rows over PCIe, so their VRAM goes to the expert cache and KV. A table tied to the LM head stays on the GPU; Gemma-4 E2B / E4B's per-layer table is the one that moves."
+    },
+    {
+      "name": "--enable-cache-report",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Return the number of prefix-cached prompt tokens in each response's usage block (OpenAI usage.prompt_tokens_details.cached_tokens, Anthropic usage.cache_read_input_tokens, Responses usage.input_tokens_details.cached_tokens). On /v1/messages this also makes input_tokens EXCLUDE the cached prefix, matching Anthropic billing semantics."
+    },
+    {
+      "name": "--enable-special-token-ckpt",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Checkpoint decode state at special tokens (currently the tool-call opener). When a GDN-hybrid or SWA model samples its tool-call opener token, the scheduler preserves a reuse point just after it (GDN: a state snapshot donated to the prefix cache; SWA: the trailing window is kept resumable), so a client that rewrites the echoed tool call only invalidates the call body, not the turn."
+    },
+    {
+      "name": "--enable-timings-report",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Attach a llama.cpp-shaped per-request timings object to every chat completion, completion and Responses response (and to the final stream chunk), so frontends like llama-swap and Open Web UI can show prefill/decode rates and cache hits. Spans are measured in the scheduler; queue_ms is a FreeToken extension."
+    },
+    {
+      "name": "--expert-load",
+      "aliases": [],
+      "value": "{auto,serial,parallel}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "serial",
+        "parallel"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "How MoE expert banks are read into host RAM. 'auto' (default) reads scattered experts in parallel (fast) but falls back to serial when free RAM can't cover the banks + the parallel reader's extra whole-shard buffer; 'serial' forces the low-memory reclaimable read (slower); 'parallel' forces the fast read."
+    },
+    {
+      "name": "--gpu",
+      "aliases": [],
+      "value": "GPU",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "GPU(s) to run on, comma-separated; entry i is TP rank i. Each entry is a GPU UUID (GPU-xxxx..., as nvidia- smi -L prints) or an nvidia-smi index"
+    },
+    {
+      "name": "--hf-overrides",
+      "aliases": [],
+      "value": "JSON",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "JSON object applied to the checkpoint config the model is built from, as vLLM's --hf-overrides: a nested config section is updated key by key, any other value is replaced whole. A YaRN rope_parameters override extends the servable context to original_max_position_embeddings * factor."
+    },
+    {
+      "name": "--host",
+      "aliases": [],
+      "value": "SERVER_HOST",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The host address for the server."
+    },
+    {
+      "name": "--image-max-tokens",
+      "aliases": [],
+      "value": "IMAGE_MAX_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Most tokens an image may take: the image processor scales larger images down to it, in the family's own units (Qwen VL: one token per 32x32 pixels). Default: the processor's own limit."
+    },
+    {
+      "name": "--image-min-tokens",
+      "aliases": [],
+      "value": "IMAGE_MIN_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Fewest tokens an image may take: the image processor scales smaller images up to it, in the family's own units. Default: the processor's own limit."
+    },
+    {
+      "name": "--kv-cache-dtype",
+      "aliases": [],
+      "value": "{auto,fp8_per_token_head,int8_per_token_head,fp8_ds_mla,nvfp4_ds_mla}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "fp8_per_token_head",
+        "int8_per_token_head",
+        "fp8_ds_mla",
+        "nvfp4_ds_mla"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "How K and V are stored. 'auto' keeps the compute dtype. The per_token_head formats store 8 bits per element plus one scale per token and head (two per MLA latent row); the triton, qsa_sparse, m3_sparse and dsa attention backends read them. They need --dtype bfloat16 and no tensor parallelism. An mtp draft stores its KV in the same format. DeepSeek-V4 stores only fp8_ds_mla and DeepSeek-V4.1 only nvfp4_ds_mla (their own packed fp8 / fp4 layouts, named as in vLLM); 'auto' picks them there."
+    },
+    {
+      "name": "--kv-reserve-tokens",
+      "aliases": [],
+      "value": "KV_RESERVE_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "KV-cache token floor reserved before --moe-cache-auto fills experts."
+    },
+    {
+      "name": "--max-output-tokens",
+      "aliases": [],
+      "value": "MAX_OUTPUT_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Default max output tokens for requests that omit one (default 32k)."
+    },
+    {
+      "name": "--max-prefill-length",
+      "aliases": [
+        "--max-extend-length"
+      ],
+      "value": "MAX_EXTEND_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Chunk Prefill maximum chunk size in tokens."
+    },
+    {
+      "name": "--max-running-requests",
+      "aliases": [],
+      "value": "MAX_RUNNING_REQ",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The maximum number of running requests."
+    },
+    {
+      "name": "--max-seq-len-override",
+      "aliases": [],
+      "value": "MAX_SEQ_LEN_OVERRIDE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The maximum sequence length override."
+    },
+    {
+      "name": "--memory-ratio",
+      "aliases": [],
+      "value": "MEMORY_RATIO",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Fraction of total GPU free memory the engine may use for weights + MoE cache + KV cache combined; the remainder is reserved runtime headroom."
+    },
+    {
+      "name": "--mm-disable",
+      "aliases": [],
+      "value": "{vision,audio} [{vision,audio} ...]",
+      "kind": "choice",
+      "choices": [
+        "vision",
+        "audio"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Encoder towers to leave unbuilt; every input they would serve is rejected."
+    },
+    {
+      "name": "--mm-embed-cache-device",
+      "aliases": [],
+      "value": "{cpu,cuda}",
+      "kind": "choice",
+      "choices": [
+        "cpu",
+        "cuda"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Storage for encoded image embeddings between prefill chunks."
+    },
+    {
+      "name": "--mm-encoder-weights",
+      "aliases": [],
+      "value": "{gpu,host}",
+      "kind": "choice",
+      "choices": [
+        "gpu",
+        "host"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Encoder tower block weights: pinned host banks streamed two blocks at a time behind the compute (default, about 60 MiB of VRAM instead of the whole tower), or resident on the GPU."
+    },
+    {
+      "name": "--mm-processor-kwargs",
+      "aliases": [],
+      "value": "JSON",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "JSON object of extra keyword arguments for the checkpoint's image processor call, for family-specific knobs; applied after the token budget."
+    },
+    {
+      "name": "--mmproj",
+      "aliases": [],
+      "value": "FILE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "llama.cpp vision tower (mmproj GGUF) for a GGUF model. Default: a *mmproj*.gguf that fits the model in the model file's folder (BF16 > F32 > F16 > quantized when several are there); none found, or files of several models, serves text only."
+    },
+    {
+      "name": "--model-path",
+      "aliases": [
+        "--model"
+      ],
+      "value": "MODEL_PATH",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The path of the model weights. This can be a local folder or a Hugging Face repo ID."
+    },
+    {
+      "name": "--model-source",
+      "aliases": [],
+      "value": "{huggingface,modelscope}",
+      "kind": "choice",
+      "choices": [
+        "huggingface",
+        "modelscope"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The source to download model from. Either 'huggingface' or 'modelscope'."
+    },
+    {
+      "name": "--moe-backend",
+      "aliases": [],
+      "value": "{auto,fused,offload,cpu,hybrid}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "fused",
+        "offload",
+        "cpu",
+        "hybrid"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "[Deprecated] Use --moe-strategy."
+    },
+    {
+      "name": "--moe-cache-auto",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Auto-pick --moe-cache-size from free VRAM and expert size, MoE-priority (KV gets --kv-reserve-tokens as a floor). Not supported for owned-KV models."
+    },
+    {
+      "name": "--moe-cache-mem",
+      "aliases": [],
+      "value": "MOE_CACHE_MEM",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "GPU memory for the MoE expert slot cache, e.g. 12GiB or 800MiB (G, GB and GiB all mean GiB); the slot count is this over the bytes per slot."
+    },
+    {
+      "name": "--moe-cache-policy",
+      "aliases": [],
+      "value": "{lru}",
+      "kind": "choice",
+      "choices": [
+        "lru"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The unified MoE cache eviction policy."
+    },
+    {
+      "name": "--moe-cache-rate",
+      "aliases": [],
+      "value": "MOE_CACHE_RATE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The fraction of all MoE experts to keep in GPU cache."
+    },
+    {
+      "name": "--moe-cache-scope",
+      "aliases": [],
+      "value": "{unified,per-layer}",
+      "kind": "choice",
+      "choices": [
+        "unified",
+        "per-layer"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "How MoE layers share the GPU expert slot cache: unified = one LRU pool per expert quant (all layers when they share one quant format); per-layer = each layer has its own pool. Pools are sized by --moe- cache-split."
+    },
+    {
+      "name": "--moe-cache-size",
+      "aliases": [],
+      "value": "MOE_CACHE_SIZE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The number of unified MoE expert slots on GPU."
+    },
+    {
+      "name": "--moe-cache-split",
+      "aliases": [],
+      "value": "MOE_CACHE_SPLIT",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "How pools share the slots: equal (by layer count), or profile:<path> = by expert use from a profile file. With --moe-strategy offload, a pool smaller than the expert count limits the decode batch to its slots / top_k."
+    },
+    {
+      "name": "--moe-collect-stats",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "With the offload-family strategies: after each decode log line, log the decode MoE stats since the previous one (hit rate, and per layer-step the misses, experts fetched to the GPU and experts computed on the CPU) for pinned layers, locked layers with GPU slots and CPU-only layers. Adds counter updates to every decode step."
+    },
+    {
+      "name": "--moe-cpu-layers",
+      "aliases": [],
+      "value": "MOE_CPU_LAYERS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "With --moe-strategy offload/hybrid: which MoE layers compute on the CPU executor instead of the GPU offload/PCIe path (where CUDA pinning is quota-capped, e.g. WSL, their banks are OS-locked instead of pinned). Explicit id list ('3,7,11'), a count ('8' = 8 layers evenly strided), a fraction ('0.5'), or 'auto'. 'auto' is for hosts that cap CUDA pinned memory (Windows/WSL): it pins the banks layer by layer from the middle out until CUDA refuses one and OS-locks the rest. FREETOKEN_PIN_BUDGET_GB, FTW checkpoints and models the CPU executor cannot serve lock head+tail layers from a size estimate instead. Under hybrid, locked layers still decode from GPU slots (--moe- locked-fetch). Any value, 'auto' included, commits to CPU decode before the model is built, so the expert format must have a CPU executor path (bf16, fp8_block, nvfp4, mxfp4); do not pass it on Linux. Unset = every layer on the GPU; a boot whose banks exceed a known pin budget stops and asks for this flag."
+    },
+    {
+      "name": "--moe-cpu-threads",
+      "aliases": [],
+      "value": "MOE_CPU_THREADS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Number of CPU worker threads for --moe-strategy cpu decode experts. 0 = auto (physical cores)."
+    },
+    {
+      "name": "--moe-hybrid-max-fetch",
+      "aliases": [],
+      "value": "MOE_HYBRID_MAX_FETCH",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "For --moe-strategy hybrid: max experts fetched over PCIe per (layer, decode step); the rest of that step's misses are computed on the CPU, overlapped. -1 (default) = auto: fetch the benched pcie/cpu bandwidth fraction of each step's misses (perfect overlap; needs the `ft bench bw` row of the layer's kind, from `ft bench bw --model <checkpoint>`, else 1). 0 = never fetch (all misses on CPU); large = behaves like plain offload."
+    },
+    {
+      "name": "--moe-locked-fetch",
+      "aliases": [],
+      "value": "MOE_LOCKED_FETCH",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "For --moe-strategy hybrid with locked layers (banks over the pin quota, OS-locked instead of pinned): the share of a locked layer's misses fetched per decode step into GPU slots of its own pools, through pinned staging that CPU threads fill; the rest are computed on the CPU. -1 (default) = auto: per layer from the `ft bench bw` row of its kind, p / (2p + c) of the overlapped PCIe and CPU MoE rates (at most 1 expert per step without a row). 0 = locked layers decode on the CPU only."
+    },
+    {
+      "name": "--moe-locked-max-fetch",
+      "aliases": [],
+      "value": "MOE_LOCKED_MAX_FETCH",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "For --moe-locked-fetch: the most experts a locked layer fetches per decode step. Sizes the pinned staging: this many rows of the widest expert, per bank."
+    },
+    {
+      "name": "--moe-prefill-hit-d2d",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "During prefill prefetch, copy cache-resident experts device-side into the double buffer and stream only the misses over PCIe (CUDA >= 13.0 or HIP with batch-copy support). Effective with --moe-cache-size > 2 * num_experts."
+    },
+    {
+      "name": "--moe-strategy",
+      "aliases": [],
+      "value": "{auto,fused,offload,cpu,hybrid}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "fused",
+        "offload",
+        "cpu",
+        "hybrid"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "How the routed experts are served. 'auto' resolves a MoE model to 'offload', and to resident 'fused' experts on unified-memory GPUs (GB10 / DGX Spark)."
+    },
+    {
+      "name": "--num-pages",
+      "aliases": [],
+      "value": "NUM_PAGE_OVERRIDE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Set the maximum number of pages for KVCache."
+    },
+    {
+      "name": "--num-tokenizer",
+      "aliases": [
+        "--tokenizer-count"
+      ],
+      "value": "NUM_TOKENIZER",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The number of tokenizer processes to launch. 0 means the tokenizer is shared with the detokenizer."
+    },
+    {
+      "name": "--num-tokens",
+      "aliases": [],
+      "value": "NUM_TOKEN_OVERRIDE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Total KV-cache capacity in tokens; must be a multiple of the resolved page size (DSV4: 128 window page, TRTLLM backend: 64). Mutually exclusive with --num- pages."
+    },
+    {
+      "name": "--nvfp4-backend",
+      "aliases": [],
+      "value": "{auto,marlin,flashinfer,triton}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "marlin",
+        "flashinfer",
+        "triton"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "[Deprecated] Use --quant-backend moe.nvfp4=<marlin|b12x|triton> ('flashinfer' is b12x)."
+    },
+    {
+      "name": "--online-quant",
+      "aliases": [],
+      "value": "{df11}",
+      "kind": "choice",
+      "choices": [
+        "df11"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Convert the Linear layers and input embedding tables that the checkpoint stores in bf16 at load. 'df11' compresses them losslessly to ~11 bits per weight and decodes them bit-for-bit on use: about 30% less VRAM for those weights, at the cost of a decode per use. The LM head, a table tied to it, vision encoders and layers whose weight the model reads directly stay bf16; refused when no layer qualifies."
+    },
+    {
+      "name": "--online-quant-modules",
+      "aliases": [],
+      "value": "ONLINE_QUANT_MODULES",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Limit --online-quant to these modules: comma-separated checkpoint module names or glob patterns, e.g. 'model.layers.*.self_attn,model.embed_tokens' ('model.language_model.layers.*' where the checkpoint nests the text model). A name also covers the modules under it; one that selects no convertible layer is refused. Default: every layer --online-quant can convert."
+    },
+    {
+      "name": "--page-size",
+      "aliases": [],
+      "value": "PAGE_SIZE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Set the page size for system management."
+    },
+    {
+      "name": "--ple-backend",
+      "aliases": [],
+      "value": "{pinned,disk}",
+      "kind": "choice",
+      "choices": [
+        "pinned",
+        "disk"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Where a PLE n-gram table lives. 'disk' (default) reads rows straight from the checkpoint files; 'pinned' preloads the whole table into page-locked host RAM."
+    },
+    {
+      "name": "--port",
+      "aliases": [],
+      "value": "SERVER_PORT",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The port number for the server to listen on."
+    },
+    {
+      "name": "--quant-backend",
+      "aliases": [],
+      "value": "QUANT_BACKEND",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Kernel per quantized layer type: comma-separated layer[.kind]=name entries, e.g. 'linear=marlin,moe=b12x' or 'moe.nvfp4=triton'. A layer-level entry applies to every kind whose kernel table lists the name; unlisted tables stay automatic."
+    },
+    {
+      "name": "--reasoning-parser",
+      "aliases": [],
+      "value": "{auto,off,deepseekv32,gpt_oss,qwen3,glm,minimax,minimax_m3,muse_glimmer,gemma4,flint,ricursive}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "off",
+        "deepseekv32",
+        "gpt_oss",
+        "qwen3",
+        "glm",
+        "minimax",
+        "minimax_m3",
+        "muse_glimmer",
+        "gemma4",
+        "flint",
+        "ricursive"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Reasoning parser that splits chain-of-thought into reasoning_content for OpenAI responses. 'auto' selects per model family (gpt-oss Harmony, <think> for qwen3/glm/minimax, <mm:think> for minimax-m3, ATEM to=self channels for muse-glimmer, gemma thought, dsv4); 'off' disables it."
+    },
+    {
+      "name": "--sampling-defaults",
+      "aliases": [],
+      "value": "{model,none}",
+      "kind": "choice",
+      "choices": [
+        "model",
+        "none"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Source for unspecified request sampling params. 'model' fills temperature/top_k/top_p from the checkpoint's generation_config.json (recommended for reasoning models to avoid greedy repetition loops); 'none' uses framework defaults only."
+    },
+    {
+      "name": "--served-model-name",
+      "aliases": [],
+      "value": "SERVED_MODEL_NAME",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Model id returned by /v1/models. Defaults to the basename of --model."
+    },
+    {
+      "name": "--shell-mode",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Run the server in shell mode."
+    },
+    {
+      "name": "--speculative-algorithm",
+      "aliases": [
+        "--spec-algo"
+      ],
+      "value": "SPECULATIVE_ALGORITHM",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Speculative decoding with this draft method (mtp: the checkpoint's own MTP layers; dflash: a DFlash 2 draft checkpoint from --speculative-draft-model-path). Off by default."
+    },
+    {
+      "name": "--speculative-draft-model-path",
+      "aliases": [
+        "--spec-draft-model"
+      ],
+      "value": "SPECULATIVE_DRAFT_MODEL_PATH",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Draft weights; by default they come from the target checkpoint. Required for dflash, which reads a separate draft checkpoint."
+    },
+    {
+      "name": "--speculative-num-steps",
+      "aliases": [
+        "--spec-num-steps"
+      ],
+      "value": "SPECULATIVE_NUM_STEPS",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Draft tokens per decode step (k); 0 takes the method's default."
+    },
+    {
+      "name": "--speculative-token-map",
+      "aliases": [
+        "--spec-token-map"
+      ],
+      "value": "SPECULATIVE_TOKEN_MAP",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "propose (mtp only). The draft computes logits over those LM head rows alone; the target still verifies over the whole vocabulary. Off by default."
+    },
+    {
+      "name": "--swa-decoder-replay",
+      "aliases": [],
+      "value": "{bounded,exact}",
+      "kind": "choice",
+      "choices": [
+        "bounded",
+        "exact"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "DeepSeek-V4.1 Decoder SWA Bounded Replay. 'bounded' (default) runs the 20 decoder layers on each prompt's last 128 tokens with their sliding window truncated there, as in the tech report; 'exact' runs them on every prompt token (the reference numerics)."
+    },
+    {
+      "name": "--tensor-parallel-size",
+      "aliases": [
+        "--tp-size"
+      ],
+      "value": "TENSOR_PARALLEL_SIZE",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "The tensor parallelism size."
+    },
+    {
+      "name": "--text-model-only",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Serve a multimodal checkpoint text-only: no encoder tower is built (its VRAM goes to the KV/expert pools) and every multimodal input is rejected. Same as --mm- disable with every encoder kind."
+    },
+    {
+      "name": "--tool-call-parser",
+      "aliases": [],
+      "value": "{auto,llama3,qwen,qwen25,qwen3_coder,ricursive,mistral,deepseekv32,deepseekv41,gemma4,glm47,minimax,minimax_m3,muse_glimmer,gpt_oss,gpt-oss}",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "llama3",
+        "qwen",
+        "qwen25",
+        "qwen3_coder",
+        "ricursive",
+        "mistral",
+        "deepseekv32",
+        "deepseekv41",
+        "gemma4",
+        "glm47",
+        "minimax",
+        "minimax_m3",
+        "muse_glimmer",
+        "gpt_oss",
+        "gpt-oss"
+      ],
+      "default": null,
+      "env": null,
+      "group": "Options",
+      "help": "Tool-call parser format for OpenAI-compatible tool responses."
+    }
+  ]
+}

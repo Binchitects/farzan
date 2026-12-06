@@ -42,26 +42,26 @@ public static partial class MediaModelEndpoints
     private static readonly string[] Extensions = [".gguf", ".safetensors", ".ckpt", ".pth", ".pt", ".bin"];
 
     /// <summary>
-    /// sd-server's options (its --help, b167b94) an admin may add: not the ones the app sets from the model's files and
+    /// sd-server's options (its --help, master-1202, 825c96f) an admin may add: not the ones the app sets from the model's files and
     /// settings, nor those that read or write other files, listen elsewhere, or reach other machines.
     /// </summary>
     public static readonly IReadOnlySet<string> ExtraOptions = new HashSet<string>(StringComparer.Ordinal)
     {
-        "--attn-scale", "--auto-fit", "--batch-count", "--cache-mode", "--cache-option", "--circular", "--circularx", "--circulary", "--clip-on-cpu",
-        "--clip-skip", "--color", "--conditioning-cache-size", "--control-net-cpu", "--control-strength", "--diffusion-conv-direct", "--disable-image-metadata",
-        "--disable-prefetch", "--disable-segmented-compute", "--eager-load", "--eta", "--fa", "--force-sdxl-vae-conv-scale", "--fps", "--height",
-        "--high-noise-cfg-scale", "--high-noise-eta", "--high-noise-guidance", "--high-noise-img-cfg-scale", "--high-noise-sampling-method",
-        "--high-noise-skip-layer-end", "--high-noise-skip-layers", "--high-noise-skip-layer-start", "--high-noise-slg-scale", "--high-noise-steps",
+        "--attn-scale", "--batch-count", "--batched-cfg", "--cache-mode", "--cache-option", "--circular", "--circularx", "--circulary", "--clip-on-cpu",
+        "--clip-skip", "--color", "--conditioning-cache-size", "--conv-direct", "--control-net-cpu", "--control-strength", "--diffusion-conv-direct", "--disable-image-metadata",
+        "--disable-prefetch", "--disable-segmented-compute", "--eager-load", "--eta", "--flash-attn", "--force-sdxl-vae-conv-scale", "--fps", "--height",
+        
+        "--high-noise-steps",
         "--hires", "--hires-denoising-strength", "--hires-height", "--hires-scale", "--hires-steps", "--hires-upscale-tile-size", "--hires-width",
-        "--img-cfg-scale", "--increase-ref-index", "--linear-scale", "--log-level", "--lora-apply-mode", "--mmap", "--moe-boundary", "--negative-prompt",
-        "--prediction", "--rng", "--sage-attn", "--sampler-rng", "--scm-policy", "--seed", "--sigmas", "--skip-layer-end", "--skip-layers",
-        "--skip-layer-start", "--slg-scale", "--split-mode", "--strength", "--temporal-tiling", "--threads", "--timestep-shift", "--type",
+        "--img-cfg-scale", "--linear-scale", "--linear-type", "--log-level", "--lora-apply-mode", "--max-ram", "--mmap", "--moe-boundary", "--negative-prompt",
+        "--prediction", "--rng", "--sage-attn", "--sampler-rng", "--scm-policy", "--seed", "--sigmas", 
+        "--split-mode", "--strength", "--taesd-preview-only", "--temporal-tiling", "--threads", "--type",
         "--upscale-repeats", "--upscale-tile-size", "--vace-strength", "--vae-conv-direct", "--vae-format", "--vae-relative-tile-size",
-        "--vae-tile-overlap", "--vae-tile-size", "--verbose", "--video-frames", "--width",
+        "--vae-tile-overlap", "--vae-tile-size", "--verbose", "--video-frames", "--weight-residency-ttl", "--width",
     };
 
     /// <summary>The options the model's own fields set (said so when one is given among its extra options).</summary>
-    private static readonly Dictionary<string, string> Managed = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, string> Managed = new(StringComparer.Ordinal)
     {
         ["--max-vram"] = "GPU budget", ["--offload-to-cpu"] = "Weights in RAM", ["--diffusion-fa"] = "Flash attention", ["--vae-tiling"] = "Decode in tiles",
         ["--vae-on-cpu"] = "Decode on", ["--steps"] = "Steps", ["--cfg-scale"] = "CFG scale", ["--guidance"] = "Guidance", ["--sampling-method"] = "Sampler",

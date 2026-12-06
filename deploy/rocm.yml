@@ -19,7 +19,7 @@ services:
       Engine__Backend: rocm
   llamacpp:
     <<: *amd
-    image: ${LLAMACPP_ROCM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-rocm-b13004}
+    image: ${LLAMACPP_ROCM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-rocm-b13024}
   # vLLM's own ROCm image, not arena-vllm (its GGUF plugin is built for CUDA): snapshots only.
   vllm:
     <<: *amd
@@ -28,7 +28,7 @@ services:
   # SGLang's own ROCm image (MI300; mi35x for MI350).
   sglang:
     <<: *amd
-    image: ${SGLANG_ROCM_IMAGE:-lmsysorg/sglang:v0.5.23-rocm720-mi30x}
+    image: ${SGLANG_ROCM_IMAGE:-lmsysorg/sglang:v1.0.0-rocm720-mi30x}
   imagegen:
     <<: *amd
     image: ${SDCPP_GPU_IMAGE:-ghcr.io/leejet/stable-diffusion.cpp:master-vulkan}

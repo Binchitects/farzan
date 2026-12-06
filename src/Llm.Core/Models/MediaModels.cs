@@ -77,7 +77,7 @@ public sealed class MediaModel
     public bool OffloadToCpu { get; set; }
     /// <summary>Decoding in tiles, for less memory (--vae-tiling).</summary>
     public bool VaeTiling { get; set; }
-    /// <summary>Flash attention in its diffusion model (--diffusion-fa).</summary>
+    /// <summary>Flash attention in its diffusion model (--flash-attn off,diffusion=on).</summary>
     public bool FlashAttention { get; set; } = true;
     /// <summary>More of its server's options, one "--flag value" a line.</summary>
     public string? ExtraArgs { get; set; }

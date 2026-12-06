@@ -502,7 +502,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
     };
 
     /// <summary>
-    /// The engine's option names (llama.cpp build 10902, Models/engine-options.txt). A preset key
+    /// The engine's option names (llama.cpp build 13024, Models/engine-options.txt). A preset key
     /// outside them stops the whole engine, not one model, so none gets through.
     /// </summary>
     public static readonly IReadOnlySet<string> EngineOptionNames = LoadOptionNames();
@@ -922,7 +922,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
     /// choice, else its family's (<paramref name="family"/>, else from its name; <see cref="EngineParsers"/>): with a tool-call parser,
     /// its calls come back as tool_calls (--enable-auto-tool-choice), and with a reasoning parser its thinking as the answer's reasoning.
     /// </summary>
-    public static IReadOnlyList<string> VllmArgs(LocalModel m, string library, int tp, ParserFamily? family = null, int? trained = null)
+    public static IReadOnlyList<string> VllmArgs(LocalModel m, string library, int tp, ParserFamily? family = null, int? trained = null, string? architecture = null)
     {
         var inv = CultureInfo.InvariantCulture;
         var root = library.TrimEnd('/');
@@ -943,9 +943,15 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
         {
             args.Add("--enable-sleep-mode");
         }
-        if (Stretch(m, trained) is { } stretch)
+        // YaRN's config and the loop add-on's architecture are one override.
+        var overrides = Stretch(m, trained)?.Config ?? [];
+        if (Looped(m, architecture) is { } looped)
         {
-            args.AddRange(["--hf-overrides", stretch.Config.ToJsonString()]);
+            overrides["architectures"] = new JsonArray(looped);
+        }
+        if (overrides.Count > 0)
+        {
+            args.AddRange(["--hf-overrides", overrides.ToJsonString()]);
         }
         var (tool, reasoning) = EngineParsers.For(m, family ?? EngineParsers.FamilyOf(m, null));
         if (tool is not null)
@@ -1118,7 +1124,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
     /// cache: --memory-ratio), and its cache at 8 bits for fp8. Its launcher (services/freetoken/serve.py) names the model, its
     /// one GPU, host, port and key. FreeToken reads tool calls and thinking itself, by the model's family.
     /// </summary>
-    public static IReadOnlyList<string> FreeTokenArgs(LocalModel m, string library)
+    public static IReadOnlyList<string> FreeTokenArgs(LocalModel m, string library, int? trained = null)
     {
         var inv = CultureInfo.InvariantCulture;
         var args = new List<string>
@@ -1130,6 +1136,11 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
         if (m.KvType.StartsWith("fp8", StringComparison.Ordinal))
         {
             args.AddRange(["--kv-cache-dtype", "fp8_per_token_head"]);
+        }
+        // YaRN as vLLM's: FreeToken's --hf-overrides is the same nested config override.
+        if (Stretch(m, trained) is { } stretch)
+        {
+            args.AddRange(["--hf-overrides", stretch.Config.ToJsonString()]);
         }
         return args;
     }
@@ -1147,15 +1158,28 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
 
     /// <summary>A model's server's arguments, by its kind (vLLM's, SGLang's, LMDeploy's, Strata's, FreeToken's or Ollama's); its parsers by its family.
     /// <paramref name="trained"/>: the context it was trained for, when YaRN stretches it past that (<see cref="Stretch"/>).</summary>
-    public static IReadOnlyList<string> ServerArgs(LocalModel m, string library, int tp, ParserFamily? family = null, int? trained = null) => m.EngineKind switch
+    public static IReadOnlyList<string> ServerArgs(LocalModel m, string library, int tp, ParserFamily? family = null, int? trained = null, string? architecture = null)
     {
-        EngineKinds.Sglang => SglangArgs(m, library, tp, family, trained),
-        EngineKinds.Lmdeploy => LmdeployArgs(m, library, tp, family, trained),
-        EngineKinds.Strata => StrataArgs(m, library),
-        EngineKinds.FreeToken => FreeTokenArgs(m, library),
-        EngineKinds.Ollama => OllamaArgs(m, library),
-        _ => VllmArgs(m, library, tp, family, trained),
-    };
+        var args = m.EngineKind switch
+        {
+            EngineKinds.Sglang => SglangArgs(m, library, tp, family, trained),
+            EngineKinds.Lmdeploy => LmdeployArgs(m, library, tp, family, trained),
+            EngineKinds.Strata => StrataArgs(m, library),
+            EngineKinds.FreeToken => FreeTokenArgs(m, library, trained),
+            EngineKinds.Ollama => OllamaArgs(m, library),
+            _ => VllmArgs(m, library, tp, family, trained, architecture),
+        };
+        // The admin's own options (Advanced): each engine's flags as its help names them, after the app's own (which they cannot set).
+        var extra = EngineFlags.Extra(m.EngineKind, m.ExtraPreset);
+        if (extra.Count == 0)
+        {
+            return args;
+        }
+        // Ollama has no flags: its options are environment variables, which its launcher takes as --env NAME=VALUE.
+        return m.EngineKind == EngineKinds.Ollama
+            ? [.. args, .. extra.Chunk(2).SelectMany(p => new[] { "--env", $"{p[0]}={p[1]}" })]
+            : [.. args, .. extra];
+    }
 
     /// <summary>
     /// The context stretched past the one it was trained for (<paramref name="trained"/>), with YaRN: its factor (the context
@@ -1175,6 +1199,33 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             ["rope_scaling"] = new JsonObject { ["rope_type"] = "yarn", ["factor"] = factor, ["original_max_position_embeddings"] = trained.Value },
             ["max_position_embeddings"] = m.Context,
         });
+    }
+
+    /// <summary>
+    /// The architectures the loop add-on (vllm-looped-qwen38, a vLLM plugin) runs, by the model's own: its looped counterpart is the one
+    /// <c>--hf-overrides</c> names. The Qwen 3.5 family (Qwen3.8-27B) and Qwen 4's.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> LoopedArchitectures = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Qwen3_5ForCausalLM"] = "LoopedQwen3_5ForCausalLM",
+        ["Qwen3_5ForConditionalGeneration"] = "LoopedQwen3_5ForConditionalGeneration",
+        ["Qwen4ExpForCausalLM"] = "LoopedQwen4ExpForCausalLM",
+        ["Qwen4ExpForConditionalGeneration"] = "LoopedQwen4ExpForConditionalGeneration",
+        ["Qwen4MoeForCausalLM"] = "LoopedQwen4MoeForCausalLM",
+        ["Qwen4MoeForConditionalGeneration"] = "LoopedQwen4MoeForConditionalGeneration",
+    };
+
+    /// <summary>The loop add-on's architecture for a model on vLLM that has it on and an architecture it runs; null: none (on another engine, off, or not one it knows).</summary>
+    public static string? Looped(LocalModel m, string? architecture) =>
+        m.EngineKind == EngineKinds.Vllm && m.LoopPasses > 0 && architecture is not null && LoopedArchitectures.TryGetValue(architecture, out var looped) ? looped : null;
+
+    /// <summary>The plugin's settings, as the engine process's environment: the passes, the adapter (a library file, else the plugin's own) and LoopCD (on from three passes).</summary>
+    public static IEnumerable<KeyValuePair<string, string>> LoopEnvironment(LocalModel m, string library)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        yield return KeyValuePair.Create("VLLM_LOOPED_NUM_PASSES", Math.Clamp(m.LoopPasses, 1, 4).ToString(inv));
+        yield return KeyValuePair.Create("VLLM_LOOPED_CKPT", m.LoopAdapter is { Length: > 0 } a ? library.TrimEnd('/') + "/" + a : "v3.1");
+        yield return KeyValuePair.Create("VLLM_LOOPED_CD_OMEGA", m.LoopCd && m.LoopPasses >= 3 ? "0.15" : "0");
     }
 
     /// <summary>
@@ -1199,7 +1250,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
     }
 
     public static IReadOnlyList<VllmEntry> VllmEntries(LocalModel m, string library, IReadOnlyDictionary<string, int> ports, ISet<int> taken, int firstPort,
-        string? presets = null, ParserFamily? family = null, int? trained = null)
+        string? presets = null, ParserFamily? family = null, int? trained = null, string? architecture = null)
     {
         var replicas = Math.Max(1, m.Replicas);
         var gpus = Hardware.ParseDevices(m.Devices) ?? [];
@@ -1223,11 +1274,18 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             {
                 env["LMCACHE_CONFIG_FILE"] = $"{presets.TrimEnd('/')}/lmcache-{name}.yaml";
             }
+            if (Looped(m, architecture) is not null)
+            {
+                foreach (var (key, value) in LoopEnvironment(m, library))
+                {
+                    env[key] = value;
+                }
+            }
             if (m.EngineKind == EngineKinds.Sglang)
             {
                 env["SGLANG_MAX_NEW_TOKENS_LIMIT"] = OutputLimit(m).ToString(CultureInfo.InvariantCulture);
             }
-            entries.Add(new VllmEntry(m.Name, name, port, groups[i], false, ServerArgs(m, library, Math.Max(1, groups[i].Count), family, trained), Math.Max(1, m.Parallel),
+            entries.Add(new VllmEntry(m.Name, name, port, groups[i], false, ServerArgs(m, library, Math.Max(1, groups[i].Count), family, trained, architecture), Math.Max(1, m.Parallel),
                 env.Count > 0 ? env : null));
         }
         return entries;
@@ -1264,7 +1322,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
                 // Its parsers by its family: its config's architecture and model type, and its name; its trained context, which YaRN stretches.
                 var profile = VllmAdvisor.Of(library, m.File);
                 var made = VllmEntries(m, options.Value.EngineLibraryDir, ports, taken, backend.FirstPort, $"/presets/{backend.Name}",
-                    EngineParsers.FamilyOf(m, EngineParsers.Sets(m.EngineKind) ? profile : null), profile is { CanStretch: true } ? profile.TrainedContext : null);
+                    EngineParsers.FamilyOf(m, EngineParsers.Sets(m.EngineKind) ? profile : null), profile is { CanStretch: true } ? profile.TrainedContext : null, profile?.Architecture);
                 entries.AddRange(made);
                 if (m.KvTier == "lmcache")
                 {

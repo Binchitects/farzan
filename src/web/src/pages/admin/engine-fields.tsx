@@ -17,6 +17,8 @@ import { api, errorMessage } from '@/lib/api'
 import { useDebounced } from '@/lib/use-debounced'
 import { cn } from '@/lib/utils'
 import { engineLabel, serverKinds, serverPerModel, useFallbacks, useSnapshots, type EngineGpu, type EngineInstance, type EngineModel, type ModelMove, type ServerKind } from './engine-api'
+import { EngineOptions } from './engine-options'
+import { parseOptions, useEngineFlags, withLine } from './engine-options-text'
 import { bytes, defaultMaxOutput, tokens, type LibraryFile } from './model-profile'
 
 export function FallbackField({ self, value, onChange, error }: { self: string | undefined; value: string; onChange: (v: string) => void; error?: string }) {
@@ -100,7 +102,7 @@ export function GpuChooser({ gpus, value, onChange, error, hint }: { gpus: Engin
 }
 
 interface VllmAdvice {
-  limits: { context: { min: number; max: number }; maxOutput: { min: number; max: number }; parallel: { min: number; max: number } } | null
+  limits: { context: { min: number; max: number }; maxOutput: { min: number; max: number }; parallel: { min: number; max: number }; yarn?: boolean; loop?: boolean } | null
   recommended: {
     context: number
     maxOutput: number
@@ -174,11 +176,21 @@ interface VllmForm {
   kvDiskGb: string
   sleep: boolean
   fallback: string
+  /** The context stretched past its training with YaRN (up to 4 times). */
+  yarn: boolean
+  /** The loop add-on (vLLM): how many times the middle layers run for each token (2 to 4); empty: off. */
+  loopPasses: string
+  /** Its adapter, a .safetensors file of the library; empty: the plugin's own (it downloads it). */
+  loopAdapter: string
+  /** The last pass stepped on from the one before it (LoopCD), from three passes. */
+  loopCd: boolean
   /** Its parsers by its engine's names; empty: automatic, by its family; "none": none. */
   toolParser: string
   reasoningParser: string
   /** The kind they were chosen for: on another kind (the Engine field changed) they are that kind's automatic ones. */
   parsersFor: string
+  /** The engine's own options, a line each (`--flag value`; Ollama's NAME = value). */
+  extraPreset: string
 }
 
 /** A file's model for its name: a snapshot's folder without its revision, a GGUF file without its split part or extension. */
@@ -209,10 +221,15 @@ function start(saved: EngineModel | null, file: string, kind: VllmEngine['kind']
     kvDiskGb: saved?.kvDiskGb ? String(saved.kvDiskGb) : '',
     sleep: saved?.sleep ?? true,
     fallback: saved?.fallback ?? '',
+    yarn: !fresh && (saved?.yarn ?? false),
+    loopPasses: !fresh && kind === 'vllm' && saved?.loopPasses ? String(saved.loopPasses) : '',
+    loopAdapter: !fresh && kind === 'vllm' ? (saved?.loopAdapter ?? '') : '',
+    loopCd: saved?.loopCd ?? true,
     // A model moving to this kind for the first time takes its automatic ones here: each engine names its parsers its own way.
     toolParser: saved && serverPerModel(saved.engineKind) && saved.engineKind === kind ? (saved.toolParser ?? '') : '',
     reasoningParser: saved && serverPerModel(saved.engineKind) && saved.engineKind === kind ? (saved.reasoningParser ?? '') : '',
     parsersFor: kind,
+    extraPreset: saved?.extraPreset ?? '',
   }
 }
 
@@ -237,6 +254,9 @@ function allowed(form: VllmForm, kind: VllmEngine['kind']): VllmForm {
     quantization: k.quantization ? form.quantization : '',
     replicas: k.replicas ? form.replicas : '1',
     sleep: k.sleep && form.sleep,
+    yarn: k.stretch && form.yarn,
+    loopPasses: kind === 'vllm' ? form.loopPasses : '',
+    loopAdapter: kind === 'vllm' ? form.loopAdapter : '',
     toolParser: k.parsers && form.parsersFor === kind ? form.toolParser : '',
     reasoningParser: k.parsers && form.parsersFor === kind ? form.reasoningParser : '',
   }
@@ -247,7 +267,7 @@ function request(typed: VllmForm, file: string, engine: VllmEngine) {
   const form = { ...allowed(typed, engine.kind), engine: engine.name }
   const n = (s: string) => (s.trim() === '' ? undefined : Number(s))
   const clear = (
-    ['devices', 'gpuMemoryUtilization', 'quantization', 'maxOutput', 'specDecode', 'draftHead', 'kvCpuGb', 'kvTier', 'kvDiskGb', 'fallback', 'engine', 'toolParser', 'reasoningParser'] as const
+    ['devices', 'gpuMemoryUtilization', 'quantization', 'maxOutput', 'specDecode', 'draftHead', 'kvCpuGb', 'kvTier', 'kvDiskGb', 'fallback', 'engine', 'extraPreset', 'toolParser', 'reasoningParser', 'loopAdapter'] as const
   ).filter(
     (k) => String(form[k]).trim() === '',
   )
@@ -269,9 +289,14 @@ function request(typed: VllmForm, file: string, engine: VllmEngine) {
     kvTier: form.kvTier || undefined,
     kvDiskGb: form.kvTier === 'lmcache' ? n(form.kvDiskGb) : undefined,
     sleep: form.sleep,
+    yarn: form.yarn,
+    loopPasses: form.loopPasses ? Number(form.loopPasses) : 0,
+    loopAdapter: form.loopAdapter.trim() || undefined,
+    loopCd: form.loopCd,
     fallback: form.fallback || undefined,
     toolParser: form.toolParser || undefined,
     reasoningParser: form.reasoningParser || undefined,
+    extraPreset: form.extraPreset.trim() || undefined,
     clear,
   }
 }
@@ -311,6 +336,72 @@ function ParserField({ label, hint, value, choice, onChange, error }: {
   )
 }
 
+/**
+ * The loop add-on (vLLM, Qwen 3.5 and Qwen 4 models): a small adapter trained for the model makes its middle layers run 2 to 4
+ * times for each token, so it thinks in fewer tokens (the adapter's authors measured about half). One GPU a copy; the base weights
+ * are not changed. The plugin's settings reach vLLM as its environment.
+ */
+function LoopAddon({
+  passes, adapter, cd, set, errors,
+}: {
+  passes: string
+  adapter: string
+  cd: boolean
+  set: (key: 'loopPasses' | 'loopAdapter' | 'loopCd', value: string | boolean) => void
+  errors: { loop?: string; loopPasses?: string; loopAdapter?: string }
+}) {
+  return (
+    <fieldset className="grid gap-3 rounded-md border p-3">
+      <legend className="px-1 text-sm font-medium">Loop add-on</legend>
+      <Field label="Passes of the middle layers" hint="Off runs the model as it is. 3 is the adapter's own default; the cost is compute, not memory." error={errors.loopPasses ?? errors.loop}>
+        <Select value={passes || 'off'} onValueChange={(v) => set('loopPasses', v === 'off' ? '' : v)}>
+          <SelectTrigger aria-label="Loop passes">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="off">Off</SelectItem>
+            {['2', '3', '4'].map((n) => (
+              <SelectItem key={n} value={n}>
+                {n} passes
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      {passes && (
+        <>
+          <Field label="Adapter" hint="A .safetensors file of the library (its .json beside it). Empty: the plugin downloads its own, v3.1 (240 MB), from Hugging Face." error={errors.loopAdapter}>
+            <Input aria-label="Loop adapter" value={adapter} onChange={(ev) => set('loopAdapter', ev.target.value)} placeholder="looped/ckpt_200.safetensors" />
+          </Field>
+          {Number(passes) >= 3 && (
+            <Label className="flex items-center gap-2 text-sm font-normal">
+              <Switch checked={cd} onCheckedChange={(v) => set('loopCd', v)} aria-label="LoopCD" />
+              LoopCD: step the last pass on from the one before it (no extra compute)
+            </Label>
+          )}
+        </>
+      )}
+    </fieldset>
+  )
+}
+
+/**
+ * A looped model (Strata's Qwen4 builds): each token goes through the layers twice, which is slower and answers better with much
+ * less thinking. The switch is Strata's own --loop on|off, kept as a line of the model's engine options, so Advanced shows it too.
+ */
+function LoopSwitch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const catalog = useEngineFlags('strata')
+  const on = parseOptions(value).some((l) => l.name.replace(/^-+/, '') === 'loop' && l.value === 'on')
+  return (
+    <Label className="flex items-start gap-2 text-sm font-normal sm:col-span-2">
+      <Switch aria-label="Loop" className="mt-0.5" checked={on} onCheckedChange={(v) => onChange(withLine('strata', catalog.data, value, '--loop', v ? 'on' : null))} />
+      <span>
+        Loop: a looped model runs each token through its layers twice (Strata’s own builds of Qwen4-35B-A3B). Slower, with better answers and much less thinking.
+      </span>
+    </Label>
+  )
+}
+
 /** Advanced: its tool-call and reasoning parsers, folded away until one is chosen or refused; Strata reads both itself. */
 function ParsersSection({ kind, label, form, parsers, errors, set }: {
   kind: ServerKind
@@ -322,7 +413,7 @@ function ParsersSection({ kind, label, form, parsers, errors, set }: {
 }) {
   const family = parsers?.familyLabel ? `Its family: ${parsers.familyLabel}, from its name and config.` : 'The app does not know its family: choose its parsers here.'
   // Open as the dialog opens when one is chosen; then as the admin leaves it.
-  const [initiallyOpen] = useState(!!(form.toolParser || form.reasoningParser))
+  const [initiallyOpen] = useState(!!(form.toolParser || form.reasoningParser || form.extraPreset.trim()))
   return (
     <details className="group rounded-md border" open={initiallyOpen}>
       <summary className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-medium outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -359,6 +450,7 @@ function ParsersSection({ kind, label, form, parsers, errors, set }: {
             </div>
           </>
         )}
+        <EngineOptions kind={kind} label="Engine options" value={form.extraPreset} onChange={(v) => set({ extraPreset: v })} error={errors.extra} />
       </div>
     </details>
   )
@@ -500,7 +592,24 @@ export function VllmModelSection({
           error={errors.context}
         >
           <Input inputMode="numeric" value={form.context} onChange={(ev) => set('context', ev.target.value)} />
+          {own.stretch && (a?.limits?.yarn || form.yarn) && (
+            <Label className="mt-2 flex items-center gap-2 text-sm font-normal">
+              <Switch checked={form.yarn} onCheckedChange={(v) => set('yarn', v)} />
+              Stretch the context past its training (YaRN, up to 4×)
+            </Label>
+          )}
+          {errors.yarn && <p className="text-xs font-medium text-destructive">{errors.yarn}</p>}
         </Field>
+        {kind === 'strata' && <LoopSwitch value={form.extraPreset} onChange={(v) => set('extraPreset', v)} />}
+        {kind === 'vllm' && (a?.limits?.loop || form.loopPasses) && (
+          <LoopAddon
+            passes={form.loopPasses}
+            adapter={form.loopAdapter}
+            cd={form.loopCd}
+            set={(k, v) => set(k, v)}
+            errors={{ loop: errors.loop, loopPasses: errors.loopPasses, loopAdapter: errors.loopAdapter }}
+          />
+        )}
         <Field
           label="Longest answer"
           hint={

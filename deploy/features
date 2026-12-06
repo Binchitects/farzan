@@ -21,7 +21,7 @@ sglang         | off | sglang | gpu | - | The SGLang engine, for many people at 
 lmdeploy       | off | lmdeploy | gpu | - | The LMDeploy engine (TurboMind), for many people at once (arena-lmdeploy, built by lmdeploy-build.yml)
 strata         | off | strata | gpu | - | The Strata engine, for large MoE GGUF models with experts in RAM (STRATA_IMAGE in .env)
 freetoken      | off | freetoken | gpu | - | The FreeToken engine, for large MoE models on one GPU with experts in RAM (arena-freetoken, built on SGLANG_IMAGE)
-ollama         | off | ollama | gpu | - | The Ollama engine, for GGUF files with layers in RAM (arena-ollama, built from OLLAMA_IMAGE)
+ollama         | off | ollama | gpu | - | The Ollama engine, for GGUF files with layers in RAM (arena-ollama, built from its GitHub release, OLLAMA_VERSION)
 knowledge      | on  | embed | - | - | Company knowledge and search by meaning (the embedding server)
 core-intel     | on  | core-intel | gitlab | - | Code intelligence: the company's GitLab indexed, and knowledge packs
 pictures       | on  | imagegen | gpu | - | Pictures made and edited (stable-diffusion.cpp)

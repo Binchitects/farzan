@@ -8,12 +8,13 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
-import { Input, Textarea } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { formatValue } from '@/lib/format'
+import { EngineOptions } from './engine-options'
 import { roleLabel, type MediaMode } from './media-modes'
 import { Section } from './model-form'
 
@@ -415,9 +416,7 @@ export function MediaModelSection({
                 <Checkbox checked={form.offloadToCpu} onCheckedChange={(on) => set('offloadToCpu', on === true)} /> Weights in RAM until needed
               </Label>
             </div>
-            <Field label="More options" hint="sd-server's own, one a line (--seed 42). Its files, where it listens and what it reaches are the app's.">
-              <Textarea value={form.extraArgs} onChange={(e) => set('extraArgs', e.target.value)} rows={3} className="font-mono text-xs" />
-            </Field>
+            <EngineOptions kind="sdcpp" label="Advanced" value={form.extraArgs} onChange={(v) => set('extraArgs', v)} />
           </Section>
         )}
 

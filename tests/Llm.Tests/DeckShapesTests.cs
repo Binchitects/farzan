@@ -114,4 +114,22 @@ public sealed class DeckShapesTests
             Assert.Null(slide.Root!.Element(P + "transition"));
         }
     }
+
+    [Fact]
+    public void A_file_read_gives_back_each_slides_transition_and_animation()
+    {
+        foreach (var name in DeckModel.Transitions.Where(t => t != "none"))
+        {
+            var pptx = DeckPptx.Build("Deck", [new DeckSlide { Layout = "bullets", Title = "x", Bullets = ["a"], Transition = name }], new Dictionary<Guid, DeckImage>(), null, DateTimeOffset.UnixEpoch, new DeckLook());
+            Assert.Equal(name, DeckPptx.Read(pptx).Slides.Single().Slide.Transition);
+        }
+        foreach (var effect in DeckModel.Animations.Where(a => a != "none"))
+        {
+            var together = DeckPptx.Build("Deck", [new DeckSlide { Layout = "bullets", Title = "x", Bullets = ["a", "b"], Animation = effect }], new Dictionary<Guid, DeckImage>(), null, DateTimeOffset.UnixEpoch, new DeckLook());
+            var one = DeckPptx.Read(together).Slides.Single().Slide;
+            Assert.Equal((effect, "together"), (one.Animation, one.Build));
+            var items = DeckPptx.Build("Deck", [new DeckSlide { Layout = "bullets", Title = "x", Bullets = ["a", "b"], Animation = effect, Build = "items" }], new Dictionary<Guid, DeckImage>(), null, DateTimeOffset.UnixEpoch, new DeckLook());
+            Assert.Equal((effect, "items"), (DeckPptx.Read(items).Slides.Single().Slide.Animation, DeckPptx.Read(items).Slides.Single().Slide.Build));
+        }
+    }
 }

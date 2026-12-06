@@ -811,6 +811,17 @@ safeguards, then the canvas.
     PPTX/PDF/HTML/video where the format has them (PPTX animations and transitions as its own XML; the rest as CSS
     or Web Animations in HTML, an MP4 for video).
 
+As built (2026-12-06): 15 llama.cpp b13024, SGLang 1.0.0 (PyPI wheels on `python:3.12-slim`: the pinned outlines-core has no 3.13
+wheel), Ollama 0.40.21 (GitHub tarball, sha256) with Strata 0.2.28, stable-diffusion.cpp master-1202; 16 per-engine flag
+catalogs from each engine's `--help` (`tools/engine-flags.py`, embedded JSON, validated by `EngineFlags`), the `EngineOptions`
+box; 17 Stretch on vLLM, SGLang, LMDeploy and FreeToken (Strata and Ollama take no rope flags), a switch on vLLM's form; 18
+read as Strata's `--loop on` (Qwen4 builds), a switch beside Advanced (to confirm: Ouro-style loop counts and layer repetition
+need an engine that has them); 19 safeguard levels (Strict, Standard, default, Relaxed, Off; groups, roles, exceptions for
+people; the strictest wins; keys take their owner's), the Levels tab and "what each level gets"; 20 starters (built-in
+outlines, saved from a deck, shared; used as they are or written for a topic) in place of a file-based template library;
+21 shapes (19 kinds), nine entrance animations with PowerPoint's own timing, 15 transitions at three speeds, in the outline
+and the PPTX. Not measured: the engines on the GPUs, PowerPoint opening the animation XML (LibreOffice renders it).
+
 Left after these: the release.
 
 ## Next

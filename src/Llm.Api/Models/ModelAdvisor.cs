@@ -103,7 +103,7 @@ public sealed record Bounds(int Min, int Max);
 public sealed record ModelLimits(
     Bounds Context, Bounds MaxOutput, Bounds Parallel, Bounds GpuLayers, Bounds? CpuMoe, Bounds DraftMax,
     IReadOnlyList<string> CacheTypes, IReadOnlyList<int> Ubatch, bool Mtp, bool Yarn,
-    IReadOnlyList<string> Projectors, IReadOnlyList<string> DraftHeads);
+    IReadOnlyList<string> Projectors, IReadOnlyList<string> DraftHeads, bool Loop = false);
 
 /// <summary>Settings to start from: the fastest that fit this machine, as far as the estimate tells.</summary>
 public sealed record ModelRecommendation(

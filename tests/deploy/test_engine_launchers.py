@@ -300,6 +300,14 @@ class OllamaLauncherTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.serve.plan(wrong)
 
+    def test_the_admins_own_options_are_ollamas_environment_variables(self):
+        base = ["/library/x.gguf", "--served-model-name", "m", "--port", "8003"]
+        p = self.serve.plan([*base, "--env", "OLLAMA_DEBUG=1", "--env", "OLLAMA_SCHED_SPREAD=true"])
+        self.assertEqual(("1", "true"), (p["env"]["OLLAMA_DEBUG"], p["env"]["OLLAMA_SCHED_SPREAD"]))
+        for wrong in ("PATH=/usr/bin", "OLLAMA_DEBUG", "ollama_debug=1", "LD_PRELOAD=/x.so"):
+            with self.assertRaises(ValueError):
+                self.serve.plan([*base, "--env", wrong])
+
     def test_the_fake_ollama_serves_behind_the_front_that_asks_the_key(self):
         model = self.dir / "small-Q4_K_M.gguf"
         model.write_bytes(b"GGUF")

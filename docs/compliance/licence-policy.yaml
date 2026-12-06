@@ -61,6 +61,8 @@ programs:
   - {arg: SGLANG, name: sglang, licence: Apache-2.0, source: "https://github.com/sgl-project/sglang"}
   - {arg: LMDEPLOY, name: lmdeploy, licence: Apache-2.0, source: "https://github.com/InternLM/lmdeploy"}
   - {arg: FREETOKEN, name: freetoken, licence: Apache-2.0, source: "https://github.com/FlashML-org/FreeToken"}
+  - {arg: OLLAMA, name: ollama, licence: MIT, source: "https://github.com/ollama/ollama"}
+  - {arg: LOOPED, name: vllm-looped-qwen38, licence: MIT, source: "https://github.com/jasontitus/loopedqwen"}
 
 # A base image is its distribution's packages, each under its own licence (GPL ones included); LICENSING.md says
 # where their source is, and makes the written offer.

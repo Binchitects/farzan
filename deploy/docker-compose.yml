@@ -195,7 +195,7 @@ services:
   llamacpp:
     <<: [*service, *gpu]
     profiles: [chat-models]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13004
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13024
     container_name: llamacpp
     entrypoint: [/bin/sh, /router.sh]
     environment:
@@ -265,7 +265,7 @@ services:
   # sglang-build.yml where Docker Hub cannot be reached). fake-gpu.yml runs it with the fake SGLang instead.
   sglang:
     <<: [*service, *gpu]
-    image: ${SGLANG_IMAGE:-lmsysorg/sglang:v0.5.23-cu130-runtime}
+    image: ${SGLANG_IMAGE:-arena-sglang:1.0.0}
     container_name: sglang
     profiles: [sglang]
     entrypoint: [/bin/sh, /vllm/supervisor.sh]
@@ -332,7 +332,7 @@ services:
   # strata-data). Off until asked for: COMPOSE_PROFILES=strata.
   strata:
     <<: [*service, *gpu]
-    image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:0.2.22-cuda13}
+    image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:0.2.28-cuda13}
     container_name: strata
     profiles: [strata]
     entrypoint: [/usr/bin/tini, --, /bin/sh, /vllm/supervisor.sh]
@@ -378,7 +378,7 @@ services:
       context: ./services
       dockerfile: freetoken.Dockerfile
       args:
-        BASE_IMAGE: ${SGLANG_IMAGE:-lmsysorg/sglang:v0.5.23-cu130-runtime}
+        BASE_IMAGE: ${FREETOKEN_BASE_IMAGE:-lmsysorg/sglang:v0.5.23-cu130-runtime}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-}
     container_name: freetoken
     profiles: [freetoken]
@@ -411,8 +411,8 @@ services:
   # Ollama (Admin -> Models, engine Ollama; github.com/ollama/ollama, MIT): a GGUF file of the library made into its
   # model (nothing pulled, nothing from ollama.com), the layers that do not fit its GPUs in RAM. One `ollama serve` per
   # model the app wants, on its GPUs, behind a front that asks the engine key (Ollama's own server asks none), run by
-  # the same supervisor (ENGINE_SERVER=ollama; services/ollama/serve.py) in arena-ollama, Ollama's own files (from
-  # OLLAMA_IMAGE) on the python image (services/ollama.Dockerfile). Its copies of the files are kept in ollama-data. Off until asked for:
+  # the same supervisor (ENGINE_SERVER=ollama; services/ollama/serve.py) in arena-ollama, Ollama's own files (its GitHub
+  # release, OLLAMA_VERSION) on the python image (services/ollama.Dockerfile). Its copies of the files are kept in ollama-data. Off until asked for:
   # COMPOSE_PROFILES=ollama.
   ollama:
     <<: [*service, *gpu]
@@ -421,7 +421,7 @@ services:
       context: ./services
       dockerfile: ollama.Dockerfile
       args:
-        OLLAMA_IMAGE: ${OLLAMA_IMAGE:-ollama/ollama:0.40.18}
+        OLLAMA_VERSION: ${OLLAMA_VERSION:-0.40.21}
     container_name: ollama
     profiles: [ollama]
     entrypoint: [/bin/sh, /vllm/supervisor.sh]
@@ -452,7 +452,7 @@ services:
   embed:
     <<: *service
     profiles: [knowledge]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13004
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13024
     container_name: embed
     volumes: ["${MODELS_DIR:-./models}:/models"]
     entrypoint: [/bin/sh, -c]
@@ -521,7 +521,7 @@ services:
   imagegen:
     <<: [*service, *gpu]
     profiles: [pictures]
-    image: ghcr.io/leejet/stable-diffusion.cpp:arena-1aee2217d5e2
+    image: ghcr.io/leejet/stable-diffusion.cpp:arena-dc3c26a20107
     container_name: imagegen
     user: "65534:65534"
     read_only: true
@@ -532,7 +532,7 @@ services:
   videogen:
     <<: [*service, *gpu]
     profiles: [video]
-    image: ghcr.io/leejet/stable-diffusion.cpp:arena-1aee2217d5e2
+    image: ghcr.io/leejet/stable-diffusion.cpp:arena-dc3c26a20107
     container_name: videogen
     user: "65534:65534"
     read_only: true

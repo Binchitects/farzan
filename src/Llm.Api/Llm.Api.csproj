@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Models\engine-options.txt" LogicalName="engine-options.txt" />
+    <EmbeddedResource Include="Models\engine-flags\*.json" LogicalName="engine-flags/%(Filename)%(Extension)" />
     <!-- The 3D tool's scripts, beside the 3D sandbox's service: scripts/blender-check.py runs them on an installed stack too. -->
     <EmbeddedResource Include="..\..\deploy\services\blender\tool\builder.py" LogicalName="blender-builder.py" />
     <EmbeddedResource Include="Lab\lab.py" LogicalName="lab.py" />

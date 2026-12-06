@@ -284,7 +284,7 @@ def handler(s: State):
             if path == "/health":
                 return self.send(503 if s.draining else 200, "")
             if s.args.ollama and path == "/api/version":
-                return self.send(200, json.dumps({"version": "0.40.18"}))
+                return self.send(200, json.dumps({"version": "0.40.21"}))
             if s.args.freetoken and path == "/v1/stats":
                 with s.lock:
                     return self.send(200, json.dumps({"model": {"id": s.name, "ctx": s.args.max_model_len},

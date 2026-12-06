@@ -210,7 +210,7 @@ on; its API answers 404; and its background work does not run.
 | `lmdeploy` | no | `lmdeploy` (arena-lmdeploy, built by `lmdeploy-build.yml`) | an NVIDIA GPU |
 | `strata` | no | `strata` (with `STRATA_IMAGE`) | an NVIDIA GPU, RAM for the experts that do not fit it |
 | `freetoken` | no | `freetoken` (arena-freetoken, built on `SGLANG_IMAGE`) | an NVIDIA GPU (driver r580+, CUDA 13), RAM for the experts that do not fit it |
-| `ollama` | no | `ollama` (arena-ollama, built from `OLLAMA_IMAGE`) | an NVIDIA GPU, RAM for the layers that do not fit it |
+| `ollama` | no | `ollama` (arena-ollama, built from its GitHub release, `OLLAMA_VERSION`) | an NVIDIA GPU, RAM for the layers that do not fit it |
 | `knowledge` | yes | `embed` | |
 | `core-intel` | yes | `core-intel` | a GitLab |
 | `pictures` | yes | `imagegen` | a GPU |
@@ -600,10 +600,10 @@ how). **no**: missing, with the reason.
   (`LLAMACPP_LIBRARY_DIR`): it reads `hf/<owner>/<repository>@<revision>/`
   ([admin.md](admin.md#models)).
 - **SGLang** is off until asked for: the `sglang` feature, `--with sglang` on
-  install, upgrade or repair. `SGLANG_IMAGE` is SGLang's own image
-  (`lmsysorg/sglang:v0.5.23-cu130-runtime` by default, about 14 GB;
-  `SGLANG_ROCM_IMAGE` with `rocm.yml`), or arena-sglang, built from PyPI by
-  `sglang-build.yml` where Docker Hub cannot be reached. The same supervisor
+  install, upgrade or repair. `SGLANG_IMAGE` is arena-sglang
+  (`arena-sglang:1.0.0` by default), built from PyPI by `sglang-build.yml` (8-12 GB fetched; `SGLANG_PIP_INDEX`
+  names a PyPI mirror; `arenactl build` does it when the image is not here and `--proxy` or the mirror is given, or
+  `--services sglang` asks), or SGLang's own (`lmsysorg/sglang`; `SGLANG_ROCM_IMAGE` with `rocm.yml`). The same supervisor
   runs it (`ENGINE_SERVER=sglang`): one SGLang server per model the app wants,
   on that model's GPUs, from the app's desired state in the `engine` volume, its
   status in `vllm-status`. The key goes by the environment to
@@ -632,7 +632,7 @@ how). **no**: missing, with the reason.
   `lmdeploy.enabled`.
 - **Strata** is off until asked for: the `strata` feature, `--with strata`.
   `STRATA_IMAGE` is Strata's own image from GitHub's registry
-  (`ghcr.io/niko1221/strata:0.2.22-cuda13`, 2.5 GB). Strata (MIT,
+  (`ghcr.io/niko1221/strata:0.2.28-cuda13`, 2.5 GB). Strata (MIT,
   github.com/Niko1221/Strata) is an engine on llama.cpp's for a few large MoE
   families as GGUF files (Qwen3.8-Flash-Next, Qwen3.6-35B-A3B): the experts that
   do not fit the GPUs stay in RAM and are read as each token needs them. The
@@ -665,8 +665,8 @@ how). **no**: missing, with the reason.
   needs a driver of r580 or later (CUDA 13). Its load is read from its
   `/v1/stats`. Kubernetes: `freetoken.enabled`.
 - **Ollama** is off until asked for: the `ollama` feature, `--with ollama`.
-  arena-ollama is built here from `OLLAMA_IMAGE` (`ollama/ollama:0.40.18`, 3.4
-  GB, MIT): Ollama's own program and its CUDA 12 and 13 backends on the python
+  arena-ollama is built here from Ollama's GitHub release (`OLLAMA_VERSION`, 0.40.21; the
+  archive, about 1.7 GB, is checked against its pinned SHA-256; MIT): Ollama's own program and its CUDA 12 and 13 backends on the python
   image (`services/ollama.Dockerfile`). Ollama's own server asks no key, so
   `services/ollama/serve.py` runs `ollama serve` on its container's loopback
   only, on a port of its own, and answers the supervisor's port itself: every

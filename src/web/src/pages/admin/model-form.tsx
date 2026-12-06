@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
-import { Input, Textarea } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -19,6 +19,7 @@ import { useDebounced } from '@/lib/use-debounced'
 import { cn } from '@/lib/utils'
 import { attentionLabel, bytes, defaultMaxOutput, params, tokens, type LibraryFile, type ModelProfile } from './model-profile'
 import type { ChatEngineKind } from './engine-api'
+import { EngineOptions } from './engine-options'
 
 interface Bounds {
   min: number
@@ -110,6 +111,9 @@ export interface SavedModel {
   draftHead?: string | null
   draftMax?: number
   yarn?: boolean
+  loopPasses?: number
+  loopAdapter?: string | null
+  loopCd?: boolean
   temperature?: number | null
   topP?: number | null
   topK?: number | null
@@ -290,6 +294,8 @@ export function ChatModelSection({
   const files = library.data ?? []
   const file = files.find((f) => f.path === form.file)
   const language = file?.profile.kind === 'language'
+  // The engine the model runs on (its options are that engine's own flags): moving to llama.cpp, or a kind the slot names.
+  const engineKind = moving ? 'llamacpp' : typeof extra.engineKind === 'string' ? extra.engineKind : 'llamacpp'
   // An empty price is the default: shown as it is now, for a model whose price it is.
   const defaultPrice = (k: 'input' | 'cachedInput' | 'output') => (saved?.price && !saved.price.own[k] ? `${saved.price[k]} (the default)` : 'the default')
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }))
@@ -649,9 +655,7 @@ export function ChatModelSection({
                 </Field>
               </div>
             </Section>
-            <Field label="More engine options" error={errors.extra} hint="One per line, key = value, with llama-server's long option names, e.g. flash-attn = on. Names this engine does not know are refused: they would stop it.">
-              <Textarea rows={3} className="font-mono text-xs" value={form.extraPreset} onChange={(e) => set('extraPreset', e.target.value)} />
-            </Field>
+            <EngineOptions kind={engineKind} label="Advanced" value={form.extraPreset} onChange={(v) => set('extraPreset', v)} error={errors.extra} />
 
             <Memory advice={a} pending={advice.isFetching} failed={advice.error ? errorMessage(advice.error) : null} />
           </>

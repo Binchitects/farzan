@@ -483,10 +483,11 @@ public static class VllmAdvisor
             Approximate = p.Approximate, Thinking = true, Tools = true,
         };
         // Each request may hold the whole context (--max-model-len), its answer included: the answers at once share the cache, not the window.
-        // YaRN where its engine takes it from the app (vLLM, SGLang, LMDeploy; not Strata, FreeToken or Ollama) and the model can stretch.
-        var stretches = kind.Kind is EngineKinds.Vllm or EngineKinds.Sglang or EngineKinds.Lmdeploy && p.CanStretch;
+        // YaRN where its engine takes it from the app (vLLM, SGLang, LMDeploy, FreeToken; not Strata or Ollama) and the model can stretch.
+        var stretches = kind.Kind is EngineKinds.Vllm or EngineKinds.Sglang or EngineKinds.Lmdeploy or EngineKinds.FreeToken && p.CanStretch;
         var limits = new ModelLimits(new Bounds(ctxMin, most), ModelAdvisor.OutputBounds(context),
-            new Bounds(1, 1024), new Bounds(0, 0), null, new Bounds(1, 8), ModelAdvisor.VllmCacheTypes, [], p.MtpLayers > 0, stretches, [], []);
+            new Bounds(1, 1024), new Bounds(0, 0), null, new Bounds(1, 8), ModelAdvisor.VllmCacheTypes, [], p.MtpLayers > 0, stretches, [], [],
+            Loop: kind.Kind == EngineKinds.Vllm && p.Architecture is { } arch && ModelCatalog.LoopedArchitectures.ContainsKey(arch));
         if (m.Context < limits.Context.Min || m.Context > limits.Context.Max)
         {
             problems.Add(new("context", m.Context > trained && !m.Yarn && stretches
@@ -495,7 +496,7 @@ public static class VllmAdvisor
         }
         if (m.Yarn && !stretches)
         {
-            problems.Add(new("yarn", kind.Kind is not (EngineKinds.Vllm or EngineKinds.Sglang or EngineKinds.Lmdeploy) ? $"{label} cannot stretch a context with YaRN here: choose at most the trained one."
+            problems.Add(new("yarn", kind.Kind is not (EngineKinds.Vllm or EngineKinds.Sglang or EngineKinds.Lmdeploy or EngineKinds.FreeToken) ? $"{label} cannot stretch a context with YaRN here: choose at most the trained one."
                 : "This model's context cannot be stretched with YaRN (its config scales its positions already, or it has no rotary positions).", true));
         }
         if (m.MaxOutput is { } o && (o < limits.MaxOutput.Min || o > limits.MaxOutput.Max))
@@ -592,6 +593,33 @@ public static class VllmAdvisor
         if (TpProblem(p, tp) is { } split)
         {
             problems.Add(new("devices", split, true));
+        }
+        if (m.LoopPasses != 0)
+        {
+            if (!limits.Loop)
+            {
+                problems.Add(new("loop", kind.Kind != EngineKinds.Vllm
+                    ? $"The loop add-on is vLLM's: {label} does not run it."
+                    : $"The loop add-on has adapters for Qwen 3.5 and Qwen 4 models (Qwen3.8-27B and the like); this one is {p.Architecture ?? "of an architecture its config does not say"}.", true));
+            }
+            else if (m.LoopPasses is < 2 or > 4)
+            {
+                problems.Add(new("loopPasses", "The middle layers run 2 to 4 times (1 is the model as it is: turn the add-on off).", true));
+            }
+            else
+            {
+                if (tp != 1)
+                {
+                    problems.Add(new("loop", "The loop add-on runs on one GPU a copy for now: choose one GPU per copy.", true));
+                }
+                if (m.LoopAdapter is { Length: > 0 } adapter && !adapter.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
+                {
+                    problems.Add(new("loopAdapter", "The loop adapter is a .safetensors file of the library (its .json beside it), or empty for the plugin's own, which it downloads from Hugging Face.", true));
+                }
+                // The middle half of the layers run again: its compute per token, not its memory (the passes share the weights).
+                var extra = (1 + (m.LoopPasses - 1) * 0.25) - 1;
+                problems.Add(new("loopCost", string.Create(inv, $"The middle layers run {m.LoopPasses} times a token: about {1 + extra:0.##} times the compute of the model as it is, with the same weights. It answers in fewer tokens (the adapter's authors measured half the thinking), so a long answer can still be quicker, but it is not measured here."), false));
+            }
         }
         if (group.Select(d => d.Total).Distinct().Count() > 1)
         {

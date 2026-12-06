@@ -1012,13 +1012,33 @@ full the models kept loaded would make it.
   settings): chosen, they say what they are for. A chat model needs the
   llama.cpp engine; a split model with a part missing is refused as
   incomplete. A saved model keeps its kind when edited.
+- **Every option of the engine, in the form's Advanced box.** Each engine's own options (llama.cpp, vLLM, SGLang, LMDeploy,
+  Strata, FreeToken, stable-diffusion.cpp as flags; Ollama as its environment settings) are listed from the engine's own
+  `--help` for the release the stack runs (`src/Llm.Api/Models/engine-flags/*.json`, made by `tools/engine-flags.py`, run
+  again after an engine upgrade): search by name or by what it does, add one (a switch alone, a choice from its list, a
+  number as a number), or edit the lines as text. The ones Arena sets from the model's own fields (port, host, model,
+  GPU split, the fields above) are shown locked with what sets them; an option the engine does not know is refused with
+  why, as it would stop the engine. They are saved on the model and passed through. A looped model (Strata) has a **Loop**
+  switch that adds `--loop on`.
+- **The loop add-on (vLLM, Qwen 3.5 and Qwen 4 models).** A small adapter trained for a model makes its middle layers run 2 to 4
+  times for each token ("looped" reasoning in the model's own layers instead of in thinking tokens); the community's
+  Looped Qwen3.8-27B (a 240 MB adapter on the frozen model, MIT) reports the same or better coding and maths scores in
+  roughly half the thinking tokens, measured by its authors, not here. The form's **Loop add-on** appears for a model whose
+  architecture has an adapter (`Qwen3_5*`, `Qwen4Exp*`, `Qwen4Moe*`): *passes* (off, 2, 3 or 4), the *adapter* (a `.safetensors`
+  file of the library with its `.json` beside it, or empty: the plugin downloads v3.1 from Hugging Face the first time), and
+  *LoopCD* (from three passes: the last pass stepped on from the one before, no extra compute). It costs compute, not memory
+  (about 1.5 times a token at three passes) and runs on one GPU a copy. The app names the looped architecture in vLLM's
+  `--hf-overrides` (beside YaRN's, when both are on) and sets the plugin's `VLLM_LOOPED_*` variables; the vLLM image carries
+  the plugin (`vllm-looped-qwen38`, pinned by commit and SHA-256 in `deploy/services/vllm.Dockerfile`). A model moved to another
+  engine has the add-on off. Strata's looped builds (Qwen4) have their own **Loop** switch under Advanced.
 - **The form asks what that kind of model has, within its limits**, and shows
   them: the context from 4,096 to what it was trained for (up to 4× with YaRN,
   when its file or config does not stretch it already: on llama.cpp by its
   presets, on vLLM by `--hf-overrides`, on SGLang by
   `--json-model-override-args`, both a YaRN `rope_scaling` from the trained
-  context, on LMDeploy by `--rope-scaling-factor`; Strata takes no rope
-  settings, so there it stays at the trained context); the longest answer, at most three
+  context, on LMDeploy by `--rope-scaling-factor`, on FreeToken by `--hf-overrides` as vLLM; Strata and Ollama take no rope
+  settings, so there it stays at the trained context; vLLM's form has a **Stretch** switch of its own beside
+  *Context per person*); the longest answer, at most three
   quarters of what one conversation holds (the context per person, below), so a client that keeps the whole longest answer free (Claude Code,
   opencode) still has a quarter for its prompt (1,024 tokens at least), and half
   of it when left empty; the cache types its attention heads can take (a
