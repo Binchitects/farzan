@@ -64,14 +64,14 @@ images:
   scanners: { repository: arena-scanners, tag: "" }
   studio: { repository: arena-studio, tag: "" }
   postgres: { repository: pgvector/pgvector, tag: 0.8.7-pg16-bookworm }
-  llamacpp: { repository: ghcr.io/ggml-org/llama.cpp, tag: server-cuda-b12767 }
+  llamacpp: { repository: ghcr.io/ggml-org/llama.cpp, tag: server-cuda-b13004 }
   # A build that is known to work: master-cuda moves under its flags.
   sdcpp: { repository: ghcr.io/leejet/stable-diffusion.cpp, digest: "sha256:1aee2217d5e20ddfb19dfcbca21db3cbe1dcb0ae3b9bc4151773e503dca8aede" }
   audio: { repository: arena-audio, tag: "" }
   searxng: { repository: ghcr.io/searxng/searxng, tag: latest }
   prometheus: { repository: prom/prometheus, tag: v3.16.0 }
   alertmanager: { repository: prom/alertmanager, tag: v0.35.1 }
-  loki: { repository: grafana/loki, tag: 3.7.10 }
+  loki: { repository: grafana/loki, tag: 3.7.11 }
   nodeExporter: { repository: prom/node-exporter, tag: v1.13.1 }
   # The CPU temperature exporter's (services/cpu-temp-exporter, from the chart's files).
   python: { repository: python, tag: 3.13-slim }

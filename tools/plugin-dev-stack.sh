@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Binchitects
 # A throwaway Arena for making plugins and for the plugins' browser tests, from this checkout, beside anything else on
 # the host: nothing of the live stack is touched (its own container names, ports and database), nothing is downloaded
-# (Postgres and node:26.13.1-trixie-slim must be on the host already), and no image of Arena's is built.
+# (Postgres and node:26.14.0-trixie-slim must be on the host already), and no image of Arena's is built.
 #
 #   tools/plugin-dev-stack.sh up      Postgres, the plugin runtime, the app (tools/dn run) and the web (vite) on
 #                                     http://localhost:5173; the admin's password is written to .plugin-dev/admin-password
@@ -25,7 +25,7 @@ up() {
   mkdir -p "$state"
   chmod 700 "$state"
   docker image inspect "$pg_image" >/dev/null 2>&1 || { echo "$pg_image is not on this host (PG_IMAGE names another)" >&2; exit 1; }
-  docker image inspect node:26.13.1-trixie-slim >/dev/null 2>&1 || { echo "node:26.13.1-trixie-slim is not on this host" >&2; exit 1; }
+  docker image inspect node:26.14.0-trixie-slim >/dev/null 2>&1 || { echo "node:26.14.0-trixie-slim is not on this host" >&2; exit 1; }
   [ -f "$state/admin-password" ] || (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$state/admin-password")
   [ -f "$state/data-key" ] || (umask 077; head -c 32 /dev/urandom | base64 > "$state/data-key")
   [ -f "$state/pg-password" ] || (umask 077; head -c 18 /dev/urandom | base64 | tr -d '/+=' > "$state/pg-password")
@@ -85,7 +85,7 @@ down() {
   done
   docker rm -f "$name-app" "$name-pg" "$name-runtime" >/dev/null 2>&1 || true
   # The runtime's folder holds root's and the plugins' users' files: emptied from inside a container.
-  [ -d "$state/runtime" ] && docker run --rm --network none -v "$state/runtime:/x" node:26.13.1-trixie-slim sh -c 'rm -rf /x/* /x/.[!.]*' >/dev/null 2>&1 || true
+  [ -d "$state/runtime" ] && docker run --rm --network none -v "$state/runtime:/x" node:26.14.0-trixie-slim sh -c 'rm -rf /x/* /x/.[!.]*' >/dev/null 2>&1 || true
   echo "Stopped. Its secrets stay in .plugin-dev/ until you remove the folder."
 }
 

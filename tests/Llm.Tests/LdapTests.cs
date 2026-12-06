@@ -208,13 +208,13 @@ public sealed class LdapServer : IAsyncLifetime
         .WithEnvironment("LDAP_TLS_VERIFY_CLIENT", "never")
         .WithPortBinding(389, true)
         .WithPortBinding(636, true)
-        .WithResourceMapping(Encoding.UTF8.GetBytes(Seed), "/tmp/seed.ldif")
-        .WithResourceMapping(Encoding.UTF8.GetBytes(Extra()), "/tmp/extra.ldif")
-        .WithResourceMapping(Encoding.UTF8.GetBytes(ReadAccess), "/tmp/access.ldif")
+        .WithResourceMapping(Encoding.UTF8.GetBytes(Seed), DotNet.Testcontainers.Builders.FilePath.Of("/tmp/seed.ldif"))
+        .WithResourceMapping(Encoding.UTF8.GetBytes(Extra()), DotNet.Testcontainers.Builders.FilePath.Of("/tmp/extra.ldif"))
+        .WithResourceMapping(Encoding.UTF8.GetBytes(ReadAccess), DotNet.Testcontainers.Builders.FilePath.Of("/tmp/access.ldif"))
         // Its own CA's certificate in place of the one the image would make (which has expired).
-        .WithResourceMapping(Encoding.UTF8.GetBytes(Tls.Certificate), Certificates + "ldap.crt")
-        .WithResourceMapping(Encoding.UTF8.GetBytes(Tls.Key), Certificates + "ldap.key")
-        .WithResourceMapping(Encoding.UTF8.GetBytes(Tls.Ca), Certificates + "ca.crt")
+        .WithResourceMapping(Encoding.UTF8.GetBytes(Tls.Certificate), DotNet.Testcontainers.Builders.FilePath.Of(Certificates + "ldap.crt"))
+        .WithResourceMapping(Encoding.UTF8.GetBytes(Tls.Key), DotNet.Testcontainers.Builders.FilePath.Of(Certificates + "ldap.key"))
+        .WithResourceMapping(Encoding.UTF8.GetBytes(Tls.Ca), DotNet.Testcontainers.Builders.FilePath.Of(Certificates + "ca.crt"))
         // -ZZ: the image first runs a temporary server to configure itself and adds TLS
         // after; a StartTLS search only succeeds against the final one.
         .WithWaitStrategy(Wait.ForUnixContainer().UntilCommandIsCompleted(

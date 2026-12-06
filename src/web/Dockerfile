@@ -6,7 +6,7 @@
 # Built from the repository root, for the manual (Help) builds docs/ into the page:
 #   docker build -f src/web/Dockerfile -t llm-web .
 
-FROM node:26.13.1-trixie-slim AS build
+FROM node:26.14.0-trixie-slim AS build
 WORKDIR /web
 COPY src/web/package.json src/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
