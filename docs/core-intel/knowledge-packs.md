@@ -262,16 +262,19 @@ every week by `tools/packs-weekly.py`.
 | `golang` | the language specification and memory model, Effective Go, the module reference, the guides and release notes of go.dev/doc, the Tour of Go, the `go` command's help (a page per command), and the doc comments of every exported name of the standard library | BSD-3-Clause AND CC-BY-4.0 |
 | `virtualization` | Docker (manuals for the engine, Compose, Build, Desktop and Hub; the CLI reference written from Docker's own data files; the Dockerfile and Compose file references), the Compose Specification, Moby, Podman, Buildah and Skopeo manual pages, Kubernetes, kind, K3s, containerd, the OCI image, runtime and distribution specifications, Microsoft's Hyper-V documentation, govmomi and govc, pyvmomi, libvirt | Apache-2.0 AND CC-BY-4.0 AND LGPL-2.1-or-later |
 
-Each source is a facet a search can be kept to (`lang="book"`, `"std"`, `"errors"`; `"ref"`, `"cmd-go"`; `"docker"`,
-`"docker-cli"`, `"podman"`, `"kubernetes"`, `"hyper-v"`, `"vmware"`, `"libvirt"`), and each page links to its page upstream.
+Each source is a facet a search can be kept to (`lang="rust-book"`, `"rust-std"`, `"rust-errors"`; `"go-ref"`, `"go-std"`,
+`"go-cmd"`; `"docker"`, `"docker-cli"`, `"podman"`, `"kubernetes"`, `"hyper-v"`, `"vmware"`, `"libvirt"`), and each page links to
+its page upstream. A `lang` names the packs that declare a facet of that name too, so the facets carry their pack's name
+(Rust's and Go's `std` would otherwise both match). `std` holds what the standard library re-exports from `core` and `alloc`:
+those paths (`core::option::Option`, `alloc::vec::Vec`) are symbols of its page.
 Names are symbols: Rust paths (`std::vec::Vec`, `Vec::push`, `E0382`, a lint's name), Go's packages and names
 (`net/http.Client.Do`, `http.Client.Do`) and commands (`go build`), commands (`docker run`, `podman-run`, `podman run`,
 `govc vm.create`) and Dockerfile instructions (`FROM`).
 
-**Left out, and why.** QEMU's documentation (GPL-2.0), the VirtualBox manual (GPL-3.0), Proxmox VE's (AGPL-3.0) and Vagrant's
-(BUSL-1.1) are not under licences that let a pack hold them; VMware's product documentation is proprietary and behind its
-own terms, so only its open API clients' documentation (govmomi, govc, pyvmomi) is in. libvirt's documentation is LGPL-2.1-or-later:
-the pack holds its text, not its code. The Docker Engine API's OpenAPI file, the Kubernetes API reference (generated from the
+**Left out, and why.** QEMU's documentation (GPL) and the VirtualBox manual (GPL-3.0, in VirtualBox's source) were not taken (no GPL goes into the product); Proxmox VE's documentation is GFDL-1.3 (not fetched), Vagrant's is MIT (not
+fetched, found after the sources were agreed). VMware's product documentation is proprietary, so only its open API clients'
+documentation (govmomi, govc, pyvmomi) is in. libvirt's documentation is LGPL-2.1-or-later: the pack holds its text, not its code.
+containerd's `docs` folder is CC-BY-4.0, as its README says. The Docker Engine API's OpenAPI file, the Kubernetes API reference (generated from the
 source) and Clippy's per-lint pages (generated from the source) are not in the packs; the intrinsics of `core::arch` (tens of
 thousands of one-line pages) are not either.
 
