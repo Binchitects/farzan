@@ -23,6 +23,9 @@ Sections used:
   a llama.cpp model with two places had two refused at once with 503 ("busy: 3 answers of the chat wait for it"): those
   waiting were its own requests. An API request is now refused only while more of the chat's answers wait than the
   model has places; the key's own wait their turn in the line.
+- **A plugin installed twice at once could be installed twice.** The second request chose the name "Title 2" once the first
+  was saved, which the unique name did not refuse. An install of a plugin now holds a database lock (on every replica)
+  from the check to the save, so the second is told it is installed already (409).
 
 ## v8.4.3 (2026-12-06)
 
