@@ -232,10 +232,10 @@ public sealed class RustDocs : IndexedTexts
         "(https://www.rust-lang.org/policies/licenses). Each page links to its page on doc.rust-lang.org.";
     protected override string Writer => "tools/dev-docs-packs.py --pack rust --from <what --fetch wrote> --out";
 
-    /// <summary>lang="book", "reference", "std", "cargo", "errors" (and the others) keeps a search to that source.</summary>
+    /// <summary>lang="rust-book", "rust-reference", "rust-std", "rust-cargo", "rust-errors" (and the others) keeps a search to that source; a facet's name carries its pack's, since a lang also names the packs declaring it.</summary>
     public override IReadOnlyList<(string Name, string Prefix)> Facets =>
         [.. new[] { "book", "reference", "rust-by-example", "cargo", "nomicon", "edition-guide", "async-book", "rustc", "unstable-book", "style-guide",
-                    "clippy", "std", "core", "alloc", "errors" }.Select(f => (f, f + "/"))];
+                    "clippy", "std", "core", "alloc", "errors" }.Select(f => (f.StartsWith("rust") ? f : $"rust-{f}", f + "/"))];
 }
 
 /// <summary>
@@ -257,17 +257,17 @@ public sealed class GoDocs : IndexedTexts
         "© The Go Authors, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), code samples under BSD-3-Clause (https://go.dev/copyright).";
     protected override string Writer => "tools/dev-docs-packs.py --pack golang --from <what --fetch wrote> --out";
 
-    /// <summary>lang="ref" (specification, memory model, modules), "doc", "tour", "std" or "cmd-go" keeps a search to that source.</summary>
+    /// <summary>lang="go-ref" (specification, memory model, modules), "go-doc", "go-tour", "go-std" or "go-cmd" keeps a search to that source.</summary>
     public override IReadOnlyList<(string Name, string Prefix)> Facets =>
-        [.. new[] { "ref", "doc", "tour", "std", "cmd-go" }.Select(f => (f, f + "/"))];
+        [("go-ref", "ref/"), ("go-doc", "doc/"), ("go-tour", "tour/"), ("go-std", "std/"), ("go-cmd", "cmd-go/")];
 }
 
 /// <summary>
 /// Virtualization and containers, from documentation under open licences: Docker (the manuals, the CLI reference, the Dockerfile and
 /// Compose file references), the Compose Specification, Moby, Podman, Buildah and Skopeo's manual pages, Kubernetes, kind and K3s,
 /// containerd, the OCI image, runtime and distribution specifications, Microsoft's Hyper-V documentation, VMware's open API clients
-/// (govmomi and govc, pyvmomi) and libvirt. Left out because of their licences: QEMU's docs (GPL-2.0), the VirtualBox manual (GPL-3.0),
-/// Proxmox VE's (AGPL-3.0), Vagrant's (BUSL-1.1), and VMware's product documentation (proprietary).
+/// (govmomi and govc, pyvmomi) and libvirt. Not taken: QEMU's docs, the VirtualBox manual (GPL-3.0),
+/// Proxmox VE's (GFDL-1.3), Vagrant's (MIT), and VMware's product documentation (proprietary).
 /// <c>tools/dev-docs-packs.py</c> fetches them and writes the work directory, with the sources' commits as the provenance. Commands
 /// ("docker run", "podman-run", "podman run", "govc vm.create") and Dockerfile instructions ("FROM") are symbols; each source is a facet.
 /// </summary>
@@ -280,9 +280,9 @@ public sealed class VirtualizationDocs : IndexedTexts
     public override string Attribution =>
         "Docker documentation and CLI reference (docker/docs), the Compose Specification, Moby, Podman, Buildah and Skopeo, kind, containerd, the OCI " +
         "specifications, govmomi and pyvmomi: © their authors and the Linux Foundation or CNCF projects, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0). " +
-        "Kubernetes documentation: © The Kubernetes Authors, CC BY 4.0. K3s documentation: © k3s-io contributors, CC BY 4.0. Hyper-V documentation: " +
+        "Kubernetes documentation: © The Kubernetes Authors, CC BY 4.0. K3s documentation: © k3s-io contributors, CC BY 4.0. containerd's docs folder: © the containerd authors, CC BY 4.0. Hyper-V documentation: " +
         "© Microsoft, CC BY 4.0 (github.com/MicrosoftDocs). libvirt's documentation: © the libvirt project, LGPL-2.1-or-later (the text only; no libvirt code is in this pack). " +
-        "Not in this pack: QEMU's, VirtualBox's, Proxmox's and Vagrant's documentation (their licences do not allow it), and VMware's product documentation (proprietary). " +
+        "Not in this pack: QEMU's, VirtualBox's, Proxmox VE's and Vagrant's documentation (not taken), and VMware's product documentation (proprietary). " +
         "Each page names its source and links to it.";
     protected override string Writer => "tools/dev-docs-packs.py --pack virtualization --from <what --fetch wrote> --out";
 

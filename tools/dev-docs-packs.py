@@ -54,7 +54,7 @@ GIT = {
         ("cargo", "https://github.com/rust-lang/cargo", "master", ["src/doc/src"]),
         ("nomicon", "https://github.com/rust-lang/nomicon", "master", ["src"]),
         ("edition-guide", "https://github.com/rust-lang/edition-guide", "master", ["src"]),
-        ("async-book", "https://github.com/rust-lang/async-book", "master", ["src"]),
+        ("async-book", "https://github.com/rust-lang/async-book", "master", ["src", "examples"]),
         ("clippy", "https://github.com/rust-lang/rust-clippy", "main", ["book/src"]),
         ("rust", "https://github.com/rust-lang/rust", "main", ["src/doc/rustc/src", "src/doc/unstable-book/src", "src/doc/style-guide/src"]),
     ],
@@ -112,23 +112,22 @@ def go_version() -> str:
 
 
 def fetch_git(raw: Path, name: str, url: str, branch: str | None, paths: list[str]) -> None:
-    """A shallow sparse checkout, renewed (to the branch's tip) when there is one."""
+    """A shallow sparse checkout, renewed to the branch's tip (Go's to the newest release's tag) when there is one."""
     dest = raw / name
+    ref = branch or go_version()
+    sparse = [p for p in paths if p != "."]
     if (dest / ".git").is_dir():
+        git("sparse-checkout", "set", *sparse, cwd=dest) if sparse else git("sparse-checkout", "disable", cwd=dest)
         if branch:
             git("fetch", "-q", "--depth", "1", "origin", branch, cwd=dest)
-            git("checkout", "-q", "FETCH_HEAD", cwd=dest)
-        say(f"  {name}: renewed")
+        else:
+            git("fetch", "-q", "--depth", "1", "origin", "tag", ref, cwd=dest)
+        git("checkout", "-q", "FETCH_HEAD", cwd=dest)
+        say(f"  {name}: renewed to {git('rev-parse', '--short=12', 'HEAD', cwd=dest)}")
         return
     shutil.rmtree(dest, ignore_errors=True)
-    args = ["clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse"]
-    if branch is None:
-        branch = go_version()
-    args += ["-b", branch, url, str(dest)]
-    git(*args)
-    git("sparse-checkout", "set", *[p for p in paths if p != "."], cwd=dest)
-    if "." in paths:
-        git("sparse-checkout", "disable", cwd=dest)
+    git("clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", "-b", ref, url, str(dest))
+    git("sparse-checkout", "set", *sparse, cwd=dest) if sparse else git("sparse-checkout", "disable", cwd=dest)
     say(f"  {name}: {git('rev-parse', '--short=12', 'HEAD', cwd=dest)}")
 
 
@@ -217,6 +216,9 @@ def clean_inline(s: str) -> str:
     return re.sub(r"[`*_]", "", s).strip()
 
 
+MISSING_INCLUDES: list[str] = []
+
+
 def include_directive(base: Path, text: str, root: Path) -> str:
     """mdBook's {{#include file:lines}} and {{#rustdoc_include ...}}: the listing, when it is in the checkout; else dropped."""
     def sub(m: re.Match) -> str:
@@ -226,8 +228,10 @@ def include_directive(base: Path, text: str, root: Path) -> str:
         try:
             f.relative_to(root.resolve())
         except ValueError:
+            MISSING_INCLUDES.append(f"{base}: {name} (outside the checkout)")
             return ""
         if not f.is_file():
+            MISSING_INCLUDES.append(f"{base}: {name}")
             return ""
         body = read(f).split("\n")
         if rest:
@@ -260,8 +264,7 @@ def hugo_clean(text: str) -> str:
     text = re.sub(r"\{\{[<%]\s*(?:feature-state|api-reference)[^>%]*?(?:state|text)=\"([^\"]*)\"[^>%]*[>%]\}\}", r"\1", text)
     text = re.sub(r"\{\{[<%]\s*(?:note|caution|warning|alert|tip|important)[^>%]*[>%]\}\}\s*", "\n> ", text)
     text = re.sub(r"\{\{[<%]\s*/\s*(?:note|caution|warning|alert|tip|important)[^>%]*[>%]\}\}", "\n", text)
-    text = re.sub(r"\{\{[<%].*?[>%]\}\}", "", text, flags=re.S)
-    text = re.sub(r"\{\{-?\s*(?:/\*.*?\*/|[^}]*?)\s*-?\}\}", "", text, flags=re.S) if "{{" in text and "{{#" not in text else text
+    text = re.sub(r"\{\{[<%].*?[>%]\}\}", "", text, flags=re.S)  # a shortcode; a bare {{ }} is the page's own text (Go templates, CI expressions)
     text = re.sub(r"\s*\{#[\w.-]+\}\s*$", "", text, flags=re.M)
     return re.sub(r"<!--.*?-->\n?", "", text, flags=re.S)
 
@@ -481,8 +484,23 @@ def rustdoc_pages(root: Path) -> list[Page]:
     out: list[Page] = []
     if not root.is_dir():
         return out
-    for f in sorted(root.rglob("*.html")):
+    files = sorted(root.rglob("*.html"))
+    in_std = {f.relative_to(root).as_posix()[4:] for f in files if f.relative_to(root).as_posix().startswith("std/")}
+    aliases: dict[str, list[dict]] = {}
+    for f in files:
         rel = f.relative_to(root).as_posix()
+        crate0, _, rest0 = rel.partition("/")
+        if crate0 in ("core", "alloc") and rest0 in in_std and not rest0.endswith("index.html"):
+            # std re-exports it: the page is std's, and core's or alloc's path an alias of its symbols
+            name0 = f.name[:-5]
+            kw, _, item0 = name0.partition(".")
+            if kw in RUSTDOC_KIND and item0:
+                full0 = "::".join([crate0, *rest0.split("/")[:-1], item0])
+                aliases.setdefault("std/" + rest0, []).append({"name": full0, "kind": RUSTDOC_KIND[kw], "namespace": crate0, "signature": f"{RUSTDOC_KIND[kw]} {full0}"})
+    for f in files:
+        rel = f.relative_to(root).as_posix()
+        if rel.split("/", 1)[0] in ("core", "alloc") and rel.split("/", 1)[1] in in_std and not rel.endswith("index.html"):
+            continue
         if rel.endswith(("/all.html", "/sidebar-items.js")) or "/implementors/" in rel:
             continue
         if re.match(r"(std|core)/(arch/.+/|core_arch/|core_simd/|stdarch/)", rel):  # the processors' intrinsics: tens of thousands of one-line pages
@@ -525,6 +543,7 @@ def rustdoc_pages(root: Path) -> list[Page]:
         for mm in sorted(set(re.findall(r'id="(?:method|tymethod|associatedconstant|variant|structfield)\.([A-Za-z_][A-Za-z0-9_]*)"', markup))):
             symbols.append({"name": f"{short}::{mm}", "kind": "member", "namespace": crate, "signature": f"{full}::{mm}"})
             symbols.append({"name": f"{full}::{mm}", "kind": "member", "namespace": crate, "signature": f"{full}::{mm}"})
+        symbols += aliases.get(rel, [])
         out.append(Page(f"{crate}/{slug(rel[len(crate) + 1:-5])}.md", title, f"https://doc.rust-lang.org/{rel}", f"# {title}\n\n{body}", symbols))
     return out
 
@@ -629,6 +648,28 @@ def go_doc_text(block: list[str]) -> str:
     return "\n".join(out).strip()
 
 
+GROUP_SPEC = re.compile(r"^\t([A-Z]\w*)(?:\s*,\s*[A-Za-z]\w*)*\s*(.*)$")
+
+
+def go_group(kind: str, body: list[str], group_doc: str) -> list[tuple[str, str | None, str, str, str]]:
+    """The exported members of a `const (`, `var (` or `type (` group: each with its own comment, else the group's."""
+    out, doc = [], []
+    for ln in body:
+        if ln.startswith("\t//"):
+            doc.append(ln.strip())
+            continue
+        m = GROUP_SPEC.match(ln)
+        if m:
+            sig = f"{kind} {ln.strip()}"
+            trailing = re.search(r"//\s*(.*)$", ln)
+            own = go_doc_text(doc) if doc else (trailing.group(1) if trailing else "")
+            text = f"{own}\n\n{group_doc}".strip() if group_doc and own else (own or group_doc)  # the group's comment is each member's context
+            out.append((kind, None, m.group(1), text, re.sub(r"\s*//.*$", "", sig)))
+        if not ln.startswith("\t//") and (ln.strip() or not doc):
+            doc = [] if ln.strip() else doc
+    return out
+
+
 def go_package(pkgdir: Path, importpath: str) -> Page | None:
     files = sorted(f for f in pkgdir.glob("*.go") if not f.name.endswith("_test.go") and not re.search(r"_(windows|plan9|js|wasip1|wasm|darwin|freebsd|netbsd|openbsd|solaris|aix|dragonfly|illumos|ios|android)(_\w+)?\.go$", f.name))
     if not files:
@@ -653,6 +694,16 @@ def go_package(pkgdir: Path, importpath: str) -> Page | None:
                     pm = re.match(r"^package\s+(\w+)", nxt)
                     if pm and pm.group(1) != "main":
                         pkg_name = pm.group(1)
+                bm = re.match(r"^(const|var|type)\s*\(\s*$", nxt) if nxt else None
+                if bm:
+                    # a group's own comment documents its members that have none of their own
+                    end = j + 1
+                    while end < len(lines) and not lines[end].startswith(")"):
+                        end += 1
+                    group_doc = go_doc_text(block)
+                    decls += go_group(bm.group(1), lines[j + 1:end], group_doc)
+                    i = end + 1
+                    continue
                 m = GO_DECL.match(nxt) if nxt else None
                 if m:
                     kind, recv, name = m.groups()
@@ -660,9 +711,14 @@ def go_package(pkgdir: Path, importpath: str) -> Page | None:
                     decls.append((kind, recv, name, go_doc_text(block), sig))
                 i = j
                 continue
-            m = GO_DECL.match(ln)
-            if m and not (i > 0 and lines[i - 1].startswith("//")):
-                pass
+            bm = re.match(r"^(const|var|type)\s*\(\s*$", ln)
+            if bm:
+                end = i + 1
+                while end < len(lines) and not lines[end].startswith(")"):
+                    end += 1
+                decls += go_group(bm.group(1), lines[i + 1:end], "")
+                i = end + 1
+                continue
             i += 1
     if not pkg_doc and not decls:
         return None
@@ -1042,6 +1098,9 @@ def main() -> int:
                 dest = Path(a.out)
             idx = write(p, Path(a.src), dest)
             say(f"{p}: {len(idx['docs'])} pages, {sum(len(d['symbols']) for d in idx['docs'])} symbols, {idx['provenance'][:80]}")
+            if MISSING_INCLUDES:
+                say(f"  {len(MISSING_INCLUDES)} included listings not in the checkouts (left out of their pages), e.g. {MISSING_INCLUDES[0]}")
+                MISSING_INCLUDES.clear()
     return 0
 
 

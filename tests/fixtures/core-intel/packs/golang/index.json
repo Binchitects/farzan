@@ -115,6 +115,42 @@
      "kind": "function",
      "namespace": "net/http",
      "signature": "func Get(url string) (resp *Response, err error)"
+    },
+    {
+     "name": "net/http.StatusContinue",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusContinue = 100"
+    },
+    {
+     "name": "http.StatusContinue",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusContinue = 100"
+    },
+    {
+     "name": "net/http.StatusOK",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusOK = 200"
+    },
+    {
+     "name": "http.StatusOK",
+     "kind": "const",
+     "namespace": "net/http",
+     "signature": "const StatusOK = 200"
+    },
+    {
+     "name": "net/http.DefaultClient",
+     "kind": "var",
+     "namespace": "net/http",
+     "signature": "var DefaultClient = &Client{}"
+    },
+    {
+     "name": "http.DefaultClient",
+     "kind": "var",
+     "namespace": "net/http",
+     "signature": "var DefaultClient = &Client{}"
     }
    ]
   },

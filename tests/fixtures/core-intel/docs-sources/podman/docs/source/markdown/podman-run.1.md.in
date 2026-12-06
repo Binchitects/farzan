@@ -11,4 +11,6 @@ Run a process in a new container. **podman run** starts a process with its own f
 
 ## OPTIONS
 
+The **--format** option takes a Go template such as `{{.Names}}`.
+
 @@option name

@@ -18,3 +18,14 @@ func (c *Client) Do(req *Request) (*Response, error) {
 func Get(url string) (resp *Response, err error) {
 	return nil, nil
 }
+
+// HTTP status codes as registered with IANA.
+const (
+	StatusContinue = 100 // RFC 9110, 15.2.1
+	// StatusOK is the code of a successful request.
+	StatusOK = 200
+	statusPrivate = 1
+)
+
+// DefaultClient is the default Client and is used by Get.
+var DefaultClient = &Client{}

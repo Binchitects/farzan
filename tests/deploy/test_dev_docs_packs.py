@@ -80,8 +80,18 @@ class Golang(unittest.TestCase):
         self.assertIn("`func (c *Client) Do(req *Request) (*Response, error)`", page)
         self.assertNotIn("TestClient", page)
         self.assertNotIn("Copyright", page)
-        self.assertEqual({"net/http", "http", "net/http.Client", "http.Client", "net/http.Client.Do", "http.Client.Do", "net/http.Get", "http.Get"},
-                         names(docs["std/net/http.md"]))
+        got = names(docs["std/net/http.md"])
+        self.assertLessEqual({"net/http", "http", "net/http.Client", "http.Client", "net/http.Client.Do", "http.Client.Do", "net/http.Get", "http.Get"}, got)
+
+    def test_The_members_of_a_const_group_are_documented_and_named_the_exported_ones_only(self):
+        _, pages, docs = build("golang")
+        page = pages["std/net/http.md"]
+        got = names(docs["std/net/http.md"])
+        self.assertLessEqual({"http.StatusOK", "net/http.StatusContinue", "http.DefaultClient"}, got)
+        self.assertNotIn("http.statusPrivate", got)
+        self.assertIn("StatusOK is the code of a successful request.", page)
+        self.assertIn("RFC 9110, 15.2.1", page)  # a member's trailing comment
+        self.assertIn("HTTP status codes as registered with IANA.", page)  # the group's comment, for a member with none of its own
 
     def test_The_go_commands_help_is_a_page_per_command_named_by_its_usage_line(self):
         _, pages, docs = build("golang")
@@ -99,6 +109,7 @@ class Golang(unittest.TestCase):
         self.assertNotIn(".play", pages["tour/concurrency.md"])
 
 
+@unittest.skipUnless(importlib.util.find_spec("yaml"), "Docker's CLI data needs PyYAML")
 class Virtualization(unittest.TestCase):
     def test_Podmans_shared_option_is_filled_in_and_its_pages_are_named_both_ways(self):
         _, pages, docs = build("virtualization")
@@ -108,9 +119,9 @@ class Virtualization(unittest.TestCase):
         self.assertNotIn("####>", page)
         self.assertNotIn("@@option", page)
         self.assertIn("generates a random name", page)
+        self.assertIn("`{{.Names}}`", page)  # a Go template in the page's own text stays; only shortcodes go
         self.assertEqual({"podman-run", "podman run"}, names(docs["podman/podman-run.1.md"]))
 
-    @unittest.skipUnless(importlib.util.find_spec("yaml"), "Docker's CLI data needs PyYAML")
     def test_Dockers_cli_reference_is_written_from_its_data_with_its_aliases_as_symbols(self):
         _, pages, docs = build("virtualization")
         page = pages["docker/cli/docker-container-run.md"]

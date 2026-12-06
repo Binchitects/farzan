@@ -30,17 +30,17 @@ public class DevDocsPackTests
             Assert.Equal("rust-docs=abc123", meta["source_commit"]);
             Assert.Equal("MIT OR Apache-2.0", meta["license"]);
             Assert.Equal("0", meta["unresolved_symbol_count"]);
-            Assert.StartsWith("book=book/;reference=reference/;rust-by-example=rust-by-example/", meta["facets"]);
+            Assert.StartsWith("rust-book=book/;rust-reference=reference/;rust-by-example=rust-by-example/", meta["facets"]);
 
             Assert.Equal("https://doc.rust-lang.org/std/vec/struct.Vec.html", Url(packs, "std::vec::Vec"));
             Assert.Equal("https://doc.rust-lang.org/std/vec/struct.Vec.html", Url(packs, "Vec::push"));
             Assert.Equal("https://doc.rust-lang.org/error_codes/E0382.html", Url(packs, "E0382"));
-            Assert.Equal("https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html", PackStore.SearchText(packs, "ownership", "book").First()["url"]!.GetValue<string>());
+            Assert.Equal("https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html", PackStore.SearchText(packs, "ownership", "rust-book").First()["url"]!.GetValue<string>());
 
-            var vec = PackStore.SearchText(packs, "contiguous growable array", "std");
+            var vec = PackStore.SearchText(packs, "contiguous growable array", "rust-std");
             Assert.NotEmpty(vec);
             Assert.All(vec, r => Assert.StartsWith("std/", r["doc_path"]!.GetValue<string>()));
-            Assert.Empty(PackStore.SearchText(packs, "contiguous growable array", "book"));
+            Assert.Empty(PackStore.SearchText(packs, "contiguous growable array", "rust-book"));
             Assert.Single(PackStore.SelectPacks(packs, "rust"));
         }
         finally { PackStore.ClosePacks(packs); }
@@ -59,14 +59,16 @@ public class DevDocsPackTests
             Assert.Equal("fixture=rgv1", meta["source_commit"]);
             Assert.Equal("BSD-3-Clause AND CC-BY-4.0", meta["license"]);
             Assert.Equal("0", meta["unresolved_symbol_count"]);
-            Assert.Equal("ref=ref/;doc=doc/;tour=tour/;std=std/;cmd-go=cmd-go/", meta["facets"]);
+            Assert.Equal("go-ref=ref/;go-doc=doc/;go-tour=tour/;go-std=std/;go-cmd=cmd-go/", meta["facets"]);
 
             Assert.Equal("https://pkg.go.dev/net/http", Url(packs, "net/http.Client.Do"));
             Assert.Equal("https://pkg.go.dev/net/http", Url(packs, "http.Get"));
-            Assert.Equal("https://go.dev/ref/spec", PackStore.SearchText(packs, "reference manual", "ref").First()["url"]!.GetValue<string>());
+            Assert.Equal("https://go.dev/ref/spec", PackStore.SearchText(packs, "reference manual", "go-ref").First()["url"]!.GetValue<string>());
             Assert.StartsWith("https://pkg.go.dev/cmd/go", Url(packs, "go build"));
-            Assert.Empty(PackStore.SearchText(packs, "goroutine", "std"));
-            Assert.NotEmpty(PackStore.SearchText(packs, "goroutine", "tour"));
+            Assert.Equal("https://pkg.go.dev/net/http", Url(packs, "http.StatusOK"));
+            Assert.Equal("https://pkg.go.dev/net/http", Url(packs, "net/http.DefaultClient"));
+            Assert.Empty(PackStore.SearchText(packs, "goroutine", "go-std"));
+            Assert.NotEmpty(PackStore.SearchText(packs, "goroutine", "go-tour"));
         }
         finally { PackStore.ClosePacks(packs); }
     }

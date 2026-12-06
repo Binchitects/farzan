@@ -34,3 +34,25 @@ policy (such as redirects, cookies, auth) as configured on the client.
 `func Get(url string) (resp *Response, err error)`
 
 Get issues a GET to the specified URL.
+
+## StatusContinue
+
+`const StatusContinue = 100`
+
+RFC 9110, 15.2.1
+
+HTTP status codes as registered with IANA.
+
+## StatusOK
+
+`const StatusOK = 200`
+
+StatusOK is the code of a successful request.
+
+HTTP status codes as registered with IANA.
+
+## DefaultClient
+
+`var DefaultClient = &Client{}`
+
+DefaultClient is the default Client and is used by Get.
