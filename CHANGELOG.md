@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## Unreleased
+## v8.4.4 (2026-12-06)
 
 ### :bug: Bugs fixed
 
