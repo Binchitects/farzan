@@ -41,6 +41,22 @@ describe('a time window on every report', () => {
     expect(await screen.findByText('No votes in this time')).toBeInTheDocument()
   })
 
+  it('the custom range form stays open for a second click as fast as a double click, and closes for a click away', async () => {
+    fakeApi(member, { 'GET /api/arena/leaderboard': () => ({ json: { public: true, board: { votes: 0, people: 0, models: [] } } }) })
+    renderApp('/leaderboard')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Time range' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Custom range…' }))
+    expect(await screen.findByRole('form', { name: 'Custom range' })).toBeInTheDocument()
+    // The select's list, closing, still answers the second click of a fast double click.
+    const leftover = document.body.appendChild(document.createElement('div'))
+    leftover.setAttribute('data-time-window-select', '')
+    await userEvent.click(leftover)
+    expect(screen.getByRole('form', { name: 'Custom range' })).toBeInTheDocument()
+    const away = document.body.appendChild(document.createElement('div'))
+    await userEvent.click(away)
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Custom range' })).not.toBeInTheDocument())
+  })
+
   it('the audit log reads the window in its address, and pages within it', async () => {
     const calls = fakeApi(admin, { 'GET /api/admin/audit': () => ({ json: [] }) })
     renderApp('/admin/audit?from=2026-10-03&to=2026-10-09')

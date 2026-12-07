@@ -61,6 +61,7 @@ export function TimeWindow({
               <SelectValue placeholder="Time range" />
             </SelectTrigger>
             <SelectContent
+              data-time-window-select=""
               onCloseAutoFocus={(e) => {
                 // The form takes the focus, not the select's button.
                 if (custom.current) e.preventDefault()
@@ -81,8 +82,11 @@ export function TimeWindow({
         align="start"
         className="w-80"
         onInteractOutside={(e) => {
-          // The select it opened from is not outside: its closing (and a click on it) leaves the form open.
-          if (e.target instanceof Node && anchor.current?.contains(e.target)) e.preventDefault()
+          // The select it opened from is not outside: its closing (and a click on it) leaves the form open. That includes its
+          // list, still on the page for a moment after Custom range… is chosen: a second click, as fast as a double click,
+          // lands on it and is not a click away from the form.
+          const t = e.target
+          if (t instanceof Element && (anchor.current?.contains(t) || t.closest('[data-time-window-select]'))) e.preventDefault()
         }}
       >
         <form
