@@ -288,6 +288,40 @@ The fetch is about 400 MB for the three (Kubernetes and Docker's documentation, 
 most of it). Docker's CLI reference needs PyYAML (`python3-yaml`) to read the data files its site is generated from. The
 provenance is each checkout's commit and the rust-docs archive's SHA-256; Go's checkout is at the newest stable release's tag.
 
+## Java: the java pack
+
+Java SE 8 to the newest release, built by `tools/java-docs.py` (which also fetches its sources) and renewed every week by
+`tools/packs-weekly.py`.
+
+| Part (`lang`) | What is in it | Source and licence |
+|---|---|---|
+| `java-api` | a page per public type of the exported packages of Java 8, 11, 17, 21, 25 and the newest release, from the newest one that has it, with each documented member: the release it came in (`@since`), the releases here that have it, deprecation, and removal | doc comments in the `src.zip` of Eclipse Temurin's builds: GPL-2.0-only WITH Classpath-exception-2.0 |
+| `java-releases` | per release from 8: the language changes (`javax.lang.model.SourceVersion`'s words, javac's list of language features, the JEP or JSR named there), the new APIs with their first sentence, and what is gone | the same sources |
+| `java-tools` | the manual pages of `java`, `javac`, `jshell`, `jlink`, `jpackage`, `jar`, `jcmd` and the other commands, of the newest release | openjdk/jdk: GPL-2.0-only |
+| `maven` | Maven's guides, the POM and settings references, and its other documentation pages | apache/maven-site: Apache-2.0 |
+
+Names are symbols: `java.util.stream.Stream`, `Stream`, `Stream.toList`, `java.lang.Thread.ofVirtual`, `javac`, `Java 21`.
+The releases compared are the long-term ones and the newest, so a removal says by which of them it happened ("gone by
+Java 21, last here in 17"); an addition says its exact release, from `@since`.
+
+**The GPL.** The pack passes OpenJDK's documentation text on as data, under its own licence: the licence's text is a page
+of the pack (`licenses/openjdk.md`), its attribution says what was changed, and its source versions name the builds the
+text was read from. No method body or other code of the JDK is in the pack, and none of it is in the product.
+
+**Left out, and why.** Oracle's documentation, the Java Language and Virtual Machine Specifications and the tutorials
+(Oracle's documentation redistribution policy forbids public redistribution); the JEP texts (openjdk.org's terms of use
+forbid fetching its pages by program); Gradle's manual (CC BY-NC-SA 4.0: non-commercial); the Jakarta EE specifications
+(not yet: their licence needs its own reading).
+
+```bash
+python3 tools/java-docs.py --fetch .packwork/java-sources        # about 1 GB the first time: a src.zip per release is kept
+python3 tools/java-docs.py --from .packwork/java-sources --out .packwork/docsrc/java
+core-intel pack build --source java --work-dir "$PWD/.packwork/docsrc/java" --out packs/java-1.0.kpack --version 1.0
+```
+
+The downloaded JDKs are only read (their `src.zip` is taken out and the rest deleted), never run, and their SHA-256 is
+checked against the one Adoptium publishes.
+
 ## ISO standards: the iso pack
 
 The `iso` pack is ISO's catalogue of every deliverable, as ISO publishes it in
