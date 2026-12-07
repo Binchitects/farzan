@@ -288,6 +288,87 @@ The fetch is about 400 MB for the three (Kubernetes and Docker's documentation, 
 most of it). Docker's CLI reference needs PyYAML (`python3-yaml`) to read the data files its site is generated from. The
 provenance is each checkout's commit and the rust-docs archive's SHA-256; Go's checkout is at the newest stable release's tag.
 
+## Java: the java pack
+
+Java SE 8 to the newest release, built by `tools/java-docs.py` (which also fetches its sources) and renewed every week by
+`tools/packs-weekly.py`.
+
+| Part (`lang`) | What is in it | Source and licence |
+|---|---|---|
+| `java-api` | a page per public type of the exported packages of Java 8, 11, 17, 21, 25 and the newest release, from the newest one that has it, with each documented member: the release it came in (`@since`), the releases here that have it, deprecation, and removal | doc comments in the `src.zip` of Eclipse Temurin's builds: GPL-2.0-only WITH Classpath-exception-2.0 |
+| `java-releases` | per release from 8: the language changes (`javax.lang.model.SourceVersion`'s words, javac's list of language features, the JEP or JSR named there), the new APIs with their first sentence, and what is gone | the same sources |
+| `java-tools` | the manual pages of `java`, `javac`, `jshell`, `jlink`, `jpackage`, `jar`, `jcmd` and the other commands, of the newest release | openjdk/jdk: GPL-2.0-only |
+| `maven` | Maven's guides, the POM and settings references, and its other documentation pages | apache/maven-site: Apache-2.0 |
+
+Names are symbols: `java.util.stream.Stream`, `Stream`, `Stream.toList`, `java.lang.Thread.ofVirtual`, `javac`, `Java 21`.
+The releases compared are the long-term ones and the newest, so a removal says by which of them it happened ("gone by
+Java 21, last here in 17"); an addition says its exact release, from `@since`.
+
+**The GPL.** The pack passes OpenJDK's documentation text on as data, under its own licence: the licence's text is a page
+of the pack (`licenses/openjdk.md`), its attribution says what was changed, and its source versions name the builds the
+text was read from. No method body or other code of the JDK is in the pack, and none of it is in the product.
+
+**Left out, and why.** Oracle's documentation, the Java Language and Virtual Machine Specifications and the tutorials
+(Oracle's documentation redistribution policy forbids public redistribution); the JEP texts (openjdk.org's terms of use
+forbid fetching its pages by program); Gradle's manual (CC BY-NC-SA 4.0: non-commercial); the Jakarta EE specifications
+(not yet: their licence needs its own reading).
+
+```bash
+python3 tools/java-docs.py --fetch .packwork/java-sources        # about 1 GB the first time: a src.zip per release is kept
+python3 tools/java-docs.py --from .packwork/java-sources --out .packwork/docsrc/java
+core-intel pack build --source java --work-dir "$PWD/.packwork/docsrc/java" --out packs/java-1.0.kpack --version 1.0
+```
+
+The downloaded JDKs are only read (their `src.zip` is taken out and the rest deleted), never run, and their SHA-256 is
+checked against the one Adoptium publishes.
+
+## Copyright law: the law pack
+
+The `law` pack is copyright and related rights law of many places, from sources whose terms allow it to be shared.
+**It is legal information, not legal advice.** Laws change: every passage's heading names the jurisdiction, the
+provision, the version of the text and the day it was retrieved, and says so.
+
+| Jurisdiction | What | Source and terms |
+|---|---|---|
+| International | TRIPS, WCT, WPPT, Marrakesh Treaty (each article); which copyright treaties each country is party to | EU Official Journal (Decision 2011/833/EU); US Copyright Office Circular 38A (public domain) |
+| International | Berne, Rome, Beijing and Universal Copyright Conventions: **summaries written for the pack, not their texts**, with links | written here |
+| European Union | the copyright directives and the Portability Regulation (each article, recitals); Court of Justice judgments | publications.europa.eu (Decision 2011/833/EU); Court of Justice, reproduction authorised |
+| United States | 17 U.S.C., 37 CFR chapters II and III, the Compendium, circulars, leading opinions | public domain; Caselaw Access Project (CC0) |
+| United Kingdom | CDPA 1988 and three instruments, revised text | legislation.gov.uk, Open Government Licence v3.0 |
+| Canada | Copyright Act | Justice Laws, Reproduction of Federal Law Order |
+| Australia | Copyright Act 1968, newest compilation | Federal Register of Legislation, CC BY 4.0 |
+| Ireland | Copyright and Related Rights Act 2000, **as enacted** | irishstatutebook.ie, Oireachtas PSI Licence, CC BY 4.0 |
+| Japan | Copyright Act: official Japanese text, and the English translation (which lags it) | e-Gov Laws, Japanese Law Translation, Public Data License 1.0 |
+| Germany | Urheberrechtsgesetz, in German | gesetze-im-internet.de, official work |
+| Spain | Texto refundido de la Ley de Propiedad Intelectual, in Spanish | boe.es open data, reuse authorised |
+| Switzerland | Copyright Act, English translation | Fedlex, official texts not protected |
+| Licences | SPDX License List, Creative Commons legal code and FAQ | CC0, CC BY 4.0; each licence's text its author's |
+
+Left out, because their terms or sites refuse it:
+
+- **WIPO Lex:** forbids automated queries, bulk acquisition and redistribution; the pack only links to it. The English
+  texts of Berne, Rome and Beijing come from there, so they are summarised, not copied.
+- **UK judgments (Find Case Law):** computational analysis, indexing included, needs a licence from The National Archives.
+- **Germany's English translations:** private, non-commercial use only. **UNESCO's texts:** no automated access or text mining.
+- **Singapore, France (Légifrance), New Zealand:** their sites refuse scripts or ask a bot check.
+- **India, Brazil, Hong Kong, China, Korea and others:** unreachable from the build host or terms not established.
+- Commentary, textbooks and publishers' databases, always.
+
+A citation is a symbol: `17 U.S.C. § 107`, `37 CFR 202.1`, `CDPA s.30`, `DSM art.17`, `InfoSoc art.5`,
+`TRIPS art.13`, `Berne art.9`, `C-5/08`, `510 U.S. 569`, `Japan Copyright Act art.51`, `UrhG § 51`, `CopA art.25`,
+an SPDX identifier. Facets keep a search to a place: `law-intl`, `law-us`, `law-eu`, `law-uk`, `law-ca`, `law-au`,
+`law-ie`, `law-jp`, `law-de`, `law-es`, `law-ch`, `law-licences`, `law-us-cases`, `law-eu-cases`.
+
+```bash
+python3 tools/law-texts.py --fetch .packwork/law-sources
+python3 tools/law-texts.py --from .packwork/law-sources --out .packwork/docsrc/law
+core-intel pack build --source law --work-dir "$PWD/.packwork/docsrc/law" --out packs/law-1.0.kpack --version 1.0
+```
+
+The fetch needs git and pdftotext and takes about 80 MB and a quarter of an hour (publications.europa.eu answers
+slowly). Judgments never change, so one fetched is kept; statutes and licence lists are fetched again each week
+(`tools/packs-weekly.py`). The provenance is a hash of each jurisdiction's words, so an unchanged week keeps the pack.
+
 ## ISO standards: the iso pack
 
 The `iso` pack is ISO's catalogue of every deliverable, as ISO publishes it in
@@ -632,7 +713,7 @@ repository would otherwise record that repository's commit as the pack's
 provenance.
 
 Available sources: `python`, `react`, `cpp`, `dotnet`, `scripting`, `sqlite`,
-`cppreference`, `qt`, `grc`, `iso`, `commoncriteria`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
+`cppreference`, `qt`, `grc`, `iso`, `law`, `commoncriteria`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
 `win32` and `wdk` (API reference *and* samples in one pack), and the halves on
 their own — `win32-docs`, `wdk-docs`, `win32-samples`, `wdk-samples`.
 `core-intel pack build --help` prints the list.

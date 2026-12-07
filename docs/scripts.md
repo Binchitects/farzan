@@ -263,6 +263,8 @@ the web's need `npm ci` in `src/web` once. [testing.md](testing.md) says more.
 | `grc-catalogs.py` | the frameworks' catalogs |
 | `cc-texts.py` | the commoncriteria pack's sources (the CC portal's and NIAP's) and pages: the CC, the CEM, every PP and its requirements, NIAP's Technical Decisions ([knowledge-packs.md](core-intel/knowledge-packs.md#the-common-criteria-the-commoncriteria-pack)) |
 | `iso-catalog.py` | the iso pack's pages, from ISO Open Data's catalogue of every deliverable ([knowledge-packs.md](core-intel/knowledge-packs.md#iso-standards-the-iso-pack)) |
+| `law-texts.py` | the law pack's pages: copyright law from official and openly licensed sources, which it fetches (their list: `law_sources.py`) ([knowledge-packs.md](core-intel/knowledge-packs.md#copyright-law-the-law-pack)) |
+| `java-docs.py` | the java pack's pages: Java SE 8 to now from the JDKs' doc comments, the tool man pages and Maven's guides ([knowledge-packs.md](core-intel/knowledge-packs.md#java-the-java-pack)) |
 | `dev-docs-packs.py` | the rust, golang and virtualization packs' pages, from openly licensed documentation it fetches ([knowledge-packs.md](core-intel/knowledge-packs.md#rust-go-and-virtualization-the-rust-golang-and-virtualization-packs)) |
 | `release-scan.py` | a release's software bill of materials and known vulnerabilities: the release gate |
 | `licence-check.py` | the licensing guard: SPDX and copyright lines on every source file (`--fix` adds them), every shipped package's licence against `docs/compliance/licence-policy.yaml`, `THIRD-PARTY-NOTICES.md` (`--write`), the licence labels and metadata, and who wrote each commit ([LICENSING.md](../LICENSING.md)) |

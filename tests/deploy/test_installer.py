@@ -234,7 +234,9 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(release, {"web": "arena-web:9.9.9", "app": "arena-app:9.9.9", "core-intel": "arena-core-intel:9.9.9", "laya": "arena-laya:9.9.9"})
         rows = [line.split("\t") for line in (b / "images" / "IMAGES").read_text().splitlines()]
         self.assertEqual(sorted(r[0] for r in rows), sorted(IMAGES_NEW.split() + ["arena-laya:9.9.9"]))
-        for ref, file, _, size, raw in rows:
+        for ref, file, _, size, raw, *named in rows:
+            # The release's own are saved by what they hold (the sixth column); the others by their name.
+            self.assertEqual(bool(named), ref.startswith("arena-") and ref.endswith(":9.9.9"), ref)
             self.assertTrue(file.endswith(".tar.gz"), file)
             self.assertEqual((b / "images" / file).read_bytes()[:2], b"\x1f\x8b")
             self.assertEqual(int(size), (b / "images" / file).stat().st_size)
@@ -268,7 +270,7 @@ class BundleTests(unittest.TestCase):
 class ImageCacheTests(unittest.TestCase):
     """The next release's bundle from the same image cache (dist/.image-cache)."""
 
-    def test_An_image_the_next_release_did_not_change_loads_by_its_new_name(self):
+    def test_An_image_the_next_release_did_not_change_is_packed_once_and_takes_its_new_name(self):
         # The cache was by the image alone, and an archive loads by the name it was saved under: a hotfix's image
         # the release before had already (the same build) went in as arena-SERVICE:OLD, and its install and upgrade
         # stopped at "arena-SERVICE:NEW is not in docker after loading it from the bundle".
@@ -285,11 +287,15 @@ class ImageCacheTests(unittest.TestCase):
             self.assertEqual(x.returncode, 0, x.stdout + x.stderr)
             b = out / "arena-9.9.10"
             rows = [line.split("\t") for line in (b / "images" / "IMAGES").read_text().splitlines()]
-            for ref, file, *_ in rows:
+            for ref, file, _id, _size, _raw, *named in rows:
                 with tarfile.open(b / "images" / file) as t:
                     text = t.extractfile("layer.tar").read().decode()
-                self.assertEqual(text.split()[2], ref, f"{file} loads as {text.split()[2]}")
+                # It loads under the name the sixth column says (the release's own, by what they hold), else its own.
+                self.assertEqual(text.split()[2], named[0] if named else ref, f"{file} loads as {text.split()[2]}")
             self.assertIn("arena-app:9.9.10", [row[0] for row in rows])
+            own = [row for row in rows if row[0] == "arena-app:9.9.10"][0]
+            self.assertTrue(own[5].startswith("arena-app:id-"), own)
+            self.assertRegex(made.stdout, r"arena-app:9\.9\.10 .*\(cached\)", "the release's own image, unchanged, is not packed again")
         finally:
             r.s.cleanup()
 

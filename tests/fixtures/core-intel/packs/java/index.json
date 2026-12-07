@@ -1,0 +1,366 @@
+{
+ "provenance": "jdk8u-fixture,jdk-21-fixture",
+ "docs": [
+  {
+   "path": "api/java/lang/Record.md",
+   "title": "java.lang.Record (since Java 16)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Record.html",
+   "symbols": [
+    {
+     "name": "java.lang.Record",
+     "kind": "class",
+     "namespace": "java.lang",
+     "signature": "public abstract class Record"
+    },
+    {
+     "name": "Record",
+     "kind": "class",
+     "namespace": "java.lang",
+     "signature": "public abstract class Record"
+    },
+    {
+     "name": "Record.equals",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public abstract boolean equals(Object obj)"
+    },
+    {
+     "name": "java.lang.Record.equals",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public abstract boolean equals(Object obj)"
+    }
+   ]
+  },
+  {
+   "path": "api/java/lang/Thread.Builder.OfVirtual.md",
+   "title": "java.lang.Thread.Builder.OfVirtual (since Java 1.0)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.Builder.OfVirtual.html",
+   "symbols": [
+    {
+     "name": "java.lang.Thread.Builder.OfVirtual",
+     "kind": "interface",
+     "namespace": "java.lang",
+     "signature": "sealed interface OfVirtual extends Builder"
+    },
+    {
+     "name": "Thread.Builder.OfVirtual",
+     "kind": "interface",
+     "namespace": "java.lang",
+     "signature": "sealed interface OfVirtual extends Builder"
+    }
+   ]
+  },
+  {
+   "path": "api/java/lang/Thread.Builder.md",
+   "title": "java.lang.Thread.Builder (since Java 1.0)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.Builder.html",
+   "symbols": [
+    {
+     "name": "java.lang.Thread.Builder",
+     "kind": "interface",
+     "namespace": "java.lang",
+     "signature": "public sealed interface Builder"
+    },
+    {
+     "name": "Thread.Builder",
+     "kind": "interface",
+     "namespace": "java.lang",
+     "signature": "public sealed interface Builder"
+    }
+   ]
+  },
+  {
+   "path": "api/java/lang/Thread.State.md",
+   "title": "java.lang.Thread.State (since Java 1.0)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.State.html",
+   "symbols": [
+    {
+     "name": "java.lang.Thread.State",
+     "kind": "enum",
+     "namespace": "java.lang",
+     "signature": "public enum State"
+    },
+    {
+     "name": "Thread.State",
+     "kind": "enum",
+     "namespace": "java.lang",
+     "signature": "public enum State"
+    },
+    {
+     "name": "Thread.State.NEW",
+     "kind": "constant",
+     "namespace": "java.lang",
+     "signature": "NEW"
+    },
+    {
+     "name": "java.lang.Thread.State.NEW",
+     "kind": "constant",
+     "namespace": "java.lang",
+     "signature": "NEW"
+    },
+    {
+     "name": "Thread.State.RUNNABLE",
+     "kind": "constant",
+     "namespace": "java.lang",
+     "signature": "RUNNABLE"
+    },
+    {
+     "name": "java.lang.Thread.State.RUNNABLE",
+     "kind": "constant",
+     "namespace": "java.lang",
+     "signature": "RUNNABLE"
+    }
+   ]
+  },
+  {
+   "path": "api/java/lang/Thread.md",
+   "title": "java.lang.Thread (since Java 1.0)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.html",
+   "symbols": [
+    {
+     "name": "java.lang.Thread",
+     "kind": "class",
+     "namespace": "java.lang",
+     "signature": "public class Thread implements Runnable"
+    },
+    {
+     "name": "Thread",
+     "kind": "class",
+     "namespace": "java.lang",
+     "signature": "public class Thread implements Runnable"
+    },
+    {
+     "name": "Thread.start",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public void start()"
+    },
+    {
+     "name": "java.lang.Thread.start",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public void start()"
+    },
+    {
+     "name": "Thread.stop",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public final void stop(Throwable obj)"
+    },
+    {
+     "name": "java.lang.Thread.stop",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public final void stop(Throwable obj)"
+    },
+    {
+     "name": "Thread.ofVirtual",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public static Builder.OfVirtual ofVirtual()"
+    },
+    {
+     "name": "java.lang.Thread.ofVirtual",
+     "kind": "method",
+     "namespace": "java.lang",
+     "signature": "public static Builder.OfVirtual ofVirtual()"
+    }
+   ]
+  },
+  {
+   "path": "api/java/util/stream/Stream.md",
+   "title": "java.util.stream.Stream (since Java 8)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Stream.html",
+   "symbols": [
+    {
+     "name": "java.util.stream.Stream",
+     "kind": "interface",
+     "namespace": "java.util.stream",
+     "signature": "public interface Stream<T> extends BaseStream<T, Stream<T>>"
+    },
+    {
+     "name": "Stream",
+     "kind": "interface",
+     "namespace": "java.util.stream",
+     "signature": "public interface Stream<T> extends BaseStream<T, Stream<T>>"
+    },
+    {
+     "name": "Stream.map",
+     "kind": "method",
+     "namespace": "java.util.stream",
+     "signature": "<R> Stream<R> map(Function<? super T, ? extends R> mapper)"
+    },
+    {
+     "name": "java.util.stream.Stream.map",
+     "kind": "method",
+     "namespace": "java.util.stream",
+     "signature": "<R> Stream<R> map(Function<? super T, ? extends R> mapper)"
+    },
+    {
+     "name": "Stream.toList",
+     "kind": "method",
+     "namespace": "java.util.stream",
+     "signature": "default List<T> toList()"
+    },
+    {
+     "name": "java.util.stream.Stream.toList",
+     "kind": "method",
+     "namespace": "java.util.stream",
+     "signature": "default List<T> toList()"
+    },
+    {
+     "name": "Stream.SIZES",
+     "kind": "constant",
+     "namespace": "java.util.stream",
+     "signature": "int[] SIZES"
+    },
+    {
+     "name": "java.util.stream.Stream.SIZES",
+     "kind": "constant",
+     "namespace": "java.util.stream",
+     "signature": "int[] SIZES"
+    }
+   ]
+  },
+  {
+   "path": "api/javax/lang/model/SourceVersion.md",
+   "title": "javax.lang.model.SourceVersion (since Java 6)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.compiler/javax/lang/model/SourceVersion.html",
+   "symbols": [
+    {
+     "name": "javax.lang.model.SourceVersion",
+     "kind": "enum",
+     "namespace": "javax.lang.model",
+     "signature": "public enum SourceVersion"
+    },
+    {
+     "name": "SourceVersion",
+     "kind": "enum",
+     "namespace": "javax.lang.model",
+     "signature": "public enum SourceVersion"
+    },
+    {
+     "name": "SourceVersion.RELEASE_8",
+     "kind": "constant",
+     "namespace": "javax.lang.model",
+     "signature": "RELEASE_8"
+    },
+    {
+     "name": "javax.lang.model.SourceVersion.RELEASE_8",
+     "kind": "constant",
+     "namespace": "javax.lang.model",
+     "signature": "RELEASE_8"
+    },
+    {
+     "name": "SourceVersion.RELEASE_10",
+     "kind": "constant",
+     "namespace": "javax.lang.model",
+     "signature": "RELEASE_10"
+    },
+    {
+     "name": "javax.lang.model.SourceVersion.RELEASE_10",
+     "kind": "constant",
+     "namespace": "javax.lang.model",
+     "signature": "RELEASE_10"
+    }
+   ]
+  },
+  {
+   "path": "licenses/openjdk.md",
+   "title": "OpenJDK's licence: GPL version 2 with the Classpath Exception",
+   "url": "https://github.com/openjdk/jdk/blob/master/LICENSE",
+   "symbols": []
+  },
+  {
+   "path": "maven/pom.md",
+   "title": "Maven: Introduction to the POM",
+   "url": "https://maven.apache.org/pom.html",
+   "symbols": [
+    {
+     "name": "pom.xml",
+     "kind": "file",
+     "namespace": "maven",
+     "signature": ""
+    }
+   ]
+  },
+  {
+   "path": "releases/index.md",
+   "title": "Java language and API changes by release",
+   "url": "https://openjdk.org/projects/jdk/",
+   "symbols": []
+  },
+  {
+   "path": "releases/java-10.md",
+   "title": "What is new in Java 10",
+   "url": "https://docs.oracle.com/javase/10/docs/",
+   "symbols": [
+    {
+     "name": "Java 10",
+     "kind": "release",
+     "namespace": "java",
+     "signature": "Additions in this release include local-variable type inference (`var`)."
+    }
+   ]
+  },
+  {
+   "path": "releases/java-16.md",
+   "title": "What is new in Java 16",
+   "url": "https://docs.oracle.com/en/java/javase/16/",
+   "symbols": [
+    {
+     "name": "Java 16",
+     "kind": "release",
+     "namespace": "java",
+     "signature": ""
+    }
+   ]
+  },
+  {
+   "path": "releases/java-21.md",
+   "title": "What is new in Java 21 (long-term support)",
+   "url": "https://docs.oracle.com/en/java/javase/21/",
+   "symbols": [
+    {
+     "name": "Java 21",
+     "kind": "release",
+     "namespace": "java",
+     "signature": ""
+    }
+   ]
+  },
+  {
+   "path": "releases/java-8.md",
+   "title": "What is new in Java 8 (long-term support)",
+   "url": "https://docs.oracle.com/javase/8/docs/",
+   "symbols": [
+    {
+     "name": "Java 8",
+     "kind": "release",
+     "namespace": "java",
+     "signature": "Additions in this release include lambda expressions and default methods."
+    }
+   ]
+  },
+  {
+   "path": "releases/removed-by-java-21.md",
+   "title": "APIs gone by Java 21",
+   "url": "https://openjdk.org/projects/jdk/",
+   "symbols": []
+  },
+  {
+   "path": "tools/javac.md",
+   "title": "javac command (JDK 21)",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/specs/man/javac.html",
+   "symbols": [
+    {
+     "name": "javac",
+     "kind": "command",
+     "namespace": "jdk.compiler",
+     "signature": ""
+    }
+   ]
+  }
+ ]
+}

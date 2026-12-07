@@ -70,6 +70,7 @@ public static class SourceCatalog
         ["rust"] = () => new RustDocs(),
         ["golang"] = () => new GoDocs(),
         ["virtualization"] = () => new VirtualizationDocs(),
+        ["java"] = () => new JavaDocs(),
         ["commoncriteria"] = () => new CommonCriteriaTexts(),
         ["security"] = () => new SecurityTexts(),
         ["advisories"] = () => new AdvisoriesTexts(),

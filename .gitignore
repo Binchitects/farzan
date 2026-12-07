@@ -33,6 +33,8 @@ __pycache__/
 data/
 # … but the web's Data pages are code.
 !src/web/src/pages/data/
+# … and the Docker docs fixture keeps its source's layout.
+!tests/fixtures/core-intel/docs-sources/docker-docs/data/
 *.db
 *.db-wal
 *.db-shm

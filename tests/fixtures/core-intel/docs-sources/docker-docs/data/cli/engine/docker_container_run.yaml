@@ -1,0 +1,23 @@
+command: docker container run
+aliases: docker container run, docker run
+short: Create and run a new container from an image
+long: |-
+  The `docker run` command runs a command in a new container, pulling the image if needed and starting the container.
+usage: docker container run [OPTIONS] IMAGE [COMMAND] [ARG...]
+pname: docker container
+options:
+    - option: detach
+      shorthand: d
+      value_type: bool
+      default_value: "false"
+      description: Run container in background and print container ID
+    - option: publish
+      shorthand: p
+      value_type: list
+      description: Publish a container's port(s) to the host
+examples: |-
+  ### Assign name (--name) {#name}
+
+  The `--name` flag lets you specify a custom identifier for a container.
+deprecated: false
+hidden: false
