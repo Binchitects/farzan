@@ -47,9 +47,12 @@ class Java(unittest.TestCase):
 
     def test_A_member_says_the_release_it_came_in_and_what_is_gone_by_which(self):
         page = self.pages["api/java/lang/Thread.md"]
-        self.assertTrue(page.startswith("# java.lang.Thread (since Java 1.0)\n"))
+        self.assertTrue(page.startswith("# java.lang.Thread\n"))  # "Virtual threads" under it is not of Java 1.0
+        self.assertEqual("java.lang.Thread (since Java 1.0)", self.docs["api/java/lang/Thread.md"]["title"])
         self.assertIn("## Thread.ofVirtual() — since Java 21\n\nJava: since 21 · in 21.", page)
-        self.assertIn("## Thread.start() — since Java 1.0\n\nJava: since 1.0 · in 8, 21.", page)
+        # no @since of its own in a type older than 8: it may have come at any release up to 8
+        self.assertIn("## Thread.start()\n\nJava: since 8 or earlier · in 8, 21. No @since of its own; Thread is since Java 1.0.", page)
+        self.assertIn("## Stream.map(Function) — since Java 8\n\nJava: since 8 · in 8, 21.", self.pages["api/java/util/stream/Stream.md"])  # in 8, as its type is
         self.assertIn("- `stop(Throwable)`: gone by Java 21 (last in 8).", page)
         stream = self.pages["api/java/util/stream/Stream.md"]
         self.assertIn("## Stream.toList() — since Java 16", stream)

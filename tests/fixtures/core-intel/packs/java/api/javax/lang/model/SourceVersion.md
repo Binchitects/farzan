@@ -1,4 +1,4 @@
-# javax.lang.model.SourceVersion (since Java 6)
+# javax.lang.model.SourceVersion
 
 enum in package `javax.lang.model`, module `java.compiler`.
 Java: since 6 · in 21.

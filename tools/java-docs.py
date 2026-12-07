@@ -664,7 +664,9 @@ def api_pages(releases: list[Release], changes: Changes) -> list[Page]:
             since = since_of(Member("", "", "", doc[1], doc[2])) if doc else ""
         gone = "" if present[-1] == versions[-1] else f", removed after {present[-1]}"
         title = f"{full} (since Java {since or ('8 or earlier' if 8 in present else present[0])}{gone})"
-        lines = [f"# {title}", "", f"{t.kind} in package `{package}`" + (f", module `{module}`" if module else "") + ".",
+        # The heading is the bare name: every passage under it carries it, and a part of the description may be about
+        # something far newer than the type ("Virtual threads" in Thread's).
+        lines = [f"# {full}", "", f"{t.kind} in package `{package}`" + (f", module `{module}`" if module else "") + ".",
                  version_line(t, since, present, versions), "", "```java", t.signature, "```"]
         note = deprecation(t)
         if note:
@@ -690,7 +692,9 @@ def api_pages(releases: list[Release], changes: Changes) -> list[Page]:
         short, removed_members, member_names = [], [], set()
         for key, (m, in_versions) in found.items():
             own = since_of(m)
-            effective = own or (since if in_versions[0] == present[0] else "")
+            # A member without @since came no earlier than its type, but may have come much later (Tree.Kind.LAMBDA_EXPRESSION
+            # in a type of Java 6): its release is stated only when that leaves no doubt.
+            effective = own or ("8" if since == "8" and in_versions[0] == 8 else "")
             label = anchor_name(m)
             if in_versions[-1] != present[-1]:
                 first_without = next(v for v in present if v > in_versions[-1])
@@ -710,9 +714,12 @@ def api_pages(releases: list[Release], changes: Changes) -> list[Page]:
             if not text.strip() and not tags and not note:
                 short.append(f"- `{m.signature}`" + (f" (since Java {effective})" if effective else ""))
                 continue
-            when = f"since Java {effective}" if effective else f"Java {in_versions[0]}+" if in_versions[0] != 8 else ""
+            when = f"since Java {effective}" if effective else ""
+            line = version_line(m, effective, in_versions, versions)
+            if not effective and since:
+                line += f" No @since of its own; {local} is since Java {since}."
             lines += ["", f"## {local}.{label}" + (f" — {when}" if when else ""), "",
-                      version_line(m, effective, in_versions, versions), "", "```java", m.signature, "```"]
+                      line, "", "```java", m.signature, "```"]
             if note:
                 lines += ["", f"**{note}**"]
             lines += ["", demote(to_markdown(text, m.markdown), 3), "", tags]
@@ -732,7 +739,7 @@ def api_pages(releases: list[Release], changes: Changes) -> list[Page]:
         since = since_of(m)
         title = f"Package {package}" + (f" (since Java {since})" if since else "")
         pages.append(Page(f"api/{package.replace('.', '/')}/package-summary.md", title, api_url(latest.version, module, package, "package-summary"),
-                          f"# {title}\n\n{text}", [symbol(package, "package", package)]))
+                          f"# Package {package}\n\n" + (f"Java: since {since}.\n\n" if since else "") + text, [symbol(package, "package", package)]))
     return pages
 
 

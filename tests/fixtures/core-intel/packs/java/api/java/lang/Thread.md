@@ -1,4 +1,4 @@
-# java.lang.Thread (since Java 1.0)
+# java.lang.Thread
 
 class in package `java.lang`, module `java.base`.
 Java: since 1.0 · in 8, 21.
@@ -17,9 +17,9 @@ A *thread* is a thread of execution in a program. Written for this test.
 Thread.ofVirtual().start(() -> { });
 ```
 
-## Thread.start() — since Java 1.0
+## Thread.start()
 
-Java: since 1.0 · in 8, 21.
+Java: since 8 or earlier · in 8, 21. No @since of its own; Thread is since Java 1.0.
 
 ```java
 public void start()

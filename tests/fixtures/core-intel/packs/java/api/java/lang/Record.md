@@ -1,4 +1,4 @@
-# java.lang.Record (since Java 16)
+# java.lang.Record
 
 class in package `java.lang`, module `java.base`.
 Java: since 16 · in 21.
@@ -9,9 +9,9 @@ public abstract class Record
 
 This is the common base class of all record classes. Written for this test.
 
-## Record.Record() — since Java 16
+## Record.Record()
 
-Java: since 16 · in 21.
+Java: first seen in 21 · in 21. No @since of its own; Record is since Java 16.
 
 ```java
 protected Record()
@@ -19,9 +19,9 @@ protected Record()
 
 Constructor for record classes to call.
 
-## Record.equals(Object) — since Java 16
+## Record.equals(Object)
 
-Java: since 16 · in 21.
+Java: first seen in 21 · in 21. No @since of its own; Record is since Java 16.
 
 ```java
 public abstract boolean equals(Object obj)

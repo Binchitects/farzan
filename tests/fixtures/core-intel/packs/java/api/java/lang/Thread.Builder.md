@@ -1,4 +1,4 @@
-# java.lang.Thread.Builder (since Java 1.0)
+# java.lang.Thread.Builder
 
 interface in package `java.lang`, module `java.base`.
 Java: since 1.0 · in 21.

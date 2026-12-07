@@ -186,18 +186,6 @@
      "signature": "public interface Stream<T> extends BaseStream<T, Stream<T>>"
     },
     {
-     "name": "Stream.toList",
-     "kind": "method",
-     "namespace": "java.util.stream",
-     "signature": "default List<T> toList()"
-    },
-    {
-     "name": "java.util.stream.Stream.toList",
-     "kind": "method",
-     "namespace": "java.util.stream",
-     "signature": "default List<T> toList()"
-    },
-    {
      "name": "Stream.map",
      "kind": "method",
      "namespace": "java.util.stream",
@@ -208,6 +196,18 @@
      "kind": "method",
      "namespace": "java.util.stream",
      "signature": "<R> Stream<R> map(Function<? super T, ? extends R> mapper)"
+    },
+    {
+     "name": "Stream.toList",
+     "kind": "method",
+     "namespace": "java.util.stream",
+     "signature": "default List<T> toList()"
+    },
+    {
+     "name": "java.util.stream.Stream.toList",
+     "kind": "method",
+     "namespace": "java.util.stream",
+     "signature": "default List<T> toList()"
     },
     {
      "name": "Stream.SIZES",
