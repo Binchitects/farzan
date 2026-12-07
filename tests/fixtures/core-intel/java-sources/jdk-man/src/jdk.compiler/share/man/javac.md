@@ -8,4 +8,4 @@ javac - read Java declarations and compile them into class files
 
 ## Synopsis
 
-`javac` \[*options*\] \[*sourcefiles*\]
+<a id="option-release">`javac`</a> \[*options*\] \[*sourcefiles*\]

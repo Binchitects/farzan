@@ -834,6 +834,7 @@ def man_pages(root: Path, version: int) -> list[Page]:
         text = read(path)
         text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
         text = re.sub(r"<!--.*?-->|</?div[^>]*>|\{#[\w.-]+\}", "", text, flags=re.S)
+        text = re.sub(r"<a\b[^>]*>|</a>", "", text)  # the options' anchors
         text = text.replace("@@VERSION_SHORT@@", str(version)).replace("@@VERSION_SPECIFICATION@@", str(version))
         text = re.sub(r"\\([\[\]<>'\"|$])", r"\1", text)
         name = path.stem
