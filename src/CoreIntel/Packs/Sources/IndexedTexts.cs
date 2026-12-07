@@ -291,3 +291,34 @@ public sealed class VirtualizationDocs : IndexedTexts
         [.. new[] { "docker", "compose-spec", "moby", "podman", "buildah", "skopeo", "kubernetes", "kind", "k3s", "containerd", "oci", "hyper-v",
                     "hyper-v-server", "vmware", "libvirt" }.Select(f => (f, f + "/")), ("docker-cli", "docker/cli/")];
 }
+
+/// <summary>
+/// Java SE 8 to the newest release, from openly licensed sources: the doc comments of every public API of the long-term releases
+/// since 8 and of the newest release (Eclipse Temurin's src.zip), what each release added to the language and the API and what is
+/// gone, the manual pages of java, javac, jshell, jlink and the other commands (openjdk/jdk), and Maven's guides. Oracle's
+/// documentation and the language and virtual machine specifications may not be redistributed, openjdk.org's terms forbid
+/// fetching the JEPs by program, and Gradle's manual is non-commercial: none of them is in it. <c>tools/java-docs.py</c> fetches
+/// the sources and writes the work directory, with the builds' names and the repositories' commits as the provenance. Types
+/// ("java.util.stream.Stream", "Stream"), members ("Stream.toList", "java.lang.Thread.ofVirtual"), packages, commands and releases
+/// ("Java 21") are symbols; every member says the release it came in.
+/// </summary>
+public sealed class JavaDocs : IndexedTexts
+{
+    public override string Name => "java";
+    public override string RepoUrl => "https://github.com/openjdk/jdk, https://github.com/adoptium, https://github.com/apache/maven-site";
+    public override string License => "GPL-2.0-only WITH Classpath-exception-2.0 AND GPL-2.0-only AND Apache-2.0";
+    public override string LicenseUrl => "https://openjdk.org/legal/gplv2+ce.html";
+    public override string Attribution =>
+        "Java API documentation: the doc comments of the OpenJDK sources, © Oracle and/or its affiliates and others, GNU General Public License " +
+        "version 2 only with the Classpath Exception, as shipped in the src.zip of the Eclipse Temurin builds (github.com/adoptium) named in this " +
+        "pack's source versions. JDK manual pages: © Oracle and/or its affiliates, GNU General Public License version 2 only (github.com/openjdk/jdk). " +
+        "Both were changed by Farzan Arena's tools/java-docs.py (comments and pages converted to Markdown, code left out, release notes drawn from " +
+        "their tags); the licence's text is in the pack (licenses/openjdk.md), provided without warranty. Maven documentation: © The Apache Software " +
+        "Foundation, Apache License 2.0 (github.com/apache/maven-site). Java and OpenJDK are trademarks of Oracle and/or its affiliates. " +
+        "Not in this pack: Oracle's documentation and specifications, the JEP texts, and Gradle's manual.";
+    protected override string Writer => "tools/java-docs.py --from <what --fetch wrote> --out";
+
+    /// <summary>lang="java-api", "java-releases" (what each release added and removed), "java-tools" (the commands) or "maven".</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+        [("java-api", "api/"), ("java-releases", "releases/"), ("java-tools", "tools/"), ("maven", "maven/")];
+}
