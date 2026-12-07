@@ -263,7 +263,7 @@ TOOLS = {
     "rest-assured": ("functional", "REST Assured", "Apache-2.0"),
     "jmeter": ("performance", "Apache JMeter", "Apache-2.0"),
     "locust": ("performance", "Locust", "MIT"),
-    "wcag": ("accessibility", "WCAG", "W3C Document License, Copyright © World Wide Web Consortium; the document's words are unchanged"),
+    "wcag": ("accessibility", "WCAG 2.2", "W3C Document License, Copyright © World Wide Web Consortium; the document's words are unchanged"),
     "axe-core": ("accessibility", "axe-core", "MPL-2.0"),
     "mastg": ("security", "OWASP MASTG", "CC-BY-SA-4.0, © OWASP Foundation"),
     "masvs": ("security", "OWASP MASVS", "CC-BY-SA-4.0, © OWASP Foundation"),
@@ -486,7 +486,7 @@ def playwright_source(w: Writer, root: Path) -> None:
     for rel, f in md_files(root, (".md",)):
         fm, text = dev.front_matter(read(f))
         text = mdx_clean(text)
-        text = outside_fences(text, lambda ln: None if re.match(r"\s*\* (since|alias)\b", ln) else ln)
+        text = outside_fences(text, lambda ln: None if re.match(r"\s*\* (since|alias)\b", ln) else re.sub(r"^\* langs:", "Languages:", ln))
         symbols = []
         name = Path(rel).stem
         title = fm.get("title") or dev.first_heading(text, name)
@@ -595,8 +595,10 @@ def junit_source(w: Writer, checkout: Path) -> None:
             continue
         text = adoc_text(read(f), f.parent, checkout)
         title = dev.first_heading(text, f.stem.replace("-", " "))
-        symbols = [(a, "annotation", "junit") for a in sorted(set(re.findall(r"^#{1,6}[^\n]*?(@[A-Z]\w+)", text, re.M)))]
-        w.add("junit", re.sub(r"^(src/docs/asciidoc|modules/ROOT/pages)/", "", rel), title, "https://docs.junit.org/current/user-guide/", text, symbols)
+        where = r"`(@[A-Z]\w+)`" if f.stem == "annotations" else r"^#{1,6}[^\n]*?(@[A-Z]\w+)"  # the page listing them, else a heading
+        symbols = [(a, "annotation", "junit") for a in sorted(set(re.findall(where, text, re.M)))]
+        rel = re.sub(r"^(src/docs/asciidoc|modules/ROOT/pages)/", "", rel)
+        w.add("junit", rel, title, f"https://docs.junit.org/current/{rel.removesuffix('.adoc')}.html", text, symbols)
 
 
 def javadoc_source(w: Writer, java, tool: str, root: Path, url: str, package_prefix: str) -> None:
@@ -885,9 +887,22 @@ def iso_source(w: Writer, root: Path) -> None:
                 lines += ["", abstract]
             lines += ["", f"https://www.iso.org/standard/{d['id']}.html", ""]
         symbols = [(base, "standard", "iso")] + [(d["reference"], "standard", "iso") for d in editions if d["reference"] != base]
-        w.add("iso", base, f"{base}: {iso.lang(head.get('title'))}", f"https://www.iso.org/standard/{head['id']}.html", "\n".join(lines),
+        w.add("iso", base.replace("/", "-"), f"{base}: {iso.lang(head.get('title'))}", f"https://www.iso.org/standard/{head['id']}.html", "\n".join(lines),
               list(dict.fromkeys(symbols)), area="standards", label="ISO catalogue",
               licence="ISO Open Data, © ISO, under the Open Data Commons Attribution License v1.0")
+
+
+def license_source(w: Writer, raw: Path) -> None:
+    """Each repository's licence and notice files, as pages: what its pages are shared under travels with them."""
+    for tool in [*GIT]:
+        files = sorted(f for f in (raw / tool).glob("*") if f.is_file() and not f.is_symlink()
+                       and re.match(r"(?i)(licen[cs]|copying|notice)", f.name) and "3rd-party" not in f.name.lower())
+        if not files:
+            continue
+        label = TOOLS[tool][1]
+        text = "\n\n".join(f"## {f.name}\n\n```\n{read(f).strip()}\n```" for f in files)
+        url = f"https://github.com/{GIT[tool][0]}"
+        w.pages[f"licenses/{tool}.md"] = Page(f"licenses/{tool}.md", f"Licence of {label}", url, f"# Licence of {label}\n\n{text}")
 
 
 def pages(raw: Path) -> list[Page]:
@@ -945,6 +960,7 @@ def pages(raw: Path) -> list[Page]:
     nist_source(w, raw / "nist")
     wikipedia_source(w, raw / "wikipedia")
     iso_source(w, raw / "iso")
+    license_source(w, raw)
     return sorted(w.pages.values(), key=lambda p: p.path)
 
 

@@ -1,0 +1,22 @@
+{
+ "pytest": {
+  "tag": "9.2.0",
+  "version": "9.2.0"
+ },
+ "playwright": {
+  "tag": "v1.60.0",
+  "version": "1.60.0"
+ },
+ "axe-core": {
+  "tag": "v4.11.0",
+  "version": "4.11.0"
+ },
+ "jest": {
+  "tag": "v30.5.2",
+  "version": "30.5.2"
+ },
+ "libfuzzer": {
+  "tag": "llvmorg-21.1.0",
+  "version": "21.1.0"
+ }
+}

@@ -322,3 +322,59 @@ public sealed class JavaDocs : IndexedTexts
     public override IReadOnlyList<(string Name, string Prefix)> Facets =>
         [("java-api", "api/"), ("java-releases", "releases/"), ("java-tools", "tools/"), ("maven", "maven/")];
 }
+
+/// <summary>
+/// Software quality assurance and testing, security testing included, from openly licensed sources: unit, functional,
+/// performance and accessibility test tools (pytest, Jest, Vitest, JUnit, TestNG, Mockito, xUnit.net, NUnit, GoogleTest,
+/// Playwright, Cypress, Selenium, WebDriver, Appium, REST Assured, JMeter, Locust, WCAG, axe-core), testing your own software's
+/// security (OWASP MASTG, MASVS and MASWE, ZAP, Trivy, AFL++, libFuzzer, Google's fuzzing guides, OSS-Fuzz, NIST SP 800-115,
+/// 800-218, 800-218A and IR 8397), test practice (NIST SP 800-142 and 500-235, Wikipedia) and the testing standards of ISO's
+/// catalogue, without their texts. The security pack's OWASP guides, CWE and CAPEC are not repeated. Not taken for their terms:
+/// ISTQB's syllabi, OSSTMM, PTES. <c>tools/qa-docs.py</c> fetches the sources and writes the work directory, with their release
+/// tags and commits as the provenance. A page's heading names its tool, release and area; API names ("test.each", "cy.get",
+/// "Page.goto"), rule and test ids ("color-contrast", "MASTG-TEST-0001"), criteria ("SC 1.4.3") and standards are symbols; each
+/// area and each tool is a facet.
+/// </summary>
+public sealed class QaTexts : IndexedTexts
+{
+    public override string Name => "qa";
+    public override string RepoUrl => "https://playwright.dev/, https://docs.pytest.org/, https://mas.owasp.org/, https://www.w3.org/WAI/, https://nvlpubs.nist.gov/";
+    public override string License =>
+        "MIT AND Apache-2.0 AND BSD-3-Clause AND EPL-2.0 AND MPL-2.0 AND AGPL-3.0-or-later AND Apache-2.0 WITH LLVM-exception AND CC-BY-SA-4.0 " +
+        "AND W3C-20150513 AND LicenseRef-W3C-Document-2023 AND LicenseRef-US-Government-Public-Domain AND ODC-By-1.0";
+    public override string LicenseUrl => "https://spdx.org/licenses/";
+    public override string Attribution =>
+        "pytest, Jest, Vitest, Mockito, NUnit, Cypress, Locust and ZAP documentation: © their authors, MIT. Playwright (© Microsoft), Selenium, Appium, " +
+        "REST Assured, Apache JMeter, TestNG, xUnit.net, Trivy, Google's fuzzing guides and OSS-Fuzz: © their authors, Apache-2.0. GoogleTest: © Google, " +
+        "BSD-3-Clause. JUnit's user guide: © the JUnit team, EPL-2.0. axe-core: © Deque Systems, MPL-2.0. AFL++ documentation: © the AFL++ project, " +
+        "AGPL-3.0-or-later, its pages shared under that licence. libFuzzer: © the LLVM project, Apache-2.0 WITH LLVM-exception. OWASP MASTG, MASVS and " +
+        "MASWE: © the OWASP Foundation, CC BY-SA 4.0; this pack's pages of them are shared alike. Wikipedia's articles: by their contributors, " +
+        "CC BY-SA 4.0, each linking to the revision used; shared alike. W3C WebDriver: © W3C, the W3C Software and Document License. WCAG and its " +
+        "Understanding and Techniques documents: Copyright © World Wide Web Consortium, W3C Document License " +
+        "(https://www.w3.org/copyright/document-license-2023/), their words unchanged, turned into text. NIST SP 800-115, 800-218, 800-218A, 800-142, " +
+        "500-235 and IR 8397: works of the United States government (17 U.S.C. 105). The standards' catalogue: ISO Open Data, © ISO, ODC-By 1.0; the " +
+        "standards' own texts (ISO/IEC/IEEE 29119 and the others) are sold and not in this pack. Pages were converted to Markdown by Farzan Arena's " +
+        "tools/qa-docs.py; each names its source, and the licence files of the repositories are under licenses/. Provided without warranty. " +
+        "Names of products are their owners' trademarks.";
+    protected override string Writer => "tools/qa-docs.py --from <what --fetch wrote> --out";
+
+    static readonly (string Area, string[] Tools)[] Areas =
+    [
+        ("unit", ["pytest", "jest", "vitest", "junit", "testng", "mockito", "xunit", "nunit", "googletest"]),
+        ("functional", ["playwright", "cypress", "selenium", "webdriver", "appium", "rest-assured"]),
+        ("performance", ["jmeter", "locust"]),
+        ("accessibility", ["wcag", "axe-core"]),
+        ("security", ["mastg", "masvs", "maswe", "zap", "trivy", "aflplusplus", "libfuzzer", "google-fuzzing", "oss-fuzz", "nist"]),
+        ("practice", ["wikipedia", "nist"]),
+        ("standards", ["iso"]),
+    ];
+
+    /// <summary>lang="qa-unit", "qa-security", "qa-accessibility" (and the other areas) keeps a search to that area;
+    /// "qa-playwright", "qa-pytest", "qa-wcag" (and the other tools) to that tool. "qa-nist" is NIST's security publications,
+    /// "qa-nist-practice" its testing-practice ones.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+    [
+        .. Areas.Select(a => ($"qa-{a.Area}", $"{a.Area}/")),
+        .. Areas.SelectMany(a => a.Tools.Select(t => (a.Area == "practice" && t == "nist" ? "qa-nist-practice" : $"qa-{t}", $"{a.Area}/{t}/"))),
+    ];
+}

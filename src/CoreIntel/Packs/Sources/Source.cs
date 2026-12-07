@@ -71,6 +71,7 @@ public static class SourceCatalog
         ["virtualization"] = () => new VirtualizationDocs(),
         ["java"] = () => new JavaDocs(),
         ["commoncriteria"] = () => new CommonCriteriaTexts(),
+        ["qa"] = () => new QaTexts(),
         ["security"] = () => new SecurityTexts(),
         ["advisories"] = () => new AdvisoriesTexts(),
     };

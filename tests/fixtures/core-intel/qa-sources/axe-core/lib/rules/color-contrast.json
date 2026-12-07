@@ -1,0 +1,1 @@
+{"id": "color-contrast", "tags": ["cat.color", "wcag2aa", "wcag143"], "metadata": {"description": "Ensure the contrast of text meets the minimum", "help": "Elements must meet minimum color contrast ratio thresholds"}, "any": ["color-contrast"], "all": [], "none": []}

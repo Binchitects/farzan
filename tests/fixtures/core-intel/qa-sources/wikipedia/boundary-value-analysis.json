@@ -1,0 +1,1 @@
+{"title": "Boundary-value analysis", "revision": 12345, "date": "2026-01-02", "text": "Boundary-value analysis is a test design technique that tries the values at the edges of each range, in words made up for this fixture.\n\n== Application ==\nFor a range of 1 to 12, test 0, 1, 12 and 13.\n\n== References ==\nLeft out.\n"}

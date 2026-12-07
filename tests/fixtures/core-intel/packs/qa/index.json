@@ -1,0 +1,271 @@
+{
+ "provenance": "pytest=9.2.0,jest=v30.5.2,playwright=v1.60.0,axe-core=v4.11.0,libfuzzer=llvmorg-21.1.0,nist=95b97b2579b8,wikipedia=5994471abb01,iso=3678cafd9abb,fixture=qa1",
+ "docs": [
+  {
+   "path": "accessibility/axe-core/rules/color-contrast.md",
+   "title": "Rule color-contrast: Elements must meet minimum color contrast ratio thresholds (axe-core 4.11.0, accessibility testing)",
+   "url": "https://dequeuniversity.com/rules/axe/4.11/color-contrast",
+   "symbols": [
+    {
+     "name": "color-contrast",
+     "kind": "rule",
+     "namespace": "axe-core",
+     "signature": "rule color-contrast"
+    }
+   ]
+  },
+  {
+   "path": "accessibility/wcag/sc/contrast-minimum.md",
+   "title": "Success Criterion 1.1.1 Contrast (Minimum) (Level AA) (WCAG 2.2, accessibility testing)",
+   "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum",
+   "symbols": [
+    {
+     "name": "SC 1.1.1",
+     "kind": "criterion",
+     "namespace": "wcag",
+     "signature": "criterion SC 1.1.1"
+    },
+    {
+     "name": "Contrast (Minimum)",
+     "kind": "criterion",
+     "namespace": "wcag",
+     "signature": "criterion Contrast (Minimum)"
+    }
+   ]
+  },
+  {
+   "path": "accessibility/wcag/techniques/general/g18.md",
+   "title": "Technique G18: Ensuring a contrast ratio of at least 4.5:1 (WCAG 2.2, accessibility testing)",
+   "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G18",
+   "symbols": [
+    {
+     "name": "G18",
+     "kind": "technique",
+     "namespace": "wcag",
+     "signature": "technique G18"
+    }
+   ]
+  },
+  {
+   "path": "accessibility/wcag/understanding/20/contrast-minimum.md",
+   "title": "Understanding: 1.1.1 Contrast (Minimum) (WCAG 2.2, accessibility testing)",
+   "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum",
+   "symbols": []
+  },
+  {
+   "path": "functional/playwright/actionability.md",
+   "title": "Auto-waiting (Playwright 1.60.0, functional testing)",
+   "url": "https://playwright.dev/docs/actionability",
+   "symbols": []
+  },
+  {
+   "path": "functional/playwright/api/class-page.md",
+   "title": "Page (Playwright 1.60.0, functional testing)",
+   "url": "https://playwright.dev/docs/api/class-page",
+   "symbols": [
+    {
+     "name": "Page",
+     "kind": "class",
+     "namespace": "playwright",
+     "signature": "class Page"
+    },
+    {
+     "name": "Page.goto",
+     "kind": "member",
+     "namespace": "playwright",
+     "signature": "member Page.goto"
+    }
+   ]
+  },
+  {
+   "path": "functional/selenium/waits.md",
+   "title": "Waiting Strategies (Selenium, functional testing)",
+   "url": "https://www.selenium.dev/documentation/waits",
+   "symbols": []
+  },
+  {
+   "path": "licenses/aflplusplus.md",
+   "title": "Licence of AFL++",
+   "url": "https://github.com/AFLplusplus/AFLplusplus",
+   "symbols": []
+  },
+  {
+   "path": "performance/jmeter/component_reference.md",
+   "title": "Component Reference (Apache JMeter, performance testing)",
+   "url": "https://jmeter.apache.org/usermanual/component_reference.html",
+   "symbols": [
+    {
+     "name": "HTTP Request",
+     "kind": "component",
+     "namespace": "jmeter",
+     "signature": "component HTTP Request"
+    }
+   ]
+  },
+  {
+   "path": "practice/nist/sp-800-142.md",
+   "title": "NIST SP 800-142: Practical Combinatorial Testing (NIST SP 800-142, testing practice)",
+   "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-142.pdf",
+   "symbols": [
+    {
+     "name": "NIST SP 800-142",
+     "kind": "publication",
+     "namespace": "nist",
+     "signature": "publication NIST SP 800-142"
+    },
+    {
+     "name": "SP 800-142",
+     "kind": "publication",
+     "namespace": "nist",
+     "signature": "publication SP 800-142"
+    }
+   ]
+  },
+  {
+   "path": "practice/wikipedia/boundary-value-analysis.md",
+   "title": "Boundary-value analysis (Wikipedia, 2026-01-02, testing practice)",
+   "url": "https://en.wikipedia.org/w/index.php?title=Boundary-value_analysis&oldid=12345",
+   "symbols": [
+    {
+     "name": "Boundary-value analysis",
+     "kind": "article",
+     "namespace": "wikipedia",
+     "signature": "article Boundary-value analysis"
+    }
+   ]
+  },
+  {
+   "path": "security/aflplusplus/fuzzing_in_depth.md",
+   "title": "Fuzzing in depth (AFL++, security testing)",
+   "url": "https://github.com/AFLplusplus/AFLplusplus/blob/stable/docs/fuzzing_in_depth.md",
+   "symbols": []
+  },
+  {
+   "path": "security/libfuzzer/libfuzzer.md",
+   "title": "libFuzzer: a library for coverage-guided fuzz testing (libFuzzer 21.1.0, security testing)",
+   "url": "https://llvm.org/docs/LibFuzzer.html",
+   "symbols": [
+    {
+     "name": "libFuzzer",
+     "kind": "library",
+     "namespace": "llvm",
+     "signature": "library libFuzzer"
+    },
+    {
+     "name": "LLVMFuzzerTestOneInput",
+     "kind": "function",
+     "namespace": "llvm",
+     "signature": "function LLVMFuzzerTestOneInput"
+    }
+   ]
+  },
+  {
+   "path": "security/mastg/tests/android/mastg-test-0001.md",
+   "title": "MASTG-TEST-0001: Testing Local Storage for Sensitive Data (OWASP MASTG, security testing)",
+   "url": "https://github.com/OWASP/mastg/blob/master/tests/android/MASTG-TEST-0001.md",
+   "symbols": [
+    {
+     "name": "MASTG-TEST-0001",
+     "kind": "id",
+     "namespace": "mastg",
+     "signature": "id MASTG-TEST-0001"
+    }
+   ]
+  },
+  {
+   "path": "standards/iso/iso-iec-ieee-29119-4.md",
+   "title": "ISO/IEC/IEEE 29119-4: Software testing — Part 4: Test techniques (ISO catalogue, testing standards)",
+   "url": "https://www.iso.org/standard/81291.html",
+   "symbols": [
+    {
+     "name": "ISO/IEC/IEEE 29119-4",
+     "kind": "standard",
+     "namespace": "iso",
+     "signature": "standard ISO/IEC/IEEE 29119-4"
+    },
+    {
+     "name": "ISO/IEC/IEEE 29119-4:2021",
+     "kind": "standard",
+     "namespace": "iso",
+     "signature": "standard ISO/IEC/IEEE 29119-4:2021"
+    },
+    {
+     "name": "ISO/IEC/IEEE 29119-4:2015",
+     "kind": "standard",
+     "namespace": "iso",
+     "signature": "standard ISO/IEC/IEEE 29119-4:2015"
+    }
+   ]
+  },
+  {
+   "path": "unit/jest/api.md",
+   "title": "Globals (Jest 30.5.2, unit testing)",
+   "url": "https://jestjs.io/docs/Api",
+   "symbols": [
+    {
+     "name": "test.each",
+     "kind": "function",
+     "namespace": "jest",
+     "signature": "function test.each"
+    }
+   ]
+  },
+  {
+   "path": "unit/junit/writing-tests/annotations.md",
+   "title": "Annotations (JUnit, unit testing)",
+   "url": "https://docs.junit.org/current/writing-tests/annotations.html",
+   "symbols": [
+    {
+     "name": "@ParameterizedTest",
+     "kind": "annotation",
+     "namespace": "junit",
+     "signature": "annotation @ParameterizedTest"
+    },
+    {
+     "name": "@Test",
+     "kind": "annotation",
+     "namespace": "junit",
+     "signature": "annotation @Test"
+    }
+   ]
+  },
+  {
+   "path": "unit/mockito/org/mockito/mockito.md",
+   "title": "Mockito (org.mockito) (Mockito, unit testing)",
+   "url": "https://javadoc.io/doc/org.mockito/mockito-core/latest/",
+   "symbols": [
+    {
+     "name": "org.mockito.Mockito",
+     "kind": "class",
+     "namespace": "org.mockito",
+     "signature": "class org.mockito.Mockito"
+    },
+    {
+     "name": "Mockito",
+     "kind": "class",
+     "namespace": "org.mockito",
+     "signature": "class Mockito"
+    },
+    {
+     "name": "Mockito.mock",
+     "kind": "method",
+     "namespace": "org.mockito",
+     "signature": "method Mockito.mock"
+    }
+   ]
+  },
+  {
+   "path": "unit/pytest/reference.md",
+   "title": "API reference (pytest 9.2.0, unit testing)",
+   "url": "https://docs.pytest.org/en/stable/reference.html",
+   "symbols": [
+    {
+     "name": "pytest.raises",
+     "kind": "function",
+     "namespace": "pytest",
+     "signature": "function pytest.raises"
+    }
+   ]
+  }
+ ]
+}
