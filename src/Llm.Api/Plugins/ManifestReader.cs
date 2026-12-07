@@ -381,9 +381,10 @@ internal sealed partial class ManifestReader(JsonObject doc)
         }
         var skills = Files("skills");
         var assistants = Files("assistants");
-        if (server is null && openapi is null && mcp is null && sandbox is null && !ui.Any && skills.Length == 0 && assistants.Length == 0 && tasks.Count == 0)
+        var benchmarks = Files("benchmarks");
+        if (server is null && openapi is null && mcp is null && sandbox is null && !ui.Any && skills.Length == 0 && assistants.Length == 0 && tasks.Count == 0 && benchmarks.Length == 0)
         {
-            throw Fail("manifest.empty", "The plugin brings nothing: no server, tools, UI, skills, assistants or tasks.");
+            throw Fail("manifest.empty", "The plugin brings nothing: no server, tools, UI, skills, assistants, tasks or benchmarks.");
         }
 
         // Where its tools are: its server code, or none but its pages and content (plugin:), the sandbox's (sandbox:), or an address.
@@ -392,7 +393,7 @@ internal sealed partial class ManifestReader(JsonObject doc)
             openapi, mcp, address, person, Str(auth["header"]) ?? "Authorization", Str(auth["value"]) ?? "Bearer {token}", oauth, Str(auth["help"]),
             Strings(doc["writes"], "writes"), [.. settings])
         {
-            Assistants = assistants, Safeguards = Files("safeguards"), Toolsets = toolsets, Author = Str(doc["author"]), Homepage = Str(doc["homepage"]),
+            Assistants = assistants, Safeguards = Files("safeguards"), Benchmarks = benchmarks, Toolsets = toolsets, Author = Str(doc["author"]), Homepage = Str(doc["homepage"]),
             Icon = Str(doc["icon"]), Tasks = [.. tasks], Skills = skills, Sandbox = sandbox, Arena = arena, HostApi = hostApi, Scopes = [.. scopes],
             Server = server, Functions = [.. functions], Routes = [.. routes], Hooks = [.. hooks], Events = [.. events], Jobs = [.. jobs], Ui = ui,
         };

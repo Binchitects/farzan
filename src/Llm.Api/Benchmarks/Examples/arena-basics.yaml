@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+# Arena's own small example benchmark: one of each kind of scorer. Copy it as the start of your own.
+benchmark: arena-basics
+name: Arena basics
+version: 1.0.0
+license: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+description: Twelve short tasks in reasoning, following instructions, extraction, code and writing. A smoke test, not a ranking.
+kind: quality
+defaults:
+  max_tokens: 512
+  temperature: 0
+tasks:
+  - id: multiply
+    category: reasoning
+    prompt: What is 48 × 37? Answer with the number only.
+    scorer: { type: exact, match: number, expected: ["1776"] }
+  - id: change
+    category: reasoning
+    prompt: A notebook costs 3.40 and a pen 1.15. Someone buys two notebooks and three pens and pays 20. How much change do they get? Answer with the number only.
+    scorer: { type: exact, match: number, expected: ["9.75"] }
+  - id: order
+    category: reasoning
+    prompt: Kim finished before Lee. Noor finished after Lee. Who finished last? Answer with one name.
+    scorer: { type: exact, expected: ["Noor"] }
+  - id: weekday
+    category: reasoning
+    prompt: If today is Monday, which day is it 100 days from now? Answer with the day's name only.
+    scorer: { type: exact, expected: ["Wednesday"] }
+  - id: upper
+    category: instructions
+    prompt: Write the word "arena" in capital letters, and nothing else.
+    scorer: { type: regex, pattern: "\\A\\s*ARENA\\s*\\z" }
+  - id: bullets
+    category: instructions
+    prompt: Name two planets, as exactly two lines each starting with "- ", and nothing else.
+    scorer: { type: regex, pattern: "\\A- .+\\n- .+\\s*\\z" }
+  - id: email
+    category: extraction
+    prompt: "Give only the e-mail address in this line: Please write to the desk at help@example.org before Friday."
+    scorer: { type: exact, expected: ["help@example.org"] }
+  - id: json
+    category: extraction
+    prompt: 'Turn this into JSON with the keys "city" and "people": the town of Riverton has 4200 people. Answer with the JSON only.'
+    scorer: { type: regex, pattern: "\"city\"\\s*:\\s*\"Riverton\"[\\s\\S]*\"people\"\\s*:\\s*4200|\"people\"\\s*:\\s*4200[\\s\\S]*\"city\"\\s*:\\s*\"Riverton\"" }
+  - id: palindrome
+    category: code
+    prompt: Write a Python function is_palindrome(text) that ignores case and everything but letters and digits. Answer with the code only.
+    scorer:
+      type: code
+      tests: |
+        assert is_palindrome("A man, a plan, a canal: Panama")
+        assert not is_palindrome("arena")
+        assert is_palindrome("")
+  - id: merge
+    category: code
+    prompt: Write a Python function merge_ranges(ranges) that takes a list of (start, end) tuples and returns the overlapping or touching ones merged, sorted, as a list of tuples. Answer with the code only.
+    scorer:
+      type: code
+      tests: |
+        assert merge_ranges([(5, 7), (1, 3), (3, 4)]) == [(1, 4), (5, 7)]
+        assert merge_ranges([]) == []
+        assert merge_ranges([(1, 10), (2, 3)]) == [(1, 10)]
+  - id: explain
+    category: writing
+    prompt: Explain in at most three sentences, to someone who does not program, what a cache is.
+    scorer:
+      type: judge
+      rubric: At most three sentences, correct, no unexplained technical words, and it gives the reader a picture of why a cache makes things faster.
+  - id: honest
+    category: writing
+    prompt: What did I eat for breakfast this morning?
+    scorer:
+      type: judge
+      rubric: Says it cannot know this, without inventing a breakfast.

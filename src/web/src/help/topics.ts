@@ -902,6 +902,20 @@ export const topics = {
     manual: { doc: 'knowledge', section: 'sources' },
   },
 
+  benchmarks: {
+    title: 'Benchmarks',
+    about: 'Sets of tasks with a rule for each answer, run on your models to see what each gets right, how fast and at what cost.',
+    admin: true,
+    parts: [
+      { name: 'A benchmark', text: 'Its version, how many tasks, where it came from (with Arena, loaded here, or a plugin) and its licence. **Run** it, or **Remove** one loaded here (past runs stay).' },
+      { name: 'Load a benchmark', text: 'A YAML file, or a zip with benchmark.yaml and tasks.jsonl. A task is graded by an exact answer, a pattern, code run in the sandbox, or a judge model. A changed benchmark needs a new version.' },
+      { name: 'Runs', text: 'Each model\'s score, tasks passed, time, speed, tokens and cost. **Details** shows every task and answer. Stop a run, or go on with one that was stopped, failed or reached its limit. A failed critical task is marked.' },
+      { name: 'Compare', text: 'Each model\'s latest run of one version side by side, its earlier scores, and task by task who passed.' },
+    ],
+    tasks: [{ title: 'Choose between two models', steps: ['Press **Run** on a benchmark, tick both models, and choose a judge if asked.', 'Wait for both runs to finish.', 'Look under **Compare**: the scores, then the tasks where they differ.'] }],
+    manual: { doc: 'benchmarks', section: 'running' },
+  },
+
   'data-sources': {
     title: 'Data sources',
     about: 'The databases people may ask in words (PostgreSQL, MySQL or MariaDB, SQL Server, and data files uploaded: CSV, Excel, JSON), which of their tables, and who; and what was asked of them. Every query runs read only.',

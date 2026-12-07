@@ -76,6 +76,11 @@ public sealed class PluginContentTests(AppFixture app)
         var rules = (await admin.JsonAsync(await admin.GetAsync("/api/admin/safeguards/rules"))).GetProperty("rules").EnumerateArray().Select(r => r.GetProperty("rule")).ToList();
         var storm = rules.Single(r => r.GetProperty("name").GetString() == "Weather desk: Storm chasing");
         Assert.True(storm.GetProperty("monitor").GetBoolean());
+        async Task<List<(string?, string?)>> BenchmarksAsync() =>
+            [.. (await admin.JsonAsync(await admin.GetAsync("/api/admin/benchmarks"))).EnumerateArray()
+                .Where(b => b.GetProperty("source").GetString() != "builtin")
+                .Select(b => (b.GetProperty("key").GetString(), b.GetProperty("source").GetString()))];
+        Assert.Equal([("weather-desk-checks", "plugin:weather-desk")], await BenchmarksAsync());
         var sets = (await admin.JsonAsync(await admin.GetAsync("/api/admin/tools/toolsets"))).EnumerateArray().ToList();
         Assert.Equal([toolId, "web"], sets.Single(s => s.GetProperty("name").GetString() == "Weather").GetProperty("tools").EnumerateArray().Select(t => t.GetString()));
 
@@ -105,6 +110,7 @@ public sealed class PluginContentTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.NoContent, await admin.Http.DeleteAsync(new Uri($"/api/admin/plugins/{id}", UriKind.Relative)));
         Assert.DoesNotContain("Forecaster", (await admin.JsonAsync(await admin.GetAsync("/api/assistants"))).ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain((await admin.JsonAsync(await admin.GetAsync("/api/admin/tools/toolsets"))).EnumerateArray(), s => s.GetProperty("name").GetString() == "Weather");
+        Assert.Empty(await BenchmarksAsync());
     }
 
     [Fact]

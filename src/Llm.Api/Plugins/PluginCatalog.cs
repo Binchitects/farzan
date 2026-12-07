@@ -34,6 +34,7 @@ public sealed record PluginPackage(PluginManifest Manifest, string ManifestText,
 {
     public IReadOnlyList<PluginAssistant> Assistants { get; init; } = [];
     public IReadOnlyList<Safeguards.RuleRequest> Rules { get; init; } = [];
+    public IReadOnlyList<Benchmarks.BenchmarkContent> Benchmarks { get; init; } = [];
     public IReadOnlyDictionary<string, string> Files { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Its own MCP server's files, run in the sandbox (server.py and those beside it), by name; empty for other plugins.</summary>
@@ -236,6 +237,11 @@ public sealed class PluginCatalog(IOptionsMonitor<PluginOptions> options, IHttpC
         }
         var assistants = manifest.Assistants.Select(f => Assistant(f, file(f) ?? throw new PluginException($"The plugin has no {f}, which its manifest names."))).ToList();
         var rules = manifest.Safeguards.SelectMany(f => Rules(f, file(f) ?? throw new PluginException($"The plugin has no {f}, which its manifest names."))).ToList();
+        var benchmarks = manifest.Benchmarks.Select(f => Benchmark(f, file(f) ?? throw new PluginException($"The plugin has no {f}, which its manifest names."))).ToList();
+        if (benchmarks.DistinctBy(b => (b.Benchmark, b.Version)).Count() != benchmarks.Count)
+        {
+            throw new PluginException("A benchmark is in the plugin twice.");
+        }
         var skills = new List<PluginSkill>();
         foreach (var folder in manifest.Skills)
         {
@@ -281,7 +287,19 @@ public sealed class PluginCatalog(IOptionsMonitor<PluginOptions> options, IHttpC
                 throw new PluginException($"The sandbox's server is more than {MostSkillFiles} files or {MostSkillChars / 1_000_000} MB.");
             }
         }
-        return new PluginPackage(manifest, text, spec) { Assistants = assistants, Rules = rules, Files = kept, Skills = skills, SandboxFiles = server };
+        return new PluginPackage(manifest, text, spec) { Assistants = assistants, Rules = rules, Benchmarks = benchmarks, Files = kept, Skills = skills, SandboxFiles = server };
+    }
+
+    private static Benchmarks.BenchmarkContent Benchmark(string file, string text)
+    {
+        try
+        {
+            return Benchmarks.BenchmarkBundle.Read(System.Text.Encoding.UTF8.GetBytes(text));
+        }
+        catch (Benchmarks.BenchmarkBundleException e)
+        {
+            throw new PluginException($"{file}: {e.Message}");
+        }
     }
 
     /// <summary>A SKILL.md's name and description, from its front matter (name: and description:), else its folder and first line.</summary>

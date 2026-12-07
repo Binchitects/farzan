@@ -72,6 +72,10 @@ public static class PluginContent
         {
             list.Add(new("safeguards", $"Adds {package.Rules.Count} safeguard rule{(package.Rules.Count > 1 ? "s" : "")}, in monitor mode until an admin enforces them: {string.Join(", ", package.Rules.Select(r => r.Name))}."));
         }
+        if (package.Benchmarks.Count > 0)
+        {
+            list.Add(new("benchmarks", $"Adds benchmarks: {string.Join(", ", package.Benchmarks.Select(b => $"{b.Name} {b.Version}"))}."));
+        }
         if (m.Toolsets.Length > 0)
         {
             list.Add(new("toolsets", $"Adds toolsets: {string.Join(", ", m.Toolsets.Select(t => t.Name))}."));
@@ -194,6 +198,18 @@ public static class PluginContent
         }
         db.SafeguardRules.RemoveRange(rules.Where(x => package.Rules.All(r => $"{server.Name}: {r.Name}" != x.Name)));
 
+        // Its benchmarks, by key and version; one already loaded by hand stays the admin's.
+        var source = "plugin:" + plugin;
+        var benchmarks = await db.Benchmarks.Where(b => b.Source == source).ToListAsync(ct);
+        foreach (var b in package.Benchmarks)
+        {
+            if (!await db.Benchmarks.AnyAsync(x => x.Key == b.Benchmark && x.Version == b.Version, ct))
+            {
+                db.Benchmarks.Add(Benchmarks.BenchmarkEndpoints.Row(b, source, adminId, DateTimeOffset.UtcNow));
+            }
+        }
+        db.Benchmarks.RemoveRange(benchmarks.Where(x => package.Benchmarks.All(b => b.Benchmark != x.Key || b.Version != x.Version)));
+
         var sets = await db.Toolsets.Where(t => t.Plugin == plugin).ToListAsync(ct);
         foreach (var t in package.Manifest.Toolsets)
         {
@@ -274,6 +290,8 @@ public static class PluginContent
         await db.Assistants.Where(a => a.Plugin == plugin).ExecuteDeleteAsync(ct);
         await db.SafeguardRules.Where(r => r.Plugin == plugin).ExecuteDeleteAsync(ct);
         await db.Toolsets.Where(t => t.Plugin == plugin).ExecuteDeleteAsync(ct);
+        var source = "plugin:" + plugin;
+        await db.Benchmarks.Where(b => b.Source == source).ExecuteDeleteAsync(ct);
         await db.AutomationTemplates.Where(t => t.Plugin == plugin).ExecuteDeleteAsync(ct);
     }
 

@@ -454,6 +454,8 @@ public static class IdentityWiring
         services.AddHostedService<Reports.UsageWatchStart>();
         // The model test bench (Admin → Models → Test): its runs go on in the background.
         services.AddSingleton<Models.ModelBench>();
+        services.AddSingleton<Benchmarks.BenchmarkRunner>();
+        services.AddHostedService(sp => sp.GetRequiredService<Benchmarks.BenchmarkRunner>());
         services.AddSingleton<Models.ModelCapacity>();
         services.Configure<Chat.RoomCallOptions>(config.GetSection("Rooms:Calls"));
         services.AddSingleton<Chat.RoomCaptions>();
@@ -727,6 +729,7 @@ public static class IdentityWiring
         Projects.ProjectWorkEndpoints.MapProjectWork(app);
         Code.CodeArenaAutomation.MapCodeArenaAutomation(app);
         Models.ModelBenchEndpoints.MapModelBench(app);
+        Benchmarks.BenchmarkEndpoints.MapBenchmarks(app);
         Chat.CanvasEndpoints.MapCanvases(app);
         Chat.QueuedMessages.MapQueue(app);
         Chat.Tools.ToolEndpoints.MapTools(app);

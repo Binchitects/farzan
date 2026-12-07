@@ -69,6 +69,8 @@ public sealed partial record PluginManifest(
 {
     public string[] Assistants { get; init; } = [];
     public string[] Safeguards { get; init; } = [];
+    /// <summary>Benchmark bundles (YAML) it brings to Admin → Benchmarks.</summary>
+    public string[] Benchmarks { get; init; } = [];
     public PluginToolset[] Toolsets { get; init; } = [];
     public PluginTask[] Tasks { get; init; } = [];
     /// <summary>The plugin's own MCP server, run in the sandbox: a folder in the plugin with its server.py (and the files beside it).</summary>
@@ -131,7 +133,7 @@ public sealed partial record PluginManifest(
             yield return Sandbox;
         }
         foreach (var f in Ui.Pages.Select(p => p.Entry).Concat(Ui.Panels.Select(p => p.Entry)).Concat(Ui.IdePanels.Select(p => p.Entry))
-            .Concat(Ui.ComposerActions.Concat(Ui.MessageActions).Select(a => a.Entry).OfType<string>()).Concat(Assistants).Concat(Safeguards).Concat(Skills))
+            .Concat(Ui.ComposerActions.Concat(Ui.MessageActions).Select(a => a.Entry).OfType<string>()).Concat(Assistants).Concat(Safeguards).Concat(Benchmarks).Concat(Skills))
         {
             yield return f;
         }

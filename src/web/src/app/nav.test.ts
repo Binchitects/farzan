@@ -57,7 +57,7 @@ describe('nav', () => {
     expect(admin.map((s) => s.title)).toEqual(['Organization', 'Infrastructure', 'Security and Setup', 'Core Intel'])
     expect(Object.fromEntries(admin.map((s) => [s.title, s.items.map((i) => i.title)]))).toEqual({
       Organization: ['People', 'Groups', 'Access', 'Sign-in', 'Broadcasts', 'Feedback'],
-      Infrastructure: ['Models', 'Tools', 'Plugins', 'Storage'],
+      Infrastructure: ['Models', 'Benchmarks', 'Tools', 'Plugins', 'Storage'],
       'Security and Setup': ['Settings', 'Safeguards', 'Security', 'Audit log', 'Prompt log'],
       'Core Intel': ['Knowledge', 'Data sources', 'Packs', 'Code', 'Scopes'],
     })

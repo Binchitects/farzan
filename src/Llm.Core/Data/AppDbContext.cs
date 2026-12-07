@@ -76,6 +76,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LocalModel> LocalModels => Set<LocalModel>();
     public DbSet<MediaModel> MediaModels => Set<MediaModel>();
     public DbSet<ModelBenchRun> ModelBenchRuns => Set<ModelBenchRun>();
+    public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
+    public DbSet<BenchmarkRun> BenchmarkRuns => Set<BenchmarkRun>();
+    public DbSet<BenchmarkResult> BenchmarkResults => Set<BenchmarkResult>();
     public DbSet<RemoteServer> RemoteServers => Set<RemoteServer>();
     public DbSet<ModelWindow> ModelWindows => Set<ModelWindow>();
     public DbSet<ModelToolMode> ModelToolModes => Set<ModelToolMode>();
@@ -587,6 +590,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<ChatAttachment>().WithMany().HasForeignKey(p => p.AttachmentId).OnDelete(DeleteBehavior.Cascade);
         });
         QualityModel.Configure(builder);
+        BenchmarkModel.Configure(builder);
         CanvasTables.Configure(builder);
 
         builder.Entity<Group>(e =>

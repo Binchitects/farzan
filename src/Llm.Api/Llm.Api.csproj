@@ -29,6 +29,8 @@
     <!-- The 3D tool's scripts, beside the 3D sandbox's service: scripts/blender-check.py runs them on an installed stack too. -->
     <EmbeddedResource Include="..\..\deploy\services\blender\tool\builder.py" LogicalName="blender-builder.py" />
     <EmbeddedResource Include="Lab\lab.py" LogicalName="lab.py" />
+    <!-- The benchmarks that come with Arena (Admin → Benchmarks). -->
+    <EmbeddedResource Include="Benchmarks\Examples\*.yaml" LogicalName="benchmarks/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\deploy\services\blender\tool\epilogue.py" LogicalName="blender-epilogue.py" />
     <EmbeddedResource Include="Media\Scripts\cut-story.py" LogicalName="cut-story.py" />
     <EmbeddedResource Include="Vector\Icons\lucide.json" LogicalName="lucide.json" />

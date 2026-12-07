@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, BookOpenText, FolderKanban, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, FileCode, FileSearch, Gauge, Globe, Shield, Sparkles } from 'lucide-react'
+import { Activity, AppWindow, BookOpenText, FolderKanban, ListChecks, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, FileCode, FileSearch, Gauge, Globe, Shield, Sparkles } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -156,6 +156,7 @@ export const navigation: NavSection[] = [
     adminOnly: true,
     items: [
       { title: 'Models', path: '/admin/models', icon: Boxes, keywords: ['switch', 'load', 'llama', 'library', 'gguf', 'permissions'], permission: 'models.read' },
+      { title: 'Benchmarks', path: '/admin/benchmarks', icon: ListChecks, keywords: ['evaluate', 'evaluation', 'test models', 'compare models', 'score', 'guardrails', 'accuracy'], permission: 'models.manage' },
       { title: 'Tools', path: '/admin/tools', icon: Wrench, keywords: ['mcp', 'core-intel', 'image generation', 'calculator', 'permissions', 'openapi', 'api'], permission: 'tools.read' },
       { title: 'Plugins', path: '/admin/plugins', icon: Blocks, keywords: ['catalog', 'install', 'jira', 'gitlab issues', 'oauth', 'integrations'], permission: 'plugins.read' },
       { title: 'Storage', path: '/admin/storage', icon: HardDrive, keywords: ['disk', 'space', 'files', 'uploads', 'database', 'backups', 'quota', 'clean up', 'models', 'logs'], permission: 'storage.read' },

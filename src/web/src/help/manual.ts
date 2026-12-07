@@ -3,6 +3,7 @@
 import { lexer, type Token, type Tokens } from 'marked'
 import admin from '@docs/admin.md?raw'
 import architecture from '@docs/architecture.md?raw'
+import benchmarks from '@docs/benchmarks.md?raw'
 import coreIntelBackup from '@docs/core-intel/backup-and-restore.md?raw'
 import coreIntelBranches from '@docs/core-intel/branches.md?raw'
 import coreIntelClients from '@docs/core-intel/clients.md?raw'
@@ -147,6 +148,7 @@ export const manualGroups: ManualGroup[] = [
       doc('compliance/README.md', 'Compliance', 'Fourteen frameworks, from ISO 27001 and SOC 2 to the EU AI Act: what Arena covers and the company does, the controls, and the checks that keep them.', 'admins', compliance),
       doc('knowledge.md', 'Company knowledge', 'GitLab, GitHub, Confluence, Jira, Notion, SharePoint, WebDAV, S3, folders, websites, feeds and uploads, searched by each person within their rights.', 'admins', knowledge),
       doc('plugins.md', 'Plugins and APIs', 'Installing plugins, each person\'s own account, the manifest, a catalog.', 'admins', plugins),
+      doc('benchmarks.md', 'Model benchmarks', 'Sets of tasks run on your models: loading and writing one, running, limits, comparing.', 'admins', benchmarks),
       doc('deployment.md', 'Deploying', 'The samples and secrets, addresses, a host with no network, switching the model, the traps.', 'admins', deployment),
       doc('scripts.md', 'Scripts and arenactl', 'The one command: checking a machine, installing from a checkout or the offline installer, Code Arena\'s packages, the checks.', 'admins', scripts),
       doc('multi-gpu-server.md', 'A multi-GPU server', 'Large models on several GPUs: what fits, vLLM and SGLang beside llama.cpp, the KV cache tiers, durability, what to buy.', 'admins', multiGpu),

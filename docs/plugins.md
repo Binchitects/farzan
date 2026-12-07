@@ -134,6 +134,7 @@ author: Your team                      # shown before installing
 homepage: https://example.com/weather-desk
 assistants: [assistants/forecaster.yaml]
 safeguards: [safeguards/rules.yaml]
+benchmarks: [benchmarks/forecaster.yaml]
 toolsets:
   - name: Weather
     description: The weather desk and the web.
@@ -154,6 +155,9 @@ tasks:
   several, each as Admin → Safeguards takes it (`name`, `detector`, `stages`,
   `action`, and the detector's fields: `patterns`, `kinds`, `topics`,
   `domains`...). They come **in monitor mode**: an admin makes them bite.
+- **A benchmark** (`benchmarks/*.yaml`): one YAML bundle each, as **Admin →
+  Benchmarks** takes it ([benchmarks](benchmarks.md)). It is listed there as
+  the plugin's, follows its versions and goes with it; its past runs stay.
 - **A toolset**: a named set of tools people switch a chat to.
 - **A scheduled task**: offered as a template in **Automations** (marked
   **From** the plugin) to the people who may use the plugin's tool: a
@@ -163,7 +167,7 @@ tasks:
 ## Making a plugin
 
 **Admin → Plugins → Make a plugin** downloads a starter plugin with every
-part (an API document, settings, a skill, an assistant, a rule, a toolset).
+part (an API document, settings, a skill, an assistant, a rule, a benchmark, a toolset).
 Change it, zip the folder, and **Check a plugin** reads the zip as installing
 would, without installing it: what would stop it (a file it names that is
 missing, an API document with no operations, a `{placeholder}` that is not a

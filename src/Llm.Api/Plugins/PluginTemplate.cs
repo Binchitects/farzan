@@ -46,6 +46,7 @@ public static class PluginTemplate
             skills: [skills/forecast]
             assistants: [assistants/forecaster.yaml]
             safeguards: [safeguards/rules.yaml]
+            benchmarks: [benchmarks/forecaster.yaml]
             toolsets:
               - name: Weather
                 description: The weather desk and the web.
@@ -103,10 +104,21 @@ public static class PluginTemplate
                 patterns: "chase a tornado; storm chasing"
                 message: Chasing storms is dangerous. Send it anyway?
             """),
+        ("benchmarks/forecaster.yaml", """
+            # A benchmark: it comes to Admin → Benchmarks, to run on any model.
+            benchmark: weather-desk-checks
+            name: Weather desk checks
+            version: 0.1.0
+            license: MIT
+            tasks:
+              - id: units
+                prompt: Convert 20 degrees Celsius to Fahrenheit. Answer with the number only.
+                scorer: { type: exact, match: number, expected: ["68"] }
+            """),
         ("README.md", """
             # Weather desk
 
-            A starter plugin: change the manifest, the API document, the skill, the assistant and the rules, zip the folder,
+            A starter plugin: change the manifest, the API document, the skill, the assistant, the rules and the benchmark, zip the folder,
             check it under Admin → Plugins → Check a plugin, then install it. docs/plugins.md describes every field.
             """),
     ];
@@ -186,7 +198,7 @@ public static class PluginTemplate
         {
             ok = problems.Count == 0, problems, warnings,
             m.Name, m.Version, m.Title, operations, mcp = m.Mcp,
-            skills = Chat.SkillLibrary.ChatSkillsOf(package).Select(p => p.Name), assistants = package.Assistants.Select(a => a.Name), rules = package.Rules.Select(r => r.Name),
+            skills = Chat.SkillLibrary.ChatSkillsOf(package).Select(p => p.Name), assistants = package.Assistants.Select(a => a.Name), rules = package.Rules.Select(r => r.Name), benchmarks = package.Benchmarks.Select(b => b.Name),
             toolsets = m.Toolsets.Select(t => t.Name), permissions = PluginContent.Permissions(package),
         };
     }
