@@ -229,7 +229,9 @@ def stateful(args: list[str]) -> int | None:
         # podman tag puts a short name under localhost/.
         s["images"]["localhost/" + norm(args[2]) if PODMAN and is_short(args[2]) else store_key(args[2])] = image_id
         # An image built here and tagged as a release's (a checkout's bundle, FAKE_TAG_VERSION) says that release's version.
-        if os.environ.get("FAKE_TAG_VERSION") and not s["origins"].get(image_id) and VERSION.match(args[2].rsplit(":", 1)[-1]):
+        # An image saved by what it holds (arena-SERVICE:id-ID) is the release's that names it: a real one says its version itself.
+        held = s["origins"].get(image_id, "").rsplit(":", 1)[-1].startswith("id-")
+        if (held or (os.environ.get("FAKE_TAG_VERSION") and not s["origins"].get(image_id))) and VERSION.match(args[2].rsplit(":", 1)[-1]):
             s["origins"][image_id] = norm(args[2])
         st.save()
         return 0

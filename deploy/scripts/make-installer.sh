@@ -193,7 +193,7 @@ CACHE=""
 if [[ $NO_CACHE -eq 0 && $IN_ENGINE -eq 0 && $DRY -eq 0 ]]; then
   CACHE="$(abspath "${CACHE_ARG:-$OUT_DIR/.image-cache}")"
   mkdir -p "$CACHE" || die "cannot make the image cache $CACHE"
-  AIRGAP_ENV+=(ARENA_IMAGE_CACHE="$CACHE")
+  AIRGAP_ENV+=(ARENA_IMAGE_CACHE="$CACHE" ARENA_RELEASE_TAG="$VERSION")
 fi
 [[ $WITH_MODELS -eq 1 ]] && AIRGAP+=(--models)
 [[ $NO_CHAT -eq 1 ]] && AIRGAP+=(--no-chat-models)
@@ -310,7 +310,12 @@ fi
 
 say "==> images, gzipped${CACHE:+ (those packed before taken from $CACHE)}"
 # The cache holds an image's archive by the image and the name it was saved under (airgap.sh's cache_key): an archive
-# loads by that name, so arena-app:7.7.0's is not 7.7.1's, even when a hotfix left the image as it was.
+# loads by that name. The release's own are saved by what they hold (airgap.sh's saved_name), so an image a release did
+# not change is not saved or gzipped again; IMAGES' sixth column is that name, which the installer renames from.
+saved_name() {   # saved_name REF ID
+  local id="${2#sha256:}"
+  if [[ -n "$CACHE" && "$1" == arena-*":$VERSION" ]]; then printf '%s:id-%s' "${1%:*}" "${id:0:12}"; else printf '%s' "$1"; fi
+}
 cache_key() { printf '%s-%s' "${2#sha256:}" "$(printf '%s' "$1" | sha256sum | cut -c1-12)"; }   # cache_key REF ID
 GZ=(gzip -6); command -v pigz >/dev/null && GZ=(pigz -6)
 : > "$B/images/IMAGES.new"
@@ -319,13 +324,14 @@ while IFS=$'\t' read -r ref file id; do
   [[ -n "$ref" ]] || continue
   # Named only (--images-in-engine): the engine has it, or it is built or pulled when needed.
   if [[ $file == - ]]; then printf '%s\t-\t%s\t0\t0\n' "$ref" "$id" >> "$B/images/IMAGES.new"; continue; fi
-  key="$(cache_key "$ref" "$id")"
+  as="$(saved_name "$ref" "$id")"; key="$(cache_key "$as" "$id")"
+  column=""; [[ $as != "$ref" ]] && column=$'\t'"$as"
   if [[ -n "$CACHE" && -f "$CACHE/$key.tar.gz" && -f "$CACHE/$key.raw" && -f "$CACHE/$key.sha256" ]]; then
     # Packed by an earlier bundle: linked in (copied across file systems), its checksum kept.
     ln -f "$CACHE/$key.tar.gz" "$B/images/$file.gz" 2>/dev/null || cp -f "$CACHE/$key.tar.gz" "$B/images/$file.gz" || die "copying $file.gz from $CACHE failed (disk full?)"
     raw="$(cat "$CACHE/$key.raw")"; CACHED_SUM["images/$file.gz"]="$(cat "$CACHE/$key.sha256")"
     touch "$CACHE/$key.tar.gz"
-    printf '%s\t%s\t%s\t%s\t%s\n' "$ref" "$file.gz" "$id" "$(stat -c %s "$B/images/$file.gz")" "$raw" >> "$B/images/IMAGES.new"
+    printf '%s\t%s\t%s\t%s\t%s%s\n' "$ref" "$file.gz" "$id" "$(stat -c %s "$B/images/$file.gz")" "$raw" "$column" >> "$B/images/IMAGES.new"
     printf '  %-60s %9s (cached)\n' "$ref" "$(human "$(stat -c %s "$B/images/$file.gz")")"
     continue
   fi
@@ -348,7 +354,7 @@ while IFS=$'\t' read -r ref file id; do
       && echo "$raw" > "$CACHE/$key.raw" && echo "$sum" > "$CACHE/$key.sha256" && mv -f "$CACHE/$key.tar.gz.part" "$CACHE/$key.tar.gz" \
       || say "  note: could not keep $file.gz in $CACHE (the next bundle packs it again)"
   fi
-  printf '%s\t%s\t%s\t%s\t%s\n' "$ref" "$file.gz" "$id" "$(stat -c %s "$B/images/$file.gz")" "$raw" >> "$B/images/IMAGES.new"
+  printf '%s\t%s\t%s\t%s\t%s%s\n' "$ref" "$file.gz" "$id" "$(stat -c %s "$B/images/$file.gz")" "$raw" "$column" >> "$B/images/IMAGES.new"
   printf '  %-60s %9s -> %9s\n' "$ref" "$(human "$raw")" "$(human "$(stat -c %s "$B/images/$file.gz")")"
 done < "$B/images/IMAGES"
 mv "$B/images/IMAGES.new" "$B/images/IMAGES"
@@ -574,7 +580,7 @@ dd if="$WORK/header" of="$RUN.part" conv=notrunc status=none || die "writing $RU
 chmod 755 "$RUN.part" && mv "$RUN.part" "$RUN" || die "writing $RUN failed"
 (cd "$OUT_DIR" && sha256sum "$(basename "$RUN")" > "$(basename "$RUN").sha256")
 if [[ -n "$CACHE" ]]; then
-  used=" $(while IFS=$'\t' read -r ref _ id _; do [[ -n "$ref" ]] && cache_key "$ref" "$id" && echo; done < "$B/images/IMAGES" | tr '\n' ' ') "
+  used=" $(while IFS=$'\t' read -r ref _ id _; do [[ -n "$ref" ]] && cache_key "$(saved_name "$ref" "$id")" "$id" && echo; done < "$B/images/IMAGES" | tr '\n' ' ') "
   for f in "$CACHE"/*.tar.gz; do
     [[ -f "$f" ]] || continue
     k="$(basename "$f" .tar.gz)"; [[ "$used" == *" $k "* ]] || rm -f "$CACHE/$k".*

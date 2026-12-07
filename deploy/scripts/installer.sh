@@ -839,8 +839,10 @@ arm_undo() {
   [[ -n "$MODELS_DIR" && ! -e "$MODELS_DIR" ]] && UNDO_MODELS_NEW=1
   UNDO_ARMED=1
 }
+# The name an image the bundle saved by what it holds loads under, before it takes the release's (IMAGES' sixth column).
+saved_as() { [[ ! -f "$BUNDLE/images/IMAGES" ]] || awk -F'\t' -v r="$1" '$1 == r { print $6; exit }' "$BUNDLE/images/IMAGES"; }
 undo_install() {   # undo_install [leftover]: leftover, what an earlier, cut-off install left here
-  local ref id svc v n=0 why="the install did not finish: what it did is undone (--keep-failed keeps it, to look at)"
+  local ref id svc v as gone n=0 why="the install did not finish: what it did is undone (--keep-failed keeps it, to look at)"
   [[ ${1:-} == leftover ]] && why="what the cut-off install left is taken away first"
   step "$why"
   mkdir -p "$STATE" 2>/dev/null
@@ -860,10 +862,19 @@ undo_install() {   # undo_install [leftover]: leftover, what an earlier, cut-off
       E image rm -f "$ref" >/dev/null 2>&1 && n=$((n + 1))
     done < <({ [[ -f "$STATE/IMAGES" ]] && awk -F'\t' '$3 == 0 { print $1 }' "$STATE/IMAGES"
                cat "$STATE"/logs/install-*.log 2>/dev/null | sed -n 's/^  loaded \([^ ]*\)$/\1/p'; } | sort -u)
+    # Names an image had only while it was being loaded.
+    while IFS= read -r as; do [[ -n "$as" ]] && E image rm -f "$as" >/dev/null 2>&1; done \
+      < <([[ -f "$BUNDLE/images/IMAGES" ]] && awk -F'\t' '{ print $6 }' "$BUNDLE/images/IMAGES")
   else
     # Those it loaded, and those it was loading when it stopped (not here before it).
     [[ -f "$STATE/load/refs" ]] && while IFS=$'\t' read -r ref v; do [[ -n "$ref" && $v == 0 ]] && UNDO_LOADED+=("$ref"); done < "$STATE/load/refs"
-    for ref in $(printf '%s\n' ${UNDO_LOADED[@]+"${UNDO_LOADED[@]}"} | sort -u); do E image rm -f "$ref" >/dev/null 2>&1 && n=$((n + 1)); done
+    for ref in $(printf '%s\n' ${UNDO_LOADED[@]+"${UNDO_LOADED[@]}"} | sort -u); do
+      # One stopped between loading and taking the release's name still has the name it loaded under.
+      gone=0; as="$(saved_as "$ref")"
+      E image rm -f "$ref" >/dev/null 2>&1 && gone=1
+      [[ -n "$as" ]] && E image rm -f "$as" >/dev/null 2>&1 && gone=1
+      n=$((n + gone))
+    done
     # The release's own as compose names them: the tags it made (one that was there before stays).
     for ref in ${UNDO_TAGS[@]+"${UNDO_TAGS[@]}"}; do E image rm "$ref" >/dev/null 2>&1; done
   fi
@@ -936,7 +947,7 @@ engine_root() {
 images_raw_kb() {
   local need="" ref file bid raw bytes=0
   [[ ${#FEATURES_ON[@]} -gt 0 ]] && need=" $(needed_refs "${FEATURES_ON[@]}" | tr '\n' ' ') "
-  while IFS=$'\t' read -r ref file bid _ raw; do
+  while IFS=$'\t' read -r ref file bid _ raw _; do
     [[ -n "$ref" && ( -z "$need" || "$need" == *" $ref "* ) ]] || continue
     image_loaded "$ref" "$file" "$bid" && continue
     bytes=$((bytes + ${raw:-0}))
@@ -1504,6 +1515,7 @@ load_images() {   # load_images fresh|upgrade|repair
     say "  loading ${#todo[@]} image(s), $(human "$total") packed, $jobs at a time"
     logs="$STATE/load"; rm -rf "$logs"; mkdir -p "$logs" || die "cannot write $logs"
     local -a running=()
+    local as
     while IFS=$'\t' read -r size ref file pre; do
       # A place free among the loads running (each by its id; never a bare wait, which waits for the log's tee).
       while :; do
@@ -1531,6 +1543,12 @@ load_images() {   # load_images fresh|upgrade|repair
       if [[ $rc != 0 ]]; then
         tail -n 5 "$logs/$slug.log" | sed 's/^/    /'
         die "$ENGINE load of $ref failed (disk full? see $ENGINE system df)"
+      fi
+      # An image saved by what it holds (IMAGES' sixth column) loads under that name: it takes the release's.
+      as="$(saved_as "$ref")"
+      if [[ -n "$as" ]]; then
+        E tag "$as" "$ref" || die "tagging $as as $ref failed"
+        E rmi "$as" >/dev/null 2>&1 || true
       fi
     done < "$logs/refs"
   fi

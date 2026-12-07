@@ -128,6 +128,13 @@ abspath() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "${1#.
 human() { awk -v b="${1:-0}" 'BEGIN { split("B KB MB GB TB", u); i = 1; while (b >= 1024 && i < 5) { b /= 1024; i++ } printf (i == 1 ? "%d %s" : "%.1f %s"), b, u[i] }'; }
 # An image reference as a file name.
 image_file() { printf '%s.tar' "$(printf '%s' "$1" | tr '/:@' '___')"; }
+# The name an image is saved under. The release's own (ARENA_RELEASE_TAG, arena-SERVICE:VERSION) are saved by what they
+# hold, arena-SERVICE:id-ID, so a release that did not change an image takes its archive from the cache; the installer
+# gives it the release's name once loaded. Any other keeps its own.
+saved_name() {   # saved_name REF ID
+  local id="${2#sha256:}"
+  if [[ -n "${ARENA_IMAGE_CACHE:-}" && -n "${ARENA_RELEASE_TAG:-}" && "$1" == arena-*":$ARENA_RELEASE_TAG" ]]; then printf '%s:id-%s' "${1%:*}" "${id:0:12}"; else printf '%s' "$1"; fi
+}
 # make-installer's cache (ARENA_IMAGE_CACHE) by the image and the name it is saved under: an archive loads by that name.
 cache_key() { printf '%s-%s' "${2#sha256:}" "$(printf '%s' "$1" | sha256sum | cut -c1-12)"; }   # cache_key REF ID
 
@@ -326,7 +333,7 @@ PY
   JOBS="${ARENA_SAVE_JOBS:-3}"; [[ $JOBS -ge 1 ]] || JOBS=1
   THREADS=$(( $(nproc 2>/dev/null || echo 4) / JOBS )); [[ $THREADS -ge 2 ]] || THREADS=2
   GZIP_CMD=(gzip -6); command -v pigz >/dev/null && GZIP_CMD=(pigz -6 -p "$THREADS")
-  declare -a SAVED=()
+  declare -a SAVED=() NAMED=()
   for ref in "${IMAGES[@]}"; do
     if [[ $IN_ENGINE -eq 1 ]]; then
       # Named only: the installer takes it from the engine (or has it built or pulled there).
@@ -338,28 +345,32 @@ PY
     file="$(image_file "$ref")"
     printf '%s\t%s\t%s\n' "$ref" "$file" "$id" >> "$B/images/IMAGES"
     # make-installer's cache (ARENA_IMAGE_CACHE) has this very image packed under this name already: not saved again.
-    if [[ -n "${ARENA_IMAGE_CACHE:-}" && -f "$ARENA_IMAGE_CACHE/$(cache_key "$ref" "$id").tar.gz" ]]; then
+    as="$(saved_name "$ref" "$id")"
+    if [[ -n "${ARENA_IMAGE_CACHE:-}" && -f "$ARENA_IMAGE_CACHE/$(cache_key "$as" "$id").tar.gz" ]]; then
       printf '  %-60s %8s\n' "$ref" "(cached)"
       continue
     fi
+    if [[ $as != "$ref" ]]; then "$ENGINE" tag "$ref" "$as" || die "tagging $ref as $as failed"; NAMED+=("$as"); fi
     while [[ $(jobs -rp | wc -l) -ge $JOBS ]]; do wait -n 2>/dev/null || :; done
     if [[ $GZ_PACK -eq 1 ]]; then
       (
         set -o pipefail
-        "$ENGINE" save ${QUIET[@]+"${QUIET[@]}"} "$ref" | python3 -I "$CHECKER" "$B/images/$file.check" | "${GZIP_CMD[@]}" \
+        "$ENGINE" save ${QUIET[@]+"${QUIET[@]}"} "$as" | python3 -I "$CHECKER" "$B/images/$file.check" | "${GZIP_CMD[@]}" \
           | tee "$B/images/$file.gz" | sha256sum | cut -d' ' -f1 > "$B/images/$file.gz.sha256"
         echo $? > "$B/images/$file.rc"
       ) &
     else
       (
         set -o pipefail
-        "$ENGINE" save ${QUIET[@]+"${QUIET[@]}"} "$ref" | python3 -I "$CHECKER" "$B/images/$file.check" > "$B/images/$file"
+        "$ENGINE" save ${QUIET[@]+"${QUIET[@]}"} "$as" | python3 -I "$CHECKER" "$B/images/$file.check" > "$B/images/$file"
         echo $? > "$B/images/$file.rc"
       ) &
     fi
     SAVED+=("$ref"$'\t'"$file")
   done
   wait
+  # The names given for saving go again (the images stay under their own).
+  for as in ${NAMED[@]+"${NAMED[@]}"}; do "$ENGINE" rmi "$as" >/dev/null 2>&1 || true; done
   for row in ${SAVED[@]+"${SAVED[@]}"}; do
     ref="${row%%$'\t'*}" file="${row#*$'\t'}"
     [[ "$(cat "$B/images/$file.rc" 2>/dev/null)" == 0 ]] || die "$ENGINE save $ref failed"
