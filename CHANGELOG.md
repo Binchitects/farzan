@@ -15,6 +15,18 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.5.1 (2026-12-07)
+
+Two fixes in the time window of the reports.
+
+### :bug: Bugs fixed
+
+- The custom range form closed when it was clicked very fast: the select's list, still on the page for a moment after
+  Custom range… was chosen, answered a second click as fast as a double click, and the form took that for a click away.
+  It stays open now; a click anywhere else still closes it.
+- The date fields (the custom range's first and last day, and every other date field) take the dark colour scheme in the
+  dark theme, so the browser's own date picker is dark too.
+
 ## v8.5.0 (2026-12-07)
 
 Quality of life: an admin area in four sections with a Security section of its own, reports on the prompt log, every
