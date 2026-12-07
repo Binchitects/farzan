@@ -98,6 +98,8 @@ public static class Permissions
     public const string ModelsServers = "models.servers";
     public const string ModelsHours = "models.hours";
     public const string ModelsAccess = "models.access";
+    public const string ScorecardRead = "scorecard.read";
+    public const string ScorecardManage = "scorecard.manage";
     public const string ToolsRead = "tools.read";
     public const string ToolsEdit = "tools.edit";
     public const string ToolsAccess = "tools.access";
@@ -212,6 +214,8 @@ public static class Permissions
         new(PrivacyManage, "Data", "Answer people's requests about their data: a copy, a correction, restriction, objection and erasure.", true),
         new(LogsRead, "Oversight", "Read the stack's logs and the answers' traces.", true),
         new(MonitoringRead, "Oversight", "See the monitoring dashboards, the quality reports and the stack's state.", true),
+        new(ScorecardRead, "Oversight", "See the scorecard: the company's and its groups' numbers and scores, week by week.", true),
+        new(ScorecardManage, "Oversight", "Say how the scorecard is scored, add KPIs, and type or import numbers.", true),
         new(RuntimesRestart, "Oversight", "Restart the engines and the picture and video servers, and reset the sandboxes: what runs there is stopped.", true),
         new(HardwareRead, "Oversight", "See the hardware dashboards: the GPUs, CPUs, memory, disks, network, temperatures and power.", true),
         new(FeedbackManage, "Oversight", "Read what people send about Arena (Send feedback), mark it and answer it.", true),

@@ -179,6 +179,8 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         ("tool_calls", "UserId", "tool calls of their chats"),
         ("prompt_log", "UserId", "questions asked with their API keys, with the answers (the prompt log)"),
         ("app_data", "UserId", "what apps kept for them"),
+        ("pulse_answers", "UserId", "answers to the weekly pulse"),
+        ("person_skill_weeks", "UserId", "weeks of their skills and score"),
     ];
 
     /// <summary>

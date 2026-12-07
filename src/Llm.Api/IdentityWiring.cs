@@ -224,6 +224,10 @@ public static class IdentityWiring
         services.AddScoped<Audit>();
         services.Configure<AuditOptions>(config.GetSection("Audit"));
         services.AddSingleton<AuditChainState>();
+        services.AddScoped<Scorecard.ScorecardMeasure>();
+        services.AddScoped<Scorecard.ScorecardService>();
+        services.AddScoped<Scorecard.PeopleSkills>();
+        services.AddHostedService<Scorecard.ScorecardJob>();
         services.AddSingleton<AuditWatch>();
         services.AddHostedService(sp => sp.GetRequiredService<AuditWatch>());
         services.Configure<AuditForwardOptions>(config.GetSection("Audit"));
@@ -730,6 +734,7 @@ public static class IdentityWiring
         Code.CodeArenaAutomation.MapCodeArenaAutomation(app);
         Models.ModelBenchEndpoints.MapModelBench(app);
         Benchmarks.BenchmarkEndpoints.MapBenchmarks(app);
+        Scorecard.ScorecardEndpoints.MapScorecard(app);
         Chat.CanvasEndpoints.MapCanvases(app);
         Chat.QueuedMessages.MapQueue(app);
         Chat.Tools.ToolEndpoints.MapTools(app);

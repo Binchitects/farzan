@@ -79,6 +79,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
     public DbSet<BenchmarkRun> BenchmarkRuns => Set<BenchmarkRun>();
     public DbSet<BenchmarkResult> BenchmarkResults => Set<BenchmarkResult>();
+    public DbSet<Scorecard.ScorecardKpi> ScorecardKpis => Set<Scorecard.ScorecardKpi>();
+    public DbSet<Scorecard.ScorecardSettings> ScorecardSettings => Set<Scorecard.ScorecardSettings>();
+    public DbSet<Scorecard.ScorecardWeek> ScorecardWeeks => Set<Scorecard.ScorecardWeek>();
+    public DbSet<Scorecard.ScorecardValue> ScorecardValues => Set<Scorecard.ScorecardValue>();
+    public DbSet<Scorecard.PulseAnswer> PulseAnswers => Set<Scorecard.PulseAnswer>();
+    public DbSet<Scorecard.PersonSkillWeek> PersonSkillWeeks => Set<Scorecard.PersonSkillWeek>();
+    public DbSet<Scorecard.SkillSettingsRow> SkillSettings => Set<Scorecard.SkillSettingsRow>();
     public DbSet<RemoteServer> RemoteServers => Set<RemoteServer>();
     public DbSet<ModelWindow> ModelWindows => Set<ModelWindow>();
     public DbSet<ModelToolMode> ModelToolModes => Set<ModelToolMode>();
@@ -591,6 +598,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         QualityModel.Configure(builder);
         BenchmarkModel.Configure(builder);
+        Scorecard.ScorecardModel.Configure(builder);
         CanvasTables.Configure(builder);
 
         builder.Entity<Group>(e =>
