@@ -824,6 +824,51 @@ and the PPTX. Not measured: the engines on the GPUs, PowerPoint opening the anim
 
 Left after these: the release.
 
+## v8.6 (asked 2026-12-07)
+
+Headlines: benchmark any model, one scorecard for how AI is doing in the
+company with a report to hand out, and a skill profile for each person. One
+item at a time, each committed and pushed with its tests.
+
+1. **Model benchmarks.** A benchmark is a bundle (a zip or a YAML file, or
+   part of a plugin): its version and licence, and tasks, each with its prompt
+   and scorer: exact, regex, code run in the sandbox, or a judge model. It
+   sits beside the model test bench (Admin → Models). A run takes one or more
+   models, local or a provider's; it queues, keeps each task as it ends and
+   goes on after a restart; it stops at its token or cost limit. It reports
+   score, latency, throughput, tokens, cost and each task, and compares models
+   and runs over time. A task may be a critical guardrail test. Arena ships
+   its own small example bundles; a public benchmark set is taken only after
+   its licence is read and the download has a yes.
+2. **Scorecard and automatic measurement.** Domains (people, delivery,
+   adoption, platform, quality and safety), each with KPIs from general
+   practice. A KPI scores 0–100 between a floor and a target; a domain and the
+   whole are weighted averages; a critical incident or a failed critical
+   guardrail test marks its domain off track whatever the average. Weights,
+   floors, targets and thresholds are an admin's to change. Each KPI says
+   where its number comes from: measured by Arena (usage, projects, ledger,
+   GPUs and storage, incidents, feedback, benchmarks), a weekly pulse a person
+   answers, or typed or imported. One with no number is left out and the rest
+   re-weighted, never counted as zero or guessed. A week is measured once and
+   kept; a typed number is audited. Departments and teams are Arena's groups.
+3. **People's skills.** Each person's score, level and skills from their own
+   use, by rules an admin can change. Each says what moved it and keeps its
+   history. Against gaming: days and distinct work count, not volume, with a
+   cap per day; a self-report counts at a discount. Nobody whose processing is
+   restricted is scored.
+4. **Dashboard.** The score, domains, KPIs, trends, bands, hard gates and
+   actions, filtered by week, domain and group.
+5. **Export.** A report as slides and a workbook of the same numbers and
+   their formulas, with the v8.5 labels and watermarks.
+6. **Profile and leaderboard.** A person sees their own score, skills, level,
+   history and what would raise them; people join the existing Leaderboard
+   page.
+
+Decided 2026-12-07: everyone is ranked, each person's name and score on the
+Leaderboard for all (a person whose processing is restricted is not scored or
+shown). People are told they are scored: the pages say what is measured and
+from what before any score is shown.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
