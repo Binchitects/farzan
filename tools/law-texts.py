@@ -458,7 +458,7 @@ def eu(w: Writer) -> None:
             raise SystemExit(f"law-texts: {name} was not fetched")
         info = w.info(name)
         used = info["version"]
-        version = f"consolidated text of {used[-8:-4]}-{used[-4:-2]}-{used[-2:]}" if used.startswith("0") else "as adopted, amendments not consolidated"
+        version = f"consolidated text of {used[-8:-4]}-{used[-4:-2]}-{used[-2:]}" if used.startswith("0") else "text as adopted, as published in the Official Journal"
         url = f"https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:{used}"
         preamble, articles, annex = eu_articles(html_lines((w.src / name).read_text(encoding="utf-8", errors="replace")))
         if len(articles) < 8:
@@ -496,6 +496,11 @@ def treaties(w: Writer) -> None:
 DAY = r"\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}"
 
 
+def judgment_date(lines: list[str]) -> str:
+    """The date at a judgment's head: the first line that is a day, perhaps with a footnote's mark."""
+    return next((m.group(1) for x in lines if (m := re.match(rf"({DAY})\s*(?:\([^()]{{0,4}}\)?)?$", x))), "")
+
+
 def cjeu(w: Writer) -> None:
     for number, short, word, *kind in S.CJEU:
         celex = celex_of_case(number, *kind)
@@ -504,8 +509,9 @@ def cjeu(w: Writer) -> None:
             continue
         info = w.info(name)
         lines = html_lines((w.src / name).read_text(encoding="utf-8", errors="replace"))
-        date = next((m.group(1) for x in lines[:30] if (m := re.fullmatch(rf"({DAY})\s*(?:\(\*?\d?\))?", x))), "") or next(
-            (m.group(1) for x in lines if (m := re.search(rf"[Dd]elivered in open court in Luxembourg on ({DAY})", x))), "")
+        date = judgment_date(lines)
+        if not date:
+            raise SystemExit(f"law-texts: {number}'s text gives no date")
         what = "order" if kind else "judgment"
         w.page("eu/cases", f"{number} {short}", f"CJEU {number} {short} — Court of Justice {what}" + (f" of {date}" if date else ""),
                f"https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:{celex}", f"{what}" + (f" of {date}" if date else ""),
@@ -651,8 +657,9 @@ def us_circulars(w: Writer) -> None:
                [sym(f"Circular {number}", "circular", "US Copyright Office", title)], instrument=f"Circular {number}")
 
 
-TREATY_LINE = re.compile(r"^(Berne|Bilateral|UCC|Phonograms|WTO|WCT|WPPT|SAT|BAC|VIP|FTA|TPA|NAFTA|USMCA|Unclear|None|PD)\b|"
-                         r"^(?:[A-Z][a-z]{2,4}\.? \d{1,2}, \d{4})|^\d{4}")
+# A treaty's abbreviation may carry a footnote's number ("FTA15"); a date may run onto a line of its own, or after "and".
+TREATY_LINE = re.compile(r"^(Berne|Bilateral|UCC|Phonograms|WTO|WCT|WPPT|SAT|BAC|VIP|FTA|TPA|CTPA|NAFTA|USMCA|Unclear|None|PD)(?=\b|\d)|"
+                         r"^(?:[A-Z][a-z]{2,4}\.? \d{1,2}, \d{4})|^\d{4}|^and .*\d{4}")
 
 
 WRAPS = re.compile(r"(,|\b(of|the|and|Arab|African|New|Dominican|Democratic|People’s|Republic of|Saint|San|Sao|Sierra|Papua|Equatorial|Marshall|Solomon|Independent))$")
@@ -675,6 +682,7 @@ def membership_blocks(text: str) -> dict[str, list[str]]:
         if TREATY_LINE.match(x):
             if name:
                 # A footnote's number stands glued to the year it follows.
+                x = re.sub(r"^([A-Z]{3,})\d{1,2}\b", r"\1", x)
                 entries.append(re.sub(r"\b((?:19|20|18)\d{2})\d{1,2}\b", r"\1", x))
         elif re.fullmatch(r"[A-Z(][A-Za-zÀ-ÿ’'.,() \-]{1,60}?\d{0,2}", x):
             if entries:
@@ -699,7 +707,15 @@ def membership(w: Writer) -> None:
     blocks = membership_blocks(pdf_file_text(w.src / name))
     if len(blocks) < 150:
         raise SystemExit(f"law-texts: Circular 38A gave {len(blocks)} countries: its shape changed")
+    # The circular's own table of totals: a page that lost a line would read as "not a party".
+    table = pdf_file_text(w.src / name, layout=True)
+    for treaty in ("Berne", "WTO", "WCT", "WPPT", "Phonograms", "SAT"):
+        total = re.search(rf"(?m)^\s*{treaty}(?: \(various texts\))?\s{{3,}}(\d+)\s*$", table)
+        held = sum(any(x.startswith(treaty) for x in v) for v in blocks.values())
+        if total and held < int(total.group(1)) - 1:
+            raise SystemExit(f"law-texts: Circular 38A counts {total.group(1)} parties to {treaty}, the pages hold {held}: its shape changed")
     for country, lines in sorted(blocks.items()):
+        country = {"Naoero": "Naoero (Nauru)"}.get(country, country)
         profile = (f"Copyright treaty relations of {country}, as the US Copyright Office's Circular 38A lists them (the dates are when each "
                    f"became effective; \"Berne\" is the Berne Convention, \"UCC\" the Universal Copyright Convention, \"WTO\" membership brings TRIPS):")
         w.page("intl/membership", f"membership {country}", f"{country} — copyright treaty membership (Berne, UCC, WTO/TRIPS, WCT, WPPT, Marrakesh)",
@@ -1142,7 +1158,7 @@ def licences(w: Writer) -> None:
 
 SUMMARIES = [
     ("Berne Convention", "Berne Convention for the Protection of Literary and Artistic Works (1886, Paris Act 1971)",
-     "https://www.wipo.int/wipolex/en/treaties/textdetails/12214", [
+     "https://www.wipo.int/en/web/treaties/ip/berne/", [
          ("art.2", "Protected works", "Protects literary and artistic works in every form of expression. Article 2(4) leaves each country to decide the protection of official legislative, administrative and legal texts."),
          ("art.5", "National treatment and no formalities", "Authors enjoy in each country of the Union the rights it gives its own nationals, and the minimum rights of the Convention. Enjoyment and exercise of the rights may not depend on any formality, and are independent of protection in the country of origin."),
          ("art.6bis", "Moral rights", "Independently of the economic rights, the author may claim authorship and object to distortion or other derogatory treatment of the work that would prejudice the author's honour or reputation."),
@@ -1151,14 +1167,14 @@ SUMMARIES = [
          ("art.10", "Quotations and teaching", "Quotation from a work already lawfully made available is permitted if compatible with fair practice and to the extent justified by the purpose; the source and author's name are to be mentioned. National law may permit illustration for teaching."),
      ]),
     ("Rome Convention", "Rome Convention for the Protection of Performers, Producers of Phonograms and Broadcasting Organisations (1961)",
-     "https://www.wipo.int/wipolex/en/treaties/textdetails/12656", [
+     "https://www.wipo.int/en/web/treaties/ip/rome/", [
          ("overview", "Related rights", "Gives minimum protection to performers, phonogram producers and broadcasting organisations on the basis of national treatment. The minimum term is twenty years from the end of the year of fixation, performance or broadcast. National law may allow exceptions such as private use, short excerpts for reporting current events, and teaching or research."),
      ]),
-    ("Beijing Treaty", "Beijing Treaty on Audiovisual Performances (2012)", "https://www.wipo.int/wipolex/en/treaties/textdetails/12213", [
+    ("Beijing Treaty", "Beijing Treaty on Audiovisual Performances (2012)", "https://www.wipo.int/en/web/treaties/ip/beijing/", [
         ("overview", "Performers in audiovisual works", "Gives performers moral rights and economic rights (fixation, reproduction, distribution, rental, making available, broadcasting and communication to the public) in their audiovisual performances. It lets national law provide that these rights pass to the producer once the performer consents to fixation. The term is at least fifty years from fixation."),
     ]),
     ("Universal Copyright Convention", "Universal Copyright Convention (Geneva 1952, revised at Paris 1971)",
-     "https://www.unesco.org/en/legal-affairs/universal-copyright-convention-appendix-declaration-relating-article-xvii-and-resolution-concerning", [
+     "https://www.wipo.int/wipolex/en/treaties/details/205", [
          ("overview", "A lower-formality alternative to Berne", "Administered by UNESCO. National treatment among contracting states. A state requiring formalities treats them as met for foreign works whose copies bear the symbol ©, the owner's name and the year of first publication. The general minimum term is the author's life and twenty-five years. Between Berne countries, the Berne Convention prevails."),
      ]),
 ]

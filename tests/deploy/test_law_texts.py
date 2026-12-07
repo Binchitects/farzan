@@ -59,8 +59,8 @@ class LawTexts(unittest.TestCase):
 
     def test_Circular_38As_names_may_wrap_and_carry_footnotes(self):
         text = ("International Copyright Relations of the United States 4\nAgreements and treaties\nAfghanistan\nNone\n"
-                "Germany\nBerne (Paris) Dec. 5, 188721;\nWTO Jan. 1, 1995\nSaint Vincent and the\nGrenadines\nUCC Geneva Jan. 22, 1985\n")
-        self.assertEqual({"Afghanistan": ["None"], "Germany": ["Berne (Paris) Dec. 5, 1887;", "WTO Jan. 1, 1995"],
+                "Germany\nBerne (Paris) Dec. 5, 188721;\nand renewed Nov. 26, 1902;\nFTA15 May 15, 2012;\nWTO Jan. 1, 1995\nSaint Vincent and the\nGrenadines\nUCC Geneva Jan. 22, 1985\n")
+        self.assertEqual({"Afghanistan": ["None"], "Germany": ["Berne (Paris) Dec. 5, 1887;", "and renewed Nov. 26, 1902;", "FTA May 15, 2012;", "WTO Jan. 1, 1995"],
                           "Saint Vincent and the Grenadines": ["UCC Geneva Jan. 22, 1985"]}, law.membership_blocks(text))
 
     def test_A_judgments_number_is_its_CELEX_and_a_case_file_must_name_its_case(self):
@@ -69,6 +69,11 @@ class LawTexts(unittest.TestCase):
         case = json.dumps({"name": "CAMPBELL v. ACUFF-ROSE MUSIC, INC.", "name_abbreviation": "Campbell v. Acuff-Rose"}).encode()
         self.assertTrue(law.names_the_case(case, "Acuff"))
         self.assertFalse(law.names_the_case(case, "Feist"))
+
+    def test_A_judgments_date_heads_it_whatever_mark_follows(self):
+        self.assertEqual("16 July 2009", law.judgment_date(["Case C-5/08", "received on 4 January 2008, in", "16 July 2009 (*)"]))
+        self.assertEqual("26 April 2022", law.judgment_date(["ORDER", "26 April 2022 (", "*1", ")"]))
+        self.assertEqual("", law.judgment_date(["made by decision of 16 June 2010, received"]))
 
     def test_Every_listed_source_group_is_written(self):
         self.assertEqual({"eu", "us", "uk", "ca", "au", "ie", "jp", "de", "es", "ch", "licences"}, set(law.GROUPS))
