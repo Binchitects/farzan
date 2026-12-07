@@ -41,6 +41,7 @@ public static partial class ScorecardEndpoints
         read.MapGet("", GetAsync);
         read.MapGet("/preview", async (Guid? group, ScorecardService card, CancellationToken ct) => Results.Ok(await card.PreviewAsync(group, ct)));
         read.MapGet("/config", ConfigAsync);
+        read.MapGet("/export", ExportAsync);
         var manage = app.MapGroup("/api/admin/scorecard").RequirePermission(Permissions.ScorecardManage);
         manage.MapPost("/measure", MeasureAsync);
         manage.MapPut("/kpis/{key}", SaveKpiAsync);
@@ -76,6 +77,31 @@ public static partial class ScorecardEndpoints
             card = weeks.Contains(shown) ? await card.CardAsync(shown, scope, ct) : null,
             history = await card.HistoryAsync(scope, shown, 12, ct),
         });
+    }
+
+    /// <summary>A measured week as a file: slides to show, or a workbook that works the scores out again (never the week under way).</summary>
+    private static async Task<IResult> ExportAsync(string? format, DateOnly? week, Guid? group, AppDbContext db, ScorecardService card, TimeProvider clock,
+        ClaimsPrincipal principal, CancellationToken ct)
+    {
+        if (format is not ("pptx" or "xlsx"))
+        {
+            return AuthEndpoints.Problem(400, "format", "A report is pptx or xlsx.");
+        }
+        var name = group is { } g ? await db.Groups.Where(x => x.Id == g).Select(x => x.Name).SingleOrDefaultAsync(ct) : "Whole company";
+        if (name is null)
+        {
+            return AuthEndpoints.Problem(404, "group", "There is no such group.");
+        }
+        var scope = group?.ToString() ?? ScorecardService.Company;
+        var weeks = await card.WeeksAsync(scope, ct);
+        var shown = week is { } w ? KpiCatalog.WeekOf(w) : weeks.Count > 0 ? weeks[0] : card.LastWeek();
+        if (!weeks.Contains(shown))
+        {
+            return AuthEndpoints.Problem(404, "week", "That week has no numbers yet.");
+        }
+        var report = new ScorecardReport(await card.CardAsync(shown, scope, ct), await card.HistoryAsync(scope, shown, 12, ct), name,
+            clock.GetUtcNow(), principal.Identity?.Name);
+        return report.File(format);
     }
 
     private static async Task<IResult> ConfigAsync(AppDbContext db, ScorecardService card, CancellationToken ct)

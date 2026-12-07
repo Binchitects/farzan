@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Gauge, RefreshCw } from 'lucide-react'
+import { FileSpreadsheet, Gauge, Presentation, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -104,6 +104,7 @@ export function ScorecardPage() {
               </Select>
             )}
             <Segmented label="Domain" value={domain} onChange={setDomain} options={[{ value: 'all', label: 'All' }, ...data.data.domains.map((d) => ({ value: d.key, label: d.name }))]} />
+            {week !== PREVIEW && data.data.card && <Downloads week={data.data.card.week} scope={scope} />}
           </div>
           {week === PREVIEW && preview.error ? (
             <QueryError error={preview.error} retry={() => preview.refetch()} />
@@ -119,6 +120,25 @@ export function ScorecardPage() {
         </div>
       )}
     </>
+  )
+}
+
+/** A measured week as files. The week under way is not kept, so it is not exported. */
+function Downloads({ week, scope }: { week: string; scope: string }) {
+  const href = (format: string) => `/api/admin/scorecard/export?format=${format}&week=${week}${scope ? `&${scope}` : ''}`
+  return (
+    <div className="ms-auto flex gap-2">
+      <Button variant="outline" asChild>
+        <a href={href('pptx')} download>
+          <Presentation /> Slides
+        </a>
+      </Button>
+      <Button variant="outline" asChild>
+        <a href={href('xlsx')} download>
+          <FileSpreadsheet /> Workbook
+        </a>
+      </Button>
+    </div>
   )
 }
 

@@ -65,7 +65,9 @@ public static class ReportXlsx
             Put("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>""");
             Put("docProps/core.xml", $"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>{X(doc.Title)}</dc:title><dc:creator>{X(doc.MadeBy ?? "{Brand.Product}")}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">{doc.Made.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}</dcterms:created></cp:coreProperties>""");
             Put("xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>"""
-                + string.Concat(sheets.Select((s, i) => $"""<sheet name="{X(s.Name)}" sheetId="{i + 1}" r:id="rId{i + 1}"/>""")) + "</sheets></workbook>");
+                + string.Concat(sheets.Select((s, i) => $"""<sheet name="{X(s.Name)}" sheetId="{i + 1}" r:id="rId{i + 1}"/>""")) + "</sheets>"
+                // Formulas are worked out as the file opens.
+                + (doc.Tables.Any(t => t.Rows.Any(r => r.Any(v => v is ReportFormula))) ? """<calcPr fullCalcOnLoad="1"/>""" : "") + "</workbook>");
             Put("xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"""
                 + string.Concat(sheets.Select((_, i) => $"""<Relationship Id="rId{i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i + 1}.xml"/>"""))
                 + $"""<Relationship Id="rId{sheets.Count + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId{sheets.Count + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>""");
@@ -162,10 +164,18 @@ public static class ReportXlsx
     private static string Cell(string reference, object? value, int style, Strings strings) => value switch
     {
         null => $"<c r=\"{reference}\" s=\"{style}\"/>",
+        ReportFormula f => Formula(reference, f, style),
         string s => $"<c r=\"{reference}\" s=\"{(style is TitleStyle or Header ? style : Plain)}\" t=\"s\"><v>{strings.Of(s)}</v></c>",
         DateTimeOffset t => $"<c r=\"{reference}\" s=\"{TimeStyle}\"><v>{(t.UtcDateTime - new DateTime(1899, 12, 30, 0, 0, 0, DateTimeKind.Utc)).TotalDays.ToString("0.########", CultureInfo.InvariantCulture)}</v></c>",
         bool b => $"<c r=\"{reference}\" s=\"{style}\" t=\"b\"><v>{(b ? 1 : 0)}</v></c>",
         _ => $"<c r=\"{reference}\" s=\"{style}\"><v>{Convert.ToDouble(value, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture)}</v></c>",
+    };
+
+    private static string Formula(string reference, ReportFormula f, int style) => f.Value switch
+    {
+        null => $"<c r=\"{reference}\" s=\"{style}\" t=\"str\"><f>{X(f.Formula)}</f><v></v></c>",
+        string s => $"<c r=\"{reference}\" s=\"{Plain}\" t=\"str\"><f>{X(f.Formula)}</f><v>{X(s)}</v></c>",
+        _ => $"<c r=\"{reference}\" s=\"{style}\"><f>{X(f.Formula)}</f><v>{Convert.ToDouble(f.Value, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture)}</v></c>",
     };
 
     private static string Ref(int column, int row)

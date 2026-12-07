@@ -46,6 +46,14 @@ describe('scorecard', () => {
     expect(within(screen.getByRole('table', { name: 'KPIs' })).queryByText('Guardrail tests passed')).not.toBeInTheDocument()
   })
 
+  it('offers the measured week it shows as slides and a workbook', async () => {
+    fakeApi(admin, { 'GET /api/admin/scorecard': () => ({ json: view }) })
+    renderApp('/admin/scorecard')
+    const week = view.card.week
+    expect(await screen.findByRole('link', { name: 'Slides' })).toHaveAttribute('href', `/api/admin/scorecard/export?format=pptx&week=${week}`)
+    expect(screen.getByRole('link', { name: 'Workbook' })).toHaveAttribute('href', `/api/admin/scorecard/export?format=xlsx&week=${week}`)
+  })
+
   it('adds a KPI of the company\'s own and types its number', async () => {
     const config = {
       onTrack: 75, atRisk: 50, groups: [], allGroups: [], domains: domains.map((d) => ({ ...d, weight: 20 })),

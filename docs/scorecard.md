@@ -37,6 +37,22 @@ Filter by week, by the whole company or a group, and by domain. **This week so
 far** shows the week under way; it is not kept. **What to do** lists the
 numbers behind their target, worst first.
 
+## Taking it with you
+
+**Slides** and **Workbook**, over a measured week, for the company or the group
+shown. The week under way is not kept, so it is not exported.
+
+- **Slides** (PowerPoint): the score, gates, domains, the trend, every KPI with
+  where its number comes from, what to do, and how it is scored.
+- **Workbook** (Excel): the same numbers. The scores and bands are formulas
+  over that week's values, floors, targets, weights and thresholds, so you can
+  check them, or change a number and see what it does. Changing the file
+  changes nothing in Arena.
+
+Neither names a person's score. Both carry the export label and mark
+(**Settings → Exports**), and each export is recorded. A typed number says who
+typed it.
+
 ## Where each number comes from
 
 | Domain | KPI | From |

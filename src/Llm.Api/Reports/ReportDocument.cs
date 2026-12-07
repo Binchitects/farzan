@@ -14,6 +14,9 @@ public enum ReportKind
     Fraction,
 }
 
+/// <summary>A cell that Excel works out: its formula (without the "="), and the value worked out here, for what does not work formulas out.</summary>
+public sealed record ReportFormula(string Formula, object? Value);
+
 public sealed record ReportColumn(string Header, ReportKind Kind = ReportKind.Text, double Width = 1);
 
 /// <summary>A table: its title, columns, and rows (one value a column: string, a number, a DateTimeOffset, or null).</summary>
@@ -93,6 +96,7 @@ public static class ReportFiles
         return value switch
         {
             null => "",
+            ReportFormula f => Format(f.Value, kind),
             string s => s,
             DateTimeOffset t => t.UtcDateTime.ToString("d MMM yyyy HH:mm", inv),
             _ when kind == ReportKind.Money => Money(Convert.ToDecimal(value, inv)),

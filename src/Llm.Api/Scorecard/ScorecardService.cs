@@ -15,7 +15,8 @@ public sealed record CardKpi(
     double? Score, string Band, string? EnteredBy, string? Advice);
 
 public sealed record Card(
-    DateOnly Week, string Scope, bool Preview, DateTimeOffset? MeasuredAt, double OnTrack, double AtRisk, CardScore Score, IReadOnlyList<CardKpi> Kpis);
+    DateOnly Week, string Scope, bool Preview, DateTimeOffset? MeasuredAt, double OnTrack, double AtRisk, CardScore Score, IReadOnlyList<CardKpi> Kpis,
+    IReadOnlyDictionary<string, double> DomainWeights);
 
 public sealed record HistoryPoint(DateOnly Week, double? Score, string Band, IReadOnlyDictionary<string, double?> Domains);
 
@@ -149,7 +150,8 @@ public sealed class ScorecardService(AppDbContext db, ScorecardMeasure measure, 
                 KpiCatalog.Advice.GetValueOrDefault(r.Kpi));
         }).ToList();
         var card = KpiCatalog.Card([.. rows.Select(r => new Scored(r.Kpi, r.Domain, r.Value, r.Floor, r.Target, r.Weight))], weights, gates, onTrack, atRisk);
-        return new Card(week, scope, preview, at, onTrack, atRisk, card, kpis);
+        return new Card(week, scope, preview, at, onTrack, atRisk, card, kpis,
+            KpiCatalog.Domains.ToDictionary(d => d.Key, d => weights.GetValueOrDefault(d.Key, KpiCatalog.DomainWeight), StringComparer.Ordinal));
     }
 
     /// <summary>The last weeks' scores up to one, oldest first.</summary>
