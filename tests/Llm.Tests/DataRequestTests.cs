@@ -135,6 +135,8 @@ public sealed class DataRequestTests(AppFixture app)
             {
                 StartedAt = at, EndedAt = at, Surface = "api", Call = "chat", CreditKind = "api", UserId = id, Person = email, KeyAlias = "app-" + name, Model = "m", Status = "done", Cost = 0.5m, ConversationId = chat,
             });
+            // A benchmark run they started.
+            db.BenchmarkRuns.Add(new Llm.Core.Models.BenchmarkRun { BenchmarkKey = "theirs-" + name, BenchmarkVersion = "1.0.0", Kind = "quality", Model = "m", ById = id, ByEmail = email, CreatedAt = at, Status = "stopped" });
             await db.SaveChangesAsync();
             theirs = said.Id;
         }
@@ -169,6 +171,8 @@ public sealed class DataRequestTests(AppFixture app)
             // The ledger keeps the request for the company's totals, no longer theirs.
             var ledger = await db.GatewayRequests.AsNoTracking().SingleAsync(r => r.Cost == 0.5m && r.Model == "m");
             Assert.Equal(("erased", (Guid?)null, (string?)null, (Guid?)null), (ledger.Person, ledger.UserId, ledger.KeyAlias, ledger.ConversationId));
+            var run = await db.BenchmarkRuns.AsNoTracking().SingleAsync(r => r.BenchmarkKey == "theirs-" + name);
+            Assert.Equal(((Guid?)null, "erased"), (run.ById, run.ByEmail));
         }
         var certificate = await (await admin.GetAsync($"/api/admin/compliance/data-requests/{rid}/certificate")).Content.ReadAsStringAsync();
         Assert.StartsWith("# Certificate of erasure", certificate, StringComparison.Ordinal);

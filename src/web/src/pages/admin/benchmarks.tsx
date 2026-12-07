@@ -41,6 +41,7 @@ interface Run {
   status: 'queued' | 'running' | 'done' | 'failed' | 'stopped' | 'limit'
   error: string | null
   maxTokens: number
+  maxCost: number | null
   by: string
   createdAt: string
   total: number
@@ -86,6 +87,9 @@ const percent = (v: number | null) => (v === null ? '—' : `${Math.round(v * 10
 const seconds = (ms: number | null) => (ms === null ? '—' : `${(ms / 1000).toFixed(1)} s`)
 const going = (r: Run) => r.status === 'queued' || r.status === 'running'
 const statusText: Record<Run['status'], string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped', limit: 'Reached its limit' }
+/** Going on after a limit doubles both limits: the one that stopped it would stop it again at once. */
+const resumePath = (r: Run) =>
+  `/api/admin/benchmarks/runs/${r.id}/resume${r.status === 'limit' ? `?maxTokens=${r.maxTokens * 2}${r.maxCost === null ? '' : `&maxCost=${r.maxCost * 2}`}` : ''}`
 const sourceText = (s: string) => (s === 'builtin' ? 'Comes with Arena' : s === 'upload' ? 'Loaded here' : `Plugin ${s.replace(/^plugin:/, '')}`)
 
 /** Admin → Benchmarks: the bundles of tasks, running them on models, and the models' results side by side and over time. */
@@ -244,8 +248,8 @@ export function BenchmarksPage() {
                                 size="icon-sm"
                                 variant="ghost"
                                 aria-label={`Go on with ${r.model}`}
-                                title={r.status === 'limit' ? 'Go on, with twice the tokens' : 'Go on'}
-                                onClick={() => act.mutate({ path: `/api/admin/benchmarks/runs/${r.id}/resume${r.status === 'limit' ? `?maxTokens=${r.maxTokens * 2}` : ''}`, method: 'POST' })}
+                                title={r.status === 'limit' ? 'Go on, with twice the limits' : 'Go on'}
+                                onClick={() => act.mutate({ path: resumePath(r), method: 'POST' })}
                               >
                                 <RotateCcw />
                               </Button>

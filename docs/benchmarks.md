@@ -26,9 +26,13 @@ was.
 - **Stop** ends a waiting or running run.
 - **Go on** continues a run that was stopped, failed or reached a limit.
   Tasks already graded are not asked again. After a limit, it goes on with
-  twice the tokens.
+  twice the token and cost limits.
 - A limit is checked between batches, so a run can pass it by the tasks that
   were in flight.
+
+There is no separate GPU limit. A benchmark holds the GPUs no more than
+people's chats do: one run at a time, and as many requests at once as
+**Tasks at once** (1 unless you change it). Keep it low in working hours.
 
 Requests go through the gateway like any other, and count to the admin who
 started the run. They carry the tag `benchmark` in the request ledger.

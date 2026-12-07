@@ -6,6 +6,7 @@ using Llm.Api.Storage;
 using Llm.Core.Compliance;
 using Llm.Core.Data;
 using Llm.Core.Identity;
+using Llm.Core.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -240,6 +241,17 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         {
             cleared.Add(new ErasedPart("their requests in the app's ledger of model requests: kept for the company's totals, no longer theirs", ledger));
         }
+        // Benchmarks they loaded or ran: the company's measurements, kept without their name. A run of theirs still going is stopped.
+        var stoppedAt = clock.GetUtcNow();
+        await db.BenchmarkRuns.Where(r => r.ById == userId && (r.Status == BenchmarkRun.Queued || r.Status == BenchmarkRun.Running))
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, BenchmarkRun.Stopped).SetProperty(r => r.FinishedAt, stoppedAt), ct);
+        var runs = await db.BenchmarkRuns.Where(r => r.ById == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.ById, (Guid?)null).SetProperty(r => r.ByEmail, "erased"), ct);
+        if (runs > 0)
+        {
+            cleared.Add(new ErasedPart("benchmark runs they started: the results kept, no longer theirs", runs));
+        }
+        await db.Benchmarks.Where(b => b.AddedById == userId).ExecuteUpdateAsync(u => u.SetProperty(b => b.AddedById, (Guid?)null), ct);
         var audited = await db.AuditEvents.CountAsync(e => e.ActorId == userId || e.Target == person.UserName, ct);
         kept.Add($"{audited} entries of the audit log that name them: the law requires them kept (GDPR 17(3)(b) and (e); HIPAA keeps such records six years), and the audit log's hash chain forbids changing them.");
         kept.Add("This request and its certificate, naming them: the proof that the request was answered.");
