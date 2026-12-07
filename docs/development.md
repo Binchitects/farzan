@@ -270,3 +270,10 @@ pushed by `./arenactl publish` (step 9 above), the same images the bundle carrie
   so existing indexes re-extract.
 - The outside-in suites in `deploy/scripts/` keep passing in every change: they
   are how a deployment is judged, not the unit tests.
+
+## New models: which engines can run them
+
+Once a week (and after an engine upgrade) run `tools/model-support.py`: it reads the architecture of the main publishers'
+newest open models from Hugging Face and asks this host's vLLM, SGLang and llama.cpp images whether they know it. A model
+no engine knows is named and the exit code is 1: look for an engine release (or the engine's own build for that model),
+upgrade, and run it again. `--models ORG/NAME` checks a model by name; `HTTPS_PROXY` and `HF_TOKEN` are honoured.
