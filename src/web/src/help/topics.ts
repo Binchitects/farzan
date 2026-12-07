@@ -902,6 +902,20 @@ export const topics = {
     manual: { doc: 'knowledge', section: 'sources' },
   },
 
+  scorecard: {
+    title: 'Scorecard',
+    about: 'How using AI is going, week by week: adoption, delivery, people, platform, and quality and safety, each number scored between a floor and a target.',
+    admin: true,
+    parts: [
+      { name: 'The score', text: 'A domain is the weighted average of its numbers that were measured; the whole is the average of the domains. What is missing is left out, never counted as zero, and the page says how much was measured. A critical incident or a failed critical guardrail test marks it off track whatever the numbers say.' },
+      { name: 'Filters', text: 'The week (or this week so far, which is not kept), the whole company or a scored group, and one domain.' },
+      { name: 'What to do', text: 'The numbers behind their target, worst first, with what usually helps.' },
+      { name: 'Settings', text: 'Floors, targets and weights; KPIs of your own; numbers Arena cannot measure, typed or imported; the bands, the groups scored, and the rules of people\'s skills. For who may manage the scorecard.' },
+    ],
+    tasks: [{ title: 'Add a number of your own', steps: ['Open **Settings** and press **Add a KPI of your own**.', 'Give its name, domain, floor and target.', 'Each week, type its number under **Numbers Arena cannot measure**, or import a file of them.'] }],
+    manual: { doc: 'scorecard', section: 'reading-it' },
+  },
+
   benchmarks: {
     title: 'Benchmarks',
     about: 'Sets of tasks with a rule for each answer, run on your models to see what each gets right, how fast and at what cost.',

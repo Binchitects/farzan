@@ -56,7 +56,7 @@ describe('nav', () => {
     const admin = navigation.filter((s) => s.space === 'admin')
     expect(admin.map((s) => s.title)).toEqual(['Organization', 'Infrastructure', 'Security and Setup', 'Core Intel'])
     expect(Object.fromEntries(admin.map((s) => [s.title, s.items.map((i) => i.title)]))).toEqual({
-      Organization: ['People', 'Groups', 'Access', 'Sign-in', 'Broadcasts', 'Feedback'],
+      Organization: ['Scorecard', 'People', 'Groups', 'Access', 'Sign-in', 'Broadcasts', 'Feedback'],
       Infrastructure: ['Models', 'Benchmarks', 'Tools', 'Plugins', 'Storage'],
       'Security and Setup': ['Settings', 'Safeguards', 'Security', 'Audit log', 'Prompt log'],
       'Core Intel': ['Knowledge', 'Data sources', 'Packs', 'Code', 'Scopes'],

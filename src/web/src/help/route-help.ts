@@ -72,6 +72,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/admin/sign-in': 'sign-in',
   '/admin/models': 'models',
   '/admin/benchmarks': 'benchmarks',
+  '/admin/scorecard': 'scorecard',
   '/admin/settings': 'settings',
   '/admin/audit': 'audit',
   '/admin/security/grc': 'compliance',

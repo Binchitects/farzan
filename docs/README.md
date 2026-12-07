@@ -37,6 +37,7 @@ developers', and Core Intel run alone); a test fails until it is. Only
 | [admin.md](admin.md) | the admin area: people, groups, models, tools, dashboards, logs, alerts, usage and cost |
 | [settings.md](settings.md) | the Settings page: what applies at once, after a restart, or on the host |
 | [chat.md](chat.md) | the chat: models, thinking, files, tools and their limits |
+| [scorecard.md](scorecard.md) | the scorecard and people's skills: what is measured and from what, the scoring, the pulse |
 | [benchmarks.md](benchmarks.md) | model benchmarks: the bundles, writing one, running them, limits, comparing |
 | [plugins.md](plugins.md) | plugins and APIs as tools: installing, each person's own account, the manifest, a catalog |
 | [ci.md](ci.md) | the API in CI: a review of each merge request and an explanation of each failed pipeline, from your own GitLab pipeline, with the `arena` CLI |

@@ -142,6 +142,7 @@ export const navigation: NavSection[] = [
     space: 'admin',
     adminOnly: true,
     items: [
+      { title: 'Scorecard', path: '/admin/scorecard', icon: Gauge, keywords: ['kpi', 'kpis', 'metrics', 'score', 'adoption', 'report', 'on track', 'objectives', 'dashboard', 'skills'], permission: 'scorecard.read' },
       { title: 'People', path: '/admin/people', icon: Users, keywords: ['users', 'accounts', 'credit', 'keys'], permission: 'people.read' },
       { title: 'Groups', path: '/admin/groups', icon: UsersRound, keywords: ['teams', 'access', 'directory groups', 'permissions'], permission: 'people.read' },
       { title: 'Access', path: '/admin/access', icon: ShieldCheck, keywords: ['roles', 'permissions', 'rules', 'who may', 'deny', 'allow', 'check'], permission: 'access.read' },
