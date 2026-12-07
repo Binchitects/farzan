@@ -149,9 +149,11 @@ public sealed class AuditChainTests(AppFixture app)
         await using var check = s.App.Services.CreateAsyncScope();
         var db = check.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Equal(40, await db.AuditEvents.CountAsync(e => e.Action == "test.parallel"));
+        // The app may write an entry of its own at any moment, so the walk covers what was there before it and no more than after.
+        var before = await db.AuditEvents.CountAsync();
         var report = await AuditChain.VerifyAsync(db, [], DateTimeOffset.UtcNow);
         Assert.True(report.Holds, $"broken at {report.BrokenAt}");
-        Assert.Equal(await db.AuditEvents.CountAsync(), report.Entries);
+        Assert.InRange(report.Entries, before, await db.AuditEvents.CountAsync());
     }
 
     [Fact]
