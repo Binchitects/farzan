@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Download, FileSpreadsheet, FileText, Sheet } from 'lucide-react'
+import { Download, FileSpreadsheet, FileText, ListChecks, Sheet } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
+import { ExportPicker } from '@/components/dashboards/export-picker'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -134,13 +135,16 @@ export function TimeWindow({
  * An export of a report for the window: PDF, Excel or CSV, each a download from <paramref name="path"/>. With
  * <paramref name="also"/>, a second set of the three with one more parameter (Accounting's with every dashboard).
  */
-export function ExportMenu({ path, query, label = 'Export', disabled, also }: {
+export function ExportMenu({ path, query, label = 'Export', disabled, also, choose }: {
   path: string
   query: () => URLSearchParams
   label?: string
   disabled?: boolean
   also?: { label: string; param: [string, string]; suffix: string }
+  /** Choose what the file holds: one dashboard's panels (its uid), or Accounting's dashboards and their panels (an empty string). */
+  choose?: { uid?: string }
 }) {
+  const [picking, setPicking] = useState(false)
   const href = (format: string, extra?: [string, string]) => {
     const q = query()
     q.set('format', format)
@@ -167,6 +171,7 @@ export function ExportMenu({ path, query, label = 'Export', disabled, also }: {
     </>
   )
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="h-9" disabled={disabled}>
@@ -184,7 +189,17 @@ export function ExportMenu({ path, query, label = 'Export', disabled, also }: {
             {items(also.param, also.suffix)}
           </>
         )}
+        {choose && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setPicking(true)}>
+              <ListChecks /> {choose.uid ? 'Choose the panels…' : 'Choose the dashboards and charts…'}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {choose && <ExportPicker open={picking} onOpenChange={setPicking} path={path} query={query} uid={choose.uid} />}
+    </>
   )
 }

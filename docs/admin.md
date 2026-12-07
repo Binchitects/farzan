@@ -2317,7 +2317,14 @@ rest named under it) whose buckets are a sheet in Excel and a table in the
 CSV, each table (its first 1,000 rows) and log (its newest 1,000 lines), and
 the panels that could not be read and why. Admin → Accounting's **Export**
 has the same three **with the dashboards**: the accounting report followed
-by every dashboard the admin may see, over the same window. Each export is
+by every dashboard the admin may see, over the same window.
+**Choose the panels…** (a dashboard's Export) and **Choose the dashboards and
+charts…** (Accounting's) open a list of the dashboards and, under each, its
+charts, figures and tables, all chosen to start with: untick what the file
+should not hold, then take it as PDF, Excel or CSV. The address says the same
+(`panel=KEY` once for each panel of one dashboard; `dashboard=UID` for all of
+a dashboard and `dashboard=UID:KEY,KEY` for some of it, once for each
+dashboard, on Accounting's), so a script can ask for them. Each export is
 in the audit log (`dashboard.export`, `accounting.export`).
 
 A dashboard's header stats are marked **Now**: they show the value at this

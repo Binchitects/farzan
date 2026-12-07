@@ -15,6 +15,17 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.5.2 (2026-12-07)
+
+Choose what an export holds.
+
+### :sparkles: New features & Enhancements
+
+- **Dashboards and charts to export, chosen.** A dashboard's **Export** has **Choose the panels…** and Accounting's has
+  **Choose the dashboards and charts…**: the dashboards, and under each its charts, figures and tables, all chosen to
+  start with, untick what the file should not hold, then PDF, Excel or CSV. The API takes `panel=KEY` (a dashboard's
+  export) and `dashboard=UID` or `dashboard=UID:KEY,KEY` (Accounting's), and the audit log says how many were chosen.
+
 ## v8.5.1 (2026-12-07)
 
 Two fixes in the time window of the reports.

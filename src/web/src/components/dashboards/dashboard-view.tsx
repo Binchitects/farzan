@@ -67,7 +67,7 @@ export function DashboardView({ uid, actions }: { uid: string; actions?: (query:
             {paused ? <Play /> : <Pause />} {paused ? `Refresh every ${d.refresh}` : `Refreshing every ${d.refresh}`}
           </Button>
         )}
-        <ExportMenu path={`/api/dashboards/${uid}/export`} query={() => withVars(time.query(), vars)} label="Export" />
+        <ExportMenu path={`/api/dashboards/${uid}/export`} query={() => withVars(time.query(), vars)} label="Export" choose={{ uid }} />
         {actions?.(() => withVars(time.query(), vars))}
         {d.variables && d.variables.length > 0 && (
           <div className="basis-full">
