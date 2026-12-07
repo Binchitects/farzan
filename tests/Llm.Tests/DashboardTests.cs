@@ -132,6 +132,30 @@ public sealed class DashboardTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.OK, await admin.GetAsync($"/api/admin/accounting/export?{Window}&format=pdf&dashboards=true"));
     }
 
+    [Fact]
+    public async Task An_export_takes_only_the_dashboards_and_panels_chosen()
+    {
+        var admin = await Admin();
+        var def = await admin.JsonAsync(await admin.GetAsync("/api/dashboards/usage-by-user"));
+        var panels = def.GetProperty("panels").EnumerateArray().Where(p => p.GetProperty("type").GetString() != "row").ToList();
+        var requests = panels.First(p => p.TryGetProperty("title", out var t) && t.GetString() == "Requests").GetProperty("key").GetInt32();
+        // One panel of one dashboard: its figure is there, the table of the people is not.
+        var one = await (await admin.GetAsync($"/api/dashboards/usage-by-user/export?{Window}&format=csv&panel={requests}")).Content.ReadAsStringAsync();
+        Assert.Contains("Requests,4", one, StringComparison.Ordinal);
+        Assert.DoesNotContain("Per person — every surface combined", one, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice@example.test", one, StringComparison.Ordinal);
+        // Accounting with one dashboard chosen (all of it): that one's parts, none of the others'.
+        var csv = await (await admin.GetAsync($"/api/admin/accounting/export?{Window}&format=csv&dashboard=usage-by-user")).Content.ReadAsStringAsync();
+        Assert.Contains("Running cost", csv, StringComparison.Ordinal);
+        Assert.Contains("Usage by person: at a glance", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("Stack Performance: Tokens generated, by model", csv, StringComparison.Ordinal);
+        // And with that dashboard's one panel chosen.
+        var some = await (await admin.GetAsync($"/api/admin/accounting/export?{Window}&format=csv&dashboard=usage-by-user:{requests}")).Content.ReadAsStringAsync();
+        Assert.Contains("Usage by person: at a glance", some, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice@example.test", some, StringComparison.Ordinal);
+        Assert.DoesNotContain("Stack Performance", some, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(0.4253, "percentunit", "42.5%")]
     [InlineData(1536.0 * 1024 * 1024, "bytes", "1.5 GiB")]

@@ -53,10 +53,10 @@ public static partial class DashboardEndpoints
         g.MapGet("/{uid}/variables", async (string uid, DateTimeOffset? from, DateTimeOffset? to, DashboardStore store, PromDatasource prom, LokiDatasource loki,
             GatewayDatasource ledger, ClaimsPrincipal user, UserManager<Core.Identity.AppUser> users, AccessService access, CancellationToken ct) =>
             store.Find(uid) is { } d && !await MayAsync(d, user, users, access) ? Results.Forbid() : await VariablesAsync(uid, from, to, store, prom, loki, ledger, ct));
-        g.MapGet("/{uid}/export", (string uid, DateTimeOffset from, DateTimeOffset to, string? format, HttpRequest request, DashboardStore store,
+        g.MapGet("/{uid}/export", (string uid, DateTimeOffset from, DateTimeOffset to, string? format, int[]? panel, HttpRequest request, DashboardStore store,
             GatewayDatasource ledger, PromDatasource prom, LokiDatasource loki, IOptions<DashboardOptions> options, TimeProvider clock, ClaimsPrincipal user,
             UserManager<Core.Identity.AppUser> users, AccessService access, Identity.Audit audit, CancellationToken ct) =>
-            ExportAsync(uid, from, to, format, request, store, new PanelSources(ledger, prom, loki, options.Value, clock), user, users, access, audit, ct));
+            ExportAsync(uid, from, to, format, panel, request, store, new PanelSources(ledger, prom, loki, options.Value, clock), user, users, access, audit, ct));
         g.MapPost("/{uid}/panels/{key:int}/query", async (string uid, int key, PanelQuery q, DashboardStore store, GatewayDatasource ledger, PromDatasource prom, LokiDatasource loki,
             IOptions<DashboardOptions> options, TimeProvider clock, ClaimsPrincipal user, UserManager<Core.Identity.AppUser> users, AccessService access, CancellationToken ct) =>
             store.Find(uid) is { } d && !await MayAsync(d, user, users, access) ? Results.Forbid() : await QueryAsync(uid, key, q, store, ledger, prom, loki, options, clock, ct));
@@ -71,7 +71,7 @@ public static partial class DashboardEndpoints
     }
 
     /// <summary>A dashboard as a report file (PDF, Excel or CSV) over the window, its variables as the page has them.</summary>
-    private static async Task<IResult> ExportAsync(string uid, DateTimeOffset from, DateTimeOffset to, string? format, HttpRequest request, DashboardStore store,
+    private static async Task<IResult> ExportAsync(string uid, DateTimeOffset from, DateTimeOffset to, string? format, int[]? panel, HttpRequest request, DashboardStore store,
         PanelSources src, ClaimsPrincipal user, UserManager<Core.Identity.AppUser> users, AccessService access, Identity.Audit audit, CancellationToken ct)
     {
         if (store.Find(uid) is not { } d)
@@ -92,8 +92,8 @@ public static partial class DashboardEndpoints
         }
         var me = (await users.GetUserAsync(user))!;
         var doc = await DashboardReport.DocumentAsync(d, new PanelQuery(from, to, Vars: VarsOf(request.Query)), src,
-            string.IsNullOrEmpty(me.DisplayName) ? me.UserName ?? "" : me.DisplayName, ct);
-        await audit.WriteAsync("dashboard.export", uid, detail: $"{(format ?? "pdf").ToLowerInvariant()}, {from:O} to {to:O}");
+            string.IsNullOrEmpty(me.DisplayName) ? me.UserName ?? "" : me.DisplayName, ct, panel is { Length: > 0 } ? panel.ToHashSet() : null);
+        await audit.WriteAsync("dashboard.export", uid, detail: $"{(format ?? "pdf").ToLowerInvariant()}, {from:O} to {to:O}" + (panel is { Length: > 0 } ? $", {panel.Length} panels chosen" : ""));
         return Reports.ReportFiles.Result(doc, format, d.Title)!;
     }
 

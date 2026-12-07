@@ -25,10 +25,10 @@ public static class DashboardReport
     /// <summary>A stat with more values than this (one a core) is a table, not a row of figures.</summary>
     private const int MaxFigures = 8;
 
-    public static async Task<ReportDocument> DocumentAsync(Dashboard d, PanelQuery q, PanelSources src, string madeFor, CancellationToken ct)
+    public static async Task<ReportDocument> DocumentAsync(Dashboard d, PanelQuery q, PanelSources src, string madeFor, CancellationToken ct, IReadOnlySet<int>? only = null)
     {
-        var parts = await PartsAsync(d, q, src, null, ct);
-        return new ReportDocument(d.Title, "Every panel of the dashboard over the time window, as the page shows it; the Now figures as they were when this was made.",
+        var parts = await PartsAsync(d, q, src, null, ct, only);
+        return new ReportDocument(d.Title, (only is null ? "Every panel of the dashboard" : "The panels chosen of the dashboard") + " over the time window, as the page shows it; the Now figures as they were when this was made.",
             q.From, q.To, src.Clock.GetUtcNow(), parts.Figures, parts.Charts, parts.Tables, madeFor) { ChartsAsTables = true };
     }
 
@@ -36,7 +36,8 @@ public static class DashboardReport
     /// <summary>How many panels' queries an export asks at once.</summary>
     public const int AtOnce = 8;
 
-    public static async Task<DashboardParts> PartsAsync(Dashboard d, PanelQuery q, PanelSources src, string? prefix, CancellationToken ct)
+    /// <param name="only">The panels (their keys) to include; none named: every panel.</param>
+    public static async Task<DashboardParts> PartsAsync(Dashboard d, PanelQuery q, PanelSources src, string? prefix, CancellationToken ct, IReadOnlySet<int>? only = null)
     {
         var figures = new List<ReportFigure>();
         var charts = new List<ReportChart>();
@@ -44,7 +45,8 @@ public static class DashboardReport
         var unread = new List<object?[]>();
         string Named(string title) => prefix is null ? title : $"{prefix}: {title}";
         string? section = null;
-        var ordered = d.Panels.OrderBy(p => Y(p)).ThenBy(p => X(p)).ToList();
+        // Rows stay, whatever is chosen: they name the section a chosen panel is in.
+        var ordered = d.Panels.Where(p => only is null || p.Type == "row" || only.Contains(p.Key)).OrderBy(p => Y(p)).ThenBy(p => X(p)).ToList();
         // Every panel's queries asked at once, a few at a time (each its own connection), as the page asks them; the
         // document is still made in the panels' order.
         using var room = new SemaphoreSlim(AtOnce);
@@ -361,10 +363,33 @@ public static class Units
 }
 
 /// <summary>Every dashboard a person may see, added to another report (Accounting's), each part titled with its dashboard.</summary>
+/// <summary>
+/// The dashboards, and the panels of each, an export is to include: "UID" is every panel of that dashboard, "UID:1,2,3" those
+/// panels (their keys). No value at all is every dashboard.
+/// </summary>
+public static class DashboardChoice
+{
+    public static Dictionary<string, HashSet<int>?>? Parse(IEnumerable<string>? values)
+    {
+        var chosen = new Dictionary<string, HashSet<int>?>(StringComparer.Ordinal);
+        foreach (var v in values ?? [])
+        {
+            var at = v.IndexOf(':', StringComparison.Ordinal);
+            var uid = (at < 0 ? v : v[..at]).Trim();
+            if (uid.Length == 0)
+            {
+                continue;
+            }
+            chosen[uid] = at < 0 ? null : [.. v[(at + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(k => int.TryParse(k, out var n) ? n : -1)];
+        }
+        return chosen.Count == 0 ? null : chosen;
+    }
+}
+
 public sealed class DashboardBook(DashboardStore store, GatewayDatasource ledger, PromDatasource prom, LokiDatasource loki,
     Microsoft.Extensions.Options.IOptions<DashboardOptions> options, TimeProvider clock, Access.AccessService access, Operations.Features features)
 {
-    public async Task<ReportDocument> AppendAsync(ReportDocument doc, Core.Identity.AppUser me, CancellationToken ct)
+    public async Task<ReportDocument> AppendAsync(ReportDocument doc, Core.Identity.AppUser me, CancellationToken ct, Dictionary<string, HashSet<int>?>? chosen = null)
     {
         if (!features.IsOn("monitoring"))
         {
@@ -376,11 +401,11 @@ public sealed class DashboardBook(DashboardStore store, GatewayDatasource ledger
         var q = new PanelQuery(doc.From, doc.To);
         foreach (var d in store.All())
         {
-            if (!await access.MayAsync(me, d.Permission, ct))
+            if ((chosen is not null && !chosen.ContainsKey(d.Uid)) || !await access.MayAsync(me, d.Permission, ct))
             {
                 continue;
             }
-            var parts = await DashboardReport.PartsAsync(d, q, src, d.Title, ct);
+            var parts = await DashboardReport.PartsAsync(d, q, src, d.Title, ct, chosen?[d.Uid]);
             if (parts.Figures.Count > 0)
             {
                 tables.Add(new ReportTable($"{d.Title}: at a glance", [new("Figure", ReportKind.Text, 3), new("Value", ReportKind.Text, 1.2), new("Where", ReportKind.Text, 1.6)],
@@ -389,6 +414,6 @@ public sealed class DashboardBook(DashboardStore store, GatewayDatasource ledger
             charts.AddRange(parts.Charts);
             tables.AddRange(parts.Tables);
         }
-        return doc with { Charts = charts, Tables = tables, Subtitle = doc.Subtitle + " With every dashboard over the same window.", ChartsAsTables = true };
+        return doc with { Charts = charts, Tables = tables, Subtitle = doc.Subtitle + (chosen is null ? " With every dashboard over the same window." : " With the dashboards chosen over the same window."), ChartsAsTables = true };
     }
 }

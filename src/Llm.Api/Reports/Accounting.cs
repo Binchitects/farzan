@@ -571,7 +571,7 @@ public static class Accounting
         _ => kind,
     };
 
-    private static async Task<IResult> ExportAsync(DateTimeOffset from, DateTimeOffset to, string? basis, string? format, bool? dashboards, string? model, string? person, string? group,
+    private static async Task<IResult> ExportAsync(DateTimeOffset from, DateTimeOffset to, string? basis, string? format, bool? dashboards, string[]? dashboard, string? model, string? person, string? group,
         string? project, string? source, string? kind, ClaimsPrincipal principal, UserManager<AppUser> users,
         LedgerSql sql, AppDbContext db, Credit credit, PromDatasource prom, IOptionsMonitor<CostOptions> costs, Audit audit, DashboardBook book, TimeProvider clock, ILoggerFactory logs, CancellationToken ct)
     {
@@ -598,15 +598,16 @@ public static class Accounting
             return AuthEndpoints.Problem(503, "usage", "Usage cannot be read right now: " + ex.Message);
         }
         var me = (await users.GetUserAsync(principal))!;
-        await audit.WriteAsync("accounting.export", "accounting", detail: $"{(format ?? "pdf").ToLowerInvariant()}, {from:O} to {to:O}" + (dashboards == true ? ", with the dashboards" : "")
+        var chosen = DashboardChoice.Parse(dashboard);
+        await audit.WriteAsync("accounting.export", "accounting", detail: $"{(format ?? "pdf").ToLowerInvariant()}, {from:O} to {to:O}" + (chosen is not null ? $", with {chosen.Count} dashboards chosen" : dashboards == true ? ", with the dashboards" : "")
             + (only.Any ? $", narrowed to {Narrowing(only)}" : ""));
         var doc = Document(r, string.IsNullOrEmpty(me.DisplayName) ? me.UserName ?? "" : me.DisplayName, clock.GetUtcNow());
         // With every dashboard the person may see, over the same window.
-        if (dashboards == true)
+        if (dashboards == true || chosen is not null)
         {
-            doc = await book.AppendAsync(doc, me, ct);
+            doc = await book.AppendAsync(doc, me, ct, chosen);
         }
-        return ReportFiles.Result(doc, format, dashboards == true ? "accounting-and-dashboards" : "accounting")!;
+        return ReportFiles.Result(doc, format, dashboards == true || chosen is not null ? "accounting-and-dashboards" : "accounting")!;
     }
 
     /// <summary>The report as a document: its figures, its charts, and a table for each way it is shared out.</summary>

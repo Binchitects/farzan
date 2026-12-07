@@ -93,6 +93,29 @@ describe('accounting', () => {
     expect([all.searchParams.get('format'), all.searchParams.get('dashboards'), all.searchParams.get('basis')]).toEqual(['pdf', 'true', 'tokens'])
   })
 
+  it('exports with the dashboards and charts chosen: all of one, some of another, none of a third', async () => {
+    const panel = (key: number, title: string, y: number) => ({ key, type: 'timeseries', title, gridPos: { x: 0, y, w: 12, h: 6 }, supported: true, datasources: [] })
+    fakeApi(admin, {
+      'GET /api/admin/accounting': () => ({ json: report('spend') }),
+      'GET /api/dashboards': () => ({ json: [{ uid: 'usage', title: 'Usage' }, { uid: 'perf', title: 'Performance' }, { uid: 'gpu', title: 'GPU' }] }),
+      'GET /api/dashboards/usage': () => ({ json: { uid: 'usage', title: 'Usage', panels: [panel(1, 'Requests', 0), panel(2, 'Tokens', 6)] } }),
+      'GET /api/dashboards/perf': () => ({ json: { uid: 'perf', title: 'Performance', panels: [panel(1, 'Speed', 0), panel(2, 'Queue', 6)] } }),
+      'GET /api/dashboards/gpu': () => ({ json: { uid: 'gpu', title: 'GPU', panels: [panel(1, 'Heat', 0)] } }),
+    })
+    renderApp('/admin/accounting')
+    await userEvent.click(await screen.findByRole('button', { name: 'Export' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Choose the dashboards and charts…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Choose what to export' })
+    expect(await within(dialog).findByText('5 of 5 chosen')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'GPU' }))
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Performance: Queue' }))
+    expect(within(dialog).getByText('3 of 5 chosen')).toBeInTheDocument()
+    const csv = new URL(within(dialog).getByRole('link', { name: 'CSV' }).getAttribute('href')!, 'https://x')
+    expect([csv.searchParams.get('format'), csv.searchParams.getAll('dashboard')]).toEqual(['csv', ['usage', 'perf:1']])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'None' }))
+    expect(new URL(within(dialog).getByRole('link', { name: 'PDF' }).getAttribute('href')!, 'https://x').searchParams.getAll('dashboard')).toEqual([])
+  })
+
   it('narrows the whole report to one model, person, group or project from its row, keeps it in the address, and says its share of the cost', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/accounting': (_b, _i, url) => {
