@@ -66,6 +66,7 @@ public static class SourceCatalog
         ["qt"] = () => new QtDocs(),
         ["grc"] = () => new GrcTexts(),
         ["iso"] = () => new IsoCatalog(),
+        ["law"] = () => new LawTexts(),
         ["rust"] = () => new RustDocs(),
         ["golang"] = () => new GoDocs(),
         ["virtualization"] = () => new VirtualizationDocs(),

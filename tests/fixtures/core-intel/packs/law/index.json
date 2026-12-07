@@ -1,0 +1,137 @@
+{
+ "provenance": "eu=fixture,intl=fixture,jp=fixture,uk=fixture,us=fixture",
+ "docs": [
+  {
+   "path": "us/code/17-usc-107.md",
+   "title": "US Copyright Act, 17 U.S.C. § 107 — Limitations on exclusive rights: Fair use",
+   "url": "https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title17-section107&num=0&edition=prelim",
+   "symbols": [
+    {
+     "name": "17 U.S.C. § 107",
+     "kind": "section",
+     "namespace": "17 U.S.C.",
+     "signature": "17 U.S.C. § 107 Limitations on exclusive rights: Fair use"
+    },
+    {
+     "name": "17 U.S.C. 107",
+     "kind": "section",
+     "namespace": "17 U.S.C.",
+     "signature": "17 U.S.C. § 107 Limitations on exclusive rights: Fair use"
+    },
+    {
+     "name": "17 USC 107",
+     "kind": "section",
+     "namespace": "17 U.S.C.",
+     "signature": "17 U.S.C. § 107 Limitations on exclusive rights: Fair use"
+    },
+    {
+     "name": "17 USC § 107",
+     "kind": "section",
+     "namespace": "17 U.S.C.",
+     "signature": "17 U.S.C. § 107 Limitations on exclusive rights: Fair use"
+    }
+   ]
+  },
+  {
+   "path": "uk/cdpa-s-30.md",
+   "title": "UK CDPA 1988 (Copyright, Designs and Patents Act) s.30 — Criticism, review, quotation and news reporting",
+   "url": "https://www.legislation.gov.uk/ukpga/1988/48/section/30",
+   "symbols": [
+    {
+     "name": "CDPA s.30",
+     "kind": "section",
+     "namespace": "Copyright, Designs and Patents Act 1988",
+     "signature": "UK CDPA 1988 (Copyright, Designs and Patents Act) s.30 Criticism, review, quotation and news reporting"
+    },
+    {
+     "name": "UK CDPA s.30",
+     "kind": "section",
+     "namespace": "Copyright, Designs and Patents Act 1988",
+     "signature": "UK CDPA 1988 (Copyright, Designs and Patents Act) s.30 Criticism, review, quotation and news reporting"
+    },
+    {
+     "name": "CDPA section 30",
+     "kind": "section",
+     "namespace": "Copyright, Designs and Patents Act 1988",
+     "signature": "UK CDPA 1988 (Copyright, Designs and Patents Act) s.30 Criticism, review, quotation and news reporting"
+    }
+   ]
+  },
+  {
+   "path": "eu/acts/dsm-directive-art-17.md",
+   "title": "EU DSM Directive (Copyright in the Digital Single Market) (Directive (EU) 2019/790) art. 17 — Use of protected content by online content-sharing service providers",
+   "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019L0790",
+   "symbols": [
+    {
+     "name": "DSM art.17",
+     "kind": "article",
+     "namespace": "Directive (EU) 2019/790",
+     "signature": "DSM Directive (Copyright in the Digital Single Market) art. 17 Use of protected content by online content-sharing service providers"
+    },
+    {
+     "name": "CDSM art.17",
+     "kind": "article",
+     "namespace": "Directive (EU) 2019/790",
+     "signature": "DSM Directive (Copyright in the Digital Single Market) art. 17 Use of protected content by online content-sharing service providers"
+    },
+    {
+     "name": "Directive (EU) 2019/790 art.17",
+     "kind": "article",
+     "namespace": "Directive (EU) 2019/790",
+     "signature": "DSM Directive (Copyright in the Digital Single Market) art. 17 Use of protected content by online content-sharing service providers"
+    },
+    {
+     "name": "2019/790 art.17",
+     "kind": "article",
+     "namespace": "Directive (EU) 2019/790",
+     "signature": "DSM Directive (Copyright in the Digital Single Market) art. 17 Use of protected content by online content-sharing service providers"
+    }
+   ]
+  },
+  {
+   "path": "jp/japan-copyright-act-art-51.md",
+   "title": "Japan Copyright Act (Act No. 48 of 1970) art.51 — General Terms of Protection",
+   "url": "https://www.japaneselawtranslation.go.jp/en/laws/view/4207",
+   "symbols": [
+    {
+     "name": "Japan Copyright Act art.51",
+     "kind": "section",
+     "namespace": "Copyright Act, Act No. 48 of 1970",
+     "signature": "Japan Copyright Act (Act No. 48 of 1970) art.51 General Terms of Protection"
+    },
+    {
+     "name": "Japanese Copyright Act art.51",
+     "kind": "section",
+     "namespace": "Copyright Act, Act No. 48 of 1970",
+     "signature": "Japan Copyright Act (Act No. 48 of 1970) art.51 General Terms of Protection"
+    }
+   ]
+  },
+  {
+   "path": "intl/treaties/trips-art-13.md",
+   "title": "TRIPS art. 13 — Limitations and Exceptions (Agreement on Trade-Related Aspects of Intellectual Property Rights (1994))",
+   "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:21994A1223(17)",
+   "symbols": [
+    {
+     "name": "TRIPS art.13",
+     "kind": "article",
+     "namespace": "TRIPS",
+     "signature": "TRIPS art. 13 Limitations and Exceptions"
+    }
+   ]
+  },
+  {
+   "path": "intl/summaries/berne-convention-art-9.md",
+   "title": "Berne Convention art. 9 — Reproduction and the three-step test (summary, not the treaty's text)",
+   "url": "https://www.wipo.int/wipolex/en/treaties/textdetails/12214",
+   "symbols": [
+    {
+     "name": "Berne art.9",
+     "kind": "summary",
+     "namespace": "Berne Convention",
+     "signature": "Reproduction and the three-step test"
+    }
+   ]
+  }
+ ]
+}
