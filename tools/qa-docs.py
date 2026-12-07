@@ -93,7 +93,7 @@ GIT: dict[str, tuple[str, str | None, list[str]]] = {
     "oss-fuzz": ("google/oss-fuzz", None, ["docs"]),
 }
 
-LIBFUZZER = "https://raw.githubusercontent.com/llvm/llvm-project/{ref}/llvm/docs/LibFuzzer.rst"
+LIBFUZZER = "https://raw.githubusercontent.com/llvm/llvm-project/{ref}/llvm/docs/LibFuzzer.md"
 
 # file -> (number, URL, area, title)
 NIST = {
@@ -220,7 +220,7 @@ def fetch(raw: Path, only: set[str] | None = None) -> None:
     if want("libfuzzer"):
         (raw / "libfuzzer").mkdir(exist_ok=True)
         tag = again("llvm's tags", lambda: newest_tag("llvm/llvm-project", r"llvmorg-(\d+\.\d+\.\d+)"))
-        download(LIBFUZZER.format(ref=tag), raw / "libfuzzer" / "LibFuzzer.rst")
+        download(LIBFUZZER.format(ref=tag), raw / "libfuzzer" / "LibFuzzer.md")
         refs["libfuzzer"] = {"tag": tag, "version": tag.removeprefix("llvmorg-")}
         keep()
     if want("nist"):
@@ -363,6 +363,15 @@ def mdx_clean(text: str) -> str:
     text = re.sub(r"<!--.*?-->\n?", "", text, flags=re.S)
     text = outside_fences(text, line)
     return re.sub(r"^<(script|style)\b.*?^</\1>\n?", "", text, flags=re.S | re.M)
+
+
+def myst_clean(text: str) -> str:
+    """LLVM's MyST Markdown: directive fences as code fences or notes, roles as their text, targets gone."""
+    text = re.sub(r"^```+\{(?:contents|toctree|index)\}.*?^```+[ \t]*\n", "", text, flags=re.S | re.M)
+    text = re.sub(r"^(```+|~~~+|:::+)\{(?:code-block|code|sourcecode)\}[ \t]*([\w+-]*)", lambda m: "```" + m.group(2), text, flags=re.M)
+    text = re.sub(r"^(?:```+|:::+)\{(note|warning|tip|important)\}[ \t]*\n(.*?)^(?:```+|:::+)[ \t]*$", lambda m: f"> {m.group(1).capitalize()}: " + m.group(2).strip(), text, flags=re.S | re.M)
+    text = re.sub(r"\{[\w:+-]+\}`~?([^`<]*?)(?:\s*<[^>]*>)?`", r"`\1`", text)
+    return mdx_clean(re.sub(r"^\([\w.-]+\)=[ \t]*\n", "", text, flags=re.M))
 
 
 def md_files(root: Path, suffixes=(".md", ".mdx"), skip=()) -> list[tuple[str, Path]]:
@@ -949,9 +958,9 @@ def pages(raw: Path) -> list[Page]:
     md_source(w, "zap", raw / "zap" / "site" / "content" / "docs", stem_url("https://www.zaproxy.org/docs/"), cleaner=lambda t: mdx_clean(dev.hugo_clean(t)))
     md_source(w, "trivy", raw / "trivy" / "docs", stem_url("https://trivy.dev/latest/"), skip=("community", "overrides", "imgs"))
     md_source(w, "aflplusplus", raw / "aflplusplus" / "docs", lambda r: f"{gh}AFLplusplus/AFLplusplus/blob/stable/docs/{r}", skip=("resources",))
-    lf = raw / "libfuzzer" / "LibFuzzer.rst"
+    lf = raw / "libfuzzer" / "LibFuzzer.md"
     if lf.is_file():
-        w.add("libfuzzer", "libfuzzer", "libFuzzer: a library for coverage-guided fuzz testing", "https://llvm.org/docs/LibFuzzer.html", rst_text(read(lf)),
+        w.add("libfuzzer", "libfuzzer", "libFuzzer: a library for coverage-guided fuzz testing", "https://llvm.org/docs/LibFuzzer.html", myst_clean(read(lf)),
               [("libFuzzer", "library", "llvm"), ("LLVMFuzzerTestOneInput", "function", "llvm")])
     md_source(w, "google-fuzzing", raw / "google-fuzzing" / "docs", lambda r: f"{gh}google/fuzzing/blob/master/docs/{r}")
     md_source(w, "google-fuzzing", raw / "google-fuzzing" / "tutorial", lambda r: f"{gh}google/fuzzing/blob/master/tutorial/{r}", prefix="tutorial/")
