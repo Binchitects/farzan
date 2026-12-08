@@ -288,6 +288,31 @@ The fetch is about 400 MB for the three (Kubernetes and Docker's documentation, 
 most of it). Docker's CLI reference needs PyYAML (`python3-yaml`) to read the data files its site is generated from. The
 provenance is each checkout's commit and the rust-docs archive's SHA-256; Go's checkout is at the newest stable release's tag.
 
+## Web applications: the web pack
+
+The web platform and the libraries and tools web applications are most built with, built by `tools/web-docs.py` (which also
+fetches its sources) and renewed every week by `tools/packs-weekly.py`. It replaced the `react` pack, which held react.dev only.
+
+| Area | Sources (each also a facet: `lang="react"`) |
+|---|---|
+| Platform | `mdn` (HTML, CSS, JavaScript, browser APIs, HTTP, SVG, WebAssembly, the glossary and the learning area), `owasp` (cheat sheets) |
+| Languages, runtimes | `typescript`, `nodejs`, `deno`, `bun` |
+| Frameworks | `react`, `nextjs`, `react-router`, `vue`, `nuxt`, `angular`, `svelte`, `sveltekit`, `astro`, `preact` |
+| Servers, data | `express`, `fastify`, `nestjs`, `hono`, `koa`, `trpc`, `graphql`, `apollo-client`, `drizzle`, `typeorm`, `mongoose`, `authjs`, `better-auth` |
+| State, forms | `redux-toolkit`, `redux`, `zustand`, `jotai`, `mobx`, `tanstack-query`, `tanstack-router`, `tanstack-table`, `tanstack-form`, `swr`, `react-hook-form`, `zod` |
+| Interface | `mui`, `shadcn`, `radix`, `chakra`, `antd`, `bootstrap`, `sass`, `postcss`, `d3`, `chartjs`, `threejs`, `date-fns` |
+| Build, test, tooling | `vite`, `webpack`, `rollup`, `vitest`, `jest`, `playwright`, `cypress`, `testing-library`, `storybook`, `eslint`, `prettier`, `biome`, `npm`, `pnpm`, `yarn`, `turborepo`, `nx` |
+
+Not in it: the documentation of Tailwind CSS (not open), Redis (non-commercial), Prisma, Solid, Socket.IO, i18next, SWC and
+Sequelize (no licence), and of esbuild, Motion and Workbox, which keep it outside their repositories. Each source's licence file is
+a page (`licenses/NAME.md`). Of the TanStack libraries the framework-independent and React pages are taken.
+
+```bash
+python3 tools/web-docs.py --fetch .packwork/web-sources          # about 1.2 GB the first time
+python3 tools/web-docs.py --from .packwork/web-sources --out .packwork/docsrc/web
+core-intel pack build --source web --work-dir "$PWD/.packwork/docsrc/web" --out packs/web-1.0.kpack --version 1.0
+```
+
 ## Java: the java pack
 
 Java SE 8 to the newest release, built by `tools/java-docs.py` (which also fetches its sources) and renewed every week by
@@ -743,7 +768,7 @@ rev-parse` searches upwards, so a work directory merely sitting inside another
 repository would otherwise record that repository's commit as the pack's
 provenance.
 
-Available sources: `python`, `react`, `cpp`, `dotnet`, `scripting`, `sqlite`,
+Available sources: `python`, `web`, `cpp`, `dotnet`, `scripting`, `sqlite`,
 `cppreference`, `qt`, `grc`, `iso`, `law`, `commoncriteria`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
 `win32` and `wdk` (API reference *and* samples in one pack), and the halves on
 their own — `win32-docs`, `wdk-docs`, `win32-samples`, `wdk-samples`.

@@ -48,7 +48,6 @@ public static class SourceCatalog
     public static readonly IReadOnlyDictionary<string, Func<ISource>> Sources = new Dictionary<string, Func<ISource>>(StringComparer.Ordinal)
     {
         ["python"] = () => new PythonDocs(),
-        ["react"] = () => new ReactDocs(),
         ["cpp"] = () => new CppDocs(),
         ["win32"] = () => Composite.Win32WithSamples(),
         ["wdk"] = () => Composite.WdkWithSamples(),
@@ -71,6 +70,7 @@ public static class SourceCatalog
         ["golang"] = () => new GoDocs(),
         ["virtualization"] = () => new VirtualizationDocs(),
         ["java"] = () => new JavaDocs(),
+        ["web"] = () => new WebDocs(),
         ["commoncriteria"] = () => new CommonCriteriaTexts(),
         ["qa"] = () => new QaTexts(),
         ["security"] = () => new SecurityTexts(),

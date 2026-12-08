@@ -12,7 +12,7 @@ published.
 For each pack, in turn (one at a time: embedding takes the GPU):
 
   1. its source fetched again into .packwork/docsrc/NAME (git: a shallow fetch of its branch; sqlite and cppreference:
-     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java and qa: their scripts; advisories: core-intel's own
+     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa and web: their scripts; advisories: core-intel's own
      renewal), each swapped in only when whole, so a failed fetch leaves the last good one;
   2. skipped when its source is the one the newest pack was built from (its commit, the archive's SHA-256, the texts'
      provenance), unless --force;
@@ -81,15 +81,14 @@ GIT = {
     "cpp": [(".", "https://github.com/MicrosoftDocs/cpp-docs", "main")],
     "debugger": [(".", "https://github.com/MicrosoftDocs/windows-driver-docs", "staging")],
     "dotnet": [(".", "https://github.com/dotnet/dotnet-api-docs", "main")],
-    "react": [(".", "https://github.com/reactjs/react.dev", "main")],
     "scripting": [("PowerShell-Docs", "https://github.com/MicrosoftDocs/PowerShell-Docs.git", "main"),
                   ("windowsserverdocs", "https://github.com/MicrosoftDocs/windowsserverdocs.git", "main"),
                   ("tldr", "https://github.com/tldr-pages/tldr.git", "main")],
 }
 ARCHIVE = ("sqlite", "cppreference")
-SCRIPTED = ("security", "grc", "iso", "law", "commoncriteria", "rust", "golang", "virtualization", "java", "qa")
+SCRIPTED = ("security", "grc", "iso", "law", "commoncriteria", "rust", "golang", "virtualization", "java", "qa", "web")
 DEVDOCS = ("rust", "golang", "virtualization")
-WEEKLY = ["advisories", "security", "grc", "iso", "law", "commoncriteria", "sqlite", "cppreference", "react", "python", "cpp", "debugger", "scripting", "dotnet",
+WEEKLY = ["advisories", "security", "grc", "iso", "law", "commoncriteria", "sqlite", "cppreference", "web", "python", "cpp", "debugger", "scripting", "dotnet",
           "rust", "golang", "virtualization", "java", "qa"]
 MANUAL = ["qt"]
 
@@ -341,6 +340,20 @@ def fetch_qa(dry: bool) -> None:
     run([sys.executable, "-I", tool, "--from", str(src), "--out", str(new)])
     shutil.rmtree(DOCSRC / "qa", ignore_errors=True)
     new.rename(DOCSRC / "qa")
+
+
+def fetch_web(dry: bool) -> None:
+    """The web pack's sources renewed with tools/web-docs.py (git checkouts under .packwork/web-sources) and the pages written."""
+    if dry:
+        return
+    src = WORK / "web-sources"
+    tool = str(ROOT / "tools" / "web-docs.py")
+    run([sys.executable, "-I", tool, "--fetch", str(src)])
+    new = DOCSRC / ".web.new"
+    shutil.rmtree(new, ignore_errors=True)
+    run([sys.executable, "-I", tool, "--from", str(src), "--out", str(new)])
+    shutil.rmtree(DOCSRC / "web", ignore_errors=True)
+    new.rename(DOCSRC / "web")
 
 
 def fetch_java(dry: bool) -> None:
@@ -679,6 +692,8 @@ def main() -> int:
                     fetch_java(a.dry_run)
                 elif name == "qa":
                     fetch_qa(a.dry_run)
+                elif name == "web":
+                    fetch_web(a.dry_run)
                 elif name in DEVDOCS:
                     fetch_devdocs(name, a.dry_run)
                 if a.dry_run:
@@ -690,7 +705,7 @@ def main() -> int:
                 say(f"  building from {commit[:40] if commit else 'the fetched texts'} ...")
                 target = renew_advisories(a.version, embedder.url) if name == "advisories" else build(name, a.version, embedder.url, commit)
                 m = meta(target)
-                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa): the pack is the one already there.
+                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa, web): the pack is the one already there.
                 if commit is None and name != "advisories" and m.get("source_commit") == current and not a.force:
                     target.unlink()
                     say(f"  unchanged upstream ({current[:40]}): kept")
