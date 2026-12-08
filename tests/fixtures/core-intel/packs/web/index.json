@@ -1,0 +1,80 @@
+{
+ "provenance": "fixture",
+ "docs": [
+  {
+   "path": "react/learn/adding-interactivity.md",
+   "title": "Adding Interactivity",
+   "url": "https://react.dev/learn/adding-interactivity",
+   "symbols": []
+  },
+  {
+   "path": "react/learn/typescript.md",
+   "title": "Using TypeScript",
+   "url": "https://react.dev/learn/typescript",
+   "symbols": [
+    {
+     "name": "useState",
+     "kind": "api",
+     "namespace": "react",
+     "signature": ""
+    }
+   ]
+  },
+  {
+   "path": "react/reference/react-dom/client/createRoot.md",
+   "title": "createRoot",
+   "url": "https://react.dev/reference/react-dom/client/createRoot",
+   "symbols": [
+    {
+     "name": "createRoot",
+     "kind": "function",
+     "namespace": "react",
+     "signature": "createRoot(domNode, options?)"
+    },
+    {
+     "name": "root.render",
+     "kind": "function",
+     "namespace": "react",
+     "signature": "root.render(reactNode)"
+    },
+    {
+     "name": "StrictMode",
+     "kind": "component",
+     "namespace": "react",
+     "signature": "<StrictMode>"
+    }
+   ]
+  },
+  {
+   "path": "react/reference/react/useState.md",
+   "title": "useState",
+   "url": "https://react.dev/reference/react/useState",
+   "symbols": [
+    {
+     "name": "useState",
+     "kind": "function",
+     "namespace": "react",
+     "signature": "useState(initialState)"
+    },
+    {
+     "name": "set",
+     "kind": "api",
+     "namespace": "react",
+     "signature": ""
+    },
+    {
+     "name": "useReducer",
+     "kind": "api",
+     "namespace": "react",
+     "signature": ""
+    },
+    {
+     "name": "useDeferredValue",
+     "kind": "function",
+     "namespace": "react",
+     "signature": "useDeferredValue(value)"
+    }
+   ]
+  }
+ ]
+}

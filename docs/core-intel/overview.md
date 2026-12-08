@@ -383,7 +383,7 @@ Qt 4.8, Qt 5.15 (obsolete), not in Qt 6; Header: <QString>; Module: QtCore -- [s
 `lang="qt5"` (or `qt4`, `qt6`) keeps a lookup or a search to one version's
 pages. Details: [knowledge-packs.md](knowledge-packs.md#which-qt-version-an-api-is-in).
 
-Three more are built and parked in `packs/disabled/` (`algorithms`, `react`,
+Two more are built and parked in `packs/disabled/` (`algorithms`,
 `system-design`) — small corpora that were not worth the shelf space. Every pack
 reports **0 unresolved symbols**, which is the cheapest quality signal in the
 build: a pack that builds, installs and lists without complaint can still contain

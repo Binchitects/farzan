@@ -324,6 +324,40 @@ public sealed class JavaDocs : IndexedTexts
 }
 
 /// <summary>
+/// Web applications: MDN's reference of the web platform, and the documentation of the frameworks, runtimes, servers, data and
+/// state libraries, component kits, build and test tools and charting libraries they are most built with, with OWASP's cheat
+/// sheets, from openly licensed repositories. <c>tools/web-docs.py</c> fetches them and writes the work directory, with each
+/// repository's commit as the provenance, and each one's licence file as a page (licenses/NAME.md). MDN's titles ("fetch()",
+/// "Array.prototype.map()") and the code spans heading a section ("useState", "fs.readFile") are symbols; each source is a facet.
+/// </summary>
+public sealed class WebDocs : IndexedTexts
+{
+    public override string Name => "web";
+    public override string RepoUrl => "https://github.com/mdn/content, https://github.com/reactjs/react.dev, https://github.com/Binchitects/farzan/blob/main/tools/web-docs.py";
+    public override string License => "MIT AND ISC AND BSD-2-Clause AND Apache-2.0 AND CC-BY-4.0 AND CC-BY-SA-2.5 AND CC-BY-SA-4.0";
+    public override string LicenseUrl => "https://github.com/mdn/content/blob/main/LICENSE.md";
+    public override string Attribution =>
+        "MDN Web Docs, by Mozilla Contributors, CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/). OWASP Cheat Sheet Series, © OWASP Foundation, CC BY-SA 4.0. " +
+        "CC BY 4.0: the React documentation (© Meta Platforms, Inc. and affiliates), Vue, the TypeScript website (© Microsoft), Express, webpack, the npm documentation and Drizzle. " +
+        "Apache-2.0: Playwright (© Microsoft) and SWR (© Vercel). BSD-2-Clause: Yarn. ISC: D3 and Auth.js. " +
+        "MIT: Next.js, Nuxt, Angular, Svelte, SvelteKit, Astro, React Router, Preact, Node.js, Deno, Bun, Fastify, NestJS, Hono, Koa, tRPC, GraphQL, Apollo Client, TypeORM, " +
+        "Mongoose, Redux, Redux Toolkit, Zustand, Jotai, MobX, TanStack, React Hook Form, Zod, MUI, shadcn/ui, Radix, Chakra UI, Ant Design, Bootstrap, Sass, PostCSS, Vite, " +
+        "Rollup, Vitest, Jest, Cypress, Testing Library, Storybook, ESLint, Prettier, Biome, pnpm, Turborepo, Nx, Better Auth, Chart.js, three.js and date-fns, © their authors. " +
+        "Each source's licence and copyright notice is a page of this pack (licenses/); the pages were converted to plain Markdown by Farzan Arena's tools/web-docs.py, " +
+        "and each links to its source.";
+    protected override string Writer => "tools/web-docs.py --from <what --fetch wrote> --out";
+
+    /// <summary>lang="mdn", "react", "nextjs", "vue", "nodejs", "typescript", "vite", "playwright" (and the others) keeps a search to that source.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+        [.. new[] { "mdn", "react", "nextjs", "vue", "nuxt", "angular", "svelte", "sveltekit", "astro", "react-router", "preact", "typescript", "nodejs",
+                    "deno", "bun", "express", "fastify", "nestjs", "hono", "koa", "trpc", "graphql", "apollo-client", "drizzle", "typeorm", "mongoose",
+                    "redux-toolkit", "redux", "zustand", "jotai", "mobx", "tanstack-query", "tanstack-router", "tanstack-table", "tanstack-form", "swr",
+                    "react-hook-form", "zod", "mui", "shadcn", "radix", "chakra", "antd", "bootstrap", "sass", "postcss", "vite", "webpack", "rollup",
+                    "vitest", "jest", "playwright", "cypress", "testing-library", "storybook", "eslint", "prettier", "biome", "npm", "pnpm", "yarn",
+                    "turborepo", "nx", "authjs", "better-auth", "d3", "chartjs", "threejs", "date-fns", "owasp" }.Select(f => (f, f + "/"))];
+}
+
+/// <summary>
 /// Copyright law of the world, from official and openly licensed sources: international treaties, the EU's copyright acts and
 /// Court of Justice judgments, the US Copyright Act, rules, Copyright Office practice and leading opinions, the copyright statutes
 /// of the United Kingdom, Canada, Australia, Ireland, Japan, Germany, Spain and Switzerland, and SPDX's and Creative Commons'
