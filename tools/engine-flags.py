@@ -58,9 +58,10 @@ def flag_entry(invocation: str, help_lines: list[str], group: str) -> dict | Non
         rest = " ".join(tokens[1:])
         if rest and not metavar:
             metavar = rest
-        m = re.search(r"\{([^}]*)\}", part)
+        # argparse's {a,b}, or the Python list some of vLLM's flags print as their value: ['a', 'b'].
+        m = re.search(r"\{([^}]*)\}", part) or re.search(r"\[('[^\]]*')\]", part)
         if m and not choices:
-            choices = [c.strip() for c in m.group(1).split(",") if c.strip()]
+            choices = [c.strip().strip("'") for c in m.group(1).split(",") if c.strip()]
     if not names:
         return None
     # --enable-x, --disable-x written on one line: both are names of one flag (a switch).

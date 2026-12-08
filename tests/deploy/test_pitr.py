@@ -66,6 +66,8 @@ class PitrComposeTests(unittest.TestCase):
         self.assertIn("archive_command=pgbackrest --stanza=arena archive-push %p", out.stdout)
         self.assertIn("target: /pgbackrest", out.stdout)
         self.assertIn("dockerfile: postgres.Dockerfile", out.stdout)
+        # An init reaps pgBackRest's orphaned archive processes: Postgres as PID 1 restarted on each one that failed.
+        self.assertRegex(out.stdout, r"(?m)^    init: true$")
         conf = (deploy / "config" / "pgbackrest" / "pgbackrest.conf").read_text()
         self.assertIn("repo1-path=/pgbackrest", conf)
         self.assertIn("[arena]", conf)

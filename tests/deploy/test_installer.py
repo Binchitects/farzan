@@ -416,6 +416,69 @@ class SourceBundleTests(unittest.TestCase):
         self.assertTrue((d / "deploy" / "certs" / "tls.crt").is_file())
 
 
+class SourceBundleTagTests(unittest.TestCase):
+    """A checkout's bundle and the release's tags: an installer once moved arena-SERVICE:VERSION back to the :latest of the
+    release before, which was then installed (and nearly published) under the new version's name."""
+
+    def setUp(self):
+        self.r = Release()
+        self.r.state.write_text(json.dumps(self.r.store()))
+
+    def tearDown(self):
+        self.r.s.cleanup()
+
+    def stage(self, name: str, *flags: str):
+        d = self.r.s.dir / name
+        d.mkdir()
+        return self.r.s.run("make-installer.sh", "--images-in-engine", "--stage-only", str(d), "--no-known", *flags,
+                            extra={"FAKE_TAG_VERSION": "1"}), d / "arena-9.9.9"
+
+    def tags(self) -> dict[str, str]:
+        return {k.removeprefix("docker.io/library/"): v for k, v in self.r.store()["images"].items()}
+
+    def name(self, ref: str, image_id: str) -> None:
+        state = self.r.store()
+        key = next((k for k in state["images"] if k.removeprefix("docker.io/library/") == ref), ref)
+        state["images"][key] = image_id
+        self.r.state.write_text(json.dumps(state))
+
+    def test_A_plan_tags_nothing_and_the_installer_still_plans_from_it(self):
+        other = "f" * 64
+        self.name("arena-app:9.9.9", other)
+        before = self.tags()
+        made, b = self.stage("plan", "--no-tags")
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.assertEqual(before, self.tags())
+        self.assertIn("two different images", made.stdout)
+        r = subprocess.run(["bash", str(b / "installer.sh"), "install", "--dir", str(self.r.s.dir / "planned"), "--dry-run", "--yes",
+                            "--cpu-only", "--skip-requirements", "--domain", "arena.test"],
+                           cwd=self.r.s.dir, env=self.r.env(), capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(before, self.tags())
+
+    def test_Without_a_build_a_tag_that_names_another_image_stops_it_and_stays(self):
+        other = "f" * 64
+        self.name("arena-app:9.9.9", other)
+        made, b = self.stage("keep", "--keep-tags")
+        self.assertNotEqual(made.returncode, 0, made.stdout)
+        self.assertEqual(other, self.tags()["arena-app:9.9.9"])
+        said = made.stdout + made.stderr
+        self.assertIn("differ for: app", said)
+        self.assertIn("docker tag arena-app:9.9.9 arena-app", said)
+        self.assertIn("docker tag arena-app arena-app:9.9.9", said)
+
+    def test_Without_a_build_a_tag_that_is_not_there_yet_is_made(self):
+        made, _ = self.stage("fresh", "--keep-tags")
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.assertEqual(self.tags()["arena-app:latest"], self.tags()["arena-app:9.9.9"])
+
+    def test_After_a_build_the_tag_takes_what_was_built(self):
+        self.name("arena-app:9.9.9", "f" * 64)
+        made, _ = self.stage("built")
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.assertEqual(self.tags()["arena-app:latest"], self.tags()["arena-app:9.9.9"])
+
+
 class InstallerTests(unittest.TestCase):
     """installer.sh's commands, each test on a fresh copy of one release's bundle."""
 

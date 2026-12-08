@@ -1024,6 +1024,12 @@ def cmd_installer(a) -> int:
                 mk.append("--podman")
             if release_tag_missing():
                 mk.append("--no-known")
+            # The release's tags move only to what this run just built: a plan tags nothing, and without a build a tag
+            # that names another image stops it (the images were not the caller's to choose between).
+            if dry:
+                mk.append("--no-tags")
+            elif a.no_build:
+                mk.append("--keep-tags")
             run(mk, quiet=True)
             top = next(stage.glob("arena-*"))
             return run(["bash", str(top / "installer.sh"), a.command, *rest], check=False, quiet=True)

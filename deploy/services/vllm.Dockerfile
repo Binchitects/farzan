@@ -5,13 +5,14 @@
 # vllm-pypi.Dockerfile builds the same from PyPI for a host that cannot pull from Docker Hub (vllm-build.yml).
 #
 # Build arguments:
-#   VLLM_IMAGE  vLLM's own image, pinned (v0.34.0: CUDA 13, FlashInfer's kernels built ahead and nvcc for the rest);
-#               compose passes VLLM_IMAGE from .env
+#   VLLM_IMAGE  vLLM's own image, pinned: its nightly of commit 899943466f2d (between 0.35.0rc2 and 0.35.0), for the
+#               Qwen 4 MoE and Hy4 models no release has yet (CUDA 13, FlashInfer's kernels built ahead and nvcc for the
+#               rest); the next release that has them takes its place. Compose passes VLLM_IMAGE from .env
 #
 # It runs services/vllm/supervisor.sh, which runs one `vllm serve` per model the app wants (through services/vllm/serve.py:
 # a GGUF file's config and tokenizer from its own header). Models come from the library (HF_HUB_OFFLINE: vLLM never
 # fetches one itself).
-ARG VLLM_IMAGE=vllm/vllm-openai:v0.34.0
+ARG VLLM_IMAGE=vllm/vllm-openai:nightly-899943466f2da961fc8b31da38a951547966b749
 FROM ${VLLM_IMAGE}
 # Whose image this is, and under which licences (LICENSING.md; tools/licence-check.py keeps it).
 LABEL org.opencontainers.image.licenses="(AGPL-3.0-only OR LicenseRef-Farzan-Commercial) AND Apache-2.0" \

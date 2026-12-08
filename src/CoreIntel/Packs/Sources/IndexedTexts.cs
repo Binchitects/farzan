@@ -324,6 +324,48 @@ public sealed class JavaDocs : IndexedTexts
 }
 
 /// <summary>
+/// Copyright law of the world, from official and openly licensed sources: international treaties, the EU's copyright acts and
+/// Court of Justice judgments, the US Copyright Act, rules, Copyright Office practice and leading opinions, the copyright statutes
+/// of the United Kingdom, Canada, Australia, Ireland, Japan, Germany, Spain and Switzerland, and SPDX's and Creative Commons'
+/// licence texts. A page per article, section, case or licence, whose heading names the jurisdiction, the provision, the version
+/// and the day it was retrieved, and says that it is legal information, not legal advice. <c>tools/law-texts.py</c> fetches the
+/// sources and writes the work directory. Citations are symbols ("17 U.S.C. § 107", "CDPA s.30", "DSM art.17", "TRIPS art.13",
+/// "510 U.S. 569", "C-5/08"); each jurisdiction is a facet.
+/// </summary>
+public sealed class LawTexts : IndexedTexts
+{
+    public override string Name => "law";
+    public override string RepoUrl => "https://eur-lex.europa.eu, https://uscode.house.gov, https://www.copyright.gov, https://www.legislation.gov.uk";
+    public override string License =>
+        "LicenseRef-US-Government-Public-Domain AND LicenseRef-EU-Decision-2011-833 AND OGL-UK-3.0 AND CC-BY-4.0 AND CC0-1.0 AND LicenseRef-Official-Legal-Texts";
+    public override string LicenseUrl => "https://eur-lex.europa.eu/content/legal-notice/legal-notice.html";
+    public override string Attribution =>
+        "Legal information, not legal advice: laws change; each page names its version and the day it was retrieved, and only the official publication is authentic. " +
+        "European Union acts, the treaties published in the Official Journal and Court of Justice judgments: © European Union, https://eur-lex.europa.eu, " +
+        "reused under Commission Decision 2011/833/EU; judgments: Court of Justice of the European Union. United States Code, Code of Federal Regulations, " +
+        "Copyright Office Compendium and circulars, and Supreme Court opinions: works of the United States government (17 U.S.C. 105). Other US opinions: " +
+        "the Caselaw Access Project, CC0. United Kingdom legislation: Crown copyright, under the Open Government Licence v3.0 (legislation.gov.uk). " +
+        "Canada: the Copyright Act, from the Justice Laws website, reproduced under the Reproduction of Federal Law Order; not an official version. " +
+        "Australia: the Copyright Act 1968, from the Federal Register of Legislation (https://www.legislation.gov.au), CC BY 4.0; reformatted. " +
+        "Ireland: Copyright and Related Rights Act 2000 as enacted, © Government of Ireland, Oireachtas (Open Data) PSI Licence, CC BY 4.0. " +
+        "Japan: the Copyright Act from e-Gov Laws and the Japanese Law Translation database (Ministry of Justice of Japan), Public Data License 1.0; " +
+        "the translation is not official. Germany: Urheberrechtsgesetz, an official work (UrhG § 5), gesetze-im-internet.de. Spain: source of the data: " +
+        "Agencia Estatal Boletín Oficial del Estado (https://www.boe.es); consolidated text for information only. Switzerland: Copyright Act, Fedlex; " +
+        "official texts are not protected (CopA art. 5); the English version has no legal force. SPDX License List: © SPDX contributors, CC0 for the list, " +
+        "each licence's text its author's. Creative Commons legal code: CC0; Creative Commons FAQ: CC BY 4.0. The summaries of the Berne, Rome, Beijing and " +
+        "Universal Copyright Conventions were written for this pack and are not their texts.";
+    protected override string Writer => "tools/law-texts.py --from <what --fetch wrote> --out";
+
+    /// <summary>lang="law-us", "law-uk", "law-eu", "law-jp" (and the others) keeps a search to that jurisdiction; "law-intl" to the
+    /// treaties, "law-us-cases" and "law-eu-cases" to judgments, "law-licences" to licence texts.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+    [
+        .. new[] { "intl", "us", "eu", "uk", "ca", "au", "ie", "jp", "de", "es", "ch", "licences" }.Select(f => ($"law-{f}", f + "/")),
+        ("law-us-cases", "us/cases/"), ("law-eu-cases", "eu/cases/"),
+    ];
+}
+
+/// <summary>
 /// Software quality assurance and testing, security testing included, from openly licensed sources: unit, functional,
 /// performance and accessibility test tools (pytest, Jest, Vitest, JUnit, TestNG, Mockito, xUnit.net, NUnit, GoogleTest,
 /// Playwright, Cypress, Selenium, WebDriver, Appium, REST Assured, JMeter, Locust, WCAG, axe-core), testing your own software's

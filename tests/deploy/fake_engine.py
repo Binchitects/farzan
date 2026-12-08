@@ -16,6 +16,7 @@ make with small fake files, so they run with no container engine at all.
     FAKE_PROFILES     what `compose config --profiles` prints
     FAKE_LOAD_SECONDS how long each `load` takes
     FAKE_INFO_FAIL    `info` fails (the engine does not answer)
+    FAKE_STANZA_FAIL  pgBackRest's stanza-create fails, saying what a stanza of another cluster's does
     FAKE_REQUIRED_ENV keys `compose config` needs a value for, as the compose file's ${KEY:?} (from --env-file, else .env)
 
 (With FAKE_STATE, compose config reads the compose files themselves, below.)
@@ -549,6 +550,9 @@ def main() -> int:
             clog.write(json.dumps({"args": args, "files": os.environ.get("COMPOSE_FILE") or env_compose_file()}) + "\n")
     if not args:
         return 0
+    if os.environ.get("FAKE_STANZA_FAIL") and "stanza-create" in args:
+        print("P00   INFO: stanza-create command begin\nP00  ERROR: [028]: backup and archive info files exist but do not match the database", file=sys.stderr)
+        return 28
     # A load that takes FAKE_LOAD_SECONDS, as a big image's does (a run stopped while it loads), beside the others.
     if args[0] == "load" and os.environ.get("FAKE_LOAD_SECONDS"):
         time.sleep(float(os.environ["FAKE_LOAD_SECONDS"]))

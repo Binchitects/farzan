@@ -30,8 +30,11 @@ class PitrRestoreTests(unittest.TestCase):
     def tearDown(self):
         self.s.cleanup()
 
-    def test_The_restore_runs_without_pitr_and_pgBackRest_starts_again_on_a_new_stanza(self):
+    def restore(self, private: bool = False, **env: str):
+        """A restore of one backup on a pitr.yml host with an archive of the cluster before; private: as Postgres's
+        own folder is to the host's user, not to be listed."""
         import gzip
+        import hashlib
         s = self.s
         s.write("pitr.yml", "services: {}\n")
         s.write(".env", "DB_PASSWORD=x\nCOMPOSE_FILE=docker-compose.yml:pitr.yml\n")
@@ -40,10 +43,36 @@ class PitrRestoreTests(unittest.TestCase):
         b.mkdir(parents=True)
         (b / "postgres.sql.gz").write_bytes(gzip.compress(b"-- a dump\n--\n-- PostgreSQL database cluster dump complete\n--\n"))
         (b / "RESULT").write_text("ok\n")
-        import hashlib
         (b / "SHA256SUMS").write_text(f"{hashlib.sha256((b / 'postgres.sql.gz').read_bytes()).hexdigest()}  postgres.sql.gz\n")
+        if private:
+            os.chmod(s.deploy / "backups" / "pgbackrest", 0)
+        return s.run("backup.sh", "--restore", "--from", str(b), "--yes", extra={"FAKE_COMPOSE_LOG": str(s.dir / "compose.jsonl"), **env})
+
+    def asides(self) -> list[Path]:
+        return [p for p in (self.s.deploy / "backups").iterdir() if p.name.startswith("pgbackrest-before-")]
+
+    @unittest.skipIf(os.geteuid() == 0, "root lists every folder")
+    def test_An_archive_this_user_cannot_list_is_kept_aside_all_the_same(self):
+        r = self.restore(private=True)
+        for p in [self.s.deploy / "backups" / "pgbackrest", *self.asides()]:
+            os.chmod(p, 0o700)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("pgBackRest's archive of the cluster before", r.stdout)
+        self.assertEqual(1, len(self.asides()))
+        self.assertTrue((self.asides()[0] / "archive" / "arena" / "16-1" / "x.zst").exists())
+        self.assertEqual([], os.listdir(self.s.deploy / "backups" / "pgbackrest"))
+
+    def test_A_stanza_that_cannot_be_made_is_said_with_pgBackRests_own_words(self):
+        r = self.restore(FAKE_STANZA_FAIL="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("no WAL is archived until it is", r.stdout)
+        self.assertIn("do not match the database", r.stdout)
+        self.assertNotIn("a new stanza for the restored cluster", r.stdout)
+
+    def test_The_restore_runs_without_pitr_and_pgBackRest_starts_again_on_a_new_stanza(self):
+        s = self.s
         log = s.dir / "compose.jsonl"
-        r = s.run("backup.sh", "--restore", "--from", str(b), "--yes", extra={"FAKE_COMPOSE_LOG": str(log)})
+        r = self.restore()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("restored without its WAL archiving", r.stdout)
         ups = [json.loads(line)["files"] for line in log.read_text().splitlines() if '"up"' in line and '"postgres"' in line]

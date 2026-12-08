@@ -12,7 +12,7 @@ published.
 For each pack, in turn (one at a time: embedding takes the GPU):
 
   1. its source fetched again into .packwork/docsrc/NAME (git: a shallow fetch of its branch; sqlite and cppreference:
-     the newest archive upstream; security, grc, iso, commoncriteria, rust, golang, virtualization, java and qa: their scripts; advisories: core-intel's own
+     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java and qa: their scripts; advisories: core-intel's own
      renewal), each swapped in only when whole, so a failed fetch leaves the last good one;
   2. skipped when its source is the one the newest pack was built from (its commit, the archive's SHA-256, the texts'
      provenance), unless --force;
@@ -87,9 +87,9 @@ GIT = {
                   ("tldr", "https://github.com/tldr-pages/tldr.git", "main")],
 }
 ARCHIVE = ("sqlite", "cppreference")
-SCRIPTED = ("security", "grc", "iso", "commoncriteria", "rust", "golang", "virtualization", "java", "qa")
+SCRIPTED = ("security", "grc", "iso", "law", "commoncriteria", "rust", "golang", "virtualization", "java", "qa")
 DEVDOCS = ("rust", "golang", "virtualization")
-WEEKLY = ["advisories", "security", "grc", "iso", "commoncriteria", "sqlite", "cppreference", "react", "python", "cpp", "debugger", "scripting", "dotnet",
+WEEKLY = ["advisories", "security", "grc", "iso", "law", "commoncriteria", "sqlite", "cppreference", "react", "python", "cpp", "debugger", "scripting", "dotnet",
           "rust", "golang", "virtualization", "java", "qa"]
 MANUAL = ["qt"]
 
@@ -296,6 +296,21 @@ def fetch_iso(dry: bool) -> None:
     run([sys.executable, "-I", str(ROOT / "tools" / "iso-catalog.py"), "--from", str(src), "--out", str(new)])
     shutil.rmtree(DOCSRC / "iso", ignore_errors=True)
     new.rename(DOCSRC / "iso")
+
+
+def fetch_law(dry: bool) -> None:
+    """Copyright law from its official and openly licensed sources (tools/law-texts.py): statutes, rules and licence lists fetched
+    again, judgments already in .packwork/law-sources kept, and the pages written."""
+    if dry:
+        return
+    src = WORK / "law-sources"
+    tool = str(ROOT / "tools" / "law-texts.py")
+    run([sys.executable, "-I", tool, "--fetch", str(src)])
+    new = DOCSRC / ".law.new"
+    shutil.rmtree(new, ignore_errors=True)
+    run([sys.executable, "-I", tool, "--from", str(src), "--out", str(new)])
+    shutil.rmtree(DOCSRC / "law", ignore_errors=True)
+    new.rename(DOCSRC / "law")
 
 
 def fetch_devdocs(name: str, dry: bool) -> None:
@@ -656,6 +671,8 @@ def main() -> int:
                     fetch_grc(a.dry_run)
                 elif name == "iso":
                     fetch_iso(a.dry_run)
+                elif name == "law":
+                    fetch_law(a.dry_run)
                 elif name == "commoncriteria":
                     fetch_commoncriteria(a.dry_run)
                 elif name == "java":
@@ -673,7 +690,7 @@ def main() -> int:
                 say(f"  building from {commit[:40] if commit else 'the fetched texts'} ...")
                 target = renew_advisories(a.version, embedder.url) if name == "advisories" else build(name, a.version, embedder.url, commit)
                 m = meta(target)
-                # Texts whose provenance is as before (security, grc, iso, commoncriteria, rust, golang, virtualization, java, qa): the pack is the one already there.
+                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa): the pack is the one already there.
                 if commit is None and name != "advisories" and m.get("source_commit") == current and not a.force:
                     target.unlink()
                     say(f"  unchanged upstream ({current[:40]}): kept")

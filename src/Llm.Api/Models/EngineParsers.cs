@@ -25,7 +25,8 @@ public sealed record ParserAdvice(string? Family, string? FamilyLabel, bool Buil
 /// The tool-call and reasoning parsers each engine is started with for a model (vLLM's --enable-auto-tool-choice
 /// --tool-call-parser and --reasoning-parser, SGLang's and LMDeploy's --tool-call-parser and --reasoning-parser). Without one,
 /// an engine answers a request with tools with an error (vLLM, LMDeploy) or with the call as text (SGLang), and puts the
-/// thinking in the answer's text. The names are each engine's own, as their images have them (vLLM 0.34.0's
+/// thinking in the answer's text. The names are each engine's own, as their images have them (vLLM's
+/// nightly 899943466f2d
 /// ToolParserManager and ReasoningParserManager, SGLang 0.5.23's --help, LMDeploy 0.18.0's --help); the automatic choice is by
 /// the model's family, from its name and its config.json (architectures, model_type). Strata reads both by itself.
 /// </summary>
@@ -41,10 +42,10 @@ public static partial class EngineParsers
         [
             "apertus", "beam", "cohere_command3", "cohere_command4", "deepseek_v3", "deepseek_v31", "deepseek_v32", "deepseek_v4", "deepseek_v41",
             "dots", "ernie45", "functiongemma", "gemma4", "gigachat3", "glm45", "glm47", "granite", "granite-20b-fc", "granite4",
-            "granite_toolcall_parser", "hermes", "hf", "hunyuan_a13b", "hy_v3", "hy_v4", "inkling", "internlm", "jamba", "k2_horizon", "kimi_k2",
+            "ergo", "granite_toolcall_parser", "hermes", "hf", "hunyuan_a13b", "hy_v3", "hy_v4", "inkling", "internlm", "k2_horizon", "kimi_k2",
             "kimi_k3", "lfm2", "ling3", "llama3_json", "llama4_json", "llama4_pythonic", "longcat", "mimo", "minicpm5", "minimax_m2", "minimax_m3",
             "mistral", "muse", "muse_glimmer", "musespark", "olmo3", "openai", "phi4_mini_json", "plamo3", "poolside_v1", "pythonic", "qwen3_coder",
-            "qwen3_json", "qwen3_xml", "ripple", "seed_oss", "step3", "step3p5", "step5", "xlam", "zaya", "zaya_xml",
+            "qwen3_json", "qwen3_xml", "qwen4", "ripple", "seed_oss", "step3", "step3p5", "step5", "xlam", "zaya", "zaya_xml",
         ],
         [EngineKinds.Sglang] =
         [
@@ -68,10 +69,10 @@ public static partial class EngineParsers
     {
         [EngineKinds.Vllm] =
         [
-            "beam", "cohere_command3", "cohere_command4", "deepseek_r1", "deepseek_v3", "deepseek_v4", "deepseek_v41", "ernie45", "gemma4", "glm45",
+            "beam", "cohere_command3", "cohere_command4", "deepseek_r1", "deepseek_v3", "deepseek_v4", "deepseek_v41", "ergo", "ernie45", "gemma4", "glm45",
             "glm47", "granite", "granite_thinking_parser", "hf", "holo2", "hunyuan_a13b", "hy_v3", "hy_v4", "inkling", "k2_horizon", "kimi_k2",
             "kimi_k3", "ling3", "mimo", "minicpmv", "minimax_m2", "minimax_m2_append_think", "minimax_m3", "mistral", "muse", "muse_glimmer",
-            "musespark", "nemotron_v3", "olmo3", "openai_gptoss", "plamo3", "poolside_v1", "qwen3", "ripple", "seed_oss", "step3", "step3p5", "step5",
+            "musespark", "nemotron_v3", "olmo3", "openai_gptoss", "plamo3", "poolside_v1", "qwen3", "qwen4", "ripple", "seed_oss", "step3", "step3p5", "step5",
             "zaya",
         ],
         [EngineKinds.Sglang] =
@@ -105,6 +106,8 @@ public static partial class EngineParsers
     [
         F("gpt-oss", "gpt-oss (harmony)", P("openai", "openai_gptoss"), P("gpt-oss", "gpt-oss"), new(null, null, BuiltIn: true)),
         F("qwen3-coder", "Qwen3-Coder", P("qwen3_coder", null), P("qwen3_coder", null), P("qwen3coder", null)),
+        // Qwen 4 MoE: vLLM's own Qwen 4 parsers (Qwen3's grammar, calls only in <tool_call>); SGLang and LMDeploy read the grammar as 3.5's.
+        F("qwen4", "Qwen 4 MoE", P("qwen4", "qwen4"), P("qwen3_coder", "qwen3"), P("qwen3coder", "default")),
         // Qwen3.5 and later (Qwen3.6, Qwen3.8): calls as XML (<function=NAME><parameter=...>), as Qwen3-Coder's; thinking opened by the prompt.
         F("qwen3.5", "Qwen3.5 and later", P("qwen3_coder", "qwen3"), P("qwen3_coder", "qwen3"), P("qwen3coder", "default")),
         F("qwen3-thinking", "Qwen3 Thinking", P("hermes", "qwen3"), P("qwen", "qwen3-thinking"), P("qwen3", "default")),
@@ -163,6 +166,10 @@ public static partial class EngineParsers
         else if (Has("qwen3-coder") || Has("qwen3coder"))
         {
             id = "qwen3-coder";
+        }
+        else if (arch.StartsWith("qwen4moe", StringComparison.Ordinal) || type.StartsWith("qwen4_moe", StringComparison.Ordinal))
+        {
+            id = "qwen4";
         }
         else if (Qwen35().IsMatch(text) || arch.StartsWith("qwen3_5", StringComparison.Ordinal) || arch.StartsWith("qwen4exp", StringComparison.Ordinal)
             || type.StartsWith("qwen3_5", StringComparison.Ordinal) || type.StartsWith("qwen4_exp", StringComparison.Ordinal) || type is "qwen35" or "qwen35moe" or "qwen4exp")

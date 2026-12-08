@@ -56,7 +56,7 @@ def compose(*files: str, profiles: str = "vllm") -> list[str]:
 class VllmImageTests(unittest.TestCase):
     def test_arena_vllm_is_vllms_own_image_pinned_with_the_gguf_plugin_in_a_layer_of_its_own(self):
         text = IMAGE.read_text()
-        self.assertIn("ARG VLLM_IMAGE=vllm/vllm-openai:v0.34.0\nFROM ${VLLM_IMAGE}", text)
+        self.assertIn("ARG VLLM_IMAGE=vllm/vllm-openai:nightly-899943466f2da961fc8b31da38a951547966b749\nFROM ${VLLM_IMAGE}", text)
         [plugin] = [r for r in runs(text) if "vllm-gguf-plugin" in r]
         self.assertIn(PLUGIN, plugin)
         self.assertIn(GGUF, plugin)
@@ -118,7 +118,7 @@ class VllmImageTests(unittest.TestCase):
         self.assertEqual(0, built.returncode, built.stderr)
         self.assertIn("image: arena-vllm\n", plain.stdout)
         self.assertIn("dockerfile: vllm.Dockerfile", plain.stdout)
-        self.assertIn("VLLM_IMAGE: vllm/vllm-openai:v0.34.0", plain.stdout)
+        self.assertIn("VLLM_IMAGE: vllm/vllm-openai:nightly-899943466f2da961fc8b31da38a951547966b749", plain.stdout)
         self.assertIn("VLLM_BIN: python3 /vllm/serve.py", plain.stdout)
         self.assertIn("image: arena-vllm\n", built.stdout)
         self.assertIn("dockerfile: vllm-pypi.Dockerfile", built.stdout)

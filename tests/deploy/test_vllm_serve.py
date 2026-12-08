@@ -214,6 +214,16 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(0, out.returncode, out.stderr)
         self.assertEqual(["serve", str(self.gguf), "--port", "8001", "--tokenizer", str(folder)], out.stdout.split())
 
+    def test_a_gguf_files_server_is_marked_and_loads_without_direct_reloads_and_a_snapshots_is_not(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            vllm_serve.gguf_environment(["serve", "/library/org/repo"])
+            self.assertEqual({}, dict(os.environ))
+            vllm_serve.gguf_environment(["serve", "/library/m-Q4_K_M.GGUF", "--tokenizer", "t"])
+            self.assertEqual({"ARENA_GGUF": "1", "VLLM_RELOAD_MODE": "layerwise"}, dict(os.environ))
+        with mock.patch.dict(os.environ, {"VLLM_RELOAD_MODE": "auto"}, clear=True):
+            vllm_serve.gguf_environment(["serve", str(self.gguf)])
+            self.assertEqual("auto", os.environ["VLLM_RELOAD_MODE"], "one set by hand stays")
+
     def test_vllm_does_not_start_when_the_folder_cannot_be_made(self):
         bin_dir = self.dir / "bin"
         bin_dir.mkdir()
@@ -259,6 +269,25 @@ class RopePluginTests(unittest.TestCase):
         stubs = {n: types.ModuleType(n) for n in names} | {"vllm.model_executor.layers.rotary_embedding": rotary, "vllm.model_executor.models.llama": llama}
         stubs["vllm.model_executor.models"].llama = llama
         stubs["vllm.model_executor.layers"].rotary_embedding = rotary
+        # The registry and the Transformers backend, as a GGUF file's server changes them.
+        registered = self.registered = {}
+
+        class CausalMixin:
+            def __init__(self, head):
+                self.lm_head = head
+                self.logits_processor = lambda head, hidden, bias: ("logits", hidden, bias)
+
+            def compute_logits(self, hidden_states):
+                return self.logits_processor(self.lm_head, hidden_states, self.lm_head.bias)
+
+        self.backend = CausalMixin
+        causal = types.SimpleNamespace(CausalMixin=CausalMixin)
+        stubs["vllm.model_executor.models"].ModelRegistry = types.SimpleNamespace(register_model=lambda arch, cls: registered.__setitem__(arch, cls))
+        stubs["vllm.model_executor.models.transformers"] = types.ModuleType("vllm.model_executor.models.transformers")
+        stubs["vllm.model_executor.models.transformers"].causal = causal
+        patch2 = mock.patch.dict(os.environ, {"ARENA_GGUF": ""})
+        patch2.start()
+        self.addCleanup(patch2.stop)
         patch = mock.patch.dict(sys.modules, stubs)
         patch.start()
         self.addCleanup(patch.stop)
@@ -280,6 +309,18 @@ class RopePluginTests(unittest.TestCase):
         self.calls.clear()
         self.rotary("llama", "gguf")
         self.assertEqual([True, False], self.calls)
+
+    def test_in_a_gguf_files_server_llama_is_vllms_own_class_and_a_tied_head_needs_no_bias(self):
+        self.rope.register()
+        self.assertEqual({}, self.registered, "a snapshot's server is left as vLLM has it")
+        os.environ["ARENA_GGUF"] = "1"
+        self.rope.register()
+        self.rope.register()
+        self.assertEqual({"LlamaForCausalLM": "vllm.model_executor.models.llama:LlamaForCausalLM"}, self.registered)
+        tied = self.backend(types.SimpleNamespace())  # the embedding as the head: no bias
+        self.assertEqual(("logits", "h", None), tied.compute_logits("h"))
+        own = self.backend(types.SimpleNamespace(bias="b"))
+        self.assertEqual(("logits", "h", "b"), own.compute_logits("h"))
 
 
 if __name__ == "__main__":

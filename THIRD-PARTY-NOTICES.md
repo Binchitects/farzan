@@ -650,4 +650,4 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `python` | 3.12-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim-bookworm | LicenseRef-Distribution-Packages |
-| `vllm/vllm-openai` | v0.34.0 | Apache-2.0 AND LicenseRef-Distribution-Packages |
+| `vllm/vllm-openai` | nightly-899943466f2da961fc8b31da38a951547966b749 | Apache-2.0 AND LicenseRef-Distribution-Packages |

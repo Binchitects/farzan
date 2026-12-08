@@ -87,6 +87,36 @@ class FeatureTests(unittest.TestCase):
             self.assertIn("code-studio", built)
 
 
+class ReleaseTagTests(unittest.TestCase):
+    """Which release tags an installer run from a checkout may move: those of what it just built, and no others."""
+
+    def flags(self, rest: list[str], no_build: bool) -> list[str]:
+        a = load_arenactl()
+        made: list[list[str]] = []
+
+        class Staged(Exception):
+            pass
+
+        def run(cmd, **_):
+            made.append(cmd)
+            raise Staged()
+
+        a.linux_only = lambda *_: None
+        a.build_images = lambda *_: None
+        a.Engine = lambda *_: unittest.mock.Mock()
+        a.run = run
+        with unittest.mock.patch("sys.stderr", io.StringIO()), unittest.mock.patch("sys.stdout", io.StringIO()):
+            with self.assertRaises(Staged):
+                a.cmd_installer(unittest.mock.Mock(command="install", rest=rest, no_build=no_build))
+        return [x for x in made[0] if x in ("--keep-tags", "--no-tags")]
+
+    def test_After_a_build_they_move_without_one_they_are_kept_and_a_plan_tags_nothing(self):
+        self.assertEqual([], self.flags([], False))
+        self.assertEqual(["--keep-tags"], self.flags([], True))
+        self.assertEqual(["--no-tags"], self.flags(["--dry-run"], False))
+        self.assertEqual(["--no-tags"], self.flags(["--dry-run"], True))
+
+
 class CommandLineTests(unittest.TestCase):
     def run_it(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(REPO / "arenactl"), *args], cwd=REPO, capture_output=True, text=True, timeout=300)
