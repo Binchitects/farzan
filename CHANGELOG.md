@@ -15,6 +15,31 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.5.4 (2026-12-08)
+
+Two faults an upgrade met on a host with point-in-time recovery: a rollback that left Postgres restarting, and an
+installer that moved a release's image tags.
+
+The restore and the tags are tested with a stand-in engine; the restarting was reproduced and checked gone in throwaway
+Postgres containers. No offline bundle was built or installed for this release.
+
+### :bug: Bugs fixed
+
+- **A rollback or restore with point-in-time recovery keeps pgBackRest working.** The archive of the cluster before is
+  now moved aside even when the host's user cannot list its folder. Before, it stayed, no new stanza could be made and
+  Postgres restarted every few seconds. A stanza that cannot be made is now said with pgBackRest's own words.
+- **A failing WAL archive no longer restarts Postgres** (a full backup disk, a repository of another cluster):
+  `pitr.yml` runs it with an init process. Archiving fails and is counted, and Postgres runs on.
+- **`arenactl install`, `upgrade` and `repair` no longer move image tags unasked.** `--dry-run` tags nothing. Before,
+  even a dry run could point `arena-SERVICE:VERSION` back at the release before, which was then installed under the new
+  version's name.
+
+### :boom: Breaking changes & Deprecations
+
+- **`--no-build` stops** where `arena-SERVICE:VERSION` and `arena-SERVICE` (`:latest`) name different images, and prints
+  the `docker tag` command for either choice.
+- With `pitr.yml`, the upgrade makes the Postgres container again.
+
 ## v8.5.3 (2026-12-08)
 
 vLLM from its nightly, for Qwen 4 MoE and Hy4, which no vLLM release has yet.
