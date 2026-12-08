@@ -43,7 +43,7 @@ class Mdn(unittest.TestCase):
                              '---\ntitle: "Window: fetch() method"\nslug: Web/API/Window/fetch\npage-type: web-api-instance-method\n---\n'
                              '{{APIRef("Fetch API")}}\n\nReturns a {{jsxref("Promise")}} of a {{domxref("Response","response")}} for the {{HTMLElement("a")}} link.\n\n'
                              '## Browser compatibility\n\n{{Compat}}\n\n' + LONG})
-        path = "mdn/web/api/window/fetch/index.md"
+        path = "mdn/web/api/window/fetch.md"
         self.assertIn("Returns a `Promise` of a `response` for the `<a>` link.", pages[path])
         self.assertNotIn("{{", pages[path])
         self.assertEqual({"Window.fetch", "fetch"}, names(docs[path]))
@@ -79,6 +79,13 @@ class Names(unittest.TestCase):
                          "playwright/docs/src/api/class-page.md": "# Page\n\n" + LONG + "\n\n## async method: Page.goto\n\nText.\n"})
         self.assertEqual({"ref"}, names(docs["vue/api/core.md"]))
         self.assertEqual({"Page.goto", "page.goto"}, names(docs["playwright/api/class-page.md"]))
+
+    def test_A_page_titled_by_an_API_defines_it_and_lint_rules_of_Bun_are_left_out(self):
+        pages, docs = build({"tanstack-query/docs/framework/react/reference/useQuery.md": "---\ntitle: useQuery\n---\n" + LONG,
+                             "bun/docs/lint/rules/x.md": LONG, "bun/docs/runtime/index.md": "# Runtime\n\n" + LONG})
+        self.assertEqual({"useQuery"}, names(docs["tanstack-query/framework/react/reference/useQuery.md"]))
+        self.assertIn("bun/runtime.md", pages)
+        self.assertNotIn("bun/lint/rules/x.md", pages)
 
     def test_A_header_tag_titles_the_page_and_release_notes_are_left_out(self):
         pages, docs = build({"angular/adev/src/content/guide/signals/overview.md":

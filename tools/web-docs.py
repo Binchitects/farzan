@@ -57,8 +57,8 @@ SOURCES = [
       "packages/glossary/copy/en"),
     S("nodejs", "nodejs/node", "MIT", "doc/api"),
     S("deno", "denoland/docs", "MIT", "runtime", "lint/rules", "examples", "deploy"),
-    S("bun", "oven-sh/bun", "MIT", "docs"),
-    S("express", "expressjs/expressjs.com", "CC-BY-4.0", "src/content/docs/en", "src/content/api/5x"),
+    S("bun", "oven-sh/bun", "MIT", "docs", skip=("lint",)),
+    S("express", "expressjs/expressjs.com", "CC-BY-4.0", "src/content/docs/en", "src/content/api/5x", skip=("3x", "4x")),
     S("fastify", "fastify/fastify", "MIT", "docs"),
     S("nestjs", "nestjs/docs.nestjs.com", "MIT", "content"),
     S("hono", "honojs/website", "MIT", "docs"),
@@ -247,6 +247,8 @@ def clean(text: str, mdn: bool = False) -> str:
 
 
 SPAN_HEADING = re.compile(r"^#{1,4}[ \t]+(?:(?:Class|Event|Method|Static method):\s*)?`([^`]+)`")
+# A page titled by an API's own name ("useQuery", "createRouter()") defines it though no heading repeats it.
+TITLE_NAME = re.compile(r"^((?:use|create|define)[A-Z]\w*)(?:\(\))?$")
 NAME = re.compile(r"^(?:new\s+)?(<[A-Za-z][\w.-]*\s*/?>|[A-Za-z_$@][\w$]*(?:[.#:-][\w$]+)*)(\(.*)?$")
 # A heading that is a call with no code span: Vue's "## ref()", Express's "### app.get(name)".
 CALL_HEADING = re.compile(r"^#{2,4}[ \t]+((?:[A-Za-z_$][\w$]*\.)*[A-Za-z_$][\w$]+)\(([^()]*)\)[ \t]*(?:\{#[^}]*\})?[ \t]*$")
@@ -353,6 +355,8 @@ def pages_of(raw: Path, src: Source, commit: str) -> list[Page]:
             text = re.sub(r"\A#[ \t]+.*\n*", "", text)
         desc = meta.get("description") or meta.get("summary") or ""
         symbols = mdn_symbols(title, meta.get("page-type", ""), rel) if src.name == "mdn" else heading_symbols(text)
+        if src.name != "mdn" and (t := TITLE_NAME.match(title)) and not any(s["name"] == t.group(1) for s in symbols):
+            symbols.append({"name": t.group(1), "kind": "api", "namespace": "", "signature": ""})
         if src.name == "eslint" and "/rules/" in f"/{repo_rel}" and f.stem != "index":
             symbols.append({"name": f.stem, "kind": "rule", "namespace": "eslint", "signature": ""})
         if not symbols and len(text) < 120:
@@ -360,7 +364,9 @@ def pages_of(raw: Path, src: Source, commit: str) -> list[Page]:
         body = f"# {title}\n\nSource: {src.name}\n\n" + (f"{desc}\n\n" if desc and desc not in text else "") + text
         for s in symbols:
             s["namespace"] = s["namespace"] or src.name
-        path = f"{src.name}/{slug(re.sub(r'[.](md|mdx|mdoc)$', '', rel))}.md"
+        # A folder's index page is named by its folder (MDN's every page is one): lookups rank a page whose file is the name asked.
+        stem_path = re.sub(r"(?<=.)/index$", "", re.sub(r"[.](md|mdx|mdoc)$", "", rel))
+        path = f"{src.name}/{slug(stem_path)}.md"
         out.append(Page(path, title, url_for(src, rel, repo_rel, commit, meta), body, symbols))
     return out
 
