@@ -15,6 +15,50 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.5.3 (2026-12-08)
+
+vLLM from its nightly, for Qwen 4 MoE and Hy4, which no vLLM release has yet.
+
+Run on one RTX 3090: Qwen2.5-1.5B (chat, a tool call, streaming); a llama GGUF file (Q2_K) and Qwen2 GGUF files made for
+the test (F16, Q8_0), each answering as on 0.34.0, the llama and Q8_0 ones also after sleep and wake. **No Qwen 4 MoE, Hy4
+or Nemotron model was run** (their classes import), nor the loop add-on with a model, nor GGUF files of other
+architectures (Qwen3, Phi-3, Gemma 3, Falcon, GPT-2, MiniMax M2, StableLM, StarCoder2). Hy4-flash as published
+(`HYV4FlashForConditionalGeneration`) is not in this build. The faster bundle was tested with a stand-in engine; no
+offline bundle was built or installed for this release.
+
+### :sparkles: New features & Enhancements
+
+- **vLLM knows Qwen4-35B-A3B and Hy4** (safetensors; not yet run here). The vLLM engine's image is vLLM's nightly of commit `899943466f2d`
+  (0.35.0 development), pinned. Qwen 4 MoE models get vLLM's own `qwen4` tool-call and reasoning parsers; `ergo` and
+  `qwen4` are among the parsers to choose. The Advanced box lists this build's 341 flags.
+- **Java and copyright-law knowledge packs.** Core Intel takes the `java` pack (Java SE 8 to the newest release: the API's
+  doc comments, what each release added and removed, the commands, Maven's guides) and the `law` pack (copyright law from
+  official and openly licensed sources; legal information, not legal advice).
+- **A faster bundle.** An image a release did not change is not packed again: the release's own images are saved by what
+  they hold, and the installer gives each its release's name.
+
+### :bug: Bugs fixed
+
+- **GGUF files on the new vLLM.** As it comes, the nightly does not load them. A GGUF file's server loads without
+  recording the weights for direct reloads, runs llama files on vLLM's own llama model again (llama.cpp's rotary layout)
+  and takes tied embeddings on the Transformers backend.
+- A vLLM flag whose choices its help prints as a list (`--moe-backend`) is a choice again, not free text.
+
+### :boom: Breaking changes & Deprecations
+
+- **Model types this vLLM no longer has**, which 0.34.0 had: Qwen2.5-Omni, Qwen3-Omni, Jamba, Mamba and Falcon-Mamba,
+  DBRX, TeleChat 2 and 3, TeleFLM, openPangu-VL, Jina embeddings v5 and the `LLaMAForCausalLM` spelling; the `jamba`
+  tool-call parser went with them.
+- **Llama, Qwen2, Phi-3 and other families run on vLLM's Transformers backend** (vLLM's own change), except llama GGUF
+  files. Speed and memory can differ from 0.34.0: not measured.
+- To keep vLLM 0.34.0: `VLLM_IMAGE=vllm/vllm-openai:v0.34.0` in `.env`, then `./arenactl build --with vllm`. The model
+  form's flags and parser names stay the nightly's: `qwen4` and `ergo` are not in 0.34.0.
+
+### :arrow_up: Deps updates
+
+- vLLM's image: v0.34.0 to the nightly of `899943466f2d` (Python 3.14, Transformers 5.25.1, PyTorch 2.14.0). The PyPI
+  build and the ROCm image stay on 0.34.0, so they have neither Qwen 4 MoE nor the `qwen4` parsers.
+
 ## v8.5.2 (2026-12-07)
 
 Choose what an export holds.
