@@ -393,7 +393,8 @@ public sealed class QaTexts : IndexedTexts
         "MASWE: © the OWASP Foundation, CC BY-SA 4.0; this pack's pages of them are shared alike. Wikipedia's articles: by their contributors, " +
         "CC BY-SA 4.0, each linking to the revision used; shared alike. W3C WebDriver: © W3C, the W3C Software and Document License. WCAG and its " +
         "Understanding and Techniques documents: Copyright © World Wide Web Consortium, W3C Document License " +
-        "(https://www.w3.org/copyright/document-license-2023/), their words unchanged, turned into text. NIST SP 800-115, 800-218, 800-218A, 800-142, " +
+        "(https://www.w3.org/copyright/document-license-2023/), their words unchanged, turned into text; the generated lists of associated techniques " +
+        "and the figures are not copied. NIST SP 800-115, 800-218, 800-218A, 800-142, " +
         "500-235 and IR 8397: works of the United States government (17 U.S.C. 105). The standards' catalogue: ISO Open Data, © ISO, ODC-By 1.0; the " +
         "standards' own texts (ISO/IEC/IEEE 29119 and the others) are sold and not in this pack. Pages were converted to Markdown by Farzan Arena's " +
         "tools/qa-docs.py; each names its source, and the licence files of the repositories are under licenses/. Provided without warranty. " +

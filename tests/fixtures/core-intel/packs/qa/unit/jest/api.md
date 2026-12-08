@@ -17,6 +17,10 @@ const list: List<string> = [];
 # not a heading
 ```
 
+
+
+Text after the picture.
+
 ---
 
-Source: Jest 30.5.2, https://jestjs.io/docs/Api (MIT).
+Source: Jest 30.5.2, https://jestjs.io/docs/api (MIT).

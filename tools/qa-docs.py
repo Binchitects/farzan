@@ -347,6 +347,46 @@ def shift_headings(text: str, by: int) -> str:
     return outside_fences(text, lambda ln: re.sub(r"^(#{1,6})(?=[ \t])", lambda m: "#" * min(len(m.group(1)) + by, 6), ln))
 
 
+def strip_tags(text: str) -> str:
+    """A component's tag (or an img, iframe or video) written over one or several lines, outside code: gone. The tag ends at the
+    first ">" outside quotes and braces, and is taken only when nothing but another tag follows it on that line."""
+    lines, out, fence, i = text.split("\n"), [], "", 0
+    while i < len(lines):
+        ln = lines[i]
+        m = re.match(r"\s*(`{3,}|~{3,})", ln)
+        if fence or m:
+            if not fence:
+                fence = m.group(1)
+            elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+                fence = ""
+            out.append(ln)
+            i += 1
+            continue
+        if re.match(r"\s*(?:[-*]\s+)?<(?:[A-Z][A-Za-z0-9.]+|img|iframe|video)(?=[\s/>]|$)", ln):
+            depth, quote, end = 0, "", None
+            for j in range(i, min(i + 60, len(lines))):
+                for k, c in enumerate(lines[j]):
+                    if quote:
+                        quote = "" if c == quote else quote
+                    elif c in "\"'`":
+                        quote = c
+                    elif c in "{}":
+                        depth += 1 if c == "{" else -1
+                    elif c == ">" and depth <= 0:
+                        end = (j, k)
+                        break
+                if end:
+                    break
+            if end:
+                rest = lines[end[0]][end[1] + 1:].strip()
+                if not rest or rest.startswith("<"):
+                    i = end[0] + 1
+                    continue
+        out.append(ln)
+        i += 1
+    return "\n".join(out)
+
+
 def mdx_clean(text: str) -> str:
     """MDX, VitePress, Docusaurus and mkdocs Markdown: imports, components' tags and container fences gone, their text kept."""
     def line(ln: str) -> str | None:
@@ -358,10 +398,10 @@ def mdx_clean(text: str) -> str:
             return f"\n> {word[:1].upper()}{word[1:]}:" if word else ""
         if re.match(r"\s*</?[A-Za-z][\w.-]*(\s[^<>]*)?/?>\s*$", ln):
             return None
-        ln = re.sub(r"</?(?:br|a|span|sup|sub|kbd|img|div|p|details|summary|Badge|VPBadge|Icon)\b[^<>`]*/?>", "", ln)
+        ln = re.sub(r"</?(?:br|a|span|sup|sub|kbd|img|div|p|details|summary|Badge|VPBadge|Icon|Box|CourseLink)\b[^<>`]*/?>", "", ln)
         return re.sub(r"\s*\{#[\w.:-]+\}\s*$", "", ln)
     text = re.sub(r"<!--.*?-->\n?", "", text, flags=re.S)
-    text = outside_fences(text, line)
+    text = outside_fences(strip_tags(text), line)
     return re.sub(r"^<(script|style)\b.*?^</\1>\n?", "", text, flags=re.S | re.M)
 
 
@@ -386,15 +426,42 @@ def md_files(root: Path, suffixes=(".md", ".mdx"), skip=()) -> list[tuple[str, P
     return out
 
 
-def md_source(w: Writer, tool: str, root: Path, url, *, skip=(), cleaner=mdx_clean, symbols=None, prefix: str = "") -> None:
+def routed(base: str, rel: str, fm: dict, url) -> str:
+    """Where a site serves a page its front matter routes: a permalink or a slug from "/" is the whole path, a slug or an id
+    its last part."""
+    whole = fm.get("permalink") or (fm.get("slug") if str(fm.get("slug", "")).startswith("/") else "")
+    if whole:
+        return base + str(whole).strip("\"' ").lstrip("/")
+    last = str(fm.get("slug") or fm.get("id") or "").strip("\"' ")
+    return base + rel.rpartition("/")[0] + ("/" if "/" in rel else "") + last if last else url(rel)
+
+
+def md_source(w: Writer, tool: str, root: Path, url, *, skip=(), cleaner=mdx_clean, symbols=None, prefix: str = "", route: str = "") -> None:
     for rel, f in md_files(root, skip=skip):
-        fm, text = dev.front_matter(read(f))
+        raw = read(f)
+        fm, text = dev.front_matter(raw)
+        head = raw[:len(raw) - len(text)]  # the front matter itself: where the site routes the page
+        fm |= {k: v.strip().strip("\"'") for k, v in re.findall(r"^(slug|id|permalink):[ \t]*(\S.*)$", head, re.M)}
         toml, text = dev.toml_title(text)
         text = cleaner(text).strip()
+        if text.startswith("This page has moved"):
+            continue
         title = fm.get("title") or toml or dev.first_heading(text, Path(rel).stem.replace("-", " ").replace("_", " "))
         if title.startswith(("{", "|", ">")):
             title = Path(rel).stem.replace("-", " ")
-        w.add(tool, prefix + rel, title, url(rel), text, symbols(rel, title, text) if symbols else ())
+        address = routed(route, rel, fm, url) if route else url(rel)
+        w.add(tool, prefix + rel, title, address, text, symbols(rel, title, text) if symbols else ())
+
+
+def snippets(checkout: Path):
+    """mkdocs' --8<-- "file" lines as the file, when it is in the checkout; Liquid's raw markers gone."""
+    def clean(text: str) -> str:
+        def put(m: re.Match) -> str:
+            f = (checkout / m.group(2)).resolve()
+            return read(f) if f.is_relative_to(checkout.resolve()) and f.is_file() else ""
+        text = re.sub(r"^([ \t]*)--8<--[ \t]+\"([^\"\n]+)\"[ \t]*$", put, text, flags=re.M)
+        return mdx_clean(re.sub(r"\{%-?\s*(?:end)?raw\s*-?%\}", "", text))
+    return clean
 
 
 def stem_url(base: str, ext: str = ""):
@@ -500,7 +567,7 @@ def playwright_source(w: Writer, root: Path) -> None:
         name = Path(rel).stem
         title = fm.get("title") or dev.first_heading(text, name)
         url = "https://playwright.dev/docs/" + name
-        if rel.startswith("api/class-"):
+        if name.startswith("class-"):
             title = next(iter(re.findall(r"^#[ \t]+class:[ \t]*(\w+)", text, re.M)), name.removeprefix("class-"))
             url = f"https://playwright.dev/docs/api/{name}"
             symbols = [(title, "class", "playwright")]
@@ -657,8 +724,11 @@ def jmeter_source(w: Writer, root: Path) -> None:
 
     entities = {"nbsp": " ", "copy": "©", "vellip": "...", "rarr": "->", "mdash": "-", "ndash": "-", "hellip": "..."}
     for f in sorted(root.glob("*.xml")):
-        raw = re.sub(r"<!DOCTYPE[^>\[]*(\[.*?\])?\s*>", "", read(f), count=1, flags=re.S)
-        raw = re.sub(r"&(\w+);", lambda m: m.group(0) if m.group(1) in ("amp", "lt", "gt", "quot", "apos") else entities.get(m.group(1), ""), raw)
+        raw = read(f)
+        declared = {n: html.unescape(v) for n, _, v in re.findall(r"<!ENTITY\s+([\w.-]+)\s+([\"'])(.*?)\2\s*>", raw)}
+        known = {**entities, **declared}
+        raw = re.sub(r"<!DOCTYPE[^>\[]*(\[.*?\])?\s*>", "", raw, count=1, flags=re.S)
+        raw = re.sub(r"&([\w.-]+);", lambda m: m.group(0) if m.group(1) in ("amp", "lt", "gt", "quot", "apos") else html.escape(known.get(m.group(1), "")), raw)
         try:
             doc = ET.fromstring(raw.strip())
         except ET.ParseError as e:
@@ -713,6 +783,14 @@ def wcag_numbers(guidelines: Path) -> dict[str, str]:
     return numbers
 
 
+def wcag_markup(markup: str, url: str) -> str:
+    """The published page's build tags: the generated list of associated techniques is not in the sources' words, so the page
+    says where it is; figures' includes and other tags go."""
+    markup = markup.replace('{% include "understanding/techniques.html" %}',
+                            f'<p>[Not copied here: the list of associated techniques, on the published page, {url}]</p>')
+    return re.sub(r"\{%.*?%\}", "", markup.replace("{{ trUrl }}", "https://www.w3.org/TR/WCAG22/"), flags=re.S)
+
+
 def wcag_source(w: Writer, root: Path) -> None:
     """The guidelines' success criteria, and each Understanding and Techniques document whole, their words unchanged."""
     numbers = wcag_numbers(root / "guidelines")
@@ -731,9 +809,9 @@ def wcag_source(w: Writer, root: Path) -> None:
     for folder, base in (("understanding", "https://www.w3.org/WAI/WCAG22/Understanding/"), ("techniques", "https://www.w3.org/WAI/WCAG22/Techniques/")):
         for f in sorted((root / folder).rglob("*.html")):
             rel = f.relative_to(root / folder).as_posix()
-            if f.stem == "index" or "template" in f.stem or any(p in rel for p in ("working-examples", "img/", "assets/")):
+            if f.stem in ("index", "changelog") or "template" in f.stem or any(p in rel for p in ("working-examples", "img/", "assets/")):
                 continue
-            markup = read(f)
+            markup = wcag_markup(read(f), base + f.stem)
             body = dev.html_md(dev.main_html(markup))
             if len(body) < 200:
                 continue
@@ -816,6 +894,25 @@ def mas_source(w: Writer, raw: Path) -> None:
 NIST_HEADING = re.compile(r"^(?:(Appendix\s+[A-Z])\b[—–:.\s-]*([A-Z].{2,80})?|(\d{1,2}(?:\.\d{1,2}){0,3})\.?[ \t]+([A-Z][^.]{2,90}))$")
 
 
+def joined_numbers(lines: list[str]) -> list[str]:
+    """pdftotext gives some headings' numbers a line of their own ("1.1", a blank, "Authority"): one line again."""
+    out, i = [], 0
+    while i < len(lines):
+        number = lines[i].strip()
+        if re.fullmatch(r"\d{1,2}\.|\d{1,2}(\.\d{1,2}){1,3}\.?", number):
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            title = lines[j].strip() if j < len(lines) else ""
+            if re.fullmatch(r"[A-Z][^.]{2,70}", title):
+                out.append(f"{number} {title}")
+                i = j + 1
+                continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
 def nist_markdown(text: str) -> str:
     """pdftotext's pages as Markdown: running heads, page numbers and the contents' leader lines gone, numbered headings kept."""
     pages = [p.split("\n") for p in text.split("\f")]
@@ -826,18 +923,18 @@ def nist_markdown(text: str) -> str:
     running = {ln for ln, n in counts.items() if n >= max(4, len(pages) // 4)}
     out = []
     for p in pages:
-        for ln in p:
+        for ln in joined_numbers(p):
             s = ln.strip()
             if s in running or re.fullmatch(r"([ivxl]+|\d{1,3}|[A-Z]-\d{1,3}|\d{1,2}-\d{1,3})", s) or re.search(r"(\.\s?){5,}", s):
                 continue
             if s.startswith("This publication is available free of charge"):
                 continue
             m = NIST_HEADING.match(s)
-            if m and not s.endswith((",", ";", ":")):
+            if m and not s.endswith((",", ";", ":")) and not (m.group(3) and "." not in m.group(3) and len(m.group(4)) > 60):  # a list's item
                 level = 2 if m.group(1) else min(m.group(3).count(".") + 2, 5)
                 out += ["", f"{'#' * level} {s}", ""]
                 continue
-            out.append(s)
+            out.append(re.sub(r"^#+(?=\s)", "", s).strip())  # a table's "# Tests" is no heading
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
@@ -921,9 +1018,9 @@ def pages(raw: Path) -> list[Page]:
     gh = "https://github.com/"
 
     rst_source(w, "pytest", raw / "pytest" / "doc" / "en", raw / "pytest", stem_url("https://docs.pytest.org/en/stable/", ".html"),
-               skip=("announce", "_templates", "_static", "changelog.rst", "sponsor.rst", "contact.rst", "tidelift.rst", "talks.rst", "license.rst", "history.rst"),
+               skip=("announce", "_templates", "_static", "changelog.rst", "sponsor.rst", "contact.rst", "tidelift.rst", "talks.rst", "license.rst", "history.rst", "plugin_list.rst"),
                symbols=pytest_symbols)
-    md_source(w, "jest", raw / "jest" / "docs", stem_url("https://jestjs.io/docs/"), symbols=api_heading_symbols("jest"))
+    md_source(w, "jest", raw / "jest" / "docs", stem_url("https://jestjs.io/docs/"), symbols=api_heading_symbols("jest"), route="https://jestjs.io/docs/")
     md_source(w, "vitest", raw / "vitest" / "docs", stem_url("https://vitest.dev/"), skip=("node_modules", ".vitepress", "public", "blog", "team"),
               symbols=api_heading_symbols("vitest"))
     junit_source(w, raw / "junit")
@@ -938,7 +1035,7 @@ def pages(raw: Path) -> list[Page]:
               cleaner=lambda t: mdx_clean(re.sub(r"\{%.*?%\}", "", t)),
               symbols=lambda rel, title, text: [(n, "macro", "googletest") for n in sorted(set(re.findall(r"\b((?:EXPECT|ASSERT)_[A-Z_]+[A-Z]|TEST_[FP]|MOCK_METHOD|INSTANTIATE_TEST_SUITE_P)\b", text)))] if "reference/" in rel else [])
     playwright_source(w, raw / "playwright" / "docs" / "src")
-    md_source(w, "cypress", raw / "cypress" / "docs", stem_url("https://docs.cypress.io/"), skip=("partials",), symbols=cypress_symbols)
+    md_source(w, "cypress", raw / "cypress" / "docs", stem_url("https://docs.cypress.io/"), skip=("partials", "changelog.mdx", "changelog.md", "AGENTS.md", "CLAUDE.md"), symbols=cypress_symbols, route="https://docs.cypress.io/")
     selenium_source(w, raw / "selenium")
     webdriver_source(w, raw / "webdriver")
     md_source(w, "appium", raw / "appium" / "packages" / "appium" / "docs" / "en", stem_url("https://appium.io/docs/en/latest/"), skip=("blog", "assets"))
@@ -956,7 +1053,8 @@ def pages(raw: Path) -> list[Page]:
     axe_source(w, raw / "axe-core")
     mas_source(w, raw)
     md_source(w, "zap", raw / "zap" / "site" / "content" / "docs", stem_url("https://www.zaproxy.org/docs/"), cleaner=lambda t: mdx_clean(dev.hugo_clean(t)))
-    md_source(w, "trivy", raw / "trivy" / "docs", stem_url("https://trivy.dev/latest/"), skip=("community", "overrides", "imgs"))
+    md_source(w, "trivy", raw / "trivy" / "docs", stem_url("https://trivy.dev/docs/latest/", "/"), skip=("community", "overrides", "imgs"),
+              cleaner=snippets(raw / "trivy"))
     md_source(w, "aflplusplus", raw / "aflplusplus" / "docs", lambda r: f"{gh}AFLplusplus/AFLplusplus/blob/stable/docs/{r}", skip=("resources",))
     lf = raw / "libfuzzer" / "LibFuzzer.md"
     if lf.is_file():
@@ -964,8 +1062,8 @@ def pages(raw: Path) -> list[Page]:
               [("libFuzzer", "library", "llvm"), ("LLVMFuzzerTestOneInput", "function", "llvm")])
     md_source(w, "google-fuzzing", raw / "google-fuzzing" / "docs", lambda r: f"{gh}google/fuzzing/blob/master/docs/{r}")
     md_source(w, "google-fuzzing", raw / "google-fuzzing" / "tutorial", lambda r: f"{gh}google/fuzzing/blob/master/tutorial/{r}", prefix="tutorial/")
-    md_source(w, "oss-fuzz", raw / "oss-fuzz" / "docs", stem_url("https://google.github.io/oss-fuzz/"),
-              cleaner=lambda t: mdx_clean(re.sub(r"\{%.*?%\}|\{:[^}]*\}", "", t)), skip=("_includes", "_layouts", "_sass", "vendor"))
+    md_source(w, "oss-fuzz", raw / "oss-fuzz" / "docs", stem_url("https://google.github.io/oss-fuzz/", "/"), route="https://google.github.io/oss-fuzz/",
+              cleaner=lambda t: mdx_clean(re.sub(r"\{%.*?%\}|\{:[^}]*\}", "", t)), skip=("_includes", "_layouts", "_sass", "vendor", "README.md", "AI patches (beta).md"))
     nist_source(w, raw / "nist")
     wikipedia_source(w, raw / "wikipedia")
     iso_source(w, raw / "iso")

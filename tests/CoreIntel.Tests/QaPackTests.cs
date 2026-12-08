@@ -30,7 +30,7 @@ public class QaPackTests
             Assert.Equal("0", meta["unresolved_symbol_count"]);
             Assert.StartsWith("qa-unit=unit/;qa-functional=functional/;qa-performance=performance/", meta["facets"]);
 
-            Assert.Equal("https://jestjs.io/docs/Api", Url(packs, "test.each"));
+            Assert.Equal("https://jestjs.io/docs/api", Url(packs, "test.each"));
             Assert.Equal("https://playwright.dev/docs/api/class-page", Url(packs, "Page.goto"));
             Assert.StartsWith("https://dequeuniversity.com/rules/axe/4.11/", Url(packs, "color-contrast"));
             Assert.Equal("https://www.iso.org/standard/81291.html", Url(packs, "ISO/IEC/IEEE 29119-4"));

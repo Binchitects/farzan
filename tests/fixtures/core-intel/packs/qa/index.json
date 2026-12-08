@@ -200,7 +200,7 @@
   {
    "path": "unit/jest/api.md",
    "title": "Globals (Jest 30.5.2, unit testing)",
-   "url": "https://jestjs.io/docs/Api",
+   "url": "https://jestjs.io/docs/api",
    "symbols": [
     {
      "name": "test.each",

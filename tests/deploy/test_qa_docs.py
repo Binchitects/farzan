@@ -86,6 +86,18 @@ class Qa(unittest.TestCase):
         self.assertIn("## ISO/IEC/IEEE 29119-4:2015", page)
         self.assertFalse([p for p in self.pages if "9001" in p])  # not a testing standard
 
+    def test_What_a_site_adds_to_its_pages_is_not_taken_for_text(self):
+        jest = self.pages["unit/jest/api.md"]
+        self.assertNotIn("DocsImage", jest)
+        self.assertNotIn("A picture", jest)
+        self.assertIn("Text after the picture.", jest)
+        self.assertIn("https://jestjs.io/docs/api (MIT)", jest)  # the page's id, not its file
+        self.assertIn("## 1. Samplers", self.pages["performance/jmeter/component_reference.md"])  # an entity of the manual's own
+        markup = qa.wcag_markup('{% include "understanding/techniques.html" %} {% include "./img/a.svg" %}', "https://example.org/u")
+        self.assertIn("Not copied here: the list of associated techniques, on the published page, https://example.org/u", markup)
+        self.assertNotIn("{%", markup)
+        self.assertEqual("## 1.1 Authority", qa.nist_markdown("1.1\n\nAuthority\n").split("\n")[0].replace("###", "##"))
+
     def test_The_newest_release_is_taken_by_its_numbers(self):
         tags = "a\trefs/tags/v9.9.0\nb\trefs/tags/v10.1.0\nc\trefs/tags/v11.0.0-beta.1\n"
         git, qa.dev.git = qa.dev.git, lambda *args, **kw: tags

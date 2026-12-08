@@ -23,3 +23,11 @@ const list: List<string> = [];
 ```
 
 </Tabs>
+
+<DocsImage
+  src="/img/a.png"
+  onZoom={() => zoom(1 > 0)}
+  alt="A picture"
+/>
+
+Text after the picture.

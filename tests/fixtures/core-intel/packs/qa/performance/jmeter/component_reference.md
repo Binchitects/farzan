@@ -1,6 +1,6 @@
 # Component Reference (Apache JMeter, performance testing)
 
-## Samplers
+## 1. Samplers
 
 ## HTTP Request
 
