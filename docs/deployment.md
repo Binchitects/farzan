@@ -573,12 +573,14 @@ how). **no**: missing, with the reason.
 - **vLLM** is off until asked for: the `vllm` feature, `--with vllm` on install,
   upgrade or repair. Its image is arena-vllm, the release's own:
   `services/vllm.Dockerfile` builds it on `VLLM_IMAGE`, vLLM's own image
-  (`vllm/vllm-openai:v0.34.0` by default), with vLLM's GGUF plugin
+  (`vllm/vllm-openai:nightly-899943466f2da961fc8b31da38a951547966b749` by default: vLLM's nightly of that
+  commit, for models no release has yet; `VLLM_IMAGE=vllm/vllm-openai:v0.34.0`
+  in `.env` and a build go back to the release), with vLLM's GGUF plugin
   (vllm-gguf-plugin 0.0.5 and gguf 0.19.0, pinned by hash, in a layer of their
   own) and the supervisor. `./arenactl build` builds it with the feature on, and
   the offline bundle carries it as `arena-vllm:VERSION`; nothing is built or
   pulled while the profile is off. Where Docker Hub cannot be reached,
-  `vllm-build.yml` builds the same from PyPI (`services/vllm-pypi.Dockerfile`,
+  `vllm-build.yml` builds it from PyPI, on release 0.34.0 (`services/vllm-pypi.Dockerfile`,
   see [multi-gpu-server.md](multi-gpu-server.md) §6); `rocm.yml` runs vLLM's
   own ROCm image instead (`VLLM_ROCM_IMAGE`: snapshots only, the plugin is
   built for CUDA). `podman.yml` on Podman (CDI), `vllm.enabled` on Kubernetes

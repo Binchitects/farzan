@@ -30,6 +30,7 @@ public sealed class EngineParsersTests
     [InlineData("Qwen3.6-35B-A3B", null, null, "qwen3.5")]
     [InlineData("Qwen3.8-27B", null, null, "qwen3.5")]
     [InlineData("flash", "Qwen4ExpForConditionalGeneration", "qwen4_exp_text", "qwen3.5")]
+    [InlineData("Qwen4-35B-A3B", "Qwen4MoeForConditionalGeneration", "qwen4_moe", "qwen4")]
     [InlineData("big", "Qwen3_5MoeForConditionalGeneration", "qwen3_5_moe_text", "qwen3.5")]
     [InlineData("QwQ-32B", "Qwen2ForCausalLM", "qwen2", "qwq")]
     [InlineData("DeepSeek-R1-Distill-Qwen-7B", "Qwen2ForCausalLM", "qwen2", "deepseek-r1-distill")]
