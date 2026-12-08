@@ -27,7 +27,11 @@
 #   --no-known         without a git tag of the oldest release (a download, a shallow clone): known/ is
 #                      left out, and an upgrade from it keeps every file it finds changed
 #   --images-in-engine the images named, not saved: they stay in the engine, built or pulled there
-#                      (arenactl install, from a checkout); no speech models or .run
+#                      (arenactl install, from a checkout); no speech models or .run. Each of the release's
+#                      own is tagged arena-SERVICE:VERSION from the one built last (arena-SERVICE), or:
+#   --keep-tags        a tag already naming another image is not moved: it stops and says which two differ
+#                      (arenactl --no-build, which was not asked to build or choose)
+#   --no-tags          nothing is tagged (arenactl --dry-run)
 #   --stage-only DIR   the bundle unpacked into DIR/arena-VERSION, not a .run
 #   --image-cache DIR  each image packed once, by its id and the name it is saved under (default
 #                      OUT/.image-cache): the next bundle saves and gzips only the images that changed
@@ -95,7 +99,7 @@ vercmp() {
 }
 
 OUT_ARG="" VERSION_ARG="" PROJECT=arena ENGINE=docker WITH_MODELS=0 NO_CHAT=0 MODELS_ARG="" PACKS=0 WITHOUT="" LEAVE="" DRY=0
-DEPS_ARG="" NO_KNOWN=0 IN_ENGINE=0 STAGE_ONLY="" CACHE_ARG="" NO_CACHE=0
+DEPS_ARG="" NO_KNOWN=0 IN_ENGINE=0 STAGE_ONLY="" CACHE_ARG="" NO_CACHE=0 TAGS=move
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) [[ $# -gt 1 ]] || usage_error "--out needs a folder"; OUT_ARG="$2"; shift ;;
@@ -110,6 +114,8 @@ while [[ $# -gt 0 ]]; do
     --deps) [[ $# -gt 1 ]] || usage_error "--deps needs a folder"; DEPS_ARG="$2"; shift ;;
     --no-known) NO_KNOWN=1 ;;
     --images-in-engine) IN_ENGINE=1 ;;
+    --keep-tags) TAGS=keep ;;
+    --no-tags) TAGS=none ;;
     --stage-only) [[ $# -gt 1 ]] || usage_error "--stage-only needs a folder"; STAGE_ONLY="$2"; shift ;;
     --image-cache) [[ $# -gt 1 ]] || usage_error "--image-cache needs a folder"; CACHE_ARG="$2"; shift ;;
     --no-image-cache) NO_CACHE=1 ;;
@@ -123,6 +129,7 @@ done
 [[ -z "$DEPS_ARG" || -f "$DEPS_ARG/DEPS" ]] || usage_error "--deps $DEPS_ARG: no DEPS there (./arenactl deps fetches them)"
 [[ -z "$STAGE_ONLY" || -d "$STAGE_ONLY" ]] || usage_error "--stage-only: no folder $STAGE_ONLY"
 [[ $IN_ENGINE -eq 1 && -z "$STAGE_ONLY" ]] && usage_error "--images-in-engine is for --stage-only (a .run carries its images)"
+[[ $TAGS != move && $IN_ENGINE -eq 0 ]] && usage_error "--keep-tags and --no-tags are for --images-in-engine"
 [[ -z "$WITHOUT" || "$WITHOUT" =~ ^[a-z0-9,-]+$ ]] || usage_error "--without names features: a,b,c"
 # The services of the features left out, from deploy/features ("id | default | services | ...").
 [[ -f "$ROOT/features" ]] || die "no deploy/features in $ROOT"
@@ -263,6 +270,7 @@ fi
 [[ -n "$STAGE_ONLY" ]] || mkdir -p "$OUT_DIR" || die "cannot make $OUT_DIR"
 say "make-installer: $PRODUCT $VERSION ($COMMIT), from $ENGINE's store"
 say "==> the release's own images, as arena-SERVICE:$VERSION"
+DIFFER=()
 for s in "${BUILT[@]}"; do
   left "$s" && continue
   src="$PROJECT-$s" dst="arena-$s:$VERSION"
@@ -274,6 +282,12 @@ for s in "${BUILT[@]}"; do
     die "$src is not on this host: build it first (./arenactl build --all, or $ENGINE compose build $s)"
   fi
   have="$("$ENGINE" image inspect --format '{{.Id}}' "$dst" 2>/dev/null)"
+  if [[ $TAGS == none ]]; then
+    if [[ -n "$have" && "$have" != "$id" ]]; then say "  arena-$s:$VERSION and $src are two different images (nothing is tagged; --no-build would stop here)"
+    else say "  $src -> arena-$s:$VERSION (a plan: not tagged)"; fi
+    continue
+  fi
+  if [[ $TAGS == keep && -n "$have" && "$have" != "$id" ]]; then DIFFER+=("$s"); continue; fi
   # The installer of a checkout's bundle tags them as it loads them; a .run's are saved by these tags.
   if [[ -z "$have" ]]; then "$ENGINE" tag "$src" "$dst" || die "tagging $src as $dst failed"; [[ $IN_ENGINE -eq 1 ]] || CREATED_TAGS+=("$dst")
   elif [[ "$have" != "$id" ]]; then
@@ -281,6 +295,14 @@ for s in "${BUILT[@]}"; do
   fi
   say "  $src -> arena-$s:$VERSION"
 done
+if [[ ${#DIFFER[@]} -gt 0 ]]; then
+  say "Two different images are named for $VERSION, and without building neither tag is moved. Say which to install, then run it again:"
+  for s in "${DIFFER[@]}"; do
+    say "  $s: the one tagged $VERSION:  $ENGINE tag arena-$s:$VERSION $PROJECT-$s"
+    say "  $s: the one built last:  $ENGINE tag $PROJECT-$s arena-$s:$VERSION"
+  done
+  die "arena-SERVICE:$VERSION and arena-SERVICE (:latest) differ for: ${DIFFER[*]}"
+fi
 
 # Before the long part: a bundle without known/ would upgrade the oldest release blind.
 [[ -z "$KNOWN_MISSING" ]] || die "$KNOWN_MISSING"

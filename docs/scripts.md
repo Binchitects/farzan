@@ -58,6 +58,13 @@ The features (`deploy/features`) are chosen on a terminal, or with
 A feature turned on later (`./arenactl repair --with laya`) has its images
 built then.
 
+`install`, `upgrade` and `repair` take `--no-build` for the images as this host
+has them. Each is tagged `arena-SERVICE:VERSION` for the installer: after a
+build, from what was just built; with `--no-build`, only where that tag is not
+there yet, and where it names another image than `arena-SERVICE` (`:latest`)
+nothing is moved and it stops, with the `docker tag` command for either choice.
+`--dry-run` tags nothing.
+
 ### On a host with no network
 
 On a Linux machine with the network and this checkout:

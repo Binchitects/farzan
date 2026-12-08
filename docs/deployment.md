@@ -1048,6 +1048,14 @@ stack's Postgres (`--dry-run` says what it would do). The logical dump above
 stays the second line. On Kubernetes, use CloudNativePG with barman-cloud
 backups (an `externalDatabase`), not this file.
 
+A restore, an upgrade's rollback included, makes a new database cluster:
+pgBackRest's archive of the one before is kept beside the repository
+(`BACKUP_DIR/pgbackrest-before-DATE`) and a new one begun; take a full backup
+afterwards. If archiving fails (a full backup disk, a repository of another
+cluster), Postgres runs on and keeps its WAL until it can be archived:
+`pg_stat_archiver` counts the failures, and `/var/log/pgbackrest` in the
+container says why. Watch the data disk while it lasts.
+
 ## Rollback
 
 EF migrations only go forward. An older app on a database a newer one migrated
