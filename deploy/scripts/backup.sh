@@ -505,18 +505,23 @@ if [[ $ACTION == restore ]]; then
     if [[ $PITR -eq 1 ]]; then
       # The archive of the cluster before is kept beside, never removed: its backups restore that cluster.
       repo="$BACKUP_DIR/pgbackrest"
-      if [[ -d "$repo" ]] && [[ -n "$(ls -A "$repo" 2>/dev/null)" ]]; then
+      # The folder is Postgres's own in the container, and this host's user often cannot list it (made under umask 077):
+      # one that cannot be listed holds an archive. It is renamed all the same, which its parent's owner may.
+      if [[ -d "$repo" ]] && { ! ls -A "$repo" >/dev/null 2>&1 || [[ -n "$(ls -A "$repo" 2>/dev/null)" ]]; }; then
         aside="$repo-before-$(date +%Y%m%d-%H%M%S)"
-        mv "$repo" "$aside" && mkdir -p "$repo" && say "  pgBackRest's archive of the cluster before: $aside"
+        { mv "$repo" "$aside" && mkdir -p "$repo"; } || die "could not keep pgBackRest's archive of the cluster before aside ($repo to $aside): move it yourself, then restore again"
+        say "  pgBackRest's archive of the cluster before: $aside"
       fi
       COMPOSE_FILE="$CF_NOW"; export COMPOSE_FILE
       "$ENGINE" compose up -d --no-build --pull never postgres >/dev/null 2>&1 || die "postgres did not start with pitr.yml"
       for _ in $(seq 1 60); do "$ENGINE" compose exec -T postgres pg_isready -U "$PG_USER" -d postgres >/dev/null 2>&1 && break; sleep 2; done
       "$ENGINE" compose exec -T -u root postgres chown postgres:postgres /pgbackrest >/dev/null 2>&1
-      if "$ENGINE" compose exec -T -u postgres postgres pgbackrest --stanza=arena stanza-create >/dev/null 2>&1; then
+      if why="$("$ENGINE" compose exec -T -u postgres postgres pgbackrest --stanza=arena stanza-create 2>&1)"; then
         say "  pgBackRest: a new stanza for the restored cluster (take a full backup: backup.sh --pitr full)"
       else
-        say "  pgBackRest: the stanza could not be made; run backup.sh --pitr full once the stack runs"
+        say "  pgBackRest: the stanza could not be made, so no WAL is archived until it is:"
+        grep -E 'ERROR|HINT|[Ee]rror' <<<"$why" | head -n 4 | sed 's/^/    /'
+        say "    put that right (its log: /var/log/pgbackrest in the postgres container), then: backup.sh --pitr full"
       fi
       "$ENGINE" compose stop postgres >/dev/null 2>&1
     fi
