@@ -407,7 +407,9 @@ def write(raw: Path, out: Path, require_all: bool = True) -> dict:
         provenance.append(read(raw / "PROVENANCE").strip())
     shutil.rmtree(out, ignore_errors=True)
     docs = []
-    for path in sorted(pages):
+    # MDN first: a name lookup takes its first few matches in the order the pages were written, and the platform's own
+    # page of a name ("fetch") must be among them, not crowded out by the libraries that mention it.
+    for path in sorted(pages, key=lambda x: (not x.startswith("mdn/"), x)):
         p = pages[path]
         f = out / p.path
         f.parent.mkdir(parents=True, exist_ok=True)
