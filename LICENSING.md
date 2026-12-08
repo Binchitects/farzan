@@ -157,7 +157,10 @@ government (LicenseRef-US-Government-Public-Domain), and the schemes', the CCRA'
 and ENISA's Protection Profiles and supporting documents as their free publications
 (LicenseRef-CC-Scheme-Publications), each page naming its document's terms; a document whose
 notice restricts reproduction, or whose copyright a company holds, is there as its metadata,
-link and requirements only; `core-intel pack info <name>` prints each).
+link and requirements only; the qa pack's testing documentation is under MIT, Apache-2.0,
+BSD-3-Clause, EPL-2.0, MPL-2.0, CC-BY-SA-4.0, the W3C's software and document licences, ODC-By-1.0 and US public
+domain, and AFL++'s documentation text under AGPL-3.0-or-later, as data, never code in the product;
+`core-intel pack info <name>` prints each).
 
 ### Source of the container images
 

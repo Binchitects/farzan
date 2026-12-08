@@ -369,6 +369,37 @@ The fetch needs git and pdftotext and takes about 80 MB and a quarter of an hour
 slowly). Judgments never change, so one fetched is kept; statutes and licence lists are fetched again each week
 (`tools/packs-weekly.py`). The provenance is a hash of each jurisdiction's words, so an unchanged week keeps the pack.
 
+## Software testing: the qa pack
+
+Quality assurance and testing, security testing of your own software included, built by `tools/qa-docs.py` (which also
+fetches its sources) and renewed every week by `tools/packs-weekly.py`. A page's heading names its tool, release and
+area, and every page ends with its source and licence.
+
+| Area (`lang`) | What is in it | Licences |
+|---|---|---|
+| `qa-unit` | pytest, Jest, Vitest, JUnit, TestNG and Mockito (their doc comments), xUnit.net, NUnit, GoogleTest | MIT, EPL-2.0, Apache-2.0, BSD-3-Clause |
+| `qa-functional` | Playwright, Cypress, Selenium, the W3C WebDriver specification, Appium, REST Assured | Apache-2.0, MIT, W3C Software and Document |
+| `qa-performance` | Apache JMeter, Locust | Apache-2.0, MIT |
+| `qa-accessibility` | WCAG 2.2 with its Understanding and Techniques documents (words unchanged; the generated lists of associated techniques and the figures are not copied), axe-core | W3C Document License, MPL-2.0 |
+| `qa-security` | OWASP MASTG, MASVS and MASWE, ZAP, Trivy, AFL++, libFuzzer, Google's fuzzing guides, OSS-Fuzz, NIST SP 800-115, 800-218, 800-218A and IR 8397 | CC-BY-SA-4.0, MIT, Apache-2.0, AGPL-3.0-or-later (AFL++), US government works |
+| `qa-practice` | NIST SP 800-142 and 500-235, Wikipedia's articles on test design, levels, types and management | US government works, CC-BY-SA-4.0 |
+| `qa-standards` | the testing standards of ISO's catalogue, **without their texts** | ODC-By 1.0 |
+
+Each tool is a facet too (`qa-playwright`, `qa-pytest`, `qa-wcag`, ...). Names are symbols: `test.each`, `Page.goto`,
+`color-contrast`, `MASTG-TEST-0001`, `SC 1.4.3`, `ISO/IEC/IEEE 29119-4`.
+
+**Not repeated:** OWASP's testing guide (WSTG), ASVS, Cheat Sheets and Top 10s, CWE and CAPEC are in the security pack;
+`unittest` in python; Go's and Rust's testing in golang and rust. **Left out for their terms or as not fetched:** ISTQB's
+syllabi, OSSTMM, PTES, Postman, k6's, Gatling's and Semgrep's documentation, TestNG's site, REST Assured's wiki, WebDriver BiDi.
+
+```bash
+python3 tools/qa-docs.py --fetch .packwork/qa-sources
+python3 tools/qa-docs.py --from .packwork/qa-sources --out .packwork/docsrc/qa
+core-intel pack build --source qa --work-dir "$PWD/.packwork/docsrc/qa" --out packs/qa-1.0.kpack --version 1.0
+```
+
+The fetch needs git, curl and pdftotext and takes about 600 MB.
+
 ## ISO standards: the iso pack
 
 The `iso` pack is ISO's catalogue of every deliverable, as ISO publishes it in
