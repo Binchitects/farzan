@@ -226,12 +226,20 @@ read-only token. Prometheus, Loki and Alertmanager watch it all.
 
 ## Sponsors and thanks
 
+<a href="https://amnpardaz.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://amnpardaz.com/assets/img/footer/logo-en-dark.svg">
+    <img src="https://amnpardaz.com/assets/icons/header/ap-logo-new-en.svg" alt="APSoft (Amnpardaz)" width="220">
+  </picture>
+</a>
+
 | Sponsor | How they help |
 |---|---|
 | **[APSoft](https://amnpardaz.com)** (Amnpardaz) | Large-scale deployment and testing |
 
 Thank you also to the authors of the open-source software Farzan Arena is built
 on ([the notices](THIRD-PARTY-NOTICES.md)).
+[More thanks, and how to contribute or sponsor →](SPONSORS.md)
 
 ## Learn more
 
