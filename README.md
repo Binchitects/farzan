@@ -224,6 +224,15 @@ gateway. Core Intel mirrors your GitLab with a
 read-only token. Prometheus, Loki and Alertmanager watch it all.
 [The architecture →](docs/architecture.md)
 
+## Sponsors and thanks
+
+| Sponsor | How they help |
+|---|---|
+| **[APSoft](https://amnpardaz.com)** (Amnpardaz) | Large-scale deployment and testing |
+
+Thank you also to the authors of the open-source software Farzan Arena is built
+on ([the notices](THIRD-PARTY-NOTICES.md)).
+
 ## Learn more
 
 [Documentation](docs/README.md) · [The chat](docs/chat.md) ·
