@@ -87,6 +87,7 @@ image_labels:
   deploy/services/lmdeploy.Dockerfile: Apache-2.0
   deploy/services/freetoken.Dockerfile: Apache-2.0
   deploy/services/ollama.Dockerfile: MIT
+  deploy/services/deepinfer.Dockerfile: Apache-2.0 AND MIT
   deploy/services/postgres.Dockerfile: PostgreSQL
   deploy/services/speaches/Dockerfile: MIT
 

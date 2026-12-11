@@ -408,6 +408,39 @@ services:
     healthcheck:
       disable: true
 
+  # DeepInfer (Admin -> Models, engine DeepInfer; github.com/deepseek-ai/DeepInfer, Apache-2.0), experimental and never
+  # run by this project: DeepSeek-V4.1-Flash alone, on NVIDIA SM100 GPUs. DeepInfer ships no server, so Arena's is
+  # services/deepinfer/serve.py, run by the same supervisor (ENGINE_SERVER=deepinfer) in arena-deepinfer, built only when
+  # asked for (deepinfer-build.yml). Off until asked for: COMPOSE_PROFILES=deepinfer.
+  deepinfer:
+    <<: [*service, *gpu]
+    image: arena-deepinfer
+    container_name: deepinfer
+    profiles: [deepinfer]
+    entrypoint: [/bin/sh, /vllm/supervisor.sh]
+    environment:
+      ENGINE_KEY: ${ENGINE_KEY}
+      ENGINE_SERVER: deepinfer
+      CUDA_DEVICE_ORDER: PCI_BUS_ID
+      VLLM_PRESETS: /presets/deepinfer
+      VLLM_STATUS: /status/deepinfer
+      # The server to run (fake-gpu.yml: tools/fake-vllm's).
+      VLLM_BIN: ${DEEPINFER_BIN:-python3 /deepinfer/serve.py}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ./services/vllm:/vllm:ro
+      - ./services/deepinfer:/deepinfer:ro
+      - ./services/gpu-probe.py:/gpu-probe.py:ro
+      - ../tools/fake-vllm:/fake-vllm:ro
+      - ${MODELS_DIR:-./models}:/library:ro
+      - engine:/presets:ro
+      - vllm-status:/status
+    ulimits: { memlock: -1 }
+    shm_size: ${DEEPINFER_SHM:-16gb}
+    # The image has no check of its own: the supervisor is the engine.
+    healthcheck:
+      disable: true
+
   # Ollama (Admin -> Models, engine Ollama; github.com/ollama/ollama, MIT): a GGUF file of the library made into its
   # model (nothing pulled, nothing from ollama.com), the layers that do not fit its GPUs in RAM. One `ollama serve` per
   # model the app wants, on its GPUs, behind a front that asks the engine key (Ollama's own server asks none), run by

@@ -24,7 +24,7 @@ public sealed record EngineCapabilities(string Kind, string Label, bool Managed,
 /// <summary>
 /// The kinds of engine. A new one is a new entry here, a backend in Llm.Api/Models (IEngineBackend: list, load, unload,
 /// sleep, capacity, health), and its advisor; nothing else asks which kind a model is beyond these. vLLM, SGLang, LMDeploy,
-/// Strata, FreeToken and Ollama are one server a model, run by the same supervisor (<see cref="ServerPerModel"/>):
+/// Strata, FreeToken, Ollama and DeepInfer are one server a model, run by the same supervisor (<see cref="ServerPerModel"/>):
 /// only their arguments, launchers and metrics differ.
 /// </summary>
 public static class EngineKinds
@@ -36,6 +36,7 @@ public static class EngineKinds
     public const string Strata = "strata";
     public const string FreeToken = "freetoken";
     public const string Ollama = "ollama";
+    public const string DeepInfer = "deepinfer";
     /// <summary>An OpenAI-compatible server the app does not manage (another vLLM, SGLang, TGI, Ollama, a cloud): Admin → Models → Other GPU servers.</summary>
     public const string External = "external";
 
@@ -71,12 +72,19 @@ public static class EngineKinds
     public static readonly EngineCapabilities OllamaCapabilities = new(Ollama, "Ollama", Managed: true, TensorParallel: false, Sleep: false,
         PrefixCache: false, SlotPinning: false, SpillToRam: true, Replicas: false, KvTiers: [], Backends: ["cuda"], Formats: ["gguf"]);
 
+    /// <summary>
+    /// DeepSeek's DeepInfer, experimental here (never run: no SM100 GPU): DeepSeek-V4.1-Flash alone, data and expert
+    /// parallel over its GPUs, no prefix cache, behind Arena's own server (services/deepinfer/serve.py).
+    /// </summary>
+    public static readonly EngineCapabilities DeepInferCapabilities = new(DeepInfer, "DeepInfer (experimental)", Managed: true, TensorParallel: true, Sleep: false,
+        PrefixCache: false, SlotPinning: false, SpillToRam: false, Replicas: false, KvTiers: [], Backends: ["cuda"], Formats: ["safetensors"]);
+
     public static readonly EngineCapabilities ExternalCapabilities = new(External, "Another server (OpenAI-compatible)", Managed: false, TensorParallel: false,
         Sleep: false, PrefixCache: false, SlotPinning: false, SpillToRam: false, Replicas: false, KvTiers: [], Backends: [], Formats: []);
 
     public static IReadOnlyList<EngineCapabilities> All { get; } =
         [LlamaCppCapabilities, VllmCapabilities, SglangCapabilities, LmdeployCapabilities, StrataCapabilities, FreeTokenCapabilities, OllamaCapabilities,
-        ExternalCapabilities];
+        DeepInferCapabilities, ExternalCapabilities];
 
     /// <summary>A kind's capabilities; null for a kind there is not.</summary>
     public static EngineCapabilities? Of(string? kind) => All.FirstOrDefault(k => k.Kind == kind);
@@ -89,10 +97,10 @@ public static class EngineKinds
     /// file as the kind takes, on its own GPUs, run by the supervisor (services/vllm/supervisor.sh) as the app's desired state
     /// says, with its answers at once in each copy and no slots.
     /// </summary>
-    public static bool ServerPerModel(string? kind) => kind is Vllm or Sglang or Lmdeploy or Strata or FreeToken or Ollama;
+    public static bool ServerPerModel(string? kind) => kind is Vllm or Sglang or Lmdeploy or Strata or FreeToken or Ollama or DeepInfer;
 
     /// <summary>The kinds of <see cref="ServerPerModel"/>, for a query of the models on them.</summary>
-    public static readonly string[] ServerKinds = [Vllm, Sglang, Lmdeploy, Strata, FreeToken, Ollama];
+    public static readonly string[] ServerKinds = [Vllm, Sglang, Lmdeploy, Strata, FreeToken, Ollama, DeepInfer];
 
     /// <summary>The kinds that schedule by a request's priority (vLLM's and SGLang's own field): the chat goes ahead of API keys there.</summary>
     public static bool Priority(string? kind) => kind is Vllm or Sglang;

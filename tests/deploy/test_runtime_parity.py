@@ -94,9 +94,9 @@ def compose_command() -> list[str] | None:
 _configs: dict[tuple[str, ...], dict] = {}
 
 
-# Every feature of deploy/features but the browser agent and DCGM, which compose alone runs.
+# Every feature of deploy/features but the browser agent, DCGM and the experimental DeepInfer, which compose alone runs.
 EVERY_FEATURE = [line.split("|")[0].strip() for line in (DEPLOY / "features").read_text().splitlines()
-                 if line.strip() and not line.startswith("#") and line.split("|")[0].strip() not in ("browser", "dcgm")]
+                 if line.strip() and not line.startswith("#") and line.split("|")[0].strip() not in ("browser", "dcgm", "deepinfer")]
 
 
 def compose_config(*files: str) -> dict:

@@ -723,6 +723,13 @@ full the models kept loaded would make it.
   without drafting: Strata's draft layers are downloads of its own; see
   [deployment.md](deployment.md#engines-and-gpus)), no tiers and no sleep. Its load is read from its metrics, which are
   vLLM's names.
+- **DeepInfer models** (`engineKind: deepinfer`, the `deepinfer` feature):
+  **experimental, never run by this project.** DeepSeek's own engine, for a
+  DeepSeek-V4.1-Flash snapshot on NVIDIA SM100 GPUs (B100, B200, B300, GB200,
+  GB300) and nothing else; the form refuses other models and GPUs. DeepInfer
+  ships no server, so Arena's own runs it: chat completions with thinking and
+  tool calls (read by DeepSeek's deepseek-recipe), text only, no prefix cache,
+  and a response format's schema is asked for in the prompt but not enforced.
 - **FreeToken models** (`engineKind: freetoken`, the `freetoken` feature): a
   GGUF file of one of FreeToken's families (Qwen, Llama, Gemma 4, GLM,
   DeepSeek-V4, MiniMax, gpt-oss and others) or a snapshot, on one GPU (more is

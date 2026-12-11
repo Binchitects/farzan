@@ -35,6 +35,9 @@ services:
   freetoken:
     <<: *gpu
     ulimits: !reset {}
+  deepinfer:
+    <<: *gpu
+    ulimits: !reset {}
   ollama: *gpu
   imagegen: *gpu
   videogen: *gpu

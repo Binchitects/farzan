@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+# arena-deepinfer, built here (services/deepinfer.Dockerfile). Nothing publishes it and `arenactl build --all` leaves it
+# out: it is built only when asked for, by name.
+#
+#   docker compose -f docker-compose.yml -f deepinfer-build.yml --profile deepinfer build deepinfer
+#
+# The build fetches several GB and compiles. Never built or run by this project (no SM100 GPU).
+
+services:
+  deepinfer:
+    build:
+      context: ./services
+      dockerfile: deepinfer.Dockerfile
+      args:
+        BASE_IMAGE: ${DEEPINFER_BASE_IMAGE:-nvidia/cuda:13.2.0-devel-ubuntu24.04}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}

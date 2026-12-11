@@ -221,6 +221,7 @@ on later, put `GITLAB_URL` and `GITLAB_TOKEN` in `.env` and run
 | `scale.yml` | the app as `APP_REPLICAS` replicas ([section 9](#9-several-app-replicas)) |
 | `podman.yml` | rootless Podman: GPUs through CDI, Promtail on the Podman socket, no power limits |
 | `rocm.yml` | AMD GPUs (`/dev/kfd`, `/dev/dri`): llama.cpp's and SGLang's ROCm images, stable-diffusion.cpp's Vulkan image for the picture and video servers, and vLLM's own ROCm image in `VLLM_ROCM_IMAGE` (snapshots only); the app's backend set to `rocm`; no `nvidia-smi` exporter |
+| `deepinfer-build.yml` | builds arena-deepinfer, DeepSeek's DeepInfer (experimental), only when asked for |
 | `fake-gpu.yml` | the real supervisor and launchers of vLLM, SGLang, LMDeploy, Strata, FreeToken and Ollama over a fake engine, with no GPU |
 | `pitr.yml` | Postgres with pgBackRest's WAL archive, for point-in-time recovery |
 | `vllm-build.yml`, `sglang-build.yml`, `lmdeploy-build.yml` | arena-vllm built from PyPI instead of on vLLM's own image, SGLang's image built here, or arena-lmdeploy built from PyPI, for a host that cannot pull theirs |

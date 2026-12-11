@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Llm.Core.Models;
 
 namespace Llm.Api.Models;
@@ -537,6 +538,11 @@ public static class VllmAdvisor
                 problems.Add(new("quantization", $"A GGUF file is quantised already ({p.Quantization ?? "as its file says"}): leave Quantisation empty.", true));
             }
         }
+        // DeepInfer runs one model's weights: a DeepSeek V4 family snapshot (its release names V4.1 Flash alone).
+        if (kind.Kind == EngineKinds.DeepInfer && !$"{p.Architecture} {p.ModelType}".Replace("_", "", StringComparison.Ordinal).Contains("deepseekv4", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add(new("file", $"{label} runs DeepSeek-V4.1-Flash and no other model: choose its snapshot, or run this one on vLLM or SGLang.", true));
+        }
         if (p.Approximate)
         {
             problems.Add(new("memory", $"Its attention is compressed and sparse: the cache figures here are rough. {label} says its real capacity in its log as it starts.", false));
@@ -569,6 +575,10 @@ public static class VllmAdvisor
         {
             problems.Add(new("devices", $"This machine has GPUs {string.Join(", ", devices.Select(d => d.Index))}.", true));
             return new ModelAdvice(profile, limits, recommended, null, problems, hw);
+        }
+        if (kind.Kind == EngineKinds.DeepInfer && group.FirstOrDefault(d => !Regex.IsMatch(d.Name, @"\b(GB?[23]00|B100)\b", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1))) is { } older)
+        {
+            problems.Add(new("devices", $"{label} runs on NVIDIA SM100 GPUs (B100, B200, B300, GB200, GB300): GPU {older.Index} is {older.Name}.", true));
         }
         if (group.FirstOrDefault(d => !kind.Backends.Contains(d.Backend)) is { } other)
         {

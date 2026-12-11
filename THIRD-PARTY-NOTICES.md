@@ -516,6 +516,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `chatterbox-tts` | 0.1.7 | MIT |
 | `cirq-core` | 1.7.0 | Apache-2.0 |
 | `conformer` | 0.3.2 | MIT |
+| `deepseek-recipe` | 0.2.0 | MIT |
 | `diffusers` | 0.41.0 | Apache-2.0 |
 | `duckdb` | 1.5.5 | MIT |
 | `einops` | 0.8.2 | MIT |
@@ -646,6 +647,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `mcr.microsoft.com/dotnet/sdk` | 10.0 | LicenseRef-Distribution-Packages |
 | `mcr.microsoft.com/dotnet/sdk` | 10.0-noble | LicenseRef-Distribution-Packages |
 | `node` | 26.14.0-trixie-slim | LicenseRef-Distribution-Packages |
+| `nvidia/cuda` | 13.2.0-devel-ubuntu24.04 | LicenseRef-Distribution-Packages |
 | `pgvector/pgvector` | 0.8.7-pg16-bookworm | PostgreSQL AND LicenseRef-Distribution-Packages |
 | `python` | 3.12-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim | LicenseRef-Distribution-Packages |

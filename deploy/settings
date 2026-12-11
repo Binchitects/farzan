@@ -41,6 +41,8 @@ LMDEPLOY_SHM         | Models        | size    | 16gb          | LMDeploy's shar
 STRATA_IMAGE         | Models        | text    | ghcr.io/niko1221/strata:0.2.28-cuda13 | Strata's image (the strata feature)
 STRATA_SHM           | Models        | size    | 2gb           | Strata's shared memory
 FREETOKEN_SHM        | Models        | size    | 8gb           | FreeToken's shared memory
+DEEPINFER_BASE_IMAGE | Models        | text    | nvidia/cuda:13.2.0-devel-ubuntu24.04 | The CUDA image arena-deepinfer is built on
+DEEPINFER_SHM        | Models        | size    | 16gb          | DeepInfer's shared memory
 OLLAMA_VERSION       | Models        | text    | 0.40.21       | The Ollama release arena-ollama is built from (the ollama feature; its archive is checked against the SHA-256 in services/ollama.Dockerfile)
 OLLAMA_SHM           | Models        | size    | 1gb           | Ollama's shared memory
 KVCACHE_DIR          | Models        | path    | ./kvcache     | LMCache's disk tier for vLLM models: fast NVMe

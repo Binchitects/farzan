@@ -631,6 +631,18 @@ public sealed class EngineKindTests(AppFixture app) : IDisposable
     }
 
     [Fact]
+    public void DeepInfer_is_one_server_with_its_own_arguments_no_parsers_no_cache_and_no_added_flags()
+    {
+        Assert.True(EngineKinds.ServerPerModel(EngineKinds.DeepInfer) && EngineKinds.ServerKinds.Contains(EngineKinds.DeepInfer));
+        Assert.True(EngineKinds.DeepInferCapabilities is { PrefixCache: false, Sleep: false, Replicas: false, SpillToRam: false });
+        Assert.True(EngineParsers.BuiltIn(EngineKinds.DeepInfer) && !EngineParsers.Sets(EngineKinds.DeepInfer));
+        var model = new LocalModel { Name = "flash", EngineKind = EngineKinds.DeepInfer, File = "hf/deepseek-ai/Flash@abc", Context = 32768, Parallel = 16 };
+        Assert.Equal(["/library/hf/deepseek-ai/Flash@abc", "--max-model-len", "32768", "--max-num-seqs", "16", "--gpu-memory-utilization", "0.9"],
+            ModelCatalog.ServerArgs(model, "/library", 4));
+        Assert.NotNull(EngineFlags.Check(EngineKinds.DeepInfer, "--anything 1"));
+    }
+
+    [Fact]
     public void Each_new_kind_says_what_it_can_do_and_is_one_server_a_model()
     {
         foreach (var kind in new[] { EngineKinds.FreeToken, EngineKinds.Ollama })

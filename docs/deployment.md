@@ -211,6 +211,7 @@ on; its API answers 404; and its background work does not run.
 | `strata` | no | `strata` (with `STRATA_IMAGE`) | an NVIDIA GPU, RAM for the experts that do not fit it |
 | `freetoken` | no | `freetoken` (arena-freetoken, built on `SGLANG_IMAGE`) | an NVIDIA GPU (driver r580+, CUDA 13), RAM for the experts that do not fit it |
 | `ollama` | no | `ollama` (arena-ollama, built from its GitHub release, `OLLAMA_VERSION`) | an NVIDIA GPU, RAM for the layers that do not fit it |
+| `deepinfer` | no | `deepinfer` (experimental, never run here; arena-deepinfer, built only by name) | NVIDIA SM100 GPUs; compose and Podman only |
 | `knowledge` | yes | `embed` | |
 | `core-intel` | yes | `core-intel` | a GitLab |
 | `pictures` | yes | `imagegen` | a GPU |
@@ -650,6 +651,12 @@ how). **no**: missing, with the reason.
   in `strata-data`. Its metrics are vLLM's names, with the engine key. Its CUDA
   13 image holds machine code for RTX 20 to RTX 50 and PTX the driver compiles
   for Hopper (H100, H200) on its first start. Kubernetes: `strata.enabled`.
+- **DeepInfer** (experimental) is off until asked for: the `deepinfer` feature.
+  Nothing publishes or bundles its image; it is built here, from source at a
+  pinned commit (`services/deepinfer.Dockerfile`, several GB, CUDA 13.2):
+  `./arenactl build --with deepinfer --services deepinfer`. **Neither the image
+  nor the engine has been built or run by this project** (it needs SM100 GPUs),
+  so expect to fix things. Docker and Podman only: the Helm chart has none.
 - **FreeToken** is off until asked for: the `freetoken` feature,
   `--with freetoken`. arena-freetoken is built here on `SGLANG_IMAGE`
   (`services/freetoken.Dockerfile`, about 0.4 GB from PyPI): FreeToken 0.2.3

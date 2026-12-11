@@ -78,6 +78,18 @@ services:
     deploy: !reset {}
     devices: !reset []
     shm_size: 64mb
+  deepinfer:
+    image: python:3.13-slim
+    profiles: !reset []
+    environment:
+      # DeepInfer's server needs SM100 GPUs: the fake vLLM answers in its place.
+      DEEPINFER_BIN: ""
+      VLLM_BIN: python3 /fake-vllm/fake_vllm.py
+      FAKE_VLLM_TTFT: ${FAKE_VLLM_TTFT:-0.2}
+      FAKE_VLLM_TPS: ${FAKE_VLLM_TPS:-60}
+    deploy: !reset {}
+    devices: !reset []
+    shm_size: 64mb
   ollama:
     image: python:3.13-slim
     profiles: !reset []

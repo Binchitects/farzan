@@ -869,6 +869,10 @@ Leaderboard for all (a person whose processing is restricted is not scored or
 shown). People are told they are scored: the pages say what is measured and
 from what before any score is shown.
 
+Added 2026-12-11, released with it: models' details in the API as other vendors
+give them; the zero prompt-cache hits; internal models (the embedder) out of
+the API; DeepSeek's inference engine.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,

@@ -78,7 +78,7 @@ export interface EngineInstance {
 }
 
 /** The kinds of engine a chat model runs on (Llm.Core EngineKinds). */
-export type ChatEngineKind = 'llamacpp' | 'vllm' | 'sglang' | 'lmdeploy' | 'strata' | 'freetoken' | 'ollama'
+export type ChatEngineKind = 'llamacpp' | 'vllm' | 'sglang' | 'lmdeploy' | 'strata' | 'freetoken' | 'ollama' | 'deepinfer'
 
 /** The kinds that run one server a model, run by the supervisor. */
 export type ServerKind = Exclude<ChatEngineKind, 'llamacpp'>
@@ -112,6 +112,7 @@ export const serverKinds: Record<ServerKind, {
   strata: { label: 'Strata', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the experts beyond it stay in RAM', parallel: '--parallel', maxParallel: 8 },
   freetoken: { label: 'FreeToken', snapshot: true, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: true, share: '--memory-ratio, of its one GPU; the experts beyond it stay in RAM', parallel: '--max-running-requests', maxParallel: 1024 },
   ollama: { label: 'Ollama', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the layers beyond it stay in RAM', parallel: 'OLLAMA_NUM_PARALLEL', maxParallel: 1024 },
+  deepinfer: { label: 'DeepInfer (experimental)', snapshot: true, gguf: false, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: '--gpu-memory-utilization, of each of its GPUs', parallel: '--max-num-seqs', maxParallel: 1024 },
 }
 
 /** The kinds that run one server a model. */

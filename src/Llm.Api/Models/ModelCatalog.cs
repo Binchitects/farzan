@@ -1162,6 +1162,17 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
         "--parallel", Math.Max(1, m.Parallel).ToString(CultureInfo.InvariantCulture), "--kv", m.KvType.StartsWith("fp8", StringComparison.Ordinal) ? "q8_0" : "f16",
     ];
 
+    /// <summary>
+    /// DeepInfer's arguments for a DeepSeek-V4.1-Flash snapshot's folder: its context, answers at once and the share of each
+    /// GPU. Arena's server around it (services/deepinfer/serve.py) takes them, and runs one process on each GPU it is given.
+    /// </summary>
+    public static IReadOnlyList<string> DeepInferArgs(LocalModel m, string library) =>
+    [
+        library.TrimEnd('/') + "/" + m.File, "--max-model-len", m.Context.ToString(CultureInfo.InvariantCulture),
+        "--max-num-seqs", Math.Max(1, m.Parallel).ToString(CultureInfo.InvariantCulture),
+        "--gpu-memory-utilization", (m.GpuMemoryUtilization ?? VllmAdvisor.DefaultUtilization).ToString("0.###", CultureInfo.InvariantCulture),
+    ];
+
     /// <summary>A model's server's arguments, by its kind (vLLM's, SGLang's, LMDeploy's, Strata's, FreeToken's or Ollama's); its parsers by its family.
     /// <paramref name="trained"/>: the context it was trained for, when YaRN stretches it past that (<see cref="Stretch"/>).</summary>
     public static IReadOnlyList<string> ServerArgs(LocalModel m, string library, int tp, ParserFamily? family = null, int? trained = null, string? architecture = null)
@@ -1173,6 +1184,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             EngineKinds.Strata => StrataArgs(m, library),
             EngineKinds.FreeToken => FreeTokenArgs(m, library, trained),
             EngineKinds.Ollama => OllamaArgs(m, library),
+            EngineKinds.DeepInfer => DeepInferArgs(m, library),
             _ => VllmArgs(m, library, tp, family, trained, architecture),
         };
         // The admin's own options (Advanced): each engine's flags as its help names them, after the app's own (which they cannot set).

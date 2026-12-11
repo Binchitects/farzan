@@ -432,6 +432,16 @@ def build_images(engine: Engine, profiles: list[str], pull: bool = True, service
             others.remove("sglang")
             step("the SGLang engine's image (sglang-build.yml, from PyPI)")
             attempt("sglang", lambda: compose.run("build", "sglang", extra=("sglang-build.yml",)))
+        # DeepInfer's image (several GB, compiled; experimental) is built only when asked for by name; else it is left out.
+        if "deepinfer" in others:
+            others.remove("deepinfer")
+            if services and "deepinfer" in services:
+                step("the DeepInfer engine's image (deepinfer-build.yml, from source)")
+                attempt("deepinfer", lambda: compose.run("build", "deepinfer", extra=("deepinfer-build.yml",)))
+            elif not engine.has_image(svcs["deepinfer"].get("image", "")):
+                warn("deepinfer: its image is built only by name (./arenactl build --with deepinfer --services deepinfer)")
+                if keep_going:
+                    failed.add("deepinfer")
         step(f"the release's own images: {len(built)} built ({engine.name} compose build)")
         if "core-intel" in built:
             # core-intel's sqlite-vec, fetched here and checked against its pinned SHA-256: the image takes this copy, so its
@@ -662,7 +672,7 @@ def cmd_bundle(a) -> int:
 # ----------------------------------------------------------------------------- publish (GitHub Packages)
 REGISTRY = "ghcr.io/binchitects/farzan"
 # The images built by a compose file of their own: each feature's engine image, and point-in-time recovery's Postgres.
-OWN_BUILD_FILES = ("lmdeploy-build.yml", "sglang-build.yml", "pitr.yml")
+OWN_BUILD_FILES = ("lmdeploy-build.yml", "sglang-build.yml", "deepinfer-build.yml", "pitr.yml")
 IMAGES_MARK = ("<!-- images -->", "<!-- /images -->")
 
 
@@ -674,7 +684,7 @@ def own_images(engine: Engine) -> list[tuple[str, str]]:
         rows: dict[str, str] = {}
         for extra in ((),) + tuple((f,) for f in OWN_BUILD_FILES if (DEPLOY / f).exists()):
             out = output(compose.cmd("config", "--format", "json", extra=extra), cwd=DEPLOY,
-                         env={**compose.env(), "COMPOSE_PROFILES": ",".join(profiles + ["sglang", "lmdeploy"])})
+                         env={**compose.env(), "COMPOSE_PROFILES": ",".join(profiles + ["sglang", "lmdeploy", "deepinfer"])})
             if out is None:
                 raise Stop("compose could not read deploy/docker-compose.yml" + (f" with {extra[0]}" if extra else ""))
             for name, svc in json.loads(out).get("services", {}).items():
