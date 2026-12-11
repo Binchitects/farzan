@@ -9,7 +9,7 @@
 #
 # Build arguments:
 #   BASE_IMAGE         the base: SGLang's own image (lmsysorg/sglang:v0.5.23-cu130-runtime), as the sglang service runs
-#   FREETOKEN_VERSION  the FreeToken release, pinned (0.2.3)
+#   FREETOKEN_VERSION  the FreeToken release, pinned (0.2.4)
 #   PIP_INDEX_URL      a PyPI mirror the admin names in place of pypi.org: empty (the default) keeps pypi.org
 #
 # FreeToken goes into the image's own Python (SGLang's, /opt/sglang), with no resolve of its dependencies (--no-deps):
@@ -27,7 +27,7 @@ LABEL org.opencontainers.image.licenses="(AGPL-3.0-only OR LicenseRef-Farzan-Com
       org.opencontainers.image.vendor="Binchitects" \
       org.opencontainers.image.source="https://github.com/Binchitects/farzan"
 
-ARG FREETOKEN_VERSION=0.2.3
+ARG FREETOKEN_VERSION=0.2.4
 ARG PIP_INDEX_URL=
 
 # Checked by its version and imports: FreeToken's server looks for a GPU, which a build has none of. pip's cache is kept

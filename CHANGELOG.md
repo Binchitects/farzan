@@ -15,6 +15,49 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.6.0 (2026-12-11)
+
+Benchmarks for models, a scorecard for how using AI is going, and a skill profile for each person. Prompt cache hits
+that engines never reported are now counted, and the models API says much more about each model.
+
+Tested with stand-in engines and models. The cache flags were not run against a real vLLM or SGLang model, and no offline
+bundle was built or installed for this release (the installer did not change).
+
+### :rocket: Epics and highlights
+
+- **Benchmark any model** (Admin → Benchmarks): bundles of tasks scored exactly, by pattern, by running code in the
+  sandbox or by a judge model; runs compare models on score, speed, tokens and cost, and a failed critical guardrail
+  test is said.
+- **One scorecard** (Admin → Scorecard): five domains, week by week, from what Arena already holds, with what it cannot
+  measure left out rather than counted as zero. A week leaves as slides and as a workbook whose scores are formulas.
+- **Skills for each person** (Your account), from the kinds of work they did and on how many days. **Everyone is ranked
+  on the Leaderboard** by name and score: tell your people before you rely on it, and check what your law requires.
+
+### :sparkles: New features & Enhancements
+
+- A weekly two-question pulse on Your account; only totals are shown.
+- `/v1/models` says each model's context window, longest answer, modalities, abilities and prices, under the names
+  OpenAI, OpenRouter, vLLM, Anthropic and Groq use.
+- **The offline bundle is made much faster at a release's tag:** `./arenactl bundle` (and `install` or `upgrade` from a
+  checkout) pulls the published images instead of building them.
+- **DeepSeek's DeepInfer engine, experimental:** for DeepSeek-V4.1-Flash on NVIDIA SM100 GPUs only, with Arena's own
+  server around it. Its image and engine were never built or run here.
+- Plugins can carry benchmarks.
+- A person's data export holds their skill weeks and pulse answers.
+
+### :bug: Bugs fixed
+
+- **Prompt cache hits were booked as zero on vLLM, SGLang and FreeToken:** the engines are now started so that they say
+  what their cache served. Engines pick this up when they are next started; a GPU server of your own needs
+  `--enable-prompt-tokens-details` (vLLM) or `--enable-cache-report` (SGLang).
+- **Claude Code missed the prefix cache on every request:** its billing line, which changes each time, is taken off the
+  system prompt before it reaches an engine.
+
+### :boom: Breaking changes & Deprecations
+
+- **`/v1/embeddings` is no longer served to API keys**, and the embeddings model is in no model list. It is the app's
+  own, for its knowledge search. A tool that made embeddings with an Arena key needs another source for them.
+
 ## v8.5.4 (2026-12-08)
 
 Two faults an upgrade met on a host with point-in-time recovery: a rollback that left Postgres restarting, and an

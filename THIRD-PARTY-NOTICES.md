@@ -623,7 +623,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 |---|---|---|
 | `blender` | 4.5.14 | GPL-2.0-or-later |
 | `elan` | 4.2.4 | Apache-2.0 OR MIT |
-| `freetoken` | 0.2.3 | Apache-2.0 |
+| `freetoken` | 0.2.4 | Apache-2.0 |
 | `gitleaks` | 8.30.1 | MIT |
 | `lean4` | 4.35.0 | Apache-2.0 |
 | `lmdeploy` | 0.18.0 | Apache-2.0 |

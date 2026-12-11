@@ -659,7 +659,7 @@ how). **no**: missing, with the reason.
   so expect to fix things. Docker and Podman only: the Helm chart has none.
 - **FreeToken** is off until asked for: the `freetoken` feature,
   `--with freetoken`. arena-freetoken is built here on `SGLANG_IMAGE`
-  (`services/freetoken.Dockerfile`, about 0.4 GB from PyPI): FreeToken 0.2.3
+  (`services/freetoken.Dockerfile`, about 0.4 GB from PyPI): FreeToken 0.2.4
   (Apache-2.0, github.com/FlashML-org/FreeToken) goes into SGLang's own Python
   with no resolve of its dependencies, so PyTorch 2.14.1 for CUDA 13, Triton,
   FlashInfer 0.7.2 (with its kernels for every GPU) and CUDA 13's `nvcc` are the
