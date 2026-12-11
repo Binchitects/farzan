@@ -38,17 +38,19 @@ import { DataRights, YourData } from './account-data'
 import { AskForAccess } from './account-access'
 import { CodeHosts } from './account-code-hosts'
 import { PoliciesToRead } from './account-policies'
+import { WeeklyPulse, YourSkills } from './account-skills'
 import { VoiceSection } from './account-voice'
 
 export function AccountPage() {
   const me = useOutletContext<Me>()
   return (
     <>
-      <PageHeader title="Your account" description="Your profile, API key, answers, voice, memory, sign-in security and appearance." />
+      <PageHeader title="Your account" description="Your profile, skills, API key, answers, voice, memory, sign-in security and appearance." />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-6">
           <PoliciesToRead />
           <Profile me={me} />
+          <WeeklyPulse />
           <ApiKey />
           {mayUse(me, 'feature.api_keys') && <OwnKeys />}
           <Answers />
@@ -60,6 +62,7 @@ export function AccountPage() {
           <DataRights />
         </div>
         <div className="grid content-start gap-6">
+          <YourSkills />
           <Connections />
           <CodeHosts />
           <PushDevices />

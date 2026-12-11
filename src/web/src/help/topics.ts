@@ -436,10 +436,11 @@ export const topics = {
 
   leaderboard: {
     title: 'Leaderboard',
-    about: 'The company\'s models on its own questions: people compare two models blind in the chat and vote. Each vote moves an Elo rating.',
+    about: 'The company\'s models on its own questions (compared blind in the chat, each vote moving an Elo rating), and its people by the skills they have practised.',
     parts: [
       { name: 'Models by rating', text: 'Each model\'s rating, wins, losses, ties and win rate.' },
       { name: 'Compare', text: 'How votes are cast: **Compare** in the chat\'s message box sends a question to two models, their names hidden until you vote.' },
+      { name: 'People by skills', text: 'Each person\'s score, level and strongest skill, from the kinds of work they did in Arena and on how many days. **Your account → Your skills** says how yours is worked out. It is not a judgement of anyone\'s work.' },
     ],
     tasks: [{ title: 'Cast a vote', steps: ['Open the chat and press **Compare**.', 'Send a question and read both answers.', 'Vote for the better one, a tie, or both bad. The names show after your vote.'] }],
     manual: { doc: 'chat', section: 'what-it-does' },
@@ -464,14 +465,16 @@ export const topics = {
 
   account: {
     title: 'Your account',
-    about: 'Your profile, API key, answers, memory, sign-in security and appearance.',
+    about: 'Your profile, skills, API key, answers, memory, sign-in security and appearance.',
     parts: [
+      { name: 'Your skills', text: 'What is counted, then your score and level, each skill, what moved since last week, your history, and what would move each skill next.' },
+      { name: 'This week\'s pulse', text: 'Two questions, 1 to 5. Only totals are shown, and only when at least 3 people answered. You need not answer.' },
       { name: 'API key', text: 'Your key for your tools. **New key** replaces it (five an hour at most); the old one stops working at once. **Rate limits**: the requests and tokens it may use a minute, what it used in the last one, and what the gateway refused in the last day (HTTP 429: wait as long as its Retry-After says).' },
       { name: 'Answers', text: 'How long answers are, in every chat: Short, Normal or Thorough.' },
       { name: 'Memory', text: 'What the chat remembers about you. Add, edit or delete one, **Forget everything**, or turn memory off. Nobody else sees it, admins included.' },
       { name: 'Appearance', text: 'Your colour theme (Arena, Sakura, Midnight, Copper, Forest, Ocean or Lavender, or VS Code\'s: Dark+ and Light+, Modern, Monokai, Solarized, One Dark Pro, Dracula, GitHub, Nord, High Contrast; each light and dark), which follows you to every device; light, dark or the system\'s and the width, remembered on this device.' },
       { name: 'Easier to see', text: 'More contrast, a larger text or page, strong focus rings, no motion, and colour-blind safe colours (blue and orange for good and bad), over any colour theme; remembered on this device.' },
-      { name: 'Your data', text: 'A zip of your chats, files, assistants, tasks and settings, and how long chats are kept.' },
+      { name: 'Your data', text: 'A zip of your chats, files, assistants, tasks, settings, skills and pulse answers, and how long chats are kept.' },
       { name: 'Connections', text: 'Your own account at services the chat\'s tools work with (plugins). Only you can use what you connect.' },
       { name: 'Push notifications', text: 'The bell\'s news on this device, even with the app closed. **Turn on for this device**, send a test, or remove a device.' },
       { name: 'Two-factor sign-in and Password', text: 'A code from your phone at every sign-in, and your password. People who sign in with the company directory or company sign-in change these there.' },

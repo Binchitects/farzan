@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { TimeWindow } from '@/components/app/time-window'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type ColumnDef } from '@/components/ui/data-table'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -13,6 +14,7 @@ import { api, ApiError } from '@/lib/api'
 import { formatValue } from '@/lib/format'
 import { allTime, reportPresets } from '@/lib/time'
 import { useTimeWindow } from '@/lib/use-time-window'
+import { weekText } from '@/pages/admin/scorecard-api'
 
 /** A model's place: its Elo rating and its votes ("ties" counts tie and both bad; "bad" the second alone). */
 export interface Standing {
@@ -90,7 +92,7 @@ export function LeaderboardPage() {
     <>
       <PageHeader
         title="Leaderboard"
-        description="The company's models on its own questions: people compare two models in the chat, blind, and vote for the better answer. Each vote moves an Elo rating."
+        description="The company's models on its own questions (compared blind in the chat, each vote moving an Elo rating), and its people by the skills they have practised."
         actions={!hidden && <TimeWindow value={time.range} onChange={time.set} presets={[allTime, ...reportPresets]} />}
       />
       {q.isPending && <PageSkeleton />}
@@ -122,6 +124,70 @@ export function LeaderboardPage() {
             </CardContent>
           </Card>
         ))}
+      {!hidden && <People />}
     </>
+  )
+}
+
+interface Ranked {
+  id: string
+  name: string
+  score: number
+  level: string
+  topSkill: string | null
+}
+
+type Place = Ranked & { place: number; me: boolean }
+
+const peopleColumns: ColumnDef<Place>[] = [
+  { id: 'place', header: '#', accessorKey: 'place', meta: { className: 'tabular-nums text-muted-foreground' } },
+  {
+    id: 'name',
+    header: 'Person',
+    accessorKey: 'name',
+    cell: ({ row: { original: p } }) => (
+      <span className="inline-flex items-center gap-1.5 font-medium">
+        {p.place === 1 && <Trophy className="size-3.5 text-warning-ink" aria-label="First" />}
+        {p.name}
+        {p.me && <Badge variant="secondary">You</Badge>}
+      </span>
+    ),
+  },
+  { id: 'score', header: 'Score', accessorFn: (p) => Math.round(p.score), meta: { className: 'text-right font-semibold tabular-nums' } },
+  { id: 'level', header: 'Level', accessorKey: 'level' },
+  { id: 'top', header: 'Strongest skill', accessorFn: (p) => p.topSkill ?? '' },
+]
+
+/** The people by what they have practised (Your account says how it is worked out). */
+function People() {
+  const q = useQuery({
+    queryKey: ['arena', 'people'],
+    queryFn: ({ signal }) => api<{ week: string | null; people: Ranked[]; me: string }>('/api/arena/people', { signal }),
+    retry: false,
+  })
+  if (!q.data) return q.error ? <QueryError error={q.error} retry={() => q.refetch()} /> : null
+  const { people, me, week } = q.data
+  if (people.length === 0) return null
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>People by skills</CardTitle>
+        <CardDescription>
+          From the kinds of work each person did in Arena and on how many days, not from volume or from what they wrote.{week ? ` As of ${weekText(week)}.` : ''} It says what was
+          practised here, not how good anyone's work is. <Link to="/account#skills" className="font-medium text-foreground underline-offset-2 hover:underline">Your skills</Link>
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <DataTable
+          columns={peopleColumns}
+          data={people.map((p, i) => ({ ...p, place: i + 1, me: p.id === me }))}
+          noun="people"
+          label="People"
+          compact
+          getRowId={(p) => p.id}
+          initialSorting={[{ id: 'place', desc: false }]}
+        />
+      </CardContent>
+    </Card>
   )
 }

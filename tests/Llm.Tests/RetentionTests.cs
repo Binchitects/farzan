@@ -206,6 +206,9 @@ public sealed class RetentionTests(AppFixture app)
                 Response = Llm.Api.Gateway.PromptLogWriter.Zip(System.Text.Json.Nodes.JsonNode.Parse("""{"finish_reason":"stop","message":{"role":"assistant","content":"Fixed.","reasoning_content":"The semicolon."}}""")!),
             });
             db.PromptLogFiles.Add(new Llm.Core.Chat.PromptLogFile { EntryId = line.Id, Name = "picture-1.png", ContentType = "image/png", Data = [1, 2, 3] });
+            var week = new DateOnly(2026, 11, 30);
+            db.PersonSkillWeeks.Add(new Llm.Core.Scorecard.PersonSkillWeek { Week = week, UserId = annId, Score = 42, Level = "Practised", Skills = """[{"key":"research","score":70}]""" });
+            db.PulseAnswers.Add(new Llm.Core.Scorecard.PulseAnswer { Week = week, UserId = annId, Satisfaction = 4, Helped = 5, At = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
         var file = await UploadAsync(ann, "plan.txt", "step one, step two");
@@ -221,6 +224,8 @@ public sealed class RetentionTests(AppFixture app)
         Assert.Contains("\"colorTheme\": \"copper\"", zip["person.json"], StringComparison.Ordinal);
         Assert.Contains("assistants.json", zip.Keys);
         Assert.Contains("workflows.json", zip.Keys);
+        Assert.Contains("\"level\": \"Practised\"", zip["skills.json"], StringComparison.Ordinal);
+        Assert.Contains("\"helped\": 5", zip["pulse.json"], StringComparison.Ordinal);
         var md = zip.Single(e => e.Key.EndsWith(".md", StringComparison.Ordinal)).Value;
         Assert.Contains("## You", md, StringComparison.Ordinal);
         Assert.Contains("Read my plan", md, StringComparison.Ordinal);

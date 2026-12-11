@@ -98,6 +98,12 @@ public sealed class DataExport(AppDbContext db, AccessService access)
             }
         }
 
+        // What is worked out about them: each week's skills; and their own answers to the weekly pulse.
+        var skillWeeks = await db.PersonSkillWeeks.AsNoTracking().Where(w => w.UserId == user.Id).OrderBy(w => w.Week).ToListAsync(ct);
+        await JsonAsync(zip, "skills.json", skillWeeks.Select(w => new { w.Week, w.Score, w.Level, skills = JsonNode.Parse(w.Skills) }), ct);
+        var pulse = await db.PulseAnswers.AsNoTracking().Where(a => a.UserId == user.Id).OrderBy(a => a.Week).ToListAsync(ct);
+        await JsonAsync(zip, "pulse.json", pulse.Select(a => new { a.Week, a.Satisfaction, a.Helped, a.At }), ct);
+
         var names = new Dictionary<Guid, string>();
         foreach (var file in await db.ChatAttachments.AsNoTracking().Where(a => a.UserId == user.Id).OrderBy(a => a.CreatedAt).Select(a => new { a.Id, a.FileName }).ToListAsync(ct))
         {
@@ -148,6 +154,8 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         files/          every file: the file itself, and the text the model read (.txt)
         api-prompts.json what they asked with their API keys and the answers (the prompt log, while it keeps them)
         api-prompts/    each of those requests whole, when kept so: what it sent and the answer, with its pictures
+        skills.json     their skills as worked out each week
+        pulse.json      their answers to the weekly pulse
         {(hidden ? "\nChats with a deletedAt were deleted by the person while on legal hold, and kept.\n" : "")}
         """;
 
