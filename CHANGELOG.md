@@ -20,8 +20,10 @@ Sections used:
 Benchmarks for models, a scorecard for how using AI is going, and a skill profile for each person. Prompt cache hits
 that engines never reported are now counted, and the models API says much more about each model.
 
-Tested with stand-in engines and models. The cache flags were not run against a real vLLM or SGLang model, and no offline
-bundle was built or installed for this release (the installer did not change).
+Tested with stand-in engines and models, and on one RTX 3090 with the real engines named below. Qwen 4 35B (35 GB at
+4 bits) was run for real only where it fits that GPU (llama.cpp, FreeToken, Ollama); vLLM was run on its architecture
+with random weights cut to four layers, and SGLang was not run. The offline bundle was not built or installed for
+this release.
 
 ### :rocket: Epics and highlights
 
@@ -35,6 +37,12 @@ bundle was built or installed for this release (the installer did not change).
 
 ### :sparkles: New features & Enhancements
 
+- **Qwen 4 35B on more engines.** FreeToken moves to 0.2.4 (0.2.3 stopped at the model's tensor names) and answers with the
+  real model and reports its prompt cache; Ollama is given every part of a split GGUF (it refused one before); vLLM and
+  SGLang load a Qwen 4 snapshot with the plain tokenizer Qwen ships beside the model's own, whose code Arena does not
+  run (before, vLLM loaded the model and refused every chat). Strata runs only its own published Qwen 4 builds (or
+  Unsloth's UD-Q4_K_XL), not the UD-Q4_K_M file; LMDeploy has no Qwen 4 release yet. vLLM keeps Qwen 4's n-gram table
+  in locked host memory, and it did not fit in the 44 GB free on the test host: size a host for it.
 - A weekly two-question pulse on Your account; only totals are shown.
 - `/v1/models` says each model's context window, longest answer, modalities, abilities and prices, under the names
   OpenAI, OpenRouter, vLLM, Anthropic and Groq use.

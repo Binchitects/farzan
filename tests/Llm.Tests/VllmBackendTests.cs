@@ -451,6 +451,7 @@ public sealed class VllmBackendTests : IDisposable
         await using var container = new ContainerBuilder("python:3.13-slim")
             .WithResourceMapping(From("deploy", "services", "vllm", "supervisor.sh"), DotNet.Testcontainers.Builders.FilePath.Of("/vllm/supervisor.sh"))
             .WithResourceMapping(From("deploy", "services", "vllm", "vllm-helper.py"), DotNet.Testcontainers.Builders.FilePath.Of("/vllm/vllm-helper.py"))
+            .WithResourceMapping(From("deploy", "services", "vllm", "plain_tokenizer.py"), DotNet.Testcontainers.Builders.FilePath.Of("/vllm/plain_tokenizer.py"))
             .WithResourceMapping(From("deploy", "services", "gpu-probe.py"), DotNet.Testcontainers.Builders.FilePath.Of("/gpu-probe.py"))
             .WithResourceMapping(From("tools", "fake-vllm", "fake_vllm.py"), DotNet.Testcontainers.Builders.FilePath.Of("/fake-vllm/fake_vllm.py"))
             .WithResourceMapping(From("tools", "fake-vllm", "vllm"), DotNet.Testcontainers.Builders.FilePath.Of("/fake-vllm/vllm"))
