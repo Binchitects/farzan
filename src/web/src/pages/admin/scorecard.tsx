@@ -172,7 +172,7 @@ function Sheet({ card, view, domain }: { card: Week; view: ScorecardView; domain
             <BandBadge band={card.score.band} />
           </CardTitle>
           <CardDescription>
-            {card.preview ? 'This week so far: not kept.' : weekText(card.week)} From {Math.round(card.score.covered * 100)}% of what it covers. On track from {card.onTrack}, at risk from {card.atRisk}.
+            {card.preview ? 'This week so far: not kept.' : `${weekText(card.week)}.`} From {Math.round(card.score.covered * 100)}% of what it covers. On track from {card.onTrack}, at risk from {card.atRisk}.
           </CardDescription>
         </CardHeader>
         {history.length > 1 && (
