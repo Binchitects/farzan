@@ -745,7 +745,7 @@ from Qt's installer, taken by hand when a Qt release comes (`--packs qt`
 builds it again).
 
 To run it every week, `tools/systemd/` has a user service and timer
-(Saturdays at 02:00): copy both into `~/.config/systemd/user/`, then
+(Fridays at 02:00): copy both into `~/.config/systemd/user/`, then
 `systemctl --user enable --now arena-packs-weekly.timer`.
 
 ## Building a pack
