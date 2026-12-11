@@ -124,9 +124,11 @@ A search can ask for one version: `lang="qt4"`, `"qt5"` or `"qt6"` scopes
 
 Build it from the offline documentation, unpacked as `qt4/` (Qt 4's
 `doc/html`), `qt5/` (`Docs/Qt-5.15.2/<module>`) and `qt6/` (`<module>`) under
-one directory. The directory is not a git checkout and there is nothing to
-`--fetch`: the pack records the three releases as its provenance
-(`qt4=4.8.7,qt5=5.15.2,qt6=6.10.3`).
+one directory. The directory is not a git checkout and `core-intel` has nothing
+to `--fetch`: the pack records the three releases as its provenance
+(`qt4=4.8.7,qt5=5.15.2,qt6=6.12.1`). The weekly run (below) keeps `qt6/` at the
+newest final Qt 6 release itself, from the documentation archives on
+download.qt.io; Qt 4 and Qt 5 are finished and their folders stay as they are.
 
 ```bash
 core-intel pack build --source qt --work-dir .packwork/docsrc/qt --out qt.kpack --version 1.0
@@ -740,9 +742,9 @@ Older weeks stay in `packs/` (an installation may have one loaded);
 overlap something else; `--proxy http://HOST:PORT` sends the downloads through
 a proxy. `--library DIR` renews the packs/ and .packwork/ of another checkout
 (the live one, whose packs/ the stack and the bundle read) with this checkout's code, so a clean worktree of
-main can run it while the live checkout has edits of its own. Qt's pack is not in the weekly run: its offline documentation comes
-from Qt's installer, taken by hand when a Qt release comes (`--packs qt`
-builds it again).
+main can run it while the live checkout has edits of its own. Qt is renewed like
+the others: when download.qt.io has a newer final release of Qt 6, its
+documentation archives are fetched, each checked against its SHA-1.
 
 To run it every week, `tools/systemd/` has a user service and timer
 (Fridays at 02:00): copy both into `~/.config/systemd/user/`, then

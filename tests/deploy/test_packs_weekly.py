@@ -7,12 +7,16 @@ pack unchanged this week where it was released before), and pruning to the two n
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import io
 import json
 import os
 import sqlite3
+import tarfile
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -30,6 +34,74 @@ def pack(path: Path, name: str, version: str, docs: int = 100, model: str = "nom
     con.commit()
     con.close()
     return path
+
+
+class QtFetch(unittest.TestCase):
+    """Qt 6's documentation from a download.qt.io of the test's own."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.saved = pw.WORK, pw.DOCSRC, pw.PACKS, pw.get, pw.download
+        base = Path(self.tmp.name)
+        pw.WORK, pw.DOCSRC = base / "work", base / "work" / "docsrc"
+        self.files, self.released, self.downloaded = {}, ["6.12/6.12.1/"], []
+        pw.get, pw.download = self.get, self.download
+
+    def tearDown(self):
+        pw.WORK, pw.DOCSRC, pw.PACKS, pw.get, pw.download = self.saved
+        self.tmp.cleanup()
+
+    def get(self, url):
+        if url == pw.QT_REPOSITORIES:
+            return "".join(f'<a href="qt6_{v}_unix_line_endings_src{s}/">x</a>' for v, s in
+                           [("693", ""), ("6121", ""), ("6121", "_qt3d"), ("6130", "")]).encode()
+        if url.startswith(pw.QT_RELEASES):
+            if url[len(pw.QT_RELEASES):] not in self.released:
+                raise urllib.error.HTTPError(url, 404, "no", None, io.BytesIO())
+            return b""
+        if url.endswith("Updates.xml"):
+            module = "qt3d" if "_qt3d/" in url else "qtcore"
+            return (f"<Updates><PackageUpdate><Name>qt.qt6.6121.doc.{module}</Name><Version>6.12.1-0-1</Version>"
+                    f"<DownloadableArchives>{module}-documentation.tar.xz</DownloadableArchives></PackageUpdate>"
+                    "<PackageUpdate><Name>qt.qt6.6121.qtcore</Name><Version>1</Version>"
+                    "<DownloadableArchives>source.tar.xz</DownloadableArchives></PackageUpdate></Updates>").encode()
+        name = url.rsplit("/", 1)[1]
+        self.assertTrue(name.endswith(".sha1"), url)
+        return hashlib.sha1(self.archive(name[:-5])).hexdigest().encode()
+
+    def archive(self, file):
+        if file not in self.files:
+            module = file.removeprefix("6.12.1-0-1").removesuffix("-documentation.tar.xz")
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w:xz") as tar:
+                member = tarfile.TarInfo(f"{module}/{module}.index")
+                tar.addfile(member, io.BytesIO(b""))
+            self.files[file] = data.getvalue()
+        return self.files[file]
+
+    def download(self, url, dest):
+        self.downloaded.append(dest.name)
+        dest.write_bytes(self.archive(dest.name))
+
+    def test_The_newest_final_release_is_unpacked_once_beside_the_finished_ones(self):
+        qt = pw.DOCSRC / "qt"
+        (qt / "qt5").mkdir(parents=True)
+        (qt / "qt6" / "gone").mkdir(parents=True)
+        self.assertEqual("Qt 6.12.1", pw.fetch_qt(True))  # 6.13.0 is listed but not released
+        self.assertEqual([], self.downloaded)
+        self.assertIsNone(pw.fetch_qt(False))
+        self.assertEqual(["qt3d", "qtcore"], sorted(p.name for p in (qt / "qt6").iterdir()))
+        self.assertTrue((qt / "qt5").is_dir())
+        self.assertEqual(2, len(self.downloaded))
+        self.assertIsNone(pw.fetch_qt(False))
+        self.assertEqual(2, len(self.downloaded))
+
+    def test_An_archive_that_is_not_what_its_sum_names_leaves_the_last_one(self):
+        (pw.DOCSRC / "qt" / "qt6" / "kept").mkdir(parents=True)
+        pw.download = lambda url, dest: dest.write_bytes(b"cut short")
+        with self.assertRaisesRegex(RuntimeError, "SHA-1"):
+            pw.fetch_qt(False)
+        self.assertTrue((pw.DOCSRC / "qt" / "qt6" / "kept").is_dir())
 
 
 class PacksWeekly(unittest.TestCase):
