@@ -280,6 +280,13 @@ class BundleTests(unittest.TestCase):
         cmd = made[-1]
         self.assertIn("lmdeploy", cmd[cmd.index("--without") + 1].split(","))
 
+    def test_deepinfer_is_left_out_while_its_image_was_not_built_by_name(self):
+        arenactl, made, args = self.bundle(set())
+        arenactl.Engine.has_image = lambda self, ref: ref != "arena-deepinfer"
+        arenactl.cmd_bundle(args)
+        cmd = made[-1]
+        self.assertIn("deepinfer", cmd[cmd.index("--without") + 1].split(","))
+
     def test_features_that_need_a_failed_one_go_too(self):
         arenactl, made, args = self.bundle({"core-intel"}, without="lean")
         arenactl.cmd_bundle(args)

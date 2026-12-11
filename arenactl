@@ -685,6 +685,11 @@ def cmd_bundle(a) -> int:
             warn(f"left out of the bundle, their images not built or pulled here: {', '.join(gone)}"
                  + (f"; and {', '.join(needing)}, which need them" if needing else "")
                  + ". The bundle is made without them; build them and make it again to have them.")
+    # DeepInfer's image is built only by name (it is experimental, and its build is many GB): a bundle has it when it was.
+    if "deepinfer" in profiles and not engine.has_image("arena-deepinfer"):
+        profiles = choose_features(None, ",".join(["deepinfer"] + ([a.without] if a.without else [])), all_=True)
+        a.without = ",".join(sorted({f["id"] for f in features()} - set(profiles)))
+        warn("left out of the bundle: deepinfer, whose image is built only by name (./arenactl build --with deepinfer --services deepinfer)")
     no_known = False
     if release_tag_missing():
         if (ROOT / ".git").exists() and shutil.which("git"):
