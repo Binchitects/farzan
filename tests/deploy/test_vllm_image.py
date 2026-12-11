@@ -101,7 +101,7 @@ class VllmImageTests(unittest.TestCase):
             text = path.read_text()
             self.assertIn('ENTRYPOINT ["/bin/sh", "/vllm/supervisor.sh"]', text, path.name)
             self.assertIn("HF_HUB_OFFLINE=1", text, path.name)
-            self.assertIn("COPY vllm/supervisor.sh vllm/vllm-helper.py vllm/serve.py vllm/gguf_config.py /vllm/", text, path.name)
+            self.assertIn("COPY vllm/supervisor.sh vllm/vllm-helper.py vllm/serve.py vllm/gguf_config.py vllm/plain_tokenizer.py /vllm/", text, path.name)
             for line in re.findall(r"(?m)^COPY (.+)$", text):
                 for src in line.split()[:-1]:
                     self.assertTrue((context / src).exists(), src)

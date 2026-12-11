@@ -34,7 +34,13 @@ def args(argv: list[str]) -> list[str]:
     """SGLang's arguments: a GGUF file's tokenizer folder added (written first), else as given; a ValueError says why not."""
     if "--model-path" not in argv[:-1]:
         return argv
-    path = argv[argv.index("--model-path") + 1]
+    at = argv.index("--model-path") + 1
+    path = argv[at]
+    import plain_tokenizer
+
+    # A Qwen 4 snapshot: with the plain tokenizer it ships, in place of the code in its repository (plain_tokenizer.py).
+    if plain_tokenizer.needed(path) and "--tokenizer-path" not in argv and "--trust-remote-code" not in argv:
+        return [*argv[:at], plain_tokenizer.folder(path), *argv[at + 1:]]
     if not path.lower().endswith(".gguf"):
         return argv
     import gguf_config

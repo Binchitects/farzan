@@ -89,7 +89,7 @@ ENV PATH=/opt/vllm/bin:${PATH} \
     CUDA_DEVICE_ORDER=PCI_BUS_ID
 
 # The supervisor and the GPU probe, as compose and the chart mount them (the mounts win when present).
-COPY vllm/supervisor.sh vllm/vllm-helper.py vllm/serve.py vllm/gguf_config.py /vllm/
+COPY vllm/supervisor.sh vllm/vllm-helper.py vllm/serve.py vllm/gguf_config.py vllm/plain_tokenizer.py /vllm/
 COPY gpu-probe.py /gpu-probe.py
 
 LABEL org.opencontainers.image.title="arena-vllm" \

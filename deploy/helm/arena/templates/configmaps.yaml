@@ -27,6 +27,8 @@ data:
 {{ .Files.Get "files/vllm-serve.py" | indent 4 }}
   vllm-gguf-config.py: |-
 {{ .Files.Get "files/vllm-gguf-config.py" | indent 4 }}
+  vllm-plain-tokenizer.py: |-
+{{ .Files.Get "files/vllm-plain-tokenizer.py" | indent 4 }}
   gpu-probe.py: |-
 {{ .Files.Get "files/gpu-probe.py" | indent 4 }}
   fake_vllm.py: |-

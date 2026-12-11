@@ -12,6 +12,9 @@ are not filled in when the nightly's recording reads them, and the model would n
 
     serve.py serve /library/ORG/REPO/model-Q4_K_M.gguf --max-model-len 8192 ... --served-model-name NAME --host HOST --port PORT
 
+A Qwen 4 snapshot is loaded with the plain tokenizer it ships beside its own, which is code of the repository
+(plain_tokenizer.py).
+
 A file transformers cannot read (an architecture it does not know) ends here with why, in the model's log.
 """
 from __future__ import annotations
@@ -20,10 +23,15 @@ import os
 import sys
 
 import gguf_config
+import plain_tokenizer
 
 
 def args(argv: list[str]) -> list[str]:
-    """`vllm serve`'s arguments: a GGUF file's config and tokenizer folder added (written first), else as given."""
+    """`vllm serve`'s arguments: a GGUF file's config and tokenizer folder added (written first), a Qwen 4 snapshot's
+    folder with its plain tokenizer in its place, else as given."""
+    if (len(argv) >= 2 and argv[0] == "serve" and plain_tokenizer.needed(argv[1])
+            and not gguf_config.named(argv, ("--tokenizer", "--tokenizer-mode", "--trust-remote-code"))):
+        return ["serve", plain_tokenizer.folder(argv[1]), *argv[2:], "--tokenizer-mode", "hf"]
     if len(argv) < 2 or argv[0] != "serve" or not argv[1].lower().endswith(".gguf") or gguf_config.named(argv, ("--tokenizer", "--hf-config-path")):
         return argv
     folder = gguf_config.prepare(argv[1], "vLLM")

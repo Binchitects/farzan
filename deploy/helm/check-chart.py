@@ -34,6 +34,7 @@ COPIES = {
     "files/vllm-helper.py": "services/vllm/vllm-helper.py",
     "files/vllm-serve.py": "services/vllm/serve.py",
     "files/vllm-gguf-config.py": "services/vllm/gguf_config.py",
+    "files/vllm-plain-tokenizer.py": "services/vllm/plain_tokenizer.py",
     "files/gpu-probe.py": "services/gpu-probe.py",
     "files/fake_vllm.py": "../tools/fake-vllm/fake_vllm.py",
     "files/fake-vllm": "../tools/fake-vllm/vllm",
