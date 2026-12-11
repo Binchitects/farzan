@@ -1886,8 +1886,9 @@ measured against LiteLLM, the gateway before 8.0, in
 chat completions, Anthropic's Messages API (Claude Code, with `x-api-key`) and
 `count_tokens`, OpenAI's Responses API (Codex), the legacy completions,
 pictures, speech and transcriptions (any format: json, text, srt, vtt,
-verbose_json), the model list and `/v1/model/info`, and embeddings (the
-embeddings server, while it runs). It checks each key itself, in order: the
+verbose_json), and the model list and `/v1/model/info`, which say each model's
+context window, longest answer, abilities and prices. The embeddings server is
+the app's own: it is not in the list and keys cannot call it. It checks each key itself, in order: the
 key, its expiry, the person, API access, the model, the requests and tokens a
 minute (counted in `gateway.rate_windows`, shared by every replica: a 429 says
 when to ask again, with `Retry-After` and the `x-ratelimit-*` headers), the

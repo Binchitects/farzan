@@ -4,7 +4,7 @@
 """
 The app's own gateway left to run a day under steady use (docs/design/own-gateway.md §7, commit 18's soak): every few
 seconds a person's key asks something of the kinds clients send (a streamed answer, a plain one, a tool call,
-Anthropic's Messages, OpenAI's Responses, embeddings, now and then speech and its transcription), several at once at
+Anthropic's Messages, OpenAI's Responses, now and then speech and its transcription), several at once at
 the hour's busiest, and each hour is written down: requests, errors by kind, time to the first token p50/p95/p99, the
 app's memory and CPU, and whether the ledger has every answer. At the end, the gates:
 
@@ -75,9 +75,6 @@ def one(key, model, voice, ear, kind):
     elif kind == "responses":
         st, raw, _ = sc.post(GATEWAY, "/v1/responses", key, {"model": model, "input": "Say hi.", "max_output_tokens": 256})
         s, body = st, raw
-    elif kind == "embeddings":
-        st, raw, _ = sc.post(GATEWAY, "/v1/embeddings", key, {"model": "nomic-embed-text", "input": "a sentence to embed"})
-        s, body = st, raw
     elif kind == "speech" and voice:
         st, audio, _ = sc.post(GATEWAY, "/v1/audio/speech", key, {"model": voice, "input": "A short line read aloud.", "response_format": "wav"}, timeout=300)
         s, body = st, b""
@@ -114,7 +111,7 @@ def main():
     ids = [m.get("id") for m in json.loads(listed or b"{}").get("data", [])]
     voice = next((i for i in ids if i and ("kokoro" in i.lower() or "piper" in i.lower())), None)
     ear = next((i for i in ids if i and "whisper" in i.lower()), None)
-    kinds = ["stream"] * 10 + ["plain"] * 3 + ["tool", "anthropic", "responses", "embeddings"] + (["speech"] if voice else [])
+    kinds = ["stream"] * 10 + ["plain"] * 3 + ["tool", "anthropic", "responses"] + (["speech"] if voice else [])
     out = {"model": a.model, "hours": a.hours, "people": a.people, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "hourly": []}
     lock = threading.Lock()
     bucket = []

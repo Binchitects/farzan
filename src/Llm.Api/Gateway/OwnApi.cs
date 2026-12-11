@@ -9,13 +9,14 @@ namespace Llm.Api.Gateway;
 
 /// <summary>
 /// The rest of the model API with keys, answered by the app itself: the models a key may use (/v1/models, one by its
-/// name, /v1/model/info as Code Arena reads it), embeddings by the embeddings server, booked; Anthropic's count_tokens;
-/// and a plain 404 for what no server here serves (rerank, moderations, translations, picture edits). A copy of a model
-/// under its own name (NAME@i) is in no list.
+/// name, /v1/model/info as Code Arena reads it); Anthropic's count_tokens; and a plain 404 for what is not served to keys
+/// (embeddings, rerank, moderations, translations, picture edits). A copy of a model under its own name (NAME@i) is in no
+/// list, and neither is the app's own embeddings model.
 /// </summary>
 public static class OwnApi
 {
-    private static readonly string[] Listed = ["chat", "image_generation", "audio_transcription", "audio_speech", "embedding"];
+    // Never an embeddings model: those are the app's own (its knowledge search), not something a key is given.
+    private static readonly string[] Listed = ["chat", "image_generation", "audio_transcription", "audio_speech"];
 
     private static Task ErrorAsync(HttpContext http, int status, string type, string message)
     {
@@ -54,11 +55,12 @@ public static class OwnApi
             return true;
         }
         var routes = (await own.AllRoutesAsync(ct)).Where(r => r.CopyOf is null && Listed.Contains(r.Mode)).GroupBy(r => r.Name).Select(g => g.First())
-            .Where(r => r.Mode == "embedding" || holder.Models.Count == 0 || holder.Models.Contains(r.Name, StringComparer.Ordinal)).ToList();
+            .Where(r => holder.Models.Count == 0 || holder.Models.Contains(r.Name, StringComparer.Ordinal)).ToList();
 
         if (HttpMethods.IsGet(http.Request.Method) && (path.EndsWith("/models", StringComparison.Ordinal)))
         {
-            await http.Response.WriteAsJsonAsync(new { @object = "list", data = routes.Select(Model) }, ct);
+            // The last three are Anthropic's list's: it is never paged here.
+            await http.Response.WriteAsJsonAsync(new { @object = "list", data = routes.Select(Model), has_more = false, first_id = routes.FirstOrDefault()?.Name, last_id = routes.LastOrDefault()?.Name }, ct);
             return true;
         }
         if (HttpMethods.IsGet(http.Request.Method) && path.Contains("/models/", StringComparison.Ordinal))
@@ -79,54 +81,12 @@ public static class OwnApi
             await http.Response.WriteAsJsonAsync(new { data = routes.Select(Info) }, ct);
             return true;
         }
-        if (HttpMethods.IsPost(http.Request.Method) && path.EndsWith("/embeddings", StringComparison.Ordinal))
-        {
-            JsonObject? body;
-            try
-            {
-                body = await JsonNode.ParseAsync(http.Request.Body, cancellationToken: ct) as JsonObject;
-            }
-            catch (JsonException)
-            {
-                body = null;
-            }
-            if (body is null)
-            {
-                await ErrorAsync(http, 400, "invalid_request_error", "The request is not a JSON object.");
-                return true;
-            }
-            var embedders = routes.Where(r => r.Mode == "embedding").ToList();
-            var asked = body["model"]?.ToString();
-            if ((asked is null ? embedders.FirstOrDefault() : embedders.FirstOrDefault(r => r.Name == asked)) is not { } d)
-            {
-                await ErrorAsync(http, 404, "model_not_found", asked is null ? "There is no embeddings model here." : $"There is no embeddings model {asked}.");
-                return true;
-            }
-            var user = await http.RequestServices.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Core.Identity.AppUser>>().FindByIdAsync(holder.UserId.ToString());
-            if (user is not null && await http.RequestServices.GetRequiredService<Credit>().RefusalAsync(user, Core.Access.CreditKind.Api, ct) is { } refusal)
-            {
-                await ErrorAsync(http, 400, "credit", refusal);
-                return true;
-            }
-            try
-            {
-                using var res = await own.EmbedAsync(body, d, new GatewayCaller(holder.Email, holder.Kind == Core.Gateway.ApiKey.Studio ? "studio" : "api", KeyHash: holder.Hash, KeyAlias: holder.Alias), ct);
-                http.Response.StatusCode = (int)res.StatusCode;
-                http.Response.ContentType = "application/json";
-                await http.Response.WriteAsync(await res.Content.ReadAsStringAsync(ct), ct);
-            }
-            catch (ChatGatewayException ex)
-            {
-                await ErrorAsync(http, ex.Status ?? 502, "upstream_error", ex.Message);
-            }
-            return true;
-        }
         if (HttpMethods.IsPost(http.Request.Method) && path.EndsWith("/messages/count_tokens", StringComparison.Ordinal))
         {
             await CountTokensAsync(http, routes, ct);
             return true;
         }
-        // Rerank, moderations, translations, picture edits and variations: no server here serves them.
+        // Embeddings, rerank, moderations, translations, picture edits and variations: not served to keys.
         await ErrorAsync(http, 404, "model_not_found", "No model here serves this.");
         return true;
     }
@@ -195,7 +155,79 @@ public static class OwnApi
         return null;
     }
 
-    private static object Model(Deployment d) => new { id = d.Name, @object = "model", created = 0, owned_by = "arena" };
+    /// <summary>
+    /// A model as /v1/models gives it: OpenAI's four fields, and what other vendors add to them, under their own names so
+    /// that a client reads it whichever it knows: the window (context_length, context_window, max_model_len,
+    /// max_input_tokens), the longest answer (max_output_tokens, max_completion_tokens, max_tokens), what goes in and comes
+    /// out, what it can do, and its price per token in dollars (as strings, as OpenRouter writes them).
+    /// </summary>
+    private static JsonObject Model(Deployment d)
+    {
+        long? Number(string k) => d.Info[k] is JsonValue v && long.TryParse(v.ToJsonString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+        bool Can(string k, bool otherwise = false) => d.Info[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : otherwise;
+        var chat = d.Mode == "chat";
+        var (vision, audio, tools, reasoning) = (Can("supports_vision"), Can("supports_audio_input"), chat && Can("supports_function_calling", true), chat && Can("supports_reasoning", true));
+        List<string> takes = d.Mode == "audio_transcription" ? ["audio"] : ["text"];
+        if (chat && vision)
+        {
+            takes.Add("image");
+        }
+        if (chat && audio)
+        {
+            takes.Add("audio");
+        }
+        var gives = d.Mode switch { "image_generation" => "image", "audio_speech" => "audio", _ => "text" };
+        static JsonArray List(IEnumerable<string> items) => new([.. items.Select(i => (JsonNode)i)]);
+        var model = new JsonObject
+        {
+            ["id"] = d.Name, ["object"] = "model", ["created"] = 0, ["owned_by"] = "arena",
+            ["type"] = "model", ["display_name"] = d.Name, ["mode"] = d.Mode,
+        };
+        if (Number("max_input_tokens") is { } window)
+        {
+            foreach (var name in new[] { "context_length", "context_window", "max_model_len", "max_input_tokens" })
+            {
+                model[name] = window;
+            }
+        }
+        if (Number("max_output_tokens") is { } most)
+        {
+            foreach (var name in new[] { "max_output_tokens", "max_completion_tokens", "max_tokens" })
+            {
+                model[name] = most;
+            }
+        }
+        model["input_modalities"] = List(takes);
+        model["output_modalities"] = List([gives]);
+        model["architecture"] = new JsonObject { ["modality"] = string.Join('+', takes) + "->" + gives, ["input_modalities"] = List(takes), ["output_modalities"] = List([gives]) };
+        model["capabilities"] = new JsonObject
+        {
+            ["completion_chat"] = chat, ["streaming"] = chat, ["function_calling"] = tools, ["tools"] = tools, ["reasoning"] = reasoning, ["vision"] = chat && vision,
+            ["audio_input"] = chat && audio,
+        };
+        if (chat)
+        {
+            List<string> parameters = ["max_tokens", "temperature", "top_p", "stop", "stream"];
+            if (tools)
+            {
+                parameters.AddRange(["tools", "tool_choice"]);
+            }
+            if (reasoning)
+            {
+                parameters.Add("reasoning");
+            }
+            model["supported_parameters"] = List(parameters);
+        }
+        static string Dollars(decimal v) => v.ToString("0.############", CultureInfo.InvariantCulture);
+        if (chat && d.Price is { } p)
+        {
+            model["pricing"] = new JsonObject
+            {
+                ["prompt"] = Dollars(p.Input / 1_000_000m), ["completion"] = Dollars(p.Output / 1_000_000m), ["input_cache_read"] = Dollars(p.CachedInput / 1_000_000m),
+            };
+        }
+        return model;
+    }
 
     /// <summary>A model as /v1/model/info gives it (LiteLLM's shape, which Code Arena reads): its window, longest answer, what it reads and does, its prices.</summary>
     private static JsonObject Info(Deployment d)
