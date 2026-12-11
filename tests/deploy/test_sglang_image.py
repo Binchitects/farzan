@@ -49,7 +49,7 @@ class SglangImageTests(unittest.TestCase):
         self.assertIn('sys.argv = ["sglang.launch_server", *run, *(["--api-key", key, "--admin-api-key", key] if key else [])]', text)
         self.assertIn("run = share(args(sys.argv[1:]))", text)
         # The GGUF files' tokenizer folder comes from vLLM's module, which the image has beside the supervisor.
-        self.assertIn("COPY vllm/supervisor.sh vllm/vllm-helper.py vllm/gguf_config.py /vllm/", self.text)
+        self.assertIn("COPY vllm/supervisor.sh vllm/vllm-helper.py vllm/gguf_config.py vllm/plain_tokenizer.py /vllm/", self.text)
 
     def test_compose_runs_the_pinned_image_and_builds_it_only_with_the_build_file(self):
         docker = shutil.which("docker")
