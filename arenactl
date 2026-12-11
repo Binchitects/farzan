@@ -397,8 +397,44 @@ def pinned_images() -> dict[str, str]:
     return {tag.strip(): digest.strip() for tag, digest in rows}
 
 
+def not_the_release() -> str | None:
+    """Why the release's published images are not this checkout's, or None when they are."""
+    if platform.machine().lower() not in ("x86_64", "amd64"):
+        return f"the published images are amd64, and this host is {platform.machine()}"
+    if not (ROOT / ".git").exists() or not shutil.which("git"):
+        return None  # a release's source, unpacked
+    git = ["git", "-C", str(ROOT)]
+    tag = output(git + ["rev-parse", "-q", "--verify", f"refs/tags/v{VERSION}^{{commit}}"])
+    if not tag:
+        return f"there is no tag v{VERSION} here (git fetch --tags)"
+    if tag != output(git + ["rev-parse", "HEAD"]):
+        return f"this checkout is not at v{VERSION}"
+    if (output(git + ["status", "--porcelain", "--untracked-files=no"]) or "").strip():
+        return "this checkout has changes of its own"
+    return None
+
+
+def pull_release(engine: Engine, wanted: list[tuple[str, str]]) -> dict[str, str]:
+    """Pulls the release's published image of each (service, image compose names) and gives it that name. Returns those
+    that came; one the registry does not have (or cannot be reached for) is left to be built."""
+    registry = (os.environ.get("ARENA_REGISTRY") or REGISTRY).rstrip("/")
+    got: dict[str, str] = {}
+    step(f"the release's published images ({registry}/SERVICE:{VERSION}): {len(wanted)} to pull")
+    for svc, image in wanted:
+        ref = f"{registry}/{svc}:{VERSION}"
+        try:
+            run([engine.need(), "pull", ref])
+            repo = image.rsplit(":", 1)[0] if ":" in image.rsplit("/", 1)[-1] else image
+            for name in dict.fromkeys([image, f"{repo}:{VERSION}"]):
+                run([engine.need(), "tag", ref, name], quiet=True)
+            got[svc] = image
+        except Stop:
+            warn(f"{svc}: {ref} did not come: it is built here")
+    return got
+
+
 def build_images(engine: Engine, profiles: list[str], pull: bool = True, services: list[str] | None = None,
-                 keep_going: bool = False) -> set[str]:
+                 keep_going: bool = False, published: bool | None = None) -> set[str]:
     """Builds and pulls the images of these features. With keep_going, an image that does not build or pull alone is
     said and returned instead of stopping: the caller leaves its feature out."""
     failed: set[str] = set()
@@ -419,6 +455,17 @@ def build_images(engine: Engine, profiles: list[str], pull: bool = True, service
         names = services or sorted(svcs)
         built = [s for s in names if s in svcs and svcs[s].get("build")]
         others = [s for s in names if s in svcs and not svcs[s].get("build")]
+        # The release's own images are pulled as published, not built again (published: None builds; True asks the
+        # registry whatever the checkout is; False asks it when the checkout is the release).
+        if published is not None:
+            why = None if published else not_the_release()
+            if why:
+                say(f"  building the release's images here: {why}")
+            else:
+                got = pull_release(engine, [(s, i) for s, i in own_images(engine) if s in names and s in svcs and s != "deepinfer"])
+                have = {s for s, i in got.items() if i == (svcs[s].get("image") or f"arena-{s}")}
+                built = [s for s in built if s not in have]
+                others = [s for s in others if s not in have]
         # The LMDeploy engine's image is pulled from nowhere: built from PyPI by lmdeploy-build.yml (6-10 GB), when it is
         # not here and PyPI can be reached (through --proxy or LMDEPLOY_PIP_INDEX), or it was asked for by name.
         if "lmdeploy" in others and not engine.has_image(svcs["lmdeploy"].get("image", "")) and \
@@ -624,7 +671,7 @@ def cmd_bundle(a) -> int:
         # Every feature's image, each that can be built or pulled here. An optional feature whose image cannot be (the
         # LMDeploy engine with no reach to pypi.org, a registry that is blocked) is left out of the bundle and said, so
         # the bundle is still made; the core's images must all be there.
-        failed = build_images(engine, profiles, keep_going=True)
+        failed = build_images(engine, profiles, keep_going=True, published=None if a.build else a.published)
         if failed:
             owner = {svc: f["id"] for f in features() for svc in f["services"]}
             core = sorted(s for s in failed if s not in owner)
@@ -1025,7 +1072,7 @@ def cmd_installer(a) -> int:
             profiles = choose_features(option(rest, "--with"), option(rest, "--without"), cpu_only="--cpu-only" in rest)
         if not a.no_build and not dry:
             say(f"{a.command.capitalize()} {PRODUCT} {VERSION} from this checkout ({ROOT}); its images first, features: {', '.join(profiles)}")
-            build_images(engine, profiles)
+            build_images(engine, profiles, published=None if a.build else False)
         stage = Path(tempfile.mkdtemp(prefix="arenactl-bundle-", dir=os.environ.get("TMPDIR") or "/var/tmp"))
         try:
             step("the installer's files from this checkout, staged in a temporary folder: no bundle is made, the images stay in the engine")
@@ -1304,6 +1351,8 @@ def main(argv: list[str]) -> int:
     s.add_argument("--image-cache", help="each image packed once, by its id and name (default OUT/.image-cache): unchanged ones are not saved again")
     s.add_argument("--no-image-cache", action="store_true", help="every image saved and gzipped again")
     s.add_argument("--no-build", action="store_true", help="the images as they are here")
+    s.add_argument("--build", action="store_true", help="build the release's images here, pulling none of its published ones")
+    s.add_argument("--published", action="store_true", help="pull the release's published images even when this checkout is not the release")
     s.add_argument("--podman", action="store_true")
     s.add_argument("--engine", choices=["docker", "podman"])
     s.add_argument("--dry-run", action="store_true")
@@ -1326,8 +1375,9 @@ def main(argv: list[str]) -> int:
         s = sub.add_parser(c, help=f"the installer's {c} (deploy/scripts/installer.sh {c} --help)", add_help=False)
         if c in ("install", "upgrade", "repair"):
             s.add_argument("--no-build", action="store_true", help="the images as they are in the engine")
+            s.add_argument("--build", action="store_true", help="build the release's images here instead of pulling the published ones")
         s.add_argument("rest", nargs=argparse.REMAINDER)
-        s.set_defaults(func=cmd_installer, no_build=False)
+        s.set_defaults(func=cmd_installer, no_build=False, build=False)
 
     for c, (_, text) in OPS.items():
         s = sub.add_parser(c, help=text, add_help=False)
@@ -1377,7 +1427,7 @@ def main(argv: list[str]) -> int:
                 target = SCRIPTS / ("installer.sh" if cmd in INSTALLER_COMMANDS else OPS[cmd][0])
                 return run(script_cmd(target, [cmd, "--help"] if cmd in INSTALLER_COMMANDS else ["--help"]), check=False, quiet=True)
             no_build = "--no-build" in rest
-            ns = argparse.Namespace(command=cmd, rest=[x for x in rest if x != "--no-build"], no_build=no_build)
+            ns = argparse.Namespace(command=cmd, rest=[x for x in rest if x not in ("--no-build", "--build")], no_build=no_build, build="--build" in rest)
             return cmd_installer(ns) if cmd in INSTALLER_COMMANDS else cmd_ops(ns)
         a = p.parse_args(argv)
         if not a.command:

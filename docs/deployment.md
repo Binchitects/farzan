@@ -1119,8 +1119,17 @@ Traefik.
 
 #### Making it
 
-On a Linux machine with this checkout. It builds every feature's images first
-(`--no-build` takes them as this host has them):
+On a Linux machine with this checkout. Checked out at a release's tag with no
+changes of its own, it **pulls the release's published images**
+(`ghcr.io/binchitects/farzan`, amd64) instead of building them, and builds only
+one the registry lacks; otherwise it builds every feature's images and says why
+(`--published` pulls anyway, `--build` always builds, `--no-build` takes them as
+this host has them). `./arenactl install` and `upgrade` from a checkout do the
+same:
+
+```bash
+git checkout vX.Y.Z
+```
 
 ```bash
 ./arenactl bundle --with-deps        # dist/arena-VERSION-offline.run and .sha256
@@ -1138,6 +1147,8 @@ On a Linux machine with this checkout. It builds every feature's images first
 | `--with-deps` | Docker's static binaries, its compose plugin and NVIDIA's container toolkit inside: the installer installs them from the bundle where the host lacks them. NVIDIA's driver is not inside |
 | `--podman` | the images in Podman's store |
 | `--out DIR` | where the file goes (default `dist/`) |
+| `--build` | the release's images built here, none pulled |
+| `--published` | the published images even when the checkout is not the release's |
 | `--no-build` | the images as this host has them |
 | `--proxy URL` | an HTTP proxy for what is downloaded (below); also `ARENA_PROXY` |
 

@@ -70,7 +70,7 @@ class FeatureTests(unittest.TestCase):
             class Built(Exception):
                 pass
 
-            def build(engine, profiles):
+            def build(engine, profiles, **__):
                 built.extend(profiles)
                 raise Built()
 
@@ -102,7 +102,7 @@ class ReleaseTagTests(unittest.TestCase):
             raise Staged()
 
         a.linux_only = lambda *_: None
-        a.build_images = lambda *_: None
+        a.build_images = lambda *_, **__: None
         a.Engine = lambda *_: unittest.mock.Mock()
         a.run = run
         with unittest.mock.patch("sys.stderr", io.StringIO()), unittest.mock.patch("sys.stdout", io.StringIO()):
@@ -202,6 +202,60 @@ class BuildTests(unittest.TestCase):
         self.assertIn(("build", "web"), calls)
 
 
+class PublishedImagesTests(unittest.TestCase):
+    """The release's published images are pulled instead of built; one the registry lacks is built."""
+
+    def run_with(self, published, missing=(), why=None):
+        arenactl = load_arenactl()
+        built, ran = [], []
+
+        class FakeCompose:
+            def __init__(self, engine, profiles, project="arena"):
+                pass
+
+            def config(self):
+                return {"services": {s: {"build": {"context": ".."}, "image": f"arena-{s}"} for s in ("app", "web", "studio")}}
+
+            def run(self, *args):
+                built.append(args)
+
+            def close(self):
+                pass
+
+        def run(cmd, **kw):
+            ran.append(cmd[1:])
+            if cmd[1] == "pull" and any(f"/{s}:" in cmd[2] for s in missing):
+                raise arenactl.Stop("not found", 1)
+            return 0
+
+        arenactl.Compose, arenactl.run = FakeCompose, run
+        arenactl.say = arenactl.step = arenactl.warn = lambda *a, **k: None
+        arenactl.own_images = lambda engine: [(s, f"arena-{s}") for s in ("app", "web", "studio")]
+        arenactl.not_the_release = lambda: why
+        engine = Engine()
+        engine.need = lambda: "docker"
+        arenactl.build_images(engine, ["core"], pull=False, published=published)
+        return arenactl, built, ran
+
+    def test_what_comes_is_named_and_not_built_and_what_does_not_is_built(self):
+        arenactl, built, ran = self.run_with(False, missing=("studio",))
+        self.assertEqual(built, [("build", "studio")])
+        ref = f"{arenactl.REGISTRY}/app:{arenactl.VERSION}"
+        self.assertIn(["pull", ref], ran)
+        self.assertIn(["tag", ref, "arena-app"], ran)
+        self.assertIn(["tag", ref, f"arena-app:{arenactl.VERSION}"], ran)
+
+    def test_a_checkout_that_is_not_the_release_builds_unless_told(self):
+        _, built, ran = self.run_with(False, why="this checkout has changes of its own")
+        self.assertEqual((built, ran), ([("build", "app", "studio", "web")], []))
+        _, built, ran = self.run_with(True, why="this checkout has changes of its own")
+        self.assertEqual(built, [])
+
+    def test_build_asks_the_registry_for_nothing(self):
+        _, built, ran = self.run_with(None)
+        self.assertEqual((built, ran), ([("build", "app", "studio", "web")], []))
+
+
 class BundleTests(unittest.TestCase):
     """arenactl bundle: an optional feature whose image cannot be built or pulled is left out, the bundle still made."""
 
@@ -217,7 +271,7 @@ class BundleTests(unittest.TestCase):
         arenactl.run = lambda cmd, **k: made.append(cmd) or 0
         args = arenactl.argparse.Namespace(podman=False, engine="docker", dry_run=False, no_build=False, without=without,
                                            with_deps=False, out=None, models_dir=None, image_cache=None,
-                                           models=False, no_chat_models=False, packs=False, no_image_cache=False)
+                                           models=False, no_chat_models=False, packs=False, no_image_cache=False, build=False, published=False)
         return arenactl, made, args
 
     def test_a_feature_whose_image_failed_is_left_out(self):
