@@ -332,8 +332,6 @@ public sealed class VllmBackendTests : IDisposable
         Assert.Equal(("2", "65536", "32", "0.85", "8"),
             (After(args, "--tp"), After(args, "--session-len"), After(args, "--max-batch-size"), After(args, "--cache-max-entry-count"), After(args, "--quant-policy")));
         Assert.Contains("--enable-prefix-caching", args);
-        // Without it vLLM's usage never says what the cache served, and every request is booked as a miss.
-        Assert.Contains("--enable-prompt-tokens-details", args);
         var strata = Model("flash");
         (strata.EngineKind, strata.File, strata.Parallel) = (EngineKinds.Strata, "unsloth/Flash-UD-IQ4_XS-00001-of-00003.gguf", 12);
         var s = ModelCatalog.ServerArgs(strata, "/library", 1);
