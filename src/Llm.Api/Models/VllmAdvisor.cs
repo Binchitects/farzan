@@ -65,7 +65,7 @@ public static class VllmAdvisor
 
     /// <summary>
     /// The GGUF architectures (general.architecture) each engine reads, as its image has it (Ollama, not here, reads what llama.cpp does): vLLM through transformers (5.17 in
-    /// vLLM 0.31.0, where these were tried; vLLM 0.34.0's 5.22 maps each of them still, and more not tried here) and
+    /// vLLM 0.31.0, where these were tried; the pinned nightly's 5.25 is not tried but on llama; it has no Mamba model any more) and
     /// vllm-gguf-plugin 0.0.5 (services/vllm.Dockerfile), SGLang (0.5.21, and 0.5.23 now) through its own loader. Tried on the library's files
     /// (llama, qwen2 and qwen3 on both; llama with llama.cpp's rotary layout, which services/vllm-gguf-rope.py and SGLang's
     /// launcher set) and, for vLLM, on each architecture's own config; the others fail as they load (qwen35, qwen3vlmoe and
@@ -73,7 +73,7 @@ public static class VllmAdvisor
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string[]> GgufArchitectures = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        [EngineKinds.Vllm] = ["falcon", "gemma3", "gpt2", "llama", "mamba", "minimax-m2", "phi3", "qwen2", "qwen3", "stablelm", "starcoder2"],
+        [EngineKinds.Vllm] = ["falcon", "gemma3", "gpt2", "llama", "minimax-m2", "phi3", "qwen2", "qwen3", "stablelm", "starcoder2"],
         [EngineKinds.Sglang] = ["llama", "qwen2", "qwen3"],
         // Strata 0.2.11's families: Qwen3.8-Flash-Next (qwen4exp) and Qwen3.6-35B-A3B (qwen35moe), with their packs made from the file.
         [EngineKinds.Strata] = ["qwen4exp", "qwen35moe"],

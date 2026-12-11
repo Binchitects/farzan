@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!DOCTYPE document [
+<!ENTITY sect-num '1'>
+]>
+<document index="1">
+<properties><title>User's Manual: Component Reference</title></properties>
+<body>
+<section name="&sect-num;. Samplers">
+<component name="HTTP Request"><description><p>Sends a request to a web server&nbsp;and measures its response time, made up for this fixture.</p></description>
+<properties><property name="Server Name" required="Yes">The host to call.</property></properties></component>
+</section>
+</body>
+</document>

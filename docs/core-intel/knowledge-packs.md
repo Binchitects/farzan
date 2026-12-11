@@ -288,6 +288,31 @@ The fetch is about 400 MB for the three (Kubernetes and Docker's documentation, 
 most of it). Docker's CLI reference needs PyYAML (`python3-yaml`) to read the data files its site is generated from. The
 provenance is each checkout's commit and the rust-docs archive's SHA-256; Go's checkout is at the newest stable release's tag.
 
+## Web applications: the web pack
+
+The web platform and the libraries and tools web applications are most built with, built by `tools/web-docs.py` (which also
+fetches its sources) and renewed every week by `tools/packs-weekly.py`. It replaced the `react` pack, which held react.dev only.
+
+| Area | Sources (each also a facet: `lang="react"`) |
+|---|---|
+| Platform | `mdn` (HTML, CSS, JavaScript, browser APIs, HTTP, SVG, WebAssembly, the glossary and the learning area), `owasp` (cheat sheets) |
+| Languages, runtimes | `typescript`, `nodejs`, `deno`, `bun` |
+| Frameworks | `react`, `nextjs`, `react-router`, `vue`, `nuxt`, `angular`, `svelte`, `sveltekit`, `astro`, `preact` |
+| Servers, data | `express`, `fastify`, `nestjs`, `hono`, `koa`, `trpc`, `graphql`, `apollo-client`, `drizzle`, `typeorm`, `mongoose`, `authjs`, `better-auth` |
+| State, forms | `redux-toolkit`, `redux`, `zustand`, `jotai`, `mobx`, `tanstack-query`, `tanstack-router`, `tanstack-table`, `tanstack-form`, `swr`, `react-hook-form`, `zod` |
+| Interface | `mui`, `shadcn`, `radix`, `chakra`, `antd`, `bootstrap`, `sass`, `postcss`, `d3`, `chartjs`, `threejs`, `date-fns` |
+| Build, test, tooling | `vite`, `webpack`, `rollup`, `vitest`, `jest`, `playwright`, `cypress`, `testing-library`, `storybook`, `eslint`, `prettier`, `biome`, `npm`, `pnpm`, `yarn`, `turborepo`, `nx` |
+
+Not in it: the documentation of Tailwind CSS (not open), Redis (non-commercial), Prisma, Solid, Socket.IO, i18next, SWC and
+Sequelize (no licence), and of esbuild, Motion and Workbox, which keep it outside their repositories. Each source's licence file is
+a page (`licenses/NAME.md`). Of the TanStack libraries the framework-independent and React pages are taken.
+
+```bash
+python3 tools/web-docs.py --fetch .packwork/web-sources          # about 1.2 GB the first time
+python3 tools/web-docs.py --from .packwork/web-sources --out .packwork/docsrc/web
+core-intel pack build --source web --work-dir "$PWD/.packwork/docsrc/web" --out packs/web-1.0.kpack --version 1.0
+```
+
 ## Java: the java pack
 
 Java SE 8 to the newest release, built by `tools/java-docs.py` (which also fetches its sources) and renewed every week by
@@ -321,6 +346,84 @@ core-intel pack build --source java --work-dir "$PWD/.packwork/docsrc/java" --ou
 
 The downloaded JDKs are only read (their `src.zip` is taken out and the rest deleted), never run, and their SHA-256 is
 checked against the one Adoptium publishes.
+
+## Copyright law: the law pack
+
+The `law` pack is copyright and related rights law of many places, from sources whose terms allow it to be shared.
+**It is legal information, not legal advice.** Laws change: every passage's heading names the jurisdiction, the
+provision, the version of the text and the day it was retrieved, and says so.
+
+| Jurisdiction | What | Source and terms |
+|---|---|---|
+| International | TRIPS, WCT, WPPT, Marrakesh Treaty (each article); which copyright treaties each country is party to | EU Official Journal (Decision 2011/833/EU); US Copyright Office Circular 38A (public domain) |
+| International | Berne, Rome, Beijing and Universal Copyright Conventions: **summaries written for the pack, not their texts**, with links | written here |
+| European Union | the copyright directives and the Portability Regulation (each article, recitals); Court of Justice judgments | publications.europa.eu (Decision 2011/833/EU); Court of Justice, reproduction authorised |
+| United States | 17 U.S.C., 37 CFR chapters II and III, the Compendium, circulars, leading opinions | public domain; Caselaw Access Project (CC0) |
+| United Kingdom | CDPA 1988 and three instruments, revised text | legislation.gov.uk, Open Government Licence v3.0 |
+| Canada | Copyright Act | Justice Laws, Reproduction of Federal Law Order |
+| Australia | Copyright Act 1968, newest compilation | Federal Register of Legislation, CC BY 4.0 |
+| Ireland | Copyright and Related Rights Act 2000, **as enacted** | irishstatutebook.ie, Oireachtas PSI Licence, CC BY 4.0 |
+| Japan | Copyright Act: official Japanese text, and the English translation (which lags it) | e-Gov Laws, Japanese Law Translation, Public Data License 1.0 |
+| Germany | Urheberrechtsgesetz, in German | gesetze-im-internet.de, official work |
+| Spain | Texto refundido de la Ley de Propiedad Intelectual, in Spanish | boe.es open data, reuse authorised |
+| Switzerland | Copyright Act, English translation | Fedlex, official texts not protected |
+| Licences | SPDX License List, Creative Commons legal code and FAQ | CC0, CC BY 4.0; each licence's text its author's |
+
+Left out, because their terms or sites refuse it:
+
+- **WIPO Lex:** forbids automated queries, bulk acquisition and redistribution; the pack only links to it. The English
+  texts of Berne, Rome and Beijing come from there, so they are summarised, not copied.
+- **UK judgments (Find Case Law):** computational analysis, indexing included, needs a licence from The National Archives.
+- **Germany's English translations:** private, non-commercial use only. **UNESCO's texts:** no automated access or text mining.
+- **Singapore, France (Légifrance), New Zealand:** their sites refuse scripts or ask a bot check.
+- **India, Brazil, Hong Kong, China, Korea and others:** unreachable from the build host or terms not established.
+- Commentary, textbooks and publishers' databases, always.
+
+A citation is a symbol: `17 U.S.C. § 107`, `37 CFR 202.1`, `CDPA s.30`, `DSM art.17`, `InfoSoc art.5`,
+`TRIPS art.13`, `Berne art.9`, `C-5/08`, `510 U.S. 569`, `Japan Copyright Act art.51`, `UrhG § 51`, `CopA art.25`,
+an SPDX identifier. Facets keep a search to a place: `law-intl`, `law-us`, `law-eu`, `law-uk`, `law-ca`, `law-au`,
+`law-ie`, `law-jp`, `law-de`, `law-es`, `law-ch`, `law-licences`, `law-us-cases`, `law-eu-cases`.
+
+```bash
+python3 tools/law-texts.py --fetch .packwork/law-sources
+python3 tools/law-texts.py --from .packwork/law-sources --out .packwork/docsrc/law
+core-intel pack build --source law --work-dir "$PWD/.packwork/docsrc/law" --out packs/law-1.0.kpack --version 1.0
+```
+
+The fetch needs git and pdftotext and takes about 80 MB and a quarter of an hour (publications.europa.eu answers
+slowly). Judgments never change, so one fetched is kept; statutes and licence lists are fetched again each week
+(`tools/packs-weekly.py`). The provenance is a hash of each jurisdiction's words, so an unchanged week keeps the pack.
+
+## Software testing: the qa pack
+
+Quality assurance and testing, security testing of your own software included, built by `tools/qa-docs.py` (which also
+fetches its sources) and renewed every week by `tools/packs-weekly.py`. A page's heading names its tool, release and
+area, and every page ends with its source and licence.
+
+| Area (`lang`) | What is in it | Licences |
+|---|---|---|
+| `qa-unit` | pytest, Jest, Vitest, JUnit, TestNG and Mockito (their doc comments), xUnit.net, NUnit, GoogleTest | MIT, EPL-2.0, Apache-2.0, BSD-3-Clause |
+| `qa-functional` | Playwright, Cypress, Selenium, the W3C WebDriver specification, Appium, REST Assured | Apache-2.0, MIT, W3C Software and Document |
+| `qa-performance` | Apache JMeter, Locust | Apache-2.0, MIT |
+| `qa-accessibility` | WCAG 2.2 with its Understanding and Techniques documents (words unchanged; the generated lists of associated techniques and the figures are not copied), axe-core | W3C Document License, MPL-2.0 |
+| `qa-security` | OWASP MASTG, MASVS and MASWE, ZAP, Trivy, AFL++, libFuzzer, Google's fuzzing guides, OSS-Fuzz, NIST SP 800-115, 800-218, 800-218A and IR 8397 | CC-BY-SA-4.0, MIT, Apache-2.0, AGPL-3.0-or-later (AFL++), US government works |
+| `qa-practice` | NIST SP 800-142 and 500-235, Wikipedia's articles on test design, levels, types and management | US government works, CC-BY-SA-4.0 |
+| `qa-standards` | the testing standards of ISO's catalogue, **without their texts** | ODC-By 1.0 |
+
+Each tool is a facet too (`qa-playwright`, `qa-pytest`, `qa-wcag`, ...). Names are symbols: `test.each`, `Page.goto`,
+`color-contrast`, `MASTG-TEST-0001`, `SC 1.4.3`, `ISO/IEC/IEEE 29119-4`.
+
+**Not repeated:** OWASP's testing guide (WSTG), ASVS, Cheat Sheets and Top 10s, CWE and CAPEC are in the security pack;
+`unittest` in python; Go's and Rust's testing in golang and rust. **Left out for their terms or as not fetched:** ISTQB's
+syllabi, OSSTMM, PTES, Postman, k6's, Gatling's and Semgrep's documentation, TestNG's site, REST Assured's wiki, WebDriver BiDi.
+
+```bash
+python3 tools/qa-docs.py --fetch .packwork/qa-sources
+python3 tools/qa-docs.py --from .packwork/qa-sources --out .packwork/docsrc/qa
+core-intel pack build --source qa --work-dir "$PWD/.packwork/docsrc/qa" --out packs/qa-1.0.kpack --version 1.0
+```
+
+The fetch needs git, curl and pdftotext and takes about 600 MB.
 
 ## ISO standards: the iso pack
 
@@ -665,8 +768,8 @@ rev-parse` searches upwards, so a work directory merely sitting inside another
 repository would otherwise record that repository's commit as the pack's
 provenance.
 
-Available sources: `python`, `react`, `cpp`, `dotnet`, `scripting`, `sqlite`,
-`cppreference`, `qt`, `grc`, `iso`, `commoncriteria`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
+Available sources: `python`, `web`, `cpp`, `dotnet`, `scripting`, `sqlite`,
+`cppreference`, `qt`, `grc`, `iso`, `law`, `commoncriteria`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
 `win32` and `wdk` (API reference *and* samples in one pack), and the halves on
 their own — `win32-docs`, `wdk-docs`, `win32-samples`, `wdk-samples`.
 `core-intel pack build --help` prints the list.

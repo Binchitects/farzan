@@ -1,0 +1,1 @@
+{"id": "color-contrast", "metadata": {"messages": {"pass": "Contrast is sufficient", "fail": {"default": "Contrast is too low"}}}}

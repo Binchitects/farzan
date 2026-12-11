@@ -12,6 +12,10 @@
 services:
   postgres:
     image: arena-postgres:pg16
+    # An init as PID 1: pgBackRest archives in a process of its own, which comes to PID 1 when its parent is gone. With
+    # Postgres as PID 1 a failed one (a full backup disk, a stanza of another cluster) was taken for a crashed server:
+    # the database restarted every few seconds and would not stop cleanly. Now archiving fails and Postgres runs on.
+    init: true
     build:
       context: ./services
       dockerfile: postgres.Dockerfile

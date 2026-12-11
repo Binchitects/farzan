@@ -113,12 +113,12 @@ public class PackTests
     public void A_pack_is_built_installed_and_queried()
     {
         using var dir = new TempDir();
-        var root = Path.Combine(AppContext.BaseDirectory, "packfixtures", "react");
-        var outPath = Path.Combine(dir.Path, "out", "react.kpack");
-        PackBuilder.BuildPack(new ReactDocs(), root, outPath, "1.0", FakeEmbedder.Embed, sourceCommit: "abc", log: TextWriter.Null);
+        var root = Path.Combine(AppContext.BaseDirectory, "packfixtures", "web");
+        var outPath = Path.Combine(dir.Path, "out", "web.kpack");
+        PackBuilder.BuildPack(new WebDocs(), root, outPath, "1.0", FakeEmbedder.Embed, sourceCommit: "abc", log: TextWriter.Null);
 
         var installed = Registry.Install(outPath, Path.Combine(dir.Path, "packs"));
-        Assert.Equal("react", installed.Name);
+        Assert.Equal("web", installed.Name);
         Assert.True(installed.Compatible);
         var listed = Registry.ListInstalled(Path.Combine(dir.Path, "packs"));
         Assert.Single(listed);
@@ -128,7 +128,7 @@ public class PackTests
         {
             var hit = PackStore.LookupSymbol(packs, "usestate");
             Assert.NotEmpty(hit);
-            Assert.Equal("react", hit[0]["source"]!.GetValue<string>());
+            Assert.Equal("web", hit[0]["source"]!.GetValue<string>());
             var docs = PackStore.SearchDocs(packs, FakeEmbedder.Vector("reset state when a prop changes"), limit: 3);
             Assert.NotEmpty(docs);
             Assert.All(docs, d => Assert.False(string.IsNullOrEmpty(d["text"]!.GetValue<string>())));
@@ -144,54 +144,54 @@ public class PackTests
     public void A_pack_loaded_from_the_library_moves_to_the_newest_week_of_its_name_and_a_file_installed_stays()
     {
         using var dir = new TempDir();
-        var root = Path.Combine(AppContext.BaseDirectory, "packfixtures", "react");
+        var root = Path.Combine(AppContext.BaseDirectory, "packfixtures", "web");
         var library = Path.Combine(dir.Path, "library");
         var packs = Path.Combine(dir.Path, "packs");
         void Build(string file, string version) =>
-            PackBuilder.BuildPack(new ReactDocs(), root, Path.Combine(library, file), version, FakeEmbedder.Embed, sourceCommit: version, log: TextWriter.Null);
-        Build("react.kpack", "1.0");
-        Build("react-2026.11.5.kpack", "2026.11.5");
-        Registry.Load(library, "react.kpack", packs);
+            PackBuilder.BuildPack(new WebDocs(), root, Path.Combine(library, file), version, FakeEmbedder.Embed, sourceCommit: version, log: TextWriter.Null);
+        Build("web.kpack", "1.0");
+        Build("web-2026.11.5.kpack", "2026.11.5");
+        Registry.Load(library, "web.kpack", packs);
         Assert.Empty(Registry.FollowNewest(Path.Combine(dir.Path, "nothing"), packs));
 
         // A newer week came: the loaded pack follows it; a later one again, ordered by number (11.12 after 11.5).
-        Assert.Equal([("react", "1.0", "2026.11.5")], Registry.FollowNewest(library, packs));
-        Build("react-2026.11.12.kpack", "2026.11.12");
-        Assert.Equal([("react", "2026.11.5", "2026.11.12")], Registry.FollowNewest(library, packs));
-        Assert.Equal(Path.Combine(library, "react-2026.11.12.kpack"), Registry.LinkedFrom(Path.Combine(packs, "react.kpack")));
+        Assert.Equal([("web", "1.0", "2026.11.5")], Registry.FollowNewest(library, packs));
+        Build("web-2026.11.12.kpack", "2026.11.12");
+        Assert.Equal([("web", "2026.11.5", "2026.11.12")], Registry.FollowNewest(library, packs));
+        Assert.Equal(Path.Combine(library, "web-2026.11.12.kpack"), Registry.LinkedFrom(Path.Combine(packs, "web.kpack")));
         // Nothing newer: nothing moves.
         Assert.Empty(Registry.FollowNewest(library, packs));
 
         // An older pack loaded on purpose by an admin is moved forward too; a pack installed as a file is never touched.
-        Registry.Load(library, "react.kpack", packs);
+        Registry.Load(library, "web.kpack", packs);
         Assert.Single(Registry.FollowNewest(library, packs));
-        File.Delete(Path.Combine(packs, "react.kpack"));
-        File.Copy(Path.Combine(library, "react.kpack"), Path.Combine(packs, "react.kpack"));
+        File.Delete(Path.Combine(packs, "web.kpack"));
+        File.Copy(Path.Combine(library, "web.kpack"), Path.Combine(packs, "web.kpack"));
         Assert.Empty(Registry.FollowNewest(library, packs));
-        Assert.Null(Registry.LinkedFrom(Path.Combine(packs, "react.kpack")));
+        Assert.Null(Registry.LinkedFrom(Path.Combine(packs, "web.kpack")));
     }
 
     [Fact]
     public void A_pack_in_the_library_loads_as_a_link_and_unloads_without_touching_the_library()
     {
         using var dir = new TempDir();
-        var root = Path.Combine(AppContext.BaseDirectory, "packfixtures", "react");
+        var root = Path.Combine(AppContext.BaseDirectory, "packfixtures", "web");
         var library = Path.Combine(dir.Path, "library");
         var packs = Path.Combine(dir.Path, "packs");
-        var built = Path.Combine(library, "docs", "react-1.0.kpack");
-        PackBuilder.BuildPack(new ReactDocs(), root, built, "1.0", FakeEmbedder.Embed, sourceCommit: "abc", log: TextWriter.Null);
+        var built = Path.Combine(library, "docs", "web-1.0.kpack");
+        PackBuilder.BuildPack(new WebDocs(), root, built, "1.0", FakeEmbedder.Embed, sourceCommit: "abc", log: TextWriter.Null);
         File.WriteAllText(Path.Combine(library, "broken.kpack"), "not a pack");
 
         var listed = Registry.ListLibrary(library, packs);
-        Assert.Equal(["broken.kpack", "docs/react-1.0.kpack"], listed.Select(l => l.File));
+        Assert.Equal(["broken.kpack", "docs/web-1.0.kpack"], listed.Select(l => l.File));
         Assert.False(listed[0].Pack.Compatible);
         Assert.StartsWith("unreadable", listed[0].Pack.IncompatibleReason, StringComparison.Ordinal);
-        Assert.Equal("react", listed[1].Pack.Name);
+        Assert.Equal("web", listed[1].Pack.Name);
         Assert.False(listed[1].Loaded);
 
         // Loaded: a link under its own name, searched like any installed pack.
-        Assert.Equal("react", Registry.Load(library, "docs/react-1.0.kpack", packs).Name);
-        var link = new FileInfo(Path.Combine(packs, "react.kpack"));
+        Assert.Equal("web", Registry.Load(library, "docs/web-1.0.kpack", packs).Name);
+        var link = new FileInfo(Path.Combine(packs, "web.kpack"));
         Assert.NotNull(link.LinkTarget);
         Assert.True(Registry.ListLibrary(library, packs)[1].Loaded);
         var opened = PackStore.OpenPacks(Registry.PackFiles(packs));
@@ -199,7 +199,7 @@ public class PackTests
         finally { PackStore.ClosePacks(opened); }
 
         // Nothing outside the library, nothing unreadable.
-        Assert.Throws<RegistryError>(() => Registry.Load(library, "../packs/react.kpack", packs));
+        Assert.Throws<RegistryError>(() => Registry.Load(library, "../packs/web.kpack", packs));
         Assert.Throws<RegistryError>(() => Registry.Load(library, "broken.kpack", packs));
         Assert.Throws<RegistryError>(() => Registry.Load(library, "docs/missing.kpack", packs));
 
@@ -208,7 +208,7 @@ public class PackTests
         File.Move(built, moved);
         Assert.Empty(Registry.PackFiles(packs));
         Assert.Contains("library file is gone", Registry.ListInstalled(packs).Single().IncompatibleReason, StringComparison.Ordinal);
-        Assert.True(Registry.Remove("react", packs));
+        Assert.True(Registry.Remove("web", packs));
         Assert.Equal([], Directory.GetFileSystemEntries(packs).Select(Path.GetFileName));
         Assert.True(File.Exists(moved));
     }

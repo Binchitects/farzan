@@ -1,0 +1,15 @@
+= Annotations
+
+The annotations of a test class, made up for this fixture.
+
+|===
+| `@Test` | a test method
+| `@ParameterizedTest` | a test run with several arguments
+|===
+
+== An example
+
+[source,java]
+----
+include::example$java/example/Demo.java[tags=user_guide]
+----

@@ -229,7 +229,7 @@ services:
   # vllm-build.yml builds it from PyPI instead; fake-gpu.yml runs the fake vLLM.
   vllm:
     <<: [*service, *gpu]
-    build: { context: ./services, dockerfile: vllm.Dockerfile, args: { VLLM_IMAGE: "${VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}" } }
+    build: { context: ./services, dockerfile: vllm.Dockerfile, args: { VLLM_IMAGE: "${VLLM_IMAGE:-vllm/vllm-openai:nightly-899943466f2da961fc8b31da38a951547966b749}" } }
     image: arena-vllm
     container_name: vllm
     profiles: [vllm]

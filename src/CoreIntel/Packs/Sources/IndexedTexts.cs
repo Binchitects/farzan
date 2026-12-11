@@ -322,3 +322,136 @@ public sealed class JavaDocs : IndexedTexts
     public override IReadOnlyList<(string Name, string Prefix)> Facets =>
         [("java-api", "api/"), ("java-releases", "releases/"), ("java-tools", "tools/"), ("maven", "maven/")];
 }
+
+/// <summary>
+/// Web applications: MDN's reference of the web platform, and the documentation of the frameworks, runtimes, servers, data and
+/// state libraries, component kits, build and test tools and charting libraries they are most built with, with OWASP's cheat
+/// sheets, from openly licensed repositories. <c>tools/web-docs.py</c> fetches them and writes the work directory, with each
+/// repository's commit as the provenance, and each one's licence file as a page (licenses/NAME.md). MDN's titles ("fetch()",
+/// "Array.prototype.map()") and the code spans heading a section ("useState", "fs.readFile") are symbols; each source is a facet.
+/// </summary>
+public sealed class WebDocs : IndexedTexts
+{
+    public override string Name => "web";
+    public override string RepoUrl => "https://github.com/mdn/content, https://github.com/reactjs/react.dev, https://github.com/Binchitects/farzan/blob/main/tools/web-docs.py";
+    public override string License => "MIT AND ISC AND BSD-2-Clause AND Apache-2.0 AND CC-BY-4.0 AND CC-BY-SA-2.5 AND CC-BY-SA-4.0";
+    public override string LicenseUrl => "https://github.com/mdn/content/blob/main/LICENSE.md";
+    public override string Attribution =>
+        "MDN Web Docs, by Mozilla Contributors, CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/). OWASP Cheat Sheet Series, © OWASP Foundation, CC BY-SA 4.0. " +
+        "CC BY 4.0: the React documentation (© Meta Platforms, Inc. and affiliates), Vue, the TypeScript website (© Microsoft), Express, webpack, the npm documentation and Drizzle. " +
+        "Apache-2.0: Playwright (© Microsoft) and SWR (© Vercel). BSD-2-Clause: Yarn. ISC: D3 and Auth.js. " +
+        "MIT: Next.js, Nuxt, Angular, Svelte, SvelteKit, Astro, React Router, Preact, Node.js, Deno, Bun, Fastify, NestJS, Hono, Koa, tRPC, GraphQL, Apollo Client, TypeORM, " +
+        "Mongoose, Redux, Redux Toolkit, Zustand, Jotai, MobX, TanStack, React Hook Form, Zod, MUI, shadcn/ui, Radix, Chakra UI, Ant Design, Bootstrap, Sass, PostCSS, Vite, " +
+        "Rollup, Vitest, Jest, Cypress, Testing Library, Storybook, ESLint, Prettier, Biome, pnpm, Turborepo, Nx, Better Auth, Chart.js, three.js and date-fns, © their authors. " +
+        "Each source's licence and copyright notice is a page of this pack (licenses/); the pages were converted to plain Markdown by Farzan Arena's tools/web-docs.py, " +
+        "and each links to its source.";
+    protected override string Writer => "tools/web-docs.py --from <what --fetch wrote> --out";
+
+    /// <summary>lang="mdn", "react", "nextjs", "vue", "nodejs", "typescript", "vite", "playwright" (and the others) keeps a search to that source.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+        [.. new[] { "mdn", "react", "nextjs", "vue", "nuxt", "angular", "svelte", "sveltekit", "astro", "react-router", "preact", "typescript", "nodejs",
+                    "deno", "bun", "express", "fastify", "nestjs", "hono", "koa", "trpc", "graphql", "apollo-client", "drizzle", "typeorm", "mongoose",
+                    "redux-toolkit", "redux", "zustand", "jotai", "mobx", "tanstack-query", "tanstack-router", "tanstack-table", "tanstack-form", "swr",
+                    "react-hook-form", "zod", "mui", "shadcn", "radix", "chakra", "antd", "bootstrap", "sass", "postcss", "vite", "webpack", "rollup",
+                    "vitest", "jest", "playwright", "cypress", "testing-library", "storybook", "eslint", "prettier", "biome", "npm", "pnpm", "yarn",
+                    "turborepo", "nx", "authjs", "better-auth", "d3", "chartjs", "threejs", "date-fns", "owasp" }.Select(f => (f, f + "/"))];
+}
+
+/// <summary>
+/// Copyright law of the world, from official and openly licensed sources: international treaties, the EU's copyright acts and
+/// Court of Justice judgments, the US Copyright Act, rules, Copyright Office practice and leading opinions, the copyright statutes
+/// of the United Kingdom, Canada, Australia, Ireland, Japan, Germany, Spain and Switzerland, and SPDX's and Creative Commons'
+/// licence texts. A page per article, section, case or licence, whose heading names the jurisdiction, the provision, the version
+/// and the day it was retrieved, and says that it is legal information, not legal advice. <c>tools/law-texts.py</c> fetches the
+/// sources and writes the work directory. Citations are symbols ("17 U.S.C. § 107", "CDPA s.30", "DSM art.17", "TRIPS art.13",
+/// "510 U.S. 569", "C-5/08"); each jurisdiction is a facet.
+/// </summary>
+public sealed class LawTexts : IndexedTexts
+{
+    public override string Name => "law";
+    public override string RepoUrl => "https://eur-lex.europa.eu, https://uscode.house.gov, https://www.copyright.gov, https://www.legislation.gov.uk";
+    public override string License =>
+        "LicenseRef-US-Government-Public-Domain AND LicenseRef-EU-Decision-2011-833 AND OGL-UK-3.0 AND CC-BY-4.0 AND CC0-1.0 AND LicenseRef-Official-Legal-Texts";
+    public override string LicenseUrl => "https://eur-lex.europa.eu/content/legal-notice/legal-notice.html";
+    public override string Attribution =>
+        "Legal information, not legal advice: laws change; each page names its version and the day it was retrieved, and only the official publication is authentic. " +
+        "European Union acts, the treaties published in the Official Journal and Court of Justice judgments: © European Union, https://eur-lex.europa.eu, " +
+        "reused under Commission Decision 2011/833/EU; judgments: Court of Justice of the European Union. United States Code, Code of Federal Regulations, " +
+        "Copyright Office Compendium and circulars, and Supreme Court opinions: works of the United States government (17 U.S.C. 105). Other US opinions: " +
+        "the Caselaw Access Project, CC0. United Kingdom legislation: Crown copyright, under the Open Government Licence v3.0 (legislation.gov.uk). " +
+        "Canada: the Copyright Act, from the Justice Laws website, reproduced under the Reproduction of Federal Law Order; not an official version. " +
+        "Australia: the Copyright Act 1968, from the Federal Register of Legislation (https://www.legislation.gov.au), CC BY 4.0; reformatted. " +
+        "Ireland: Copyright and Related Rights Act 2000 as enacted, © Government of Ireland, Oireachtas (Open Data) PSI Licence, CC BY 4.0. " +
+        "Japan: the Copyright Act from e-Gov Laws and the Japanese Law Translation database (Ministry of Justice of Japan), Public Data License 1.0; " +
+        "the translation is not official. Germany: Urheberrechtsgesetz, an official work (UrhG § 5), gesetze-im-internet.de. Spain: source of the data: " +
+        "Agencia Estatal Boletín Oficial del Estado (https://www.boe.es); consolidated text for information only. Switzerland: Copyright Act, Fedlex; " +
+        "official texts are not protected (CopA art. 5); the English version has no legal force. SPDX License List: © SPDX contributors, CC0 for the list, " +
+        "each licence's text its author's. Creative Commons legal code: CC0; Creative Commons FAQ: CC BY 4.0. The summaries of the Berne, Rome, Beijing and " +
+        "Universal Copyright Conventions were written for this pack and are not their texts.";
+    protected override string Writer => "tools/law-texts.py --from <what --fetch wrote> --out";
+
+    /// <summary>lang="law-us", "law-uk", "law-eu", "law-jp" (and the others) keeps a search to that jurisdiction; "law-intl" to the
+    /// treaties, "law-us-cases" and "law-eu-cases" to judgments, "law-licences" to licence texts.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+    [
+        .. new[] { "intl", "us", "eu", "uk", "ca", "au", "ie", "jp", "de", "es", "ch", "licences" }.Select(f => ($"law-{f}", f + "/")),
+        ("law-us-cases", "us/cases/"), ("law-eu-cases", "eu/cases/"),
+    ];
+}
+
+/// <summary>
+/// Software quality assurance and testing, security testing included, from openly licensed sources: unit, functional,
+/// performance and accessibility test tools (pytest, Jest, Vitest, JUnit, TestNG, Mockito, xUnit.net, NUnit, GoogleTest,
+/// Playwright, Cypress, Selenium, WebDriver, Appium, REST Assured, JMeter, Locust, WCAG, axe-core), testing your own software's
+/// security (OWASP MASTG, MASVS and MASWE, ZAP, Trivy, AFL++, libFuzzer, Google's fuzzing guides, OSS-Fuzz, NIST SP 800-115,
+/// 800-218, 800-218A and IR 8397), test practice (NIST SP 800-142 and 500-235, Wikipedia) and the testing standards of ISO's
+/// catalogue, without their texts. The security pack's OWASP guides, CWE and CAPEC are not repeated. Not taken for their terms:
+/// ISTQB's syllabi, OSSTMM, PTES. <c>tools/qa-docs.py</c> fetches the sources and writes the work directory, with their release
+/// tags and commits as the provenance. A page's heading names its tool, release and area; API names ("test.each", "cy.get",
+/// "Page.goto"), rule and test ids ("color-contrast", "MASTG-TEST-0001"), criteria ("SC 1.4.3") and standards are symbols; each
+/// area and each tool is a facet.
+/// </summary>
+public sealed class QaTexts : IndexedTexts
+{
+    public override string Name => "qa";
+    public override string RepoUrl => "https://playwright.dev/, https://docs.pytest.org/, https://mas.owasp.org/, https://www.w3.org/WAI/, https://nvlpubs.nist.gov/";
+    public override string License =>
+        "MIT AND Apache-2.0 AND BSD-3-Clause AND EPL-2.0 AND MPL-2.0 AND AGPL-3.0-or-later AND Apache-2.0 WITH LLVM-exception AND CC-BY-SA-4.0 " +
+        "AND W3C-20150513 AND LicenseRef-W3C-Document-2023 AND LicenseRef-US-Government-Public-Domain AND ODC-By-1.0";
+    public override string LicenseUrl => "https://spdx.org/licenses/";
+    public override string Attribution =>
+        "pytest, Jest, Vitest, Mockito, NUnit, Cypress, Locust and ZAP documentation: © their authors, MIT. Playwright (© Microsoft), Selenium, Appium, " +
+        "REST Assured, Apache JMeter, TestNG, xUnit.net, Trivy, Google's fuzzing guides and OSS-Fuzz: © their authors, Apache-2.0. GoogleTest: © Google, " +
+        "BSD-3-Clause. JUnit's user guide: © the JUnit team, EPL-2.0. axe-core: © Deque Systems, MPL-2.0. AFL++ documentation: © the AFL++ project, " +
+        "AGPL-3.0-or-later, its pages shared under that licence. libFuzzer: © the LLVM project, Apache-2.0 WITH LLVM-exception. OWASP MASTG, MASVS and " +
+        "MASWE: © the OWASP Foundation, CC BY-SA 4.0; this pack's pages of them are shared alike. Wikipedia's articles: by their contributors, " +
+        "CC BY-SA 4.0, each linking to the revision used; shared alike. W3C WebDriver: © W3C, the W3C Software and Document License. WCAG and its " +
+        "Understanding and Techniques documents: Copyright © World Wide Web Consortium, W3C Document License " +
+        "(https://www.w3.org/copyright/document-license-2023/), their words unchanged, turned into text; the generated lists of associated techniques " +
+        "and the figures are not copied. NIST SP 800-115, 800-218, 800-218A, 800-142, " +
+        "500-235 and IR 8397: works of the United States government (17 U.S.C. 105). The standards' catalogue: ISO Open Data, © ISO, ODC-By 1.0; the " +
+        "standards' own texts (ISO/IEC/IEEE 29119 and the others) are sold and not in this pack. Pages were converted to Markdown by Farzan Arena's " +
+        "tools/qa-docs.py; each names its source, and the licence files of the repositories are under licenses/. Provided without warranty. " +
+        "Names of products are their owners' trademarks.";
+    protected override string Writer => "tools/qa-docs.py --from <what --fetch wrote> --out";
+
+    static readonly (string Area, string[] Tools)[] Areas =
+    [
+        ("unit", ["pytest", "jest", "vitest", "junit", "testng", "mockito", "xunit", "nunit", "googletest"]),
+        ("functional", ["playwright", "cypress", "selenium", "webdriver", "appium", "rest-assured"]),
+        ("performance", ["jmeter", "locust"]),
+        ("accessibility", ["wcag", "axe-core"]),
+        ("security", ["mastg", "masvs", "maswe", "zap", "trivy", "aflplusplus", "libfuzzer", "google-fuzzing", "oss-fuzz", "nist"]),
+        ("practice", ["wikipedia", "nist"]),
+        ("standards", ["iso"]),
+    ];
+
+    /// <summary>lang="qa-unit", "qa-security", "qa-accessibility" (and the other areas) keeps a search to that area;
+    /// "qa-playwright", "qa-pytest", "qa-wcag" (and the other tools) to that tool. "qa-nist" is NIST's security publications,
+    /// "qa-nist-practice" its testing-practice ones.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+    [
+        .. Areas.Select(a => ($"qa-{a.Area}", $"{a.Area}/")),
+        .. Areas.SelectMany(a => a.Tools.Select(t => (a.Area == "practice" && t == "nist" ? "qa-nist-practice" : $"qa-{t}", $"{a.Area}/{t}/"))),
+    ];
+}

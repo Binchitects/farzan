@@ -1,6 +1,6 @@
 {
   "kind": "vllm",
-  "version": "0.34.0",
+  "version": "nightly 899943466f2d",
   "flags": [
     {
       "name": "--additional-config",
@@ -27,16 +27,19 @@
     {
       "name": "--all2all-backend",
       "aliases": [],
-      "value": "{allgather_reducescatter,deepep_high_throughput,deepep_low_latency,deepep_v2,flashinfer_all2allv,flashinfer_nvlink_one_sided,flashinfer_nvlink_two_sided,moonep,mori,mori_high_throughput,mori_low_latency,naive,nixl_ep,pplx}",
+      "value": "{allgather_reducescatter,alltoall_batched,auto,deepep_high_throughput,deepep_low_latency,deepep_v2,flashinfer_all2allv,flashinfer_nvlink_one_sided,flashinfer_nvlink_two_sided,mooncake_ep,moonep,mori,mori_high_throughput,mori_low_latency,naive,nixl_ep,pplx}",
       "kind": "choice",
       "choices": [
         "allgather_reducescatter",
+        "alltoall_batched",
+        "auto",
         "deepep_high_throughput",
         "deepep_low_latency",
         "deepep_v2",
         "flashinfer_all2allv",
         "flashinfer_nvlink_one_sided",
         "flashinfer_nvlink_two_sided",
+        "mooncake_ep",
         "moonep",
         "mori",
         "mori_high_throughput",
@@ -45,10 +48,10 @@
         "nixl_ep",
         "pplx"
       ],
-      "default": "allgather_reducescatter",
+      "default": "auto",
       "env": null,
       "group": "ParallelConfig",
-      "help": "All2All backend for MoE expert parallel communication. Available options: - \"allgather_reducescatter\": All2all based on allgather and reducescatter - \"deepep_high_throughput\": Use deepep high-throughput kernels - \"deepep_low_latency\": Use deepep low-latency kernels - \"mori_high_throughput\": MoRI EP with InterNodeV1 for multi-node (deprecated; use \"mori\") - \"mori_low_latency\": MoRI EP with InterNodeV1LL for multi-node (deprecated; use \"mori\") - \"moonep\": MoonEP balanced EP with dynamic redundant experts (NVLink) - \"mori\": MoRI EP; uses EPv2 where supported (see `VLLM_MORI_EP_V2`) and EPv1 otherwise, picking the EPv1 inter-node kernel from the token budget (see `VLLM_MORI_DISPATCH_INTER_KERNEL_SWITCH_THRESHOLD`) - \"nixl_ep\": Use nixl-ep kernels - \"flashinfer_nvlink_one_sided\": Use flashinfer high- throughput a2a kernels - \"flashinfer_nvlink_two_sided\": Use flashinfer two- sided kernels for mnnvl - \"passthrough\": No all2all at all: the MoE backend dispatches and combines itself (e.g. the FlashInfer MoE-EP megakernels). Bound automatically for such MoE backends; not selectable from the CLI."
+      "help": "All2All backend for MoE expert parallel communication. Available options: - \"auto\": \"flashinfer_nvlink_one_sided\" for expert parallelism without elastic EP, with any data-parallel size on GB200/GB300/VR200 or on a single HGX B200/B300 node launched by vLLM (any parallel layout), for BF16/FP16, ModelOpt NVFP4 or 128x128 block FP8 models without LoRA or a MoE-EP backend; \"allgather_reducescatter\" otherwise - \"allgather_reducescatter\": All2all based on allgather and reducescatter - \"alltoall_batched\": All2all based on all_to_all_single, routing each token only to the ranks owning its experts, in batched activation format - \"deepep_high_throughput\": Use deepep high-throughput kernels - \"deepep_low_latency\": Use deepep low-latency kernels - \"mori_high_throughput\": MoRI EP with InterNodeV1 for multi-node (deprecated; use \"mori\") - \"mori_low_latency\": MoRI EP with InterNodeV1LL for multi-node (deprecated; use \"mori\") - \"moonep\": MoonEP balanced EP with dynamic redundant experts (NVLink) - \"mori\": MoRI EP; uses EPv2 where supported (see `VLLM_MORI_EP_V2`) and EPv1 otherwise, picking the EPv1 inter-node kernel from the token budget (see `VLLM_MORI_DISPATCH_INTER_KERNEL_SWITCH_THRESHOLD`) - \"nixl_ep\": Use nixl-ep kernels - \"mooncake_ep\": Use Mooncake EP low-latency kernels with elastic buffers - \"flashinfer_nvlink_one_sided\": Use flashinfer high- throughput a2a kernels - \"flashinfer_nvlink_two_sided\": Use flashinfer two- sided kernels for mnnvl - \"passthrough\": No all2all at all: the MoE backend dispatches and combines itself (e.g. the FlashInfer MoE-EP megakernels). Bound automatically for such MoE backends; not selectable from the CLI."
     },
     {
       "name": "--allow-credentials",
@@ -148,7 +151,7 @@
       "default": "auto",
       "env": null,
       "group": "Frontend",
-      "help": "The ``reasoning_effort`` used for Anthropic Messages, token counting, and render requests with ``thinking: {\"type\": \"disabled\"}`` or ``thinking: {\"type\": \"between_tools\"}``. ``none`` turns thinking off for models that support it; ``low`` suits models that always think (e.g. GLM-5.3) or reject ``none`` (e.g. gpt-oss). ``auto`` (default) uses ``low`` when the renderer rejects ``none`` or renders it the same as a thinking effort, and ``none`` otherwise."
+      "help": "The `reasoning_effort` used for Anthropic Messages, token counting, and render requests with `thinking: {\"type\": \"disabled\"}` or `thinking: {\"type\": \"between_tools\"}`. `none` turns thinking off for models that support it; `low` suits models that always think (e.g. GLM-5.3) or reject `none` (e.g. gpt-oss). `auto` (default) uses `low` when the renderer rejects `none` or renders it the same as a thinking effort, and `none` otherwise."
     },
     {
       "name": "--api-key",
@@ -188,6 +191,17 @@
       "help": "If set to False, disable async scheduling. Async scheduling helps to avoid gaps in GPU utilization, leading to better latency and throughput."
     },
     {
+      "name": "--async-scheduling-depth",
+      "aliases": [],
+      "value": "ASYNC_SCHEDULING_DEPTH",
+      "kind": "value",
+      "choices": [],
+      "default": "2",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Steps in flight with async scheduling: the step on the GPU plus `async_scheduling_depth - 1` steps scheduled ahead of it (per pipeline stage beyond the first). The default 2 overlaps one step's host work (output processing, scheduling, input preparation) with the next step's GPU work. A deeper queue helps when the host round trip is longer than a GPU step, as in low- batch decode across nodes with speculative decoding. Ignored without async scheduling."
+    },
+    {
       "name": "--attention-backend",
       "aliases": [],
       "value": "ATTENTION_BACKEND",
@@ -196,7 +210,7 @@
       "default": "None",
       "env": null,
       "group": "AttentionConfig",
-      "help": "Attention backend to use. Use \"auto\" or None for automatic selection."
+      "help": "Attention backend to use. Use \"auto\" or None for automatic selection. TORCH_SDPA is reserved for multi- modal encoder attention."
     },
     {
       "name": "--attention-config",
@@ -206,10 +220,10 @@
       "value": "ATTENTION_CONFIG",
       "kind": "value",
       "choices": [],
-      "default": "AttentionConfig(backend=None, minimax_m3_msa_decode_backend='cutlass', backend_per_kind={}, flash_attn_version=None, flash_attn_max_num_splits_for_cuda_graph=32, tokenspeed_mla_min_split_kv=1, tq_max_kv_splits_for_cuda_graph=32, use_trtllm_attention=None, disable_flashinfer_q_quantization=False, mla_prefill_backend=None, use_prefill_query_quantization=False, trtllm_ragged_backend='trtllm-gen', indexer_kv_dtype='auto', indexer_decode_cp=False, indexer_sparse_logits=None, indexer_logits_dtype='auto', indexer_tp_shard_min_rows=None, sparse_mla_shard_q=True, sparse_mla_shard_q_min_tokens=1024, minimax_m3_indexer_cp=False, hisparse_config=None, use_non_causal=False, sparse_mla_force_mqa=False, sparse_mla_prefill_workspace_factor=None, flex_attn_block_m=None, flex_attn_block_n=None, flex_attn_q_block_size=None, flex_attn_kv_block_size=None",
+      "default": "AttentionConfig(backend=None, minimax_m3_msa_decode_backend='cutlass', backend_per_kind={}, flash_attn_version=None, flash_attn_max_num_splits_for_cuda_graph=32, tokenspeed_mla_min_split_kv=1, tq_max_kv_splits_for_cuda_graph=32, use_trtllm_attention=None, disable_flashinfer_q_quantization=False, mla_prefill_backend=None, use_prefill_query_quantization=False, flashinfer_paged_backend='trtllm-gen', trtllm_ragged_backend='trtllm-gen', indexer_kv_dtype='auto', indexer_decode_cp=False, indexer_sparse_logits=None, indexer_logits_dtype='auto', sparse_mla_shard_q=True, sparse_mla_shard_q_mode='default', sparse_mla_shard_q_min_tokens=1024, minimax_m3_indexer_cp=False, hisparse_config=None, use_non_causal=False, sparse_mla_force_mqa=False, sparse_mla_prefill_workspace_factor=None, flex_attn_block_m=None, flex_attn_block_n=None, flex_attn_q_block_size=None, flex_attn_kv_block_size=None",
       "env": null,
       "group": "VllmConfig",
-      "help": "Attention configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.AttentionConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "Attention configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.AttentionConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--aux-output-config",
@@ -217,10 +231,10 @@
       "value": "AUX_OUTPUT_CONFIG",
       "kind": "value",
       "choices": [],
-      "default": "AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None",
+      "default": "AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None, object_key_prefix=None, object_store='mooncake', object_store_extra_config={}",
       "env": null,
       "group": "VllmConfig",
-      "help": "Execution auxiliary output configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.AuxOutputConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "Execution auxiliary output configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.AuxOutputConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--block-size",
@@ -292,7 +306,7 @@
       "default": "False",
       "env": null,
       "group": "ModelConfig",
-      "help": "Prepare each engine for a process checkpoint once it starts, as `/checkpoint/prepare` does. It serves only after `/checkpoint/restore`. Requires sleep mode."
+      "help": "Prepare each engine for a process checkpoint once it starts, as `/checkpoint/prepare` does. It serves only after `/checkpoint/restore`. Requires sleep mode and an engine core in its own process."
     },
     {
       "name": "--code-revision",
@@ -314,7 +328,7 @@
       "default": "cmd4",
       "env": null,
       "group": "Frontend",
-      "help": "Cohere ``--tokenizer-mode cohere`` only. Which Cohere prompt format to render: ``cmd4`` (current Command A+ models; default) or ``cmd3`` (earlier Cmd-A and Cmd-A reasoning models). Selecting the wrong format silently produces a prompt the model wasn't trained on, which most commonly manifests as the model emitting text but no citations / tool calls / thinking blocks. Equivalent to passing ``--default-chat-template-kwargs '{\"cohere_format\": \"...\"}'`` -- any explicit request- level ``chat_template_kwargs.cohere_format`` takes priority."
+      "help": "Cohere `--tokenizer-mode cohere` only. Which Cohere prompt format to render: `cmd4` (current Command A+ models; default) or `cmd3` (earlier Cmd-A and Cmd-A reasoning models). Selecting the wrong format silently produces a prompt the model wasn't trained on, which most commonly manifests as the model emitting text but no citations / tool calls / thinking blocks. Equivalent to passing `--default-chat-template-kwargs '{\"cohere_format\": \"...\"}'` -- any explicit request- level `chat_template_kwargs.cohere_format` takes priority."
     },
     {
       "name": "--cohere-is-reasoning-model",
@@ -327,7 +341,7 @@
       "default": "True",
       "env": null,
       "group": "Frontend",
-      "help": "Cohere ``/cohere/v2/chat`` only. Whether the served model is a reasoning Command-family model. When True (default), the assistant's chain-of-thought is surfaced as a ``thinking`` content block (or ``content-*`` events on the stream). When False, reasoning is surfaced as Cohere's ``tool_plan`` field (or ``tool-plan-delta`` events) whenever the model emits tool calls, matching older non- reasoning Command models. Has no effect on the non-Cohere endpoints."
+      "help": "Cohere `/cohere/v2/chat` only. Whether the served model is a reasoning Command-family model. When True (default), the assistant's chain-of-thought is surfaced as a `thinking` content block (or `content-*` events on the stream). When False, reasoning is surfaced as Cohere's `tool_plan` field (or `tool-plan- delta` events) whenever the model emits tool calls, matching older non- reasoning Command models. Has no effect on the non-Cohere endpoints."
     },
     {
       "name": "--collect-detailed-traces",
@@ -356,7 +370,7 @@
       "default": "{'mode': None, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': [], 'ir_enable_torch_wrap': None, 'splitting_ops': None, 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_token_budget': 5120, 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': None, 'compile_ranges_endpoints': None, 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': None, 'use_breakable_cudagraph': None, 'cudagraph_num_of_warmups': 0, 'cudagraph_capture_sizes': None, 'prefill_cudagraph_capture_token_sizes': None, 'max_prefill_cudagraph_capture_tokens': None, 'decode_cudagraph_capture_request_sizes': None, 'max_decode_cudagraph_capture_requests': None, 'max_decode_cudagraph_capture_tokens': None, 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': None, 'pass_config': {}, 'max_cudagraph_capture_size': None, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': None, 'static_all_moe_layers': []}",
       "env": null,
       "group": "VllmConfig",
-      "help": "`torch.compile` and cudagraph capture configuration for the model. As a shorthand, one can append compilation arguments via -cc.parameter=argument such as `-cc.mode=3` (same as `-cc='{\"mode\":3}'`). You can specify the full compilation config like so: `{\"mode\": 3, \"cudagraph_capture_sizes\": [1, 2, 4, 8]}` API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.CompilationConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "`torch.compile` and cudagraph capture configuration for the model. As a shorthand, one can append compilation arguments via -cc.parameter=argument such as `-cc.mode=3` (same as `-cc='{\"mode\":3}'`). You can specify the full compilation config like so: `{\"mode\": 3, \"cudagraph_capture_sizes\": [1, 2, 4, 8]}` API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.CompilationConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--config",
@@ -373,8 +387,12 @@
       "name": "--config-format",
       "aliases": [],
       "value": "['auto', 'hf', 'mistral']",
-      "kind": "value",
-      "choices": [],
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "hf",
+        "mistral"
+      ],
       "default": "auto",
       "env": null,
       "group": "ModelConfig",
@@ -405,7 +423,7 @@
       "default": "None",
       "env": null,
       "group": "ParallelConfig",
-      "help": "Interleave size of kv_cache storage while using DCP. Store interleave_size tokens on dcp_rank i, then store next interleave_size tokens on dcp_rank i+1. Interleave_size=1: token-level alignment, where token `i` is stored on dcp_rank `i % dcp_world_size`. Interleave_size=block_size: block-level alignment, where tokens are first populated to the preceding ranks. Tokens are then stored in (rank i+1, block j) only after (rank i, block j) is fully occupied. Block_size should be greater than or equal to cp_kv_cache_interleave_size. Block_size should be divisible by cp_kv_cache_interleave_size. When --cp-kv-cache-interleave-size is omitted (None), the interleave size is resolved automatically based on NIXL transfer requirements. Explicit settings take priority."
+      "help": "Interleave size of kv_cache storage while using DCP. Store interleave_size tokens on dcp_rank i, then store next interleave_size tokens on dcp_rank i+1. Interleave_size=1: token-level alignment, where token `i` is stored on dcp_rank `i % dcp_world_size`. Interleave_size=block_size: block-level alignment, where tokens are first populated to the preceding ranks. Tokens are then stored in (rank i+1, block j) only after (rank i, block j) is fully occupied. Block_size should be greater than or equal to cp_kv_cache_interleave_size. Block_size should be divisible by cp_kv_cache_interleave_size. When --cp-kv-cache-interleave-size is omitted (None), the interleave size is resolved automatically based on NIXL or MoRIIO transfer requirements. Explicit settings take priority."
     },
     {
       "name": "--cpu-distributed-timeout-seconds",
@@ -500,6 +518,17 @@
       "env": null,
       "group": "ParallelConfig",
       "help": "Backend for data parallel, either \"mp\" or \"ray\"."
+    },
+    {
+      "name": "--data-parallel-coordinator-startup-timeout-seconds",
+      "aliases": [],
+      "value": "DATA_PARALLEL_COORDINATOR_STARTUP_TIMEOUT_SECONDS",
+      "kind": "value",
+      "choices": [],
+      "default": "120",
+      "env": null,
+      "group": "ParallelConfig",
+      "help": "Seconds the frontend waits for the DP coordinator to report its ZMQ socket addresses at startup. The wait must fit in a signed 32-bit millisecond count."
     },
     {
       "name": "--data-parallel-external-lb",
@@ -641,6 +670,21 @@
       "help": "The threshold for dual batch overlap for batches that contain one or more prefills. If the number of tokens in the request is greater than this threshold, microbatching will be used. Otherwise, the request will be processed in a single batch."
     },
     {
+      "name": "--dbo-schedule",
+      "aliases": [],
+      "value": "{all-reduce-overlap,dispatch-combine-overlap,None}",
+      "kind": "choice",
+      "choices": [
+        "all-reduce-overlap",
+        "dispatch-combine-overlap",
+        "None"
+      ],
+      "default": "None",
+      "env": null,
+      "group": "ParallelConfig",
+      "help": "What one microbatch overlaps with the other's compute: `dispatch-combine-overlap` its expert all-to-all, `all-reduce-overlap` its TP all-reduces. `all-reduce- overlap` needs tensor parallelism on one DP rank without expert parallelism and is the default there; everywhere else the default is `dispatch-combine- overlap`."
+    },
+    {
       "name": "--dcp-comm-backend",
       "aliases": [],
       "value": "{a2a,ag_rs,None}",
@@ -736,7 +780,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "Diffusion LLM (dLLM) configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.DiffusionConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "Diffusion LLM (dLLM) configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.DiffusionConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--disable-access-log-for-endpoints",
@@ -748,19 +792,6 @@
       "env": null,
       "group": "Frontend",
       "help": "Comma-separated list of endpoint paths to exclude from uvicorn access logs. This is useful to reduce log noise from high-frequency endpoints like health checks. Example: \"/health,/metrics,/ping\". When set, access logs for requests to these paths will be suppressed while keeping logs for other endpoints."
-    },
-    {
-      "name": "--disable-cascade-attn",
-      "aliases": [
-        "--enable-cascade-attn"
-      ],
-      "value": null,
-      "kind": "switch",
-      "choices": [],
-      "default": "None",
-      "env": null,
-      "group": "ModelConfig",
-      "help": "--disable-cascade-attn is deprecated and has no effect since cascade attention has been removed. It will be removed in v0.33.0."
     },
     {
       "name": "--disable-chunked-mm-input",
@@ -868,8 +899,13 @@
       "name": "--distributed-executor-backend",
       "aliases": [],
       "value": "['external_launcher', 'mp', 'ray', 'uni']",
-      "kind": "value",
-      "choices": [],
+      "kind": "choice",
+      "choices": [
+        "external_launcher",
+        "mp",
+        "ray",
+        "uni"
+      ],
       "default": "None",
       "env": null,
       "group": "ParallelConfig",
@@ -960,6 +996,17 @@
       "help": "Data type for model weights and activations: - \"auto\" will use FP16 precision for FP32 and FP16 models, and BF16 precision for BF16 models. - \"half\" for FP16. Recommended for AWQ quantization. - \"float16\" is the same as \"half\". - \"bfloat16\" for a balance between precision and range. - \"float\" is shorthand for FP32 precision. - \"float32\" for FP32 precision."
     },
     {
+      "name": "--ec-events-config",
+      "aliases": [],
+      "value": "EC_EVENTS_CONFIG",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "VllmConfig",
+      "help": "The configurations for encoder cache event publishing. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.ECEventsConfig Should either be a valid JSON string or JSON keys passed individually."
+    },
+    {
       "name": "--ec-manager-config",
       "aliases": [],
       "value": "EC_MANAGER_CONFIG",
@@ -968,7 +1015,7 @@
       "default": "EncoderCacheManagerConf ig(encoder_cache_manager_cls=None, manager_config={}",
       "env": null,
       "group": "VllmConfig",
-      "help": "The configurations for custom encoder cache manager. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.EncoderCacheManagerConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "The configurations for custom encoder cache manager. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.EncoderCacheManagerConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--ec-transfer-config",
@@ -979,7 +1026,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "The configurations for distributed EC cache transfer. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.ECTransferConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "The configurations for distributed EC cache transfer. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.ECTransferConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--elastic-ep-max-dp-size",
@@ -1121,7 +1168,7 @@
       "default": "None",
       "env": null,
       "group": "CacheConfig",
-      "help": "Reserve the KV cache address range with device virtual memory and commit physical pages after warmup, so the cache is sized from the memory actually free after CUDA graph capture rather than from a profiling estimate. If unspecified, enabled on CUDA and ROCm unless kv_cache_memory_bytes is set, or NIXL on device memory has no IMEX channel; falls back to estimate- based sizing where the driver lacks VMM support. Explicitly requesting it where unsupported is an error. When a KV connector registers the KV cache for RDMA or exports it to another process, each segment is backed by a single physical allocation; connectors declare this by overriding `KVConnectorBase_V1.kv_cache_access`."
+      "help": "Reserve the KV cache address range with device virtual memory and commit physical pages after warmup, so the cache is sized from the memory actually free after CUDA graph capture rather than from a profiling estimate. If unspecified, enabled on CUDA and ROCm unless kv_cache_memory_bytes is set, or NIXL on device memory has no IMEX channel; falls back to estimate- based sizing where the driver lacks VMM support. Explicitly requesting it where unsupported is an error. On unpartitioned discrete ROCm GPUs, the sizing adds back free memory that HIP hides by counting each allocation as at least 2 MiB, so gpu_memory_utilization bounds exact device memory use there. When a KV connector registers the KV cache for RDMA or exports it to another process, each segment is backed by a single physical allocation; connectors declare this by overriding `KVConnectorBase_V1.kv_cache_access`."
     },
     {
       "name": "--enable-fault-tolerance",
@@ -1251,7 +1298,7 @@
       "default": "False",
       "env": null,
       "group": "ObservabilityConfig",
-      "help": "Enable detailed logging of iteration details. If set, vllm EngineCore will log iteration details This includes number of context/generation requests and tokens and the elapsed cpu time for the iteration."
+      "help": "Enable detailed logging of iteration details. If set, vllm EngineCore will log iteration details This includes number of context/generation requests and tokens and, where the output worker measures it with CUDA events, the elapsed GPU time for the iteration. Stat loggers also receive two workload summaries, which are not printed in the log; read them in a custom stat logger. Each iteration record has `scheduled_workload`, a summary of the KV context lengths of the requests that iteration scheduled, and `SchedulerStats` has `queued_workload`, a summary of the requests that are still waiting. With `--api-server-count` above 1, the engine sends the stats of each step to only one of the API servers, so the stat loggers of any one server receive only part of the iterations."
     },
     {
       "name": "--enable-lora",
@@ -1267,6 +1314,19 @@
       "help": "If True, enable handling of LoRA adapters."
     },
     {
+      "name": "--enable-lora-embedding-modules",
+      "aliases": [
+        "--disable-lora-embedding-modules"
+      ],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": "False",
+      "env": null,
+      "group": "LoRAConfig",
+      "help": "Enable LoRA on input embeddings and `lm_head` alongside the default LoRA modules. Both are skipped by default. Ignored when `lora_target_modules` is specified."
+    },
+    {
       "name": "--enable-mamba-cache-stochastic-rounding",
       "aliases": [
         "--disable-mamba-cache-stochastic-rounding"
@@ -1277,7 +1337,7 @@
       "default": "False",
       "env": null,
       "group": "MambaConfig",
-      "help": "Enable stochastic rounding when writing SSM state to fp16 cache. Uses random bits to unbias the rounding error, which can improve numerical stability for long sequences."
+      "help": "Enable stochastic rounding when writing SSM state to fp16 cache. Uses random bits to unbias the rounding error, which can improve numerical stability for long sequences. The Triton backend requires compute capability 10.0 on CUDA or gfx950 on ROCm."
     },
     {
       "name": "--enable-mamba-shared-prefix-checkpoint",
@@ -1290,7 +1350,7 @@
       "default": "False",
       "env": null,
       "group": "CacheConfig",
-      "help": "Also register a Mamba \"align\" checkpoint at the shared-prefix junction -- where an EAGLE/MTP sibling was observed to resume -- instead of only at the prompt tail. Off by default; only takes effect with prefix caching enabled, EAGLE on the Mamba group, and a prefix match unit smaller than the Mamba block size."
+      "help": "Also register a Mamba checkpoint at the shared-prefix junction -- where a sibling request was observed to resume -- instead of only at the prompt tail. Off by default; only takes effect with prefix caching enabled and a prefix match unit smaller than the Mamba block size."
     },
     {
       "name": "--enable-mfu-metrics",
@@ -1355,7 +1415,7 @@
       "default": "False",
       "env": null,
       "group": "ModelConfig",
-      "help": "Enable releasing NCCL communicator memory during sleep mode (``ncclCommSuspend``/``ncclCommResume``). Experimental; when disabled (the default) sleep still releases weights/KV-cache memory as before."
+      "help": "Enable releasing NCCL communicator memory during sleep mode (`ncclCommSuspend`/`ncclCommResume`). Experimental; when disabled (the default) sleep still releases weights/KV-cache memory as before."
     },
     {
       "name": "--enable-offline-docs",
@@ -1382,6 +1442,19 @@
       "env": null,
       "group": "Frontend",
       "help": "If set to True, include per-request timing metrics in API responses."
+    },
+    {
+      "name": "--enable-prefill-hold",
+      "aliases": [
+        "--disable-prefill-hold"
+      ],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": "False",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Hold prefills across data-parallel MoE ranks and release them together. With DP attention + EP all ranks step in lockstep, so a prefill on any rank slows every rank's decodes. When enabled, all ranks coordinate to hold prefills briefly and run them in the same steps. Requires data parallelism on a MoE model, cannot be combined with `prefill_schedule_interval`, and performs a per-step DP CPU all-reduce (overriding `dp_sync_interval`)."
     },
     {
       "name": "--enable-prefix-caching",
@@ -1459,7 +1532,7 @@
       "default": "False",
       "env": null,
       "group": "Frontend",
-      "help": "If set to True, register the scale-out endpoints (`/render`, `/derender`, `/inference/v1/generate` and `/inference/v1/abort_requests`) on `vllm serve`. Has no effect on `vllm launch render` or `vllm serve --tokens-only` which always register their required endpoints regardless of this flag."
+      "help": "If set to True, register the scale-out endpoints (`/render`, `/derender`, `/inference/v1/generate` and `/inference/v1/abort_requests`) on `vllm serve`. Defaults to `VLLM_SERVER_DEV_MODE`. Has no effect on `vllm launch render` or `vllm serve --tokens-only` which always register their required endpoints regardless of this flag."
     },
     {
       "name": "--enable-server-load-tracking",
@@ -1485,7 +1558,7 @@
       "default": "False",
       "env": null,
       "group": "ParallelConfig",
-      "help": "Route large CPU tensors (e.g. multimodal ``pixel_values``) in the engine→worker broadcast through a zero-copy shared-memory arena instead of sending a copy to every reader. **Experimental**: may be reconciled with vLLM's existing multimodal shm tensor caching in a future release. Opt-in; most beneficial for multimodal serving with large images and tensor parallelism. Active only when all queue readers are node-local; reserves slots in ``/dev/shm``."
+      "help": "Route large CPU tensors (e.g. multimodal `pixel_values`) in the engine→worker broadcast through a zero-copy shared-memory arena instead of sending a copy to every reader. **Experimental**: may be reconciled with vLLM's existing multimodal shm tensor caching in a future release. Opt-in; most beneficial for multimodal serving with large images and tensor parallelism. Active only when all queue readers are node-local; reserves slots in `/dev/shm`."
     },
     {
       "name": "--enable-sleep-mode",
@@ -1553,6 +1626,17 @@
       "help": "Whether to allow requests to set `SamplingParams.trace_decode_token_ids`, which forces decoding to follow a predetermined token sequence while still computing real logprobs. Reserved for debugging and RL workflows: enabling it reserves a per-request trace buffer, so it is off by default."
     },
     {
+      "name": "--encoder-cache-size",
+      "aliases": [],
+      "value": "ENCODER_CACHE_SIZE",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Multimodal encoder cache size in tokens, only used in V1, or None to derive it from `max_num_batched_tokens`. This is a *capacity*: how many tokens of encoder output may stay resident, including across requests, so a later request reusing the same image can skip the encoder. It is unrelated to how much encoder work one step may do (`max_num_encoder_input_tokens`), and deriving it from a per-step batch budget caps cross- request reuse at `max_num_batched_tokens / tokens_per_item` items. Size it as `in_flight_items * tokens_per_item` when a workload sends several requests against the same image. Raised to the largest single item if that would not fit. Costs GPU memory at the model's multimodal embedding width, which is taken from the KV cache. Resolved in `__post_init__`; never None afterwards."
+    },
+    {
       "name": "--enforce-eager",
       "aliases": [
         "--no-enforce-eager"
@@ -1574,7 +1658,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "N-gram embedding storage and sharding settings. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.EngramConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "N-gram embedding storage and sharding settings. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.EngramConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--eplb-config",
@@ -1582,10 +1666,10 @@
       "value": "EPLB_CONFIG",
       "kind": "value",
       "choices": [],
-      "default": "EPLBConfig(window_size=1000, step_interval=3000, num_redundant_experts=None, log_balancedness=False, log_balancedness_interval=1, use_async=True, policy='default', communicator=None, enable_migration_batching=False",
+      "default": "EPLBConfig(window_size=1000, step_interval=3000, num_redundant_experts=None, draft_num_redundant_experts=None, log_balancedness=False, log_balancedness_interval=1, use_async=True, policy=None, communicator=None, enable_migration_batching=False",
       "env": null,
       "group": "ParallelConfig",
-      "help": "Expert parallelism configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.EPLBConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "Expert parallelism configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.EPLBConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--exclude-tools-when-tool-choice-none",
@@ -1633,10 +1717,10 @@
       "value": "FAULT_TOLERANCE_CONFIG",
       "kind": "value",
       "choices": [],
-      "default": "FaultToleranceConfig(engine_recovery_timeout_sec=120",
+      "default": "FaultToleranceConfig(engine_recovery_timeout_sec=120, request_failure_policy='fail'",
       "env": null,
       "group": "ParallelConfig",
-      "help": "The configurations for fault tolerance. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.FaultToleranceConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "The configurations for fault tolerance. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.FaultToleranceConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--fingerprint-mode",
@@ -1652,7 +1736,7 @@
       "default": "full",
       "env": null,
       "group": "Frontend",
-      "help": "Controls the ``system_fingerprint`` field on responses. - ``full`` (default): ``vllm-<version>[-<parallelism>]-<hash8>``. Encodes server version, non-trivial parallelism degrees (tp/pp/dp/ep), and an 8-char config hash. - ``hash``: ``vllm-<version>-<hash8>``. Parallelism stripped. - ``custom``: emits the literal string from ``--fingerprint-value``. - ``none``: the field is omitted (serialized as ``null``)."
+      "help": "Controls the `system_fingerprint` field on responses. - `full` (default): `vllm-<version>[-<parallelism>]-<hash8>`. Encodes server version, non-trivial parallelism degrees (tp/pp/dp/ep), and an 8-char config hash. - `hash`: `vllm-<version>-<hash8>`. Parallelism stripped. - `custom`: emits the literal string from `--fingerprint-value`. - `none`: the field is omitted (serialized as `null`)."
     },
     {
       "name": "--fingerprint-value",
@@ -1663,7 +1747,7 @@
       "default": "None",
       "env": null,
       "group": "Frontend",
-      "help": "Literal fingerprint string used when ``--fingerprint- mode=custom``."
+      "help": "Literal fingerprint string used when `--fingerprint- mode=custom`."
     },
     {
       "name": "--fully-sharded-loras",
@@ -1860,7 +1944,7 @@
       "value": "IR_OP_PRIORITY",
       "kind": "value",
       "choices": [],
-      "default": "IrOpPriorityConfig(rms_norm=[], fused_add_rms_norm=[], gelu_and_mul_sparse=[]",
+      "default": "IrOpPriorityConfig(rms_norm=[], fused_add_rms_norm=[], gelu_and_mul_sparse=[], rotary_embedding=[], rotary_embedding_query_only=[]",
       "env": null,
       "group": "KernelConfig",
       "help": "vLLM IR op priority for dispatching/lowering during the forward pass. Platform defaults appended automatically during VllmConfig.__post_init__. Deprecated: vLLM IR is being removed, and this option will be removed in v0.34.0. Kernels will be selected by the platform, as for other custom ops. Should either be a valid JSON string or JSON keys passed individually. )"
@@ -1931,21 +2015,45 @@
       "value": "KERNEL_CONFIG",
       "kind": "value",
       "choices": [],
-      "default": "KernelConfig(ir_op_prio rity=IrOpPriorityConfig(rms_norm=[], fused_add_rms_norm=[], gelu_and_mul_sparse=[]",
+      "default": "KernelConfig(ir_op_prio rity=IrOpPriorityConfig(rms_norm=[], fused_add_rms_norm=[], gelu_and_mul_sparse=[], rotary_embedding=[], rotary_embedding_query_only=[]",
       "env": null,
       "group": "VllmConfig",
-      "help": "Kernel configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.KernelConfig Should either be a valid JSON string or JSON keys passed individually. , enable_flashinfer_autotune=None, enable_rocm_segmented_attn_autotune=False, enable_rocm_aiter_gemm_warmup=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None, rdna_hybrid_w4a16_prefill_dequant='disable'))"
+      "help": "Kernel configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.KernelConfig Should either be a valid JSON string or JSON keys passed individually. , enable_flashinfer_autotune=None, enable_flashinfer_mm_encoder_autotune=False, enable_rocm_segmented_attn_autotune=False, enable_rocm_aiter_gemm_warmup=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, monokernel=False, amd_kernels=AmdKernelsConfig(enabled=True, disabled_routes=[], indexer_max_ctx=0, prefill_warmup=True), moe_backend='auto', step5_attention_backend='native', sparse_indexer_topk_backend='auto', flashinfer_sparse_mla_kernel='auto', linear_backend='auto', linear_backend_per_quant=None, rdna_hybrid_w4a16_prefill_dequant='disable', b12x_moe_uncompressed_scales=False))"
     },
     {
       "name": "--kv-cache-dtype",
       "aliases": [],
-      "value": "['auto', 'bfloat16', 'float16', 'fp8', 'fp8_ds_mla', 'fp8_e4m3', 'fp8_e5m2', 'fp8_inc', 'fp8_per_token_head', 'int4_per_token_head', 'int8_per_token_head', 'nvfp4', 'nvfp4_4over6', 'nvfp4_ds_mla', 'octave_k3v3', 'octave_k3v3_compact', 'octave_k3v4', 'turboquant_3bit_nc', 'turboquant_4bit_nc', 'turboquant_k3v4_nc', 'turboquant_k8v4', 'ultraquant_4bit']",
-      "kind": "value",
-      "choices": [],
+      "value": "['auto', 'bfloat16', 'float16', 'fp8', 'fp8_ds_mla', 'fp8_e4m3', 'fp8_e5m2', 'fp8_inc', 'fp8_per_token_head', 'int4_per_token_head', 'int8_per_token_head', 'mxfp4_mla', 'nvfp4', 'nvfp4_4over6', 'nvfp4_ds_mla', 'octave_k3v3', 'octave_k3v3_compact', 'octave_k3v4', 'turboquant_3bit_nc', 'turboquant_4bit_nc', 'turboquant_k3v4_nc', 'turboquant_k8v4', 'ultraquant_4bit']",
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "bfloat16",
+        "float16",
+        "fp8",
+        "fp8_ds_mla",
+        "fp8_e4m3",
+        "fp8_e5m2",
+        "fp8_inc",
+        "fp8_per_token_head",
+        "int4_per_token_head",
+        "int8_per_token_head",
+        "mxfp4_mla",
+        "nvfp4",
+        "nvfp4_4over6",
+        "nvfp4_ds_mla",
+        "octave_k3v3",
+        "octave_k3v3_compact",
+        "octave_k3v4",
+        "turboquant_3bit_nc",
+        "turboquant_4bit_nc",
+        "turboquant_k3v4_nc",
+        "turboquant_k8v4",
+        "ultraquant_4bit"
+      ],
       "default": "auto",
       "env": null,
       "group": "CacheConfig",
-      "help": "Data type for kv cache storage. If \"auto\", will use model data type. An explicit float16 or bfloat16 must match the model data type. Custom dtypes can registered by platform backends via ``register_kv_cache_dtype`` are accepted (see vllm.config.cache). CUDA 11.8+ supports fp8 (=fp8_e4m3) and fp8_e5m2. ROCm (AMD GPU) supports fp8 (=fp8_e4m3). Intel Gaudi (HPU) supports fp8 (using fp8_inc). Some models (namely DeepSeekV3.2) default to fp8, set to bfloat16 to use bfloat16 instead, this is an invalid option for models that do not default to fp8. \"nvfp4_4over6\" uses the NVFP4 layout and selects between max/6 and max/4 scales per 16 values by minimizing squared reconstruction error."
+      "help": "Data type for kv cache storage. If \"auto\", will use model data type. An explicit float16 or bfloat16 must match the model data type. Custom dtypes can registered by platform backends via `register_kv_cache_dtype` are accepted (see vllm.config.cache). CUDA 11.8+ supports fp8 (=fp8_e4m3) and fp8_e5m2. ROCm (AMD GPU) supports fp8 (=fp8_e4m3). Intel Gaudi (HPU) supports fp8 (using fp8_inc). Some models (namely DeepSeekV3.2) default to fp8, set to bfloat16 to use bfloat16 instead, this is an invalid option for models that do not default to fp8. \"nvfp4_4over6\" uses the NVFP4 layout and selects between max/6 and max/4 scales per 16 values by minimizing squared reconstruction error."
     },
     {
       "name": "--kv-cache-dtype-skip-layers",
@@ -2002,7 +2110,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "The configurations for event publishing. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.KVEventsConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "The configurations for event publishing. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.KVEventsConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--kv-offloading-backend",
@@ -2051,7 +2159,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "The configurations for distributed KV cache transfer. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.KVTransferConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "The configurations for distributed KV cache transfer. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.KVTransferConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--language-model-only",
@@ -2075,7 +2183,7 @@
       "default": "{}",
       "env": null,
       "group": "MultiModalConfig",
-      "help": "The maximum number of input items and options allowed per prompt for each modality. Defaults to 999 for each modality. Legacy format (count only): {\"image\": 16, \"video\": 2} Configurable format (with options): {\"video\": {\"count\": 1, \"num_frames\": 32, \"width\": 512, \"height\": 512}, \"image\": {\"count\": 5, \"width\": 512, \"height\": 512}} Mixed format (combining both): {\"image\": 16, \"video\": {\"count\": 1, \"num_frames\": 32, \"width\": 512, \"height\": 512}} Should either be a valid JSON string or JSON keys passed individually."
+      "help": "The maximum number of input items and options allowed per prompt for each modality. Defaults to 999 for each modality unless the model processor provides a lower default. Legacy format (count only): {\"image\": 16, \"video\": 2} Configurable format (with options): {\"video\": {\"count\": 1, \"num_frames\": 32, \"width\": 512, \"height\": 512}, \"image\": {\"count\": 5, \"width\": 512, \"height\": 512}} Mixed format (combining both): {\"image\": 16, \"video\": {\"count\": 1, \"num_frames\": 32, \"width\": 512, \"height\": 512}} Set `\"allow_embeds\": false` to reject pre-computed embeddings of a modality even when `enable_mm_embeds` is on: {\"image\": 0, \"video\": {\"count\": 0, \"allow_embeds\": false}} Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--linear-backend",
@@ -2122,17 +2230,6 @@
       "help": "The format of the model weights to load. - \"auto\" will try to load the weights in the safetensors format and fall back to the pytorch bin format if safetensors format is not available. - \"pt\" will load the weights in the pytorch bin format. - \"safetensors\" will load the weights in the safetensors format. - \"instanttensor\" will load the Safetensors weights on CUDA devices using InstantTensor, which enables distributed loading with pipelined prefetching and fast direct I/O. - \"ipc_cache\" will map post-quantized weights from a local weight cache daemon via CUDA IPC for fast engine restarts. Launch the daemon with `vllm preload` first. - \"npcache\" will load the weights in pytorch format and store a numpy cache to speed up the loading. - \"dummy\" will initialize the weights with random values, which is mainly for profiling. - \"tensorizer\" will use CoreWeave's tensorizer library for fast weight loading. See the Tensorize vLLM Model script in the Examples section for more information. - \"runai_streamer\" will load the Safetensors weights using Run:ai Model Streamer. - \"runai_streamer_sharded\" will load weights from pre- sharded checkpoint files using Run:ai Model Streamer. - \"sharded_state\" will load weights from pre-sharded checkpoint files, supporting efficient loading of tensor-parallel models. - \"mistral\" will load weights from consolidated safetensors files used by Mistral models. - \"modelexpress\" will load weights using ModelExpress. - Other custom values can be supported via plugins."
     },
     {
-      "name": "--log-config-file",
-      "aliases": [],
-      "value": "PYLOGGING_CONFIG_FILE",
-      "kind": "value",
-      "choices": [],
-      "default": null,
-      "env": null,
-      "group": "LoggingConfig",
-      "help": "--log-config-file is deprecated and will be removed in v0.33.0. Use --logging-config.pylogging_config_file instead."
-    },
-    {
       "name": "--log-error-stack",
       "aliases": [
         "--no-log-error-stack"
@@ -2172,7 +2269,7 @@
       "default": null,
       "env": null,
       "group": "LoggingConfig",
-      "help": "Logging configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.LoggingConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "Logging configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.LoggingConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--logits-processors",
@@ -2252,6 +2349,20 @@
       "help": "LoRA modules configurations in either 'name=path' format or JSON format or JSON list format. Example (old format): `'name=path'` Example (new format): `{\"name\": \"name\", \"path\": \"lora_path\", \"base_model_name\": \"id\"}`"
     },
     {
+      "name": "--lora-split-k-reduction",
+      "aliases": [],
+      "value": "{atomic,kernel}",
+      "kind": "choice",
+      "choices": [
+        "atomic",
+        "kernel"
+      ],
+      "default": "atomic",
+      "env": null,
+      "group": "LoRAConfig",
+      "help": "Triton LoRA linear shrink split-K reduction. `atomic` (default): accumulate partial results using atomic adds in one kernel. `kernel` sums FP32 partials in a separate fixed-order kernel. Does not enable model- wide batch invariance or affect fused MoE LoRA. A matching `VLLM_TUNED_CONFIG_FOLDER` shrink config takes precedence, followed by `VLLM_BATCH_INVARIANT=1` (which selects `kernel`), then this option. See https://github.com/vllm-project/vllm/issues/70061."
+    },
+    {
       "name": "--lora-target-modules",
       "aliases": [],
       "value": "LORA_TARGET_MODULES [LORA_TARGET_MODULES ...]",
@@ -2260,7 +2371,7 @@
       "default": "None",
       "env": null,
       "group": "LoRAConfig",
-      "help": "Restrict LoRA to specific module suffixes (e.g., [\"o_proj\", \"qkv_proj\"]). If None, all supported LoRA modules are used. This allows deployment-time control over which modules have LoRA applied, useful for performance tuning."
+      "help": "Restrict LoRA to specific module suffixes (e.g., [\"o_proj\", \"qkv_proj\"]). An explicit list takes precedence over `enable_lora_embedding_modules`."
     },
     {
       "name": "--mamba-backend",
@@ -2301,20 +2412,6 @@
       "help": "The data type to use for the Mamba cache (both the conv as well as the ssm state). If set to 'auto', the data type will be inferred from the model config."
     },
     {
-      "name": "--mamba-cache-mode",
-      "aliases": [],
-      "value": "{align,none}",
-      "kind": "choice",
-      "choices": [
-        "align",
-        "none"
-      ],
-      "default": "None",
-      "env": null,
-      "group": "CacheConfig",
-      "help": "--mamba-cache-mode is deprecated and will be removed in v0.34.0. It has no effect: Mamba prefix caching follows --enable-prefix-caching."
-    },
-    {
       "name": "--mamba-cache-philox-rounds",
       "aliases": [],
       "value": "MAMBA_CACHE_PHILOX_ROUNDS",
@@ -2324,6 +2421,17 @@
       "env": null,
       "group": "MambaConfig",
       "help": "Number of Philox PRNG rounds for stochastic rounding random number generation. 0 uses the Triton default. Higher values improve randomness quality at the cost of compute."
+    },
+    {
+      "name": "--mamba-prefill-backend",
+      "aliases": [],
+      "value": "MAMBA_PREFILL_BACKEND",
+      "kind": "value",
+      "choices": [],
+      "default": "MambaBackendEnum.TRITON",
+      "env": null,
+      "group": "MambaConfig",
+      "help": "Kernel backend for the SSD scan of Mamba2 prefills. \"flashinfer\" runs FlashInfer's fused SSD scan (SM100/SM103 only); prefills that store Mamba checkpoints always use \"triton\"."
     },
     {
       "name": "--mamba-ssm-cache-dtype",
@@ -2359,6 +2467,17 @@
       "help": "Selective state update algorithm to use with the FlashInfer backend. None defaults to FlashInfer's \"auto\" algorithm. Forced algorithms must be supported by FlashInfer for the active GPU, state dtype, and decoding mode."
     },
     {
+      "name": "--masked-token-ids",
+      "aliases": [],
+      "value": "MASKED_TOKEN_IDS [MASKED_TOKEN_IDS ...]",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "ModelConfig",
+      "help": "Token ids that are never sampled (their logits are set to -inf before sampling), e.g. the lm_head rows past the tokenizer or placeholder tokens. Prompt logprobs are unaffected."
+    },
+    {
       "name": "--master-addr",
       "aliases": [],
       "value": "MASTER_ADDR",
@@ -2381,6 +2500,17 @@
       "help": "distributed master port for multi-node distributed inference when distributed_executor_backend is mp."
     },
     {
+      "name": "--max-async-kv-loads-per-step",
+      "aliases": [],
+      "value": "MAX_ASYNC_KV_LOADS_PER_STEP",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Maximum number of async KV connector loads (e.g. a P/D NIXL pull) that start in one scheduling step. Each start allocates KV blocks for the whole prompt on the main thread, and with data parallelism every rank waits for the slowest step. `max_num_inflight_kv_loads` bounds how many loads are held; this bounds how fast they start. `None` (default) means no limit. Requests identified by the connector as async loads wait separately, so this limit does not block ordinary waiting requests. Starting loads while the running batch is full still requires `max_num_inflight_kv_loads`. **Experimental**: this option may be changed or removed in a future release."
+    },
+    {
       "name": "--max-cpu-loras",
       "aliases": [],
       "value": "MAX_CPU_LORAS",
@@ -2401,6 +2531,17 @@
       "env": null,
       "group": "CompilationConfig",
       "help": "The maximum cudagraph capture size. If cudagraph_capture_sizes is specified, this will be set to the largest size in that list (or checked for consistency if specified). If cudagraph_capture_sizes is not specified, the list of sizes is generated automatically following the pattern: [1, 2, 4] + list(range(8, 256, 8)) + list( range(256, max_cudagraph_capture_size + 1, 16)) If not specified, max_cudagraph_capture_size is capped at 512 by default, or 1024 on data center Blackwell GPUs. This avoids OOM in tight memory scenarios with small max_num_seqs, and limits capture of large graphs that increase startup time and memory usage. Uniform decode sizes are appended only within this default ceiling. Deprecated with model runner V2, which takes `max_prefill_cudagraph_capture_tokens` (tokens) and `max_decode_cudagraph_capture_requests` (requests) instead. After config resolution it holds the token count of the widest captured graph."
+    },
+    {
+      "name": "--max-expert-lora-rank",
+      "aliases": [],
+      "value": "MAX_EXPERT_LORA_RANK",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "LoRAConfig",
+      "help": "Max LoRA slot rank for routed MoE experts. Defaults to `max_lora_rank`. Must be at most `max_lora_rank`. Dense and attention layers use `max_lora_rank`."
     },
     {
       "name": "--max-log-len",
@@ -2487,7 +2628,7 @@
       "default": "None",
       "env": null,
       "group": "SchedulerConfig",
-      "help": "Maximum number of requests the scheduler admits into RUNNING. ``max_num_seqs`` sizes the model runner (per-request buffers and CUDA graph capture) and is also the default admission limit. Setting this lowers only the number of requests that may occupy RUNNING, so decode batches stay smaller without shrinking runner or graph capacity. Must be ``<= max_num_seqs``. ``None`` (default) keeps current behavior."
+      "help": "Maximum number of requests the scheduler admits into RUNNING. `max_num_seqs` sizes the model runner (per-request buffers and CUDA graph capture) and is also the default admission limit. Setting this lowers only the number of requests that may occupy RUNNING, so decode batches stay smaller without shrinking runner or graph capacity. Must be `<= max_num_seqs`. `None` (default) keeps current behavior."
     },
     {
       "name": "--max-num-batched-tokens",
@@ -2509,7 +2650,7 @@
       "default": "None",
       "env": null,
       "group": "SchedulerConfig",
-      "help": "Maximum number of requests holding KV blocks for an async KV connector load (e.g. a P/D NIXL pull) before they run: loads in progress, or finished and waiting for a running slot. Setting it also lets requests the connector may load asynchronously (``KVConnectorBase_V1.may_load_async``, by default P/D remote-prefill requests) start their loads while the running batch is full, so they are ready when a slot frees. ``None`` (default) keeps current behavior: no cap, and loads start only when a running slot is free."
+      "help": "Maximum number of requests holding KV blocks for an async KV connector load (e.g. a P/D NIXL pull) before they run: loads in progress, or finished and waiting for a running slot. Setting it also lets requests the connector may load asynchronously (`KVConnectorBase_V1.may_load_async`, by default P/D remote-prefill requests) start their loads while the running batch is full, so they are ready when a slot frees. `None` (default) keeps current behavior: no cap, and loads start only when a running slot is free."
     },
     {
       "name": "--max-num-queued-reqs",
@@ -2520,7 +2661,7 @@
       "default": "None",
       "env": null,
       "group": "SchedulerConfig",
-      "help": "Maximum number of requests that can be in-flight (waiting or running) at the same time, or None for no limit. When the limit is reached, new requests are rejected with HTTP 503 so the client can retry on another instance. This bounds vLLM's otherwise unbounded request queue and is primarily a coarse capacity valve. Unlike ``max_num_seqs``, which applies per data- parallel rank, this limit is enforced in the API server process and counts in-flight requests across all DP ranks it routes to. Size it as roughly ``data_parallel_size * max_num_seqs`` plus the desired queue depth if it should not bind before per-rank admission does."
+      "help": "Maximum number of requests that can be in-flight (waiting or running) at the same time, or None for no limit. When the limit is reached, new requests are rejected with HTTP 503 so the client can retry on another instance. This bounds vLLM's otherwise unbounded request queue and is primarily a coarse capacity valve. Unlike `max_num_seqs`, which applies per data-parallel rank, this limit is enforced in the API server process and counts in-flight requests across all DP ranks it routes to. Size it as roughly `data_parallel_size * max_num_seqs` plus the desired queue depth if it should not bind before per-rank admission does."
     },
     {
       "name": "--max-num-queued-tokens",
@@ -2531,7 +2672,7 @@
       "default": "None",
       "env": null,
       "group": "SchedulerConfig",
-      "help": "Maximum total prompt tokens of requests currently in the prefill phase, or None for no limit. When the limit is reached, new requests are rejected with HTTP 503. This is a TTFT QoS mechanism: by setting it to ``target_TTFT * prefill_throughput`` you reject requests when the prefill backlog would exceed the latency target. In a disaggregated prefill-decode setup this maps directly to the prefill pool's capacity. Like ``max_num_queued_reqs``, this limit is enforced in the API server process and covers the prefill backlog across all DP ranks it routes to, so ``prefill_throughput`` in the formula above is the aggregate throughput of the deployment. Note: the count is conservative. A partially prefilled request still contributes its full ``prompt_len`` until it transitions out of the prefill phase, because the scheduler's per-iteration ``num_computed_tokens`` progress is not propagated to the API server process during prefill (``EngineCoreOutput`` is only emitted once the request starts producing tokens). Similarly, prefix-cache hits (``num_cached_tokens``) are only known to the OutputProcessor after prefill completes. This overestimates the real backlog, causing earlier rejection than strictly necessary — the safe direction for QoS. The impact is limited to long prompts under chunked prefill; short prompts that prefill in a single iteration are unaffected. Parse human-readable integers like '1k', '2M', etc. Including decimal values with decimal multipliers. Examples: - '1k' -> 1,000 - '1K' -> 1,024 - '25.6k' -> 25,600"
+      "help": "Maximum total prompt tokens of requests currently in the prefill phase, or None for no limit. When the limit is reached, new requests are rejected with HTTP 503. This is a TTFT QoS mechanism: by setting it to `target_TTFT * prefill_throughput` you reject requests when the prefill backlog would exceed the latency target. In a disaggregated prefill-decode setup this maps directly to the prefill pool's capacity. Like `max_num_queued_reqs`, this limit is enforced in the API server process and covers the prefill backlog across all DP ranks it routes to, so `prefill_throughput` in the formula above is the aggregate throughput of the deployment. Note: the count is conservative. A partially prefilled request still contributes its full `prompt_len` until it transitions out of the prefill phase, because the scheduler's per-iteration `num_computed_tokens` progress is not propagated to the API server process during prefill (`EngineCoreOutput` is only emitted once the request starts producing tokens). Similarly, prefix-cache hits (`num_cached_tokens`) are only known to the OutputProcessor after prefill completes. This overestimates the real backlog, causing earlier rejection than strictly necessary — the safe direction for QoS. The impact is limited to long prompts under chunked prefill; short prompts that prefill in a single iteration are unaffected. Parse human-readable integers like '1k', '2M', etc. Including decimal values with decimal multipliers. Examples: - '1k' -> 1,000 - '1K' -> 1,024 - '25.6k' -> 25,600"
     },
     {
       "name": "--max-num-scheduled-tokens",
@@ -2565,6 +2706,17 @@
       "env": null,
       "group": "ParallelConfig",
       "help": "Maximum number of parallel loading workers when loading model sequentially in multiple batches. To avoid RAM OOM when using tensor parallel and large models."
+    },
+    {
+      "name": "--max-tokenize-tokens",
+      "aliases": [],
+      "value": "MAX_TOKENIZE_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "Frontend",
+      "help": "Maximum number of tokens allowed in `/tokenize`, `/detokenize`, and `/v1/messages/count_tokens` requests. Defaults to `VLLM_MAX_TOKENIZE_TOKENS` if set, otherwise `max(max_model_len * 2, 131072)`. Set to `<= 0` to disable the limit. Currently enforced on standard template rendering paths in the Python frontend (GPT-OSS Harmony rendering is not yet covered)."
     },
     {
       "name": "--media-io-kwargs",
@@ -2764,6 +2916,17 @@
       "help": "Arguments to be forwarded to the model's processor for multi-modal data, e.g., image processor. Overrides for the multi-modal processor obtained from `transformers.AutoProcessor.from_pretrained`. The available overrides depend on the model that is being run. For example, for Phi-3-Vision: `{\"num_crops\": 4}`. Should either be a valid JSON string or JSON keys passed individually."
     },
     {
+      "name": "--mm-shm-cache-buffer-name",
+      "aliases": [],
+      "value": "MM_SHM_CACHE_BUFFER_NAME",
+      "kind": "value",
+      "choices": [],
+      "default": "vllm_mm_SZYUHXOjRfWLjsI6ItqSug",
+      "env": null,
+      "group": "MultiModalConfig",
+      "help": "Name of the shared memory buffer used by the multi- modal processor cache. Only effective when `mm_processor_cache_type` is `\"shm\"`."
+    },
+    {
       "name": "--mm-shm-cache-max-object-size-mb",
       "aliases": [],
       "value": "MM_SHM_CACHE_MAX_OBJECT_SIZE_MB",
@@ -2787,6 +2950,17 @@
       "env": null,
       "group": "MultiModalConfig",
       "help": "IPC (inter-process communication) method for multimodal tensors. - \"direct_rpc\": Use msgspec serialization via RPC - \"torch_shm\": Use torch.multiprocessing shared memory for zero-copy IPC Defaults to \"direct_rpc\"."
+    },
+    {
+      "name": "--mm-tensor-refs-config",
+      "aliases": [],
+      "value": "MM_TENSOR_REFS_CONFIG",
+      "kind": "value",
+      "choices": [],
+      "default": "None",
+      "env": null,
+      "group": "Frontend",
+      "help": "Enable `features.kwargs_refs` in `/inference/v1/generate`, which loads processed multimodal tensors that clients upload to an S3-compatible store or Azure Blob Storage. Requires `--enable-scale-out` or `--tokens-only`. Off by default. Examples: `'{\"s3_allowed_uri_prefix\": \"s3://bucket/prefix\"}'` or `'{\"azure_allowed_uri_prefix\": \"az://container/prefix\"}'`. Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--model",
@@ -2814,8 +2988,13 @@
       "name": "--model-impl",
       "aliases": [],
       "value": "['auto', 'terratorch', 'transformers', 'vllm']",
-      "kind": "value",
-      "choices": [],
+      "kind": "choice",
+      "choices": [
+        "auto",
+        "terratorch",
+        "transformers",
+        "vllm"
+      ],
       "default": "auto",
       "env": null,
       "group": "ModelConfig",
@@ -2835,13 +3014,15 @@
     {
       "name": "--moe-backend",
       "aliases": [],
-      "value": "{aiter,aiter_mega_moe,aiter_triton_mxfp4_bf16,aiter_triton_mxfp4_mxfp4,auto,b12x,batched_triton,cutlass,deep_gemm,deep_gemm_mega_moe,emulation,flashinfer_b12x,flashinfer_cutedsl,flashinfer_cutlass,flashinfer_moe_ep_cutedsl,flashinfer_moe_ep_mega_deep_gemm,flashinfer_trtllm,flydsl,hpc,humming,marlin,rdna3,triton,triton_unfused}",
+      "value": "['aiter', 'aiter_flydsl_mxfp4_bf16', 'aiter_mega_moe', 'aiter_triton_mxfp4_bf16', 'aiter_triton_mxfp4_mxfp4', 'aiter_triton_mxfp8_mxfp8', 'auto', 'b12x', 'batched_triton', 'cutlass', 'deep_gemm', 'deep_gemm_mega_moe', 'emulation', 'flashinfer_b12x', 'flashinfer_cutedsl', 'flashinfer_cutlass', 'flashinfer_moe_ep_cutedsl', 'flashinfer_moe_ep_mega_deep_gemm', 'flashinfer_trtllm', 'flydsl', 'hpc', 'humming', 'marlin', 'rdna3', 'rdna3_int4_int8', 'triton', 'triton_unfused']",
       "kind": "choice",
       "choices": [
         "aiter",
+        "aiter_flydsl_mxfp4_bf16",
         "aiter_mega_moe",
         "aiter_triton_mxfp4_bf16",
         "aiter_triton_mxfp4_mxfp4",
+        "aiter_triton_mxfp8_mxfp8",
         "auto",
         "b12x",
         "batched_triton",
@@ -2860,13 +3041,14 @@
         "humming",
         "marlin",
         "rdna3",
+        "rdna3_int4_int8",
         "triton",
         "triton_unfused"
       ],
       "default": "auto",
       "env": null,
       "group": "KernelConfig",
-      "help": "Backend for MoE expert computation kernels. Available options: - \"auto\": Automatically select the best backend based on model and hardware - \"triton\": Use Triton-based fused MoE kernels - \"batched_triton\": Use batched Triton experts (moe_mmk) on the batched activation format ([E_local, max_num_tokens, K]) - \"deep_gemm\": Use DeepGEMM kernels (FP8 block- quantized only) - \"deep_gemm_mega_moe\": Use DeepGEMM mega MoE kernels - \"cutlass\": Use vLLM CUTLASS kernels - \"flashinfer_trtllm\": Use FlashInfer with TRTLLM-GEN kernels - \"flashinfer_cutlass\": Use FlashInfer with CUTLASS kernels - \"flashinfer_cutedsl\": Use FlashInfer with CuteDSL kernels (FP4 only) - \"flashinfer_moe_ep_cutedsl\": Use FlashInfer's CuTeDSL MoE-EP mega-kernel with NVFP4 weights (MXFP4 checkpoints are requantized at load); requires Blackwell, expert parallelism, and NVSHMEM - \"flashinfer_b12x\": Use FlashInfer CuteDSL fused MoE for SM12x (RTX Pro 6000 / DGX Spark) - \"b12x\": Use b12x FP4 MoE kernels on SM12x - \"flashinfer_moe_ep_mega_deep_gemm\": Use the FlashInfer moe_ep expert-parallel mega-MoE with the DeepGEMM megakernel, which consumes an MXFP4 checkpoint verbatim (Blackwell, requires expert parallel; DeepSeek-V4 only) - \"marlin\": Use Marlin kernels (weight-only quantization) - \"humming\": Use Humming Mixed Precision kernels - \"triton_unfused\": Use Triton unfused MoE kernels - \"aiter\": Use AMD AITer kernels (ROCm only) - \"aiter_mega_moe\": Use the AITER MegaMoE fused dispatch/GEMM/combine kernel (ROCm gfx950, requires DP+EP with a MoRI all2all backend; DeepSeek-V4 only) - \"aiter_triton_mxfp4_bf16\": Use the AITER Triton MXFP4 W4A16 (moe_gemm_a16w4) MoE kernel (ROCm gfx942/gfx950/gfx1250) - \"aiter_triton_mxfp4_mxfp4\": Use the AITER Triton/Gluon MXFP4 W4A4 (moe_gemm_a4w4) MoE kernel (ROCm gfx1250) - \"flydsl\": Use AMD FlyDSL kernels (ROCm only) - \"rdna3\": Use the fused RDNA3 W4A16 HIP kernel (ROCm gfx1100 only) - \"hpc\": Use HPC kernels (FP8 and Hopper only) - \"emulation\": use BF16/FP16 GEMM, dequantizing weights and running QDQ on activations."
+      "help": "Backend for MoE expert computation kernels. Out-of- tree platforms can add names to the in-tree options: - \"auto\": Automatically select the best backend based on model and hardware - \"triton\": Use Triton-based fused MoE kernels - \"batched_triton\": Use batched Triton experts (moe_mmk) on the batched activation format ([E_local, max_num_tokens, K]) - \"deep_gemm\": Use DeepGEMM kernels (FP8 block- quantized only) - \"deep_gemm_mega_moe\": Use DeepGEMM mega MoE kernels with MXFP4, MXFP8, NVFP4 or BF16 experts on SM100, or MXFP4 or 128x128 block-FP8 on SM90 - \"cutlass\": Use vLLM CUTLASS kernels - \"flashinfer_trtllm\": Use FlashInfer with TRTLLM-GEN kernels - \"flashinfer_cutlass\": Use FlashInfer with CUTLASS kernels - \"flashinfer_cutedsl\": Use FlashInfer with CuteDSL kernels (NVFP4, and MXFP8 with `--all2all-backend deepep_low_latency` or `nixl_ep`, on Blackwell; unquantized bf16/fp16 on Hopper) - \"flashinfer_moe_ep_cutedsl\": Use FlashInfer's CuTeDSL MoE-EP mega-kernel with NVFP4 or MXFP4 weights on Blackwell (SM100/SM103, where MXFP4 checkpoints are requantized to NVFP4 at load, or SM107, where MXFP4 runs with MXFP8 activations), or with block-FP8 (128x128) or MXFP4 weights on Hopper; requires expert parallelism and NVSHMEM - \"flashinfer_b12x\": Use FlashInfer CuteDSL fused MoE for SM12x (RTX Pro 6000 / DGX Spark) - \"b12x\": Use b12x FP4 MoE kernels on SM12x - \"flashinfer_moe_ep_mega_deep_gemm\": Use the FlashInfer moe_ep expert-parallel mega-MoE with the DeepGEMM megakernel, which consumes an MXFP4 checkpoint verbatim (Blackwell, requires expert parallel; DeepSeek-V4 only) - \"marlin\": Use Marlin kernels (weight-only quantization) - \"humming\": Use Humming Mixed Precision kernels - \"triton_unfused\": Use Triton unfused MoE kernels - \"aiter\": Use AMD AITer kernels (ROCm only) - \"aiter_mega_moe\": Use the AITER MegaMoE fused dispatch/GEMM/combine kernel (ROCm gfx950, requires DP+EP with a MoRI all2all backend; DeepSeek-V4 and V4.1 only) - \"aiter_triton_mxfp4_bf16\": Use the AITER Triton MXFP4 W4A16 (moe_gemm_a16w4) MoE kernel (ROCm gfx942/gfx950/gfx1250) - \"aiter_triton_mxfp4_mxfp4\": Use the AITER Triton/Gluon MXFP4 W4A4 (moe_gemm_a4w4) MoE kernel (ROCm gfx1250) - \"aiter_flydsl_mxfp4_bf16\": Use the AITER FlyDSL MXFP4 SiTU MoE kernel (a8w4/a4w4, ROCm gfx1250; Kimi-K3). Opt-in only, never auto-selected. - \"aiter_triton_mxfp8_mxfp8\": Use the AITER Triton MXFP8 W8A8 (moe_gemm_a8w8) MoE kernel (ROCm gfx942) - \"flydsl\": Use AMD FlyDSL kernels (ROCm only) - \"rdna3\": Use the fused RDNA3 W4A16 HIP kernel (ROCm gfx1100 only) - \"rdna3_int4_int8\": Int4 MoE decode with int8 activations per 32 values on RDNA3/RDNA3.5 (ROCm gfx11) for up to 64 tokens, Triton WNA16 otherwise; auto-selected for `quantization_config.moe.activation` `int8_per_group_32` - \"hpc\": Use HPC kernels (FP8 and Hopper only) - \"emulation\": use BF16/FP16 GEMM, dequantizing weights and running QDQ on activations."
     },
     {
       "name": "--monokernel",
@@ -2879,7 +3061,7 @@
       "default": "False",
       "env": null,
       "group": "KernelConfig",
-      "help": "If True, run the eligible layers of decode steps on the model's MonoKernel: a persistent kernel that runs most or all of one decoder layer in a single launch (DeepSeek-V4.1 on MI355X, DeepSeek-V4-Pro at TP8 on MI355X; Muse Spark MXFP4 on MI355X with tensor parallel size 8, expert parallelism and a 7-token DSpark draft, for speculative verify steps of 1-16 requests, with bf16 MoE activations instead of the checkpoint's MXFP4). A deployment that cannot run it is refused at startup."
+      "help": "If True, run decode steps on the model's specialized decode (RFC #60904), e.g. a persistent kernel covering most or all of a decoder layer. Equivalent to `--additional-config '{\"decode_backend\": \"latency_specialized\"}'`. Which models, hardware and parallel layouts support it is model-specific; an unsupported deployment is refused at startup."
     },
     {
       "name": "--nnodes",
@@ -3097,7 +3279,7 @@
       "default": "None",
       "env": null,
       "group": "ModelConfig",
-      "help": "Pooler config which controls the behaviour of output pooling in pooling models. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.PoolerConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "Pooler config which controls the behaviour of output pooling in pooling models. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.PoolerConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--port",
@@ -3111,6 +3293,17 @@
       "help": "Port number."
     },
     {
+      "name": "--pp-microbatch-min-tokens",
+      "aliases": [],
+      "value": "PP_MICROBATCH_MIN_TOKENS",
+      "kind": "value",
+      "choices": [],
+      "default": "4096",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Pipeline parallelism only. Size prefill chunks at the uncached prefill backlog / pp_size, but not below this value, so they fill every stage. 0 disables."
+    },
+    {
       "name": "--prefill-context-parallel-size",
       "aliases": [
         "-pcp"
@@ -3122,6 +3315,28 @@
       "env": null,
       "group": "ParallelConfig",
       "help": "Number of ranks that split prefill sequence computation. PCP expands the process world size but does not increase the KV-cache shard count."
+    },
+    {
+      "name": "--prefill-hold-max-wait",
+      "aliases": [],
+      "value": "PREFILL_HOLD_MAX_WAIT",
+      "kind": "value",
+      "choices": [],
+      "default": "1.0",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Longest a hold under `enable_prefill_hold` may last, in seconds. A backstop: holds usually end sooner on `prefill_hold_ttft_weight`. A prompt that takes several steps to prefill can be held this long before each of them."
+    },
+    {
+      "name": "--prefill-hold-ttft-weight",
+      "aliases": [],
+      "value": "PREFILL_HOLD_TTFT_WEIGHT",
+      "kind": "value",
+      "choices": [],
+      "default": "1.0",
+      "env": null,
+      "group": "SchedulerConfig",
+      "help": "Weight of waiting requests' TTFT against running decodes' stall time under `enable_prefill_hold`; the main control of how long prefills are held. At 1.0 (the default), the hold targets end-to-end latency. Higher values hold less (favouring TTFT, including at low arrival rates); lower values hold longer (favouring ITL)."
     },
     {
       "name": "--prefill-schedule-interval",
@@ -3143,7 +3358,7 @@
       "default": "0",
       "env": null,
       "group": "CacheConfig",
-      "help": "Token interval between retained sliding-window and Mamba prefix-cache checkpoints. ``0`` retains only semantic checkpoints, including the latest replay boundary and shared-prefix junctions. Positive values additionally retain periodic checkpoints at the specified interval, which must be a multiple of the scheduler block size. ``None`` retains checkpoints densely. Applies only to sliding-window and Mamba cache groups."
+      "help": "Token interval between retained sliding-window and Mamba prefix-cache checkpoints. `0` retains only semantic checkpoints, including the latest replay boundary and shared-prefix junctions. `None` retains checkpoints densely. Positive values additionally retain periodic checkpoints at the specified interval, which must be a multiple of the scheduler block size; positive values apply only to sliding-window cache groups (Mamba and hybrid Mamba models only allow `0` or `None`)."
     },
     {
       "name": "--prefix-caching-hash-algo",
@@ -3159,7 +3374,7 @@
       "default": "sha256",
       "env": null,
       "group": "CacheConfig",
-      "help": "Set the hash algorithm for prefix caching: - \"sha256\" uses Pickle for object serialization before hashing. This is the current default, as SHA256 is the most secure choice to avoid potential hash collisions. - \"sha256_cbor\" provides a reproducible, cross- language compatible hash. It serializes objects using canonical CBOR and hashes them with SHA-256. - \"xxhash\" uses Pickle serialization with xxHash (128-bit) for faster, non-cryptographic hashing. Requires the optional ``xxhash`` package. IMPORTANT: Use of a hashing algorithm that is not considered cryptographically secure theoretically increases the risk of hash collisions, which can cause undefined behavior or even leak private information in multi- tenant environments. Even if collisions are still very unlikely, it is important to consider your security risk tolerance against the performance benefits before turning this on. - \"xxhash_cbor\" combines canonical CBOR serialization with xxHash for reproducible hashing. Requires the optional ``xxhash`` package."
+      "help": "Set the hash algorithm for prefix caching: - \"sha256\" uses Pickle for object serialization before hashing. This is the current default, as SHA256 is the most secure choice to avoid potential hash collisions. - \"sha256_cbor\" provides a reproducible, cross- language compatible hash. It serializes objects using canonical CBOR and hashes them with SHA-256. - \"xxhash\" uses Pickle serialization with xxHash (128-bit) for faster, non-cryptographic hashing. Requires the optional `xxhash` package. IMPORTANT: Use of a hashing algorithm that is not considered cryptographically secure theoretically increases the risk of hash collisions, which can cause undefined behavior or even leak private information in multi- tenant environments. Even if collisions are still very unlikely, it is important to consider your security risk tolerance against the performance benefits before turning this on. - \"xxhash_cbor\" combines canonical CBOR serialization with xxHash for reproducible hashing. Requires the optional `xxhash` package."
     },
     {
       "name": "--prefix-match-unit",
@@ -3170,7 +3385,7 @@
       "default": "None",
       "env": null,
       "group": "CacheConfig",
-      "help": "The finest token boundary (in tokens) a prefix-cache hit can land on. Prefix-cache keys are computed every `prefix_match_unit` tokens. It can be set finer than the physical KV cache block sizes (e.g. 32 vs a 1024-token hybrid-model block) as long as every KV cache group's `block_size` is divisible by it, enabling cache hits at boundaries inside a physical block. It controls matching granularity only, not how often states are stored. This equals to the `hash_block_size` used throughout the KV cache code."
+      "help": "The finest token boundary (in tokens) a prefix-cache hit can land on. Prefix-cache keys are computed every `prefix_match_unit` tokens. It can be set finer than the physical KV cache block sizes (e.g. 32 vs a 1024-token hybrid-model block) as long as every KV cache group's `block_size` is divisible by it, enabling cache hits at boundaries inside a physical block. It controls matching granularity only, not how often states are stored. An explicit value fails at startup if prefix-cache hits would fall back to the scheduler block size (for example, when a sliding-window group requires block- aligned lookups). This equals to the `hash_block_size` used throughout the KV cache code."
     },
     {
       "name": "--profiler-config",
@@ -3181,7 +3396,7 @@
       "default": "ProfilerConfig(profiler=None, torch_profiler_dir='', torch_profiler_activities=None, proton_profiler_dir='', proton_context='shadow', proton_data='tree', proton_backend=None, proton_mode=None, proton_hook=None, proton_output_format=None, proton_graph_attribution=False, torch_profiler_with_stack=True, torch_profiler_with_flops=False, torch_profiler_use_gzip=True, torch_profiler_dump_cuda_time_total=True, torch_profiler_record_shapes=False, torch_profiler_with_memory=False, capture_torch_profiler=False, detailed_trace_annotation=False, ignore_frontend=False, delay_iterations=0, max_iterations=0, warmup_iterations=0, active_iterations=5, wait_iterations=0",
       "env": null,
       "group": "VllmConfig",
-      "help": "Profiling configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.ProfilerConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "Profiling configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.ProfilerConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--pt-load-map-location",
@@ -3216,7 +3431,7 @@
       "default": "None",
       "env": null,
       "group": "ModelConfig",
-      "help": "User-facing quantization configuration. Carries per- layer-kind specs (linear, moe) and ignore patterns; see :class:`QuantizationConfigArgs`. Auto-populated from the matching online shorthand when `quantization` is one of the values in `ONLINE_QUANT_SHORTHAND_NAMES`. Should either be a valid JSON string or JSON keys passed individually."
+      "help": "User-facing quantization configuration. Carries per- layer-kind specs (linear, moe) and ignore patterns; see `QuantizationConfigArgs`. Auto-populated from the matching online shorthand when `quantization` is one of the values in `ONLINE_QUANT_SHORTHAND_NAMES`. Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--ray-workers-use-nsight",
@@ -3240,7 +3455,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "The configurations for reasoning model. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.ReasoningConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "The configurations for reasoning model. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.ReasoningConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--reasoning-effort-map",
@@ -3251,7 +3466,7 @@
       "default": "None",
       "env": null,
       "group": "Frontend",
-      "help": "JSON mapping that rewrites a request's reasoning effort to a value the chat template supports, for templates that silently fall back on efforts they do not recognize. Applies to the effort set through the Chat Completions, Responses and Anthropic Messages APIs; efforts not listed pass through unchanged. Example: '{\"medium\": \"low\", \"xhigh\": \"max\"}' for a template that only knows low, high and max. Should either be a valid JSON string or JSON keys passed individually."
+      "help": "JSON mapping that rewrites a request's reasoning effort to a value the chat template supports, for templates that silently fall back on efforts they do not recognize. Applies to the effort set through the Chat Completions, Responses, Anthropic Messages and `/tokenize` APIs; efforts not listed pass through unchanged. Example: '{\"medium\": \"low\", \"xhigh\": \"max\"}' for a template that only knows low, high and max. Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--reasoning-parser",
@@ -3281,10 +3496,10 @@
       "value": "RENDERER_NUM_WORKERS",
       "kind": "value",
       "choices": [],
-      "default": "1",
+      "default": "None",
       "env": null,
       "group": "ModelConfig",
-      "help": "Number of worker threads in the renderer thread pool. The pool is consumed by the async renderer path (e.g. the OpenAI-compatible API server started by `vllm serve`) to parallelize tokenization, chat template rendering, and multimodal preprocessing across concurrent requests. The offline `LLM` entrypoint uses the synchronous renderer path and processes prompts (including multimodal preprocessing) serially, so this setting has no effect there."
+      "help": "Number of worker threads in the renderer thread pool. The pool is consumed by the async renderer path (e.g. the OpenAI-compatible API server started by `vllm serve`) to parallelize tokenization, chat template rendering, and multimodal preprocessing across concurrent requests. If unset, defaults to 4 for the async renderer path, or to 1 for pooling runners (their preprocessing runs on the renderer workers, which is not compatible with the multimodal processor cache when multi-threaded). A single worker serializes tokenization of long prompts in each API server process and can cap the request rate well below what the engine can sustain. The offline `LLM` entrypoint uses the synchronous renderer path and processes prompts (including multimodal preprocessing) serially, so this setting has no effect there (the offline default is 1)."
     },
     {
       "name": "--replayssm-buffer-len",
@@ -3295,7 +3510,7 @@
       "default": "16",
       "env": null,
       "group": "CacheConfig",
-      "help": "ReplaySSM logical history length B for Mamba2. Triton uses B physical rows and FlashInfer uses B+T, where T is the target verification length. Kimi-K3 speculative decode does not use B. Default 16."
+      "help": "ReplaySSM logical history length B. Mamba2 Triton standard decode and Gated DeltaNet (Qwen3.5, Qwen4Exp) use B physical rows, at most 32 for Gated DeltaNet; FlashInfer and Triton speculative decoding use B+T, where T is the target verification length. Kimi-K3 speculative decode does not use B. Default 16."
     },
     {
       "name": "--response-role",
@@ -3541,7 +3756,7 @@
       "default": "cumem",
       "env": null,
       "group": "ModelConfig",
-      "help": "Mechanism used to free and restore GPU state for sleep mode. ``\"cumem\"`` (default) uses the built-in ``CuMemAllocator`` and is behavior-compatible with prior releases. Additional backends (CUDA checkpoint, CRIU, durable snapshot) may be registered in-tree or by plugins (RFC #34303)."
+      "help": "Mechanism used to free and restore GPU state for sleep mode. `\"cumem\"` (default) uses the built-in `CuMemAllocator` and is behavior-compatible with prior releases. Additional backends (CUDA checkpoint, CRIU, durable snapshot) may be registered in-tree or by plugins (RFC #34303)."
     },
     {
       "name": "--sleep-mode-offload-cudagraph",
@@ -3554,7 +3769,7 @@
       "default": "False",
       "env": null,
       "group": "ModelConfig",
-      "help": "Back up CUDA graph memory to CPU during sleep, restored in place on wake. Takes effect with enable_sleep_mode, the cumem backend and CUDA graphs."
+      "help": "Release the CUDA graph memory pool on sleep; graph executables stay resident."
     },
     {
       "name": "--sleep-preserve-parameter-names",
@@ -3565,12 +3780,12 @@
       "default": "[]",
       "env": null,
       "group": "ModelConfig",
-      "help": "Parameter-name globs to preserve across level-2 sleep. Use target globs for frozen Engram table weights and scales omitted by the trainer (e.g. ``*.engram.embed_tokens.weight*``). Use ``draft.<name>`` for draft-private parameters, or ``draft.*`` for all. The sender must omit these parameters; loaders must preserve their storage."
+      "help": "Parameter-name globs to preserve across level-2 sleep. Use target globs for frozen Engram table weights and scales omitted by the trainer (e.g. `*.engram.embed_tokens.weight*`). Use `draft.<name>` for draft-private parameters, or `draft.*` for all. The sender must omit these parameters; loaders must preserve their storage."
     },
     {
       "name": "--sparse-indexer-topk-backend",
       "aliases": [],
-      "value": "{aiter,auto,cooperative,deep_select,flashinfer,per_row,persistent,torch}",
+      "value": "{aiter,auto,cooperative,deep_select,flashinfer,flashinfer_gvr2,per_row,persistent,torch}",
       "kind": "choice",
       "choices": [
         "aiter",
@@ -3578,6 +3793,7 @@
         "cooperative",
         "deep_select",
         "flashinfer",
+        "flashinfer_gvr2",
         "per_row",
         "persistent",
         "torch"
@@ -3585,14 +3801,55 @@
       "default": "auto",
       "env": null,
       "group": "KernelConfig",
-      "help": "Backend for the DSA sparse indexer decode top-k kernel. Available options: - \"auto\": The pre-existing chain (cooperative -> persistent -> per_row); the other backends are opt-in - \"deep_select\": Use DeepSelect kernels (SM100a/SM103a only) - \"cooperative\": Use vLLM's cooperative_topk kernel - \"persistent\": Use vLLM's persistent_topk kernel - \"per_row\": Use vLLM's top_k_per_row_decode kernel - \"flashinfer\": Use FlashInfer's top_k_ragged_transform kernel - \"torch\": Use a plain torch.topk implementation (debug reference) - \"aiter\": Use AITER's top_k_per_row_decode kernel (ROCm gfx950 only, requires VLLM_ROCM_USE_AITER) Explicit values raise RuntimeError when their constraints are not met. On SM100 decode without DCP, cooperative and persistent (including auto selecting them) read BF16 logits directly and widen scores inside the kernel, avoiding a full FP32 logits copy."
+      "help": "Backend for the DSA sparse indexer top-k kernel. Available options: - \"auto\": Decode uses the pre-existing chain (cooperative -> persistent -> per_row) on CUDA and per_row on ROCm; prefill ranks BF16 logits with DeepSelect on SM100a/SM103a (except under VLLM_BATCH_INVARIANT) and uses top_k_per_row_prefill elsewhere. The other backends are opt-in - \"deep_select\": Use DeepSelect kernels (SM100a/SM103a only) - \"cooperative\": Use vLLM's cooperative_topk kernel - \"persistent\": Use vLLM's persistent_topk kernel (CUDA and ROCm) - \"per_row\": Use vLLM's top_k_per_row_decode kernel - \"flashinfer\": Use FlashInfer's top_k_ragged_transform kernel - \"flashinfer_gvr2\": Use FlashInfer's self-sampling GVR V2 top-k (`top_k_varlen(backend=\"gvr_2\")`). SM100 family, fp32 logits, topk in {512, 1024, 2048}. Also routes prefill chunks of >= 1024 row-relative rows to gvr_2. Its latency depends on the logit distribution (rows with strong position skew or many ties at the k-th value are slower) - \"torch\": Use a plain torch.topk implementation (debug reference) - \"aiter\": Use AITER's top_k_per_row_decode kernel (ROCm gfx950 only, requires VLLM_ROCM_USE_AITER) Explicit values raise RuntimeError when their constraints are not met. On SM100 decode without DCP, cooperative and persistent (including auto selecting them) read BF16 logits directly and widen scores inside the kernel, avoiding a full FP32 logits copy."
     },
     {
       "name": "--spec-method",
       "aliases": [],
-      "value": "['bailing_hybrid_mtp', 'bailing_hybrid_v3_mtp', 'deepseek_mtp', 'dflash', 'dots3_note_mtp', 'draft_model', 'dspark', 'eagle', 'eagle3', 'ernie_mtp', 'exaone4_5_mtp', 'exaone_moe_mtp', 'extract_hidden_states', 'gemma4_mtp', 'glm4_moe_lite_mtp', 'glm4_moe_mtp', 'glm5_next_mtp', 'glm_ocr_mtp', 'hy_v3_mtp', 'hy_v4_mtp', 'inkling_mtp', 'kimi_k3_mtp', 'longcat_flash_mtp', 'mimo_mtp', 'mimo_v2_mtp', 'minimax_m3_mtp', 'mtp', 'nemotron3_5_transcribe_mtp', 'nemotron_h_mtp', 'ngram', 'ngram_gpu', 'pangu_ultra_moe_mtp', 'qwen3_5_mtp', 'qwen3_next_mtp', 'qwen4_exp_mtp', 'step3p5_mtp', 'step5_mtp', 'suffix']",
-      "kind": "value",
-      "choices": [],
+      "value": "['bailing_hybrid_mtp', 'bailing_hybrid_v3_mtp', 'deepseek_mtp', 'dflash', 'dfly', 'dots3_note_mtp', 'draft_model', 'dspark', 'eagle', 'eagle3', 'ernie_mtp', 'exaone4_5_mtp', 'exaone_moe_mtp', 'extract_hidden_states', 'gemma4_mtp', 'glm4_moe_lite_mtp', 'glm4_moe_mtp', 'glm5_next_mtp', 'glm_ocr_mtp', 'hy_v3_mtp', 'hy_v4_mtp', 'inkling_mtp', 'kimi_k3_mtp', 'longcat_flash_mtp', 'mimo_mtp', 'mimo_v2_mtp', 'minimax_m3_mtp', 'mtp', 'nemotron3_5_transcribe_mtp', 'nemotron_h_mtp', 'nemotron_shortcut_mtp', 'ngram', 'ngram_gpu', 'pangu_ultra_moe_mtp', 'qwen3_5_mtp', 'qwen3_next_mtp', 'qwen4_exp_mtp', 'step3p5_mtp', 'step5_mtp', 'suffix']",
+      "kind": "choice",
+      "choices": [
+        "bailing_hybrid_mtp",
+        "bailing_hybrid_v3_mtp",
+        "deepseek_mtp",
+        "dflash",
+        "dfly",
+        "dots3_note_mtp",
+        "draft_model",
+        "dspark",
+        "eagle",
+        "eagle3",
+        "ernie_mtp",
+        "exaone4_5_mtp",
+        "exaone_moe_mtp",
+        "extract_hidden_states",
+        "gemma4_mtp",
+        "glm4_moe_lite_mtp",
+        "glm4_moe_mtp",
+        "glm5_next_mtp",
+        "glm_ocr_mtp",
+        "hy_v3_mtp",
+        "hy_v4_mtp",
+        "inkling_mtp",
+        "kimi_k3_mtp",
+        "longcat_flash_mtp",
+        "mimo_mtp",
+        "mimo_v2_mtp",
+        "minimax_m3_mtp",
+        "mtp",
+        "nemotron3_5_transcribe_mtp",
+        "nemotron_h_mtp",
+        "nemotron_shortcut_mtp",
+        "ngram",
+        "ngram_gpu",
+        "pangu_ultra_moe_mtp",
+        "qwen3_5_mtp",
+        "qwen3_next_mtp",
+        "qwen4_exp_mtp",
+        "step3p5_mtp",
+        "step5_mtp",
+        "suffix"
+      ],
       "default": "None",
       "env": null,
       "group": "VllmConfig",
@@ -3644,7 +3901,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "Speculative decoding configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.SpeculativeConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "Speculative decoding configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.SpeculativeConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--sse-keep-alive-interval",
@@ -3732,7 +3989,7 @@
       "default": "StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False",
       "env": null,
       "group": "VllmConfig",
-      "help": "Structured outputs configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.StructuredOutputsConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "Structured outputs configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.StructuredOutputsConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--swa-bounded-replay",
@@ -3774,13 +4031,26 @@
     {
       "name": "--tokenizer-mode",
       "aliases": [],
-      "value": "['alpamayo2_super', 'auto', 'cohere', 'deepseek_v32', 'deepseek_v4', 'glm5_next', 'hf', 'inkling', 'kimi_k3', 'mistral']",
-      "kind": "value",
-      "choices": [],
+      "value": "['alpamayo2_super', 'auto', 'cohere', 'deepseek_v32', 'deepseek_v4', 'ergo', 'glm5_next', 'hf', 'hy_v4', 'inkling', 'kimi_k3', 'mistral']",
+      "kind": "choice",
+      "choices": [
+        "alpamayo2_super",
+        "auto",
+        "cohere",
+        "deepseek_v32",
+        "deepseek_v4",
+        "ergo",
+        "glm5_next",
+        "hf",
+        "hy_v4",
+        "inkling",
+        "kimi_k3",
+        "mistral"
+      ],
       "default": "auto",
       "env": null,
       "group": "ModelConfig",
-      "help": "Tokenizer mode: - \"auto\" will use the tokenizer from `mistral_common` for Mistral models if available, otherwise it will use the \"hf\" tokenizer. - \"hf\" will use the fast tokenizer if available. - \"alpamayo2_super\" uses the \"hf\" tokenizer with Alpamayo 2 Super's trajectory and special tokens added; selected automatically for `nvidia/Alpamayo2-Super`. - \"mistral\" will always use the tokenizer from `mistral_common`. - \"deepseek_v32\" will always use the tokenizer from `deepseek_v32`. - \"deepseek_v4\" will always use the tokenizer from `deepseek_v4`. - \"deepseek_v41\" will use the DeepSeek V4.1 prompt encoder. - \"kimi_k3\" will always use the \"hf\" tokenizer but render chat prompts with Kimi K3's Python XTML encoding instead of a Jinja template. - \"glm5_next\" uses the \"hf\" tokenizer and renderer on the Python frontend; the Rust frontend renders GLM-5.3 and GLM-5.3-Flash prompts natively, and selects this under \"auto\" for the `glm5_next` model type (GLM-5.3-Flash). - \"cohere\" uses the standard HF tokenizer but renders the chat template via the `cohere_melody` library (cmd3 / cmd4 templates) instead of Jinja, and surfaces grounded-citation metadata on responses. - Other custom values can be supported via plugins. To swap the Rust BPE backend that powers HF fast tokenizers for the [fastokens](https://github.com/crusoecloud/fastokens) implementation, set `VLLM_USE_FASTOKENS=1` instead — that override applies to any mode that loads an HF fast tokenizer (`hf`, `deepseek_v32`, `deepseek_v4`, …)."
+      "help": "Tokenizer mode: - \"auto\" will use the tokenizer from `mistral_common` for Mistral models if available, otherwise it will use the \"hf\" tokenizer. - \"hf\" will use the fast tokenizer if available. - \"alpamayo2_super\" uses the \"hf\" tokenizer with Alpamayo 2 Super's trajectory and special tokens added; selected automatically for `nvidia/Alpamayo2-Super`. - \"hy_v4\" uses the HF tokenizer with HYV4 VL chat rendering. - \"mistral\" will always use the tokenizer from `mistral_common`. - \"deepseek_v32\" will always use the tokenizer from `deepseek_v32`. - \"deepseek_v4\" will always use the tokenizer from `deepseek_v4`. - \"deepseek_v41\" will use the DeepSeek V4.1 prompt encoder. - \"ergo\" uses the SentencePiece Ergo tokenizer and its native chat encoder; selected automatically for `ErgoForCausalLM`. - \"kimi_k3\" requires a tokenizer with native Kimi K3 XTML chat encoding. It rejects the generic Hugging Face Jinja fallback. - \"qwen4\" uses the checkpoint's native Qwen4 segment- based chat encoder. - \"glm5_next\" uses the \"hf\" tokenizer and renderer on the Python frontend; the Rust frontend renders GLM-5.3 and GLM-5.3-Flash prompts natively, and selects this under \"auto\" for the `glm5_next` model type (GLM-5.3-Flash). GLM-5.3-Flash multimodal inputs require the Rust frontend; Python supports text-only inference with image and video limits set to zero. - \"cohere\" uses the standard HF tokenizer but renders the chat template via the `cohere_melody` library (cmd3 / cmd4 templates) instead of Jinja, and surfaces grounded-citation metadata on responses. - Other custom values can be supported via plugins. To swap the Rust BPE backend that powers HF fast tokenizers for the [fastokens](https://github.com/crusoecloud/fastokens) implementation, set `VLLM_USE_FASTOKENS=1` instead — that override applies to any mode that loads an HF fast tokenizer (`hf`, `deepseek_v32`, `deepseek_v4`, …)."
     },
     {
       "name": "--tokenizer-revision",
@@ -3809,7 +4079,7 @@
     {
       "name": "--tool-call-parser",
       "aliases": [],
-      "value": "{apertus,beam,cohere_command3,cohere_command4,deepseek_v3,deepseek_v31,deepseek_v32,deepseek_v4,deepseek_v41,dots,ernie45,functiongemma,gemma4,gigachat3,glm45,glm47,granite,granite-20b-fc,granite4,granite_toolcall_parser,hermes,hf,hunyuan_a13b,hy_v3,hy_v4,inkling,internlm,jamba,k2_horizon,kimi_k2,kimi_k3,lfm2,ling3,llama3_json,llama4_json,llama4_pythonic,longcat,mimo,minicpm5,minimax_m2,minimax_m3,mistral,muse,muse_glimmer,musespark,olmo3,openai,phi4_mini_json,plamo3,poolside_v1,pythonic,qwen3_coder,qwen3_json,qwen3_xml,ripple,seed_oss,step3,step3p5,step5,xlam,zaya,zaya_xml} or name registered in --tool-parser-plugin",
+      "value": "{apertus,beam,cohere_command3,cohere_command4,deepseek_v3,deepseek_v31,deepseek_v32,deepseek_v4,deepseek_v41,dots,ergo,ernie45,functiongemma,gemma4,gigachat3,glm45,glm47,granite,granite-20b-fc,granite4,granite_toolcall_parser,hermes,hf,hunyuan_a13b,hy_v3,hy_v4,inkling,internlm,k2_horizon,kimi_k2,kimi_k3,lfm2,ling3,llama3_json,llama4_json,llama4_pythonic,longcat,mimo,minicpm5,minimax_m2,minimax_m3,mistral,muse,muse_glimmer,musespark,olmo3,openai,phi4_mini_json,plamo3,poolside_v1,pythonic,qwen3_coder,qwen3_json,qwen3_xml,qwen4,ripple,seed_oss,step3,step3p5,step5,xlam,zaya,zaya_xml} or name registered in --tool-parser-plugin",
       "kind": "choice",
       "choices": [
         "apertus",
@@ -3822,6 +4092,7 @@
         "deepseek_v4",
         "deepseek_v41",
         "dots",
+        "ergo",
         "ernie45",
         "functiongemma",
         "gemma4",
@@ -3839,7 +4110,6 @@
         "hy_v4",
         "inkling",
         "internlm",
-        "jamba",
         "k2_horizon",
         "kimi_k2",
         "kimi_k3",
@@ -3866,6 +4136,7 @@
         "qwen3_coder",
         "qwen3_json",
         "qwen3_xml",
+        "qwen4",
         "ripple",
         "seed_oss",
         "step3",
@@ -4003,7 +4274,7 @@
       "default": "False",
       "env": null,
       "group": "CacheConfig",
-      "help": "Use the ReplaySSM Mamba2 decode kernel: cache recent SSM inputs and skip the per-step full-state store, writing the checkpoint back only on flush. Triton and FlashInfer support the 'none' and 'align' Mamba cache modes. Mamba2 speculative decoding requires FlashInfer. Pipeline parallelism is not supported. Flushes are most efficient when mamba_block_size is a multiple of replayssm_buffer_len, but this is not required."
+      "help": "Use the ReplaySSM decode kernels for Mamba2 and Gated DeltaNet (Qwen3.5, Qwen4Exp): cache recent SSM inputs and skip the per-step full-state store, writing the checkpoint back only on flush. Triton and FlashInfer support Mamba prefix caching on and off. Mamba2 speculative decoding supports both backends; Gated DeltaNet supports Triton standard decode only. Pipeline parallelism is not supported. Flushes are most efficient when mamba_block_size is a multiple of replayssm_buffer_len, but this is not required."
     },
     {
       "name": "--use-tqdm-on-load",
@@ -4070,7 +4341,7 @@
       "default": "WatchdogConfig(timeout=300, check_interval=10, dump_dir=''",
       "env": null,
       "group": "VllmConfig",
-      "help": "Configuration for the stack-dump watchdog. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.WatchdogConfig Should either be a valid JSON string or JSON keys passed individually. )"
+      "help": "Configuration for the stack-dump watchdog. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.WatchdogConfig Should either be a valid JSON string or JSON keys passed individually. )"
     },
     {
       "name": "--watermark",
@@ -4092,7 +4363,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "Text watermarking configuration. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.WatermarkConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "Text watermarking configuration. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.WatermarkConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--weight-transfer-config",
@@ -4103,7 +4374,7 @@
       "default": "None",
       "env": null,
       "group": "VllmConfig",
-      "help": "The configurations for weight transfer during RL training. API docs: https://docs.vllm.ai/en/v0.34.0/api/vllm/con fig/#vllm.config.WeightTransferConfig Should either be a valid JSON string or JSON keys passed individually."
+      "help": "The configurations for weight transfer during RL training. API docs: https://docs.vllm.ai/en/latest/api/vllm/conf ig/#vllm.config.WeightTransferConfig Should either be a valid JSON string or JSON keys passed individually."
     },
     {
       "name": "--worker-cls",
