@@ -12,8 +12,8 @@ published.
 For each pack, in turn (one at a time: embedding takes the GPU):
 
   1. its source fetched again into .packwork/docsrc/NAME (git: a shallow fetch of its branch; sqlite and cppreference:
-     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa and web: their scripts; advisories: core-intel's own
-     renewal), each swapped in only when whole, so a failed fetch leaves the last good one;
+     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa and web: their scripts; qt: the newest Qt 6
+     release's documentation archives; advisories: core-intel's own renewal), each swapped in only when whole, so a failed fetch leaves the last good one;
   2. skipped when its source is the one the newest pack was built from (its commit, the archive's SHA-256, the texts'
      provenance), unless --force;
   3. built as packs/NAME-VERSION.kpack by the core-intel image (arena-core-intel), its embeddings by the stack's model
@@ -28,8 +28,9 @@ A pack unchanged this week stays where it was published, and the index points th
 Superseded packs stay in packs/ (an installation may have one loaded); --prune moves those older than the two newest of
 each name into packs/superseded/.
 
-Qt's pack is left out of the weekly run: its offline documentation is a download of Qt's installer, taken by hand when a
-Qt release comes (--packs qt builds it again from .packwork/docsrc/qt).
+Qt 6's offline documentation is the archives Qt's installer downloads, from download.qt.io: those of the newest final
+release, each checked against its SHA-1, kept in .packwork/qt-sources and unpacked into .packwork/docsrc/qt/qt6. Qt 4 and
+Qt 5 are finished: their folders (qt4/, qt5/ beside it) stay as they are.
 
 --proxy http://HOST:PORT sends every download through an HTTP proxy (git, curl, the advisories' renewal).
 
@@ -52,12 +53,15 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / ".packwork"
@@ -89,8 +93,10 @@ ARCHIVE = ("sqlite", "cppreference")
 SCRIPTED = ("security", "grc", "iso", "law", "commoncriteria", "rust", "golang", "virtualization", "java", "qa", "web")
 DEVDOCS = ("rust", "golang", "virtualization")
 WEEKLY = ["advisories", "security", "grc", "iso", "law", "commoncriteria", "sqlite", "cppreference", "web", "python", "cpp", "debugger", "scripting", "dotnet",
-          "rust", "golang", "virtualization", "java", "qa"]
-MANUAL = ["qt"]
+          "rust", "golang", "virtualization", "java", "qa", "qt"]
+# Where Qt's installer takes what it installs, and where only final releases are listed.
+QT_REPOSITORIES = "https://download.qt.io/online/qtsdkrepository/all_os/qt/"
+QT_RELEASES = "https://download.qt.io/official_releases/qt/"
 
 
 def use_library(root: Path) -> None:
@@ -114,6 +120,15 @@ def out(cmd: list[str], **kw) -> str:
 
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def sha1(path: Path) -> str:
+    """What download.qt.io publishes beside each archive."""
+    h = hashlib.sha1()
     with path.open("rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
@@ -385,6 +400,79 @@ def fetch_commoncriteria(dry: bool) -> None:
     new.rename(DOCSRC / "commoncriteria")
 
 
+def qt_newest() -> tuple[str, list[str]]:
+    """The newest final Qt 6 release and its source repositories: the main one, and those of the modules published apart
+    (qt3d, qtlocation). A folder of a release still to come (a beta) is passed over."""
+    listed = get(QT_REPOSITORIES).decode("utf-8", "replace")
+    repos: dict[tuple[int, int, int], list[str]] = {}
+    for folder, digits in re.findall(r'href="(qt6_(6\d+)_unix_line_endings_src(?:_\w+)?)/"', listed):
+        repos.setdefault((6, int(digits[1:-1]), int(digits[-1])), []).append(folder)
+    for key in sorted(repos, reverse=True):
+        version = ".".join(map(str, key))
+        try:
+            get(f"{QT_RELEASES}{key[0]}.{key[1]}/{version}/")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                raise
+            continue
+        return version, sorted(repos[key])
+    raise RuntimeError("download.qt.io lists no released Qt 6 documentation")
+
+
+def qt_archives(repos: list[str]) -> list[tuple[str, str]]:
+    """(file name, URL) of each documentation archive the repositories' package lists name."""
+    found: dict[str, str] = {}
+    for repo in repos:
+        for package in ElementTree.fromstring(get(f"{QT_REPOSITORIES}{repo}/Updates.xml")).findall("PackageUpdate"):
+            name, version = package.findtext("Name") or "", package.findtext("Version") or ""
+            if not re.fullmatch(r"qt\.qt6\.\d+\.doc(\.\w+)?", name):
+                continue
+            for archive in (package.findtext("DownloadableArchives") or "").split(","):
+                if archive.strip().endswith("-documentation.tar.xz"):
+                    file = version + archive.strip()
+                    if Path(file).name != file:
+                        raise RuntimeError(f"{repo}: {file} is not a file name")
+                    found[file] = f"{QT_REPOSITORIES}{repo}/{name}/{file}"
+    if not found:
+        raise RuntimeError(f"no documentation archives in {', '.join(repos)}")
+    return sorted(found.items())
+
+
+def fetch_qt(dry: bool) -> str | None:
+    """Qt 6's documentation of the newest release, unpacked into .packwork/docsrc/qt/qt6 when its archives are others than
+    those there. A dry run: the release it would take."""
+    version, repos = qt_newest()
+    if dry:
+        return f"Qt {version}"
+    archives = qt_archives(repos)
+    root, cache = DOCSRC / "qt", WORK / "qt-sources"
+    stamp, listing = root / "qt6.archives", "".join(f"{file}\n" for file, _ in archives)
+    if (root / "qt6").is_dir() and stamp.is_file() and stamp.read_text() == listing:
+        return None
+    cache.mkdir(parents=True, exist_ok=True)
+    new = root / ".qt6.new"
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir(parents=True)
+    for file, url in archives:
+        want = get(url + ".sha1").decode("ascii", "replace").split()[0].lower()
+        have = cache / file
+        if not (have.is_file() and sha1(have) == want):
+            download(url, have)
+            if sha1(have) != want:
+                have.unlink()
+                raise RuntimeError(f"{url}: not the file its SHA-1 names")
+        with tarfile.open(have) as tar:
+            tar.extractall(new, filter="data")
+    shutil.rmtree(root / "qt6", ignore_errors=True)
+    new.rename(root / "qt6")
+    stamp.write_text(listing)
+    # Archives of releases gone by are not needed again.
+    for old in cache.glob("*.tar.xz"):
+        if old.name not in dict(archives):
+            old.unlink()
+    return None
+
+
 # ------------------------------------------------------------------ building
 
 class Embedder:
@@ -613,7 +701,7 @@ def prune() -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--packs", help=f"these packs, comma separated (default: {','.join(WEEKLY)}; qt only when named)")
+    p.add_argument("--packs", help=f"these packs, comma separated (default: {','.join(WEEKLY)})")
     p.add_argument("--version", default=dt.datetime.now(dt.timezone.utc).strftime("%Y.%m.%d"), help="the version recorded (default: today, UTC)")
     p.add_argument("--force", action="store_true", help="build each named pack even if its source is as before, and publish it whatever the checks say")
     p.add_argument("--dry-run", action="store_true", help="say what is new upstream; fetch, build and publish nothing")
@@ -635,9 +723,9 @@ def main() -> int:
         # The embedder is reached on the run's own network, never through the proxy.
         os.environ["NO_PROXY"] = os.environ["no_proxy"] = f"{EMBEDDER},localhost,127.0.0.1"
     names = [n.strip() for n in a.packs.split(",")] if a.packs else WEEKLY
-    unknown = [n for n in names if n not in WEEKLY + MANUAL]
+    unknown = [n for n in names if n not in WEEKLY]
     if unknown:
-        p.error(f"no pack {', '.join(unknown)}; known: {', '.join(WEEKLY + MANUAL)}")
+        p.error(f"no pack {', '.join(unknown)}; known: {', '.join(WEEKLY)}")
     if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", a.version) and not a.force:
         p.error("--version is a date, YYYY.MM.DD (--force for another)")
     PACKS.mkdir(exist_ok=True)
@@ -694,6 +782,8 @@ def main() -> int:
                     fetch_qa(a.dry_run)
                 elif name == "web":
                     fetch_web(a.dry_run)
+                elif name == "qt":
+                    commit = fetch_qt(a.dry_run)
                 elif name in DEVDOCS:
                     fetch_devdocs(name, a.dry_run)
                 if a.dry_run:
@@ -705,7 +795,7 @@ def main() -> int:
                 say(f"  building from {commit[:40] if commit else 'the fetched texts'} ...")
                 target = renew_advisories(a.version, embedder.url) if name == "advisories" else build(name, a.version, embedder.url, commit)
                 m = meta(target)
-                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa, web): the pack is the one already there.
+                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa, web, qt): the pack is the one already there.
                 if commit is None and name != "advisories" and m.get("source_commit") == current and not a.force:
                     target.unlink()
                     say(f"  unchanged upstream ({current[:40]}): kept")
