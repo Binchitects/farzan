@@ -29,17 +29,34 @@ public sealed class AdapterException(int status, string message) : Exception(mes
 /// </summary>
 public static class AnthropicMessages
 {
+    private const string Billing = "x-anthropic-billing-header:";
+
+    /// <summary>
+    /// A system text without Claude Code's billing line. It is meant for Anthropic's own servers and changes between requests;
+    /// at the front of the prompt it makes a local engine's prefix cache miss everything that follows.
+    /// </summary>
+    private static string WithoutBilling(string text)
+    {
+        if (!text.StartsWith(Billing, StringComparison.OrdinalIgnoreCase))
+        {
+            return text;
+        }
+        var end = text.IndexOf('\n');
+        return end < 0 ? "" : text[(end + 1)..].TrimStart('\r', '\n');
+    }
+
     /// <summary>The chat completion a Messages request asks for.</summary>
     public static JsonObject ToChat(JsonObject a)
     {
         var messages = new JsonArray();
         switch (a["system"])
         {
-            case JsonValue v when v.TryGetValue<string>(out var s) && s.Length > 0:
-                messages.Add(new JsonObject { ["role"] = "system", ["content"] = s });
+            case JsonValue v when v.TryGetValue<string>(out var s) && WithoutBilling(s) is { Length: > 0 } said:
+                messages.Add(new JsonObject { ["role"] = "system", ["content"] = said });
                 break;
             case JsonArray blocks:
-                var system = string.Join("\n\n", blocks.OfType<JsonObject>().Where(b => Str(b, "type") == "text").Select(b => Str(b, "text")).OfType<string>());
+                var system = string.Join("\n\n", blocks.OfType<JsonObject>().Where(b => Str(b, "type") == "text").Select(b => Str(b, "text")).OfType<string>()
+                    .Select(WithoutBilling).Where(t => t.Length > 0));
                 if (system.Length > 0)
                 {
                     messages.Add(new JsonObject { ["role"] = "system", ["content"] = system });

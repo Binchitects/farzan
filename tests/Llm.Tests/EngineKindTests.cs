@@ -610,6 +610,7 @@ public sealed class EngineKindTests(AppFixture app) : IDisposable
         var ft = Args("freetoken", "moe");
         Assert.Equal(("/library/tiny/Tiny-4B-Q4_K_M.gguf", "16384", "4", "fp8_per_token_head"),
             (ft[0], After(ft, "--max-seq-len-override"), After(ft, "--max-running-requests"), After(ft, "--kv-cache-dtype")));
+        Assert.Contains("--enable-cache-report", ft);
         Assert.DoesNotContain("--tool-call-parser", ft);
         Assert.Equal("http://freetoken:8001/v1", (await app.RoutesOfAsync(f)).Single(m => m.Name == "moe").Params["api_base"]!.GetValue<string>());
         var two = await admin.PostAsync("/api/admin/models", new { name = "moe2", engineKind = "freetoken", file = "tiny/Tiny-4B-Q4_K_M.gguf", context = 16384, devices = "0,1" });

@@ -932,6 +932,8 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             "--max-num-seqs", Math.Max(1, m.Parallel).ToString(inv),
             "--gpu-memory-utilization", (m.GpuMemoryUtilization ?? VllmAdvisor.DefaultUtilization).ToString("0.###", inv),
             "--kv-cache-dtype", m.KvType, "--enable-prefix-caching",
+            // Without this vLLM's usage never says what its cache served: every request would be booked as a miss.
+            "--enable-prompt-tokens-details",
             // The chat's requests (priority -1) go ahead of API keys' (0) inside the engine: people waiting on an answer first.
             "--scheduling-policy", "priority",
         };
@@ -1017,6 +1019,8 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             "--mem-fraction-static", (m.GpuMemoryUtilization ?? VllmAdvisor.DefaultUtilization).ToString("0.###", inv),
             // vLLM's fp8 is E4M3; SGLang names it.
             "--kv-cache-dtype", m.KvType == "fp8" ? "fp8_e4m3" : m.KvType, "--enable-metrics",
+            // Its usage then says what its radix cache served, as the ledger counts it.
+            "--enable-cache-report",
             // A request with no priority of its own (SGLang's own warm-up) as an API key's: else SGLang gives it the largest
             // number there is, on which its radix cache overflows as the request ends, and the server dies.
             "--enable-priority-scheduling", "--schedule-low-priority-values-first", "--default-priority-value", "0",
@@ -1132,6 +1136,8 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             library.TrimEnd('/') + "/" + m.File, "--max-seq-len-override", m.Context.ToString(inv),
             "--max-running-requests", Math.Max(1, m.Parallel).ToString(inv),
             "--memory-ratio", (m.GpuMemoryUtilization ?? VllmAdvisor.DefaultUtilization).ToString("0.###", inv),
+            // Its usage then says what its cache served, as the ledger counts it.
+            "--enable-cache-report",
         };
         if (m.KvType.StartsWith("fp8", StringComparison.Ordinal))
         {

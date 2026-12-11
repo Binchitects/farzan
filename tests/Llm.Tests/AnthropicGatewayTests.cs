@@ -40,6 +40,15 @@ public sealed class AnthropicGatewayTests(AppFixture app)
         Assert.Equal(400, server.Status);
     }
 
+    [Theory]
+    [InlineData("""[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.0; cc_entrypoint=cli; cch=a1b2c;"},{"type":"text","text":"You are a coding agent."}]""")]
+    [InlineData(""" "x-anthropic-billing-header: cc_version=2.1.0; cch=ff00a;\nYou are a coding agent." """)]
+    public void Claude_Codes_billing_line_never_reaches_the_engine_so_its_prefix_cache_can_hit(string system)
+    {
+        var chat = AnthropicMessages.ToChat((JsonObject)JsonNode.Parse($$"""{"model":"m","system":{{system}},"messages":[{"role":"user","content":"Hi"}]}""")!);
+        Assert.Equal("You are a coding agent.", chat["messages"]![0]!["content"]!.GetValue<string>());
+    }
+
     [Fact]
     public void An_answer_and_its_stream_come_back_in_Anthropics_shapes()
     {

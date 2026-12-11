@@ -135,6 +135,15 @@ without `/v1`):
 | `/v1/moderations`, `/v1/rerank`, `/v2/rerank`, `/v1/audio/translations`, `/v1/images/edits`, `/v1/images/variations` | no server here serves them | a 404 `model_not_found` that says so |
 | anything else | the app's other paths answer here too: those it answers on `DOMAIN` (`/api`, `/connect`, `/.well-known`, `/scim`, `/mcp`), and `/healthz` and `/readyz`. Every other path is a plain 404 | |
 
+**Prompt cache hits.** Arena books what each engine says its cache served
+(`usage.prompt_tokens_details.cached_tokens`, or llama.cpp's own count). It
+starts vLLM with `--enable-prompt-tokens-details` and SGLang and FreeToken with
+`--enable-cache-report`: without them the engine caches but never says so. Do
+the same on a GPU server of your own that Arena only forwards to. Ollama does
+not say. Claude Code's billing line, which changes between requests, is taken
+off the system prompt before it reaches an engine. Each copy of a model has its
+own cache.
+
 The default models have no internal path. An admin starts their download in
 Admin → Models → Default models. The installer's `--default-models download`
 writes `DEFAULT_MODELS=download` into `.env`, and the leader then starts the

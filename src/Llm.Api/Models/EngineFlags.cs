@@ -57,6 +57,7 @@ public static partial class EngineFlags
             L("its GPUs", "--tensor-parallel-size", "-tp", "--data-parallel-size", "-dp", "--pipeline-parallel-size", "-pp"),
             L("Context per person", "--max-model-len"), L("People at once", "--max-num-seqs"), L("Share of each GPU", "--gpu-memory-utilization"),
             L("Token cache", "--kv-cache-dtype"), L("the priority the chat's answers go by", "--scheduling-policy"), L("prefix caching", "--enable-prefix-caching", "--no-enable-prefix-caching"),
+            L("counting what the cache served", "--enable-prompt-tokens-details", "--disable-prompt-tokens-details"),
             L("Quantisation", "--quantization", "-q"), L("May sleep", "--enable-sleep-mode"), L("Stretch the context", "--hf-overrides"),
             L("Tool calls parser", "--enable-auto-tool-choice", "--tool-call-parser"), L("Reasoning parser", "--reasoning-parser"),
             L("Speculative decoding", "--speculative-config"), L("Cache beyond the GPU", "--kv-transfer-config"),
@@ -65,7 +66,7 @@ public static partial class EngineFlags
             L("the model's file", "--model-path", "--model"), L("the engine", "--host", "--port", "--api-key", "--admin-api-key", "--served-model-name", "--ssl-keyfile", "--ssl-certfile", "--ssl-ca-certs"),
             L("its GPUs", "--tp-size", "--tp", "--tensor-parallel-size", "--dp-size", "--dp", "--data-parallel-size", "--pp-size", "--pipeline-parallel-size", "--base-gpu-id", "--gpu-id-step"),
             L("Context per person", "--context-length"), L("People at once", "--max-running-requests"), L("Share of each GPU", "--mem-fraction-static"),
-            L("Token cache", "--kv-cache-dtype"), L("its metrics", "--enable-metrics"), L("the priority the chat's answers go by", "--enable-priority-scheduling", "--schedule-low-priority-values-first", "--default-priority-value"),
+            L("Token cache", "--kv-cache-dtype"), L("its metrics", "--enable-metrics"), L("counting what the cache served", "--enable-cache-report"), L("the priority the chat's answers go by", "--enable-priority-scheduling", "--schedule-low-priority-values-first", "--default-priority-value"),
             L("Quantisation", "--quantization"), L("May sleep", "--enable-memory-saver"), L("Stretch the context", "--json-model-override-args"),
             L("Tool calls parser", "--tool-call-parser"), L("Reasoning parser", "--reasoning-parser"),
             L("Speculative decoding", "--speculative-algorithm", "--speculative-num-steps", "--speculative-eagle-topk", "--speculative-num-draft-tokens", "--speculative-draft-model-path"),
@@ -78,7 +79,7 @@ public static partial class EngineFlags
         [EngineKinds.FreeToken] = Locks(
             L("the model's file", "--model-path", "--model"), L("the engine", "--host", "--port", "--api-key"), L("its GPU", "--gpu", "--tensor-parallel-size"),
             L("Context per person", "--max-seq-len-override"), L("People at once", "--max-running-requests"), L("Share of each GPU", "--memory-ratio"),
-            L("Token cache", "--kv-cache-dtype"), L("Stretch the context", "--hf-overrides")),
+            L("Token cache", "--kv-cache-dtype"), L("Stretch the context", "--hf-overrides"), L("counting what the cache served", "--enable-cache-report")),
         [EngineKinds.Strata] = Locks(
             L("the model's file", "--model-path", "--model", "--family", "--preset", "--custom-label", "--engine-path", "--pack-path"),
             L("the engine", "--listen", "--port", "--api-key", "--api-key-env", "--new-key", "--no-api-key", "--show-key", "--access", "--open", "--no-tui", "--yes", "--plan",

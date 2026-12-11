@@ -48,6 +48,8 @@ public sealed class VllmBackendTests : IDisposable
             (After("--tensor-parallel-size"), After("--max-model-len"), After("--max-num-seqs"), After("--gpu-memory-utilization"), After("--kv-cache-dtype"), After("--quantization")));
         Assert.Contains("--enable-sleep-mode", args);
         Assert.Contains("--enable-prefix-caching", args);
+        // Without it vLLM's usage never says what the cache served, and every request is booked as a miss.
+        Assert.Contains("--enable-prompt-tokens-details", args);
         Assert.Equal("priority", After("--scheduling-policy"));
         Assert.Equal("""{"method":"mtp","num_speculative_tokens":3}""", After("--speculative-config"));
         Assert.Contains("\"cpu_bytes_to_use\":68719476736", After("--kv-transfer-config"), StringComparison.Ordinal);
@@ -263,6 +265,7 @@ public sealed class VllmBackendTests : IDisposable
                 After("--quantization")));
         Assert.Contains("--enable-memory-saver", args);
         Assert.Contains("--enable-metrics", args);
+        Assert.Contains("--enable-cache-report", args);
         Assert.Contains("--enable-priority-scheduling", args);
         Assert.Contains("--schedule-low-priority-values-first", args);
         Assert.Equal(("EAGLE3", "3", "1", "4", "/library/hf/org/swift-eagle@abc"),
@@ -329,6 +332,8 @@ public sealed class VllmBackendTests : IDisposable
         Assert.Equal(("2", "65536", "32", "0.85", "8"),
             (After(args, "--tp"), After(args, "--session-len"), After(args, "--max-batch-size"), After(args, "--cache-max-entry-count"), After(args, "--quant-policy")));
         Assert.Contains("--enable-prefix-caching", args);
+        // Without it vLLM's usage never says what the cache served, and every request is booked as a miss.
+        Assert.Contains("--enable-prompt-tokens-details", args);
         var strata = Model("flash");
         (strata.EngineKind, strata.File, strata.Parallel) = (EngineKinds.Strata, "unsloth/Flash-UD-IQ4_XS-00001-of-00003.gguf", 12);
         var s = ModelCatalog.ServerArgs(strata, "/library", 1);
