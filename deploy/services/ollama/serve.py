@@ -44,6 +44,14 @@ def value(argv: list[str], flag: str) -> str | None:
     return argv[argv.index(flag) + 1] if flag in argv[:-1] else None
 
 
+def shards(path: str) -> list[str]:
+    """A split file's parts (NAME-00001-of-00002.gguf), all of which Ollama must be named; one file is itself."""
+    part = re.fullmatch(r"(.*)-\d{5}-of-(\d{5})\.gguf", path, re.IGNORECASE)
+    if not part:
+        return [path]
+    return [f"{part[1]}-{i:05d}-of-{part[2]}.gguf" for i in range(1, int(part[2]) + 1)]
+
+
 def plan(argv: list[str]) -> dict:
     """What to run for the supervisor's arguments; a ValueError says why not."""
     if not argv or argv[0].startswith("--"):
@@ -61,7 +69,7 @@ def plan(argv: list[str]) -> dict:
         raise ValueError("--context and --parallel are numbers")
     if kv not in KV:
         raise ValueError(f"--kv is one of {', '.join(sorted(KV))}, not {kv}")
-    modelfile = f"FROM {path}\nPARAMETER num_ctx {context}\n"
+    modelfile = "".join(f"FROM {p}\n" for p in shards(path)) + f"PARAMETER num_ctx {context}\n"
     env = {"OLLAMA_MODELS": MODELS, "OLLAMA_NUM_PARALLEL": parallel, "OLLAMA_CONTEXT_LENGTH": context, "OLLAMA_KV_CACHE_TYPE": kv,
            "OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KEEP_ALIVE": "-1", "OLLAMA_MAX_LOADED_MODELS": "1", "OLLAMA_NO_CLOUD": "1",
            "OLLAMA_NOPRUNE": "1"}

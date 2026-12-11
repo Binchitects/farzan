@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
+import tempfile
 
 COMPAT = "tokenizer-compat"
 ARCHITECTURE = "Qwen4MoeForConditionalGeneration"
@@ -37,10 +37,9 @@ def needed(model: str) -> bool:
 
 
 def folder(model: str, root: str = "/tmp/arena-plain-tokenizer") -> str:
-    """The folder to load in the snapshot's place, made anew."""
-    out = os.path.join(root, hashlib.sha256(model.encode()).hexdigest()[:16])
-    shutil.rmtree(out, ignore_errors=True)
-    os.makedirs(out)
+    """The folder to load in the snapshot's place: a new one each time, so a server starting never takes another's away."""
+    os.makedirs(root, exist_ok=True)
+    out = tempfile.mkdtemp(prefix=hashlib.sha256(model.encode()).hexdigest()[:16] + "-", dir=root)
     compat = os.path.join(model, COMPAT)
     plain = set(os.listdir(compat))
     for name in os.listdir(model):

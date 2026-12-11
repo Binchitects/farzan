@@ -300,6 +300,11 @@ class OllamaLauncherTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.serve.plan(wrong)
 
+    def test_every_part_of_a_split_file_is_named(self):
+        self.assertEqual(["/library/m-00001-of-00002.gguf", "/library/m-00002-of-00002.gguf"], self.serve.shards("/library/m-00001-of-00002.gguf"))
+        p = self.serve.plan(["/library/m-00001-of-00002.gguf", "--served-model-name", "m", "--port", "8000"])
+        self.assertTrue(p["modelfile"].startswith("FROM /library/m-00001-of-00002.gguf\nFROM /library/m-00002-of-00002.gguf\nPARAMETER num_ctx"))
+
     def test_the_admins_own_options_are_ollamas_environment_variables(self):
         base = ["/library/x.gguf", "--served-model-name", "m", "--port", "8003"]
         p = self.serve.plan([*base, "--env", "OLLAMA_DEBUG=1", "--env", "OLLAMA_SCHED_SPREAD=true"])
