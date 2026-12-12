@@ -1,9 +1,9 @@
 # The plugin framework Arena is held to (tools/plugin-framework-sync.sh writes this).
 framework: Binchitects/farzan-arena-plugin-framework
 version: 0.4.0
-commit: 8db7d9583a7900f73fd3f95726241630eb9a02cd
+commit: 1b3ab6d563979076f0cb41b1605c91f7d3d564c9
 files:
-  keys/publisher.pub.pem: ac57b80c418491a40d52ea738cd0555fb4ddfc76c13e00f5079cb48219afe4c9
+  keys/publisher.pub.pem: 206d9e1caf1a5ade8c67b2f153e408102fd2e82fdb7a76d042b1c2fd9de2da0e
   manifests/bad-arena-range.yaml: 4c4dc6303cffbad7279c0ce1860c3253e0fc2cc1834190c7f4485a5ed2f954ca
   manifests/bad-cron.yaml: 5822d07eb93174cc26cc5baeebb3473a0bd416a9e5ee292a01398fb984bcfe45
   manifests/bad-name.yaml: ca7f6d36dba30b067c0383ed9cc640e4184ee645af5529535e9d8f88f2f73b05
@@ -35,14 +35,14 @@ files:
   manifests/valid-v2-shape.yaml: bbb2da7226cc69e2deaae170810b095e50069923d34c942a6b0357bbb70f5429
   manifests/valid-webhook.yaml: 2f3836d902e407aba9a5dfbf2faf690144611059190ffddb5f50c1ac89fe59bd
   manifests/webhook-get.yaml: 3892a8e7ccb6e550e566228121ee5d47717b82652d7996d14e02f90bcd695a46
-  packages/added-file.fap: 0bd1597777345338d485055ec1cccca8b3640db10c75ab3b89258e54d798bc97
-  packages/changed-file.fap: 7a6d6769c91b9a20548c975a9225d28246a98f6ea13610cc79ff5229575ef52d
-  packages/changed-list.fap: 681d1301a50c46dfc46dcba30375575581042c8ed83b0265fb6028cf6e00cf55
-  packages/chaos.fap: b95d74974a1f63228e3914682f42b978e496753f27151970d7a272fed703b9df
+  packages/added-file.fap: 231904ce796ec01abaf92eb24da81e3b5456d19f7198a99612b7589a1708b172
+  packages/changed-file.fap: 76ae4562d3e4ca69bca3ae37a99046ee9ced021787d25e6afeb91c5d56265dd7
+  packages/changed-list.fap: 4d4839016398d30e96b4f7ae42b6f296c74a4f4d2341b92940f10075772c58a5
+  packages/chaos.fap: cc1b38c46dce5d709230533ac27cea05222ec2793850dfa9c9280bc1f3276bb2
   packages/expected.json: a1fc9bae082374d94fe39005480c3210a368e65af81575e1ae655026d0bcb568
-  packages/hello.fap: 49d0c5c70423f98c0b66913555bd83609c73b6670143eab0a709df44fa64a0bc
-  packages/stranger-signed.fap: 93585aee5d7d9bc5666630ed7372f79efb363dc389fcd2d601c95c9780809b6b
-  packages/studio.fap: 356840a907598d283988a14527ff0a2c9ff50a04dad4d496749dbaad25c5d7ce
-  packages/swapped-embedded-key.fap: 1a11ca814cec4827f03cba9971019c5e9ea1e56337c54c4e39bd2d936ca96faa
-  packages/ticket-desk.fap: 9c27e421165e54438d444b8e0b2b46421d6c9aab5dc9bb5a8672f66f9a58693a
+  packages/hello.fap: 76d426e629ee696fd9873d5f5614b79ab5a90e39f8ea242607e3d65c8fa45747
+  packages/stranger-signed.fap: 945e0178b0f753ca88f9b6c80d20a8a1d353b414dad0eda98626207494837581
+  packages/studio.fap: 1955c96c046a1cfad2bf90d58e4d700066de2812de61a153ce1e2bbd6b59ab85
+  packages/swapped-embedded-key.fap: 9d370d8307fcbca25d8b50650293250db13766d977065f3c5bb87b29efaeceaf
+  packages/ticket-desk.fap: d91d4941711b472e4e76ccdf84acb6edb25183292d2a7be700225ae4955be072
   packages/unsigned.fap: c65cd6bd42fba7e7e88e8568b01a449f67774ed88319650e8e17ee105996c18f
