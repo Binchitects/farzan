@@ -74,6 +74,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var started = clock.GetUtcNow();
         var api = job.Surface == MediaJob.Api;
         line?.Running();
+        // The id its ledger line and its log line share.
+        job.LineId ??= Guid.CreateVersion7();
         try
         {
             var made = await MakeAsync(sp, db, job, me, painted, ct);
@@ -93,6 +95,15 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         }
         job.FinishedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(CancellationToken.None);
+        // The studio's own work is in the log as a key's is (a key's line was there from the start).
+        if (line is null && !api && job.Model is not null)
+        {
+            var log = sp.GetRequiredService<Gateway.RequestLogWriter>();
+            var sent = job.SourceId is { } from ? await db.MediaItems.AsNoTracking().Where(i => i.Id == from).Join(db.ChatAttachments, i => i.AttachmentId, a => a.Id, (_, a) => a)
+                .FirstOrDefaultAsync(CancellationToken.None) : null;
+            var input = sent?.Data is { } bytes ? Gateway.MediaFiles.Keep("input." + Gateway.MediaFiles.Extension(sent.ContentType), sent.ContentType, bytes).File : null;
+            line = await log.BeginMediaAsync(me.Email, me.Id, job.Model, job.Prompt ?? $"({job.Action})", input is null ? [] : [input], job.LineId);
+        }
         if (line is not null)
         {
             await LogAsync(db, job, line);
@@ -133,6 +144,10 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             return;
         }
         var ids = JsonSerializer.Deserialize<List<Guid>>(job.Items) ?? [];
+        if (job.Surface != MediaJob.Api)
+        {
+            ids = await db.MediaItems.AsNoTracking().Where(i => ids.Contains(i.Id)).Select(i => i.AttachmentId).ToListAsync();
+        }
         var files = new List<Llm.Core.Chat.RequestLogFile>();
         var notes = new List<string>();
         foreach (var made in await db.ChatAttachments.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync())
@@ -202,6 +217,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var options = JsonNode.Parse(job.Options);
         var api = job.Surface == MediaJob.Api;
         var model = await ModelAsync(sp, me, video ? Llm.Core.Models.MediaModes.Video : Llm.Core.Models.MediaModes.Image, job.Model, ct);
+        job.Model = model.Name;
         var source = await SourceAsync(db, job, me, ct);
         var file = source is null ? null : await db.ChatAttachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == source.AttachmentId, ct);
         // A key may ask for a clip from words alone.
@@ -377,7 +393,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     }
 
     /// <summary>Whose call it is in the ledger: a key's job's, with its line in the request log; else the chat's.</summary>
-    private static Gateway.Booker? BookerOf(MediaJob job) => job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, job.LineId) : null;
+    private static Gateway.Booker BookerOf(MediaJob job) => job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, job.LineId)
+        : new("media", null, Chat.ChatKey.Alias, job.LineId);
 
     /// <summary>What the job works on: the person's gallery item, or the file a key sent.</summary>
     private static async Task<MediaItem?> SourceAsync(AppDbContext db, MediaJob job, AppUser me, CancellationToken ct)
@@ -529,6 +546,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var prices = sp.GetRequiredService<Gateway.PriceBook>();
         var spendLog = sp.GetRequiredService<Gateway.SpendLog>();
         var now = DateTimeOffset.UtcNow;
+        job.Model ??= model;
         switch (job.Action)
         {
             case MediaJob.Cutout:

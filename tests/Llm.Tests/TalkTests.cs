@@ -5,7 +5,10 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Llm.Api.Chat;
 using Llm.Api.Gateway;
+using Llm.Core.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Llm.Tests;
 
@@ -108,6 +111,18 @@ public sealed class TalkTests(AppFixture app)
         var asked = app.Model.SpeechRequests.Last(r => r["user"]?.GetValue<string>() == email);
         Assert.Equal(Llm.Api.Models.MediaModels.TextToSpeechPersian, asked["model"]!.GetValue<string>());
         Assert.Equal("gyro", asked["voice"]!.GetValue<string>());
+
+        // Each reading is in the person's request log, the text and the sound it made, its line the ledger's by id.
+        await b.PostAsync("/api/chat/speech", new { text = "Once more." });
+        await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
+        await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var lines = await db.RequestLog.AsNoTracking().Where(l => l.Prompt == "Paris is the capital of France.").ToListAsync();
+        var line = Assert.Single(lines);
+        Assert.Equal(("done", "(speech)"), (line.State, line.Answer));
+        Assert.Equal("audio/mpeg", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == line.Id)).ContentType);
+        Assert.True(await db.GatewayRequests.AsNoTracking().AnyAsync(r => r.Id == line.Id && r.Call == "speech"));
     }
 
     private static string LastUser(JsonObject request)

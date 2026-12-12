@@ -383,7 +383,7 @@ public static class KeyMedia
     }
 
     /// <summary>The files an answer made: each picture of a pictures answer, or the sound.</summary>
-    private static (IReadOnlyList<Llm.Core.Chat.RequestLogFile> Files, string? Note) Made(string call, byte[] answer, string? type, int rate = 24_000)
+    internal static (IReadOnlyList<Llm.Core.Chat.RequestLogFile> Files, string? Note) Made(string call, byte[] answer, string? type, int rate = 24_000)
     {
         var files = new List<Llm.Core.Chat.RequestLogFile>();
         string? note = null;

@@ -32,6 +32,8 @@ Sections used:
   (`stream_format: "sse"`), pictures as events (`stream: true`).
 - **Fixed: a streamed transcription was not charged** (its length could not be read), and the speech
   server's last streamed event had no words.
+- **Chat and studio media are in the request log too**: pictures, clips, speech, transcriptions and music, with
+  what was asked and what was made.
 - **Media calls are in the request log.** A picture, speech or transcription call shows what was asked, what was
   made and its files (sound and video play in the page), each file up to 10 MB. `/v1/models` says where each media
   model is asked, what it costs per picture, character or second, and whether it streams.

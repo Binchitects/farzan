@@ -404,6 +404,17 @@ public sealed class MediaStudioTests(AppFixture app)
             Assert.Equal(("lo-fi piano, rain, calm", "[verse]\nTea in the morning", 20.0), (music["prompt"]!.GetValue<string>(), music["lyrics"]!.GetValue<string>(), music["seconds"]!.GetValue<double>()));
 
             Assert.Equal([("image", 2), ("music", 1), ("speech", 2)], await BookedAsync(f, email));
+            // What the studio made is in the person's request log, each line the ledger's by its id, with what it made.
+            await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+            await using var logs = f.Services.CreateAsyncScope();
+            var store = logs.ServiceProvider.GetRequiredService<AppDbContext>();
+            var owner = await store.Users.AsNoTracking().Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+            var lines = await store.RequestLog.AsNoTracking().Where(l => l.UserId == owner).ToListAsync();
+            var booked = await store.GatewayRequests.AsNoTracking().Where(r => r.UserId == owner).Select(r => r.Id).ToListAsync();
+            Assert.Equal(booked.Order(), lines.Select(l => l.Id).Order());
+            Assert.All(lines, l => Assert.Equal("done", l.State));
+            var tune = lines.First(l => l.Model == StudioServer.MusicModel);
+            Assert.Equal("audio/mpeg", (await store.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == tune.Id && x.Name.StartsWith("made-"))).ContentType);
         }
         finally
         {

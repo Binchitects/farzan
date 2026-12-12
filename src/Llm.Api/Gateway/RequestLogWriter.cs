@@ -406,6 +406,48 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
                 UserId = person, KeyToken = keyToken, Model = model, Prompt = Cut(words), Status = 0, State = RequestLogEntry.Waiting, At = clock.GetUtcNow(),
             }, KeepsFiles ? files : []);
 
+    /// <summary>
+    /// A media call the app makes for a person (the chat's voice and pictures, the studio): their line, with the id its
+    /// ledger line has when given. Null where this model's requests are not logged, or nobody has that address.
+    /// </summary>
+    public async Task<Line?> BeginMediaAsync(string? email, Guid? person, string model, string words, IReadOnlyList<RequestLogFile> files, Guid? id = null)
+    {
+        if (!Logs(model))
+        {
+            return null;
+        }
+        if (person is null && !string.IsNullOrEmpty(email))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var normalized = email.ToUpperInvariant();
+            person = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+                scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>().Users.Where(u => u.NormalizedEmail == normalized).Select(u => (Guid?)u.Id));
+        }
+        if (person is not { } who)
+        {
+            return null;
+        }
+        var entry = new RequestLogEntry { UserId = who, Model = model, Prompt = Cut(words), Status = 0, State = RequestLogEntry.Waiting, At = clock.GetUtcNow() };
+        if (id is { } shared)
+        {
+            entry.Id = shared;
+        }
+        return new Line(this, entry, KeepsFiles ? files : []);
+    }
+
+    /// <summary>A picture, clip or sound the app made for a person, in their log; how its ledger line is then booked (the same id).</summary>
+    public async Task<Booker> RecordMediaAsync(string? email, Guid? person, string model, string words, byte[] made, string type)
+    {
+        var line = await BeginMediaAsync(email, person, model, words, []);
+        if (line is not null)
+        {
+            var (file, note) = MediaFiles.Keep($"{MediaFiles.Made}1.{MediaFiles.Extension(type)}", type, made);
+            line.Attach(file is null ? [] : [file]);
+            line.End(RequestLogEntry.Done, 200, note ?? "(made)");
+        }
+        return new Booker("media", null, Chat.ChatKey.Alias, line?.Entry.Id);
+    }
+
     /// <summary>Gateway:RequestLogPictures: the files a request sent and got are kept with its line.</summary>
     public bool KeepsFiles => options.CurrentValue.RequestLogPictures;
 

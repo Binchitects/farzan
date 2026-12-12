@@ -54,7 +54,7 @@ public sealed class ChatGatewayException(string message, int? status = null) : E
 /// engine goes to the slot the <see cref="SlotTable"/> chooses (id_slot): a conversation's turn to the slot that holds its
 /// start, a side request to the last slot first (<see cref="EngineRoute"/>, which also makes room for a model that is not loaded).
 /// </summary>
-public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl media, Gateway.ModelGateway own)
+public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl media, Gateway.ModelGateway own, Gateway.RequestLogWriter log)
 {
     /// <summary>A side request (a title, the safeguards' check, a summary, Auto's choice): it goes to the side requests' slot first (SlotTable).</summary>
     public IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, CancellationToken ct) => StreamAsync(request, personEmail, null, ct);
@@ -128,8 +128,8 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     public async Task<byte[]> GenerateImageAsync(string model, string prompt, string size, string personEmail, CancellationToken ct)
     {
         var body = new JsonObject { ["model"] = model, ["prompt"] = prompt, ["size"] = size, ["n"] = 1, ["response_format"] = "b64_json", ["user"] = personEmail };
-        using var res = await own.MediaAsync("/v1/images/generations", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), "application/json",
-            new Gateway.GatewayCaller(personEmail), ct, pictures: 1);
+        using var res = await MediaPostAsync("/v1/images/generations", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), personEmail,
+            "application/json", ct, words: prompt, pictures: 1);
         var b64 = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct))?["data"]?[0]?["b64_json"]?.GetValue<string>();
         return string.IsNullOrEmpty(b64) ? throw new ChatGatewayException("The image model sent no picture.") : Convert.FromBase64String(b64);
     }
@@ -156,7 +156,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
                 form.Add(new StringContent(language), "language");
             }
             return form;
-        }, personEmail, "application/json", ct);
+        }, personEmail, "application/json", ct, sound: sound, soundType: contentType);
         return JsonNode.Parse(await res.Content.ReadAsStringAsync(ct))?["text"]?.GetValue<string>() ?? "";
     }
 
@@ -187,7 +187,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
                 form.Add(new StringContent(language), "language");
             }
             return form;
-        }, personEmail, "application/json", ct);
+        }, personEmail, "application/json", ct, sound: sound);
         var answer = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
         // With each word's time: parts cut where a speaker may change (a sentence's end, a pause), as short as a turn can be;
         // a segment of speech to text's own runs over several turns when nobody pauses long.
@@ -272,12 +272,57 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
             body["speed"] = speed;
         }
         return MediaPostAsync("/v1/audio/speech", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), personEmail,
-            "audio/mpeg", ct, characters: text.Length);
+            "audio/mpeg", ct, characters: text.Length, words: text);
     }
 
-    /// <summary>A picture or speech request, to the app's own gateway.</summary>
-    private Task<HttpResponseMessage> MediaPostAsync(string path, string model, Func<HttpContent> content, string personEmail, string accept, CancellationToken ct, int characters = 0) =>
-        own.MediaAsync(path, model, content, accept, new Gateway.GatewayCaller(personEmail), ct, characters: characters);
+    /// <summary>
+    /// A picture, speech or transcription request, to the app's own gateway, with its line in the request log (the ledger's
+    /// by id): the words or the sound asked, and what came back once it has been read.
+    /// </summary>
+    private async Task<HttpResponseMessage> MediaPostAsync(string path, string model, Func<HttpContent> content, string personEmail, string accept, CancellationToken ct,
+        int characters = 0, string words = "", byte[]? sound = null, string soundType = "audio/mpeg", int pictures = 0)
+    {
+        var call = Gateway.MediaKinds.At(path)!.Call;
+        var sent = sound is null ? null : Gateway.MediaFiles.Keep("sound." + Gateway.MediaFiles.Extension(soundType), soundType, sound).File;
+        var line = await log.BeginMediaAsync(personEmail, null, model, sound is null ? words : "(sound)", sent is null ? [] : [sent]);
+        line?.Running();
+        HttpResponseMessage res;
+        try
+        {
+            res = await own.MediaAsync(path, model, content, accept, new Gateway.GatewayCaller(personEmail, Line: line?.Entry.Id), ct, pictures: pictures, characters: characters);
+        }
+        catch (Exception e)
+        {
+            line?.End(Llm.Core.Chat.RequestLogEntry.Failed, (e as ChatGatewayException)?.Status ?? (e is OperationCanceledException ? 499 : 502), error: e.Message);
+            throw;
+        }
+        if (line is null)
+        {
+            return res;
+        }
+        var type = res.Content.Headers.ContentType;
+        var read = new MemoryStream();
+        var whole = new Gateway.EndedStream(await res.Content.ReadAsStreamAsync(ct), (complete, failure) =>
+        {
+            if (!complete)
+            {
+                line.End(Llm.Core.Chat.RequestLogEntry.Failed, failure is null ? 499 : 502, error: failure ?? "Stopped before its end.");
+            }
+            else if (call == "transcription")
+            {
+                line.End(Llm.Core.Chat.RequestLogEntry.Done, 200, Gateway.KeyMedia.Render(Encoding.UTF8.GetString(read.ToArray()), "text").Text);
+            }
+            else
+            {
+                var (made, note) = Gateway.KeyMedia.Made(call, read.ToArray(), type?.MediaType);
+                line.Attach(made);
+                line.End(Llm.Core.Chat.RequestLogEntry.Done, 200, note ?? (call == "image" ? "(a picture)" : "(speech)"));
+            }
+        }) { Copy = read };
+        res.Content = new StreamContent(whole);
+        res.Content.Headers.ContentType = type;
+        return res;
+    }
 
     private static async IAsyncEnumerable<StreamEvent> ReadAsync(HttpResponseMessage res, [EnumeratorCancellation] CancellationToken ct)
     {
