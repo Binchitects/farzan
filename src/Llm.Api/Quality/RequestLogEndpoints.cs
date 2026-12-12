@@ -302,11 +302,14 @@ public static class RequestLogEndpoints
         if (lines.Count > 0)
         {
             var pictures = (await db.RequestLogFiles.AsNoTracking().Where(f => lines.Contains(f.EntryId))
-                .Select(f => new { f.EntryId, File = new FileRef(f.Id, f.Name, "image", f.ContentType, f.Data.Length) }).ToListAsync(ct))
+                .Select(f => new { f.EntryId, f.Id, f.Name, f.ContentType, f.Data.Length }).ToListAsync(ct))
+                .Select(f => new { f.EntryId, File = new FileRef(f.Id, f.Name, f.ContentType.Split('/')[0], f.ContentType, f.Length) })
                 .GroupBy(f => f.EntryId).ToDictionary(g => g.Key, g => g.Select(f => f.File).ToList());
             foreach (var r in page.Where(r => r.Source == "api" && r.Id is not null))
             {
-                r.Asked = pictures.TryGetValue(r.Id!.Value, out var list) ? list : [];
+                var list = pictures.GetValueOrDefault(r.Id!.Value, []);
+                r.Asked = [.. list.Where(f => !f.Name.StartsWith(Gateway.MediaFiles.Made, StringComparison.Ordinal))];
+                r.Made = [.. list.Where(f => f.Name.StartsWith(Gateway.MediaFiles.Made, StringComparison.Ordinal))];
             }
         }
     }
@@ -321,7 +324,7 @@ public static class RequestLogEndpoints
         byte[] data;
         if (source == "api" && await db.RequestLogFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id, ct) is { } picture)
         {
-            (name, type, kind, data) = (picture.Name, picture.ContentType, "image", picture.Data);
+            (name, type, kind, data) = (picture.Name, picture.ContentType, picture.ContentType.Split('/')[0], picture.Data);
         }
         else if (source == "chat" && await db.ChatAttachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct) is { } file
             && await db.ChatMessages.AsNoTracking().AnyAsync(m => m.AttachmentsJson != null && m.AttachmentsJson.Contains(id.ToString()), ct))
@@ -342,6 +345,11 @@ public static class RequestLogEndpoints
                 http.Response.Headers.ContentSecurityPolicy = Vector.SvgSafe.Policy;
             }
             return Results.File(data, type);
+        }
+        // Sound and video play in the page; they run nothing.
+        if (kind is "audio" or "video" && type.StartsWith(kind + "/", StringComparison.Ordinal))
+        {
+            return Results.File(data, type, enableRangeProcessing: true);
         }
         return Results.File(data, "application/octet-stream", name);
     }

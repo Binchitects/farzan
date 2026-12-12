@@ -23,6 +23,9 @@ Sections used:
   adjustments are recorded in it (never changed, only reversed), what its requests cost is taken from them, and it
   has a ledger, charts and a CSV. A **prepaid** account that is used up refuses new requests. Usage & cost shows each
   person the balance that pays for them. Needs the new permission `billing.write` (the Billing role has it).
+- **Media calls are in the request log.** A picture, speech or transcription call shows what was asked, what was
+  made and its files (sound and video play in the page), each file up to 10 MB. `/v1/models` says where each media
+  model is asked, what it costs per picture, character or second, and whether it streams.
 - **Each charge keeps its price.** A ledger line records the price per token or per unit it was charged at, and the
   first cost when a recalculation changes it. Deleting old lines (retention) moves no balance.
 

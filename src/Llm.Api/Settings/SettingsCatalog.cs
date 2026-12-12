@@ -380,7 +380,7 @@ public static class SettingsCatalog
         new("Gateway:RequestLogFull", Api, "Request log: each API request whole", "Each API request is kept whole with its line: the messages new since its run's step before (each tool's result among them), the tools it offered, and the answer's whole thinking, words and tool calls with their arguments, zipped and sealed, gone with the line. Off: only the last question and the answer's words.", SettingType.Boolean, SettingScope.Live),
         new("Gateway:RequestLogKeep", Api, "Request log: how much of each question and answer", "The first so many characters of each API request's last question and of its answer are kept; the rest is cut (…).", SettingType.WholeNumber, SettingScope.Live)
             { Default = "20000", Min = 200, Max = 20_000, Unit = "characters", Optional = false },
-        new("Gateway:RequestLogPictures", Api, "Request log: keep the pictures", "A question's pictures (sent as data) are kept with its line and go with it. Off: only the words.", SettingType.Boolean, SettingScope.Live)
+        new("Gateway:RequestLogPictures", Api, "Request log: keep the files", "Pictures and sound a request sent or got are kept with its line and go with it, each up to 10 MB. Off: only the words.", SettingType.Boolean, SettingScope.Live)
             { Default = "true" },
         new("Gateway:RequestLogModels", Api, "Request log: only these models", "One model a line (or comma): only their API requests are kept. Empty: every model's.", SettingType.Text, SettingScope.Live)
             { Max = 4000, Lines = 3 },

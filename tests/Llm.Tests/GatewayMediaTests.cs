@@ -113,5 +113,34 @@ public sealed class GatewayMediaTests(AppFixture app)
         Assert.Equal(("pictures", 2, 0.08m), (byCall["image"].CreditKind, byCall["image"].Pictures!.Value, byCall["image"].Cost));
         Assert.Equal(("speech", 11, 0.00022m), (byCall["speech"].CreditKind, byCall["speech"].Characters!.Value, byCall["speech"].Cost));
         Assert.Equal(("speech", 4.5, 0.00045m), (byCall["transcription"].CreditKind, byCall["transcription"].Seconds!.Value, byCall["transcription"].Cost));
+
+        // Each is in the request log, its line the ledger's by its id: what went in, what came out, and the files.
+        await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+        await using var log = f.Services.CreateAsyncScope();
+        var db = log.ServiceProvider.GetRequiredService<AppDbContext>();
+        var lines = await db.RequestLog.AsNoTracking().Where(l => l.UserId == id).ToDictionaryAsync(l => l.Id);
+        var files = await db.RequestLogFiles.AsNoTracking().Where(x => lines.Keys.Contains(x.EntryId)).ToListAsync();
+        string[] FilesOf(string call) => [.. files.Where(x => x.EntryId == byCall[call].Id).Select(x => $"{x.Name} {x.ContentType}").Order()];
+        Assert.Equal(("an apple", "(2 pictures)", "done"), (lines[byCall["image"].Id].Prompt, lines[byCall["image"].Id].Answer, lines[byCall["image"].Id].State));
+        Assert.Equal(["made-1.png image/png", "made-2.png image/png"], FilesOf("image"));
+        Assert.Equal(("Hello world", "(speech)"), (lines[byCall["speech"].Id].Prompt, lines[byCall["speech"].Id].Answer));
+        Assert.Equal(["made-1.mp3 audio/mpeg"], FilesOf("speech"));
+        Assert.Equal(("(sound: q.mp3)", "What is the capital of France?"), (lines[byCall["transcription"].Id].Prompt, lines[byCall["transcription"].Id].Answer));
+        Assert.Equal(["sound.mp3 audio/mpeg"], FilesOf("transcription"));
+
+        // Their reviewer gets them: what went in apart from what was made, sound served to be played.
+        var listed = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}@example.test"))).GetProperty("items").EnumerateArray().ToList();
+        var sound = listed.Single(i => i.GetProperty("id").GetGuid() == byCall["speech"].Id).GetProperty("made").EnumerateArray().Single();
+        var served = await admin.GetAsync(sound.GetProperty("url").GetString()!);
+        Assert.Equal("audio/mpeg", served.Content.Headers.ContentType!.MediaType);
+
+        // The list of models says where each is asked and what it costs.
+        using var asking = new HttpRequestMessage(HttpMethod.Get, new Uri("/v1/models", UriKind.Relative));
+        asking.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        var models = System.Text.Json.JsonDocument.Parse(await (await client.SendAsync(asking)).Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()
+            .ToDictionary(m => m.GetProperty("id").GetString()!);
+        Assert.Equal(("/v1/audio/speech", "0.00002", true), (models["test-voice"].GetProperty("endpoints")[0].GetString(),
+            models["test-voice"].GetProperty("pricing").GetProperty("character").GetString(), models["test-voice"].GetProperty("capabilities").GetProperty("streaming").GetBoolean()));
+        Assert.Equal("0.04", models["test-picture"].GetProperty("pricing").GetProperty("image").GetString());
     }
 }

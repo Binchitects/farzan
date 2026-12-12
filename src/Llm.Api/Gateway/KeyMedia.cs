@@ -63,8 +63,7 @@ public static class KeyMedia
         var request = http.Request;
         var own = http.RequestServices.GetRequiredService<ModelGateway>();
         var path = request.Path.Value ?? "";
-        var call = path.EndsWith("/images/generations", StringComparison.Ordinal) ? "image" : path.EndsWith("/audio/speech", StringComparison.Ordinal) ? "speech"
-            : path.EndsWith("/audio/transcriptions", StringComparison.Ordinal) ? "transcription" : null;
+        var call = MediaKinds.At(path)?.Call;
         if (!HttpMethods.IsPost(request.Method) || call is null)
         {
             return false;
@@ -135,12 +134,16 @@ public static class KeyMedia
         {
             check["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = input });
         }
+        var prompts = services.GetRequiredService<RequestLogWriter>();
+        var (words, sent) = await AskedAsync(call, json, form, ct);
         var (admitted, refusal) = await services.GetRequiredService<Admission>().CheckAsync(key, check, ct, http.Connection.RemoteIpAddress);
         if (refusal is not null || admitted is null)
         {
             if (key is { Length: > 0 } && await services.GetRequiredService<KeyBook>().ForAsync(key, ct) is { } holder)
             {
-                own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias), model, refusal!.Status, refusal.Reason, refusal.Message);
+                var refused = prompts.BeginMedia(holder.UserId, holder.Hash, model ?? "", words, sent);
+                refused?.End(Llm.Core.Chat.RequestLogEntry.Refused, refusal!.Status, error: refusal.Message);
+                own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
             }
             await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
             return true;
@@ -154,7 +157,15 @@ public static class KeyMedia
         {
             json!["input"] = maskedInput;
         }
-        var caller = new GatewayCaller(admitted.Key.Email, admitted.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", KeyHash: admitted.Key.Hash, KeyAlias: admitted.Key.Alias);
+        // The words as they are sent on (masked where a rule says so).
+        if (check["messages"] is JsonArray { Count: > 0 } said && said[0]?["content"]?.ToString() is { } masked)
+        {
+            words = masked;
+        }
+        var line = prompts.BeginMedia(admitted.User.Id, admitted.Key.Hash, model ?? "", words, sent);
+        using var closing = line?.Closing(ct);
+        var caller = new GatewayCaller(admitted.Key.Email, admitted.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", KeyHash: admitted.Key.Hash,
+            KeyAlias: admitted.Key.Alias, Line: line?.Entry.Id);
 
         if (call == "image" && model is not null && media.Find(model) is { Mode: Llm.Core.Models.MediaModes.Image } local)
         {
@@ -162,6 +173,7 @@ public static class KeyMedia
             http.Response.RegisterForDisposeAsync(await services.GetRequiredService<Models.GpuShare>().HoldAsync(local, ct));
             if (await media.ReadyAsync(model!, ct) is { } notReady)
             {
+                line?.End(Llm.Core.Chat.RequestLogEntry.Failed, 503, error: notReady);
                 await ErrorAsync(http, 503, "model_not_ready", notReady, 30);
                 return true;
             }
@@ -175,6 +187,7 @@ public static class KeyMedia
         // The language the person speaks, when the form names none.
         var language = call == "transcription" && string.IsNullOrEmpty(form!["language"].ToString()) ? await voices.LanguageOfAsync(admitted.User, ct) : null;
         HttpResponseMessage res;
+        line?.Running();
         try
         {
             res = call switch
@@ -189,6 +202,7 @@ public static class KeyMedia
         }
         catch (ChatGatewayException ex)
         {
+            line?.End(Llm.Core.Chat.RequestLogEntry.Failed, ex.Status ?? 502, error: ex.Message);
             await ErrorAsync(http, ex.Status ?? 502, ex.Status == 404 ? "model_not_found" : "upstream_error", ex.Message);
             return true;
         }
@@ -197,7 +211,9 @@ public static class KeyMedia
             http.Response.StatusCode = (int)res.StatusCode;
             if (call == "transcription" && res.IsSuccessStatusCode)
             {
-                var (text, type) = Render(await res.Content.ReadAsStringAsync(ct), asked);
+                var verbose = await res.Content.ReadAsStringAsync(ct);
+                var (text, type) = Render(verbose, asked);
+                line?.End(Llm.Core.Chat.RequestLogEntry.Done, 200, Render(verbose, "text").Text);
                 http.Response.ContentType = type;
                 await http.Response.WriteAsync(text, ct);
                 return true;
@@ -214,13 +230,98 @@ public static class KeyMedia
             // The sound goes on as the speech server writes it.
             var buffer = new byte[16 * 1024];
             int read;
+            // What went to the caller, for its line: held up to what is kept (pictures' answer, a few of them), else its size and print.
+            using var held = new MemoryStream();
+            using var print = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            var most = call == "image" ? MostRead : Llm.Core.Chat.RequestLogFile.MaxBytes;
+            long total = 0;
             while ((read = await upstream.ReadAsync(buffer, ct)) > 0)
             {
+                total += read;
+                print.AppendData(buffer, 0, read);
+                if (line is not null && total <= most)
+                {
+                    held.Write(buffer, 0, read);
+                }
                 await http.Response.Body.WriteAsync(buffer.AsMemory(0, read), ct);
                 await http.Response.Body.FlushAsync(ct);
             }
+            if (line is not null)
+            {
+                if (!res.IsSuccessStatusCode)
+                {
+                    line.End(Llm.Core.Chat.RequestLogEntry.Failed, (int)res.StatusCode, error: RequestLogWriter.ErrorOf(Encoding.UTF8.GetString(held.ToArray())));
+                }
+                else
+                {
+                    var (made, note) = total <= most ? Made(call, held.ToArray(), res.Content.Headers.ContentType?.MediaType)
+                        : ([], MediaFiles.NotKept(call == "image" ? "pictures" : "sound", total, print.GetHashAndReset()));
+                    line.Attach(made);
+                    line.End(Llm.Core.Chat.RequestLogEntry.Done, (int)res.StatusCode, note ?? (call == "image" ? made.Count == 1 ? "(a picture)" : $"({made.Count} pictures)" : "(speech)"));
+                }
+            }
         }
         return true;
+    }
+
+    /// <summary>What a request asked, for its line: the prompt or the text, or the sound sent (kept with it).</summary>
+    private static async Task<(string Words, IReadOnlyList<Llm.Core.Chat.RequestLogFile> Files)> AskedAsync(string call, JsonObject? json, IFormCollection? form, CancellationToken ct)
+    {
+        if (call != "transcription")
+        {
+            return ((json?[call == "image" ? "prompt" : "input"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : ""), []);
+        }
+        if (form!.Files is not [{ } file, ..])
+        {
+            return ("(no sound)", []);
+        }
+        var type = string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType;
+        var name = "sound." + MediaFiles.Extension(type);
+        await using var stream = file.OpenReadStream();
+        if (file.Length > Llm.Core.Chat.RequestLogFile.MaxBytes)
+        {
+            return (MediaFiles.NotKept("sound", file.Length, await System.Security.Cryptography.SHA256.HashDataAsync(stream, ct)), []);
+        }
+        using var data = new MemoryStream();
+        await stream.CopyToAsync(data, ct);
+        return ($"(sound: {file.FileName})", [MediaFiles.Keep(name, type, data.ToArray()).File!]);
+    }
+
+    /// <summary>The files an answer made: each picture of a pictures answer, or the sound.</summary>
+    private static (IReadOnlyList<Llm.Core.Chat.RequestLogFile> Files, string? Note) Made(string call, byte[] answer, string? type)
+    {
+        var files = new List<Llm.Core.Chat.RequestLogFile>();
+        string? note = null;
+        void Add(byte[] data, string of)
+        {
+            var (file, why) = MediaFiles.Keep($"{MediaFiles.Made}{files.Count + 1}.{MediaFiles.Extension(of)}", of, data);
+            if (file is not null)
+            {
+                files.Add(file);
+            }
+            note ??= why;
+        }
+        if (call == "speech")
+        {
+            Add(answer, type ?? "audio/mpeg");
+            return (files, note);
+        }
+        try
+        {
+            foreach (var picture in (JsonNode.Parse(answer)?["data"] as JsonArray ?? []).Take(Llm.Core.Chat.RequestLogFile.MaxFiles))
+            {
+                if (picture?["b64_json"]?.GetValue<string>() is { } b64)
+                {
+                    var data = Convert.FromBase64String(b64);
+                    Add(data, data is [0xFF, 0xD8, ..] ? "image/jpeg" : "image/png");
+                }
+            }
+        }
+        catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException)
+        {
+            note = "(an answer that could not be read)";
+        }
+        return (files, note);
     }
 
     /// <summary>The form as the speech server is asked: verbose_json always (its length prices it), the person's language when the form names none.</summary>

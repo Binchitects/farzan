@@ -16,7 +16,7 @@ namespace Llm.Api.Gateway;
 public static class OwnApi
 {
     // Never an embeddings model: those are the app's own (its knowledge search), not something a key is given.
-    private static readonly string[] Listed = ["chat", "image_generation", "audio_transcription", "audio_speech"];
+    private static readonly string[] Listed = ["chat", .. MediaKinds.All.Select(k => k.Mode)];
 
     private static Task ErrorAsync(HttpContext http, int status, string type, string message)
     {
@@ -133,7 +133,8 @@ public static class OwnApi
         bool Can(string k, bool otherwise = false) => d.Info[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : otherwise;
         var chat = d.Mode == "chat";
         var (vision, audio, tools, reasoning) = (Can("supports_vision"), Can("supports_audio_input"), chat && Can("supports_function_calling", true), chat && Can("supports_reasoning", true));
-        List<string> takes = d.Mode == "audio_transcription" ? ["audio"] : ["text"];
+        var media = MediaKinds.Of(d.Mode);
+        List<string> takes = media is null ? ["text"] : [.. media.Takes];
         if (chat && vision)
         {
             takes.Add("image");
@@ -142,7 +143,7 @@ public static class OwnApi
         {
             takes.Add("audio");
         }
-        var gives = d.Mode switch { "image_generation" => "image", "audio_speech" => "audio", _ => "text" };
+        var gives = media?.Gives ?? "text";
         static JsonArray List(IEnumerable<string> items) => new([.. items.Select(i => (JsonNode)i)]);
         var model = new JsonObject
         {
@@ -168,9 +169,10 @@ public static class OwnApi
         model["architecture"] = new JsonObject { ["modality"] = string.Join('+', takes) + "->" + gives, ["input_modalities"] = List(takes), ["output_modalities"] = List([gives]) };
         model["capabilities"] = new JsonObject
         {
-            ["completion_chat"] = chat, ["streaming"] = chat, ["function_calling"] = tools, ["tools"] = tools, ["reasoning"] = reasoning, ["vision"] = chat && vision,
+            ["completion_chat"] = chat, ["streaming"] = chat || media?.Streams == true, ["function_calling"] = tools, ["tools"] = tools, ["reasoning"] = reasoning, ["vision"] = chat && vision,
             ["audio_input"] = chat && audio,
         };
+        model["endpoints"] = List(media?.Endpoints ?? ["/v1/chat/completions", "/v1/completions", "/v1/responses", "/v1/messages"]);
         if (chat)
         {
             List<string> parameters = ["max_tokens", "temperature", "top_p", "stop", "stream"];
@@ -191,6 +193,18 @@ public static class OwnApi
             {
                 ["prompt"] = Dollars(p.Input / 1_000_000m), ["completion"] = Dollars(p.Output / 1_000_000m), ["input_cache_read"] = Dollars(p.CachedInput / 1_000_000m),
             };
+        }
+        // A media model's price per what it is billed by, in dollars.
+        else if (media is not null)
+        {
+            var (name, key) = d.Mode switch
+            {
+                "image_generation" => ("image", "input_cost_per_image"), "audio_speech" => ("character", "input_cost_per_character"), _ => ("audio_second", "input_cost_per_second"),
+            };
+            if (d.Params[key] is JsonValue v && v.TryGetValue<decimal>(out var unit))
+            {
+                model["pricing"] = new JsonObject { [name] = Dollars(unit) };
+            }
         }
         return model;
     }

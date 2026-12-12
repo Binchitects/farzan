@@ -161,6 +161,28 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
 
         private long Started { get; }
 
+        /// <summary>Files its answer made, kept with the line.</summary>
+        public void Attach(IReadOnlyList<RequestLogFile> files)
+        {
+            if (files.Count == 0 || !_writer.KeepsFiles)
+            {
+                return;
+            }
+            var id = Entry.Id;
+            lock (_lock)
+            {
+                _last = _last.ContinueWith(_ => _writer.WriteAsync(db =>
+                {
+                    foreach (var file in files)
+                    {
+                        file.EntryId = id;
+                        db.RequestLogFiles.Add(file);
+                    }
+                    return db.SaveChangesAsync();
+                }), TaskScheduler.Default).Unwrap();
+            }
+        }
+
         /// <summary>Its turn came: it is with the model now.</summary>
         public void Running() => Then(RequestLogEntry.Running, null, null, 0);
 
@@ -372,6 +394,20 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
             State = RequestLogEntry.Waiting, At = clock.GetUtcNow(), ChatId = chat, Thread = thread, From = body is null ? null : from,
         }, pictures, body);
     }
+
+    /// <summary>
+    /// A media request arrived: its words (or what it sent) and its input files, waiting for its turn. Null where this model's
+    /// requests are not logged.
+    /// </summary>
+    public Line? BeginMedia(Guid person, string? keyToken, string model, string words, IReadOnlyList<RequestLogFile> files) =>
+        !Logs(model) ? null
+            : new Line(this, new RequestLogEntry
+            {
+                UserId = person, KeyToken = keyToken, Model = model, Prompt = Cut(words), Status = 0, State = RequestLogEntry.Waiting, At = clock.GetUtcNow(),
+            }, KeepsFiles ? files : []);
+
+    /// <summary>Gateway:RequestLogPictures: the files a request sent and got are kept with its line.</summary>
+    public bool KeepsFiles => options.CurrentValue.RequestLogPictures;
 
     /// <summary>A request answered at once (from the answer cache): in the log done, with its answer.</summary>
     public void Record(Guid person, string? keyToken, JsonObject request, JsonObject? completion, int status) =>

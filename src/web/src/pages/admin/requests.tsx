@@ -387,7 +387,8 @@ function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) 
 /** Files of a question or an answer: pictures shown small (opened whole in a new tab), the others to save. */
 function Files({ label, files }: { label: string; files: LoggedFile[] }) {
   const pictures = files.filter((f) => f.kind === 'image' && f.contentType.startsWith('image/'))
-  const others = files.filter((f) => !pictures.includes(f))
+  const sounds = files.filter((f) => f.contentType.startsWith('audio/') || f.contentType.startsWith('video/'))
+  const others = files.filter((f) => !pictures.includes(f) && !sounds.includes(f))
   return (
     <section aria-label={label} className="grid gap-1.5">
       <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</h3>
@@ -399,6 +400,13 @@ function Files({ label, files }: { label: string; files: LoggedFile[] }) {
             </a>
           ))}
         </div>
+      )}
+      {sounds.map((f) =>
+        f.contentType.startsWith('video/') ? (
+          <video key={f.id} src={f.url} controls preload="metadata" aria-label={f.name} className="max-h-64 max-w-full rounded-lg border" />
+        ) : (
+          <audio key={f.id} src={f.url} controls preload="none" aria-label={f.name} className="w-full max-w-md" />
+        ),
       )}
       {others.length > 0 && (
         <ul className="flex flex-wrap gap-2">
