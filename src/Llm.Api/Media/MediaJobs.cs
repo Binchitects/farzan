@@ -97,6 +97,10 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         {
             await LogAsync(db, job, line);
         }
+        if (api && job.Status != MediaJob.Done)
+        {
+            Unmade(sp, me, job);
+        }
         if (api)
         {
             return;
@@ -114,6 +118,11 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 : new Notifications.News("media", $"Your {what} could not be made", job.Error, "/media"), CancellationToken.None);
         }
     }
+
+    /// <summary>A key's failed job has its line in the ledger too, as a failed media request does.</summary>
+    private static void Unmade(IServiceProvider sp, AppUser me, MediaJob job) =>
+        sp.GetRequiredService<Gateway.ModelGateway>().Failed(new(me.Email ?? "", MediaJob.Api, KeyHash: job.KeyHash, KeyAlias: job.KeyAlias, Line: job.LineId), job.Model ?? "",
+            job.Action is MediaJob.Move ? "video" : job.Action is MediaJob.Music ? "music" : "image", job.Error ?? "It could not be made.");
 
     /// <summary>A key's job's end in the request log: what it made, or why not.</summary>
     private static async Task LogAsync(AppDbContext db, MediaJob job, Gateway.RequestLogWriter.Line line)

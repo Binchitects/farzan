@@ -151,7 +151,7 @@ public sealed class GatewayMediaTests(AppFixture app)
         Assert.Equal((3.5, 0.00035m, "done"), (transcribed.Seconds!.Value, transcribed.Cost, transcribed.Status));
         Assert.Equal("What is the capital of France?", (await db.RequestLog.AsNoTracking().SingleAsync(l => l.Id == transcribed.Id)).Answer!.Trim());
         var sse = streamed.Single(r => r.Call == "speech");
-        Assert.Equal("audio/pcm", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == sse.Id)).ContentType);
+        Assert.Equal("audio/wav", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == sse.Id)).ContentType);
         var drawnLine = streamed.Single(r => r.Call == "image").Id;
         Assert.Equal("made-1.png", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == drawnLine)).Name);
 

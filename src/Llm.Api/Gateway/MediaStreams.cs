@@ -56,6 +56,29 @@ public static class MediaStreams
         return (seconds, whole.Length > 0 ? whole : parts.ToString());
     }
 
+    /// <summary>16-bit mono PCM as a WAV file.</summary>
+    public static byte[] Wav(byte[] pcm, int rate)
+    {
+        using var file = new MemoryStream();
+        using (var w = new BinaryWriter(file, Encoding.ASCII, leaveOpen: true))
+        {
+            w.Write("RIFF"u8);
+            w.Write(36 + pcm.Length);
+            w.Write("WAVEfmt "u8);
+            w.Write(16);
+            w.Write((short)1);
+            w.Write((short)1);
+            w.Write(rate);
+            w.Write(rate * 2);
+            w.Write((short)2);
+            w.Write((short)16);
+            w.Write("data"u8);
+            w.Write(pcm.Length);
+            w.Write(pcm);
+        }
+        return file.ToArray();
+    }
+
     /// <summary>A streamed reading's sound: its events' 16-bit PCM, put together.</summary>
     public static byte[] Speech(byte[] sse)
     {

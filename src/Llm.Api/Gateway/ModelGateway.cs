@@ -143,6 +143,15 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     }
 
     /// <summary>A request refused before anything was sent, in the ledger with why (it counts as no request and no failure).</summary>
+    /// <summary>A request that was let in and then failed away from the gateway (a key's media job): its line, costing nothing.</summary>
+    public void Failed(GatewayCaller caller, string model, string call, string error)
+    {
+        EnsureWriter();
+        var row = Row(caller, model, null, null, 1, clock.GetUtcNow());
+        (row.Call, row.Status, row.HttpStatus, row.Error, row.EndedAt) = (call, GatewayRequest.Failed, 400, Short(error), row.StartedAt);
+        Write(row);
+    }
+
     public void Refused(GatewayCaller caller, string? model, int status, string reason, string message)
     {
         EnsureWriter();

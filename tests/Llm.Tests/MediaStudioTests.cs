@@ -302,6 +302,10 @@ public sealed class MediaStudioTests(AppFixture app)
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(RgbaPng(picture)) };
             }
             Asked.Enqueue((path, JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)) as JsonObject));
+            if (Asked.Last().Body?["prompt"]?.ToString() == "break")
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("broken") };
+            }
             var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xF3, 0x44, 0xC4]) };
             res.Headers.Add("X-Seconds", path == "/v1/music" ? "20.00" : "2.50");
             return res;
@@ -471,6 +475,11 @@ public sealed class MediaStudioTests(AppFixture app)
             await StatusAssert.Is(HttpStatusCode.OK, await Send(HttpMethod.Delete, $"/v1/audio/music/{song}"));
             await StatusAssert.Is(HttpStatusCode.NotFound, await Send(HttpMethod.Get, $"/v1/audio/music/{song}"));
 
+            // One that fails says so, and has its line in the ledger and the log as failed, costing nothing.
+            var broken = (await Read(await Send(HttpMethod.Post, "/v1/audio/music", Body("""{"prompt":"break"}""")))).GetProperty("id").GetString()!;
+            await (await Send(HttpMethod.Get, $"/v1/audio/music/{broken}/events")).Content.ReadAsStringAsync();
+            Assert.Equal("failed", (await Read(await Send(HttpMethod.Get, $"/v1/audio/music/{broken}"))).GetProperty("status").GetString());
+
             // A picture changed where a mask says, one cut out, one enlarged: answered with the picture.
             var picture = Png.Encode(Solid(64, 64, 200, 0, 0));
             var mask = Solid(64, 64, 0, 0, 0);
@@ -506,6 +515,9 @@ public sealed class MediaStudioTests(AppFixture app)
             Assert.All(rows, r => Assert.True(r.Surface == "api" && r.KeyHash != null && r.Cost > 0, $"{r.Call} {r.Surface} {r.KeyHash} {r.Cost}"));
             var lines = await db.RequestLog.AsNoTracking().Where(l => l.UserId == id && l.State == "done").ToListAsync();
             Assert.Equal(rows.Select(r => r.Id).Order(), lines.Select(l => l.Id).Order());
+            var unmade = await db.GatewayRequests.AsNoTracking().SingleAsync(r => r.UserId == id && r.Status == "failed");
+            Assert.Equal(("music", 0m), (unmade.Call, unmade.Cost));
+            Assert.Equal("failed", (await db.RequestLog.AsNoTracking().SingleAsync(l => l.Id == unmade.Id)).State);
             var clipLine = lines.Single(l => l.Model == MediaModels.VideoModel);
             Assert.Equal("a wave", clipLine.Prompt);
             Assert.Equal("video/webm", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == clipLine.Id)).ContentType);

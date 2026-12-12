@@ -50,7 +50,7 @@ public static class KeyMedia
         }
         var headers = http.Response.Headers;
         headers.AccessControlAllowOrigin = "*";
-        headers.AccessControlAllowMethods = "GET, POST, OPTIONS";
+        headers.AccessControlAllowMethods = "GET, POST, DELETE, OPTIONS";
         headers.AccessControlAllowHeaders = request.Headers.AccessControlRequestHeaders.ToString() is { Length: > 0 } asked ? asked : "authorization, content-type, x-api-key";
         headers.AccessControlMaxAge = "86400";
         http.Response.StatusCode = StatusCodes.Status204NoContent;
@@ -163,7 +163,8 @@ public static class KeyMedia
             words = masked;
         }
         var line = prompts.BeginMedia(admitted.User.Id, admitted.Key.Hash, model ?? "", words, sent);
-        using var closing = line?.Closing(ct);
+        // A streamed transcription is read to its end whether the caller stays or not, so its line ends as it does.
+        using var closing = call == "transcription" && form!["stream"].ToString() == "true" ? null : line?.Closing(ct);
         var caller = new GatewayCaller(admitted.Key.Email, admitted.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", KeyHash: admitted.Key.Hash,
             KeyAlias: admitted.Key.Alias, Line: line?.Entry.Id);
 
@@ -252,7 +253,18 @@ public static class KeyMedia
             using var print = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
             var most = call == "image" ? MostRead : Llm.Core.Chat.RequestLogFile.MaxBytes;
             long total = 0;
-            while ((read = await upstream.ReadAsync(buffer, heard ? CancellationToken.None : ct)) > 0)
+            // (Words whose server has gone quiet are given up after five minutes.)
+            using var quiet = new CancellationTokenSource();
+            CancellationToken Waiting()
+            {
+                if (!heard)
+                {
+                    return ct;
+                }
+                quiet.CancelAfter(TimeSpan.FromMinutes(5));
+                return quiet.Token;
+            }
+            while ((read = await upstream.ReadAsync(buffer, Waiting())) > 0)
             {
                 total += read;
                 print.AppendData(buffer, 0, read);
@@ -286,7 +298,8 @@ public static class KeyMedia
                 }
                 else
                 {
-                    var (made, note) = total <= most ? Made(call, held.ToArray(), res.Content.Headers.ContentType?.MediaType)
+                    var (made, note) = total <= most ? Made(call, held.ToArray(), res.Content.Headers.ContentType?.MediaType,
+                            model?.Contains("piper", StringComparison.OrdinalIgnoreCase) == true ? 22_050 : 24_000)
                         : ([], MediaFiles.NotKept(call == "image" ? "pictures" : "sound", total, print.GetHashAndReset()));
                     line.Attach(made);
                     line.End(Llm.Core.Chat.RequestLogEntry.Done, (int)res.StatusCode, note ?? (call == "image" ? made.Count == 1 ? "(a picture)" : $"({made.Count} pictures)" : "(speech)"));
@@ -370,7 +383,7 @@ public static class KeyMedia
     }
 
     /// <summary>The files an answer made: each picture of a pictures answer, or the sound.</summary>
-    private static (IReadOnlyList<Llm.Core.Chat.RequestLogFile> Files, string? Note) Made(string call, byte[] answer, string? type)
+    private static (IReadOnlyList<Llm.Core.Chat.RequestLogFile> Files, string? Note) Made(string call, byte[] answer, string? type, int rate = 24_000)
     {
         var files = new List<Llm.Core.Chat.RequestLogFile>();
         string? note = null;
@@ -387,7 +400,8 @@ public static class KeyMedia
         {
             if (type == "text/event-stream")
             {
-                Add(MediaStreams.Speech(answer), "audio/pcm");
+                // Its events carry bare PCM at the model's own rate (Piper's voices 22.05 kHz, Kokoro 24 kHz): kept as a WAV, to be played.
+                Add(MediaStreams.Wav(MediaStreams.Speech(answer), rate), "audio/wav");
             }
             else
             {
