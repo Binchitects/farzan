@@ -914,6 +914,9 @@ kind, streamed, stopped, refused, cached and failed, and compares each line with
   first cost and shows the difference as an adjustment.
 - Account entries, append only: payment, adjustment, refund, for a person or a group, with date, method, reference,
   note and who entered it; a mistake is reversed by another entry, never edited. Permission `billing.write`, audited.
+- **Prepaid** (chosen 2026-12-12): a person or a group can be set to prepaid; then a request is refused once their
+  balance (entries less charges since the account's opening date) is used up, beside the monthly credits. Off by
+  default; charges from before the opening date never count.
 - Admin → Accounting: balances, the ledger (charges and entries, filtered, exported), charts of charges and payments
   over time. Each person sees their own.
 
@@ -926,6 +929,15 @@ kind, streamed, stopped, refused, cached and failed, and compares each line with
   price per unit and whether it streams.
 - `stream: true`: picture progress and partial pictures where the server gives them, transcription text as it is
   heard, sound as it is made, and server-sent progress and log events for jobs. The studio and chat show the same.
+
+### 4b. Live sessions: a model fed as things happen (chosen 2026-12-12)
+
+A session takes input for as long as it is open (log lines, camera or screen frames, microphone audio) and the model
+keeps answering: `/v1/streams` (open, with a model and what to watch for), input appended, answers read as
+server-sent events (WebSocket for audio). Audio is transcribed as it comes, frames go to a model that sees, and
+each turn reads a bounded window of what came in. Idle and length limits, access rules, credit and the request log
+apply as for any request. A page in the chat opens one from a log file or tail, the camera or the microphone.
+Cameras, sensors and machines as devices stay in v9.0.
 
 ### 5. The request log takes every model
 
@@ -948,15 +960,16 @@ Framework 0.4.0 with its SDK, docs, an example and conformance; `plugins/framewo
 ### Proof
 
 Each item: unit and Testcontainers tests, Playwright where there is a page, and a real run on a test stack beside
-live (never the live one). Real media and 3D runs need the chat model off the GPU for some minutes: asked first.
+live (never the live one). Real media and 3D runs may take the chat model off the GPU for some minutes (agreed
+2026-12-12), and it is put back after.
 Then every suite, the compliance check, licence check, release scans, the upgrade from 8.6 data and, since images
 and the bundle change, the offline scenarios. Release: merge, tag v8.7.0, GitHub release with SBOM.
 
 ### Order
 
-1, 2, 3, 4 with 5, 6, 7. Each committed and pushed; the live host is upgraded only after a separate yes.
+1, 2, 3, 4 with 5, 4b, 6, 7. Each committed and pushed; the live host is upgraded only after a separate yes.
 
-### Downloads (not yet approved)
+### Downloads (approved 2026-12-12)
 
 | What | From | Size | Licence |
 |---|---|---|---|
