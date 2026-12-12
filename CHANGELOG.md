@@ -26,7 +26,7 @@ Sections used:
 - **Video, music and picture changes with API keys**: `/v1/videos` and `/v1/audio/music` as jobs (asked for,
   followed as server-sent events, fetched), `/v1/images/edits` (with a mask), `/v1/images/cutout` and
   `/v1/images/upscale`; billed to the key and logged, their results kept for a day.
-- **3D models** in the media studio and by API key (`/v1/3d/generations`): from words or a picture, a fine shape
+- **3D models** in the media studio, in chats (the 3D models tool) and by API key (`/v1/3d/generations`): from words or a picture, a fine shape
   (TripoSG) or a quick coloured one (TripoSR), as a GLB, and as an STL to 3D print. Priced per model.
 - **Live sessions** (`/v1/streams`): feed a model log lines, frames or microphone sound as things happen; it
   keeps answering about what you asked it to watch for. Each turn is billed and logged as a request.

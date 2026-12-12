@@ -118,7 +118,9 @@ Each comes as an MP3 in the gallery, under **Sound**.
 
 ## 3D models
 
-With the **studio** module, **3D** makes a model of one thing: from a few words
+With the **studio** module and the **Make 3D models** permission (an admin can take it away under Access),
+**3D** makes a model
+of one thing (in a chat too, with the **3D models** tool): from a few words
 (the picture model draws it first, on its own), or from a picture (open it and
 choose **3D**; its background is taken away first). Two ways:
 

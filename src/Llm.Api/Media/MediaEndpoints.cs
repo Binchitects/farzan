@@ -73,13 +73,14 @@ public static class MediaEndpoints
         var since = clock.GetUtcNow() - MediaJobs.Lost;
         var has = await modules.HasAsync("studio", ct) ? await studio.HealthAsync(ct) : null;
         var sound = await access.MayAsync(me, Core.Access.Permissions.Speech, ct);
+        var three = await access.MayAsync(me, Core.Access.Permissions.ThreeD, ct);
         return Results.Ok(new
         {
             picture,
             cutout = has?.Cutout == true,
             // 3D from a picture or words: fine (TripoSG) and quick (TripoSR, in colour).
-            model3d = has?.Triposg == true,
-            quick3d = has?.Triposr == true,
+            model3d = three && has?.Triposg == true,
+            quick3d = three && has?.Triposr == true,
             voice = sound && has?.Voice == true,
             music = sound && has?.Music == true,
             video = await access.MayAsync(me, Core.Access.Permissions.Video, ct) ? await PickAsync(Core.Models.MediaModes.Video, "videogen") : null,
@@ -245,6 +246,10 @@ public static class MediaEndpoints
         if (body.Action is not { } action || !MediaJob.Actions.Contains(action))
         {
             return AuthEndpoints.Problem(400, "action", $"Choose what to do: {string.Join(", ", MediaJob.Actions)}.");
+        }
+        if (action == MediaJob.Model3d && !await access.MayAsync(me, Core.Access.Permissions.ThreeD, ct))
+        {
+            return AuthEndpoints.Problem(403, "action", "You may not make 3D models here (an admin gives it under Access).");
         }
         if (action == MediaJob.Move && !await access.MayAsync(me, Core.Access.Permissions.Video, ct))
         {

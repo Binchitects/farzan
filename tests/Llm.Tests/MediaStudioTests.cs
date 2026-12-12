@@ -576,7 +576,16 @@ public sealed class MediaStudioTests(AppFixture app)
                 .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
         try
         {
-            var (b, _, email) = await PersonAsync(f);
+            var (b, id3, email) = await PersonAsync(f);
+            var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+            Task<HttpResponseMessage> RuleAsync(string effect) => admin.PostAsync("/api/admin/access/rules",
+                new { effect, subjectKind = "Person", subjectId = id3, resourceKind = Llm.Core.Access.ResourceKinds.Feature, resource = Llm.Core.Access.Permissions.ThreeD });
+            // Making 3D models can be taken from someone ("Make 3D models" under Access).
+            var deny = await RuleAsync("Deny");
+            await StatusAssert.Is(HttpStatusCode.Created, deny);
+            Assert.False((await b.JsonAsync(await b.GetAsync("/api/media"))).GetProperty("model3d").GetBoolean());
+            await StatusAssert.Is(HttpStatusCode.Forbidden, await b.PostAsync("/api/media/jobs", new { action = "model3d", prompt = "a mug" }));
+            await StatusAssert.Is(HttpStatusCode.NoContent, await admin.Http.DeleteAsync(new Uri($"/api/admin/access/rules/{(await admin.JsonAsync(deny)).GetProperty("id").GetGuid()}", UriKind.Relative)));
             Assert.True((await b.JsonAsync(await b.GetAsync("/api/media"))).GetProperty("model3d").GetBoolean());
             using var form = new MultipartFormDataContent { { new ByteArrayContent(Png.Encode(Solid(100, 100, 9, 9, 9))) { Headers = { ContentType = new("image/png") } }, "file", "mug.png" } };
             var attachment = (await b.JsonAsync(await b.Http.PostAsync(new Uri("/api/chat/attachments", UriKind.Relative), form))).GetProperty("id").GetGuid();
@@ -603,6 +612,17 @@ public sealed class MediaStudioTests(AppFixture app)
             await StatusAssert.Is(HttpStatusCode.NotFound, await other.GetAsync($"/api/media/items/{id}/print"));
             await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
             Assert.Equal([("3d", 1)], await BookedAsync(f, email));
+
+            // In a chat, the tool makes one from a picture of theirs by its name, waits for it and shows it.
+            var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { tools = new[] { "model3d" } }))).GetProperty("id").GetGuid();
+            var script = JsonSerializer.Serialize(new object[][] { [new { name = "make_3d_model", arguments = new { picture = "mug.png", quality = "quick" } }] });
+            var sent = await (await b.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = $"Make it 3D [script {script}]" })).Content.ReadAsStringAsync();
+            var result = sent.Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Where(l => l.StartsWith("data: ", StringComparison.Ordinal))
+                .Select(l => JsonDocument.Parse(l[6..]).RootElement).Single(e => e.GetProperty("type").GetString() == "tool_result");
+            Assert.False(result.GetProperty("isError").GetBoolean(), result.GetProperty("text").GetString());
+            Assert.Contains(".glb", result.GetProperty("text").GetString(), StringComparison.Ordinal);
+            await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
+            Assert.Equal(2, (await BookedAsync(f, email)).Single(x => x.Item1 == "3d").Item2);
         }
         finally
         {

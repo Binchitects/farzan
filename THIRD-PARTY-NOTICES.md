@@ -634,6 +634,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `ollama` | 0.40.21 | MIT |
 | `opengrep` | 1.33.1 | LGPL-2.1-only |
 | `sglang` | 1.0.0 | Apache-2.0 |
+| `triposg` | fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c | MIT |
 | `triposr` | 107cefdc244c39106fa830359024f6a2f1c78871 | MIT |
 | `trivy` | 0.76.2 | Apache-2.0 |
 | `vllm` | 0.34.0 | Apache-2.0 |

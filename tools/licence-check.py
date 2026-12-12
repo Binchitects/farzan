@@ -359,7 +359,7 @@ def python_components(pol: dict, known: dict, ask: bool, opener=urllib.request.u
     return out
 
 
-ARG = re.compile(r"^\s*ARG\s+([A-Z0-9_]+)_VERSION=v?([0-9][A-Za-z0-9.+-]*)\s*$", re.M)
+ARG = re.compile(r"^\s*ARG\s+([A-Z0-9_]+)_VERSION=v?([0-9A-Za-z][A-Za-z0-9.+-]*)\s*$", re.M)
 
 
 def program_components(pol: dict) -> list[dict]:

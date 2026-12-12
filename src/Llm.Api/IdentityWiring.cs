@@ -297,6 +297,7 @@ public static class IdentityWiring
         services.AddScoped<Chat.Tools.CoreIntelTool>();
         services.AddScoped<Chat.Tools.ImageTool>();
         services.AddScoped<Chat.Tools.VideoTool>();
+        services.AddScoped<Chat.Tools.Model3dTool>();
         services.AddScoped<Chat.Tools.SpeechTool>();
         services.AddScoped<Chat.Media>();
         services.AddHttpClient(Media.SdServer.Client, c => c.Timeout = TimeSpan.FromMinutes(2));
