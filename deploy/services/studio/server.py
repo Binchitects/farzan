@@ -37,6 +37,7 @@ import numpy as np
 import soundfile as sf
 import torch
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from PIL import Image
 
@@ -53,9 +54,9 @@ MODELS = {
     "music": ("ace-step", ["ace_step_transformer/diffusion_pytorch_model.safetensors", "music_dcae_f8c8/diffusion_pytorch_model.safetensors",
                            "music_vocoder/diffusion_pytorch_model.safetensors", "umt5-base/model.safetensors"], 10000),
     # 3D from a picture: quick with colours, or finer in shape (three_d.py).
-    "triposr": ("triposr", ["config.yaml", "model.ckpt", "dino/config.json"], 7000),
+    "triposr": ("triposr", ["config.yaml", "model.ckpt", "dino/config.json"], 3500),
     "triposg": ("triposg", ["model_index.json", "transformer/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
-                            "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"], 9000),
+                            "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"], 6500),
     # On the CPU, loaded apart from the others (not one of the GPU's turns).
     "segment": ("clipseg", ["model.safetensors", "config.json", "preprocessor_config.json", "vocab.json", "merges.txt", "tokenizer_config.json"], 0),
 }
@@ -235,7 +236,7 @@ async def cutout(request: Request):
         return _error(400, f"The picture is larger than {MAX_SIDE} pixels a side.")
     rgb = picture.convert("RGB")
 
-    alpha = _alpha(rgb)
+    alpha = await run_in_threadpool(_alpha, rgb)
     out = rgb.copy()
     out.putalpha(alpha)
     png = io.BytesIO()
@@ -269,8 +270,8 @@ async def model3d(request: Request):
     try:
         # A picture with its background already taken away is used as it is.
         if np.asarray(picture)[:, :, 3].min() > 250:
-            picture.putalpha(_alpha(picture.convert("RGB")))
-        glb, count = _work(kind, lambda model: three_d.make(kind, model, picture, DEVICE, faces, seed))
+            picture.putalpha(await run_in_threadpool(_alpha, picture.convert("RGB")))
+        glb, count = await run_in_threadpool(_work, kind, lambda model: three_d.make(kind, model, picture, DEVICE, faces, seed))
     except ValueError as e:
         return _error(422, str(e))
     return Response(glb, media_type="model/gltf-binary", headers={"X-Faces": str(count)})
@@ -392,7 +393,7 @@ async def speakers(request: Request):
         with torch.inference_mode():
             return _voices().embeds_from_wavs(parts, sample_rate=rate)
 
-    labels = label_speakers(segments, embed, int(most) if most else None)
+    labels = await run_in_threadpool(label_speakers, segments, embed, int(most) if most else None)
     return {"speakers": labels, "count": (max(labels) + 1) if labels else 0}
 
 
@@ -429,10 +430,13 @@ async def segment(request: Request):
         picture = Image.open(io.BytesIO(raw)).convert("RGB")
     except Exception:
         return _error(400, "This is not a picture this reads (PNG, JPEG, WebP).")
-    processor, model = _segment_model()
-    with _segmenter_lock, torch.inference_mode():
-        x = processor(text=labels, images=[picture] * len(labels), padding=True, return_tensors="pt")
-        logits = model(**x).logits.float().numpy()
+    def find():
+        processor, model = _segment_model()
+        with _segmenter_lock, torch.inference_mode():
+            x = processor(text=labels, images=[picture] * len(labels), padding=True, return_tensors="pt")
+            return model(**x).logits.float().numpy()
+
+    logits = await run_in_threadpool(find)
     if logits.ndim == 2:
         logits = logits[None]
     masks, strength = [], []
@@ -519,7 +523,7 @@ async def speak(request: Request):
             if path:
                 os.remove(path)
 
-    wave, rate = _work("voice", run)
+    wave, rate = await run_in_threadpool(_work, "voice", run)
     return Response(_mp3(wave, rate), media_type="audio/mpeg", headers={"X-Seconds": f"{len(wave) / rate:.2f}"})
 
 
@@ -552,7 +556,7 @@ async def music(request: Request):
                 os.remove(os.path.join(out, f))
             os.rmdir(out)
 
-    wave, rate = _work("music", run)
+    wave, rate = await run_in_threadpool(_work, "music", run)
     return Response(_mp3(wave, rate), media_type="audio/mpeg", headers={"X-Seconds": f"{len(wave) / rate:.2f}", "X-Seed": str(seed)})
 
 

@@ -31,7 +31,7 @@ public sealed class StudioServer(IHttpClientFactory http)
     public static string KindOf(string action) => action switch { Core.Media.MediaJob.Cutout => "cutout", Core.Media.MediaJob.Speak => "voice", Core.Media.MediaJob.Model3d => "triposg", _ => "music" };
 
     /// <summary>The GPU memory each of its models takes as it works, in MB (as the server reckons).</summary>
-    public static int NeedMb(string kind) => kind switch { "cutout" => 1800, "voice" => 4500, "triposr" => 7000, "triposg" => 9000, _ => 10000 };
+    public static int NeedMb(string kind) => kind switch { "cutout" => 1800, "voice" => 4500, "triposr" => 3500, "triposg" => 6500, _ => 10000 };
 
     /// <summary>Which of its models the studio server has; null when it does not answer.</summary>
     public async Task<Health?> HealthAsync(CancellationToken ct)

@@ -69,6 +69,17 @@ def _renamed(state: dict, wanted: dict) -> dict:
     return out
 
 
+def _without_specks(mesh):
+    """The mesh without the stray pieces a field leaves about an object: those under a hundredth of its faces."""
+    import trimesh
+
+    pieces = mesh.split(only_watertight=False)
+    if len(pieces) < 2:
+        return mesh
+    least = len(mesh.faces) / 100
+    return trimesh.util.concatenate([p for p in pieces if len(p.faces) >= least] or [max(pieces, key=lambda p: len(p.faces))])
+
+
 def make(kind: str, model, picture: Image.Image, device: str, faces: int, seed: int) -> tuple[bytes, int]:
     """The GLB of the object in an RGBA picture, its faces at most this many, and how many it has."""
     import trimesh
@@ -90,8 +101,10 @@ def make(kind: str, model, picture: Image.Image, device: str, faces: int, seed: 
 
         vae.decode = in_pieces
         try:
+            # One dense grid of 256³. Its finer second pass (to 512³) puts values in the wrong cells, which shreds the
+            # surface and takes minutes; a coarse-to-fine pass of our own lost thin walls.
             found = model(image=image, generator=torch.Generator(device=device).manual_seed(seed), num_inference_steps=50, guidance_scale=7.0,
-                          dense_octree_depth=8, hierarchical_octree_depth=9, use_flash_decoder=False).samples[0]
+                          dense_octree_depth=8, hierarchical_octree_depth=8, use_flash_decoder=False).samples[0]
         finally:
             vae.decode = decode
         if found[0] is None:
@@ -99,6 +112,7 @@ def make(kind: str, model, picture: Image.Image, device: str, faces: int, seed: 
         mesh = trimesh.Trimesh(found[0].astype(np.float32), np.ascontiguousarray(found[1]))
     if not len(mesh.faces):
         raise ValueError("No shape came out of this picture.")
+    mesh = _without_specks(mesh)
     colours = mesh.visual.vertex_colors if kind == "triposr" else None
     print(kind, "shape:", len(mesh.faces), "faces, watertight", mesh.is_watertight, flush=True)
     if len(mesh.faces) > faces:
