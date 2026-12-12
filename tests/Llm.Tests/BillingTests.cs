@@ -24,7 +24,7 @@ public sealed class BillingTests(AppFixture app)
 
     private WebApplicationFactory<Program> NewApp(MovableClock clock) =>
         app.Create(app.ConnectionStringFor("billing_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
-            new Dictionary<string, string?> { ["Credit:Refresh"] = "00:00:00", ["Retention:GatewayLogDays"] = "30" }, s => s.AddSingleton<TimeProvider>(clock));
+            new Dictionary<string, string?> { ["Credit:Refresh"] = "00:00:00", ["Retention:GatewayLogDays"] = "30", ["Modules:imagegen"] = "true" }, s => s.AddSingleton<TimeProvider>(clock));
 
     private static async Task<(TestBrowser Browser, Guid Id, string Email)> PersonAsync(WebApplicationFactory<Program> f, TestBrowser admin)
     {
@@ -160,5 +160,49 @@ public sealed class BillingTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.NotFound, await clerk.PostAsync($"/api/admin/billing/accounts/{others}/entries", new { kind = "payment", amount = 1 }));
         await StatusAssert.Is(HttpStatusCode.NotFound, await clerk.PostAsync($"/api/admin/billing/entries/{payment}/reverse", new { }));
         await StatusAssert.Is(HttpStatusCode.NotFound, await clerk.Http.PutAsJsonAsync(new Uri("/api/admin/billing/accounts", UriKind.Relative), new { kind = "person", subjectId = outside, prepaid = true }));
+    }
+
+    [Fact]
+    public async Task A_used_up_prepaid_balance_refuses_the_chat_and_the_media_studio_too()
+    {
+        var clock = new MovableClock(Now);
+        await using var f = NewApp(clock);
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var (person, id, _) = await PersonAsync(f, admin);
+        await OpenAsync(admin, "person", id, prepaid: true);
+        Assert.Contains("prepaid balance is used up", await GroupCreditTests.AskAsync(person, "hello"), StringComparison.Ordinal);
+
+        var made = await person.PostAsync("/api/media/jobs", new { action = "make", prompt = "an apple" });
+        var text = await made.Content.ReadAsStringAsync();
+        if (made.IsSuccessStatusCode)
+        {
+            var job = JsonDocument.Parse(text).RootElement.GetProperty("id").GetGuid();
+            await f.Services.GetRequiredService<Llm.Api.Media.MediaJobs>().Finished(job);
+            text = (await person.JsonAsync(await person.GetAsync("/api/media/jobs"))).EnumerateArray().Single(j => j.GetProperty("id").GetGuid() == job).GetProperty("error").GetString()!;
+        }
+        Assert.Contains("prepaid balance is used up", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_cost_worked_out_again_keeps_the_first_one_and_shows_the_difference_on_its_own_line()
+    {
+        var clock = new MovableClock(Now);
+        await using var f = NewApp(clock);
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var (_, id, email) = await PersonAsync(f, admin);
+        var account = await OpenAsync(admin, "person", id, prepaid: false);
+        await SpendAsync(f, email, 0);
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var prices = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<PriceOptions>>().CurrentValue;
+            await scope.ServiceProvider.GetRequiredService<SpendLog>().RepriceAsync(Now.AddDays(-1), Now.AddDays(1), onlyFree: true,
+                new Dictionary<string, TokenPrice>(), prices, apply: true, default);
+            var row = await scope.ServiceProvider.GetRequiredService<AppDbContext>().GatewayRequests.AsNoTracking().SingleAsync(r => r.AccountId == account);
+            Assert.Equal((0m, prices.PerImage), (row.FirstCost, row.Cost));
+        }
+        var ledger = await LedgerAsync(admin, account);
+        var recalculated = Assert.Single(ledger.GetProperty("lines").EnumerateArray(), l => l.GetProperty("kind").GetString() == "recalculation");
+        Assert.True(recalculated.GetProperty("amount").GetDecimal() < 0);
+        Assert.Equal(ledger.GetProperty("closing").GetDecimal(), ledger.GetProperty("account").GetProperty("balance").GetDecimal());
     }
 }
