@@ -17,6 +17,30 @@ Sections used:
 
 ## v8.7.0 (2026-12-12)
 
+### :sparkles: New features & Enhancements
+
+- **Accounts and payments** (Admin → Accounting). An account is a person's or a group's: payments, refunds and
+  adjustments are recorded in it (never changed, only reversed), what its requests cost is taken from them, and it
+  has a ledger, charts and a CSV. A **prepaid** account that is used up refuses new requests. Usage & cost shows each
+  person the balance that pays for them. Needs the new permission `billing.write` (the Billing role has it).
+- **Each charge keeps its price.** A ledger line records the price per token or per unit it was charged at, and the
+  first cost when a recalculation changes it. Deleting old lines (retention) moves no balance.
+
+### :bug: Bugs fixed
+
+- **A stopped answer is charged for its prompt.** It was booked with 0 prompt tokens. Its counts are now the engine's
+  own (llama.cpp's, sent with every chunk), else counted by the model's tokenizer and marked estimated.
+- **A caller gone before the first word** left no line at all; it is booked as stopped.
+- **An answer the model server broke off** was booked as the caller's stop; it is a failure, with why.
+- **Thinking tokens** are recorded.
+- **Anthropic, Responses and completions calls** were booked as `openai`.
+- A refusal's reason was cut at 16 characters; a failed request lost the server that was asked.
+- **Pictures and speech** were booked before their answer was sent: pictures are now counted as they came, and speech
+  is booked when it ends (done, stopped or broken off).
+- **No ledger line is lost** to a slow or restarting database, or because another line was refused by it.
+- **A request log line no longer says "running" for ever** after the app restarts.
+- A request's ledger line and request log line now share an id.
+
 ### :boom: Breaking changes & Deprecations
 
 - **The prompt log is the Request log.** Admin → Request log (`/admin/requests`, `/api/admin/requests`), the permission

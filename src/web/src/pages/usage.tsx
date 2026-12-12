@@ -19,6 +19,7 @@ import { formatValue, money } from '@/lib/format'
 import { intervalFor } from '@/lib/time'
 import { liveFallback, useUsageLive } from '@/lib/usage-live'
 import { useTimeWindow } from '@/lib/use-time-window'
+import { MyBalance } from './usage-balance'
 import { PromptList } from './usage-prompts'
 
 export function UsagePage() {
@@ -91,6 +92,7 @@ function MyUsage() {
   const cost = d?.series.filter((s) => s.name === 'cost').map((s) => ({ ...s, name: 'Cost' })) ?? []
   return (
     <div className="grid gap-6">
+      <MyBalance />
       <div className="flex flex-wrap items-center gap-2">
         <TimeWindow value={time.range} onChange={time.set} />
         <ExportMenu path="/api/usage/me/export" query={time.query} />

@@ -69,7 +69,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         var person = email.Trim().ToLowerInvariant();
         var normalized = person.ToUpperInvariant();
         var userId = await db.Users.Where(u => u.NormalizedEmail == normalized).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);
-        db.GatewayRequests.Add(new Llm.Core.Gateway.GatewayRequest
+        var row = new Llm.Core.Gateway.GatewayRequest
         {
             StartedAt = start, EndedAt = end, DurationMs = (int)Math.Max(0, (end - start).TotalMilliseconds), Surface = "media",
             Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", _ => "music" }, Protocol = "internal",
@@ -78,7 +78,11 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
             Seconds = metadata["video_seconds"]?.GetValue<double>() ?? metadata["music_seconds"]?.GetValue<double>(),
             Pictures = metadata["pictures"]?.GetValue<int>(), Characters = metadata["characters"] is { } c ? (int)c.GetValue<double>() : null,
             Status = Llm.Core.Gateway.GatewayRequest.Done, HttpStatus = 200, SourceId = id,
-        });
+        };
+        var units = row.Seconds ?? row.Pictures ?? (double?)row.Characters;
+        row.UnitPrice = units is > 0 ? cost / (decimal)units.Value : null;
+        await scope.ServiceProvider.GetRequiredService<Billing>().ChargeAsync([row], ct);
+        db.GatewayRequests.Add(row);
         await db.SaveChangesAsync(ct);
     }
 
@@ -101,6 +105,10 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
               select * from unnest(@names::text[], @input::numeric[], @cached::numeric[], @output::numeric[]) as t(name, i, c, o)
             ), r as (
               select g.id, g.cost as old, g.started_at, g.model, g.person,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music') then coalesce(p.i, @di) end as pi,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music') then coalesce(p.c, @dc) end as pc,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music') then coalesce(p.o, @do) end as po,
+                case g.call when 'image' then case when g.cost = 0 then @image end when 'video' then @video end as unit,
                 case
                   when g.call = 'image' then case when g.cost = 0 then @image else g.cost end
                   when g.call = 'video' and g.seconds is not null then g.seconds::numeric * @video
@@ -164,7 +172,11 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         if (apply && change.Rows > 0)
         {
             await using var update = Command(Cte + """
-                update gateway.requests g set cost = r.new
+                update gateway.requests g set cost = r.new, first_cost = coalesce(g.first_cost, g.cost),
+                  price_input = case when r.pi is null then g.price_input else r.pi end,
+                  price_cached = case when r.pi is null then g.price_cached else r.pc end,
+                  price_output = case when r.pi is null then g.price_output else r.po end,
+                  unit_price = coalesce(r.unit, g.unit_price)
                 from r where g.id = r.id and r.new is not null and abs(r.new - r.old) > 1e-12
                 """);
             await update.ExecuteNonQueryAsync(ct);

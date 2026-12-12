@@ -3,6 +3,7 @@
 using System.Text.Json;
 using Llm.Api.Identity;
 using Llm.Api.Storage;
+using Llm.Core.Gateway;
 using Llm.Core.Compliance;
 using Llm.Core.Data;
 using Llm.Core.Identity;
@@ -242,6 +243,10 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         if (ledger > 0)
         {
             cleared.Add(new ErasedPart("their requests in the app's ledger of model requests: kept for the company's totals, no longer theirs", ledger));
+        }
+        if (await db.BillingAccounts.AnyAsync(a => a.Kind == BillingAccount.Person && a.SubjectId == userId, ct))
+        {
+            kept.Add("Their account with its payments and charges: accounting records, which the law requires kept (GDPR 17(3)(b)).");
         }
         // Benchmarks they loaded or ran: the company's measurements, kept without their name. A run of theirs still going is stopped.
         var stoppedAt = clock.GetUtcNow();

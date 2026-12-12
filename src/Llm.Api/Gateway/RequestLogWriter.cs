@@ -117,6 +117,11 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
         return only.Count == 0 || (model is { Length: > 0 } && only.Contains(model, StringComparer.OrdinalIgnoreCase));
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> _open = new();
+
+    /// <summary>The lines this app is still answering.</summary>
+    public IReadOnlyList<Guid> Open => [.. _open.Keys];
+
     /// <summary>
     /// One request's line in the log, written as it goes: its writes run one after another, the first adding it. Null-safe
     /// to use: a request that is not logged has none.
@@ -132,6 +137,7 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
         {
             _writer = writer;
             Entry = entry;
+            writer._open[entry.Id] = 0;
             Started = writer.Clock.GetTimestamp();
             _last = writer.WriteAsync(db =>
             {
@@ -169,6 +175,7 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
                 }
                 _ended = true;
             }
+            _writer._open.TryRemove(Entry.Id, out _);
             Then(state, answer ?? AnswerOf(completion), error, status, completion);
         }
 

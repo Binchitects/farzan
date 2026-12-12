@@ -33,7 +33,7 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
         if (o.GatewayLogDays > 0)
         {
             var before = now.AddDays(-o.GatewayLogDays);
-            gatewayGone = await db.GatewayRequests.Where(r => r.StartedAt < before).ExecuteDeleteAsync(ct);
+            gatewayGone = await LedgerAsync(before, ct);
         }
         var swept = new RecordsSwept(auditGone, gatewayGone, toolsGone, newsGone, promptsGone);
         if (swept.Total > 0)
@@ -43,6 +43,24 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
         }
         return swept;
     }
+
+    /// <summary>
+    /// The ledger's lines past their time. What was charged to an account is carried into its entries in the same statement
+    /// (a day and a model each), so no balance moves when a line goes.
+    /// </summary>
+    private async Task<int> LedgerAsync(DateTimeOffset before, CancellationToken ct) =>
+        (await db.Database.SqlQuery<int>($"""
+            with gone as (
+                delete from gateway.requests where started_at < {before} returning account_id, started_at, model, cost
+            ), carried as (
+                insert into account_entries ("Id", "AccountId", "Kind", "Amount", "At", "Note", "ByName", "CreatedAt")
+                select gen_random_uuid(), account_id, 'charges', -sum(cost), date_trunc('day', started_at, 'UTC') + interval '86399 seconds', model, '', now()
+                from gone where account_id is not null
+                group by account_id, date_trunc('day', started_at, 'UTC'), model
+                having sum(cost) <> 0
+            )
+            select count(*)::int as "Value" from gone
+            """).ToListAsync(ct))[0];
 
     /// <summary>
     /// The audit log's oldest entries, up to the first one still within its time: only ever the start of the chain (an entry made

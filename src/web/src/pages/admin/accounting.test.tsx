@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { admin, fakeApi, renderApp } from '@/test/utils'
+import type { Account } from '@/components/app/ledger'
 import type { AccountingReport, AccountRow } from './accounting'
 
 const row = (kind: AccountRow['kind'], id: string | null, name: string, share: number, cost: number, more: Partial<AccountRow> = {}): AccountRow => ({
@@ -155,5 +156,26 @@ describe('accounting', () => {
     expect(screen.getByText(/No hardware price is set\. No monthly service cost is set\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Set the costs' })).toHaveAttribute('href', '/admin/settings#costs')
     expect(screen.queryByRole('table', { name: 'Against the time before' })).not.toBeInTheDocument()
+  })
+})
+
+const account: Account = { id: 'a1', kind: 'person', subjectId: 'u1', name: 'Ana Ray', prepaid: true, createdAt: '2026-12-01T00:00:00Z', paid: 20, charged: 6, balance: 14 }
+
+describe('accounting: accounts and payments', () => {
+  it('an admin opens an account’s ledger and records a payment', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/accounting': () => ({ json: report('spend') }),
+      'GET /api/admin/billing': () => ({ json: [account] }),
+      'GET /api/admin/billing/accounts/a1': () => ({ json: { account, from: '2026-12-01T00:00:00Z', to: '2026-12-12T00:00:00Z', opening: 0, closing: 14, lines: [], days: [] } }),
+      'POST /api/admin/billing/accounts/a1/entries': () => ({ json: { id: 'e2' } }),
+    })
+    renderApp('/admin/accounting')
+    // The report above the accounts is its own request; the accounts are there without it.
+    await userEvent.click(await screen.findByRole('button', { name: 'Ana Ray' }))
+    const section = screen.getByRole('region', { name: 'Ana Ray' })
+    await userEvent.type(within(section).getByLabelText('Amount'), '25')
+    await userEvent.type(within(section).getByLabelText('Reference'), 'INV-8')
+    await userEvent.click(within(section).getByRole('button', { name: 'Record' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/admin/billing/accounts/a1/entries')?.body).toMatchObject({ kind: 'payment', amount: 25, reference: 'INV-8' }))
   })
 })

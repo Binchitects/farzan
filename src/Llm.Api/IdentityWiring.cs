@@ -703,6 +703,7 @@ public static class IdentityWiring
         Chat.LineMetrics.MapLineMetrics(app);
         Dashboards.UsageEndpoints.MapUsage(app);
         Reports.Accounting.MapAccounting(app);
+        Reports.BillingEndpoints.MapBilling(app);
         Reports.UsageWatch.MapUsageWatch(app);
         Dashboards.LogEndpoints.MapLogs(app);
         Dashboards.AlertEndpoints.MapAlerts(app);

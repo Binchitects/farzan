@@ -110,6 +110,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Code.CodeFix> CodeFixes => Set<Code.CodeFix>();
     public DbSet<Gateway.GatewayRequest> GatewayRequests => Set<Gateway.GatewayRequest>();
     public DbSet<Gateway.ApiKey> ApiKeys => Set<Gateway.ApiKey>();
+    public DbSet<Gateway.BillingAccount> BillingAccounts => Set<Gateway.BillingAccount>();
+    public DbSet<Gateway.AccountEntry> AccountEntries => Set<Gateway.AccountEntry>();
     public DbSet<Gateway.CostRecalculationJob> CostRecalculations => Set<Gateway.CostRecalculationJob>();
     public DbSet<Identity.AddressBan> AddressBans => Set<Identity.AddressBan>();
     public DbSet<Compliance.ExportMark> ExportMarks => Set<Compliance.ExportMark>();
@@ -1206,9 +1208,28 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         // The model gateway's own tables, in a schema of their own (the dashboards' role reads it and nothing else), named in
         // snake case so the dashboards' SQL reads plainly.
+        builder.Entity<Gateway.BillingAccount>(e =>
+        {
+            e.ToTable("billing_accounts");
+            e.Property(x => x.Kind).HasMaxLength(8);
+            e.HasIndex(x => new { x.Kind, x.SubjectId }).IsUnique();
+        });
+        builder.Entity<Gateway.AccountEntry>(e =>
+        {
+            e.ToTable("account_entries");
+            e.Property(x => x.Kind).HasMaxLength(12);
+            e.Property(x => x.Method).HasMaxLength(100);
+            e.Property(x => x.Reference).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(1000);
+            e.Property(x => x.ByName).HasMaxLength(256);
+            e.HasIndex(x => new { x.AccountId, x.At });
+            e.HasIndex(x => x.ReversesId).IsUnique();
+            e.HasOne<Gateway.BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<Gateway.GatewayRequest>(e =>
         {
             e.ToTable("requests", "gateway");
+            e.HasIndex(x => x.AccountId).HasFilter("account_id IS NOT NULL").IncludeProperties(x => x.Cost);
             e.Property(x => x.Surface).HasMaxLength(12);
             e.Property(x => x.Call).HasMaxLength(24);
             e.Property(x => x.Protocol).HasMaxLength(16);
@@ -1224,7 +1245,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.TotalTokens).HasComputedColumnSql("prompt_tokens + completion_tokens", stored: true);
             e.Property(x => x.Cost).HasPrecision(18, 9);
             e.Property(x => x.Status).HasMaxLength(10);
-            e.Property(x => x.Refusal).HasMaxLength(16);
+            e.Property(x => x.Refusal).HasMaxLength(32);
             e.Property(x => x.Error).HasMaxLength(500);
             e.Property(x => x.SourceId).HasMaxLength(100);
             e.Property(x => x.ProjectSource).HasMaxLength(12);

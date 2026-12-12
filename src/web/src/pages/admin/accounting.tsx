@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Calculator, ChevronDown, ChevronRight, Coins, Cpu, Filter, Gauge, Hash, Settings2, Timer, TrendingUp, Users, Wrench, X, Zap } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Stat, StatGrid } from '@/components/app/stat'
@@ -15,11 +15,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { api } from '@/lib/api'
+import { api, holds, type Me } from '@/lib/api'
 import { formatValue, money } from '@/lib/format'
 import { liveFallback, useUsageLive } from '@/lib/usage-live'
 import { useTimeWindow } from '@/lib/use-time-window'
 import { cn } from '@/lib/utils'
+import { Balances } from './billing'
 
 export type Basis = 'spend' | 'tokens' | 'time'
 
@@ -132,6 +133,7 @@ const kwh = (v: number) => formatValue(v, 'kwatth')
  * people, projects, models, sources, kinds of work and tags. The costs are set in Settings → Costs.
  */
 export function AccountingPage() {
+  const me = useOutletContext<Me | undefined>()
   const time = useTimeWindow({ from: 'now-30d', to: 'now' })
   const [basis, setBasis] = useState<Basis | null>(null)
   // What it is narrowed to, kept in the address: a link opens the same report.
@@ -377,6 +379,7 @@ export function AccountingPage() {
           </CardContent>
         </Card>
         {r.time && <TimeCard time={r.time} />}
+        <Balances mayWrite={holds(me, 'billing.write')} />
       </div>
     </>
   )

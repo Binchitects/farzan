@@ -15,6 +15,8 @@ public static class GovernanceWiring
         services.Configure<Gateway.CreditOptions>(config.GetSection("Credit"));
         services.AddSingleton<Gateway.CreditBook>();
         services.AddScoped<Gateway.Credit>();
+        services.AddScoped<Gateway.UserLookup>();
+        services.AddScoped<Gateway.Billing>();
         services.Configure<Gateway.RateLimitOptions>(config.GetSection("Gateway"));
         services.AddScoped<Gateway.RateLimits>();
         services.AddSingleton<Gateway.ModelCalls>();

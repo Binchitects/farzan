@@ -403,6 +403,8 @@ public static class AnswerCacheEndpoints
         services.AddSingleton<KeyBook>();
         services.AddSingleton<KeyPeople>();
         services.AddSingleton<RequestLogWriter>();
+        services.AddSingleton<RequestLogSweep>();
+        services.AddHostedService(sp => sp.GetRequiredService<RequestLogSweep>());
         services.AddScoped<Admission>();
         services.AddScoped<RateWindows>();
         services.Configure<Tags.TagOptions>(config.GetSection("Tags"));
@@ -754,7 +756,10 @@ public static class AnswerCacheEndpoints
         HttpResponseMessage res;
         try
         {
-            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy),
+            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy) with
+                {
+                    Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id,
+                },
                 route.FallbackOf(json!["model"]?.ToString()) is { } fb ? [fb] : [], work, passErrors: true, endpoint: legacy ? "/completions" : "/chat/completions");
         }
         catch (Chat.ChatGatewayException ex)
@@ -847,7 +852,7 @@ public static class AnswerCacheEndpoints
             {
                 // The caller went away (or the gateway broke off): what had come is kept.
                 var partial = written is not null && res.IsSuccessStatusCode ? AnswerCache.Assemble(Encoding.UTF8.GetString(written.ToArray()), sse, cut: true) : null;
-                logged.End(ct.IsCancellationRequested ? RequestLogEntry.Stopped : RequestLogEntry.Failed, ct.IsCancellationRequested ? 499 : (int)res.StatusCode,
+                logged.End(ct.IsCancellationRequested ? RequestLogEntry.Stopped : RequestLogEntry.Failed, ct.IsCancellationRequested ? 499 : StatusCodes.Status502BadGateway,
                     error: ct.IsCancellationRequested ? "The caller went away before the answer was whole." : $"The answer broke off: {ex.Message}", completion: partial);
                 throw;
             }

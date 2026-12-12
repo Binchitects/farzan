@@ -33,6 +33,9 @@ public sealed class AnswerFeedback
 /// </summary>
 public sealed class RequestLogEntry
 {
+    /// <summary>When the app answering it last said it still was (while it waits or runs): an abandoned line is ended by it.</summary>
+    public DateTimeOffset? SeenAt { get; set; }
+
     public const int MaxText = 20_000;
 
     public Guid Id { get; set; } = Guid.CreateVersion7();

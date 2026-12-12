@@ -63,6 +63,16 @@ public sealed class GatewayRequest
     /// <summary>The tokens were estimated (a stream stopped before its usage came).</summary>
     public bool UsageEstimated { get; set; }
     public decimal Cost { get; set; }
+    /// <summary>The prices it was charged at, per million tokens: prompt, prompt from the cache, written. Null before 8.7 and for media.</summary>
+    public decimal? PriceInput { get; set; }
+    public decimal? PriceCached { get; set; }
+    public decimal? PriceOutput { get; set; }
+    /// <summary>Media's price per unit it was charged at: a picture, a second of sound or video, a character read aloud.</summary>
+    public decimal? UnitPrice { get; set; }
+    /// <summary>What it was first charged, when its cost was since worked out again (the difference is shown as an adjustment).</summary>
+    public decimal? FirstCost { get; set; }
+    /// <summary>The account it is charged to (<see cref="BillingAccount"/>); null: none was open for its person when it was made.</summary>
+    public Guid? AccountId { get; set; }
     /// <summary>The length of sound, video or music made or transcribed.</summary>
     public double? Seconds { get; set; }
     public int? Pictures { get; set; }

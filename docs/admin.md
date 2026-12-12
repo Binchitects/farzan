@@ -2265,6 +2265,23 @@ what running the models really cost over the time chosen, and shares it out.
 The GPUs' busy time, idle time, energy and what held work back are on the
 Hardware dashboard's **GPU time and what holds work back, in the time window** section.
 
+### Accounts and payments
+
+At the foot of Admin → Accounting. An **account** is a person's or a group's. A request is charged to its person's own
+account, else to the oldest account of a group they are in; with neither, to nobody (credits and budgets hold as
+before). What is charged from the moment the account is opened counts; earlier requests do not.
+
+- **Entries** (`billing.write`): a payment, a refund or an adjustment (which needs a note), with its method and
+  reference. An entry is never changed or deleted: **Reverse** adds its opposite. Each is in the audit log.
+- **Balance** = entries − the cost of the requests charged. The ledger lists the entries and each day's charges by
+  model, with what a price recalculation changed on its own line; it exports as CSV.
+- **Prepaid**: with the balance at or below zero, API keys, chats, tools and media are refused until a payment is
+  recorded. Requests already being answered finish, so a balance can end a little below zero.
+- **Who sees what**: `billing.read` lists accounts and ledgers. A role held for some groups reaches only those groups
+  and their members. Each person sees, on Usage & cost, the balance that pays for them, and their own account's lines.
+- **Retention**: when old ledger lines are removed, what they charged is kept in the account's entries.
+- **Erasure**: a person's account, payments and charges are accounting records and are kept.
+
 ### Line
 
 **Line** (Observe, with `usage.read`) shows the answers' line every two

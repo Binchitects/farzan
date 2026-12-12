@@ -108,6 +108,11 @@ public sealed class FakeModel : HttpMessageHandler
         {
             throw new HttpRequestException($"Connection refused ({DownHost}:80)");
         }
+        // Its tokenizer is not there (a server without one): the gateway estimates. Not among the chat requests tests read.
+        if (request.RequestUri?.AbsolutePath is { } counting && (counting.EndsWith("/tokenize", StringComparison.Ordinal) || counting.EndsWith("/apply-template", StringComparison.Ordinal)))
+        {
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
         if (request.Headers.Authorization?.Parameter is { } key && RevokedKeys.ContainsKey(key))
         {
             return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"error":{"message":"Authentication Error, Invalid proxy server token passed."}}""") };
@@ -168,7 +173,7 @@ public sealed class FakeModel : HttpMessageHandler
             }
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(new JsonObject { ["created"] = 1, ["data"] = new JsonArray(new JsonObject { ["b64_json"] = Convert.ToBase64String(Png) }) }.ToJsonString(), Encoding.UTF8, "application/json"),
+                Content = new StringContent(new JsonObject { ["created"] = 1, ["data"] = new JsonArray([.. Enumerable.Range(0, body["n"]?.GetValue<int>() ?? 1).Select(_ => (JsonNode)new JsonObject { ["b64_json"] = Convert.ToBase64String(Png) })]) }.ToJsonString(), Encoding.UTF8, "application/json"),
             };
         }
         if (body["model"]?.GetValue<string>() is { } loading && LoadingOnce.TryRemove(loading, out _))

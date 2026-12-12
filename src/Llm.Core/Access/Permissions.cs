@@ -34,6 +34,7 @@ public static class Permissions
     public const string SignInManage = "signin.manage";
     public const string CreditsManage = "credits.manage";
     public const string BillingRead = "billing.read";
+    public const string BillingWrite = "billing.write";
     public const string UsageRead = "usage.read";
     public const string UsageLine = "usage.line";
     public const string AuditRead = "audit.read";
@@ -204,7 +205,8 @@ public static class Permissions
         new(SettingsManage, "Settings", "Change the company's settings.", true),
         new(SignInManage, "Settings", "Set up the directory, company sign-in and SCIM.", true),
         new(CreditsManage, "Money and usage", "Set people's and groups' credit.", true),
-        new(BillingRead, "Money and usage", "See spend by person and group, and the chargeback report.", true),
+        new(BillingRead, "Money and usage", "See spend by person and group, the chargeback report, and accounts with their balances.", true),
+        new(BillingWrite, "Money and usage", "Enter payments, refunds and adjustments, and set accounts prepaid.", true),
         new(UsageRead, "Money and usage", "See the usage dashboards and the prompt library's use.", true),
         new(UsageLine, "Money and usage", "Take requests out of the answers' line and stop running ones (Admin → Line), saying why: the person or the caller is told.", true),
         new(AuditRead, "Oversight", "Read the audit log.", true),
@@ -401,7 +403,7 @@ public static class BuiltInRoles
             [Permissions.PeopleRead, Permissions.PeopleManage, Permissions.PeopleDisable, Permissions.GroupsManage, Permissions.CreditsManage]),
         new(ModelAdmin, "Model admin", "Models, tools, MCP servers and plugins; restarts the engines.",
             [Permissions.ModelsRead, Permissions.ModelsManage, Permissions.ModelsLoad, Permissions.RuntimesRestart, Permissions.ToolsManage, Permissions.McpServersManage, Permissions.PluginsManage]),
-        new(Billing, "Billing", "Credit, spend and usage; scoped to some groups, only theirs.", [Permissions.CreditsManage, Permissions.BillingRead, Permissions.UsageRead]),
+        new(Billing, "Billing", "Credit, spend and usage; scoped to some groups, only theirs.", [Permissions.CreditsManage, Permissions.BillingRead, Permissions.BillingWrite, Permissions.UsageRead]),
         new(Auditor, "Auditor", "Reads everything an admin can see, and changes nothing.",
             [.. Permissions.All.Where(p => p.Admin && p.Key.EndsWith(".read", StringComparison.Ordinal)).Select(p => p.Key)]),
         new(CoreIntelAdmin, $"{Brand.CoreIntel} admin", $"{Brand.CoreIntel}: its repositories, indexing, packs, scopes and webhook; scoped to some repositories, only those.",

@@ -130,11 +130,16 @@ public sealed record CreditStanding(CreditKind Kind, decimal Spent, decimal? Cre
 /// speech it makes (ModelPolicy, the tools); the gateway asks for each API request, by its model's kind (the guardrail,
 /// GuardrailEndpoints). The credits are the app's: the gateway holds no budget of its own.
 /// </summary>
-public sealed class Credit(AppDbContext db, AccessService access, CreditBook book)
+public sealed class Credit(AppDbContext db, AccessService access, CreditBook book, Billing billing)
 {
     /// <summary>Why this person may not spend more of this kind now, or null.</summary>
     public async Task<string?> RefusalAsync(AppUser user, CreditKind kind, CancellationToken ct = default)
     {
+        // A prepaid account used up refuses whatever the month's credits say.
+        if (await billing.RefusalAsync(user, ct) is { } unpaid)
+        {
+            return unpaid;
+        }
         if (user.Email is not { } email || await book.ReadAsync(ct) is not { } month)
         {
             return null;

@@ -18,8 +18,10 @@ namespace Llm.Api.Gateway;
 /// <summary>Who a call is for, as the ledger books it: the person, where in the app it came from, its tag, chat and project.</summary>
 /// <param name="Booked">Told the call's line once it is written for the ledger (an API key's tokens then count to its minute).</param>
 /// <param name="ProjectSource">How <paramref name="Project"/> was named: header (X-Arena-Project), metadata (metadata.project); else a tag.</param>
+/// <param name="Protocol">The API it was asked in: openai, anthropic, responses or completions.</param>
+/// <param name="Line">The request log's line for this call: the ledger's line takes its id, so the two are one request.</param>
 public sealed record GatewayCaller(string Person, string Surface = "chat", string? Tag = null, Guid? Conversation = null, Guid? Project = null, string? KeyHash = null,
-    string? KeyAlias = null, Action<GatewayRequest>? Booked = null, string? ProjectSource = null);
+    string? KeyAlias = null, Action<GatewayRequest>? Booked = null, string? ProjectSource = null, string Protocol = "openai", Guid? Line = null);
 
 /// <summary>
 /// The app's own model gateway: a chat completion sent straight to where its model is answered (llama.cpp's router, a copy
@@ -46,23 +48,28 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     private Channel<GatewayRequest> _ledger => _queue.Channel;
 
     /// <summary>
-    /// The ledger's lines on their way: the channel the writer reads, and how many are booked and not saved yet (in it, or
-    /// in a batch being saved), a line the full channel drops taken off: what FlushAsync waits for.
+    /// The ledger's lines on their way: the channel the writer reads, and how many are booked and not saved yet (being
+    /// counted, in it, or in a batch being saved): what FlushAsync waits for. A database that is away is waited for; past
+    /// <see cref="MostWaiting"/> lines, new ones are dropped (and counted in the log).
     /// </summary>
     private sealed class LedgerQueue
     {
         public long Unsaved;
-        public readonly Channel<GatewayRequest> Channel;
-
-        public LedgerQueue() => Channel = System.Threading.Channels.Channel.CreateBounded<GatewayRequest>(
-            new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest }, _ => Interlocked.Decrement(ref Unsaved));
+        public readonly Channel<GatewayRequest> Channel = System.Threading.Channels.Channel.CreateUnbounded<GatewayRequest>();
     }
+
+    private const int MostWaiting = 200_000;
     private Task? _writer;
 
     /// <summary>A line for the ledger, counted for the metrics as it goes.</summary>
     private void Write(GatewayRequest row)
     {
         metrics.Booked(row);
+        if (_ledger.Reader.Count >= MostWaiting)
+        {
+            LogNotBooked(logger, 1, "too many lines wait to be written");
+            return;
+        }
         Interlocked.Increment(ref _queue.Unsaved);
         if (!_ledger.Writer.TryWrite(row))
         {
@@ -140,7 +147,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     {
         EnsureWriter();
         var row = Row(caller, model ?? "", null, null, 0, clock.GetUtcNow());
-        (row.Status, row.HttpStatus, row.Refusal, row.Error, row.EndedAt) = (GatewayRequest.Refused, (short)status, reason.Length <= 16 ? reason : reason[..16], Short(message), row.StartedAt);
+        (row.Status, row.HttpStatus, row.Refusal, row.Error, row.EndedAt) = (GatewayRequest.Refused, (short)status, reason.Length <= 32 ? reason : reason[..32], Short(message), row.StartedAt);
         Write(row);
     }
 
@@ -273,6 +280,11 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
             var so = shaped["stream_options"] as JsonObject ?? new JsonObject();
             so["include_usage"] = true;
             shaped["stream_options"] = so;
+            if (d.Kind == Deployment.LlamaCpp)
+            {
+                // Its counts with every chunk: a stream stopped early is booked with the engine's own numbers, not a guess.
+                shaped["timings_per_token"] = true;
+            }
         }
         if (Whole(d.Info["max_output_tokens"]) is { } most and > 0)
         {
@@ -303,6 +315,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         string? lastError = null;
         int? lastStatus = null;
         short attempts = 0;
+        Deployment? last = null;
         foreach (var name in names)
         {
             var copies = await RoutesForAsync(name, ct);
@@ -321,6 +334,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                 var d = Pick(left);
                 tried.Add(Key(d));
                 attempts++;
+                last = d;
                 var key = Key(d);
                 _busy.AddOrUpdate(key, 1, (_, n) => n + 1);
                 var released = false;
@@ -367,6 +381,19 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                     (lastError, lastStatus) = ($"The model did not start its answer within {Said(firstByte)}.", 504);
                     continue;
                 }
+                catch (OperationCanceledException)
+                {
+                    // The caller went away while the model read its prompt: asked of the engine, so booked.
+                    Release();
+                    var gone = Row(caller, name, d, name == asked ? null : asked, attempts, started);
+                    (gone.Status, gone.HttpStatus) = (GatewayRequest.Stopped, 499);
+                    if (endpoint != "/chat/completions")
+                    {
+                        gone.Call = "completion";
+                    }
+                    Book(gone, new SseMeter(clock), d, false, caller, body);
+                    throw;
+                }
                 catch
                 {
                     Release();
@@ -384,7 +411,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                     var metered = new MeteredStream(inner, meter, ended =>
                     {
                         Release();
-                        Book(row, meter, d, ended, caller);
+                        Book(row, meter, d, ended, caller, body);
                     });
                     var content = new StreamContent(metered);
                     foreach (var h in res.Content.Headers)
@@ -413,7 +440,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                 break;
             }
         }
-        var failed = Row(caller, asked, null, null, attempts, started);
+        var failed = Row(caller, asked, last, last is not null && last.Name != asked ? asked : null, attempts, started);
         failed.Status = GatewayRequest.Failed;
         failed.HttpStatus = (short)(lastStatus ?? 500);
         failed.Error = Short(RequestLogWriter.ErrorOf(lastError ?? "") ?? lastError);
@@ -432,8 +459,9 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
 
     /// <summary>
     /// A picture, a transcription or speech: sent to the model's server (the app's picture or speech server), booked at its
-    /// price (per picture, per second of sound heard, per character read aloud) under its credit kind. A transcription's
-    /// answer is read whole (its length prices it); speech passes on as it is made. A refusal throws
+    /// price (per picture made, per second of sound heard, per character read aloud) under its credit kind, once its answer
+    /// has ended. A transcription's answer is read whole (its length prices it), a picture's too (the pictures in it are
+    /// counted); speech passes on as it is made, and is booked when it ends: done, failed or stopped. A refusal throws
     /// <see cref="ChatGatewayException"/>, or, with <paramref name="passErrors"/>, comes back as the server sent it.
     /// </summary>
     public async Task<HttpResponseMessage> MediaAsync(string path, string model, Func<HttpContent> content, string accept, GatewayCaller caller, CancellationToken ct,
@@ -445,87 +473,125 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         var row = Row(caller, model, null, null, 1, started);
         row.Call = call;
         row.CreditKind = call == "image" ? "pictures" : "speech";
+        var booked = 0;
+        void End(string status, int http, string? error = null)
+        {
+            if (Interlocked.Exchange(ref booked, 1) != 0)
+            {
+                return;
+            }
+            (row.Status, row.HttpStatus, row.Error, row.EndedAt) = (status, (short)http, Short(error), clock.GetUtcNow());
+            row.DurationMs = (int)Math.Max(0, (row.EndedAt - started).TotalMilliseconds);
+            Write(row);
+            caller.Booked?.Invoke(row);
+        }
         var copies = await RoutesForAsync(model, ct);
         if (copies.Count == 0)
         {
-            (row.Status, row.HttpStatus, row.Error, row.EndedAt) = (GatewayRequest.Failed, 404, $"There is no model {model}.", clock.GetUtcNow());
-            Write(row);
+            End(GatewayRequest.Failed, 404, $"There is no model {model}.");
             throw new ChatGatewayException($"There is no model {model}.", 404);
         }
-        // A copy not reached passes it to another (the body made again for each), as a chat's does.
-        Deployment d;
-        HttpResponseMessage res;
-        var tried = new HashSet<string>(StringComparer.Ordinal);
-        while (true)
+        try
         {
-            d = Pick([.. copies.Where(c => !tried.Contains(Key(c)))]);
-            tried.Add(Key(d));
-            row.Attempts = (short)tried.Count;
-            row.Deployment = Uri.TryCreate(d.BaseUrl, UriKind.Absolute, out var u) ? u.Authority : d.BaseUrl;
+            // A copy not reached passes it to another (the body made again for each), as a chat's does.
+            Deployment d;
+            HttpResponseMessage res;
+            var tried = new HashSet<string>(StringComparer.Ordinal);
+            while (true)
+            {
+                d = Pick([.. copies.Where(c => !tried.Contains(Key(c)))]);
+                tried.Add(Key(d));
+                row.Attempts = (short)tried.Count;
+                row.Deployment = Uri.TryCreate(d.BaseUrl, UriKind.Absolute, out var u) ? u.Authority : d.BaseUrl;
+                try
+                {
+                    using var req = new HttpRequestMessage(HttpMethod.Post, d.BaseUrl.TrimEnd('/') + (path.StartsWith("/v1/", StringComparison.Ordinal) ? path[3..] : path)) { Content = await RenameAsync(content(), d.Model) };
+                    req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
+                    if ((d.EngineKey ? engine.Value.ApiKey : d.Key) is { Length: > 0 } bearer)
+                    {
+                        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                    }
+                    res = await clients.CreateClient(d.VerifyTls == false ? UpstreamUnchecked : Upstream).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                    break;
+                }
+                catch (HttpRequestException ex)
+                {
+                    Down(d);
+                    if (tried.Count < copies.Count)
+                    {
+                        continue;
+                    }
+                    End(GatewayRequest.Failed, 502, ex.Message);
+                    throw new ChatGatewayException("The model server could not be reached: " + ex.Message, 502);
+                }
+            }
+            decimal Unit(string k) => d.Params[k] is JsonValue v && v.TryGetValue<decimal>(out var x) ? x : 0m;
+            if (!res.IsSuccessStatusCode)
+            {
+                var said = await res.Content.ReadAsStringAsync(ct);
+                res.Dispose();
+                End(GatewayRequest.Failed, (int)res.StatusCode, RequestLogWriter.ErrorOf(said) ?? said);
+                return passErrors ? new HttpResponseMessage(res.StatusCode) { Content = new StringContent(said, Encoding.UTF8, "application/json") } : throw ChatGatewayException.From(said, (int)res.StatusCode);
+            }
+            row.UnitPrice = Unit(call switch { "speech" => "input_cost_per_character", "image" => "input_cost_per_image", _ => "input_cost_per_second" });
+            if (call == "speech")
+            {
+                row.Characters = characters;
+                row.Cost = characters * Unit("input_cost_per_character");
+                var type = res.Content.Headers.ContentType;
+                var sound = new EndedStream(await res.Content.ReadAsStreamAsync(ct), (whole, failure) =>
+                {
+                    if (failure is not null)
+                    {
+                        row.Cost = 0;
+                        End(GatewayRequest.Failed, 502, "The sound broke off: " + failure);
+                    }
+                    else
+                    {
+                        End(whole ? GatewayRequest.Done : GatewayRequest.Stopped, whole ? 200 : 499);
+                    }
+                });
+                res.Content = new StreamContent(sound);
+                res.Content.Headers.ContentType = type;
+                return res;
+            }
+            var bytes = await res.Content.ReadAsByteArrayAsync(ct);
+            var headers = res.Content.Headers.ContentType;
+            res.Content = new ByteArrayContent(bytes);
+            res.Content.Headers.ContentType = headers;
+            JsonNode? answer = null;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, d.BaseUrl.TrimEnd('/') + (path.StartsWith("/v1/", StringComparison.Ordinal) ? path[3..] : path)) { Content = await RenameAsync(content(), d.Model) };
-                req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-                if ((d.EngineKey ? engine.Value.ApiKey : d.Key) is { Length: > 0 } bearer)
-                {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-                }
-                res = await clients.CreateClient(d.VerifyTls == false ? UpstreamUnchecked : Upstream).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-                break;
+                answer = JsonNode.Parse(bytes);
             }
-            catch (HttpRequestException ex)
+            catch (JsonException)
             {
-                Down(d);
-                if (tried.Count < copies.Count)
-                {
-                    continue;
-                }
-                (row.Status, row.HttpStatus, row.Error, row.EndedAt) = (GatewayRequest.Failed, 502, Short(ex.Message), clock.GetUtcNow());
-                Write(row);
-                throw new ChatGatewayException("The model server could not be reached: " + ex.Message, 502);
+                // Not JSON: priced by what was asked.
             }
-        }
-        decimal Unit(string k) => d.Params[k] is JsonValue v && v.TryGetValue<decimal>(out var x) ? x : 0m;
-        if (!res.IsSuccessStatusCode)
-        {
-            var said = await res.Content.ReadAsStringAsync(ct);
-            res.Dispose();
-            (row.Status, row.HttpStatus, row.Error, row.EndedAt) = (GatewayRequest.Failed, (short)res.StatusCode, Short(RequestLogWriter.ErrorOf(said) ?? said), clock.GetUtcNow());
-            row.DurationMs = (int)(row.EndedAt - started).TotalMilliseconds;
-            Write(row);
-            return passErrors ? new HttpResponseMessage(res.StatusCode) { Content = new StringContent(said, Encoding.UTF8, "application/json") } : throw ChatGatewayException.From(said, (int)res.StatusCode);
-        }
-        if (call == "transcription")
-        {
-            // Read whole: its length (verbose_json's duration) is its price.
-            var text = await res.Content.ReadAsStringAsync(ct);
-            var type = res.Content.Headers.ContentType?.ToString() ?? "application/json";
-            res.Content = new StringContent(text, Encoding.UTF8);
-            res.Content.Headers.TryAddWithoutValidation("Content-Type", type);
-            try
+            if (call == "transcription")
             {
-                row.Seconds = JsonNode.Parse(text)?["duration"]?.GetValue<double>();
+                row.Seconds = answer?["duration"] is JsonValue dv && dv.TryGetValue<double>(out var seconds) ? seconds : null;
+                row.Cost = (decimal)(row.Seconds ?? 0) * Unit("input_cost_per_second");
             }
-            catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+            else
             {
-                row.Seconds = null;
+                // The pictures that came back, not those asked for.
+                row.Pictures = answer?["data"] is JsonArray made ? made.Count : Math.Max(1, pictures);
+                row.Cost = row.Pictures.Value * Unit("input_cost_per_image");
             }
-            row.Cost = (decimal)(row.Seconds ?? 0) * Unit("input_cost_per_second");
+            End(GatewayRequest.Done, 200);
+            return res;
         }
-        else if (call == "image")
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            row.Pictures = Math.Max(1, pictures);
-            row.Cost = row.Pictures.Value * Unit("input_cost_per_image");
+            End(GatewayRequest.Stopped, 499);
+            throw;
         }
-        else
+        catch (IOException ex)
         {
-            row.Characters = characters;
-            row.Cost = characters * Unit("input_cost_per_character");
+            End(GatewayRequest.Failed, 502, ex.Message);
+            throw new ChatGatewayException("The model server's answer broke off: " + ex.Message, 502);
         }
-        row.EndedAt = clock.GetUtcNow();
-        row.DurationMs = (int)(row.EndedAt - started).TotalMilliseconds;
-        Write(row);
-        return res;
     }
 
     /// <summary>The request's model named as its server knows it: a JSON body's "model", a form's model field.</summary>
@@ -562,7 +628,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
 
     private static GatewayRequest Row(GatewayCaller caller, string model, Deployment? d, string? fallbackFrom, short attempts, DateTimeOffset started) => new()
     {
-        StartedAt = started, Surface = caller.Surface, Call = "chat", Protocol = "openai", CreditKind = caller.Surface is "api" or "studio" ? "api" : "chat",
+        Id = caller.Line ?? Guid.CreateVersion7(), StartedAt = started, Surface = caller.Surface, Call = "chat", Protocol = caller.Protocol, CreditKind = caller.Surface is "api" or "studio" ? "api" : "chat",
         Person = caller.Person.Trim().ToLowerInvariant(),
         KeyHash = caller.KeyHash, KeyAlias = caller.KeyAlias ?? Chat.ChatKey.Alias, Tag = caller.Tag, ConversationId = caller.Conversation, ProjectId = caller.Project,
         ProjectSource = caller.Project is null ? null : caller.ProjectSource,
@@ -570,30 +636,66 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         FallbackFrom = fallbackFrom, Attempts = attempts, Status = GatewayRequest.Done, HttpStatus = 200,
     };
 
-    /// <summary>The call's line in the ledger, as its stream ended (<paramref name="whole"/>: to [DONE], else the caller went away).</summary>
-    private void Book(GatewayRequest row, SseMeter meter, Deployment d, bool whole, GatewayCaller caller)
+    /// <summary>
+    /// The call's line in the ledger, as its answer ended (<paramref name="whole"/>: to its end, else the caller went away).
+    /// The tokens are the engine's own (its usage, else llama.cpp's counts on the chunks that came); what it never said is
+    /// counted by its tokenizer (else about four characters a token), and the line is marked estimated.
+    /// </summary>
+    private void Book(GatewayRequest row, SseMeter meter, Deployment d, bool whole, GatewayCaller caller, JsonObject asked)
     {
         row.EndedAt = clock.GetUtcNow();
         row.DurationMs = (int)Math.Max(0, (row.EndedAt - row.StartedAt).TotalMilliseconds);
         row.FirstTokenAt = meter.FirstToken;
-        row.PromptTokens = meter.Prompt;
-        row.CachedTokens = meter.Cached;
-        row.CompletionTokens = meter.Completion;
-        row.UsageEstimated = !meter.Usage;
-        if (!meter.Usage)
+        (row.PromptTokens, row.CachedTokens, row.CompletionTokens) = (meter.Prompt, meter.Cached, meter.Completion);
+        row.ReasoningTokens = meter.Reasoning;
+        row.UsageEstimated = !meter.Usage && !meter.Timed;
+        if (meter.Error is null && whole && meter.CutShort)
         {
-            // No usage came (the stream cut short): its words, about four characters a token.
-            row.CompletionTokens = (int)Math.Ceiling(meter.Characters / 4.0);
+            meter.Fail("The answer broke off: the model server closed it before its end.");
         }
-        row.Cost = (d.Price ?? new TokenPrice(0, 0, 0)).Cost(row.PromptTokens, row.CachedTokens, row.CompletionTokens);
         if (meter.Error is { } error)
         {
-            (row.Status, row.HttpStatus, row.Error) = (GatewayRequest.Failed, 500, Short(RequestLogWriter.ErrorOf(error) ?? error));
+            (row.Status, row.HttpStatus, row.Error) = (GatewayRequest.Failed, 502, Short(RequestLogWriter.ErrorOf(error) ?? error));
         }
         else if (!whole)
         {
             (row.Status, row.HttpStatus) = (GatewayRequest.Stopped, 499);
         }
+        var count = row.UsageEstimated;
+        var think = meter.Reasoning is null && meter.Thought.Length > 0;
+        if (!count && !think)
+        {
+            Finish(row, d, caller);
+            return;
+        }
+        Interlocked.Increment(ref _queue.Unsaved);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (count)
+                {
+                    row.PromptTokens = await CountPromptAsync(d, asked, CancellationToken.None) ?? Rough(PromptChars(asked));
+                    var said = meter.Said + meter.Thought;
+                    row.CompletionTokens = said.Length == 0 ? 0 : await CountTextAsync(d, said, CancellationToken.None) ?? Rough(meter.Characters);
+                }
+                if (think)
+                {
+                    row.ReasoningTokens = Math.Min(row.CompletionTokens, await CountTextAsync(d, meter.Thought, CancellationToken.None) ?? Rough(meter.Thought.Length));
+                }
+                Finish(row, d, caller);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _queue.Unsaved);
+            }
+        });
+    }
+
+    private void Finish(GatewayRequest row, Deployment d, GatewayCaller caller)
+    {
+        (row.PriceInput, row.PriceCached, row.PriceOutput) = (d.Price?.Input, d.Price?.CachedInput, d.Price?.Output);
+        row.Cost = (d.Price ?? new TokenPrice(0, 0, 0)).Cost(row.PromptTokens, row.CachedTokens, row.CompletionTokens);
         Write(row);
         try
         {
@@ -602,6 +704,78 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
         {
             LogNotBooked(logger, 1, ex.Message);
+        }
+    }
+
+    private static int Rough(long characters) => (int)Math.Min(int.MaxValue, Math.Ceiling(characters / 4.0));
+
+    /// <summary>A request's prompt in characters, its pictures and sound left out (their data is not words).</summary>
+    private static long PromptChars(JsonObject asked)
+    {
+        long Count(JsonNode? n) => n switch
+        {
+            JsonValue v => v.TryGetValue<string>(out var t) && !t.StartsWith("data:", StringComparison.Ordinal) ? t.Length : 0,
+            JsonArray a => a.Sum(Count),
+            JsonObject o => o.Where(p => p.Key != "input_audio").Sum(p => Count(p.Value)),
+            _ => 0,
+        };
+        return Count(asked["messages"]) + Count(asked["tools"]) + Count(asked["prompt"]);
+    }
+
+    /// <summary>
+    /// A request's prompt as its engine counts it (llama.cpp: its chat template applied, then tokenized; vLLM and SGLang:
+    /// tokenized with the messages); null when the server has no tokenizer to ask, or does not answer in time.
+    /// </summary>
+    public async Task<int?> CountPromptAsync(Deployment d, JsonObject chat, CancellationToken ct)
+    {
+        if (chat["messages"] is not JsonArray messages)
+        {
+            return chat["prompt"] is JsonValue v && v.TryGetValue<string>(out var text) ? await CountTextAsync(d, text, ct) : null;
+        }
+        var body = new JsonObject { ["model"] = d.Model, ["messages"] = messages.DeepClone() };
+        if (chat["tools"] is { } tools)
+        {
+            body["tools"] = tools.DeepClone();
+        }
+        if (d.Kind == Deployment.LlamaCpp)
+        {
+            var prompt = (await AskAsync(d, "/apply-template", body, ct))?["prompt"]?.ToString();
+            return prompt is null ? null : await CountTextAsync(d, prompt, ct);
+        }
+        return Llm.Core.Models.EngineKinds.Priority(d.Kind) ? (await AskAsync(d, "/tokenize", body, ct))?["count"]?.GetValue<int>() : null;
+    }
+
+    /// <summary>A text in its model's tokens; null when the server has no tokenizer to ask, or does not answer in time.</summary>
+    public async Task<int?> CountTextAsync(Deployment d, string text, CancellationToken ct)
+    {
+        if (d.Kind == Deployment.LlamaCpp)
+        {
+            return ((await AskAsync(d, "/tokenize", new JsonObject { ["model"] = d.Model, ["content"] = text }, ct))?["tokens"] as JsonArray)?.Count;
+        }
+        return Llm.Core.Models.EngineKinds.Priority(d.Kind)
+            ? (await AskAsync(d, "/tokenize", new JsonObject { ["model"] = d.Model, ["prompt"] = text }, ct))?["count"]?.GetValue<int>()
+            : null;
+    }
+
+    /// <summary>A question to a model's server beside its completions; null when it does not answer it.</summary>
+    private async Task<JsonNode?> AskAsync(Deployment d, string path, JsonObject body, CancellationToken ct)
+    {
+        var root = d.BaseUrl.EndsWith("/v1", StringComparison.Ordinal) ? d.BaseUrl[..^3] : d.BaseUrl;
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(10));
+            using var req = new HttpRequestMessage(HttpMethod.Post, root + path) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
+            if ((d.EngineKey ? engine.Value.ApiKey : d.Key) is { Length: > 0 } bearer)
+            {
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            }
+            using var res = await clients.CreateClient(d.VerifyTls == false ? UpstreamUnchecked : Upstream).SendAsync(req, limit.Token);
+            return res.IsSuccessStatusCode ? JsonNode.Parse(await res.Content.ReadAsStringAsync(limit.Token)) : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return null;
         }
     }
 
@@ -627,6 +801,24 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
             {
                 batch.Add(row);
             }
+            await SaveAsync(batch);
+            Interlocked.Add(ref _queue.Unsaved, -batch.Count);
+        }
+    }
+
+    /// <summary>How long to wait before asking the database again, and how many times, before a batch is given up on.</summary>
+    public static TimeSpan RetryAfter { get; set; } = TimeSpan.FromSeconds(2);
+
+    private const int Tries = 30;
+
+    /// <summary>
+    /// A batch saved: a database that does not answer is asked again (about five minutes in all), and a line it will not
+    /// take is found by saving them one by one, so one bad line never costs the others.
+    /// </summary>
+    private async Task SaveAsync(List<GatewayRequest> batch)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
@@ -635,23 +827,52 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                 var people = await db.Users.AsNoTracking().Where(u => u.NormalizedEmail != null && emails.Contains(u.NormalizedEmail))
                     .Select(u => new { u.Id, u.NormalizedEmail }).ToDictionaryAsync(u => u.NormalizedEmail!, u => u.Id);
                 var tags = new List<(string?, string?)>();
+                var named = batch.Select(r => (r.ConversationId, r.ProjectId, r.ProjectSource)).ToList();
                 foreach (var r in batch)
                 {
                     r.UserId = r.Person is { } p && people.TryGetValue(p.ToUpperInvariant(), out var id) ? id : null;
                     tags.Add((r.ConversationId?.ToString(), r.ProjectId?.ToString()));
                     (r.ConversationId, r.ProjectId) = (null, null);
                 }
-                await Projects.ProjectTags.ResolveAsync(db, scope.ServiceProvider.GetRequiredService<Access.AccessService>(), batch, tags, default);
+                try
+                {
+                    await Projects.ProjectTags.ResolveAsync(db, scope.ServiceProvider.GetRequiredService<Access.AccessService>(), batch, tags, default);
+                }
+                catch
+                {
+                    // Asked again, the line still names what it named.
+                    for (var i = 0; i < batch.Count; i++)
+                    {
+                        (batch[i].ConversationId, batch[i].ProjectId, batch[i].ProjectSource) = named[i];
+                    }
+                    throw;
+                }
+                await scope.ServiceProvider.GetRequiredService<Billing>().ChargeAsync(batch, default);
                 db.GatewayRequests.AddRange(batch);
                 await db.SaveChangesAsync();
+                return;
             }
-            catch (Exception ex) when (ex is DbUpdateException or Npgsql.NpgsqlException or InvalidOperationException)
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { IsTransient: false })
             {
-                LogNotBooked(logger, batch.Count, ex.Message);
+                if (batch.Count == 1)
+                {
+                    LogNotBooked(logger, 1, ex.InnerException.Message);
+                    return;
+                }
+                foreach (var row in batch)
+                {
+                    await SaveAsync([row]);
+                }
+                return;
             }
-            finally
+            catch (Exception ex) when (ex is DbUpdateException or Npgsql.NpgsqlException or InvalidOperationException or TimeoutException)
             {
-                Interlocked.Add(ref _queue.Unsaved, -batch.Count);
+                if (attempt >= Tries)
+                {
+                    LogNotBooked(logger, batch.Count, ex.Message);
+                    return;
+                }
+                await Task.Delay(RetryAfter < TimeSpan.FromSeconds(10) ? RetryAfter * Math.Min(attempt, 5) : RetryAfter);
             }
         }
     }
@@ -686,7 +907,29 @@ public sealed class SseMeter(TimeProvider clock)
     public int Cached { get; private set; }
     public int Completion { get; private set; }
     public bool Usage { get; private set; }
+    /// <summary>The counts are llama.cpp's own, from the last chunk that came (no usage followed: it was stopped early).</summary>
+    public bool Timed { get; private set; }
+    /// <summary>The reasoning tokens the engine says it wrote; null when it does not say.</summary>
+    public int? Reasoning { get; private set; }
     public bool Done { get; private set; }
+    private bool _finished;
+    private readonly StringBuilder _said = new();
+    private readonly StringBuilder _thought = new();
+
+    /// <summary>The answer's words and tool calls, and its thinking (each at most a million characters), to count when the engine gives no usage.</summary>
+    public string Said => _said.ToString();
+    public string Thought => _thought.ToString();
+
+    /// <summary>A stream that began and never said it was finished.</summary>
+    public bool CutShort => _lines && !Done && !_finished && !Usage;
+
+    private static void Keep(StringBuilder into, string text)
+    {
+        if (into.Length + text.Length <= 1_000_000)
+        {
+            into.Append(text);
+        }
+    }
     public long Characters { get; private set; }
     public DateTimeOffset? FirstToken { get; private set; }
     public string? Error { get; private set; }
@@ -720,8 +963,11 @@ public sealed class SseMeter(TimeProvider clock)
                     Error = err.ToJsonString();
                 }
                 var choice = answer["choices"]?[0];
-                Characters += (choice?["message"]?["content"] as JsonValue)?.ToString().Length ?? 0;
-                Characters += (choice?["text"] as JsonValue)?.ToString().Length ?? 0;
+                var content = (choice?["message"]?["content"] as JsonValue)?.ToString() ?? (choice?["text"] as JsonValue)?.ToString() ?? "";
+                var thought = (choice?["message"]?["reasoning_content"] as JsonValue)?.ToString() ?? "";
+                Keep(_said, content);
+                Keep(_thought, thought);
+                Characters += content.Length + thought.Length;
                 Done = true;
             }
         }
@@ -741,6 +987,10 @@ public sealed class SseMeter(TimeProvider clock)
         Prompt = Int(u["prompt_tokens"]);
         Completion = Int(u["completion_tokens"]);
         Cached = Int(u["prompt_tokens_details"]?["cached_tokens"]);
+        if (u["completion_tokens_details"]?["reasoning_tokens"] is { } reasoning)
+        {
+            Reasoning = Int(reasoning);
+        }
     }
 
     public void Read(ReadOnlySpan<byte> bytes)
@@ -802,20 +1052,41 @@ public sealed class SseMeter(TimeProvider clock)
             return;
         }
         Usage_(chunk?["usage"] as JsonObject);
-        if (chunk?["timings"] is JsonObject tm && Cached == 0 && tm["cache_n"] is { } cacheN)
+        if (chunk?["timings"] is JsonObject tm && !Usage)
         {
-            Cached = Int(cacheN);
+            if (tm["prompt_n"] is { } read && tm["predicted_n"] is { } written)
+            {
+                Timed = true;
+                (Cached, Completion) = (Int(tm["cache_n"]), Int(written));
+                Prompt = Int(read) + Cached;
+            }
+            else if (tm["cache_n"] is { } cacheN)
+            {
+                Cached = Int(cacheN);
+            }
+        }
+        else if (chunk?["timings"] is JsonObject last && Cached == 0 && last["cache_n"] is { } lastCache)
+        {
+            Cached = Int(lastCache);
+        }
+        if (chunk?["choices"] is JsonArray { Count: > 0 } ends && ends[0]?["finish_reason"] is JsonValue)
+        {
+            _finished = true;
         }
         if (chunk?["choices"] is JsonArray { Count: > 0 } legacy && legacy[0]?["text"] is JsonValue words && words.ToString().Length > 0)
         {
             FirstToken ??= clock.GetUtcNow();
+            Keep(_said, words.ToString());
             Characters += words.ToString().Length;
         }
         if (chunk?["choices"] is JsonArray { Count: > 0 } choices && choices[0]?["delta"] is JsonObject delta)
         {
-            var said = (delta["content"] as JsonValue)?.ToString().Length ?? 0;
-            said += (delta["reasoning_content"] as JsonValue)?.ToString().Length ?? 0;
-            said += delta["tool_calls"]?.ToJsonString().Length ?? 0;
+            var content = (delta["content"] as JsonValue)?.ToString() ?? "";
+            var thought = (delta["reasoning_content"] as JsonValue)?.ToString() ?? "";
+            var calls = string.Concat((delta["tool_calls"] as JsonArray ?? []).Select(c => c?["function"]?["name"]?.ToString() + c?["function"]?["arguments"]?.ToString()));
+            Keep(_said, content + calls);
+            Keep(_thought, thought);
+            var said = content.Length + thought.Length + (delta["tool_calls"]?.ToJsonString().Length ?? 0);
             if (said > 0)
             {
                 FirstToken ??= clock.GetUtcNow();
@@ -879,6 +1150,11 @@ internal sealed class TimedStream(Stream inner, SseMeter meter, TimeProvider clo
                 : $"The model did not start its answer within {ModelGateway.Said(firstByte)}.";
             meter.Fail(why);
             throw new IOException(why);
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException && !cancellationToken.IsCancellationRequested)
+        {
+            meter.Fail($"The answer broke off: {e.Message}");
+            throw;
         }
     }
 
@@ -961,6 +1237,69 @@ internal sealed class MeteredStream(Stream inner, SseMeter meter, Action<bool> e
     public override async ValueTask DisposeAsync()
     {
         End(false);
+        await inner.DisposeAsync();
+        await base.DisposeAsync();
+    }
+}
+
+/// <summary>A stream whose end is told once: read to its end, disposed before it, or broken (with why).</summary>
+internal sealed class EndedStream(Stream inner, Action<bool, string?> ended) : Stream
+{
+    private int _ended;
+
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() { }
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var n = await inner.ReadAsync(buffer, cancellationToken);
+            if (n == 0 && buffer.Length > 0)
+            {
+                End(true, null);
+            }
+            return n;
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException && !cancellationToken.IsCancellationRequested)
+        {
+            End(false, e.Message);
+            throw;
+        }
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    private void End(bool whole, string? failure)
+    {
+        if (Interlocked.Exchange(ref _ended, 1) == 0)
+        {
+            ended(whole, failure);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            End(false, null);
+            inner.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        End(false, null);
         await inner.DisposeAsync();
         await base.DisposeAsync();
     }

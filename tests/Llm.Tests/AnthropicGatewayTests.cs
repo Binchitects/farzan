@@ -4,6 +4,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Llm.Api.Gateway.Protocols;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Llm.Tests;
@@ -103,6 +105,17 @@ public sealed class AnthropicGatewayTests(AppFixture app)
         Assert.StartsWith("event: message_start", events, StringComparison.Ordinal);
         Assert.Contains("event: content_block_delta", events, StringComparison.Ordinal);
         Assert.EndsWith("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n", events, StringComparison.Ordinal);
+        // The ledger books them as Anthropic's, each under its request log line's id.
+        await f.Services.GetRequiredService<Llm.Api.Gateway.ModelGateway>().FlushAsync(default);
+        await f.Services.GetRequiredService<Llm.Api.Gateway.RequestLogWriter>().FlushAsync();
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
+            var booked = await db.GatewayRequests.AsNoTracking().Where(r => r.Surface == "api").ToListAsync();
+            Assert.Equal(["anthropic", "anthropic"], booked.Select(r => r.Protocol));
+            var lines = await db.RequestLog.AsNoTracking().Select(p => p.Id).ToListAsync();
+            Assert.Equal(booked.Select(r => r.Id).Order(), lines.Order());
+        }
 
         var (counted, count) = await SendAsync("/v1/messages/count_tokens", """{"model":"Qwen3.8-Flash-Next","messages":[{"role":"user","content":"How many tokens is this?"}]}""");
         Assert.Equal(HttpStatusCode.OK, counted);

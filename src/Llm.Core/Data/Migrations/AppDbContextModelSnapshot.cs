@@ -2703,6 +2703,9 @@ namespace Llm.Core.Data.Migrations
                     b.Property<int?>("PromptTokens")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("SeenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -5852,6 +5855,62 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("deck_versions", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Gateway.AccountEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("ReversesId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReversesId")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "At");
+
+                    b.ToTable("account_entries", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Gateway.ApiKey", b =>
                 {
                     b.Property<string>("Hash")
@@ -5935,6 +5994,34 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("api_keys", "gateway");
+                });
+
+            modelBuilder.Entity("Llm.Core.Gateway.BillingAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<bool>("Prepaid")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "SubjectId")
+                        .IsUnique();
+
+                    b.ToTable("billing_accounts", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Gateway.CostRecalculationJob", b =>
@@ -6038,6 +6125,10 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
                     b.Property<short>("Attempts")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
@@ -6100,6 +6191,10 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("fallback_from");
 
+                    b.Property<decimal?>("FirstCost")
+                        .HasColumnType("numeric")
+                        .HasColumnName("first_cost");
+
                     b.Property<DateTimeOffset?>("FirstTokenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_token_at");
@@ -6133,6 +6228,18 @@ namespace Llm.Core.Data.Migrations
                     b.Property<int?>("Pictures")
                         .HasColumnType("integer")
                         .HasColumnName("pictures");
+
+                    b.Property<decimal?>("PriceCached")
+                        .HasColumnType("numeric")
+                        .HasColumnName("price_cached");
+
+                    b.Property<decimal?>("PriceInput")
+                        .HasColumnType("numeric")
+                        .HasColumnName("price_input");
+
+                    b.Property<decimal?>("PriceOutput")
+                        .HasColumnType("numeric")
+                        .HasColumnName("price_output");
 
                     b.Property<string>("ProjectFit")
                         .HasMaxLength(12)
@@ -6168,8 +6275,8 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnName("reasoning_tokens");
 
                     b.Property<string>("Refusal")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("refusal");
 
                     b.Property<double?>("Seconds")
@@ -6208,6 +6315,10 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnName("total_tokens")
                         .HasComputedColumnSql("prompt_tokens + completion_tokens", true);
 
+                    b.Property<decimal?>("UnitPrice")
+                        .HasColumnType("numeric")
+                        .HasColumnName("unit_price");
+
                     b.Property<bool>("UsageEstimated")
                         .HasColumnType("boolean")
                         .HasColumnName("usage_estimated");
@@ -6217,6 +6328,11 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .HasFilter("account_id IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("AccountId"), new[] { "Cost" });
 
                     b.HasIndex("ConversationId")
                         .HasFilter("conversation_id IS NOT NULL");
@@ -10524,6 +10640,15 @@ namespace Llm.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("DeckId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Gateway.AccountEntry", b =>
+                {
+                    b.HasOne("Llm.Core.Gateway.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
