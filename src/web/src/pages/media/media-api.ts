@@ -11,17 +11,20 @@ export interface MediaConfig {
   enlarge: boolean
   /** The studio server's: a picture's background taken away, speech in a voice from a sample, music. */
   cutout: boolean
+  /** 3D models: fine in shape, and quick with the picture's colours. */
+  model3d?: boolean
+  quick3d?: boolean
   voice: boolean
   music: boolean
   going: number
   mostGoing: number
 }
 
-export type MediaAction = 'make' | 'edit' | 'vary' | 'enlarge' | 'move' | 'cutout' | 'speak' | 'music' | 'story' | 'draw' | 'trace' | 'reshape' | 'animate' | 'export' | 'upload'
+export type MediaAction = 'make' | 'edit' | 'vary' | 'enlarge' | 'move' | 'cutout' | 'speak' | 'music' | 'story' | 'draw' | 'trace' | 'reshape' | 'animate' | 'export' | 'model3d' | 'upload'
 
 export interface MediaItem {
   id: string
-  kind: 'picture' | 'video' | 'sound' | 'vector'
+  kind: 'picture' | 'video' | 'sound' | 'vector' | 'model'
   action: MediaAction
   prompt: string | null
   parentId: string | null
@@ -82,7 +85,7 @@ export interface MediaJobRequest {
 
 export const mediaConfigQuery = queryOptions({ queryKey: ['media', 'config'], queryFn: ({ signal }) => api<MediaConfig>('/api/media', { signal }) })
 
-export type Shown = 'all' | 'picture' | 'video' | 'sound' | 'vector'
+export type Shown = 'all' | 'picture' | 'video' | 'sound' | 'vector' | 'model'
 
 export const mediaItemsQuery = (kind: Shown) =>
   infiniteQueryOptions({
@@ -128,6 +131,7 @@ export const actionNames: Record<MediaAction, string> = {
   cutout: 'Background taken away',
   speak: 'Spoken',
   music: 'Music',
+  model3d: 'A 3D model',
   story: 'A video',
   draw: 'Drawn as SVG',
   trace: 'Traced into SVG',
@@ -193,6 +197,7 @@ export const working: Record<MediaJob['action'], string> = {
   cutout: 'Taking the background away',
   speak: 'Speaking',
   music: 'Making music',
+  model3d: 'Making a 3D model',
   draw: 'Drawing',
   trace: 'Tracing',
   reshape: 'Changing the drawing',

@@ -130,7 +130,7 @@ without `/v1`):
 | `/v1/chat/completions` | the key's line, the answer cache (when on), the request log, the model's line with the chat's answers, the session's engine slot | the model's engine or GPU server |
 | `/v1/messages`, `/v1/responses`, `/v1/completions` | the key's line; Anthropic's messages and the Responses protocol turned into a chat completion and back; not cached | the model's engine or GPU server |
 | `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/images/generations` | the person's voice and language; the picture credit, the picture model loaded first; booked per character, second and picture | the speech or picture server |
-| `/v1/videos`, `/v1/audio/music` (and `/{id}`, `/{id}/content`, `/{id}/events`) | a job: made in the background by the media studio's machinery, asked for or followed as server-sent events, fetched; booked per second to the key | the video or studio server |
+| `/v1/videos`, `/v1/audio/music`, `/v1/3d/generations` (and `/{id}`, `/{id}/content`, `/{id}/events`) | a job: made in the background by the media studio's machinery, asked for or followed as server-sent events, fetched; booked per second to the key | the video or studio server |
 | `/v1/images/edits`, `/v1/images/cutout`, `/v1/images/upscale` | the same, answered with the picture once it is made | the picture or studio server |
 | `/v1/messages/count_tokens` | the key's line; tokens counted by the engine's own tokenizer | the engine |
 | `/v1/models`, `/v1/models/{id}`, `/v1/model/info` | the models the key may use, with each one's window, longest answer, modalities, abilities and prices (under the names OpenAI, OpenRouter, vLLM, Anthropic and Groq give them). The app's own embeddings model is not listed, and `/v1/embeddings` is not served to keys | the app |
@@ -199,7 +199,7 @@ features it requires.
 | `browser` | no | `browser` | the browser agent (Chromium) |
 | `3d` | no | `blender` | 3D models |
 | `lean` | no | `lean` | proofs checked by Lean 4 and Mathlib (requires `lab`) |
-| `studio` | no | `studio` | the media studio's own models: cutouts, voices, music (requires `media`) |
+| `studio` | no | `studio` | the media studio's own models: cutouts, voices, music, 3D models (requires `media`) |
 | `laya` | no | `laya` | typed decisions on the CPU |
 | `scanners` | no | `scanners` | security scanners for code reviews (requires `core-intel`) |
 | `monitoring` | yes | `prometheus`, `alertmanager`, `loki`, `alloy`, `node-exporter`, `cpu-temp-exporter` | dashboards, logs and alerts |
@@ -305,7 +305,7 @@ them, else to llama.cpp's router.
 | other GPU servers | none here | registered at the gateway and checked, never loaded or unloaded (Admin → Models → Other servers and providers; their keys kept encrypted) | another vLLM, SGLang, TGI, Ollama, or a cloud |
 | pictures, video | `imagegen`, `videogen` | a control file each in `engine` (on or off, the model, the GPU); `services/sd-serve.sh` follows it and writes its status into `media-status` | stable-diffusion.cpp |
 | speech | `audio` | its own API: models loaded and unloaded | speaches: Whisper, Kokoro |
-| studio | `studio` | its own API; one model at a time, unloaded when idle | cutouts, voices from a sample, music, segments |
+| studio | `studio` | its own API; one model at a time, unloaded when idle | cutouts, voices from a sample, music, segments, 3D models |
 | embeddings | `embed` | nothing: it waits for its file | `nomic-embed-text`, on the CPU |
 
 - **Keys.** The engines take `ENGINE_KEY` from their environment, never from
@@ -541,6 +541,8 @@ then removed.
 - `POST /v1/videos` (`model`, `prompt`, `seconds`, `size`, an optional
   `input_reference` picture) and `POST /v1/audio/music` (`prompt`, `lyrics`,
   `seconds`) answer at once with the job (`video_…`, `music_…`).
+  `POST /v1/3d/generations` (`prompt`, or a picture as `image`; `model` TripoSG or
+  TripoSR) works the same way (`model_…`) and gives a GLB, booked per model.
   `GET /v1/videos/{id}` says where it is (`queued`, `in_progress`,
   `completed`, `failed`), `/events` follows it as server-sent events,
   `/content` gives the file, `DELETE` removes it. Only its person's keys see it.

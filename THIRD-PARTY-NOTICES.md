@@ -520,6 +520,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `diffusers` | 0.41.0 | Apache-2.0 |
 | `duckdb` | 1.5.5 | MIT |
 | `einops` | 0.8.2 | MIT |
+| `fast-simplification` | 0.2.0 | MIT |
 | `fastapi` | 0.136.3 | MIT |
 | `flashlib` | 0.4.0 | Apache-2.0 |
 | `geopandas` | 1.2.1 | BSD-3-Clause |
@@ -529,6 +530,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `holidays` | 0.105 | MIT |
 | `huggingface_hub` | 1.33.0 | Apache-2.0 |
 | `imageio` | 2.38.2 | BSD-2-Clause |
+| `jaxtyping` | 0.3.11 | MIT |
 | `jinja2` | 3.1.6 | BSD-3-Clause |
 | `kornia` | 0.8.3 | Apache-2.0 |
 | `laya` | 0.3.27 | Apache-2.0 |
@@ -610,6 +612,8 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `torchvision` | 0.26.0 | BSD-3-Clause |
 | `transformers` | 5.17.0 | Apache-2.0 |
 | `transformers` | 5.18.0 | Apache-2.0 |
+| `trimesh` | 5.2.5 | MIT |
+| `typeguard` | 4.7.0 | MIT |
 | `tzdata` | 2026.6 | Apache-2.0 |
 | `uvicorn` | 0.54.0 | BSD-3-Clause |
 | `vllm-gguf-plugin` | 0.0.5 | Apache-2.0 |
@@ -630,6 +634,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `ollama` | 0.40.21 | MIT |
 | `opengrep` | 1.33.1 | LGPL-2.1-only |
 | `sglang` | 1.0.0 | Apache-2.0 |
+| `triposr` | 107cefdc244c39106fa830359024f6a2f1c78871 | MIT |
 | `trivy` | 0.76.2 | Apache-2.0 |
 | `vllm` | 0.34.0 | Apache-2.0 |
 | `vllm-looped-qwen38` | 0.3.1 | MIT |

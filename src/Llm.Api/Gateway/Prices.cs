@@ -35,6 +35,7 @@ public sealed class PriceOptions
 
     /// <summary>Per minute of music the media studio's music model makes.</summary>
     public decimal PerMusicMinute { get; set; } = 0.06m;
+    public decimal Per3dModel { get; set; } = 0.10m;
 }
 
 /// <summary>A chat model's prices, in dollars per million tokens: prompt tokens read, prompt tokens from the cache, tokens written.</summary>

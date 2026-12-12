@@ -12,7 +12,8 @@ namespace Llm.Api.Media;
 /// model made from words, "compositeWithTrainedAlgorithmicMedia" for a picture of the person's that a model changed. Where
 /// XMP's own spec (part 3) puts it: a PNG gets an iTXt chunk after its header, a JPEG an APP1 segment after its start, an
 /// MP3 a PRIV frame in its ID3v2 tag, an MP4 or a QuickTime movie a uuid box at its end, a WAV or an AVI a _PMX chunk at its
-/// end. WebM has no place for XMP: it gets a Matroska tag, DIGITAL_SOURCE_TYPE, at the end of its segment. What is added
+/// end. WebM has no place for XMP: it gets a Matroska tag, DIGITAL_SOURCE_TYPE, at the end of its segment. A 3D model in GLB says it in its asset's extras (digitalSourceType); a binary STL in its
+/// 80-byte header. What is added
 /// at the end leaves every offset before it as it was. Other formats, and a file whose layout is not the plain one (an
 /// MP3's tag unsynchronised, an MP4 whose last box runs to the end), are left as they are.
 /// </summary>
@@ -45,6 +46,9 @@ public static class AiMark
             "video/mp4" or "video/quicktime" when Boxes(data) => [.. data, .. Box(xmp)],
             "audio/wav" or "video/x-msvideo" when Riff(data) => Riff(data, xmp),
             "video/webm" => WebM(data, composite ? Composite : Generated),
+            "model/gltf-binary" => Glb(data, composite ? Composite : Generated),
+            // A binary STL's header is free text of 80 bytes (an ASCII one starts "solid" and has no such place).
+            "model/stl" when data.Length >= 84 && !data.AsSpan().StartsWith("solid"u8) => Stl(data, composite ? Composite : Generated),
             _ => data,
         };
     }
@@ -52,6 +56,51 @@ public static class AiMark
     /// <summary>Whether it says it was made, or changed, by a model.</summary>
     public static bool IsMarked(ReadOnlySpan<byte> data) => data.IndexOf("digitalsourcetype/trainedAlgorithmicMedia"u8) >= 0
         || data.IndexOf("digitalsourcetype/compositeWithTrainedAlgorithmicMedia"u8) >= 0;
+
+    private static byte[] Stl(byte[] stl, string sourceType)
+    {
+        var header = new byte[80];
+        Encoding.ASCII.GetBytes(sourceType).CopyTo(header, 0);
+        return [.. header, .. stl.AsSpan(80)];
+    }
+
+    /// <summary>The GLB with the mark in its JSON chunk's asset.extras; one not laid out as a GLB is left as it is.</summary>
+    private static byte[] Glb(byte[] glb, string sourceType)
+    {
+        if (glb.Length < 20 || !glb.AsSpan(0, 4).SequenceEqual("glTF"u8) || !glb.AsSpan(16, 4).SequenceEqual("JSON"u8)
+            || BinaryPrimitives.ReadUInt32LittleEndian(glb.AsSpan(12)) is var length && length > glb.Length - 20)
+        {
+            return glb;
+        }
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(glb.AsSpan(20, (int)length)) is not System.Text.Json.Nodes.JsonObject root
+                || root["asset"] is not System.Text.Json.Nodes.JsonObject asset)
+            {
+                return glb;
+            }
+            var extras = asset["extras"] as System.Text.Json.Nodes.JsonObject;
+            if (extras is null)
+            {
+                asset["extras"] = extras = [];
+            }
+            extras["digitalSourceType"] = sourceType;
+            extras["creatorTool"] = Brand.Product;
+            // As it is written: the URL's slashes not escaped, so it is found again; padded to four bytes with spaces.
+            var json = Encoding.UTF8.GetBytes(root.ToJsonString());
+            var padded = new byte[(json.Length + 3) / 4 * 4];
+            padded.AsSpan().Fill((byte)' ');
+            json.CopyTo(padded, 0);
+            var head = glb[..20];
+            BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(8), (uint)(glb.Length - (int)length + padded.Length));
+            BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(12), (uint)padded.Length);
+            return [.. head, .. padded, .. glb.AsSpan(20 + (int)length)];
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return glb;
+        }
+    }
 
     private static byte[] Png(byte[] png, byte[] xmp)
     {

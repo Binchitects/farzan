@@ -11,6 +11,7 @@ encoder) and where the things named are in a picture (CLIPSeg).
     POST /v1/cutout   a picture's bytes   -> image/png, its background transparent
     POST /v1/speak    {"text", "voice", "exaggeration"}                  -> audio/mpeg
     POST /v1/music    {"prompt", "lyrics", "seconds", "steps", "seed"}    -> audio/mpeg
+    POST /v1/3d       {"image", "model", "faces", "seed"}                 -> model/gltf-binary: the object in the picture
     POST /v1/speakers {"audio", "segments": [[start, end]...], "speakers"} -> {"speakers": [n...], "count"}: who spoke each
     POST /v1/segment  {"picture", "labels": [...]}  -> {"masks": [png...], "strength": [...]}: where each thing is in a picture (scores, -10 to 6)
 
@@ -39,6 +40,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image
 
+import three_d
+
 STUDIO_DIR = os.environ.get("STUDIO_DIR", "/models/studio")
 IDLE = float(os.environ.get("STUDIO_IDLE", "180"))
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -49,6 +52,10 @@ MODELS = {
     "voice": ("chatterbox", ["t3_cfg.safetensors", "s3gen.safetensors", "ve.safetensors", "tokenizer.json", "conds.pt"], 4500),
     "music": ("ace-step", ["ace_step_transformer/diffusion_pytorch_model.safetensors", "music_dcae_f8c8/diffusion_pytorch_model.safetensors",
                            "music_vocoder/diffusion_pytorch_model.safetensors", "umt5-base/model.safetensors"], 10000),
+    # 3D from a picture: quick with colours, or finer in shape (three_d.py).
+    "triposr": ("triposr", ["config.yaml", "model.ckpt", "dino/config.json"], 7000),
+    "triposg": ("triposg", ["model_index.json", "transformer/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
+                            "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"], 9000),
     # On the CPU, loaded apart from the others (not one of the GPU's turns).
     "segment": ("clipseg", ["model.safetensors", "config.json", "preprocessor_config.json", "vocab.json", "merges.txt", "tokenizer_config.json"], 0),
 }
@@ -119,6 +126,8 @@ def _load(kind: str):
         model = AutoModelForImageSegmentation.from_pretrained(path, trust_remote_code=True).to(DEVICE).eval()
         if DEVICE == "cuda":
             model.half()
+    elif kind in ("triposr", "triposg"):
+        model = three_d.load(kind, path, DEVICE)
     elif kind == "voice":
         from chatterbox.tts import ChatterboxTTS
         model = ChatterboxTTS.from_local(path, DEVICE)
@@ -197,6 +206,21 @@ async def refused(_: Request, e: Refused):
     return _error(e.status, str(e))
 
 
+def _alpha(rgb: Image.Image) -> Image.Image:
+    """What of a picture is its object (BiRefNet lite): white where it is, black behind it."""
+
+    def run(model):
+        x = torch.from_numpy(np.asarray(rgb.resize((1024, 1024), Image.BILINEAR), dtype=np.float32) / 255.0)
+        x = (x - torch.tensor([0.485, 0.456, 0.406])) / torch.tensor([0.229, 0.224, 0.225])
+        x = x.permute(2, 0, 1).unsqueeze(0).to(DEVICE)
+        if DEVICE == "cuda":
+            x = x.half()
+        mask = model(x)[-1].sigmoid()[0, 0].float().cpu().numpy()
+        return Image.fromarray((mask * 255).clip(0, 255).astype(np.uint8)).resize(rgb.size, Image.BILINEAR)
+
+    return _work("cutout", run)
+
+
 @app.post("/v1/cutout")
 async def cutout(request: Request):
     body = await request.body()
@@ -211,21 +235,67 @@ async def cutout(request: Request):
         return _error(400, f"The picture is larger than {MAX_SIDE} pixels a side.")
     rgb = picture.convert("RGB")
 
-    def run(model):
-        x = torch.from_numpy(np.asarray(rgb.resize((1024, 1024), Image.BILINEAR), dtype=np.float32) / 255.0)
-        x = (x - torch.tensor([0.485, 0.456, 0.406])) / torch.tensor([0.229, 0.224, 0.225])
-        x = x.permute(2, 0, 1).unsqueeze(0).to(DEVICE)
-        if DEVICE == "cuda":
-            x = x.half()
-        mask = model(x)[-1].sigmoid()[0, 0].float().cpu().numpy()
-        return Image.fromarray((mask * 255).clip(0, 255).astype(np.uint8)).resize(rgb.size, Image.BILINEAR)
-
-    alpha = _work("cutout", run)
+    alpha = _alpha(rgb)
     out = rgb.copy()
     out.putalpha(alpha)
     png = io.BytesIO()
     out.save(png, "PNG", optimize=False, compress_level=6)
     return Response(png.getvalue(), media_type="image/png")
+
+
+@app.post("/v1/3d")
+async def model3d(request: Request):
+    try:
+        body = await request.json()
+        raw = base64.b64decode(body.get("image") or "", validate=False)
+        kind = body.get("model") or "triposg"
+        faces = min(max(int(body.get("faces") or 200_000), 1_000), 1_000_000)
+        seed = int(body.get("seed") or 42)
+    except Exception:
+        return _error(400, "Send JSON: image (base64), model (triposr or triposg) and, if wanted, faces.")
+    if kind not in ("triposr", "triposg"):
+        return _error(400, "The model is triposr or triposg.")
+    if not raw or len(raw) > MAX_PICTURE:
+        return _error(400, "Send a picture of at most 30 MB.")
+    try:
+        picture = Image.open(io.BytesIO(raw))
+        picture.load()
+    except Exception:
+        return _error(400, "This is not a picture this reads (PNG, JPEG, WebP).")
+    if max(picture.size) > MAX_SIDE:
+        return _error(400, f"The picture is larger than {MAX_SIDE} pixels a side.")
+    picture = picture.convert("RGBA")
+    picture.thumbnail((2048, 2048))
+    try:
+        # A picture with its background already taken away is used as it is.
+        if np.asarray(picture)[:, :, 3].min() > 250:
+            picture.putalpha(_alpha(picture.convert("RGB")))
+        glb, count = _work(kind, lambda model: three_d.make(kind, model, picture, DEVICE, faces, seed))
+    except ValueError as e:
+        return _error(422, str(e))
+    return Response(glb, media_type="model/gltf-binary", headers={"X-Faces": str(count)})
+
+
+@app.post("/v1/3d/print")
+async def model_print(request: Request):
+    """A GLB as an STL to print: its longest side the length asked (mm), Z up, standing on the plate."""
+    try:
+        body = await request.json()
+        raw = base64.b64decode(body.get("glb") or "", validate=False)
+        millimetres = min(max(int(body.get("millimetres") or 100), 10), 1000)
+        import trimesh
+
+        mesh = trimesh.load(io.BytesIO(raw), file_type="glb", force="mesh")
+        assert len(mesh.faces)
+    except Exception:
+        return _error(400, "Send JSON: glb (base64) and millimetres.")
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0]))
+    mesh.apply_scale(millimetres / float(max(mesh.extents)))
+    mesh.apply_translation([-mesh.centroid[0], -mesh.centroid[1], -mesh.bounds[0][2]])
+    trimesh.repair.fill_holes(mesh)
+    out = io.BytesIO()
+    mesh.export(out, file_type="stl")
+    return Response(out.getvalue(), media_type="model/stl")
 
 
 # Who spoke: each part's voice as Chatterbox's voice encoder hears it (on the CPU: it is small), the parts grouped by how

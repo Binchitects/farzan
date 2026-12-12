@@ -31,6 +31,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
     /// <summary>Speech in a voice from a sample (LiteLLM's name for speech), and music (the app's own name), made by the studio server.</summary>
     public const string SpeechCall = "aspeech";
     public const string MusicCall = "amusic_generation";
+    public const string ModelCall = "a3d_generation";
 
     /// <summary>
     /// A clip made for a person (in a chat or the media studio): in the ledger as the chat's request (its person), with its
@@ -45,6 +46,9 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         BookAsync(PictureCall, Models.MediaModels.ImageUrl, email, model, cost, start, end, new JsonObject { ["pictures"] = count }, by, ct);
 
     /// <summary>A sound the studio server made for a person: speech (its characters kept) or music (its seconds kept).</summary>
+    public Task Book3dAsync(string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Booker? by = null) =>
+        BookAsync(ModelCall, Models.MediaModels.StudioUrl, email, model, cost, start, end, new JsonObject { ["models_3d"] = 1 }, by, ct);
+
     public Task BookSoundAsync(string call, string email, string model, double amount, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct,
         Booker? by = null) =>
         BookAsync(call, Models.MediaModels.StudioUrl, email, model, cost, start, end,
@@ -55,7 +59,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
     {
         try
         {
-            var id = $"arena-{call switch { VideoCall => "video", PictureCall => "picture", SpeechCall => "speech", _ => "music" }}-{Guid.NewGuid():N}";
+            var id = $"arena-{call switch { VideoCall => "video", PictureCall => "picture", SpeechCall => "speech", ModelCall => "model", _ => "music" }}-{Guid.NewGuid():N}";
             await LedgerAsync(id, call, apiBase, email, model, cost, start, end, metadata, by, ct);
         }
         catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
@@ -76,8 +80,8 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         var row = new Llm.Core.Gateway.GatewayRequest
         {
             Id = by?.Line ?? Guid.CreateVersion7(), StartedAt = start, EndedAt = end, DurationMs = (int)Math.Max(0, (end - start).TotalMilliseconds), Surface = by?.Surface ?? "media",
-            Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", _ => "music" }, Protocol = "internal",
-            CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
+            Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", ModelCall => "3d", _ => "music" }, Protocol = "internal",
+            CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", ModelCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
             Model = model, Deployment = Uri.TryCreate(apiBase, UriKind.Absolute, out var u) ? u.Authority : null, Cost = cost,
             Seconds = metadata["video_seconds"]?.GetValue<double>() ?? metadata["music_seconds"]?.GetValue<double>(),
             Pictures = metadata["pictures"]?.GetValue<int>(), Characters = metadata["characters"] is { } c ? (int)c.GetValue<double>() : null,
@@ -109,14 +113,14 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
               select * from unnest(@names::text[], @input::numeric[], @cached::numeric[], @output::numeric[]) as t(name, i, c, o)
             ), r as (
               select g.id, g.cost as old, g.started_at, g.model, g.person,
-                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music') then coalesce(p.i, @di) end as pi,
-                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music') then coalesce(p.c, @dc) end as pc,
-                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music') then coalesce(p.o, @do) end as po,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') then coalesce(p.i, @di) end as pi,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') then coalesce(p.c, @dc) end as pc,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') then coalesce(p.o, @do) end as po,
                 case g.call when 'image' then case when g.cost = 0 then @image end when 'video' then @video end as unit,
                 case
                   when g.call = 'image' then case when g.cost = 0 then @image else g.cost end
                   when g.call = 'video' and g.seconds is not null then g.seconds::numeric * @video
-                  when g.call in ('speech', 'transcription', 'video', 'music') then null
+                  when g.call in ('speech', 'transcription', 'video', 'music', '3d') then null
                   else (greatest(g.prompt_tokens - least(g.cached_tokens, g.prompt_tokens), 0) * coalesce(p.i, @di)
                         + least(g.cached_tokens, g.prompt_tokens) * coalesce(p.c, @dc)
                         + g.completion_tokens * coalesce(p.o, @do)) / 1000000

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, Brush, Download, Eraser, Expand, Film, ImagePlus, Images, Music, Palette, PenTool, Play, Scissors, Sparkles, Trash2, Undo2, Upload, Wand2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { AudioLines, Box, Brush, Download, Eraser, Expand, Film, ImagePlus, Images, Music, Palette, PenTool, Play, Scissors, Sparkles, Trash2, Undo2, Upload, Wand2, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
 import { Segmented } from '@/components/app/segmented'
@@ -26,13 +26,17 @@ import {
   type MediaConfig, type MediaItem, type MediaJob, type MediaJobRequest, type Shown,
 } from './media-api'
 import { PaintLayer, type PaintHandle } from './paint'
+import { Model3dForm, Model3dFromPicture } from './model3d'
 import { MusicForm, SpeakForm } from './sound'
 import { StoryEditor, StoryForm, StoryList } from './story'
 import { VectorEditor, VectorForm } from './vector'
 
+/** The 3D viewer, loaded when a model is shown. */
+const ModelViewer = lazy(() => import('../chat/model-viewer'))
+
 /** What a job makes, as the gallery shows it. */
 const kindOf = (action: MediaJob['action']): Shown =>
-  action === 'move' ? 'video' : action === 'speak' || action === 'music' ? 'sound' : ['draw', 'trace', 'reshape', 'animate', 'export'].includes(action) ? 'vector' : 'picture'
+  action === 'move' ? 'video' : action === 'model3d' ? 'model' : action === 'speak' || action === 'music' ? 'sound' : ['draw', 'trace', 'reshape', 'animate', 'export'].includes(action) ? 'vector' : 'picture'
 
 const shapes = [
   { value: 'square', label: 'Square', width: 1024, height: 1024 },
@@ -68,6 +72,7 @@ function CreateCard({ config, onStory }: { config: MediaConfig; onStory: (id: st
     ...(config.video && config.picture ? [{ value: 'video', label: 'Video' }] : []),
     ...(config.voice ? [{ value: 'speech', label: 'Speech' }] : []),
     ...(config.music ? [{ value: 'music', label: 'Music' }] : []),
+    ...(config.model3d || config.quick3d ? [{ value: 'model', label: '3D' }] : []),
   ]
   return (
     <Card>
@@ -81,6 +86,8 @@ function CreateCard({ config, onStory }: { config: MediaConfig; onStory: (id: st
           <SpeakForm />
         ) : mode === 'music' ? (
           <MusicForm />
+        ) : mode === 'model' ? (
+          <Model3dForm config={config} />
         ) : (
           <MakeForm config={config} />
         )}
@@ -196,11 +203,14 @@ function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
             {item.action === 'music' ? <Music className="size-8 text-violet-700 dark:text-violet-300" aria-hidden="true" /> : <AudioLines className="size-8 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />}
             <span className="line-clamp-3 text-xs text-foreground/80">{label}</span>
           </span>
+        ) : item.kind === 'model' && !item.thumb ? (
+          <Box className="m-auto size-10 text-muted-foreground" aria-hidden="true" />
         ) : (
           <img src={thumbUrl(item)} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         )}
         <span className="absolute inset-x-0 bottom-0 flex items-end gap-1.5 bg-gradient-to-t from-black/70 to-transparent p-2 pt-8 text-left text-xs text-white opacity-90 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
           {item.kind === 'video' && <Film className="size-3.5 shrink-0" aria-hidden="true" />}
+          {item.kind === 'model' && <Box className="size-3.5 shrink-0" aria-hidden="true" />}
           {item.kind === 'vector' && <PenTool className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="line-clamp-2">{label}</span>
         </span>
@@ -260,6 +270,12 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
       <figure className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl bg-[repeating-conic-gradient(var(--color-muted)_0%_25%,transparent_0%_50%)] bg-[length:20px_20px]">
         {item.kind === 'video' ? (
           <video src={contentUrl(item)} controls autoPlay loop muted playsInline className="max-h-[70vh] w-full object-contain" aria-label={title} />
+        ) : item.kind === 'model' ? (
+          <div className="w-full p-3">
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
+              <ModelViewer url={contentUrl(item)} fileName={item.fileName} />
+            </Suspense>
+          </div>
         ) : item.kind === 'sound' ? (
           <div className="grid w-full gap-4 p-6 text-center">
             {item.action === 'music' ? <Music className="mx-auto size-12 text-violet-600" aria-hidden="true" /> : <AudioLines className="mx-auto size-12 text-emerald-600" aria-hidden="true" />}
@@ -312,6 +328,7 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
               {config.enlarge && <TabsTrigger value="enlarge">Enlarge</TabsTrigger>}
               {config.cutout && <TabsTrigger value="cutout">Cut out</TabsTrigger>}
               {config.video && <TabsTrigger value="move">Move</TabsTrigger>}
+              {(config.model3d || config.quick3d) && <TabsTrigger value="model3d">3D</TabsTrigger>}
               {vector.data?.tracesPictures && <TabsTrigger value="trace">Vector</TabsTrigger>}
             </TabsList>
             <TabsContent value="edit" className="grid gap-3 pt-2">
@@ -396,6 +413,11 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
                 </Button>
               </TabsContent>
             )}
+            {(config.model3d || config.quick3d) && (
+              <TabsContent value="model3d" className="grid gap-3 pt-2">
+                <Model3dFromPicture config={config} sourceId={item.id} />
+              </TabsContent>
+            )}
             {config.video && (
               <TabsContent value="move" className="grid gap-3 pt-2">
                 <Field label="What happens" hint={`A short clip from ${config.video} that starts from this picture; it takes a few minutes.`}>
@@ -412,9 +434,17 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
         <div className="flex flex-wrap gap-2 border-t pt-3">
           <Button variant="outline" size="sm" asChild>
             <a href={`${contentUrl(item)}?download`} download={item.fileName}>
-              <Download /> Download
+              <Download /> {item.kind === 'model' ? 'GLB' : 'Download'}
             </a>
           </Button>
+          {item.kind === 'model' &&
+            [50, 100, 200].map((mm) => (
+              <Button key={mm} variant="outline" size="sm" asChild>
+                <a href={`/api/media/items/${item.id}/print?millimetres=${mm}`} download>
+                  <Download /> STL {mm} mm
+                </a>
+              </Button>
+            ))}
           <Button
             variant="ghost"
             size="sm"
@@ -487,7 +517,7 @@ export function MediaPage() {
             label="Show"
             value={kind}
             onChange={setKind}
-            options={[{ value: 'all', label: 'All' }, { value: 'picture', label: 'Pictures' }, { value: 'vector', label: 'Vector' }, { value: 'video', label: 'Clips' }, { value: 'sound', label: 'Sound' }]}
+            options={[{ value: 'all', label: 'All' }, { value: 'picture', label: 'Pictures' }, { value: 'vector', label: 'Vector' }, { value: 'video', label: 'Clips' }, { value: 'sound', label: 'Sound' }, { value: 'model', label: '3D' }]}
           />
         </div>
         {items.error ? (

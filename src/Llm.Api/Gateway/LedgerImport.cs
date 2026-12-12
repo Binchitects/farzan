@@ -312,6 +312,7 @@ public sealed partial class LedgerImport(IServiceScopeFactory scopes, IConfigura
             "speech" or "aspeech" => ("speech", "openai"),
             "video_generation" or "avideo_generation" => ("video", "openai"),
             "amusic_generation" => ("music", "openai"),
+            "a3d_generation" => ("3d", "openai"),
             "rerank" or "arerank" => ("rerank", "openai"),
             var other => (other.Length > 24 ? other[..24] : other, "openai"),
         };

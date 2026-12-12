@@ -22,6 +22,8 @@ public static class MediaModels
     public const string VoiceDir = "studio/chatterbox";
     public const string MusicDir = "studio/ace-step";
     public const string SegmentDir = "studio/clipseg";
+    public const string TripoSrDir = "studio/triposr";
+    public const string TripoSgDir = "studio/triposg";
     public const string StudioUrl = "http://studio:8000";
 
     /// <summary>What the gateway and the chat call them.</summary>
@@ -89,6 +91,15 @@ public static class MediaModels
             .. MusicFiles.Select(f => new ServerFile("ACE-Step/ACE-Step-v1-3.5B", f, MusicDir, f)),
             .. new[] { "model.safetensors", "config.json", "preprocessor_config.json", "vocab.json", "merges.txt", "tokenizer_config.json", "special_tokens_map.json" }
                 .Select(f => new ServerFile("CIDAS/clipseg-rd64-refined", f, SegmentDir)),
+            // 3D from a picture: TripoSR (1.7 GB) with its image encoder's settings, and TripoSG (8 GB).
+            new("stabilityai/TripoSR", "config.yaml", TripoSrDir), new("stabilityai/TripoSR", "model.ckpt", TripoSrDir),
+            new("facebook/dino-vitb16", "config.json", TripoSrDir + "/dino"),
+            .. new[]
+            {
+                "model_index.json", "feature_extractor_dinov2/preprocessor_config.json", "image_encoder_dinov2/config.json", "image_encoder_dinov2/model.safetensors",
+                "scheduler/scheduler_config.json", "transformer/config.json", "transformer/diffusion_pytorch_model.safetensors", "vae/config.json",
+                "vae/diffusion_pytorch_model.safetensors",
+            }.Select(f => new ServerFile("VAST-AI/TripoSG", f, TripoSgDir, f)),
         ]),
     ];
 

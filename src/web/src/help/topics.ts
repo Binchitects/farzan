@@ -315,11 +315,12 @@ export const topics = {
 
   media: {
     title: 'Media',
-    about: 'Pictures from a few words; one changed by saying how (all of it, or only the part painted over), made a little different, enlarged, cut out or set moving; speech in a voice from a sample, and music.',
+    about: 'Pictures from a few words; one changed by saying how (all of it, or only the part painted over), made a little different, enlarged, cut out or set moving; speech in a voice from a sample, music, and 3D models.',
     parts: [
       { name: 'Describe a picture', text: 'What to draw, its **Shape** and **How many** (one, two or four). **Upload a picture** brings one of yours in to change it.' },
       { name: 'Video', text: 'Say what a video is about: the model writes a storyboard (shots, each what is seen and what the narrator says) to change before **Make the video** draws, moves, narrates, scores and cuts it into one MP4. **Your videos** opens each storyboard again.' },
       { name: 'Speech and Music', text: 'With the studio server: **Speech** speaks your words in its own voice or **a voice from a sample** (recorded or a sound file, only when you tick that you may use it); **Music** makes a piece from a description and lyrics, 15 seconds to 2 minutes.' },
+      { name: '3D', text: 'With the studio server: a model of one thing from a few words (it is drawn first) or from an open picture (**3D**). **Fine shape** or **Quick, in colour**. It turns on the page; download the **GLB**, or an **STL** 50, 100 or 200 mm to print.' },
       { name: 'Your pictures and clips', text: 'Newest first; work going on shows where it will be, with what it is doing (waiting for its turn on the GPU, drawing). **Show** picks pictures or clips.' },
       { name: 'A picture, open', text: '**Change** it by saying how, all of it or only the part you paint over (**Paint the part**: brush, erase, undo); **Variations**; **Enlarge** (four times as large); **Cut out** (the background taken away); **Move** (a short clip that starts from it); **Download** or **Delete**. **Made from** opens the one it came from.' },
     ],

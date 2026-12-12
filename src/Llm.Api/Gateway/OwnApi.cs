@@ -201,6 +201,7 @@ public static class OwnApi
             {
                 "image_generation" or "image_cutout" => ("image", "input_cost_per_image"), "audio_speech" => ("character", "input_cost_per_character"),
                 "video_generation" => ("video_second", "output_cost_per_video_second"), "music_generation" => ("music_second", "output_cost_per_second"),
+                "3d_generation" => ("model", "output_cost_per_model"),
                 _ => ("audio_second", "input_cost_per_second"),
             };
             if (d.Params[key] is JsonValue v && v.TryGetValue<decimal>(out var unit))

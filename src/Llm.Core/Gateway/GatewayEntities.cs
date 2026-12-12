@@ -24,7 +24,7 @@ public sealed class GatewayRequest
     public int DurationMs { get; set; }
     /// <summary>chat (a conversation's turn), app (the app's side requests), api (people's keys), studio (a workspace's key), media (made by the app).</summary>
     public required string Surface { get; set; }
-    /// <summary>chat, completion, embedding, image, image_edit, transcription, translation, speech, video, music, rerank.</summary>
+    /// <summary>chat, completion, embedding, image, image_edit, transcription, translation, speech, video, music, 3d, rerank.</summary>
     public required string Call { get; set; }
     /// <summary>openai, anthropic, responses, completions or internal.</summary>
     public string Protocol { get; set; } = "openai";

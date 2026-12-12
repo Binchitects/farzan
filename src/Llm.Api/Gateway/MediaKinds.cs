@@ -22,6 +22,7 @@ public static class MediaKinds
         new("video_generation", "video", ["/v1/videos"], ["text", "image"], "video", true),
         new("music_generation", "music", ["/v1/audio/music"], ["text"], "audio", true),
         new("image_cutout", "cutout", ["/v1/images/cutout"], ["image"], "image", false),
+        new("3d_generation", "3d", ["/v1/3d/generations"], ["image", "text"], "3d", true),
     ];
 
     public static MediaKind? Of(string mode) => All.FirstOrDefault(k => k.Mode == mode);
@@ -29,7 +30,7 @@ public static class MediaKinds
     /// <summary>The mode of the model a media job's action needs.</summary>
     public static string ModeOf(string action) => action switch
     {
-        Llm.Core.Media.MediaJob.Move => "video_generation", Llm.Core.Media.MediaJob.Music => "music_generation", Llm.Core.Media.MediaJob.Cutout => "image_cutout",
+        Llm.Core.Media.MediaJob.Move => "video_generation", Llm.Core.Media.MediaJob.Music => "music_generation", Llm.Core.Media.MediaJob.Cutout => "image_cutout", Llm.Core.Media.MediaJob.Model3d => "3d_generation",
         _ => "image_generation",
     };
 

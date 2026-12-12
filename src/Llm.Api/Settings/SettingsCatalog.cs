@@ -282,6 +282,8 @@ public static class SettingsCatalog
             { Default = "0.015", Unit = "$ per 1,000 characters", Min = 0, Max = 100, Optional = false },
         new("Prices:PerMusicMinute", PricesGroup, "A minute of music", "Each minute of music the media studio's music model makes.", SettingType.Number, SettingScope.Live)
             { Default = "0.06", Unit = "$ per minute", Min = 0, Max = 100, Optional = false },
+        new("Prices:Per3dModel", PricesGroup, "A 3D model", "Each 3D model the media studio makes from a picture or words.", SettingType.Number, SettingScope.Live)
+            { Default = "0.10", Unit = "$ per model", Min = 0, Max = 100, Optional = false },
 
         // ---------------------------------------------------------------- running costs, live (Admin → Accounting) --
         new("Costs:PowerPricePerKwh", CostsGroup, "Power, per kWh", "What a kilowatt-hour of electricity costs here. Admin → Accounting counts the GPUs' measured draw and the rest of the machine's, times the cooling overhead.", SettingType.Number, SettingScope.Live)

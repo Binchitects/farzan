@@ -30,7 +30,7 @@ public static class KeyJobs
     private static readonly (string Path, string Action)[] Kinds =
     [
         ("/videos", MediaJob.Move), ("/audio/music", MediaJob.Music), ("/images/edits", MediaJob.Edit), ("/images/cutout", MediaJob.Cutout),
-        ("/images/upscale", MediaJob.Enlarge),
+        ("/images/upscale", MediaJob.Enlarge), ("/3d/generations", MediaJob.Model3d),
     ];
 
     public static void MapKeyJobs(this IEndpointRouteBuilder app)
@@ -42,7 +42,7 @@ public static class KeyJobs
                 app.MapMethods(prefix + path, ["POST", "OPTIONS"], (HttpContext http) => CreateAsync(http, action))
                     .AllowAnonymous("The OpenAI-style API: the key is checked.").DisableAntiforgery();
             }
-            foreach (var (path, action) in Kinds.Take(2))
+            foreach (var (path, action) in Kinds.Where(k => IsJob(k.Action)))
             {
                 app.MapMethods(prefix + path + "/{id}", ["GET", "DELETE", "OPTIONS"], (HttpContext http, string id) => OneAsync(http, action, id))
                     .AllowAnonymous("The OpenAI-style API: the key is checked.").DisableAntiforgery();
@@ -63,7 +63,12 @@ public static class KeyJobs
     private static string? Key(HttpContext http) =>
         http.Request.Headers.Authorization.ToString() is var auth && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? auth[7..].Trim() : null;
 
-    private static string Prefix(string action) => action == MediaJob.Move ? "video_" : "music_";
+    /// <summary>Asked for and fetched (a picture's change is answered at once).</summary>
+    private static bool IsJob(string action) => action is MediaJob.Move or MediaJob.Music or MediaJob.Model3d;
+
+    private static string Object(string action) => action switch { MediaJob.Move => "video", MediaJob.Music => "music", _ => "model" };
+
+    private static string Prefix(string action) => Object(action) + "_";
 
     /// <summary>A job as the API shows it.</summary>
     private static JsonObject View(MediaJob job)
@@ -76,7 +81,7 @@ public static class KeyJobs
         };
         var view = new JsonObject
         {
-            ["id"] = Prefix(job.Action) + job.Id.ToString("N"), ["object"] = job.Action == MediaJob.Move ? "video" : "music", ["model"] = job.Model,
+            ["id"] = Prefix(job.Action) + job.Id.ToString("N"), ["object"] = Object(job.Action), ["model"] = job.Model,
             ["status"] = status, ["progress"] = status == "completed" ? 100 : 0, ["created_at"] = job.CreatedAt.ToUnixTimeSeconds(),
             ["completed_at"] = job.FinishedAt?.ToUnixTimeSeconds(), ["expires_at"] = job.FinishedAt is { } f ? (f + Kept).ToUnixTimeSeconds() : null,
         };
@@ -156,7 +161,7 @@ public static class KeyJobs
         var prompt = fields.GetValueOrDefault("prompt")?.Trim() ?? "";
         var model = fields.GetValueOrDefault("model") is { Length: > 0 } named ? named : action switch
         {
-            MediaJob.Music => StudioServer.MusicModel, MediaJob.Cutout => StudioServer.CutoutModel, _ => null,
+            MediaJob.Music => StudioServer.MusicModel, MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Model3d => StudioServer.Fine3dModel, _ => null,
         };
         var picture = files.TryGetValue("image", out var sent) || files.TryGetValue("input_reference", out sent) ? sent.Data : null;
         var mask = files.TryGetValue("mask", out var m) ? m.Data : null;
@@ -170,7 +175,8 @@ public static class KeyJobs
             await ErrorAsync(http, 400, "invalid_request_error", "Send the picture as a form's file named image.");
             return;
         }
-        if (action is MediaJob.Edit or MediaJob.Music or MediaJob.Move && prompt.Length == 0 && !(action == MediaJob.Move && picture is not null))
+        if (action is MediaJob.Edit or MediaJob.Music or MediaJob.Move or MediaJob.Model3d && prompt.Length == 0
+            && !(action is MediaJob.Move or MediaJob.Model3d && picture is not null))
         {
             await ErrorAsync(http, 400, "invalid_request_error", "Give a prompt.");
             return;
@@ -263,7 +269,7 @@ public static class KeyJobs
         jobs.Go(job.Id, painted, line);
 
         // A picture is answered when it is made; a clip or music is asked for.
-        if (action is MediaJob.Move or MediaJob.Music)
+        if (IsJob(action))
         {
             await http.Response.WriteAsJsonAsync(View(job), ct);
             return;
@@ -350,7 +356,7 @@ public static class KeyJobs
             var ids = JsonSerializer.Deserialize<List<Guid>>(job.Items) ?? [];
             await db.ChatAttachments.Where(a => ids.Contains(a.Id) || a.Id == job.SourceId && a.Origin == MediaJob.Api).ExecuteDeleteAsync(ct);
             await db.MediaJobs.Where(j => j.Id == job.Id).ExecuteDeleteAsync(ct);
-            await http.Response.WriteAsJsonAsync(new { id, @object = action == MediaJob.Move ? "video.deleted" : "music.deleted", deleted = true }, ct);
+            await http.Response.WriteAsJsonAsync(new { id, @object = Object(action) + ".deleted", deleted = true }, ct);
             return;
         }
         await http.Response.WriteAsJsonAsync(View(job), ct);

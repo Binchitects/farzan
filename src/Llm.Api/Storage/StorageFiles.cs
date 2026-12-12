@@ -10,7 +10,7 @@ using NpgsqlTypes;
 namespace Llm.Api.Storage;
 
 /// <summary>A file of the chat as the storage page lists it: whose, from where, in which chat, and what it takes.</summary>
-/// <param name="Origin">upload, picture, video, speech (made by those tools or the media studio), music (the media studio) or tool (Python's files, long tool results).</param>
+/// <param name="Origin">upload, picture, video, speech (made by those tools or the media studio), music or model (3D; the media studio) or tool (Python's files, long tool results).</param>
 /// <param name="State">chat (in a chat), assistant (an assistant's file only), deck (a picture on a deck only), studio (in the media studio only), deleted (in chats deleted under legal hold only) or none (in no chat).</param>
 /// <param name="Bytes">What it takes: the file, its text, a video's sound track and the pages drawn of it.</param>
 /// <param name="Held">Its owner is on legal hold: it is never deleted.</param>
@@ -89,7 +89,7 @@ public sealed class StorageFiles(AppDbContext db)
         )
         """;
 
-    public static readonly IReadOnlySet<string> Origins = new HashSet<string>(StringComparer.Ordinal) { "upload", "picture", "video", "speech", "music", "tool" };
+    public static readonly IReadOnlySet<string> Origins = new HashSet<string>(StringComparer.Ordinal) { "upload", "picture", "video", "speech", "music", "model", "tool" };
     public static readonly IReadOnlySet<string> States = new HashSet<string>(StringComparer.Ordinal) { "chat", "assistant", "deck", "studio", "deleted", "none" };
 
     /// <summary>The files the filter finds (at most its Take, in its order), and how many it finds in all and what they take.</summary>

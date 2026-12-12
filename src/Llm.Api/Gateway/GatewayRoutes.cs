@@ -272,6 +272,10 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
                 new JsonObject { ["mode"] = "music_generation" }, null);
             Add(Llm.Api.Media.StudioServer.CutoutModel, Deployment.Image, Llm.Api.Media.StudioServer.CutoutModel, MediaModels.StudioUrl,
                 new JsonObject { ["mode"] = "image_cutout" }, null);
+            foreach (var name in new[] { Llm.Api.Media.StudioServer.Fine3dModel, Llm.Api.Media.StudioServer.Quick3dModel })
+            {
+                Add(name, Deployment.Image, name, MediaModels.StudioUrl, new JsonObject { ["mode"] = "3d_generation" }, null);
+            }
         }
     }
 
@@ -289,6 +293,9 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
                 break;
             case "music_generation":
                 given["output_cost_per_second"] = (own ?? p.PerMusicMinute) / 60m;
+                break;
+            case "3d_generation":
+                given["output_cost_per_model"] = own ?? p.Per3dModel;
                 break;
             case "image_cutout":
             case "image_generation":

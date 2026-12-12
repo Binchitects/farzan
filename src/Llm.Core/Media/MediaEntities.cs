@@ -11,6 +11,7 @@ public sealed class MediaItem
     public const string Picture = "picture";
     public const string Video = "video";
     public const string Sound = "sound";
+    public const string Shape = "model";
     /// <summary>An SVG drawing, still or animated (its <see cref="MediaVector"/>).</summary>
     public const string Vector = "vector";
 
@@ -72,14 +73,16 @@ public sealed class MediaJob
     public const string Animate = "animate";
     /// <summary>An SVG made a picture or a video (PNG, GIF, MP4, WebM).</summary>
     public const string Export = "export";
+    /// <summary>A 3D model from a picture, or from words (drawn first).</summary>
+    public const string Model3d = "model3d";
 
-    public static readonly IReadOnlyList<string> Actions = [Make, Edit, Vary, Enlarge, Move, Cutout, Speak, Music, Draw, Trace, Reshape, Animate, Export];
+    public static readonly IReadOnlyList<string> Actions = [Make, Edit, Vary, Enlarge, Move, Cutout, Speak, Music, Draw, Trace, Reshape, Animate, Export, Model3d];
 
     /// <summary>Work on vector drawings.</summary>
     public static bool OnVector(string action) => action is Draw or Trace or Reshape or Animate or Export;
 
     /// <summary>Work the studio server does (not the picture or video server).</summary>
-    public static bool OnStudio(string action) => action is Cutout or Speak or Music;
+    public static bool OnStudio(string action) => action is Cutout or Speak or Music or Model3d;
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid OwnerId { get; set; }

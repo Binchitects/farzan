@@ -28,7 +28,44 @@ RUN pip install --no-cache-dir \
  && pip install --no-cache-dir --no-deps chatterbox-tts==0.1.7 \
       https://github.com/ace-step/ACE-Step/archive/1bee4c9f5b43e30995f8d4d33b3919197ce1bd68.tar.gz
 
-COPY server.py /app/server.py
+# 3D from a picture (three_d.py): TripoSR and TripoSG's own code (MIT), pinned, with what it reads; marching cubes
+# by scikit-image (torchmcubes.py) in place of torchmcubes and diso, which are built from source against CUDA.
+ARG TRIPOSR_VERSION=107cefdc244c39106fa830359024f6a2f1c78871
+ARG TRIPOSG_VERSION=fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c
+RUN pip install --no-cache-dir trimesh==5.2.5 scikit-image==0.26.0 fast-simplification==0.2.0 jaxtyping==0.3.11 typeguard==4.7.0 \
+      opencv-python-headless==5.1.0.95 \
+ && python - <<'PY'
+import io, os, sysconfig, tarfile, urllib.request
+
+into = sysconfig.get_paths()["purelib"]
+for repo, commit, package in (
+    ("TripoSR", os.environ["TRIPOSR_VERSION"], "tsr"),
+    ("TripoSG", os.environ["TRIPOSG_VERSION"], "triposg"),
+):
+    with urllib.request.urlopen(f"https://github.com/VAST-AI-Research/{repo}/archive/{commit}.tar.gz", timeout=600) as sent:
+        archive = tarfile.open(fileobj=io.BytesIO(sent.read()), mode="r:gz")
+    root = f"{repo}-{commit}/"
+    for member in archive.getmembers():
+        if member.isfile() and member.name.startswith(root + package + "/"):
+            member.name = member.name[len(root):]
+            archive.extract(member, into, filter="data")
+        elif member.name == root + "LICENSE":
+            member.name = f"{package}.LICENSE"
+            archive.extract(member, into, filter="data")
+
+def without(path, *lines):
+    text = open(path).read()
+    for line in lines:
+        assert text.count(line) == 1, (path, line)
+        text = text.replace(line, "")
+    open(path, "w").write(text)
+
+without(f"{into}/triposg/inference_utils.py", "from diso import DiffDMC\n")
+# Its background remover and video writer, not used here (BiRefNet cuts the picture out).
+without(f"{into}/tsr/utils.py", "import imageio\n", "import rembg\n")
+PY
+
+COPY torchmcubes.py three_d.py server.py /app/
 
 ENV STUDIO_DIR=/models/studio \
     HF_HUB_OFFLINE=1 \

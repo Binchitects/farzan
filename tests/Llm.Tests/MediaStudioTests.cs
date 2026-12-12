@@ -289,7 +289,7 @@ public sealed class MediaStudioTests(AppFixture app)
             var path = request.RequestUri!.AbsolutePath;
             if (path == "/health")
             {
-                return Json(new JsonObject { ["models"] = new JsonObject { ["cutout"] = true, ["voice"] = true, ["music"] = true } });
+                return Json(new JsonObject { ["models"] = new JsonObject { ["cutout"] = true, ["voice"] = true, ["music"] = true, ["triposg"] = true, ["triposr"] = true } });
             }
             if (path == "/v1/cutout")
             {
@@ -305,6 +305,10 @@ public sealed class MediaStudioTests(AppFixture app)
             if (Asked.Last().Body?["prompt"]?.ToString() == "break")
             {
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("broken") };
+            }
+            if (path is "/v1/3d" or "/v1/3d/print")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(path == "/v1/3d" ? "glTF-fake"u8.ToArray() : "solid fake"u8.ToArray()) };
             }
             var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xF3, 0x44, 0xC4]) };
             res.Headers.Add("X-Seconds", path == "/v1/music" ? "20.00" : "2.50");
@@ -516,16 +520,34 @@ public sealed class MediaStudioTests(AppFixture app)
             await StatusAssert.Is(HttpStatusCode.NotFound, await Send(HttpMethod.Post, "/v1/videos", Body("""{"model":"no-such","prompt":"x"}""")));
             await StatusAssert.Is(HttpStatusCode.BadRequest, await Send(HttpMethod.Post, "/v1/videos", Body($$"""{"model":"{{MediaModels.ImageModel}}","prompt":"x"}""")));
 
+            // A 3D model: from words (drawn first), and from a picture, quick and in colour.
+            Assert.Equal("/v1/3d/generations", models[StudioServer.Fine3dModel].GetProperty("endpoints")[0].GetString());
+            async Task<string> ModelOf(HttpContent body)
+            {
+                var made = (await Read(await Send(HttpMethod.Post, "/v1/3d/generations", body))).GetProperty("id").GetString()!;
+                Assert.StartsWith("model_", made, StringComparison.Ordinal);
+                await (await Send(HttpMethod.Get, $"/v1/3d/generations/{made}/events")).Content.ReadAsStringAsync();
+                var model = await Send(HttpMethod.Get, $"/v1/3d/generations/{made}/content");
+                await StatusAssert.Is(HttpStatusCode.OK, model);
+                Assert.Equal("model/gltf-binary", model.Content.Headers.ContentType!.MediaType);
+                return (await Read(await Send(HttpMethod.Get, $"/v1/3d/generations/{made}"))).GetProperty("model").GetString()!;
+            }
+            Assert.Equal(StudioServer.Fine3dModel, await ModelOf(Body("""{"prompt":"a mug"}""")));
+            Assert.Equal(StudioServer.Quick3dModel, await ModelOf(Form(picture, null, ("model", StudioServer.Quick3dModel))));
+            Assert.Equal(["triposg", "triposr"], studio.Asked.Where(a => a.Path == "/v1/3d").Select(a => a.Body!["model"]!.ToString()));
+
             // Each booked to the key, its line in the request log the ledger's own; nothing of it in the gallery or the studio's jobs.
             await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
             await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
             await using var scope = f.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var rows = await db.GatewayRequests.AsNoTracking().Where(r => r.UserId == id && r.Status == "done").ToListAsync();
-            Assert.Equal(["image", "image", "image", "music", "video"], rows.Select(r => r.Call).Order());
+            Assert.Equal(["3d", "3d", "image", "image", "image", "image", "music", "video"], rows.Select(r => r.Call).Order());
             Assert.All(rows, r => Assert.True(r.Surface == "api" && r.KeyHash != null && r.Cost > 0, $"{r.Call} {r.Surface} {r.KeyHash} {r.Cost}"));
             var lines = await db.RequestLog.AsNoTracking().Where(l => l.UserId == id && l.State == "done").ToListAsync();
-            Assert.Equal(rows.Select(r => r.Id).Order(), lines.Select(l => l.Id).Order());
+            // The picture drawn for a model of words is a ledger row of its own, its words in the model's line.
+            Assert.Equal(rows.Count - 1, lines.Count);
+            Assert.All(lines, l => Assert.Contains(l.Id, rows.Select(r => r.Id)));
             var unmade = await db.GatewayRequests.AsNoTracking().SingleAsync(r => r.UserId == id && r.Status == "failed");
             Assert.Equal(("music", 0m), (unmade.Call, unmade.Cost));
             Assert.Equal("failed", (await db.RequestLog.AsNoTracking().SingleAsync(l => l.Id == unmade.Id)).State);
@@ -538,6 +560,53 @@ public sealed class MediaStudioTests(AppFixture app)
         finally
         {
             library.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_3D_model_from_a_picture_is_kept_with_its_picture_prints_as_STL_and_is_booked()
+    {
+        var library = Directory.CreateTempSubdirectory("media-3d-");
+        var server = new FakeSd();
+        var studio = new FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("model3d_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var (b, _, email) = await PersonAsync(f);
+            Assert.True((await b.JsonAsync(await b.GetAsync("/api/media"))).GetProperty("model3d").GetBoolean());
+            using var form = new MultipartFormDataContent { { new ByteArrayContent(Png.Encode(Solid(100, 100, 9, 9, 9))) { Headers = { ContentType = new("image/png") } }, "file", "mug.png" } };
+            var attachment = (await b.JsonAsync(await b.Http.PostAsync(new Uri("/api/chat/attachments", UriKind.Relative), form))).GetProperty("id").GetGuid();
+            var source = (await b.JsonAsync(await b.PostAsync("/api/media/items", new { attachmentId = attachment }))).GetProperty("id").GetGuid();
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "model3d" }));
+            await StatusAssert.Is(HttpStatusCode.Accepted, await b.PostAsync("/api/media/jobs", new { action = "model3d", sourceId = source, style = "quick" }));
+            JsonElement made = default;
+            for (var i = 0; i < 200 && made.ValueKind == JsonValueKind.Undefined; i++)
+            {
+                made = (await b.JsonAsync(await b.GetAsync("/api/media/items?kind=model"))).GetProperty("items").EnumerateArray().FirstOrDefault();
+                if (made.ValueKind == JsonValueKind.Undefined)
+                {
+                    await Task.Delay(50);
+                }
+            }
+            Assert.Equal(("model3d", "TripoSR", "model/gltf-binary"),
+                (made.GetProperty("action").GetString(), made.GetProperty("model").GetString(), made.GetProperty("contentType").GetString()));
+            var id = made.GetProperty("id").GetGuid();
+            await StatusAssert.Is(HttpStatusCode.OK, await b.GetAsync($"/api/media/items/{id}/thumb"));
+            var stl = await b.GetAsync($"/api/media/items/{id}/print?millimetres=50");
+            Assert.Equal("model/stl", stl.Content.Headers.ContentType!.MediaType);
+            Assert.EndsWith(".stl", stl.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);
+            var (other, _, _) = await PersonAsync(f);
+            await StatusAssert.Is(HttpStatusCode.NotFound, await other.GetAsync($"/api/media/items/{id}/print"));
+            await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
+            Assert.Equal([("3d", 1)], await BookedAsync(f, email));
+        }
+        finally
+        {
+            library.Delete(true);
         }
     }
 

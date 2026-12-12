@@ -430,7 +430,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var api = job.Surface == MediaJob.Api;
         var source = await SourceAsync(db, job, me, ct);
         var file = source is null ? null : await db.ChatAttachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == source.AttachmentId, ct);
-        if (job.Action == MediaJob.Cutout && file?.Data is null)
+        if (file?.Data is null && (job.Action == MediaJob.Cutout || job.Action == MediaJob.Model3d && job.SourceId is not null))
         {
             throw new Refused("The picture it works on is gone.");
         }
@@ -440,7 +440,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             voice = await db.ChatAttachments.AsNoTracking().Where(a => a.Id == voiceId && a.UserId == me.Id && (a.Kind == "audio" || a.Kind == "video"))
                 .Select(a => a.Kind == "video" ? a.Sound : a.Data).SingleOrDefaultAsync(ct) ?? throw new Refused("The voice sample is gone.");
         }
-        var credit = job.Action == MediaJob.Cutout ? Llm.Core.Access.CreditKind.Pictures : Llm.Core.Access.CreditKind.Speech;
+        var credit = job.Action is MediaJob.Cutout or MediaJob.Model3d ? Llm.Core.Access.CreditKind.Pictures : Llm.Core.Access.CreditKind.Speech;
         if (await sp.GetRequiredService<Gateway.Credit>().RefusalAsync(me, credit, ct) is { } spent)
         {
             throw new Refused(spent);
@@ -473,14 +473,40 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             }
         }
 
+        // A 3D model from words: its object drawn first, alone on white, as a picture (booked as one).
+        byte[]? drawn = null;
+        if (job.Action == MediaJob.Model3d && job.SourceId is null)
+        {
+            if (await safeguards.TakeImageAsync(me.Id, ct) is { } most)
+            {
+                throw new Refused(most);
+            }
+            var painter = await ModelAsync(sp, me, Llm.Core.Models.MediaModes.Image, null, ct);
+            await PhaseAsync(db, job, "Waiting for its turn on the GPU");
+            await using var turn = await sp.GetRequiredService<GpuShare>().HoldAsync(painter, ct);
+            await PhaseAsync(db, job, $"Loading {painter.Name}");
+            var media = sp.GetRequiredService<MediaControl>();
+            if (await media.ReadyAsync(painter.Name, ct) is { } notReady)
+            {
+                throw new Refused(notReady);
+            }
+            await PhaseAsync(db, job, "Drawing it first");
+            var at = DateTimeOffset.UtcNow;
+            drawn = (await sp.GetRequiredService<SdServer>().PicturesAsync(painter, $"{prompt}, a single object, full view, centered, on a plain white background", 1024, 1024, 1, ct))[0];
+            media.Touch(painter.Name);
+            var each = painter.Row.UnitPrice ?? sp.GetRequiredService<Gateway.PriceBook>().Defaults.PerImage;
+            await sp.GetRequiredService<Gateway.SpendLog>().BookPicturesAsync(me.Email ?? "", painter.Name, 1, each, at, DateTimeOffset.UtcNow, ct,
+                job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias) : new("media", null, Chat.ChatKey.Alias));
+        }
         // Its turn on the GPU (with pictures and videos), and room made when the server has less free than its model needs.
         await PhaseAsync(db, job, "Waiting for its turn on the GPU");
-        var kind = StudioServer.KindOf(job.Action);
+        var kind = job.Action == MediaJob.Model3d && job.Model == StudioServer.Quick3dModel ? "triposr" : StudioServer.KindOf(job.Action);
         var health = await server.HealthAsync(ct);
         var need = health?.Loaded.Contains(kind) == true ? 0 : StudioServer.NeedMb(kind);
         await using var hold = await sp.GetRequiredService<GpuShare>().HoldStudioAsync(job.Action switch
         {
-            MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Speak => StudioServer.VoiceModel, _ => StudioServer.MusicModel,
+            MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Speak => StudioServer.VoiceModel,
+            MediaJob.Model3d => job.Model == StudioServer.Quick3dModel ? StudioServer.Quick3dModel : StudioServer.Fine3dModel, _ => StudioServer.MusicModel,
         }, need, async c => (await server.HealthAsync(c))?.FreeMb, server.UnloadAsync, ct);
         byte[] data;
         string type, model, call;
@@ -497,6 +523,13 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                     data = AiMark.Mark(await server.CutoutAsync(file!.Data!, file.ContentType, ct), "image/png", composite: true);
                     (type, model, call) = ("image/png", StudioServer.CutoutModel, Gateway.SpendLog.PictureCall);
                     (width, height) = Png.SizeOf(data) is { } wh ? (wh.Width, wh.Height) : (source!.Width, source.Height);
+                    break;
+                case MediaJob.Model3d:
+                    await PhaseAsync(db, job, "Shaping it in 3D (a few minutes)");
+                    var shaper = job.Model == StudioServer.Quick3dModel ? StudioServer.Quick3dModel : StudioServer.Fine3dModel;
+                    data = await server.Model3dAsync(file?.Data ?? drawn!, shaper, (int)Math.Clamp(Number(options, "faces") ?? 200_000, 1_000, 1_000_000), ct);
+                    (type, model, call) = ("model/gltf-binary", shaper, Gateway.SpendLog.ModelCall);
+                    data = AiMark.Mark(data, type);
                     break;
                 case MediaJob.Speak:
                     await PhaseAsync(db, job, voice is null ? "Speaking" : "Speaking in the voice of the sample");
@@ -524,18 +557,19 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             throw new Refused(noRoom);
         }
         var picture = type == "image/png";
+        var shape = type == "model/gltf-binary";
         var stem = Path.GetFileNameWithoutExtension(Chat.Tools.ImageTool.FileName(prompt.Length > 0 ? prompt : source?.Prompt ?? job.Action));
         var attachment = new ChatAttachment
         {
-            UserId = me.Id, FileName = stem + (picture ? "-cutout.png" : ".mp3"), ContentType = type, Size = data.Length, Kind = picture ? "image" : "audio",
-            Data = data, Text = job.Action == MediaJob.Speak ? prompt : "", Seconds = seconds, Origin = api ? MediaJob.Api : picture ? "picture" : job.Action == MediaJob.Music ? "music" : "speech",
+            UserId = me.Id, FileName = stem + (picture ? "-cutout.png" : shape ? ".glb" : ".mp3"), ContentType = type, Size = data.Length, Kind = picture ? "image" : shape ? "file" : "audio",
+            Data = data, Text = job.Action == MediaJob.Speak ? prompt : "", Seconds = seconds, Origin = api ? MediaJob.Api : picture ? "picture" : shape ? "model" : job.Action == MediaJob.Music ? "music" : "speech",
         };
         db.ChatAttachments.Add(attachment);
         var item = new MediaItem
         {
-            OwnerId = me.Id, AttachmentId = attachment.Id, Kind = picture ? MediaItem.Picture : MediaItem.Sound, Action = job.Action,
+            OwnerId = me.Id, AttachmentId = attachment.Id, Kind = picture ? MediaItem.Picture : shape ? MediaItem.Shape : MediaItem.Sound, Action = job.Action,
             Prompt = prompt.Length > 0 ? prompt : source?.Prompt, ParentId = source?.Id, Width = width, Height = height, Seconds = seconds, Model = model,
-            Thumb = picture ? Thumb(data) : null,
+            Thumb = picture ? Thumb(data) : shape && (file?.Data ?? drawn) is { } seen ? Thumb(seen) : null,
         };
         if (!api)
         {
@@ -551,6 +585,9 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         {
             case MediaJob.Cutout:
                 await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, ct, BookerOf(job));
+                break;
+            case MediaJob.Model3d:
+                await spendLog.Book3dAsync(me.Email ?? "", model, prices.Defaults.Per3dModel, began, now, ct, BookerOf(job));
                 break;
             case MediaJob.Speak:
                 await spendLog.BookSoundAsync(call, me.Email ?? "", model, prompt.Length, prices.Speech(prompt.Length), began, now, ct, BookerOf(job));

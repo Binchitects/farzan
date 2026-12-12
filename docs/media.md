@@ -116,6 +116,23 @@ With the **studio** module, the card at the top also makes:
 
 Each comes as an MP3 in the gallery, under **Sound**.
 
+## 3D models
+
+With the **studio** module, **3D** makes a model of one thing: from a few words
+(the picture model draws it first, on its own), or from a picture (open it and
+choose **3D**; its background is taken away first). Two ways:
+
+- **Fine shape** (TripoSG, 8 GB to download): the shape in detail, without colour.
+  About 9 GB of GPU memory.
+- **Quick, in colour** (TripoSR, 1.7 GB): coarser, with the picture's colours.
+  About 7 GB.
+
+The model turns on the page; **GLB** downloads it, and **STL 50, 100 or 200 mm**
+gives a file to 3D print, its longest side that long, standing on the plate. A
+picture of one object, seen whole and a little from the side, works best; what the
+picture does not show is guessed. Priced per model (Admin → Settings → Prices),
+and offered to API keys at `/v1/3d/generations`.
+
 ## What it needs
 
 - The **imagegen** module and a picture model (Admin → Models); FLUX.2-klein is the

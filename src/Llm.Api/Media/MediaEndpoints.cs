@@ -48,6 +48,7 @@ public static class MediaEndpoints
         g.MapPost("/items", AddAsync);
         g.MapGet("/items/{id:guid}/thumb", ThumbAsync);
         g.MapDelete("/items/{id:guid}", RemoveAsync);
+        g.MapGet("/items/{id:guid}/print", PrintAsync);
         g.MapGet("/jobs", JobsAsync);
         g.MapPost("/jobs", StartAsync);
     }
@@ -76,6 +77,9 @@ public static class MediaEndpoints
         {
             picture,
             cutout = has?.Cutout == true,
+            // 3D from a picture or words: fine (TripoSG) and quick (TripoSR, in colour).
+            model3d = has?.Triposg == true,
+            quick3d = has?.Triposr == true,
             voice = sound && has?.Voice == true,
             music = sound && has?.Music == true,
             video = await access.MayAsync(me, Core.Access.Permissions.Video, ct) ? await PickAsync(Core.Models.MediaModes.Video, "videogen") : null,
@@ -89,7 +93,7 @@ public static class MediaEndpoints
     {
         var me = await Me(p, users);
         var q = db.MediaItems.AsNoTracking().Where(i => i.OwnerId == me.Id);
-        if (kind is MediaItem.Picture or MediaItem.Video or MediaItem.Sound or MediaItem.Vector)
+        if (kind is MediaItem.Picture or MediaItem.Video or MediaItem.Sound or MediaItem.Vector or MediaItem.Shape)
         {
             q = q.Where(i => i.Kind == kind);
         }
@@ -219,6 +223,21 @@ public static class MediaEndpoints
         }
     }
 
+    /// <summary>A 3D model of the person's as an STL to print, its longest side as long as asked (mm).</summary>
+    private static async Task<IResult> PrintAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, StudioServer studio, CancellationToken ct, int millimetres = 100)
+    {
+        var me = await Me(p, users);
+        var found = await db.MediaItems.AsNoTracking().Where(i => i.Id == id && i.OwnerId == me.Id && i.Kind == MediaItem.Shape)
+            .Join(db.ChatAttachments, i => i.AttachmentId, a => a.Id, (_, a) => new { a.Data, a.FileName }).FirstOrDefaultAsync(ct);
+        if (found?.Data is null)
+        {
+            return AuthEndpoints.Problem(404, "id", "There is no such model.");
+        }
+        return await studio.PrintAsync(found.Data, Math.Clamp(millimetres, 10, 1000), ct) is { } stl
+            ? Results.File(AiMark.Mark(stl, "model/stl"), "model/stl", Path.ChangeExtension(found.FileName, ".stl"))
+            : AuthEndpoints.Problem(503, "action", "The studio server did not make it.");
+    }
+
     private static async Task<IResult> StartAsync(MediaJobRequest body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, MediaJobs jobs,
         Operations.Modules modules, Access.AccessService access, TimeProvider clock, CancellationToken ct)
     {
@@ -243,6 +262,10 @@ public static class MediaEndpoints
                 MediaJob.Make => "Describe the picture.", MediaJob.Edit or MediaJob.Reshape => "Say what to change.", MediaJob.Speak => "Write what to say.",
                 MediaJob.Draw => "Describe the drawing.", MediaJob.Animate => "Say how it moves.", _ => "Describe the music.",
             });
+        }
+        if (action == MediaJob.Model3d && body.SourceId is null && string.IsNullOrEmpty(prompt))
+        {
+            return AuthEndpoints.Problem(400, "prompt", "Choose a picture to make a model of, or describe the thing.");
         }
         if (action == MediaJob.Trace && body.SourceId is null && string.IsNullOrEmpty(prompt))
         {
@@ -297,7 +320,7 @@ public static class MediaEndpoints
         }
         MediaItem? source = null;
         var onDrawing = action is MediaJob.Reshape or MediaJob.Animate or MediaJob.Export;
-        if (action is not (MediaJob.Make or MediaJob.Speak or MediaJob.Music or MediaJob.Draw) && !(action == MediaJob.Trace && body.SourceId is null))
+        if (action is not (MediaJob.Make or MediaJob.Speak or MediaJob.Music or MediaJob.Draw) && !(action is MediaJob.Trace or MediaJob.Model3d && body.SourceId is null))
         {
             source = body.SourceId is { } sid ? await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sid && i.OwnerId == me.Id, ct) : null;
             if (source is null)
@@ -383,6 +406,7 @@ public static class MediaEndpoints
         {
             OwnerId = me.Id, Action = action, Prompt = string.IsNullOrEmpty(prompt) ? null : prompt, SourceId = source?.Id, Count = Math.Clamp(body.Count ?? 1, 1, 4),
             Options = JsonSerializer.Serialize(options), Phase = "Starting",
+            Model = action == MediaJob.Model3d ? body.Style == "quick" ? StudioServer.Quick3dModel : StudioServer.Fine3dModel : null,
         };
         db.MediaJobs.Add(job);
         await db.SaveChangesAsync(ct);

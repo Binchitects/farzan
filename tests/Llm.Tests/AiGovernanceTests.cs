@@ -179,4 +179,26 @@ public sealed class AiGovernanceTests(AppFixture app)
     }
 
     private static global::System.Text.Json.JsonValueKind System_JsonNull() => global::System.Text.Json.JsonValueKind.Null;
+
+    [Fact]
+    public void A_3D_model_and_its_print_say_a_model_made_them()
+    {
+        static byte[] Le(int v) => BitConverter.GetBytes(v);
+        var json = "{\"asset\":{\"version\":\"2.0\"}}  "u8.ToArray();
+        byte[] bin = [.. Le(4), .. "BIN\0"u8, 1, 2, 3, 4];
+        byte[] glb = [.. "glTF"u8, .. Le(2), .. Le(20 + json.Length + bin.Length), .. Le(json.Length), .. "JSON"u8, .. json, .. bin];
+        var marked = AiMark.Mark(glb, "model/gltf-binary");
+        Assert.True(AiMark.IsMarked(marked));
+        var length = BitConverter.ToInt32(marked, 12);
+        Assert.Equal((marked.Length, 0), (BitConverter.ToInt32(marked, 8), length % 4));
+        using var doc = global::System.Text.Json.JsonDocument.Parse(marked.AsMemory(20, length));
+        Assert.Equal(AiMark.Generated, doc.RootElement.GetProperty("asset").GetProperty("extras").GetProperty("digitalSourceType").GetString());
+        Assert.Equal(bin, marked[(20 + length)..]);
+
+        var stl = new byte[134];
+        stl[80] = 1;
+        var print = AiMark.Mark(stl, "model/stl");
+        Assert.True(AiMark.IsMarked(print));
+        Assert.Equal(stl[80..], print[80..]);
+    }
 }

@@ -118,7 +118,7 @@ export interface StorageReport {
   trends: Record<string, number[][]>
 }
 
-export type Origin = 'upload' | 'picture' | 'video' | 'speech' | 'music' | 'tool'
+export type Origin = 'upload' | 'picture' | 'video' | 'speech' | 'music' | 'model' | 'tool'
 export type FileState = 'chat' | 'assistant' | 'deck' | 'studio' | 'deleted' | 'none'
 
 export interface FileRow {
@@ -183,6 +183,7 @@ export const origins: Record<Origin, string> = {
   video: 'Video made',
   speech: 'Speech made',
   music: 'Music made',
+  model: '3D models',
   tool: 'Made by a tool',
 }
 
