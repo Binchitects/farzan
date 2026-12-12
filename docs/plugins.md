@@ -313,6 +313,17 @@ ui:
   settings: { entry: ui/settings.html }
 ```
 
+### Media, streaming and files (Arena 8.7, framework 0.4.0)
+
+- **`media.start` / `media.get`** (scope `media.make`): a picture, speech, music, video (from a picture of the
+  person's) or 3D model, as the person: their access rules, credit, safeguards, the request log, and at most three
+  jobs going at once with their own. Its files are theirs, in the media studio. **`media.finished`** is sent to the
+  plugin that started the job, and no other.
+- **`models.chat` with `onText`** gives the answer in pieces. Where an answer rule watches the person or model,
+  the answer comes whole, after the rule has read it.
+- **Files** are read whole up to 3 MB, or in parts of 1.5 MB (`files.read`). A message to or from a worker over
+  4 MB fails that call alone; before 8.7 it ended the worker.
+
 ### Installing one
 
 A plugin with code or pages installs only from a `.fap` **signed by a trusted
@@ -327,7 +338,8 @@ On its card: **On / Off**, and why it is off (an admin, or its breaker: below);
 who signed it; **What it may reach**: each scope and host it asks for, ticked
 when granted (an admin with Grant plugins may grant less, or take a grant back:
 refused from the plugin's next call on); **Worker and logs**: its process in the
-runtime, its memory and restarts, the last lines it wrote; **Its own settings**,
+runtime, its memory and restarts, the last lines it wrote, timed and searchable
+(the newest 5,000 are kept, for 30 days); **Its own settings**,
 the plugin's screen, for its managers. Who may use it is set in Admin → Tools
 as for any tool (everyone, admins, or some groups): its tools, pages, panels,
 events and hooks are only for them.

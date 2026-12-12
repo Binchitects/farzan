@@ -99,8 +99,10 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         if (line is null && !api && job.Model is not null)
         {
             var log = sp.GetRequiredService<Gateway.RequestLogWriter>();
-            var sent = job.SourceId is { } from ? await db.MediaItems.AsNoTracking().Where(i => i.Id == from).Join(db.ChatAttachments, i => i.AttachmentId, a => a.Id, (_, a) => a)
-                .FirstOrDefaultAsync(CancellationToken.None) : null;
+            var sent = job.SourceId is not { } from ? null : job.Plugin is not null
+                ? await db.ChatAttachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == from, CancellationToken.None)
+                : await db.MediaItems.AsNoTracking().Where(i => i.Id == from).Join(db.ChatAttachments, i => i.AttachmentId, a => a.Id, (_, a) => a)
+                    .FirstOrDefaultAsync(CancellationToken.None);
             var input = sent?.Data is { } bytes ? Gateway.MediaFiles.Keep("input." + Gateway.MediaFiles.Extension(sent.ContentType), sent.ContentType, bytes).File : null;
             line = await log.BeginMediaAsync(me.Email, me.Id, job.Model, job.Prompt ?? $"({job.Action})", input is null ? [] : [input], job.LineId);
         }
@@ -108,6 +110,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         {
             await LogAsync(db, job, line);
         }
+        await ToldAsync(sp, db, job);
         if (api && job.Status != MediaJob.Done)
         {
             Unmade(sp, me, job);
@@ -166,6 +169,34 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         line.End(Llm.Core.Chat.RequestLogEntry.Done, 200, notes.Count > 0 ? string.Join(' ', notes) : "(made)");
     }
 
+    /// <summary>The kind a plugin knows the work by.</summary>
+    public static string KindOf(string action) => action switch
+    {
+        MediaJob.Move => "video", MediaJob.Speak => "speech", MediaJob.Music => "music", MediaJob.Model3d => "model3d", _ => "picture",
+    };
+
+    /// <summary>A plugin's job's files, as the person's files (the studio's gallery holds them).</summary>
+    public static async Task<List<ChatAttachment>> FilesOfAsync(AppDbContext db, MediaJob job, CancellationToken ct)
+    {
+        var items = job.Status == MediaJob.Done ? JsonSerializer.Deserialize<List<Guid>>(job.Items) ?? [] : [];
+        var ids = await db.MediaItems.AsNoTracking().Where(i => items.Contains(i.Id)).Select(i => i.AttachmentId).ToListAsync(ct);
+        return await db.ChatAttachments.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync(ct);
+    }
+
+    private static async Task ToldAsync(IServiceProvider sp, AppDbContext db, MediaJob job)
+    {
+        if (job.Plugin is null)
+        {
+            return;
+        }
+        var files = await FilesOfAsync(db, job, CancellationToken.None);
+        await sp.GetRequiredService<Plugins.PluginEvents>().EmitAsync("media.finished", new JsonObject
+        {
+            ["jobId"] = job.Id.ToString(), ["kind"] = KindOf(job.Action), ["status"] = job.Status,
+            ["fileIds"] = new JsonArray([.. files.Select(f => (JsonNode)f.Id.ToString())]),
+        }, job.OwnerId, CancellationToken.None, job.Plugin);
+    }
+
     private async Task FailAsync(Guid id, string why)
     {
         try
@@ -176,6 +207,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             {
                 (job.Status, job.Phase, job.Error, job.FinishedAt) = (MediaJob.Failed, null, why, clock.GetUtcNow());
                 await db.SaveChangesAsync();
+                await ToldAsync(scope.ServiceProvider, db, job);
             }
         }
         catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or Npgsql.NpgsqlException)
@@ -403,7 +435,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         {
             return null;
         }
-        return job.Surface == MediaJob.Api
+        return job.Surface == MediaJob.Api || job.Plugin is not null
             ? new MediaItem { Id = id, OwnerId = me.Id, AttachmentId = id, Kind = MediaItem.Picture, Action = "upload" }
             : await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id && i.OwnerId == me.Id, ct);
     }

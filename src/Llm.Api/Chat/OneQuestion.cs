@@ -11,7 +11,11 @@ namespace Llm.Api.Chat;
 
 /// <summary>What the model answered, or why it was not asked (the problem to return).</summary>
 /// <param name="Unreached">The model could not be reached, or did not answer in time: worth asking again later (not a refusal).</param>
-public sealed record Asked(string? Text, string? Model, IResult? Problem, bool Unreached = false);
+public sealed record Asked(string? Text, string? Model, IResult? Problem, bool Unreached = false)
+{
+    /// <summary>What the gateway counted, when it said.</summary>
+    public UsageReport? Usage { get; init; }
+}
 
 /// <summary>
 /// One question to the model as a person, outside a chat (an app's arena.ask, a question to the company's data): their
@@ -42,7 +46,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
     /// (masked as they say, or the whole refused), its answer through the answer's; their model, credit and policy as for a question.
     /// </summary>
     public async Task<Asked> ChatAsync(AppUser me, IReadOnlyList<(string Role, string Content)> turns, string? choice, int maxTokens, double? temperature,
-        string tag, CancellationToken ct)
+        string tag, CancellationToken ct, Func<string, Task>? onText = null)
     {
         var (model, problem) = await ModelAsync(me, choice, ct);
         if (problem is not null)
@@ -75,6 +79,14 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
             request["temperature"] = Math.Clamp(t, 0, 2);
         }
         var said = new StringBuilder();
+        UsageReport? usage = null;
+        // Pieces go out only where no answer rule watches: a rule reads the whole answer, and a sent piece cannot be taken back.
+        if (onText is not null && await safeguards.WatchesAsync("answer", me, model, ct))
+        {
+            onText = null;
+        }
+        var waiting = new StringBuilder();
+        var sent = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
@@ -82,7 +94,26 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
                 if (e is ContentDelta c)
                 {
                     said.Append(c.Text);
+                    if (onText is not null)
+                    {
+                        // Gathered: a message a token would be most of the traffic.
+                        waiting.Append(c.Text);
+                        if (waiting.Length >= 200 || sent.ElapsedMilliseconds >= 100)
+                        {
+                            await onText(waiting.ToString());
+                            waiting.Clear();
+                            sent.Restart();
+                        }
+                    }
                 }
+                else if (e is UsageReport u)
+                {
+                    usage = u;
+                }
+            }
+            if (onText is not null && waiting.Length > 0)
+            {
+                await onText(waiting.ToString());
             }
         }
         catch (ChatGatewayException ex)
@@ -92,7 +123,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         var answer = await safeguards.RunAsync(new Safeguards.RuleRun("answer", said.ToString()) { User = me, Model = model }, ct);
         return answer.Blocked
             ? new(null, model, AuthEndpoints.Problem(answer.Status, "safeguard", answer.Reason ?? "The answer was withheld by a rule."))
-            : new(answer.Text, model, null);
+            : new(answer.Text, model, null) { Usage = usage };
     }
 
     /// <param name="question">The person's own words: the safeguards read these.</param>

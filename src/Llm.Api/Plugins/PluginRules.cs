@@ -21,6 +21,7 @@ public static partial class PluginRules
         new("projects.read", "Read the projects of the person using it, their goals and tasks.", "low"),
         new("projects.write", "Add and change tasks in the projects of the person using it.", "medium"),
         new("models.use", "Ask the models, as the person using it, on their credit and under their safeguards.", "medium"),
+        new("media.make", "Make pictures, speech, music, videos and 3D models as the person using it, on their credit and under their safeguards.", "high"),
         new("knowledge.search", "Search the company knowledge the person using it may read.", "medium"),
         new("files.read", "Read the person's files.", "medium"),
         new("files.write", "Save files among the person's files.", "medium"),
@@ -43,6 +44,7 @@ public static partial class PluginRules
         ["project.created"] = "projects.read",
         ["project.task.changed"] = "projects.read",
         ["file.uploaded"] = "files.read",
+        ["media.finished"] = "media.make",
         ["person.created"] = "people.read",
         ["group.member.added"] = "groups.read",
         ["plugin.installed"] = null,
@@ -69,6 +71,7 @@ public static partial class PluginRules
         ["projects.list"] = "projects.read", ["projects.get"] = "projects.read", ["projects.tasks"] = "projects.read",
         ["projects.addTask"] = "projects.write", ["projects.updateTask"] = "projects.write",
         ["models.list"] = "models.use", ["models.complete"] = "models.use", ["models.chat"] = "models.use",
+        ["media.start"] = "media.make", ["media.get"] = "media.make",
         ["knowledge.search"] = "knowledge.search", ["knowledge.sources"] = "knowledge.search",
         ["files.list"] = "files.read", ["files.get"] = "files.read", ["files.content"] = "files.read", ["files.put"] = "files.write",
         ["people.me"] = null, ["people.get"] = "people.read", ["people.search"] = "people.read",
@@ -83,7 +86,7 @@ public static partial class PluginRules
     {
         "chats.list", "chats.get", "chats.messages", "chats.post", "chats.create",
         "projects.list", "projects.get", "projects.tasks", "projects.addTask", "projects.updateTask",
-        "models.list", "models.complete", "models.chat", "knowledge.search", "knowledge.sources",
+        "models.list", "models.complete", "models.chat", "media.start", "media.get", "knowledge.search", "knowledge.sources",
         "files.list", "files.get", "files.content", "files.put", "people.me",
     };
 

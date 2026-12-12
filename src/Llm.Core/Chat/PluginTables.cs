@@ -95,3 +95,17 @@ public sealed class PluginPackageBlob
     public required byte[] Bytes { get; set; }
     public required string Sha256 { get; set; }
 }
+
+/// <summary>A line a plugin's worker wrote (its log), kept for its admins: the newest, for a month at most.</summary>
+public sealed class PluginLogLine
+{
+    public const int MostLength = 2000;
+    /// <summary>Lines kept for one plugin at most, and for how long.</summary>
+    public const int MostKept = 5000;
+    public static readonly TimeSpan KeptFor = TimeSpan.FromDays(30);
+
+    public long Id { get; set; }
+    public Guid ServerId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public required string Line { get; set; }
+}

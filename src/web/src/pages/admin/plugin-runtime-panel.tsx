@@ -147,9 +147,10 @@ function GrantsDialog({ id, open, onClose, mayGrant }: { id: string; open: boole
 }
 
 function WorkerDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
+  const [find, setFind] = useState('')
   const runtime = useQuery({
-    queryKey: ['admin', 'plugins', id, 'runtime'], enabled: open, refetchInterval: open ? 5000 : false,
-    queryFn: ({ signal }) => api<{ available: boolean; why: string | null; worker: Record<string, unknown> | null; logs: string[] }>(`/api/admin/plugins/${id}/runtime`, { signal }),
+    queryKey: ['admin', 'plugins', id, 'runtime', find], enabled: open, refetchInterval: open ? 5000 : false,
+    queryFn: ({ signal }) => api<{ available: boolean; why: string | null; worker: Record<string, unknown> | null; logs: { at: string; line: string }[] }>(`/api/admin/plugins/${id}/runtime${find ? `?q=${encodeURIComponent(find)}` : ''}`, { signal }),
   })
   const w = runtime.data?.worker as { running?: boolean; pid?: number; uid?: number; rssKb?: number; restarts?: number; calls?: number; waiting?: number; backoffMs?: number } | null | undefined
   return (
@@ -160,7 +161,10 @@ function WorkerDialog({ id, open, onClose }: { id: string; open: boolean; onClos
         {w ? (
           <p className="text-sm">{w.running ? 'Running' : 'Not running'} · user {w.uid} · {Math.round((w.rssKb ?? 0) / 1024)} MB · started again {w.restarts} times · {w.calls} calls now, {w.waiting} waiting{w.backoffMs ? ` · waits ${Math.ceil(w.backoffMs / 1000)} s before it starts again` : ''}</p>
         ) : <p className="text-sm text-muted-foreground">Not started yet: it starts on its first call.</p>}
-        <pre className="max-h-80 overflow-auto rounded bg-muted p-2 text-xs" aria-label="Its logs">{runtime.data?.logs.join('\n') || 'No logs yet.'}</pre>
+        <Input type="search" aria-label="Search its logs" placeholder="Search its logs" value={find} onChange={(e) => setFind(e.target.value)} />
+        <pre className="max-h-80 overflow-auto rounded bg-muted p-2 text-xs" aria-label="Its logs">
+          {runtime.data?.logs.map((l) => `${new Date(l.at).toLocaleString()}  ${l.line}`).join('\n') || (find ? 'No line has that.' : 'No logs yet.')}
+        </pre>
       </DialogContent>
     </Dialog>
   )

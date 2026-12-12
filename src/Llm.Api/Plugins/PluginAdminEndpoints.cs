@@ -157,18 +157,24 @@ public static class PluginAdminEndpoints
     }
 
     /// <summary>Its worker in the runtime now (memory, restarts, calls) and its last log lines.</summary>
-    private static async Task<IResult> RuntimeAsync(Guid id, AppDbContext db, PluginRuntime runtime, CancellationToken ct)
+    private static async Task<IResult> RuntimeAsync(Guid id, string? q, AppDbContext db, PluginRuntime runtime, PluginWork work, CancellationToken ct)
     {
         if (await FindAsync(db, id, ct) is not var (server, _))
         {
             return Results.NotFound();
         }
         var status = (await runtime.StatusAsync(ct)).FirstOrDefault(p => p?["plugin"]?.GetValue<string>() == server.Plugin);
-        return Results.Ok(new
+        // What it has just written too.
+        await work.LogsAsync(ct);
+        var lines = db.PluginLogs.AsNoTracking().Where(l => l.ServerId == server.Id);
+        if (q is { Length: > 0 })
         {
-            available = runtime.Unavailable() is null, why = runtime.Unavailable(), worker = status,
-            logs = runtime.Logs.Where(l => l.Plugin == server.Plugin).TakeLast(200).Select(l => l.Line),
-        });
+            var like = "%" + q.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            lines = lines.Where(l => EF.Functions.ILike(l.Line, like, "\\"));
+        }
+        var last = await lines.OrderByDescending(l => l.Id).Take(200).Select(l => new { l.At, l.Line }).ToListAsync(ct);
+        last.Reverse();
+        return Results.Ok(new { available = runtime.Unavailable() is null, why = runtime.Unavailable(), worker = status, logs = last });
     }
 
     private static async Task<IResult> PublishersAsync(AppDbContext db, CancellationToken ct) =>

@@ -22,6 +22,7 @@
 //                                                                              already; written under packages/, root's only
 //                {type: "stop", plugin}
 //                {type: "call", id, plugin, method, params, timeoutMs, token}   a call to the worker
+//                {type: "host.chunk", hid, text}                             a piece of a streamed answer
 //                {type: "host.result", hid, result | error}                    the answer to a host API call
 //                {type: "status", id}
 //   here -> app  {type: "result", id, result | error: {code, message, kind}}   kind: timeout crash protocol memory
@@ -280,7 +281,17 @@ class Plugin {
     this.worker = w
     const channel = child.stdio[3]
     const send = (m) => {
-      if (!w.exited && !w.broken) channel.write(JSON.stringify(m) + '\n')
+      if (w.exited || w.broken) return
+      const line = JSON.stringify(m) + '\n'
+      // A line longer than a worker takes would end its channel: that answer, or that call, fails alone instead.
+      if (Buffer.byteLength(line) > MOST_LINE) {
+        const error = { code: -32003, message: 'That is larger than one message may be (4 MB): read or send it in parts.' }
+        if (m.method === undefined) return channel.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, error }) + '\n')
+        const p = w.pending.get(m.id)
+        w.pending.delete(m.id)
+        return p?.reject(Object.assign(new Error(error.message), error))
+      }
+      channel.write(line)
     }
     w.send = send
     w.call = (method, params) => {
@@ -518,6 +529,11 @@ async function fromApp(app, m) {
       const p = plugins.get(m.plugin)
       if (!p) return app.send({ type: 'result', id: m.id, error: { code: -32004, message: `${m.plugin} is not started here`, kind: 'off' } })
       return p.call(m, app)
+    }
+    case 'host.chunk': {
+      const h = hostCalls.get(m.hid)
+      h?.w.send({ jsonrpc: '2.0', method: 'arena.chunk', params: { id: h.id, text: m.text } })
+      return
     }
     case 'host.result': {
       const h = hostCalls.get(m.hid)

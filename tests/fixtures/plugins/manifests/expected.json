@@ -35,6 +35,9 @@
   "hook-without-scope.yaml": [
     "manifest.hook.scope"
   ],
+  "media-event-without-scope.yaml": [
+    "manifest.event.scope"
+  ],
   "menu-without-page.yaml": [
     "manifest.ui.menu_page"
   ],
@@ -69,6 +72,7 @@
     "manifest.permission.unknown"
   ],
   "valid-everything.yaml": [],
+  "valid-media.yaml": [],
   "valid-minimal.yaml": [],
   "valid-v2-shape.yaml": [],
   "valid-webhook.yaml": [],

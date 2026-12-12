@@ -11,6 +11,12 @@
     "trusted": true,
     "errors": []
   },
+  "studio.fap": {
+    "ok": true,
+    "signed": true,
+    "trusted": true,
+    "errors": []
+  },
   "ticket-desk.fap": {
     "ok": true,
     "signed": true,

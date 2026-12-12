@@ -6,6 +6,8 @@ using System.Text.Json.Nodes;
 using Llm.Api.Access;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Identity;
+using Llm.Api.Media;
+using Llm.Core.Media;
 using Llm.Core.Chat;
 using Llm.Core.Data;
 using Llm.Core.Identity;
@@ -23,6 +25,7 @@ namespace Llm.Api.Plugins;
 /// changes something or reaches out, are audited as plugin.*.
 /// </summary>
 public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessService access, Audit audit, Chat.OneQuestion one, Knowledge.KnowledgeSearch knowledge,
+    MediaJobs mediaJobs, Operations.Modules modules,
     Notifications.Notifier notifier, IHttpClientFactory http, IOptionsMonitor<Settings.BrandingOptions> branding, IOptions<AuthOptions> auth, TimeProvider clock,
     WebResolver resolver, Safeguards.Safeguards safeguards, IOptionsMonitor<Chat.ChatOptions> chatOptions)
 {
@@ -41,6 +44,8 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
     /// <summary>What a plugin keeps in all (its own and every person's values together).</summary>
     public const long MostStoredBytes = 64L * 1024 * 1024;
     public const int MostFetchBytes = 5 * 1024 * 1024;
+    /// <summary>A file read whole at most (its base64 fits one line to the plugin); a larger one is read a part at a time.</summary>
+    public const int MostWholeFile = 3 * 1024 * 1024, FilePartBytes = 3 * 512 * 1024;
 
     public sealed class HostApiException(int code, string message) : Exception(message)
     {
@@ -52,12 +57,13 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
     /// <summary>The methods whose every call is audited: those that change something or reach out of Arena.</summary>
     private static readonly HashSet<string> Audited = new(StringComparer.Ordinal)
     {
-        "chats.post", "chats.create", "projects.addTask", "projects.updateTask", "models.complete", "models.chat", "files.put", "http.fetch", "notify.bell",
+        "chats.post", "chats.create", "projects.addTask", "projects.updateTask", "models.complete", "models.chat", "media.start", "files.put", "http.fetch", "notify.bell",
     };
 
     /// <summary>One host API call of the plugin's: its answer, or a <see cref="HostApiException"/> with the framework's error code.</summary>
     /// <param name="token">The call's token (from the runtime, or the bridge's); null: the plugin acts as itself.</param>
-    public async Task<JsonNode?> HandleAsync(string plugin, string method, JsonObject args, string? token, CancellationToken ct)
+    /// <param name="onChunk">Takes the pieces of a streamed answer (models.chat with stream), before the whole.</param>
+    public async Task<JsonNode?> HandleAsync(string plugin, string method, JsonObject args, string? token, CancellationToken ct, Func<string, Task>? onChunk = null)
     {
         var server = await db.McpServers.AsNoTracking().SingleOrDefaultAsync(s => s.Plugin == plugin, ct) ?? throw Fail(NotFound, $"{plugin} is not installed.");
         var state = await db.PluginStates.AsNoTracking().SingleOrDefaultAsync(s => s.ServerId == server.Id, ct);
@@ -120,7 +126,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 });
             }
         }
-        var ctx = new Call(server, scope, me, member, args) { DevOwner = state?.DevOwnerId };
+        var ctx = new Call(server, scope, me, member, args) { DevOwner = state?.DevOwnerId, OnChunk = onChunk };
         var result = await DispatchAsync(method, ctx, ct);
         if (Audited.Contains(method))
         {
@@ -145,12 +151,27 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
         public string Detail { get; set; } = "";
         /// <summary>A dev install's developer: the only person it reaches.</summary>
         public Guid? DevOwner { get; init; }
+        public Func<string, Task>? OnChunk { get; init; }
 
         public string Str(string key) => Args[key] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : throw Fail(InvalidParams, $"{key} is required.");
         public string? Opt(string key) => Args[key] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;
         public Guid Id(string key = "id") => Guid.TryParse(Str(key), out var g) ? g : throw Fail(NotFound, "Not found.");
         public int Limit(int fallback, int most) => Args["limit"] is JsonValue v && v.TryGetValue<int>(out var n) ? Math.Clamp(n, 1, most) : fallback;
         public bool Mine => Args["mine"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    }
+
+    private static JsonObject? Usage(Chat.UsageReport? u) => u is null ? null : new JsonObject { ["input"] = u.Prompt, ["output"] = u.Completion };
+
+    private async Task<JsonObject> MediaJsonAsync(MediaJob job, CancellationToken ct)
+    {
+        var lost = job.Status == MediaJob.Working && clock.GetUtcNow() - job.CreatedAt > MediaJobs.Lost;
+        var files = await MediaJobs.FilesOfAsync(db, job, ct);
+        return new JsonObject
+        {
+            ["id"] = job.Id.ToString(), ["kind"] = MediaJobs.KindOf(job.Action), ["status"] = lost ? MediaJob.Failed : job.Status, ["phase"] = job.Phase,
+            ["error"] = lost ? "It stopped: the app was restarted meanwhile." : job.Error,
+            ["files"] = new JsonArray([.. files.Select(a => (JsonNode)FileJson(a.Id, a.FileName, a.Size, a.ContentType, a.CreatedAt))]),
+        };
     }
 
     private static void Needs(Call c, string feature)
@@ -328,13 +349,49 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 var max = c.Args["maxTokens"] is JsonValue v && v.TryGetValue<int>(out var n) ? Math.Clamp(n, 1, 4000) : 2000;
                 double? temperature = c.Args["temperature"] is JsonValue tv && tv.TryGetValue<double>(out var tt) ? tt : null;
                 var model = c.Opt("model") is { } choice && choice != "default" ? choice : null;
-                var asked = await one.ChatAsync(c.Me!, turns, model, max, temperature, "plugin:" + c.Server.Plugin, ct);
+                var stream = c.Args["stream"] is JsonValue st && st.TryGetValue<bool>(out var streamed) && streamed;
+                var asked = await one.ChatAsync(c.Me!, turns, model, max, temperature, "plugin:" + c.Server.Plugin, ct, stream ? c.OnChunk : null);
                 if (asked.Problem is not null || asked.Text is null)
                 {
                     throw Fail(Unavailable, "No model answered for this person now (their models, credit or safeguards).");
                 }
                 c.Detail = $" {asked.Model}";
-                return new JsonObject { ["text"] = asked.Text, ["model"] = asked.Model, ["usage"] = null };
+                return new JsonObject { ["text"] = asked.Text, ["model"] = asked.Model, ["usage"] = Usage(asked.Usage) };
+            }
+
+            case "media.start":
+            {
+                Needs(c, Core.Access.Permissions.Chat);
+                var kind = c.Str("kind");
+                var source = c.Opt("fileId") is null ? (Guid?)null : c.Id("fileId");
+                if (kind == "video" && source is null)
+                {
+                    throw Fail(InvalidParams, "A video moves a picture: give its fileId.");
+                }
+                var action = kind switch
+                {
+                    "picture" => MediaJob.Make, "speech" => MediaJob.Speak, "music" => MediaJob.Music, "video" => MediaJob.Move, "model3d" => MediaJob.Model3d,
+                    _ => throw Fail(InvalidParams, "kind is picture, speech, music, video or model3d."),
+                };
+                var seconds = c.Args["seconds"] is JsonValue sv && sv.TryGetValue<int>(out var secs) ? secs : (int?)null;
+                var (job, problem) = await MediaEndpoints.BeginAsync(c.Me!, new MediaJobRequest(action, c.Opt("prompt"), source, 1, null, null, null, seconds,
+                    null, null, c.Opt("lyrics"), Style: c.Opt("quality")), c.Server.Plugin, db, mediaJobs, modules, access, clock, ct);
+                if (problem is not null)
+                {
+                    var p = (problem as Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult)?.ProblemDetails;
+                    var why = (problem as IValueHttpResult)?.Value is Microsoft.AspNetCore.Mvc.ProblemDetails d ? d.Detail ?? d.Title : p?.Detail;
+                    var status = (problem as IStatusCodeHttpResult)?.StatusCode;
+                    throw Fail(status switch { 400 => InvalidParams, 403 => Denied, 429 => RateLimited, _ => Unavailable }, why ?? "That cannot be made now.");
+                }
+                c.Detail = $" {job!.Id}";
+                return await MediaJsonAsync(job, ct);
+            }
+            case "media.get":
+            {
+                var id = c.Id();
+                var job = await db.MediaJobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == id && j.OwnerId == c.Me!.Id && j.Plugin == c.Server.Plugin, ct)
+                    ?? throw Fail(NotFound, "Not found.");
+                return await MediaJsonAsync(job, ct);
             }
 
             case "knowledge.search":
@@ -372,11 +429,18 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 var id = c.Id();
                 var a = await db.ChatAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.UserId == c.Me!.Id, ct) ?? throw Fail(NotFound, "Not found.");
                 var bytes = a.Data ?? Encoding.UTF8.GetBytes(a.Text);
-                if (bytes.Length > MostFetchBytes)
+                var offset = c.Args["offset"] is JsonValue ov && ov.TryGetValue<int>(out var o) ? Math.Clamp(o, 0, bytes.Length) : 0;
+                var length = c.Args["length"] is JsonValue lv && lv.TryGetValue<int>(out var l) ? Math.Clamp(l, 1, FilePartBytes) : (int?)null;
+                if (length is null && offset == 0 && bytes.Length > MostWholeFile)
                 {
-                    throw Fail(InvalidParams, "The file is larger than 5 MB.");
+                    throw Fail(InvalidParams, "The file is larger than 3 MB: read it in parts (files.read).");
                 }
-                return new JsonObject { ["contentType"] = a.Data is null ? "text/plain; charset=utf-8" : a.ContentType, ["base64"] = Convert.ToBase64String(bytes) };
+                var part = bytes.AsSpan(offset, Math.Min(length ?? (offset == 0 ? bytes.Length : FilePartBytes), bytes.Length - offset));
+                return new JsonObject
+                {
+                    ["contentType"] = a.Data is null ? "text/plain; charset=utf-8" : a.ContentType, ["base64"] = Convert.ToBase64String(part),
+                    ["size"] = bytes.Length, ["offset"] = offset,
+                };
             }
             case "files.put":
             {
@@ -457,7 +521,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
             case "people.search":
             {
                 var q = "%" + c.Str("query").Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
-                var found = await db.Users.AsNoTracking().Where(u => !u.IsDisabled && (EF.Functions.ILike(u.UserName!, q) || EF.Functions.ILike(u.DisplayName, q) || EF.Functions.ILike(u.Email!, q)))
+                var found = await db.Users.AsNoTracking().Where(u => !u.IsDisabled && (EF.Functions.ILike(u.UserName!, q, "\\") || EF.Functions.ILike(u.DisplayName, q, "\\") || EF.Functions.ILike(u.Email!, q, "\\")))
                     .OrderBy(u => u.DisplayName).Take(c.Limit(20, 50)).ToListAsync(ct);
                 var list = new JsonArray();
                 foreach (var u in found)

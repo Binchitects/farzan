@@ -90,7 +90,7 @@ public sealed class MediaStudioTests(AppFixture app)
     }
 
     /// <summary>The picture and video servers: each job done at the first look, its pictures blue and of the size asked.</summary>
-    private sealed class FakeSd : HttpMessageHandler
+    internal sealed class FakeSd : HttpMessageHandler
     {
         public readonly ConcurrentQueue<(string Path, JsonObject Body)> Asked = new();
         private readonly ConcurrentDictionary<string, JsonObject> _jobs = new();

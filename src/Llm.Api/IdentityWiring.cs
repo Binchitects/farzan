@@ -406,7 +406,8 @@ public static class IdentityWiring
         services.AddScoped<Plugins.PluginHost>();
         services.AddScoped<Plugins.PluginEvents>();
         services.AddScoped<Plugins.PluginHooks>();
-        services.AddHostedService<Plugins.PluginWork>();
+        services.AddSingleton<Plugins.PluginWork>();
+        services.AddHostedService(p => p.GetRequiredService<Plugins.PluginWork>());
         services.AddScoped<Plugins.PersonCredentials>();
         services.AddHttpClient(Plugins.PluginCatalog.Client, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<Chat.Tools.WebResolver>();

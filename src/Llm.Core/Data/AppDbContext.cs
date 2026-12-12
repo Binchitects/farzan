@@ -70,6 +70,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PluginStoreEntry> PluginStore => Set<PluginStoreEntry>();
     public DbSet<PluginJob> PluginJobs => Set<PluginJob>();
     public DbSet<PluginEvent> PluginEvents => Set<PluginEvent>();
+    public DbSet<PluginLogLine> PluginLogs => Set<PluginLogLine>();
     public DbSet<PluginPackageBlob> PluginPackageBlobs => Set<PluginPackageBlob>();
     public DbSet<McpServer> McpServers => Set<McpServer>();
     public DbSet<PersonCredential> PersonCredentials => Set<PersonCredential>();
@@ -729,6 +730,14 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.NextAt);
             e.HasOne<McpServer>().WithMany().HasForeignKey(x => x.ServerId).OnDelete(DeleteBehavior.Cascade);
         });
+        builder.Entity<PluginLogLine>(e =>
+        {
+            e.ToTable("plugin_logs");
+            e.Property(x => x.Line).HasMaxLength(PluginLogLine.MostLength);
+            e.HasIndex(x => new { x.ServerId, x.Id });
+            e.HasIndex(x => x.At);
+            e.HasOne<McpServer>().WithMany().HasForeignKey(x => x.ServerId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<PluginEvent>(e =>
         {
             e.ToTable("plugin_events");
@@ -1347,6 +1356,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Media.MediaJob>(e =>
         {
             e.ToTable("media_jobs");
+            e.Property(x => x.Plugin).HasMaxLength(64);
             e.Property(x => x.Surface).HasMaxLength(8);
             e.Property(x => x.Model).HasMaxLength(200);
             e.Property(x => x.Action).HasMaxLength(16);

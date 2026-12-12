@@ -243,26 +243,38 @@ public static class MediaEndpoints
         Operations.Modules modules, Access.AccessService access, TimeProvider clock, CancellationToken ct)
     {
         var me = await Me(p, users);
+        var (job, problem) = await BeginAsync(me, body, null, db, jobs, modules, access, clock, ct);
+        return problem ?? Results.Accepted($"/api/media/jobs", View(job!, clock.GetUtcNow()));
+    }
+
+    /// <summary>
+    /// A person's job, started: what they may do, what runs here and how much they have going are checked. A plugin's
+    /// (<paramref name="plugin"/>) starts from a file of theirs rather than a picture of their gallery.
+    /// </summary>
+    public static async Task<(MediaJob? Job, IResult? Problem)> BeginAsync(AppUser me, MediaJobRequest body, string? plugin, AppDbContext db, MediaJobs jobs,
+        Operations.Modules modules, Access.AccessService access, TimeProvider clock, CancellationToken ct)
+    {
+        (MediaJob?, IResult?) No(int status, string field, string why) => (null, AuthEndpoints.Problem(status, field, why));
         if (body.Action is not { } action || !MediaJob.Actions.Contains(action))
         {
-            return AuthEndpoints.Problem(400, "action", $"Choose what to do: {string.Join(", ", MediaJob.Actions)}.");
+            return No(400, "action", $"Choose what to do: {string.Join(", ", MediaJob.Actions)}.");
         }
         if (action == MediaJob.Model3d && !await access.MayAsync(me, Core.Access.Permissions.ThreeD, ct))
         {
-            return AuthEndpoints.Problem(403, "action", "You may not make 3D models here (an admin gives it under Access).");
+            return No(403, "action", "You may not make 3D models here (an admin gives it under Access).");
         }
         if (action == MediaJob.Move && !await access.MayAsync(me, Core.Access.Permissions.Video, ct))
         {
-            return AuthEndpoints.Problem(403, "action", "You may not make videos here (an admin gives it under Access).");
+            return No(403, "action", "You may not make videos here (an admin gives it under Access).");
         }
         var prompt = body.Prompt?.Trim();
         if (prompt is { Length: > MostPromptChars })
         {
-            return AuthEndpoints.Problem(400, "prompt", $"Say it in at most {MostPromptChars:N0} characters.");
+            return No(400, "prompt", $"Say it in at most {MostPromptChars:N0} characters.");
         }
         if (action is MediaJob.Make or MediaJob.Edit or MediaJob.Speak or MediaJob.Music or MediaJob.Draw or MediaJob.Reshape or MediaJob.Animate && string.IsNullOrEmpty(prompt))
         {
-            return AuthEndpoints.Problem(400, "prompt", action switch
+            return No(400, "prompt", action switch
             {
                 MediaJob.Make => "Describe the picture.", MediaJob.Edit or MediaJob.Reshape => "Say what to change.", MediaJob.Speak => "Write what to say.",
                 MediaJob.Draw => "Describe the drawing.", MediaJob.Animate => "Say how it moves.", _ => "Describe the music.",
@@ -270,45 +282,45 @@ public static class MediaEndpoints
         }
         if (action == MediaJob.Model3d && body.SourceId is null && string.IsNullOrEmpty(prompt))
         {
-            return AuthEndpoints.Problem(400, "prompt", "Choose a picture to make a model of, or describe the thing.");
+            return No(400, "prompt", "Choose a picture to make a model of, or describe the thing.");
         }
         if (action == MediaJob.Trace && body.SourceId is null && string.IsNullOrEmpty(prompt))
         {
-            return AuthEndpoints.Problem(400, "prompt", "Choose a picture to trace, or describe one to draw and trace.");
+            return No(400, "prompt", "Choose a picture to trace, or describe one to draw and trace.");
         }
         if (action == MediaJob.Draw && body.Style is { } style && Vector.SvgDraw.Styles.All(s => s.Name != style))
         {
-            return AuthEndpoints.Problem(400, "style", $"A style is one of {string.Join(", ", Vector.SvgDraw.Styles.Select(s => s.Name))}.");
+            return No(400, "style", $"A style is one of {string.Join(", ", Vector.SvgDraw.Styles.Select(s => s.Name))}.");
         }
         if (action == MediaJob.Trace && body.Trace is { } trace && Vector.VectorSandbox.Styles.All(s => s.Name != trace))
         {
-            return AuthEndpoints.Problem(400, "trace", $"A tracing is one of {string.Join(", ", Vector.VectorSandbox.Styles.Select(s => s.Name))}.");
+            return No(400, "trace", $"A tracing is one of {string.Join(", ", Vector.VectorSandbox.Styles.Select(s => s.Name))}.");
         }
         if (action == MediaJob.Export && !Vector.VectorJobs.Formats.Contains(body.Format ?? ""))
         {
-            return AuthEndpoints.Problem(400, "format", $"Make it one of {string.Join(", ", Vector.VectorJobs.Formats)}.");
+            return No(400, "format", $"Make it one of {string.Join(", ", Vector.VectorJobs.Formats)}.");
         }
         if (action == MediaJob.Speak && prompt!.Length > MostSpeechChars)
         {
-            return AuthEndpoints.Problem(400, "prompt", $"Say at most {MostSpeechChars:N0} characters at once.");
+            return No(400, "prompt", $"Say at most {MostSpeechChars:N0} characters at once.");
         }
         if (body.Lyrics is { Length: > MostLyricsChars })
         {
-            return AuthEndpoints.Problem(400, "lyrics", $"Lyrics of at most {MostLyricsChars:N0} characters.");
+            return No(400, "lyrics", $"Lyrics of at most {MostLyricsChars:N0} characters.");
         }
         if (action is MediaJob.Speak or MediaJob.Music && !await access.MayAsync(me, Core.Access.Permissions.Speech, ct))
         {
-            return AuthEndpoints.Problem(403, "action", "You may not make speech or music here (an admin gives it under Access).");
+            return No(403, "action", "You may not make speech or music here (an admin gives it under Access).");
         }
         if (action == MediaJob.Speak && body.VoiceId is { } voice)
         {
             if (!body.Consent)
             {
-                return AuthEndpoints.Problem(400, "consent", "Say that the voice is yours, or that its owner lets you use it.");
+                return No(400, "consent", "Say that the voice is yours, or that its owner lets you use it.");
             }
             if (!await db.ChatAttachments.AnyAsync(a => a.Id == voice && a.UserId == me.Id && (a.Kind == "audio" || a.Kind == "video"), ct))
             {
-                return AuthEndpoints.Problem(400, "voiceId", "Choose a recording or sound file of yours for the voice.");
+                return No(400, "voiceId", "Choose a recording or sound file of yours for the voice.");
             }
         }
         // Vector work needs no picture server, but for a picture drawn to be traced.
@@ -316,7 +328,7 @@ public static class MediaEndpoints
             : MediaJob.OnVector(action) ? (action == MediaJob.Trace && body.SourceId is null ? "imagegen" : null) : "imagegen";
         if (module is not null && !await modules.HasAsync(module, ct))
         {
-            return AuthEndpoints.Problem(503, "action", module switch
+            return No(503, "action", module switch
             {
                 "studio" => "The studio server does not run here (the studio module).",
                 "videogen" => "The video server does not run here (the videogen module).",
@@ -327,14 +339,17 @@ public static class MediaEndpoints
         var onDrawing = action is MediaJob.Reshape or MediaJob.Animate or MediaJob.Export;
         if (action is not (MediaJob.Make or MediaJob.Speak or MediaJob.Music or MediaJob.Draw) && !(action is MediaJob.Trace or MediaJob.Model3d && body.SourceId is null))
         {
-            source = body.SourceId is { } sid ? await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sid && i.OwnerId == me.Id, ct) : null;
+            source = body.SourceId is not { } sid ? null : plugin is null
+                ? await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sid && i.OwnerId == me.Id, ct)
+                : await db.ChatAttachments.AsNoTracking().Where(f => f.Id == sid && f.UserId == me.Id && f.Kind == "image")
+                    .Select(f => new MediaItem { Id = f.Id, OwnerId = me.Id, AttachmentId = f.Id, Kind = MediaItem.Picture, Action = "upload" }).SingleOrDefaultAsync(ct);
             if (source is null)
             {
-                return AuthEndpoints.Problem(400, "sourceId", onDrawing ? "Choose the drawing to work on." : "Choose the picture to work on.");
+                return No(400, "sourceId", onDrawing ? "Choose the drawing to work on." : "Choose the picture to work on.");
             }
             if (source.Kind != (onDrawing ? MediaItem.Vector : MediaItem.Picture))
             {
-                return AuthEndpoints.Problem(400, "sourceId", onDrawing ? "Only a vector drawing can be worked on this way." : "Only a picture can be worked on this way.");
+                return No(400, "sourceId", onDrawing ? "Only a vector drawing can be worked on this way." : "Only a picture can be worked on this way.");
             }
         }
         Painted? painted = null;
@@ -342,26 +357,26 @@ public static class MediaEndpoints
         {
             if (action != MediaJob.Edit || FromDataUrl(body.Picture) is not { } picture || FromDataUrl(body.Mask) is not { } mask)
             {
-                return AuthEndpoints.Problem(400, "mask", "A painted change sends the picture and where it was painted, both as PNG.");
+                return No(400, "mask", "A painted change sends the picture and where it was painted, both as PNG.");
             }
             try
             {
                 var (a, b) = (Png.Decode(picture), Png.Decode(mask));
                 if (a.Width != b.Width || a.Height != b.Height || a.Width % 16 != 0 || a.Height % 16 != 0 || Math.Max(a.Width, a.Height) > 1024)
                 {
-                    return AuthEndpoints.Problem(400, "mask", "The picture and where it was painted must be the same size, at most 1024 pixels a side, each a multiple of 16.");
+                    return No(400, "mask", "The picture and where it was painted must be the same size, at most 1024 pixels a side, each a multiple of 16.");
                 }
             }
             catch (InvalidDataException ex)
             {
-                return AuthEndpoints.Problem(400, "mask", $"The painted picture could not be read: {ex.Message}.");
+                return No(400, "mask", $"The painted picture could not be read: {ex.Message}.");
             }
             painted = new Painted(picture, mask);
         }
         var since = clock.GetUtcNow() - MediaJobs.Lost;
         if (await db.MediaJobs.CountAsync(j => j.OwnerId == me.Id && j.Status == MediaJob.Working && j.CreatedAt > since, ct) >= MediaJobs.MostGoing)
         {
-            return AuthEndpoints.Problem(429, "action", $"You have {MediaJobs.MostGoing} pieces of work going: wait for one to finish.");
+            return No(429, "action", $"You have {MediaJobs.MostGoing} pieces of work going: wait for one to finish.");
         }
         var options = new Dictionary<string, object?>();
         if (body.Width is { } w && body.Height is { } h)
@@ -413,9 +428,10 @@ public static class MediaEndpoints
             Options = JsonSerializer.Serialize(options), Phase = "Starting",
             Model = action == MediaJob.Model3d ? body.Style == "quick" ? StudioServer.Quick3dModel : StudioServer.Fine3dModel : null,
         };
+        job.Plugin = plugin;
         db.MediaJobs.Add(job);
         await db.SaveChangesAsync(ct);
         jobs.Go(job.Id, painted);
-        return Results.Accepted($"/api/media/jobs", View(job, clock.GetUtcNow()));
+        return (job, null);
     }
 }

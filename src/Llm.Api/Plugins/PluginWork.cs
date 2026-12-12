@@ -16,7 +16,8 @@ public sealed partial class PluginEvents(AppDbContext db, TimeProvider clock, IL
 {
     /// <summary>Keeps the event for every plugin that hears it; delivered by <see cref="PluginWork"/>.</summary>
     /// <param name="person">The person it is about; a plugin hears it only when it is allowed to them (checked at delivery).</param>
-    public async Task EmitAsync(string type, JsonObject data, Guid? person, CancellationToken ct)
+    /// <param name="only">The one plugin it is for (its own media job); null: every plugin that hears it.</param>
+    public async Task EmitAsync(string type, JsonObject data, Guid? person, CancellationToken ct, string? only = null)
     {
         if (!PluginRules.Events.TryGetValue(type, out var need))
         {
@@ -25,7 +26,7 @@ public sealed partial class PluginEvents(AppDbContext db, TimeProvider clock, IL
         // What happened has happened: keeping it for the plugins never fails the flow it happened in.
         try
         {
-            await KeepAsync(type, data, person, need, ct);
+            await KeepAsync(type, data, person, need, only, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -42,11 +43,11 @@ public sealed partial class PluginEvents(AppDbContext db, TimeProvider clock, IL
     [LoggerMessage(Level = LogLevel.Warning, Message = "A plugin event ({Type}) was not kept")]
     private static partial void NotKept(ILogger logger, string type, Exception ex);
 
-    private async Task KeepAsync(string type, JsonObject data, Guid? person, string? need, CancellationToken ct)
+    private async Task KeepAsync(string type, JsonObject data, Guid? person, string? need, string? only, CancellationToken ct)
     {
         var listening = await db.McpServers.AsNoTracking().Where(s => s.Plugin != null && s.Url.StartsWith(PluginManifest.PluginScheme)).ToListAsync(ct);
         var off = await db.PluginStates.AsNoTracking().Where(s => s.State != PluginStates.On).Select(s => s.ServerId).ToListAsync(ct);
-        foreach (var s in listening.Where(s => !off.Contains(s.Id)))
+        foreach (var s in listening.Where(s => !off.Contains(s.Id) && (only is null || s.Plugin == only)))
         {
             PluginManifest m;
             try
@@ -91,6 +92,14 @@ public sealed partial class PluginWork(IServiceScopeFactory scopes, PluginCalls 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), clock);
         do
         {
+            try
+            {
+                await LogsAsync(stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                LogsNotKept(log, ex);
+            }
             if (runtime.Unavailable() is not null)
             {
                 continue;
@@ -166,6 +175,51 @@ public sealed partial class PluginWork(IServiceScopeFactory scopes, PluginCalls 
         }
         return ran;
     }
+
+    private DateTimeOffset _swept;
+
+    /// <summary>Keeps the lines the plugins wrote since the last look, and lets go of the old ones.</summary>
+    public async Task LogsAsync(CancellationToken ct)
+    {
+        var lines = runtime.TakeLogs();
+        var now = clock.GetUtcNow();
+        if (lines.Count == 0 && now - _swept < TimeSpan.FromHours(1))
+        {
+            return;
+        }
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var names = lines.Select(l => l.Plugin).Distinct().ToList();
+        var servers = (await db.McpServers.AsNoTracking().Where(s => s.Plugin != null && names.Contains(s.Plugin)).Select(s => new { s.Id, s.Plugin }).ToListAsync(ct))
+            .ToDictionary(s => s.Plugin!, s => s.Id);
+        foreach (var (plugin, at, line) in lines)
+        {
+            if (servers.TryGetValue(plugin, out var id))
+            {
+                // PostgreSQL keeps no NUL in text.
+                var text = line.Replace("\0", "", StringComparison.Ordinal);
+                db.PluginLogs.Add(new PluginLogLine { ServerId = id, At = at, Line = text.Length > PluginLogLine.MostLength ? text[..PluginLogLine.MostLength] : text });
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        foreach (var id in servers.Values)
+        {
+            var oldest = await db.PluginLogs.Where(l => l.ServerId == id).OrderByDescending(l => l.Id).Skip(PluginLogLine.MostKept).Select(l => (long?)l.Id).FirstOrDefaultAsync(ct);
+            if (oldest is { } last)
+            {
+                await db.PluginLogs.Where(l => l.ServerId == id && l.Id <= last).ExecuteDeleteAsync(ct);
+            }
+        }
+        if (now - _swept >= TimeSpan.FromHours(1))
+        {
+            _swept = now;
+            var before = now - PluginLogLine.KeptFor;
+            await db.PluginLogs.Where(l => l.At < before).ExecuteDeleteAsync(ct);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The plugins' log lines were not kept")]
+    private static partial void LogsNotKept(ILogger logger, Exception ex);
 
     /// <summary>The events due: each claimed, delivered as its person (when the plugin is allowed to them), kept until done.</summary>
     public async Task<int> EventsAsync(CancellationToken ct)

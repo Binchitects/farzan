@@ -23,6 +23,10 @@ Sections used:
   adjustments are recorded in it (never changed, only reversed), what its requests cost is taken from them, and it
   has a ledger, charts and a CSV. A **prepaid** account that is used up refuses new requests. Usage & cost shows each
   person the balance that pays for them. Needs the new permission `billing.write` (the Billing role has it).
+- **Plugins make media**: pictures, speech, music, video and 3D models as the person (scope `media.make`, the
+  `media.finished` event), stream the model's answer, and read large files in parts (plugin framework 0.4.0). A
+  plugin's log is kept (30 days), timed and searchable. **Fixed:** reading a file over 3 MB, or a message over 4 MB,
+  ended the plugin's worker.
 - **Video, music and picture changes with API keys**: `/v1/videos` and `/v1/audio/music` as jobs (asked for,
   followed as server-sent events, fetched), `/v1/images/edits` (with a mask), `/v1/images/cutout` and
   `/v1/images/upscale`; billed to the key and logged, their results kept for a day.

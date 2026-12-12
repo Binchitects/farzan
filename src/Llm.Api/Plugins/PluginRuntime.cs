@@ -50,13 +50,22 @@ public sealed partial class PluginRuntime(IOptionsMonitor<PluginRuntimeOptions> 
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonObject>> _pending = new();
     private readonly ConcurrentDictionary<string, PluginCallScope> _tokens = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string> _started = new(StringComparer.Ordinal);
-    private readonly ConcurrentQueue<(string Plugin, string Line)> _logs = new();
+    /// <summary>Lines not yet kept: <see cref="PluginWork"/> takes them; a flood past this many drops the oldest.</summary>
+    private readonly ConcurrentQueue<(string Plugin, DateTimeOffset At, string Line)> _logs = new();
     private Stream? _stream;
     private CancellationTokenSource? _reading;
     private long _next;
 
     /// <summary>The last lines the plugins wrote (their logs), newest last; at most 2,000.</summary>
-    public IEnumerable<(string Plugin, string Line)> Logs => _logs;
+    public List<(string Plugin, DateTimeOffset At, string Line)> TakeLogs()
+    {
+        var taken = new List<(string, DateTimeOffset, string)>();
+        while (taken.Count < 2000 && _logs.TryDequeue(out var line))
+        {
+            taken.Add(line);
+        }
+        return taken;
+    }
 
     /// <summary>When a worker ended, and why (for its health).</summary>
     public event Action<string, string>? Exited;
@@ -178,7 +187,7 @@ public sealed partial class PluginRuntime(IOptionsMonitor<PluginRuntimeOptions> 
                         Exited?.Invoke(plugin, m["reason"]?.GetValue<string>() ?? "ended");
                         break;
                     case "log":
-                        _logs.Enqueue((m["plugin"]?.GetValue<string>() ?? "", m["line"]?.GetValue<string>() ?? ""));
+                        _logs.Enqueue((m["plugin"]?.GetValue<string>() ?? "", DateTimeOffset.UtcNow, m["line"]?.GetValue<string>() ?? ""));
                         while (_logs.Count > 2000)
                         {
                             _logs.TryDequeue(out _);
@@ -203,7 +212,8 @@ public sealed partial class PluginRuntime(IOptionsMonitor<PluginRuntimeOptions> 
             await using var scope = scopes.CreateAsyncScope();
             var host = scope.ServiceProvider.GetRequiredService<PluginHost>();
             var result = await host.HandleAsync(m["plugin"]?.GetValue<string>() ?? "", m["method"]?.GetValue<string>() ?? "",
-                m["params"] as JsonObject ?? [], m["token"]?.GetValue<string>(), ct);
+                m["params"] as JsonObject ?? [], m["token"]?.GetValue<string>(), ct,
+                text => SendAsync(new JsonObject { ["type"] = "host.chunk", ["hid"] = hid, ["text"] = text }, ct));
             answer = new JsonObject { ["type"] = "host.result", ["hid"] = hid, ["result"] = result };
         }
         catch (PluginHost.HostApiException ex)

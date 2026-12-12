@@ -104,6 +104,8 @@ public sealed class MediaJob
     public DateTimeOffset? FinishedAt { get; set; }
     /// <summary>"api" for a key's job (not the studio page's): its result is kept apart from the gallery, for a day.</summary>
     public string? Surface { get; set; }
+    /// <summary>The plugin that started it for its person: told when it ends (media.finished), and the only one that may ask.</summary>
+    public string? Plugin { get; set; }
     /// <summary>The model asked for; null: the studio's pick.</summary>
     public string? Model { get; set; }
     public string? KeyHash { get; set; }
