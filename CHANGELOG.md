@@ -60,7 +60,10 @@ Sections used:
   is booked when it ends (done, stopped or broken off).
 - **No ledger line is lost** to a slow or restarting database, or because another line was refused by it.
 - **A request log line no longer says "running" for ever** after the app restarts.
-- A request's ledger line and request log line now share an id.
+- A request's ledger line and request log line now share an id, a refused one's too. A request refused or left while it
+  waited for its turn has a ledger line, where it had none.
+- A plugin publisher added twice at once answered 500; the second is now told it is trusted already.
+- **Security:** .NET packages at 10.0.16 (CVE-2026-128145, CVE-2026-136581: denial of service).
 
 ### :boom: Breaking changes & Deprecations
 
