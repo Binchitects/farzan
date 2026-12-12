@@ -26,6 +26,8 @@ Sections used:
 - **Video, music and picture changes with API keys**: `/v1/videos` and `/v1/audio/music` as jobs (asked for,
   followed as server-sent events, fetched), `/v1/images/edits` (with a mask), `/v1/images/cutout` and
   `/v1/images/upscale`; billed to the key and logged, their results kept for a day.
+- **Live sessions** (`/v1/streams`): feed a model log lines, frames or microphone sound as things happen; it
+  keeps answering about what you asked it to watch for. Each turn is billed and logged as a request.
 - **Media answers as streams**: transcripts as they are heard (`stream=true`), speech as events
   (`stream_format: "sse"`), pictures as events (`stream: true`).
 - **Fixed: a streamed transcription was not charged** (its length could not be read), and the speech

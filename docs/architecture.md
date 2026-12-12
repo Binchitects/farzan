@@ -562,6 +562,26 @@ then removed.
   picture. The picture server gives no partial pictures, so there are none.
 - Video and music are followed at their job's `/events`.
 
+### Live sessions
+
+A model fed as things happen. `POST /v1/streams` (`model`, `watch`: what to
+watch for, an optional `listener` transcription model) opens one.
+`POST /v1/streams/{id}/input` appends `{"text"}` (log lines), `{"image"}` (a
+`data:` URL, for a model that sees) or sound as the body (`audio/wav`, or raw
+16-bit mono as `audio/pcm;rate=16000`), which is written down as it comes.
+`GET /v1/streams/{id}/events` sends `stream.answer`, `stream.heard`,
+`stream.error` and `stream.closed` events (`Last-Event-ID` resumes), and
+`DELETE /v1/streams/{id}` closes it. The person's own page does the same at
+`/api/streams`.
+
+The model is asked only while someone reads the events, one turn at a time, a
+few seconds apart, over what came since the last turn (the newest 24,000
+characters and two frames) with its last answers; it may find nothing to say.
+Each turn and each piece of sound is a request of its own: limits, credit,
+safeguards, booking and the request log. A session closes after 15 quiet
+minutes or 4 hours; a person has three open at most. What went in is deleted
+when it closes.
+
 ### Arena MCP
 
 `https://DOMAIN/mcp` (and `/mcp/code`, the tools as code) is the app's MCP

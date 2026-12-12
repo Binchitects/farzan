@@ -31,6 +31,12 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
     public async Task<(Admitted? Admitted, AdmissionRefusal? Refusal)> CheckAsync(string? secret, JsonObject body, CancellationToken ct, System.Net.IPAddress? from = null)
     {
         var holder = secret is { Length: > 0 } ? await keys.ForAsync(secret, ct) : null;
+        return await CheckAsync(holder, body, ct, from);
+    }
+
+    /// <summary>The same checks for a key already looked up, or for a person acting in the app (<see cref="LiveHolder"/>).</summary>
+    public async Task<(Admitted? Admitted, AdmissionRefusal? Refusal)> CheckAsync(KeyHolder? holder, JsonObject body, CancellationToken ct, System.Net.IPAddress? from = null)
+    {
         if (holder is null)
         {
             return (null, new(401, "invalid_api_key", "Authentication Error: this API key is not known (Your account → API keys makes one).", "invalid_key"));

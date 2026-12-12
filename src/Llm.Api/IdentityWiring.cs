@@ -759,6 +759,7 @@ public static class IdentityWiring
         AnswerCacheEndpoints.MapAnswerCache(app);
         Gateway.ApiPassage.MapApiPassage(app);
         Gateway.KeyJobs.MapKeyJobs(app);
+        Gateway.LiveStreams.MapLiveStreams(app);
         Chat.VoiceEndpoints.MapVoices(app);
         Bots.BotEndpoints.MapBots(app);
         Notifications.PushEndpoints.MapPush(app);

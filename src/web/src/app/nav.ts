@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, BookOpenText, FolderKanban, ListChecks, ListOrdered, Megaphone, MessageSquareHeart, BadgeCheck, AudioLines, Brain, GitPullRequest, ListTodo, BarChart, BarChart3, Blocks, Bot, Boxes, Database, FlaskConical, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, Logs, MessageSquare, Package, Palette, Plug, Presentation, ScanSearch, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, Calculator, FileCode, FileSearch, Gauge, Globe, Shield, Sparkles } from 'lucide-react'
+import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -86,6 +86,7 @@ export const navigation: NavSection[] = [
       { title: 'Decks', path: '/decks', icon: Presentation, keywords: ['slides', 'presentation', 'powerpoint', 'pptx', 'pdf', 'deck', 'keynote', 'template'], feature: 'decks', may: ['feature.decks'] },
       { title: 'Data', path: '/data', icon: BarChart, keywords: ['ask your data', 'sql', 'database', 'query', 'chart', 'dashboard', 'board', 'report', 'analytics', 'bi'], feature: 'data', may: ['feature.data'] },
       { title: 'Meetings', path: '/meetings', icon: AudioLines, keywords: ['meeting', 'record', 'recording', 'transcript', 'minutes', 'notes', 'action items', 'decisions', 'who said', 'speakers', 'otter', 'fireflies', 'call'], feature: 'meetings', may: ['feature.meetings'] },
+      { title: 'Live', path: '/live', icon: Radio, keywords: ['live', 'stream', 'watch', 'tail', 'log', 'camera', 'microphone', 'real time', 'monitor', 'screen'] },
       { title: 'Science lab', path: '/lab', icon: FlaskConical, keywords: ['science', 'lab', 'mathematics', 'math', 'physics', 'chemistry', 'statistics', 'proof', 'sympy', 'units', 'notebook', 'wolfram'], feature: 'lab', may: ['feature.lab'] },
     ],
   },

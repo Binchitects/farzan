@@ -243,6 +243,17 @@ public sealed class FakeModel : HttpMessageHandler
         IEnumerable<string> chunks;
         var delay = TimeSpan.Zero;
         var written = 12;
+        // A live session's turn (not streamed): an answer about the lines saying ERROR or what was heard, else nothing to report.
+        if (messages[0]!["content"]?.ToString().StartsWith("You are watching a live feed", StringComparison.Ordinal) == true)
+        {
+            var found = lastUser.Split('\n').FirstOrDefault(l => l.Contains("ERROR", StringComparison.Ordinal) || l.StartsWith("[heard]", StringComparison.Ordinal));
+            var reply = new JsonObject
+            {
+                ["choices"] = new JsonArray(new JsonObject { ["index"] = 0, ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = found is null ? "NOTHING" : "Seen: " + found.Trim() }, ["finish_reason"] = "stop" }),
+                ["usage"] = new JsonObject { ["prompt_tokens"] = 40, ["completion_tokens"] = 8, ["total_tokens"] = 48 },
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(reply.ToJsonString(), Encoding.UTF8, "application/json") };
+        }
         // The safeguards' judge: "[harm]" matches the weapons item, "[injection]" the injection one, "[topic:X]" the item naming X;
         // "[slow check]" takes 10 seconds to say.
         if (messages[0]!["content"]?.GetValue<string>().StartsWith("You check texts at a company's AI assistant", StringComparison.Ordinal) == true)

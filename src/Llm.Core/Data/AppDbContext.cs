@@ -128,6 +128,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Panels.Panel> Panels => Set<Panels.Panel>();
     public DbSet<Media.MediaItem> MediaItems => Set<Media.MediaItem>();
     public DbSet<Media.MediaJob> MediaJobs => Set<Media.MediaJob>();
+    public DbSet<Gateway.LiveSession> LiveSessions => Set<Gateway.LiveSession>();
+    public DbSet<Gateway.LiveItem> LiveItems => Set<Gateway.LiveItem>();
     public DbSet<Media.MediaStory> MediaStories => Set<Media.MediaStory>();
     public DbSet<Media.MediaVector> MediaVectors => Set<Media.MediaVector>();
     public DbSet<Media.MediaVectorVersion> MediaVectorVersions => Set<Media.MediaVectorVersion>();
@@ -1354,6 +1356,26 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Error).HasMaxLength(2000);
             e.HasIndex(x => new { x.OwnerId, x.Status });
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Gateway.LiveSession>(e =>
+        {
+            e.ToTable("live_sessions");
+            e.Property(x => x.Surface).HasMaxLength(8);
+            e.Property(x => x.KeyHash).HasMaxLength(64);
+            e.Property(x => x.Model).HasMaxLength(200);
+            e.Property(x => x.Listener).HasMaxLength(200);
+            e.Property(x => x.Watch).HasMaxLength(4000);
+            e.HasIndex(x => new { x.UserId, x.ClosedAt });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Gateway.LiveItem>(e =>
+        {
+            e.ToTable("live_items");
+            e.HasKey(x => x.Seq);
+            e.Property(x => x.Seq).ValueGeneratedOnAdd();
+            e.Property(x => x.Type).HasMaxLength(8);
+            e.HasIndex(x => new { x.SessionId, x.Seq });
+            e.HasOne<Gateway.LiveSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<MessageTranslation>(e =>
         {

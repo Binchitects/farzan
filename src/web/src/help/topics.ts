@@ -697,6 +697,17 @@ export const topics = {
     manual: { doc: 'chat', section: 'plans' },
   },
 
+  live: {
+    title: 'Live',
+    about: 'Feed a model as things happen (log lines, camera or screen frames, the microphone) and read what it says about what you asked it to watch for. It is asked only while the page is open; each turn is billed and logged as a request.',
+    parts: [
+      { name: 'Start', text: 'Choose the model, say **What to watch for**, and press **Start**. A session closes after 15 quiet minutes or 4 hours; **Stop** closes it at once and what went in is deleted.' },
+      { name: 'Input', text: 'Type or paste lines and press **Send lines**; **Follow a file** reads a log as it grows; **Microphone** writes down what it hears; **Camera** and **Screen** (for a model that sees) send a frame every few seconds.' },
+    ],
+    tasks: [{ title: 'Watch a log for errors', steps: ['Write what to watch for, such as errors and their likely cause, and press **Start**.', 'Press **Follow a file** and choose the log.', 'Answers appear as something worth telling comes in.'] }],
+    manual: { doc: 'chat', section: 'live-sessions' },
+  },
+
   lab: {
     title: 'Science lab',
     about: 'Problems of a science (mathematics, physics, chemistry, statistics, biology, quantum computing, or any) worked by the model with the lab\'s tools: each computation done and each step checked by SymPy, Pint, RDKit, Biopython, Lean, the quantum simulators (Qiskit, Stim, QuTiP, PennyLane, PySCF) or Python, not taken on trust. Each problem is kept as a notebook.',

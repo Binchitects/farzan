@@ -2890,3 +2890,22 @@ use and edit one); a new chat takes `assistantId`.
   - the chat list's rename, search and delete
   - a chat's instructions reaching the model
   - with the test GitLab, the no-access notice
+
+## Live sessions
+
+**Live** (in the menu under Create) feeds a model as things happen and shows
+what it says about what you asked it to watch for.
+
+- Say what to watch for, choose a model and press **Start**.
+- **Send lines** sends what you paste; **Follow a file** reads a log as it
+  grows (in browsers that can read a chosen file again; elsewhere its end is
+  added once). **Microphone** sends four seconds at a time, written down by the
+  speech model, and leaves quiet out. **Camera** and **Screen** send a frame
+  every five seconds, for a model that sees.
+- The model is asked while the page is open, a few seconds apart, over what
+  came since its last answer; it says nothing when nothing is worth telling.
+- Each turn and each piece of sound is billed and in the request log. A session
+  closes after 15 quiet minutes or 4 hours; what went in is deleted then.
+- The camera is allowed on this page only, and the browser asks you first.
+
+The same by API key: `/v1/streams` (docs/architecture.md, Live sessions).

@@ -54,6 +54,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/projects': 'projects',
   '/projects/:id': 'project',
   '/usage': 'usage',
+  '/live': 'live',
   '/leaderboard': 'leaderboard',
   '/setup': 'setup',
   '/help/*': 'manual',

@@ -36,6 +36,7 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
             gatewayGone = await LedgerAsync(before, ct);
         }
         await ApiResultsAsync(now - Gateway.KeyJobs.Kept, ct);
+        await Gateway.LiveStreams.SweepAsync(db, now, ct);
         var swept = new RecordsSwept(auditGone, gatewayGone, toolsGone, newsGone, promptsGone);
         if (swept.Total > 0)
         {
