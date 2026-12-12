@@ -205,7 +205,15 @@ public static class PluginAdminEndpoints
             Fingerprint = fingerprint, Name = body.Name.Trim()[..Math.Min(body.Name.Trim().Length, 200)], PublicKeyPem = body.PublicKeyPem.Trim(),
             AddedById = (await users.GetUserAsync(principal))?.Id,
         });
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // Trusted by another request meanwhile.
+            return AuthEndpoints.Problem(409, "key", "That key is trusted already.");
+        }
         await audit.WriteAsync("plugin.publisher_trusted", fingerprint, detail: body.Name.Trim());
         return Results.Ok(new { fingerprint });
     }

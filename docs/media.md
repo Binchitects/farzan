@@ -125,9 +125,9 @@ of one thing (in a chat too, with the **3D models** tool): from a few words
 choose **3D**; its background is taken away first). Two ways:
 
 - **Fine shape** (TripoSG, 8 GB to download): the shape in detail, without colour.
-  About 9 GB of GPU memory.
+  About 6 GB of GPU memory, and about three minutes on an RTX 3090.
 - **Quick, in colour** (TripoSR, 1.7 GB): coarser, with the picture's colours.
-  About 7 GB.
+  About 3 GB, and about 12 seconds.
 
 The model turns on the page; **GLB** downloads it, and **STL 50, 100 or 200 mm**
 gives a file to 3D print, its longest side that long, standing on the plate. A
