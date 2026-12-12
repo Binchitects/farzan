@@ -82,7 +82,7 @@ public static class KeyJobs
         var view = new JsonObject
         {
             ["id"] = Prefix(job.Action) + job.Id.ToString("N"), ["object"] = Object(job.Action), ["model"] = job.Model,
-            ["status"] = status, ["progress"] = status == "completed" ? 100 : 0, ["created_at"] = job.CreatedAt.ToUnixTimeSeconds(),
+            ["status"] = status, ["progress"] = status == "completed" ? 100 : job.Progress, ["created_at"] = job.CreatedAt.ToUnixTimeSeconds(),
             ["completed_at"] = job.FinishedAt?.ToUnixTimeSeconds(), ["expires_at"] = job.FinishedAt is { } f ? (f + Kept).ToUnixTimeSeconds() : null,
         };
         if (options?["seconds"] is { } s)

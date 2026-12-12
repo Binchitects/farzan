@@ -95,6 +95,7 @@ public sealed class MediaStudioTests(AppFixture app)
         public readonly ConcurrentQueue<(string Path, JsonObject Body)> Asked = new();
         private readonly ConcurrentDictionary<string, JsonObject> _jobs = new();
         private int _next;
+        private readonly ConcurrentDictionary<string, bool> _drawing = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -125,7 +126,18 @@ public sealed class MediaStudioTests(AppFixture app)
                     };
                     break;
                 default:
-                    var job = _jobs[path.Split('/')[^1]];
+                    var asked = path.Split('/')[^1];
+                    var job = _jobs[asked];
+                    // Asked the first time, it is still drawing, and says how far.
+                    if (_drawing.TryAdd(asked, true))
+                    {
+                        answer = new JsonObject
+                        {
+                            ["status"] = "generating",
+                            ["progress"] = new JsonObject { ["stage"] = "sampling", ["completed"] = 1, ["total"] = 4 },
+                        };
+                        break;
+                    }
                     JsonObject result;
                     if (job.ContainsKey("video_frames"))
                     {
@@ -473,6 +485,8 @@ public sealed class MediaStudioTests(AppFixture app)
             var clip = asked.GetProperty("id").GetString()!;
             Assert.StartsWith("video_", clip, StringComparison.Ordinal);
             var events = await (await Send(HttpMethod.Get, $"/v1/videos/{clip}/events")).Content.ReadAsStringAsync();
+            Assert.Contains("step 1 of 4", events, StringComparison.Ordinal);
+            Assert.Contains("\"progress\":25", events, StringComparison.Ordinal);
             Assert.Contains("event: video.completed", events, StringComparison.Ordinal);
             var done = await Read(await Send(HttpMethod.Get, $"/v1/videos/{clip}"));
             Assert.Equal(("completed", "2"), (done.GetProperty("status").GetString(), done.GetProperty("seconds").GetString()));

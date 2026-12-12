@@ -97,6 +97,8 @@ public sealed class MediaJob
     public string Status { get; set; } = Working;
     /// <summary>Where it is: waiting for the GPU, loading the model, drawing...</summary>
     public string? Phase { get; set; }
+    /// <summary>How far the step it is at has come, in percent; 0 when it cannot be told.</summary>
+    public int Progress { get; set; }
     public string? Error { get; set; }
     /// <summary>What it made, JSON: the items' ids.</summary>
     public string Items { get; set; } = "[]";

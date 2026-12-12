@@ -35,6 +35,8 @@ Sections used:
   host does not fetch the 9.7 GB of 3D weights by itself (Admin → Models → Default models → Download).
 - **Live sessions** (`/v1/streams`): feed a model log lines, frames or microphone sound as things happen; it
   keeps answering about what you asked it to watch for. Each turn is billed and logged as a request.
+- **How far a picture or clip is**: the studio and a job's events say the step it is drawing (with API keys,
+  `progress` in percent).
 - **Media answers as streams**: transcripts as they are heard (`stream=true`), speech as events
   (`stream_format: "sse"`), pictures as events (`stream: true`).
 - **Fixed: a streamed transcription was not charged** (its length could not be read), and the speech

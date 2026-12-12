@@ -934,7 +934,7 @@ kind, streamed, stopped, refused, cached and failed, and compares each line with
 
 A session takes input for as long as it is open (log lines, camera or screen frames, microphone audio) and the model
 keeps answering: `/v1/streams` (open, with a model and what to watch for), input appended, answers read as
-server-sent events (WebSocket for audio). Audio is transcribed as it comes, frames go to a model that sees, and
+server-sent events (sound is sent as PCM in the same input requests). Audio is transcribed as it comes, frames go to a model that sees, and
 each turn reads a bounded window of what came in. Idle and length limits, access rules, credit and the request log
 apply as for any request. A page in the chat opens one from a log file or tail, the camera or the microphone.
 Cameras, sensors and machines as devices stay in v9.0.

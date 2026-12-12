@@ -30,7 +30,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
     /// 0 to 1: how far from it); or <paramref name="references"/> changed as the words say.
     /// </summary>
     public async Task<IReadOnlyList<byte[]>> PicturesAsync(MediaControl.Model model, string prompt, int width, int height, int count, CancellationToken ct,
-        string? start = null, double? strength = null, IReadOnlyList<string>? references = null)
+        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null)
     {
         var m = model.Row;
         var body = new JsonObject
@@ -57,14 +57,14 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             body["vae_tiling_params"] = new JsonObject { ["enabled"] = true, ["rel_size_x"] = 0.25, ["rel_size_y"] = 0.25 };
         }
-        var result = await JobAsync(model, "img_gen", body, ct);
+        var result = await JobAsync(model, "img_gen", body, steps, ct);
         var images = (result["images"] as JsonArray ?? []).Select(i => i?["b64_json"]?.GetValue<string>()).OfType<string>().Select(Convert.FromBase64String).ToList();
         return images.Count == 0 ? throw new SdException("the picture server sent no picture") : images;
     }
 
     /// <summary>A clip of <paramref name="seconds"/> from the video model; from <paramref name="start"/> (its first frame) when given.</summary>
     public async Task<(byte[] Video, string Type)> VideoAsync(MediaControl.Model model, string prompt, int seconds, CancellationToken ct, string? start = null,
-        (int Width, int Height)? size = null)
+        (int Width, int Height)? size = null, Func<int, int, Task>? steps = null)
     {
         var m = model.Row;
         var fps = m.Fps ?? 16;
@@ -81,7 +81,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             body["init_image"] = start;
         }
-        var result = await JobAsync(model, "vid_gen", body, ct);
+        var result = await JobAsync(model, "vid_gen", body, steps, ct);
         return result["b64_json"]?.GetValue<string>() is { } b64
             ? (Convert.FromBase64String(b64), result["mime_type"]?.GetValue<string>() ?? "video/webm")
             : throw new SdException("the video server sent no clip");
@@ -163,7 +163,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
     };
 
     /// <summary>One job at the server, asked about every few seconds until it is done; its result.</summary>
-    private async Task<JsonNode> JobAsync(MediaControl.Model model, string kind, JsonObject body, CancellationToken ct)
+    private async Task<JsonNode> JobAsync(MediaControl.Model model, string kind, JsonObject body, Func<int, int, Task>? steps, CancellationToken ct)
     {
         var client = http.CreateClient(Client);
         var url = UrlOf(model);
@@ -173,6 +173,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             throw new SdException(ErrorOf(job) ?? $"the server answered HTTP {(int)submitted.StatusCode}");
         }
+        var told = (0, 0);
         try
         {
             while (true)
@@ -181,6 +182,13 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
                 // In use while it works: not unloaded as idle under a long job.
                 media.Touch(model.Name);
                 var now = await client.GetFromJsonAsync<JsonObject>(url + poll, ct);
+                // The server says how far its drawing is (its other stages, loading and decoding, have no count worth showing).
+                if (steps is not null && now?["progress"] is JsonObject p && p["stage"]?.GetValue<string>() == "sampling"
+                    && p["completed"]?.GetValue<int>() is { } done && p["total"]?.GetValue<int>() is { } total && total > 0 && (done, total) != told)
+                {
+                    told = (done, total);
+                    await steps(done, total);
+                }
                 switch (now?["status"]?.GetValue<string>())
                 {
                     case "completed":
