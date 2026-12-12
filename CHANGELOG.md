@@ -15,6 +15,17 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.6.1 (2026-12-12)
+
+A fault in the offline bundle of 8.6.0.
+
+:bug: **Bugs fixed**
+
+- `arenactl bundle` stopped on a host where the DeepInfer image was not built ("arena-deepinfer is not on this host"),
+  so the bundle of 8.6.0 could only be made with `--without deepinfer`. The bundle now leaves the experimental DeepInfer
+  feature out, with a warning, until its image has been built by name. Tested in `tests/deploy/test_arenactl.py`; a
+  bundle made this way (52 GB) was packed on the build host, but no offline install of it was run.
+
 ## v8.6.0 (2026-12-11)
 
 Benchmarks for models, a scorecard for how using AI is going, and a skill profile for each person. Prompt cache hits
