@@ -25,7 +25,7 @@ namespace Llm.Api.Plugins;
 /// changes something or reaches out, are audited as plugin.*.
 /// </summary>
 public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessService access, Audit audit, Chat.OneQuestion one, Knowledge.KnowledgeSearch knowledge,
-    MediaJobs mediaJobs, Operations.Modules modules,
+    MediaJobs mediaJobs, Operations.Modules modules, Operations.Features features,
     Notifications.Notifier notifier, IHttpClientFactory http, IOptionsMonitor<Settings.BrandingOptions> branding, IOptions<AuthOptions> auth, TimeProvider clock,
     WebResolver resolver, Safeguards.Safeguards safeguards, IOptionsMonitor<Chat.ChatOptions> chatOptions)
 {
@@ -45,7 +45,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
     public const long MostStoredBytes = 64L * 1024 * 1024;
     public const int MostFetchBytes = 5 * 1024 * 1024;
     /// <summary>A file read whole at most (its base64 fits one line to the plugin); a larger one is read a part at a time.</summary>
-    public const int MostWholeFile = 3 * 1024 * 1024, FilePartBytes = 3 * 512 * 1024;
+    public const int MostWholeFile = 5 * 512 * 1024, FilePartBytes = 3 * 512 * 1024;
 
     public sealed class HostApiException(int code, string message) : Exception(message)
     {
@@ -122,6 +122,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 {
                     "bell" => "The plugin rings the bell at most 20 times a minute.",
                     "audit" => "The plugin writes the audit log at most 60 times a minute.",
+                    "media" => "The plugin starts media at most 20 times a minute.",
                     _ => "The plugin calls the host API at most 50 times a second.",
                 });
             }
@@ -321,7 +322,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                     throw Fail(Unavailable, "No model answered for this person now (their models, credit or safeguards).");
                 }
                 c.Detail = $" {asked.Model}";
-                return new JsonObject { ["text"] = asked.Text, ["model"] = asked.Model, ["usage"] = null };
+                return new JsonObject { ["text"] = asked.Text, ["model"] = asked.Model, ["usage"] = Usage(asked.Usage) };
             }
 
             case "models.chat":
@@ -361,7 +362,12 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
 
             case "media.start":
             {
-                Needs(c, Core.Access.Permissions.Chat);
+                // What the media studio asks of a person: it is installed here, and they may make pictures.
+                if (!features.IsOn("media"))
+                {
+                    throw Fail(Unavailable, "The media studio is not installed here.");
+                }
+                Needs(c, Core.Access.Permissions.Pictures);
                 var kind = c.Str("kind");
                 var source = c.Opt("fileId") is null ? (Guid?)null : c.Id("fileId");
                 if (kind == "video" && source is null)
@@ -433,7 +439,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 var length = c.Args["length"] is JsonValue lv && lv.TryGetValue<int>(out var l) ? Math.Clamp(l, 1, FilePartBytes) : (int?)null;
                 if (length is null && offset == 0 && bytes.Length > MostWholeFile)
                 {
-                    throw Fail(InvalidParams, "The file is larger than 3 MB: read it in parts (files.read).");
+                    throw Fail(InvalidParams, "The file is larger than 2.5 MB: read it in parts (files.read).");
                 }
                 var part = bytes.AsSpan(offset, Math.Min(length ?? (offset == 0 ? bytes.Length : FilePartBytes), bytes.Length - offset));
                 return new JsonObject

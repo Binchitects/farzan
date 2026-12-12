@@ -81,10 +81,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         var said = new StringBuilder();
         UsageReport? usage = null;
         // Pieces go out only where no answer rule watches: a rule reads the whole answer, and a sent piece cannot be taken back.
-        if (onText is not null && await safeguards.WatchesAsync("answer", me, model, ct))
-        {
-            onText = null;
-        }
+        var live = onText is not null && !await safeguards.WatchesAsync("answer", me, model, ct) ? onText : null;
         var waiting = new StringBuilder();
         var sent = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -94,13 +91,13 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
                 if (e is ContentDelta c)
                 {
                     said.Append(c.Text);
-                    if (onText is not null)
+                    if (live is not null)
                     {
                         // Gathered: a message a token would be most of the traffic.
                         waiting.Append(c.Text);
                         if (waiting.Length >= 200 || sent.ElapsedMilliseconds >= 100)
                         {
-                            await onText(waiting.ToString());
+                            await live(waiting.ToString());
                             waiting.Clear();
                             sent.Restart();
                         }
@@ -111,9 +108,9 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
                     usage = u;
                 }
             }
-            if (onText is not null && waiting.Length > 0)
+            if (live is not null && waiting.Length > 0)
             {
-                await onText(waiting.ToString());
+                await live(waiting.ToString());
             }
         }
         catch (ChatGatewayException ex)
@@ -121,6 +118,11 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
             return new(null, model, AuthEndpoints.Problem(502, "model", ex.Message), Unreached: true);
         }
         var answer = await safeguards.RunAsync(new Safeguards.RuleRun("answer", said.ToString()) { User = me, Model = model }, ct);
+        if (!answer.Blocked && onText is not null && live is null && answer.Text.Length > 0)
+        {
+            // Watched: the pieces still add up to the answer, as one.
+            await onText(answer.Text);
+        }
         return answer.Blocked
             ? new(null, model, AuthEndpoints.Problem(answer.Status, "safeguard", answer.Reason ?? "The answer was withheld by a rule."))
             : new(answer.Text, model, null) { Usage = usage };
@@ -159,6 +161,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
             ["metadata"] = new JsonObject { ["tags"] = new JsonArray(tag) },
         };
         var said = new StringBuilder();
+        UsageReport? usage = null;
         try
         {
             await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
@@ -166,6 +169,10 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
                 if (e is ContentDelta c)
                 {
                     said.Append(c.Text);
+                }
+                else if (e is UsageReport u)
+                {
+                    usage = u;
                 }
             }
         }
@@ -176,6 +183,6 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         var answer = await safeguards.RunAsync(new Safeguards.RuleRun("answer", said.ToString()) { User = me, Model = model }, ct);
         return answer.Blocked
             ? new(null, model, AuthEndpoints.Problem(answer.Status, "safeguard", answer.Reason ?? "The answer was withheld by a rule."))
-            : new(answer.Text, model, null);
+            : new(answer.Text, model, null) { Usage = usage };
     }
 }

@@ -157,7 +157,7 @@ public sealed class MediaStudioTests(AppFixture app)
         return (f, server, library);
     }
 
-    private static async Task<(TestBrowser Browser, Guid Id, string Email)> PersonAsync(WebApplicationFactory<Program> f)
+    internal static async Task<(TestBrowser Browser, Guid Id, string Email)> PersonAsync(WebApplicationFactory<Program> f)
     {
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var name = "ms" + Guid.NewGuid().ToString("N")[..10];
@@ -280,7 +280,7 @@ public sealed class MediaStudioTests(AppFixture app)
     }
 
     /// <summary>The studio server: a cut-out half see-through, speech and music as a few bytes of "MP3" with their length.</summary>
-    private sealed class FakeStudio : HttpMessageHandler
+    internal sealed class FakeStudio : HttpMessageHandler
     {
         public readonly ConcurrentQueue<(string Path, JsonObject? Body)> Asked = new();
 

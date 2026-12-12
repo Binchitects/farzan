@@ -7,13 +7,14 @@ namespace Llm.Api.Plugins;
 /// <summary>
 /// How fast a plugin may call the host API, each replica its own (token buckets): any call 50 a second with a burst of 200;
 /// the bell 20 a minute with a burst of 10, so a plugin cannot flood people; audit.write 60 a minute with a burst of 30, so it
-/// cannot flood the audit log. A call past its budget is refused as rateLimited (-32003), which the plugin may wait out.
+/// cannot flood the audit log; media.start 20 a minute
+/// with a burst of 10. A call past its budget is refused as rateLimited (-32003), which the plugin may wait out.
 /// </summary>
 public static class PluginBudgets
 {
     public sealed record Budget(double PerSecond, int Burst);
 
-    public static readonly Budget Calls = new(50, 200), Bell = new(20 / 60.0, 10), Audit = new(1, 30);
+    public static readonly Budget Calls = new(50, 200), Bell = new(20 / 60.0, 10), Audit = new(1, 30), Media = new(20 / 60.0, 10);
 
     private static readonly ConcurrentDictionary<(Guid, string), (double Tokens, DateTimeOffset At)> Buckets = new();
 
@@ -24,6 +25,10 @@ public static class PluginBudgets
         if (method == "notify.bell")
         {
             yield return ("bell", Bell);
+        }
+        if (method == "media.start")
+        {
+            yield return ("media", Media);
         }
         if (method == "audit.write")
         {

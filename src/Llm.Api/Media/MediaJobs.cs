@@ -396,7 +396,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             var item = new MediaItem
             {
                 OwnerId = me.Id, AttachmentId = attachment.Id, Kind = video ? MediaItem.Video : MediaItem.Picture, Action = job.Action,
-                Prompt = prompt.Length > 0 ? prompt : null, ParentId = source?.Id, Width = rw, Height = rh, Seconds = secs, Model = model.Name,
+                Prompt = prompt.Length > 0 ? prompt : null, // A plugin's starts from a file of the person's, not from a picture of the gallery.
+                ParentId = job.Plugin is null ? source?.Id : null, Width = rw, Height = rh, Seconds = secs, Model = model.Name,
                 // An enlargement looks as its picture did, small; a clip, as the picture it starts from.
                 Thumb = type == "image/png" ? Thumb(data) : source?.Thumb,
             };
@@ -426,7 +427,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
 
     /// <summary>Whose call it is in the ledger: a key's job's, with its line in the request log; else the chat's.</summary>
     private static Gateway.Booker BookerOf(MediaJob job) => job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, job.LineId)
-        : new("media", null, Chat.ChatKey.Alias, job.LineId);
+        : new("media", null, Chat.ChatKey.Alias, job.LineId, job.Plugin is null ? null : "plugin:" + job.Plugin);
 
     /// <summary>What the job works on: the person's gallery item, or the file a key sent.</summary>
     private static async Task<MediaItem?> SourceAsync(AppDbContext db, MediaJob job, AppUser me, CancellationToken ct)
@@ -607,7 +608,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var item = new MediaItem
         {
             OwnerId = me.Id, AttachmentId = attachment.Id, Kind = picture ? MediaItem.Picture : shape ? MediaItem.Shape : MediaItem.Sound, Action = job.Action,
-            Prompt = prompt.Length > 0 ? prompt : source?.Prompt, ParentId = source?.Id, Width = width, Height = height, Seconds = seconds, Model = model,
+            Prompt = prompt.Length > 0 ? prompt : source?.Prompt, ParentId = job.Plugin is null ? source?.Id : null, Width = width, Height = height, Seconds = seconds, Model = model,
             Thumb = picture ? Thumb(data) : shape && (file?.Data ?? drawn) is { } seen ? Thumb(seen) : null,
         };
         if (!api)

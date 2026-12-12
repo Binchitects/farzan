@@ -285,11 +285,12 @@ class Plugin {
       const line = JSON.stringify(m) + '\n'
       // A line longer than a worker takes would end its channel: that answer, or that call, fails alone instead.
       if (Buffer.byteLength(line) > MOST_LINE) {
-        const error = { code: -32003, message: 'That is larger than one message may be (4 MB): read or send it in parts.' }
+        const error = { code: -32602, message: 'That is larger than one message may be (4 MB): read or send it in parts.' }
         if (m.method === undefined) return channel.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, error }) + '\n')
         const p = w.pending.get(m.id)
         w.pending.delete(m.id)
-        return p?.reject(Object.assign(new Error(error.message), error))
+        // Not the plugin's fault: it does not count toward turning it off.
+        return p?.reject(Object.assign(new Error(error.message), error, { kind: 'busy' }))
       }
       channel.write(line)
     }

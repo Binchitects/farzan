@@ -397,9 +397,11 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     {
         var library = Directory.CreateTempSubdirectory("plugin-media-");
         var server = new MediaStudioTests.FakeSd();
-        await using var f = NewApp(new() { ["Modules:imagegen"] = "true", ["Engine:LibraryDir"] = library.FullName }, s =>
+        var studioServer = new MediaStudioTests.FakeStudio();
+        await using var f = NewApp(new() { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName }, s =>
         {
             ByHand(s);
+            s.AddHttpClient(Llm.Api.Media.StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studioServer);
             s.AddHttpClient(Llm.Api.Media.SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
                 .Services.AddHttpClient(Llm.Api.Models.MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server);
         });
@@ -417,9 +419,16 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
             Assert.StartsWith("Made ", made.GetProperty("content").GetString(), StringComparison.Ordinal);
             Assert.False(made.GetProperty("isError").GetBoolean(), made.ToString());
 
-            var caption = (await ToolAsync("caption", new { what = "a mug" })).GetProperty("content").GetString()!;
-            Assert.StartsWith("Answer to: Write a short captio", caption, StringComparison.Ordinal);
-            Assert.DoesNotContain("[0 pieces]", caption, StringComparison.Ordinal);
+            // A slow answer arrives in many pieces.
+            var caption = (await ToolAsync("caption", new { what = "[slow]" })).GetProperty("content").GetString()!;
+            Assert.True(caption.EndsWith(" pieces]", StringComparison.Ordinal), caption);
+            var pieces = int.Parse(System.Text.RegularExpressions.Regex.Match(caption, @"\[(\d+) pieces\]$").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.True(pieces > 5, caption);
+            // Both ways of asking say what was used.
+            var completed = (await HostAsync("models.complete", new { prompt = "Name a colour." })).GetProperty("result");
+            Assert.Equal(100, completed.GetProperty("usage").GetProperty("input").GetInt32());
+            var chatted = (await HostAsync("models.chat", new { messages = new[] { new { role = "user", content = "Name a colour." } } })).GetProperty("result");
+            Assert.Equal(100, chatted.GetProperty("usage").GetProperty("input").GetInt32());
 
             // Told of its own job, and no other plugin is.
             await using (var scope = f.Services.CreateAsyncScope())
@@ -428,8 +437,17 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
                 var job = await db.MediaJobs.AsNoTracking().SingleAsync();
                 Assert.Equal(("studio", "done"), (job.Plugin, job.Status));
                 Assert.Equal("media.finished", (await db.PluginEvents.AsNoTracking().SingleAsync(e => e.Type == "media.finished")).Type);
-                // Another plugin with no right to it cannot ask for it either.
-                Assert.Equal(-32002, (await HostAsync("media.get", new { id = Guid.NewGuid() })).GetProperty("error").GetProperty("code").GetInt32());
+                // Another plugin's job is not there for this one, and its end is not this one's news.
+                var theirs = new Llm.Core.Media.MediaJob { OwnerId = job.OwnerId, Action = "make", Plugin = "other", Status = "done", Phase = null };
+                db.MediaJobs.Add(theirs);
+                await db.SaveChangesAsync();
+                Assert.Equal(-32002, (await HostAsync("media.get", new { id = theirs.Id })).GetProperty("error").GetProperty("code").GetInt32());
+                var events = scope.ServiceProvider.GetRequiredService<Llm.Api.Plugins.PluginEvents>();
+                await events.EmitAsync("media.finished", [], job.OwnerId, CancellationToken.None, "other");
+                Assert.Equal(1, await db.PluginEvents.CountAsync(e => e.Type == "media.finished"));
+                db.MediaJobs.Remove(theirs);
+                await db.SaveChangesAsync();
+                Assert.Contains(await db.GatewayRequests.AsNoTracking().Where(r => r.Surface == "media").Select(r => r.Tag).ToListAsync(), t => t == "plugin:studio");
                 Assert.Equal("done", (await HostAsync("media.get", new { id = job.Id })).GetProperty("result").GetProperty("status").GetString());
             }
             Assert.True(await f.Services.GetRequiredService<Llm.Api.Plugins.PluginWork>().EventsAsync(CancellationToken.None) >= 1);
@@ -464,6 +482,68 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
             var part = (await HostAsync("files.content", new { id = bigId, offset = 3 * 1024 * 1024, length = 9_000_000 })).GetProperty("result");
             Assert.Equal(big.Length, part.GetProperty("size").GetInt32());
             Assert.Equal(big.AsSpan(3 * 1024 * 1024).ToArray(), Convert.FromBase64String(part.GetProperty("base64").GetString()!));
+
+            // The worker reads it whole, a part at a time; a copy of it does not fit in one message and fails that call alone.
+            Assert.Equal($"{big.Length} bytes", (await ToolAsync("measure", new { fileId = bigId })).GetProperty("content").GetString());
+            var copied = await ToolAsync("measure", new { fileId = bigId, copy = true });
+            Assert.True(copied.GetProperty("isError").GetBoolean(), copied.ToString());
+            Assert.Contains("too large", copied.GetProperty("content").GetString(), StringComparison.Ordinal);
+            Assert.False((await ToolAsync("measure", new { fileId = bigId })).GetProperty("isError").GetBoolean());
+
+            // What its worker wrote is kept; a flood keeps only the newest.
+            await using (var scope = f.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var studioId = await db.McpServers.AsNoTracking().Where(s => s.Plugin == "studio").Select(s => s.Id).SingleAsync();
+                var work = f.Services.GetRequiredService<Llm.Api.Plugins.PluginWork>();
+                var said = new List<string>();
+                for (var i = 0; i < 100 && !said.Any(l => l.Contains($"measured {big.Length} bytes", StringComparison.Ordinal)); i++)
+                {
+                    await Task.Delay(50);
+                    await work.LogsAsync(CancellationToken.None);
+                    said = await db.PluginLogs.AsNoTracking().Where(l => l.ServerId == studioId).Select(l => l.Line).ToListAsync();
+                }
+                Assert.Contains(said, l => l.Contains($"measured {big.Length} bytes", StringComparison.Ordinal));
+                db.PluginLogs.AddRange(Enumerable.Range(0, Llm.Core.Chat.PluginLogLine.MostKept + 5)
+                    .Select(i => new Llm.Core.Chat.PluginLogLine { ServerId = studioId, At = DateTimeOffset.UtcNow, Line = "flood" }));
+                await db.SaveChangesAsync();
+                Assert.False((await ToolAsync("measure", new { fileId = bigId })).GetProperty("isError").GetBoolean());
+                var count = 0;
+                for (var i = 0; i < 100; i++)
+                {
+                    await Task.Delay(50);
+                    await work.LogsAsync(CancellationToken.None);
+                    count = await db.PluginLogs.CountAsync(l => l.ServerId == studioId);
+                    if (count == Llm.Core.Chat.PluginLogLine.MostKept)
+                    {
+                        break;
+                    }
+                }
+                Assert.Equal(Llm.Core.Chat.PluginLogLine.MostKept, count);
+            }
+
+            // Speech, music and a 3D model of the person's own picture, and what is refused.
+            using var form = new MultipartFormDataContent { { new ByteArrayContent(Llm.Api.Media.Png.Encode(new(64, 64, new byte[64 * 64 * 4]))) { Headers = { ContentType = new("image/png") } }, "file", "mug.png" } };
+            var picture = (await admin.JsonAsync(await admin.Http.PostAsync(new Uri("/api/chat/attachments", UriKind.Relative), form))).GetProperty("id").GetGuid();
+            foreach (var ask in new object[] { new { kind = "speech", prompt = "Hello" }, new { kind = "music", prompt = "calm piano", seconds = 20 }, new { kind = "model3d", fileId = picture, quality = "quick" } })
+            {
+                var started = await HostAsync("media.start", ask);
+                Assert.True(started.TryGetProperty("result", out var one), started.ToString());
+                for (var i = 0; i < 200 && one.GetProperty("status").GetString() == "working"; i++)
+                {
+                    await Task.Delay(50);
+                    one = (await HostAsync("media.get", new { id = one.GetProperty("id").GetGuid() })).GetProperty("result");
+                }
+                Assert.True(one.GetProperty("status").GetString() == "done", one.ToString());
+                Assert.Single(one.GetProperty("files").EnumerateArray());
+            }
+            Assert.Equal(-32602, (await HostAsync("media.start", new { kind = "video", prompt = "waves" })).GetProperty("error").GetProperty("code").GetInt32());
+            // Someone who may not make pictures may not through a plugin either.
+            var (b, personId, _) = await MediaStudioTests.PersonAsync(f);
+            await StatusAssert.Is(HttpStatusCode.Created, await admin.PostAsync("/api/admin/access/rules",
+                new { effect = "Deny", subjectKind = "Person", subjectId = personId, resourceKind = Llm.Core.Access.ResourceKinds.Feature, resource = Llm.Core.Access.Permissions.Pictures }));
+            var refused = await b.JsonAsync(await BridgeAsync(b, "/api/plugins/studio/host", new { method = "media.start", @params = new { kind = "picture", prompt = "a mug" } }));
+            Assert.Equal(-32001, refused.GetProperty("error").GetProperty("code").GetInt32());
 
             // A message to the plugin longer than a line may be fails that call alone: the worker goes on.
             var huge = await ToolAsync("caption", new { what = new string('x', 5 * 1024 * 1024) });

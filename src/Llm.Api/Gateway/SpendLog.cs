@@ -13,7 +13,7 @@ namespace Llm.Api.Gateway;
 public sealed record SpendChange(int Rows, decimal Before, decimal After, int Unpriced);
 
 /// <summary>Whose call a booking is when not the chat's: a key's job (its surface, key and request log line).</summary>
-public sealed record Booker(string Surface, string? KeyHash = null, string? KeyAlias = null, Guid? Line = null);
+public sealed record Booker(string Surface, string? KeyHash = null, string? KeyAlias = null, Guid? Line = null, string? Tag = null);
 
 /// <summary>
 /// Writes to the app's ledger of model requests (gateway.requests), where every page reads spend from (usage, credit, the
@@ -81,7 +81,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         {
             Id = by?.Line ?? Guid.CreateVersion7(), StartedAt = start, EndedAt = end, DurationMs = (int)Math.Max(0, (end - start).TotalMilliseconds), Surface = by?.Surface ?? "media",
             Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", ModelCall => "3d", _ => "music" }, Protocol = "internal",
-            CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", ModelCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
+            Tag = by?.Tag, CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", ModelCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
             Model = model, Deployment = Uri.TryCreate(apiBase, UriKind.Absolute, out var u) ? u.Authority : null, Cost = cost,
             Seconds = metadata["video_seconds"]?.GetValue<double>() ?? metadata["music_seconds"]?.GetValue<double>(),
             Pictures = metadata["pictures"]?.GetValue<int>(), Characters = metadata["characters"] is { } c ? (int)c.GetValue<double>() : null,

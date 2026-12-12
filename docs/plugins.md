@@ -321,7 +321,8 @@ ui:
   plugin that started the job, and no other.
 - **`models.chat` with `onText`** gives the answer in pieces. Where an answer rule watches the person or model,
   the answer comes whole, after the rule has read it.
-- **Files** are read whole up to 3 MB, or in parts of 1.5 MB (`files.read`). A message to or from a worker over
+  A plugin's media is booked to the person, tagged `plugin:<name>`; it starts at most 20 a minute.
+- **Files** are read whole up to 2.5 MB, or in parts of 1.5 MB (`files.read`). A message to or from a worker over
   4 MB fails that call alone; before 8.7 it ended the worker.
 
 ### Installing one
