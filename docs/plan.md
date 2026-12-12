@@ -873,6 +873,99 @@ Added 2026-12-11, released with it: models' details in the API as other vendors
 give them; the zero prompt-cache hits; internal models (the embedder) out of
 the API; DeepSeek's inference engine.
 
+## v8.7 (asked 2026-12-12)
+
+Branch `v8.7` (worktree `~/arena-v8.7`). Headlines: **every model in one API**, pictures, sound, music, video and
+3D with keys, streamed; **money that adds up**, each charge at its price then, payments entered, a ledger and charts;
+**one request log for everything**, with what went in and what came out.
+
+### Baseline (checked 2026-12-12, code and the live ledger, read only)
+
+- **API.** Keys reach chat, image generation, speech and transcription. Not video, music, picture edits, cut-out,
+  enlarging or 3D. `/v1/models` gives pricing and streaming for chat models only.
+- **3D.** Blender runs scripts the chat model writes; no model makes a 3D asset from a picture or words.
+- **Log errors.** (1) All 70 stopped answers since the own gateway are booked with 0 prompt tokens: the prompt is
+  never charged. (2) `reasoning_tokens` is never written. (3) Anthropic and Responses calls are booked as `openai`.
+  (4) `refusal` is cut at 16 characters (`model_not_allowe`). (5) A failed request loses its deployment. (6) Media is
+  booked before its answer is sent: cut-off speech is "done", its duration is the time to the headers, pictures are
+  counted as asked rather than as returned, a cancelled call writes no line. (7) The ledger's queue drops the oldest
+  line when full, and a failed save drops up to 200. (8) The prompt log has 4 lines "running" since restarts and 5
+  "failed" with status 200. (9) 243 done rows of the own gateway have a person but no account: to find out why.
+- **Accounting.** No payments exist. Credits are monthly caps, not balances. Recalculation overwrites `cost`; a row
+  keeps no unit price.
+- **Streaming.** Chat and speech stream. Pictures, transcriptions, music and video give only the end.
+- **Prompt log.** API chat requests and the chats' own; no media call writes a line.
+- **Plugins.** `models.*` has no media and no streaming; a plugin's log lines are 2,000 in memory.
+
+### 1. One name: the Request log
+
+"Prompt log" becomes **Request log**: every line is one request to a model, the ledger's row and it share an id.
+("Activity log" would read as the audit log.) Table, routes, permission, settings, UI and docs renamed in one commit,
+stored settings, permissions and records carried by a migration with an upgrade test from 8.6 data.
+
+### 2. Logs that match what happened
+
+Each error above fixed at its cause, and a test for it. A check (`tools/log-audit.py`) sends real requests of every
+kind, streamed, stopped, refused, cached and failed, and compares each line with what the engine said.
+
+### 3. Accounting from cost history
+
+- Each row keeps the unit prices it was charged at; older rows keep none (never invented). Recalculation keeps the
+  first cost and shows the difference as an adjustment.
+- Account entries, append only: payment, adjustment, refund, for a person or a group, with date, method, reference,
+  note and who entered it; a mistake is reversed by another entry, never edited. Permission `billing.write`, audited.
+- Admin → Accounting: balances, the ledger (charges and entries, filtered, exported), charts of charges and payments
+  over time. Each person sees their own.
+
+### 4. Media models in the API, streamed
+
+- `/v1/images/generations` and `/v1/images/edits` (change, paint a part, cut out, enlarge), `/v1/audio/speech`,
+  `/v1/audio/transcriptions`, `/v1/audio/music`, `/v1/videos` and `/v1/3d/generations` (long ones are jobs: made,
+  asked for, fetched).
+- Access rules, limits, credit and prices as for chat; `/v1/models` says each one's inputs, outputs, endpoints,
+  price per unit and whether it streams.
+- `stream: true`: picture progress and partial pictures where the server gives them, transcription text as it is
+  heard, sound as it is made, and server-sent progress and log events for jobs. The studio and chat show the same.
+
+### 5. The request log takes every model
+
+Each media and 3D call, from keys, chat and studio: its words and input files, what it made, under the log's
+retention, size caps, the pictures setting, erasure and data export. The page shows and plays them.
+
+### 6. 3D models
+
+A `3d` model kind served by the studio server: picture (or words, drawn first) to GLB, shown in the chat's viewer,
+printable through the studio's print path, in the API. TripoSR (quick, coloured) and TripoSG (detailed shape).
+Their code is used with skimage's marching cubes and fast-simplification: `diso` (non-commercial) and `pymeshlab`
+(GPL) are not taken. Needs a yes (below).
+
+### 7. Plugins
+
+Additive host API v1 methods for the new models (pictures, speech, music, video, 3D, as jobs with progress),
+streamed `models.chat`, events for finished media, a plugin's log kept, timed and searchable in Admin → Plugins.
+Framework 0.4.0 with its SDK, docs, an example and conformance; `plugins/framework.lock` moved to it.
+
+### Proof
+
+Each item: unit and Testcontainers tests, Playwright where there is a page, and a real run on a test stack beside
+live (never the live one). Real media and 3D runs need the chat model off the GPU for some minutes: asked first.
+Then every suite, the compliance check, licence check, release scans, the upgrade from 8.6 data and, since images
+and the bundle change, the offline scenarios. Release: merge, tag v8.7.0, GitHub release with SBOM.
+
+### Order
+
+1, 2, 3, 4 with 5, 6, 7. Each committed and pushed; the live host is upgraded only after a separate yes.
+
+### Downloads (not yet approved)
+
+| What | From | Size | Licence |
+|---|---|---|---|
+| TripoSR weights | huggingface.co/stabilityai/TripoSR | 1.7 GB | MIT |
+| TripoSG weights | huggingface.co/VAST-AI/TripoSG | 8.0 GB | MIT |
+| TripoSR and TripoSG code, pinned | github.com/VAST-AI-Research | ~55 MB | MIT |
+| DINO ViT-B/16 config (TripoSR reads it) | huggingface.co/facebook/dino-vitb16 | 1 KB | Apache-2.0 |
+| pip: trimesh, scikit-image, fast-simplification, jaxtyping, typeguard, opencv-python-headless and their deps | pypi.org | ~100 MB | MIT, BSD, Apache-2.0 |
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
