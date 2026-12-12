@@ -14,8 +14,8 @@ using Npgsql;
 namespace Llm.Tests;
 
 /// <summary>
-/// Tags and summaries on chats, projects and the prompt log (review, security, …): set by hand, or by Summarize and tag
-/// (only the known tags); the prompt log searched by tag and reported on; Accounting by tag.
+/// Tags and summaries on chats, projects and the request log (review, security, …): set by hand, or by Summarize and tag
+/// (only the known tags); the request log searched by tag and reported on; Accounting by tag.
 /// </summary>
 [Collection(nameof(AppCollection))]
 public sealed class TagTests(AppFixture app)
@@ -43,7 +43,7 @@ public sealed class TagTests(AppFixture app)
     }
 
     [Fact]
-    public async Task Chats_and_projects_are_tagged_by_hand_and_summarized_and_the_prompt_log_and_accounting_count_by_tag()
+    public async Task Chats_and_projects_are_tagged_by_hand_and_summarized_and_the_request_log_and_accounting_count_by_tag()
     {
         var cs = app.ConnectionStringFor("tags_" + Guid.NewGuid().ToString("N")[..8]);
         await using var f = app.Create(cs, new FakeGateway(), new Dictionary<string, string?> { ["Tags:Known"] = "review\nsecurity, bug" });
@@ -81,25 +81,25 @@ public sealed class TagTests(AppFixture app)
         Assert.Equal(["bug", "security"], summarized.GetProperty("tags").EnumerateArray().Select(t => t.GetString()));
         Assert.Equal(["bug", "security"], (await admin.JsonAsync(await admin.GetAsync($"/api/projects/{project}"))).GetProperty("tags").EnumerateArray().Select(t => t.GetString()));
 
-        // The prompt log: found by tag, with the tags and the summary; tagged there (a chat's question tags its chat).
-        var found = (await admin.JsonAsync(await admin.GetAsync("/api/admin/prompts?tag=security&source=chat"))).GetProperty("items").EnumerateArray().ToList();
+        // The request log: found by tag, with the tags and the summary; tagged there (a chat's question tags its chat).
+        var found = (await admin.JsonAsync(await admin.GetAsync("/api/admin/requests?tag=security&source=chat"))).GetProperty("items").EnumerateArray().ToList();
         var row = Assert.Single(found);
         Assert.Equal("Asks which port Postgres uses.", row.GetProperty("brief").GetString());
-        Assert.Empty((await admin.JsonAsync(await admin.GetAsync("/api/admin/prompts?tag=bug&source=chat"))).GetProperty("items").EnumerateArray());
-        await StatusAssert.Is(HttpStatusCode.OK, await PutAsync(admin, $"/api/admin/prompts/chat/{row.GetProperty("id").GetGuid()}/tags", new { tags = new[] { "bug" } }));
-        Assert.Single((await admin.JsonAsync(await admin.GetAsync("/api/admin/prompts?tag=bug&source=chat"))).GetProperty("items").EnumerateArray());
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await PutAsync(person, $"/api/admin/prompts/chat/{row.GetProperty("id").GetGuid()}/tags", new { tags = new[] { "x" } }));
+        Assert.Empty((await admin.JsonAsync(await admin.GetAsync("/api/admin/requests?tag=bug&source=chat"))).GetProperty("items").EnumerateArray());
+        await StatusAssert.Is(HttpStatusCode.OK, await PutAsync(admin, $"/api/admin/requests/chat/{row.GetProperty("id").GetGuid()}/tags", new { tags = new[] { "bug" } }));
+        Assert.Single((await admin.JsonAsync(await admin.GetAsync("/api/admin/requests?tag=bug&source=chat"))).GetProperty("items").EnumerateArray());
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await PutAsync(person, $"/api/admin/requests/chat/{row.GetProperty("id").GetGuid()}/tags", new { tags = new[] { "x" } }));
         var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit"))).EnumerateArray().ToList();
-        Assert.Contains(audit, e => e.GetProperty("action").GetString() == "prompts.tagged");
+        Assert.Contains(audit, e => e.GetProperty("action").GetString() == "requests.tagged");
 
         // The report: the chat's question counted, under its tag; CSV for the spreadsheet.
         var from = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(-1).ToString("O"));
         var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(1).ToString("O"));
-        var report = await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts/report?from={from}&to={to}"));
+        var report = await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests/report?from={from}&to={to}"));
         Assert.Equal(1, report.GetProperty("chat").GetInt64());
         Assert.Contains(report.GetProperty("tags").EnumerateArray(), t => t.GetProperty("name").GetString() == "bug" && t.GetProperty("chat").GetInt64() == 1);
         Assert.Contains(report.GetProperty("people").EnumerateArray(), p => p.GetProperty("chat").GetInt64() == 1);
-        var csv = await admin.GetAsync($"/api/admin/prompts/report?from={from}&to={to}&format=csv");
+        var csv = await admin.GetAsync($"/api/admin/requests/report?from={from}&to={to}&format=csv");
         Assert.StartsWith("section,name,count", await csv.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         // Accounting by tag: a request counts under each tag of its chat and its project, once each.
@@ -124,14 +124,14 @@ public sealed class TagTests(AppFixture app)
         }
         var accounting = await admin.JsonAsync(await admin.GetAsync($"/api/admin/accounting?from={Uri.EscapeDataString(at.AddHours(-1).ToString("O"))}&to={Uri.EscapeDataString(at.AddHours(1).ToString("O"))}"));
         var byTag = accounting.GetProperty("tags").EnumerateArray().ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("requests").GetInt64());
-        // The chat: bug (set in the prompt log); the project: bug and security.
+        // The chat: bug (set in the request log); the project: bug and security.
         Assert.Equal(3, byTag["bug"]);
         Assert.Equal(2, byTag["security"]);
         Assert.Equal(2, byTag.Count);
     }
 
     [Fact]
-    public async Task Chats_projects_and_prompt_log_lines_from_before_have_no_tags_after_the_upgrade()
+    public async Task Chats_projects_and_request_log_lines_from_before_have_no_tags_after_the_upgrade()
     {
         var cs = app.ConnectionStringFor("tagsup_" + Guid.NewGuid().ToString("N")[..8]);
         var options = new DbContextOptionsBuilder<AppDbContext>();

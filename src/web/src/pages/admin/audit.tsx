@@ -137,7 +137,7 @@ export function AuditPage() {
               }}
             >
               <Input aria-label="Words" placeholder="Words: a person, a key, a setting…" value={words} onChange={(e) => setWords(e.target.value)} className="h-8 w-56" />
-              <Input aria-label="Action" placeholder="Action, or its start: prompts." value={action} onChange={(e) => setAction(e.target.value)} className="h-8 w-48 font-mono text-xs" />
+              <Input aria-label="Action" placeholder="Action, or its start: requests." value={action} onChange={(e) => setAction(e.target.value)} className="h-8 w-48 font-mono text-xs" />
               <Button type="submit" size="sm" variant="outline">
                 Search
               </Button>

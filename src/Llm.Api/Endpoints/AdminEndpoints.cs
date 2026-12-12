@@ -408,8 +408,8 @@ public static class AdminEndpoints
     /// <param name="actor">Only what this person did (their duties, as Admin → Access hands them out).</param>
     /// <summary>The audit log, newest first, a page at a time (before: the last id seen); from and to: what happened in that window.</summary>
     /// <summary>
-    /// The audit log, newest first: in a time, by a person, of an action (its name or the start of it: "prompts." is every
-    /// prompt-log look), that succeeded or failed, and with words in it (in its action, whom it was about, its detail or who did it).
+    /// The audit log, newest first: in a time, by a person, of an action (its name or the start of it: "requests." is every
+    /// request-log look), that succeeded or failed, and with words in it (in its action, whom it was about, its detail or who did it).
     /// </summary>
     private static async Task<IResult> AuditAsync(AppDbContext db, int take = 200, long? before = null, Guid? actor = null, DateTimeOffset? from = null, DateTimeOffset? to = null,
         string? action = null, string? q = null, bool? success = null)

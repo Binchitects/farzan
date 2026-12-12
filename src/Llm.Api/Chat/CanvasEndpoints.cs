@@ -222,19 +222,19 @@ public static partial class CanvasEndpoints
                     ? await Decks.DeckEndpoints.FileAsync(d, me, db, clock, ct)
                     : Results.NotFound();
             case "md":
-                return new Compliance.MarkedFile(l => Encoding.UTF8.GetBytes(Quality.PromptLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l)),
+                return new Compliance.MarkedFile(l => Encoding.UTF8.GetBytes(Quality.RequestLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l)),
                     "text/markdown; charset=utf-8", name + ".md", "md");
             case "file" or null:
                 return Results.File(Encoding.UTF8.GetBytes(canvas.Content), "text/plain; charset=utf-8", FileName(canvas));
             case "docx":
-                return new Compliance.MarkedFile(l => CanvasDocx.Build(canvas.Title, Quality.PromptLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l), clock.GetUtcNow()),
+                return new Compliance.MarkedFile(l => CanvasDocx.Build(canvas.Title, Quality.RequestLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l), clock.GetUtcNow()),
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name + ".docx", "docx");
             case "pdf":
                 if (sandbox.Unavailable() is { } why)
                 {
                     return AuthEndpoints.Problem(503, "no_sandbox", why.Replace("run code", "make PDFs", StringComparison.Ordinal));
                 }
-                return new Compliance.MarkedFile(l => PdfAsync(sandbox, CanvasDocx.Build(canvas.Title, Quality.PromptLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l), clock.GetUtcNow()), ct),
+                return new Compliance.MarkedFile(l => PdfAsync(sandbox, CanvasDocx.Build(canvas.Title, Quality.RequestLogAnalysis.Labelled(branding.CurrentValue.WithNotice(canvas.Content), l), clock.GetUtcNow()), ct),
                     "application/pdf", name + ".pdf", "pdf");
             default:
                 return AuthEndpoints.Problem(400, "format", "Export as md, docx, pdf or file.");

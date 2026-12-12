@@ -10,9 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Llm.Tests;
 
-/// <summary>Admin → Prompt log: everyone's questions and answers, the chat's and the API's, for prompts.review only; every search audited.</summary>
+/// <summary>Admin → Request log: everyone's questions and answers, the chat's and the API's, for requests.review only; every search audited.</summary>
 [Collection(nameof(AppCollection))]
-public sealed class PromptLogTests(AppFixture app)
+public sealed class RequestLogTests(AppFixture app)
 {
     private static async Task<HttpResponseMessage> AskAsync(WebApplicationFactory<Program> f, string key, string text)
     {
@@ -60,14 +60,14 @@ public sealed class PromptLogTests(AppFixture app)
         await AskAsync(f, made.GetProperty("apiKey").GetString()!, "How do I sort a list in Python?");
         await AskAsync(f, made.GetProperty("apiKey").GetString()!, "fix it");
         await AskAsync(f, otherMade.GetProperty("apiKey").GetString()!, "What is the capital of France?");
-        await f.Services.GetRequiredService<PromptLogWriter>().FlushAsync();
-        for (var waited = 0; waited < 10_000 && (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}"))).GetProperty("items").GetArrayLength() < 2; waited += 50)
+        await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+        for (var waited = 0; waited < 10_000 && (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}"))).GetProperty("items").GetArrayLength() < 2; waited += 50)
         {
             await Task.Delay(50);
         }
 
         // On one person's lines only: the report's events end with the report, which counts their two lines.
-        var res = await admin.PostAsync("/api/admin/prompts/write", new { ask = "How good are these prompts?", person = name, model = "Qwen3.8-Flash-Next" });
+        var res = await admin.PostAsync("/api/admin/requests/write", new { ask = "How good are these prompts?", person = name, model = "Qwen3.8-Flash-Next" });
         await StatusAssert.Is(HttpStatusCode.OK, res);
         var events = (await res.Content.ReadAsStringAsync()).Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(l => JsonDocument.Parse(l[6..]).RootElement).ToList();
         var report = events.Last();
@@ -78,21 +78,21 @@ public sealed class PromptLogTests(AppFixture app)
         var asked = string.Join("\n", app.Model.Requests.Select(r => r.Body.ToJsonString()).Where(b => b.Contains("How good are these prompts", StringComparison.Ordinal)));
         Assert.Contains("sort a list in Python", asked, StringComparison.Ordinal);
         Assert.DoesNotContain("capital of France", asked, StringComparison.Ordinal);
-        // Audited: who, the filters, the model; and not for someone without prompts.review.
-        var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit?action=prompts.report.written"))).EnumerateArray().Single();
+        // Audited: who, the filters, the model; and not for someone without requests.review.
+        var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit?action=requests.report.written"))).EnumerateArray().Single();
         Assert.Contains($"person {name}", audit.GetProperty("detail").GetString(), StringComparison.Ordinal);
         Assert.Contains("2 lines", audit.GetProperty("detail").GetString(), StringComparison.Ordinal);
         var person = await new TestBrowser(f).SignedInAsync(name, made.GetProperty("password").GetString()!);
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.PostAsync("/api/admin/prompts/write", new { ask = "Everything" }));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.PostAsync("/api/admin/requests/write", new { ask = "Everything" }));
     }
 
     [Fact]
     public void A_long_log_is_read_a_part_at_a_time_no_line_split()
     {
         var lines = Enumerable.Range(0, 100).Select(i => new string('x', 1000) + i).ToList();
-        var parts = Llm.Api.Quality.PromptLogReports.Parts(lines);
+        var parts = Llm.Api.Quality.RequestLogReports.Parts(lines);
         Assert.True(parts.Count > 1);
-        Assert.All(parts, p => Assert.True(p.Length <= Llm.Api.Quality.PromptLogReports.PartChars + 1100));
+        Assert.All(parts, p => Assert.True(p.Length <= Llm.Api.Quality.RequestLogReports.PartChars + 1100));
         Assert.Equal(lines, parts.SelectMany(p => p.Split('\n', StringSplitOptions.RemoveEmptyEntries)));
     }
 
@@ -119,27 +119,27 @@ public sealed class PromptLogTests(AppFixture app)
         List<JsonElement> steps = [];
         for (var waited = 0; waited < 10_000 && (steps.Count < 3 || steps.Any(x => x.GetProperty("state").GetString() != "done")); waited += 50)
         {
-            run = await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts/runs/{chat}"));
+            run = await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests/runs/{chat}"));
             steps = [.. run.GetProperty("steps").EnumerateArray()];
             await Task.Delay(50);
         }
-        await f.Services.GetRequiredService<PromptLogWriter>().FlushAsync();
+        await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
         Assert.Equal(3, steps.Count);
         Assert.Equal(["Main", "Sub-agent 1"], run.GetProperty("threads").EnumerateArray().Select(t => t.GetProperty("name").GetString()));
         Assert.Equal(steps[0].GetProperty("thread").GetString(), steps[1].GetProperty("thread").GetString());
         Assert.NotEqual(steps[0].GetProperty("thread").GetString(), steps[2].GetProperty("thread").GetString());
         // Found by its run, by a tool its answer called, by its model; nothing by another model.
         int Count(JsonElement r) => r.GetProperty("items").GetArrayLength();
-        Assert.Equal(3, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?source=api&run={chat}"))));
-        Assert.Equal(1, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?source=api&run={chat}&tool=read_file"))));
-        Assert.Equal(3, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?source=api&run={chat}&model=Qwen3.8-Flash-Next"))));
-        Assert.Equal(0, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?source=api&run={chat}&model=another"))));
+        Assert.Equal(3, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?source=api&run={chat}"))));
+        Assert.Equal(1, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?source=api&run={chat}&tool=read_file"))));
+        Assert.Equal(3, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?source=api&run={chat}&model=Qwen3.8-Flash-Next"))));
+        Assert.Equal(0, Count(await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?source=api&run={chat}&model=another"))));
         // Each line of the log says which run it is a step of.
-        var listed = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}&source=api"))).GetProperty("items").EnumerateArray().ToList();
+        var listed = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}&source=api"))).GetProperty("items").EnumerateArray().ToList();
         Assert.All(listed, i => Assert.Equal(chat, i.GetProperty("run").GetGuid()));
 
         // The first step whole: its messages, the tools it offered, its settings, and the call it made with its arguments.
-        var first = await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts/api/{steps[0].GetProperty("id").GetGuid()}/detail"));
+        var first = await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests/api/{steps[0].GetProperty("id").GetGuid()}/detail"));
         Assert.Equal((0, 2), (first.GetProperty("from").GetInt32(), first.GetProperty("total").GetInt32()));
         Assert.Equal(["system", "user"], first.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
         Assert.Equal(["read_file"], first.GetProperty("tools").EnumerateArray().Select(t => t.GetString()));
@@ -154,7 +154,7 @@ public sealed class PromptLogTests(AppFixture app)
             (runCall.GetProperty("name").GetString(), runCall.GetProperty("arguments").GetString(), runCall.GetProperty("result").GetString()));
         Assert.Equal(JsonValueKind.Null, steps[2].GetProperty("calls").ValueKind);
         // The second: only what is new (the call and the tool's result), not the whole history again.
-        var second = await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts/api/{steps[1].GetProperty("id").GetGuid()}/detail"));
+        var second = await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests/api/{steps[1].GetProperty("id").GetGuid()}/detail"));
         Assert.Equal((2, 4), (second.GetProperty("from").GetInt32(), second.GetProperty("total").GetInt32()));
         var news = second.GetProperty("messages").EnumerateArray().ToList();
         Assert.Equal(["assistant", "tool"], news.Select(m => m.GetProperty("role").GetString()));
@@ -166,8 +166,8 @@ public sealed class PromptLogTests(AppFixture app)
         // A chat question's answer round by round: its tool call and the tool's result.
         var c = (await person.JsonAsync(await person.PostAsync("/api/chat/conversations", new { tools = new[] { "calculator" } }))).GetProperty("id").GetGuid();
         await (await person.PostAsync($"/api/chat/conversations/{c}/messages", new { content = """Sum it [call calculate {"expression":"2+3"}]""" })).Content.ReadAsStringAsync();
-        var q = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}&source=chat"))).GetProperty("items").EnumerateArray().Single();
-        var asked = await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts/chat/{q.GetProperty("id").GetGuid()}/detail"));
+        var q = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}&source=chat"))).GetProperty("items").EnumerateArray().Single();
+        var asked = await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests/chat/{q.GetProperty("id").GetGuid()}/detail"));
         var rounds = asked.GetProperty("steps").EnumerateArray().ToList();
         Assert.Contains(rounds, r => r.GetProperty("role").GetString() == "assistant" && r.GetProperty("toolCalls").ValueKind == JsonValueKind.Array
             && r.GetProperty("toolCalls")[0].GetProperty("name").GetString() == "calculate");
@@ -177,11 +177,11 @@ public sealed class PromptLogTests(AppFixture app)
         Assert.Equal(rounds.First(r => r.GetProperty("role").GetString() == "tool").GetProperty("content").GetString(), calc.GetProperty("result").GetString());
 
         // Reviewers only, and each look audited.
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync($"/api/admin/prompts/runs/{chat}"));
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync($"/api/admin/prompts/api/{steps[0].GetProperty("id").GetGuid()}/detail"));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync($"/api/admin/requests/runs/{chat}"));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync($"/api/admin/requests/api/{steps[0].GetProperty("id").GetGuid()}/detail"));
         var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit"))).EnumerateArray().Select(e => e.GetProperty("action").GetString()).ToList();
-        Assert.Contains("prompts.run.viewed", audit);
-        Assert.Contains("prompts.detail.viewed", audit);
+        Assert.Contains("requests.run.viewed", audit);
+        Assert.Contains("requests.detail.viewed", audit);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class PromptLogTests(AppFixture app)
         List<JsonElement> items = [];
         for (var waited = 0; waited < 10_000; waited += 100)
         {
-            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}"))).GetProperty("items").EnumerateArray()];
+            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}"))).GetProperty("items").EnumerateArray()];
             if (items.Any(i => i.GetProperty("source").GetString() == "api"))
             {
                 break;
@@ -220,20 +220,20 @@ public sealed class PromptLogTests(AppFixture app)
         Assert.Equal(name, asked.GetProperty("person").GetProperty("userName").GetString());
 
         // Searched by words, and each search audited with what was asked.
-        var found = (await admin.JsonAsync(await admin.GetAsync("/api/admin/prompts?q=postgres&source=chat"))).GetProperty("items").EnumerateArray().ToList();
+        var found = (await admin.JsonAsync(await admin.GetAsync("/api/admin/requests?q=postgres&source=chat"))).GetProperty("items").EnumerateArray().ToList();
         Assert.Equal("Which port does Postgres use?", Assert.Single(found).GetProperty("question").GetString());
         var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit"))).EnumerateArray().ToList();
-        Assert.Contains(audit, e => e.GetProperty("action").GetString() == "prompts.viewed" && e.GetProperty("detail").GetString()!.Contains("text \"postgres\"", StringComparison.Ordinal));
+        Assert.Contains(audit, e => e.GetProperty("action").GetString() == "requests.viewed" && e.GetProperty("detail").GetString()!.Contains("text \"postgres\"", StringComparison.Ordinal));
 
         // Not theirs to read, nor an Auditor's, who holds every ".read".
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync("/api/admin/prompts"));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync("/api/admin/requests"));
         var auditorName = "au" + Guid.NewGuid().ToString("N")[..8];
         var auditor = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = auditorName, email = $"{auditorName}@example.test" }));
         var roles = (await admin.JsonAsync(await admin.GetAsync("/api/admin/access"))).GetProperty("roles").EnumerateArray();
         var role = roles.Single(r => r.GetProperty("key").GetString() == "auditor").GetProperty("id").GetGuid();
         await StatusAssert.Is(HttpStatusCode.Created, await admin.PostAsync("/api/admin/access/assignments", new { roleId = role, subjectKind = "Person", subjectId = auditor.GetProperty("id").GetGuid() }));
         var them = await new TestBrowser(f).SignedInAsync(auditorName, auditor.GetProperty("password").GetString()!);
-        await StatusAssert.Is(HttpStatusCode.Forbidden, await them.GetAsync("/api/admin/prompts"));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await them.GetAsync("/api/admin/requests"));
     }
 
     /// <summary>A PNG's start: what makes an upload a picture.</summary>
@@ -286,7 +286,7 @@ public sealed class PromptLogTests(AppFixture app)
         List<JsonElement> items = [];
         for (var waited = 0; waited < 10_000 && !items.Any(i => i.GetProperty("source").GetString() == "api"); waited += 100)
         {
-            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}"))).GetProperty("items").EnumerateArray()];
+            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}"))).GetProperty("items").EnumerateArray()];
             await Task.Delay(100);
         }
         var asked = items.Single(i => i.GetProperty("source").GetString() == "chat");
@@ -310,17 +310,17 @@ public sealed class PromptLogTests(AppFixture app)
         using (var scope = f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
-            Assert.Equal(3, await db.AuditEvents.CountAsync(a => a.Action == "prompts.file.viewed"));
+            Assert.Equal(3, await db.AuditEvents.CountAsync(a => a.Action == "requests.file.viewed"));
         }
-        // Nobody else: not the person (no prompts.review), and no file that is no message's.
+        // Nobody else: not the person (no requests.review), and no file that is no message's.
         await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync(shown.GetProperty("url").GetString()!));
-        await StatusAssert.Is(HttpStatusCode.NotFound, await admin.GetAsync($"/api/admin/prompts/files/chat/{Guid.NewGuid()}"));
+        await StatusAssert.Is(HttpStatusCode.NotFound, await admin.GetAsync($"/api/admin/requests/files/chat/{Guid.NewGuid()}"));
         Assert.NotEqual(Guid.Empty, report);
     }
 
     [Fact]
     [Trait("Control", "DAT-08")]
-    public async Task An_answer_from_the_answer_cache_is_in_the_prompt_log_as_well()
+    public async Task An_answer_from_the_answer_cache_is_in_the_request_log_as_well()
     {
         await using var f = app.Create(app.ConnectionStringFor("promptscache_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
         {
@@ -339,7 +339,7 @@ public sealed class PromptLogTests(AppFixture app)
         List<JsonElement> items = [];
         for (var waited = 0; waited < 10_000 && items.Count < 2; waited += 100)
         {
-            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}&source=api"))).GetProperty("items").EnumerateArray()];
+            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}&source=api"))).GetProperty("items").EnumerateArray()];
             await Task.Delay(100);
         }
         Assert.Equal(2, items.Count);
@@ -348,7 +348,7 @@ public sealed class PromptLogTests(AppFixture app)
     }
 
     private static async Task<List<JsonElement>> LogAsync(TestBrowser admin, string query) =>
-        [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?{query}"))).GetProperty("items").EnumerateArray()];
+        [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?{query}"))).GetProperty("items").EnumerateArray()];
 
     /// <summary>The log's lines for a query once <paramref name="ready"/> holds of them (the writes run behind the requests).</summary>
     private static async Task<List<JsonElement>> LogWhenAsync(TestBrowser admin, string query, Func<List<JsonElement>, bool> ready)
@@ -446,15 +446,15 @@ public sealed class PromptLogTests(AppFixture app)
 
     [Fact]
     [Trait("Control", "DAT-08")]
-    public async Task With_the_prompt_log_off_API_requests_are_not_kept()
+    public async Task With_the_request_log_off_API_requests_are_not_kept()
     {
-        await using var f = app.Create(app.ConnectionStringFor("promptsoff_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?> { ["Gateway:LogPrompts"] = "false" });
+        await using var f = app.Create(app.ConnectionStringFor("promptsoff_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?> { ["Gateway:LogRequests"] = "false" });
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var name = "po" + Guid.NewGuid().ToString("N")[..8];
         var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = name, email = $"{name}@example.test" }));
         await StatusAssert.Is(HttpStatusCode.OK, await AskAsync(f, made.GetProperty("apiKey").GetString()!, "Not to be kept."));
         // What would be written is: nothing.
-        await f.Services.GetRequiredService<Llm.Api.Gateway.PromptLogWriter>().FlushAsync();
-        Assert.Empty((await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}&source=api"))).GetProperty("items").EnumerateArray());
+        await f.Services.GetRequiredService<Llm.Api.Gateway.RequestLogWriter>().FlushAsync();
+        Assert.Empty((await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}&source=api"))).GetProperty("items").EnumerateArray());
     }
 }

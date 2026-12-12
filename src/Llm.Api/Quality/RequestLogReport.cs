@@ -11,25 +11,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Llm.Api.Quality;
 
-/// <summary>A model's (or a person's, a tag's, a day's) share of the prompt log in a window.</summary>
+/// <summary>A model's (or a person's, a tag's, a day's) share of the request log in a window.</summary>
 public sealed record PromptReportRow(string Name, long Count, long Failed = 0, long Stopped = 0, long Refused = 0, double? AverageMs = null, double? MedianMs = null, double? P95Ms = null,
     long Tokens = 0, long Api = 0, long Chat = 0);
 
-/// <summary>The prompt log over a window: how many questions, from the chat and the API, how they ended, how long they took.</summary>
+/// <summary>The request log over a window: how many questions, from the chat and the API, how they ended, how long they took.</summary>
 public sealed record PromptReport(DateTimeOffset From, DateTimeOffset To, long Api, long ApiFailed, long ApiRefused, long Chat, long ChatFailed, double? ApiP95Ms, double? ChatP95Ms,
     IReadOnlyList<PromptReportRow> ApiModels, IReadOnlyList<PromptReportRow> ChatModels, IReadOnlyList<PromptReportRow> People, IReadOnlyList<PromptReportRow> Tags,
     IReadOnlyList<PromptReportRow> Days);
 
 /// <summary>
-/// Admin → Prompt log → Report (prompts.review): over a window, the API requests by model (done, failed, stopped, refused,
+/// Admin → Request log → Report (requests.review): over a window, the API requests by model (done, failed, stopped, refused,
 /// the time from arrival to end: average, median, 95th percentile, and tokens) and the chat's answers by model, the people
 /// who asked most, the tags (a chat question counts under its chat's), and each day's count. CSV for the spreadsheet; audited.
 /// </summary>
-public static class PromptLogReport
+public static class RequestLogReport
 {
-    public static void MapPromptLogReport(this IEndpointRouteBuilder app)
+    public static void MapRequestLogReport(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/admin/prompts").RequirePermissions(Core.Access.Permissions.PromptsReview, Core.Access.Permissions.PromptsReview);
+        var g = app.MapGroup("/api/admin/requests").RequirePermissions(Core.Access.Permissions.RequestsReview, Core.Access.Permissions.RequestsReview);
         g.MapGet("/report", async (DateTimeOffset from, DateTimeOffset to, string? format, LedgerSql sql, AppDbContext db, Audit audit, CancellationToken ct) =>
         {
             if (to <= from || to - from > Dashboards.DashboardEndpoints.MaxRange)
@@ -37,9 +37,9 @@ public static class PromptLogReport
                 return AuthEndpoints.Problem(400, "range", "The time range must be positive and at most 400 days.");
             }
             var r = await ReadAsync(from, to, sql, db, ct);
-            await audit.WriteAsync("prompts.report", null, detail: $"{from:O} to {to:O}{(format == "csv" ? " (CSV)" : "")}");
+            await audit.WriteAsync("requests.report", null, detail: $"{from:O} to {to:O}{(format == "csv" ? " (CSV)" : "")}");
             return format == "csv"
-                ? Results.File(Encoding.UTF8.GetBytes(Csv(r)), "text/csv; charset=utf-8", $"prompt-log-{from:yyyy-MM-dd}-to-{to:yyyy-MM-dd}.csv")
+                ? Results.File(Encoding.UTF8.GetBytes(Csv(r)), "text/csv; charset=utf-8", $"request-log-{from:yyyy-MM-dd}-to-{to:yyyy-MM-dd}.csv")
                 : Results.Ok(r);
         });
     }
@@ -57,7 +57,7 @@ public static class PromptLogReport
     public static async Task<PromptReport> ReadAsync(DateTimeOffset from, DateTimeOffset to, LedgerSql sql, AppDbContext db, CancellationToken ct)
     {
         var w = new Dictionary<string, object> { ["from"] = from.ToUniversalTime(), ["to"] = to.ToUniversalTime() };
-        const string Api = """ from prompt_log p where p."At" >= @from and p."At" < @to """;
+        const string Api = """ from request_log p where p."At" >= @from and p."At" < @to """;
         const string Asked = """ from chat_messages m join conversations c on c."Id" = m."ConversationId" where m."Role" = 'user' and m."CreatedAt" >= @from and m."CreatedAt" < @to """;
         const string Answers = """ from chat_messages a where a."Role" = 'assistant' and a."CreatedAt" >= @from and a."CreatedAt" < @to """;
         var apiModels = (await sql.QueryAsync($"""
@@ -87,7 +87,7 @@ public static class PromptLogReport
         var names = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName is { Length: > 0 } d ? d : u.UserName ?? u.Email ?? "", ct);
         var tags = (await sql.QueryAsync($"""
             select x.tag, sum(x.api), sum(x.chat) from (
-              select t as tag, count(*) as api, 0 as chat from prompt_log p cross join lateral unnest(p."Tags") t where p."At" >= @from and p."At" < @to group by 1
+              select t as tag, count(*) as api, 0 as chat from request_log p cross join lateral unnest(p."Tags") t where p."At" >= @from and p."At" < @to group by 1
               union all
               select t, 0, count(*) from chat_messages m join conversations c on c."Id" = m."ConversationId" cross join lateral unnest(c."Tags") t
               where m."Role" = 'user' and m."CreatedAt" >= @from and m."CreatedAt" < @to group by 1) x

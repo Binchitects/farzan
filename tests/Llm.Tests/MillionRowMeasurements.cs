@@ -23,8 +23,8 @@ public sealed class MillionRowFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// A million requests in the ledger and a million lines in the prompt log, over 30 days, then each export of every
-/// dashboard, Accounting (whole and narrowed), the usage exports and the prompt log's searches and filters timed, each
+/// A million requests in the ledger and a million lines in the request log, over 30 days, then each export of every
+/// dashboard, Accounting (whole and narrowed), the usage exports and the request log's searches and filters timed, each
 /// asked twice (cold, then warm). Each must answer in under 2 seconds warm.
 /// </summary>
 [Collection(nameof(AppCollection))]
@@ -35,7 +35,7 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
     /// <summary>Under this, warm, each answer.</summary>
     public static readonly TimeSpan Most = TimeSpan.FromSeconds(2);
 
-    /// <summary>The rows end now (the hour begun), so the prompt log's own window (its newest) has them too.</summary>
+    /// <summary>The rows end now (the hour begun), so the request log's own window (its newest) has them too.</summary>
     private static readonly DateTimeOffset End = new(DateTimeOffset.UtcNow.Year, DateTimeOffset.UtcNow.Month, DateTimeOffset.UtcNow.Day, DateTimeOffset.UtcNow.Hour, 0, 0, TimeSpan.Zero);
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
@@ -50,7 +50,7 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
             ["Stack:PrometheusUrl"] = "http://127.0.0.1:9", ["Stack:LokiUrl"] = "http://127.0.0.1:9",
         }, fresh: true);
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
-        // Twenty people with their own accounts (the prompt log's lines are theirs); the ledger's 200 people include them.
+        // Twenty people with their own accounts (the request log's lines are theirs); the ledger's 200 people include them.
         var people = new List<(Guid Id, string Email)>();
         for (var i = 0; i < 20; i++)
         {
@@ -60,7 +60,7 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
         }
         var seed = Stopwatch.StartNew();
         await SeedAsync(app.ConnectionStringFor(db), people);
-        output.WriteLine($"seeded {Rows:N0} ledger requests and {Rows:N0} prompt log lines in {seed.Elapsed.TotalSeconds:N0} s");
+        output.WriteLine($"seeded {Rows:N0} ledger requests and {Rows:N0} request log lines in {seed.Elapsed.TotalSeconds:N0} s");
 
         var from = Uri.EscapeDataString(End.AddDays(-30).ToString("O"));
         var to = Uri.EscapeDataString(End.ToString("O"));
@@ -76,13 +76,13 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
             ("Accounting, PDF", $"/api/admin/accounting/export?{window}&format=pdf"),
             ("Usage by person, CSV", $"/api/admin/usage/export?{window}&format=csv"),
             ("Usage by person, one model, Excel", $"/api/admin/usage/export?{window}&format=xlsx&model=model-1"),
-            ("Prompt log, newest", "/api/admin/prompts?source=api"),
-            ("Prompt log, words", "/api/admin/prompts?source=api&q=" + Uri.EscapeDataString("kubernetes ingress")),
-            ("Prompt log, a model", "/api/admin/prompts?source=api&model=model-3"),
-            ("Prompt log, a tool called", "/api/admin/prompts?source=api&tool=read_file"),
-            ("Prompt log, a person", $"/api/admin/prompts?source=api&person={Uri.EscapeDataString(people[5].Email)}"),
-            ("Prompt log, failed", "/api/admin/prompts?source=api&state=failed"),
-            ("Prompt log, words and a model, 30 days", $"/api/admin/prompts?source=api&{window}&model=model-0&q=postgres"),
+            ("Request log, newest", "/api/admin/requests?source=api"),
+            ("Request log, words", "/api/admin/requests?source=api&q=" + Uri.EscapeDataString("kubernetes ingress")),
+            ("Request log, a model", "/api/admin/requests?source=api&model=model-3"),
+            ("Request log, a tool called", "/api/admin/requests?source=api&tool=read_file"),
+            ("Request log, a person", $"/api/admin/requests?source=api&person={Uri.EscapeDataString(people[5].Email)}"),
+            ("Request log, failed", "/api/admin/requests?source=api&state=failed"),
+            ("Request log, words and a model, 30 days", $"/api/admin/requests?source=api&{window}&model=model-0&q=postgres"),
         };
         foreach (var d in (await admin.JsonAsync(await admin.GetAsync("/api/dashboards"))).EnumerateArray())
         {
@@ -147,7 +147,7 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
     /// <summary>
     /// The rows, made in the database itself: requests spread over 30 days by 200 people, each with their own source, kind and
     /// project and one or two of 6 models, as people work;
-    /// prompt log lines of the 20 people, their questions from a few hundred words (for the trigram search), a tenth calling tools.
+    /// request log lines of the 20 people, their questions from a few hundred words (for the trigram search), a tenth calling tools.
     /// </summary>
     private static async Task SeedAsync(string connection, List<(Guid Id, string Email)> people)
     {
@@ -178,7 +178,7 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
         });
         var ids = people.Select(p => p.Id).ToArray();
         await RunAsync($"""
-            insert into prompt_log ("Id", "UserId", "Model", "Prompt", "Answer", "PromptTokens", "CompletionTokens", "Status", "At", "DurationMs", "State", "Tags", "Thread")
+            insert into request_log ("Id", "UserId", "Model", "Prompt", "Answer", "PromptTokens", "CompletionTokens", "Status", "At", "DurationMs", "State", "Tags", "Thread")
             select gen_random_uuid(), (@ids)[1 + g % {ids.Length}], 'model-' || (g % 6),
                    (array['how do I','fix the','why does','explain the','write a test for','review this'])[1 + g % 6] || ' '
                      || (array['kubernetes ingress','postgres index','react hook','dotnet build','python import','nginx config','grafana panel','docker compose'])[1 + (g / 7) % 8]
@@ -195,6 +195,6 @@ public sealed class MillionRowMeasurements(AppFixture app, ITestOutputHelper out
         });
         // As autovacuum leaves a table that has settled: its pages all visible, so an index that covers a query is read alone.
         await RunAsync("vacuum analyze gateway.requests");
-        await RunAsync("vacuum analyze prompt_log");
+        await RunAsync("vacuum analyze request_log");
     }
 }

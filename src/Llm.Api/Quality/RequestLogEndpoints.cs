@@ -11,13 +11,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Llm.Api.Quality;
 
 /// <summary>
-/// Admin → Prompt log, with prompts.review: everyone's questions and their answers, newest first, in any state: waiting,
+/// Admin → Request log, with requests.review: everyone's questions and their answers, newest first, in any state: waiting,
 /// running, done, failed (and why), stopped, refused. The chat's (Code Arena's sessions kept in Arena and rooms among them)
 /// are read from the chats themselves, as long as they are kept, a question's state from its answer (running while its chat
-/// answers it); the API requests from the prompt log (Gateway:LogPrompts, Retention:PromptLogDays), which keeps each from its
+/// answers it); the API requests from the request log (Gateway:LogRequests, Retention:RequestLogDays), which keeps each from its
 /// arrival. Every search is audited: who looked, for what.
 /// </summary>
-public static class PromptLogEndpoints
+public static class RequestLogEndpoints
 {
     /// <summary>The most a search gives at once; the next page goes on from the last one's time.</summary>
     public const int Page = 50;
@@ -25,14 +25,14 @@ public static class PromptLogEndpoints
     /// <summary>The most of a question or an answer a row carries.</summary>
     public const int Shown = 4000;
 
-    public static void MapPromptLog(this IEndpointRouteBuilder app)
+    public static void MapRequestLog(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/admin/prompts").RequirePermissions(Llm.Core.Access.Permissions.PromptsReview, Llm.Core.Access.Permissions.PromptsReview);
+        var g = app.MapGroup("/api/admin/requests").RequirePermissions(Llm.Core.Access.Permissions.RequestsReview, Llm.Core.Access.Permissions.RequestsReview);
         g.MapGet("", SearchAsync);
         g.MapGet("/files/{source}/{id:guid}", FileAsync);
-        g.MapPromptLogDetail();
-        g.MapPromptLogReports();
-        g.MapPromptLogAnalysis();
+        g.MapRequestLogDetail();
+        g.MapRequestLogReports();
+        g.MapRequestLogAnalysis();
     }
 
     /// <summary>A file of a question (a picture, a document) or one its answer made (a picture, a file Python wrote), read at /files/SOURCE/ID.</summary>
@@ -46,7 +46,7 @@ public static class PromptLogEndpoints
     }
 
     /// <summary>The states a search may ask for; "all" (or none) is every one.</summary>
-    public static readonly string[] States = [PromptLogEntry.Waiting, PromptLogEntry.Running, PromptLogEntry.Done, PromptLogEntry.Failed, PromptLogEntry.Stopped, PromptLogEntry.Refused];
+    public static readonly string[] States = [RequestLogEntry.Waiting, RequestLogEntry.Running, RequestLogEntry.Done, RequestLogEntry.Failed, RequestLogEntry.Stopped, RequestLogEntry.Refused];
 
     /// <summary>With a state asked for, how many of the newest questions a page looks through for it.</summary>
     private const int Scanned = 1000;
@@ -56,17 +56,17 @@ public static class PromptLogEndpoints
     {
         if (answering)
         {
-            return (PromptLogEntry.Running, null);
+            return (RequestLogEntry.Running, null);
         }
         if (rounds.Count == 0)
         {
-            return (PromptLogEntry.Failed, "No answer was kept.");
+            return (RequestLogEntry.Failed, "No answer was kept.");
         }
         if (rounds.FirstOrDefault(r => r.Status == MessageStatus.Failed) is { Status: MessageStatus.Failed } failed)
         {
-            return (PromptLogEntry.Failed, failed.Error);
+            return (RequestLogEntry.Failed, failed.Error);
         }
-        return rounds.Any(r => r.Status == MessageStatus.Stopped) ? (PromptLogEntry.Stopped, null) : (PromptLogEntry.Done, null);
+        return rounds.Any(r => r.Status == MessageStatus.Stopped) ? (RequestLogEntry.Stopped, null) : (RequestLogEntry.Done, null);
     }
 
     /// <summary>The safeguards' records of a verdict as lines of the log, newest first: the rule and what it found as the line's error.</summary>
@@ -93,7 +93,7 @@ public static class PromptLogEndpoints
         }
         var found = await events.OrderByDescending(e => e.At).Take(take).ToListAsync(ct);
         return [.. found.Select(e => new Row("safeguard", e.At, e.UserId ?? Guid.Empty, e.Model, e.Excerpt ?? $"({e.Detector} in the {e.Stage})", null, e.ConversationId, null, false, null,
-            e.Outcome == "blocked" ? PromptLogEntry.Refused : PromptLogEntry.Done, $"{e.RuleName}: {e.Outcome}, {e.Detail}", null, e.Id))];
+            e.Outcome == "blocked" ? RequestLogEntry.Refused : RequestLogEntry.Done, $"{e.RuleName}: {e.Outcome}, {e.Detail}", null, e.Id))];
     }
 
     private static string Cut(string? s) => s is null ? "" : s.Length <= Shown ? s : s[..(Shown - 1)] + "…";
@@ -175,7 +175,7 @@ public static class PromptLogEndpoints
                 questions = questions.Where(x => x.c.Tags.Contains(tagged));
             }
             // A chat's question is answered while its chat answers (its newest question), "waiting" included: the line is the answer's.
-            if (state is PromptLogEntry.Waiting or PromptLogEntry.Refused)
+            if (state is RequestLogEntry.Waiting or RequestLogEntry.Refused)
             {
                 questions = questions.Where(_ => false);
             }
@@ -217,7 +217,7 @@ public static class PromptLogEndpoints
         }
         if (source != "chat")
         {
-            var api = db.PromptLog.AsNoTracking().Where(p => p.At < end && p.At >= start && (who == null || p.UserId == who) && (state == null || p.State == state)
+            var api = db.RequestLog.AsNoTracking().Where(p => p.At < end && p.At >= start && (who == null || p.UserId == who) && (state == null || p.State == state)
                 && (tagged == null || p.Tags.Contains(tagged)) && (model == null || p.Model == model) && (run == null || p.ChatId == run)
                 && (project == null || db.Conversations.Any(c => c.Id == p.ChatId && c.WorkProjectId == project)));
             if (tool is not null)
@@ -257,7 +257,7 @@ public static class PromptLogEndpoints
         await FilesAsync(db, page, ct);
         var people = page.Select(r => r.Person).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => new { u.Id, u.UserName, u.DisplayName }, ct);
-        await audit.WriteAsync("prompts.viewed", person, detail: string.Join("; ", new[]
+        await audit.WriteAsync("requests.viewed", person, detail: string.Join("; ", new[]
         {
             $"source {source}", state is null ? null : $"state {state}", model is null ? null : $"model {model}", project is null ? null : $"project {project}",
             tool is null ? null : $"tool {tool}", run is null ? null : $"run {run}", verdict is { Length: > 0 } ? $"verdict {verdict}" : null, tagged is null ? null : $"tag {tagged}", text is null ? null : $"text \"{text}\"", person is null ? null : $"person {person}",
@@ -270,8 +270,8 @@ public static class PromptLogEndpoints
             {
                 r.Source, r.Id, r.At, person = names.GetValueOrDefault(r.Person), r.Model, r.Question, r.Answer, r.Chat, r.Title, r.Deleted, r.Tokens, r.State, r.Error, r.DurationMs,
                 tags = r.Tags ?? [], r.Brief, run = r.Run ?? (r.Source == "chat" ? r.Chat : null),
-                files = r.Asked.Select(f => new { f.Id, f.Name, f.Kind, f.ContentType, f.Size, url = $"/api/admin/prompts/files/{r.Source}/{f.Id}" }),
-                made = r.Made.Select(f => new { f.Id, f.Name, f.Kind, f.ContentType, f.Size, url = $"/api/admin/prompts/files/{r.Source}/{f.Id}" }),
+                files = r.Asked.Select(f => new { f.Id, f.Name, f.Kind, f.ContentType, f.Size, url = $"/api/admin/requests/files/{r.Source}/{f.Id}" }),
+                made = r.Made.Select(f => new { f.Id, f.Name, f.Kind, f.ContentType, f.Size, url = $"/api/admin/requests/files/{r.Source}/{f.Id}" }),
             }),
             next = page.Count == Page ? page[^1].At : (DateTimeOffset?)null,
         });
@@ -301,7 +301,7 @@ public static class PromptLogEndpoints
         var lines = page.Where(r => r.Source == "api").Select(r => r.Id).OfType<Guid>().ToList();
         if (lines.Count > 0)
         {
-            var pictures = (await db.PromptLogFiles.AsNoTracking().Where(f => lines.Contains(f.EntryId))
+            var pictures = (await db.RequestLogFiles.AsNoTracking().Where(f => lines.Contains(f.EntryId))
                 .Select(f => new { f.EntryId, File = new FileRef(f.Id, f.Name, "image", f.ContentType, f.Data.Length) }).ToListAsync(ct))
                 .GroupBy(f => f.EntryId).ToDictionary(g => g.Key, g => g.Select(f => f.File).ToList());
             foreach (var r in page.Where(r => r.Source == "api" && r.Id is not null))
@@ -312,14 +312,14 @@ public static class PromptLogEndpoints
     }
 
     /// <summary>
-    /// A file of the prompt log, as prompts.review reads it (audited): a chat's file that went with a question or that an
+    /// A file of the request log, as requests.review reads it (audited): a chat's file that went with a question or that an
     /// answer made, or an API question's picture. Pictures are shown (an SVG made safe runs nothing); anything else is saved.
     /// </summary>
     private static async Task<IResult> FileAsync(string source, Guid id, AppDbContext db, Audit audit, HttpContext http, CancellationToken ct)
     {
         string name, type, kind;
         byte[] data;
-        if (source == "api" && await db.PromptLogFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id, ct) is { } picture)
+        if (source == "api" && await db.RequestLogFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id, ct) is { } picture)
         {
             (name, type, kind, data) = (picture.Name, picture.ContentType, "image", picture.Data);
         }
@@ -332,7 +332,7 @@ public static class PromptLogEndpoints
         {
             return Results.NotFound();
         }
-        await audit.WriteAsync("prompts.file.viewed", id.ToString(), detail: $"{source}: {name}");
+        await audit.WriteAsync("requests.file.viewed", id.ToString(), detail: $"{source}: {name}");
         http.Response.Headers.CacheControl = "private, max-age=300";
         http.Response.Headers.XContentTypeOptions = "nosniff";
         if (kind == "image" && type.StartsWith("image/", StringComparison.Ordinal))

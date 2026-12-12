@@ -127,7 +127,7 @@ without `/v1`):
 
 | paths | what the app does | then |
 |---|---|---|
-| `/v1/chat/completions` | the key's line, the answer cache (when on), the prompt log, the model's line with the chat's answers, the session's engine slot | the model's engine or GPU server |
+| `/v1/chat/completions` | the key's line, the answer cache (when on), the request log, the model's line with the chat's answers, the session's engine slot | the model's engine or GPU server |
 | `/v1/messages`, `/v1/responses`, `/v1/completions` | the key's line; Anthropic's messages and the Responses protocol turned into a chat completion and back; not cached | the model's engine or GPU server |
 | `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/images/generations` | the person's voice and language; the picture credit, the picture model loaded first; booked per character, second and picture | the speech or picture server |
 | `/v1/models`, `/v1/models/{id}`, `/v1/model/info` | the models the key may call, and what each is (its window, its longest answer, its prices) | answered by the app |
@@ -487,7 +487,7 @@ or `x-api-key` from Anthropic's clients) → app. For `/v1/chat/completions`:
    key and the request. A hit is answered from the app's database
    (`x-arena-cache: hit`). A key the gateway would refuse gets nothing from it
    ([admin.md](admin.md#the-answer-cache-for-api-keys)).
-2. **The prompt log** records the request from its arrival: waiting, running,
+2. **The request log** records the request from its arrival: waiting, running,
    then done, failed, stopped or refused.
 3. **The key's line** (`KeyLine`): 4 at once a key by default, fewer when an
    own key says so, the rest waiting in order. After 10 minutes' wait the
@@ -579,7 +579,7 @@ tables the person may ask.
 `gateway.requests`, in the app's database, holds every model request the
 gateway sent on or refused (done, failed, stopped by the caller or an admin,
 refused with the reason) and the media the app makes itself. Answer cache hits
-are in the prompt log, not here: no model answered them. Each row names the
+are in the request log, not here: no model answered them. Each row names the
 surface (chat, app, api, studio, media), the protocol, the kind of credit, the
 person, the key's hash, the model, where it was answered (`llamacpp`, a vLLM
 copy, a remote server, `imagegen`), the fallback it came from and the tries it

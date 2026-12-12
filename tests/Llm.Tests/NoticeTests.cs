@@ -17,7 +17,7 @@ public sealed class NoticeTests(AppFixture app)
         await using var f = app.Create(app.ConnectionStringFor("notice_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
         {
             ["Notice:Title"] = "Acceptable use",
-            ["Notice:Text"] = "Use this service for work. No patients' data in prompts.",
+            ["Notice:Text"] = "Use this service for work. No patients' data in requests.",
             ["Notice:Version"] = "2026-10",
         });
         var visitor = new TestBrowser(f);

@@ -78,7 +78,7 @@ public sealed class ComplianceDefaultsTests(AppFixture app)
         Assert.False(byState.ContainsKey("fail"), string.Join("\n", byState.GetValueOrDefault("fail", []).Select(id => $"{id}: {checks[id].GetProperty("detail").GetString()}")));
         Assert.Equal(["certificate", "log-retention"], byState["unknown"]);
         Assert.Equal(["access-review", "ai-systems", "audit-chain", "audit-log", "chat-retention", "data-key", "data-requests", "files-sealed", "incidents",
-            "master-key", "passwords", "personal-data", "prompt-log", "records-retention", "secret-rules", "sessions", "skill-scanning", "suppliers", "tool-tls",
+            "master-key", "passwords", "personal-data", "records-retention", "request-log", "secret-rules", "sessions", "skill-scanning", "suppliers", "tool-tls",
             "unsigned-plugins"], byState["ok"]);
         // In part: the company's own steps, at most these twelve, and each says what to do. The injection rules every database starts
         // with only watch, and which addresses are the company's is the company's to say.

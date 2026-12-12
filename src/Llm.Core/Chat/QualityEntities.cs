@@ -27,11 +27,11 @@ public sealed class AnswerFeedback
 }
 
 /// <summary>
-/// An API request in the prompt log (Admin → Prompt log): the question it asked last and the answer, cut at
+/// An API request in the request log (Admin → Request log): the question it asked last and the answer, cut at
 /// <see cref="MaxText"/> characters each; whose key, which model, the tokens. The chat's questions and answers are read from
-/// the chats themselves; these are the requests with a key, which nothing else keeps. Kept Retention:PromptLogDays.
+/// the chats themselves; these are the requests with a key, which nothing else keeps. Kept Retention:RequestLogDays.
 /// </summary>
-public sealed class PromptLogEntry
+public sealed class RequestLogEntry
 {
     public const int MaxText = 20_000;
 
@@ -64,7 +64,7 @@ public sealed class PromptLogEntry
     /// one, or a sub-agent with its own start).
     /// </summary>
     public string? Thread { get; set; }
-    /// <summary>Where its stored messages start (<see cref="PromptLogBody"/>): those before were the thread's step before's.</summary>
+    /// <summary>Where its stored messages start (<see cref="RequestLogBody"/>): those before were the thread's step before's.</summary>
     public int? From { get; set; }
 
     /// <summary>In line for its turn (the key's, the model's).</summary>
@@ -81,11 +81,11 @@ public sealed class PromptLogEntry
 }
 
 /// <summary>
-/// An API request in full, kept with its line in the prompt log and gone with it: what it sent (the messages new since its
+/// An API request in full, kept with its line in the request log and gone with it: what it sent (the messages new since its
 /// thread's step before, the tools it offered, its settings) and what it got (the thinking, the words, each tool call with
 /// its arguments), each as gzipped JSON.
 /// </summary>
-public sealed class PromptLogBody
+public sealed class RequestLogBody
 {
     /// <summary>The most of a request or an answer kept, before it is zipped.</summary>
     public const int MaxBytes = 8 * 1024 * 1024;
@@ -96,10 +96,10 @@ public sealed class PromptLogBody
 }
 
 /// <summary>
-/// A picture an API request's question carried (its image_url parts, as data), kept with its line in the prompt log and gone
-/// with it (Retention:PromptLogDays).
+/// A picture an API request's question carried (its image_url parts, as data), kept with its line in the request log and gone
+/// with it (Retention:RequestLogDays).
 /// </summary>
-public sealed class PromptLogFile
+public sealed class RequestLogFile
 {
     /// <summary>At most this many of a question's pictures are kept, each at most <see cref="MaxBytes"/>.</summary>
     public const int MaxFiles = 8;

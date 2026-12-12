@@ -10,13 +10,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Llm.Api.Quality;
 
 /// <summary>
-/// One line of the prompt log in full, for prompts.review (each look audited): an API request's messages (those new since its
+/// One line of the request log in full, for requests.review (each look audited): an API request's messages (those new since its
 /// thread's step before, the tool results among them), the tools it offered and its settings, and its answer: the whole
 /// thinking, the words, each tool call with its arguments; a chat question's answer round by round (each round's thinking,
 /// words and tool calls, each tool's result, the sub-agents' work); and a run, every step of a chat or a Code Arena session
 /// in order, by thread (the main agent, and each sub-agent with its own start).
 /// </summary>
-public static class PromptLogDetail
+public static class RequestLogDetail
 {
     /// <summary>The most of one tool's result, one message or one thinking a detail carries (the rest is said to be cut).</summary>
     public const int Most = 200_000;
@@ -27,7 +27,7 @@ public static class PromptLogDetail
     /// <summary>The most steps a run lists.</summary>
     public const int MostSteps = 2000;
 
-    public static void MapPromptLogDetail(this RouteGroupBuilder g)
+    public static void MapRequestLogDetail(this RouteGroupBuilder g)
     {
         g.MapGet("/api/{id:guid}/detail", ApiAsync);
         g.MapGet("/chat/{id:guid}/detail", ChatAsync);
@@ -86,14 +86,14 @@ public static class PromptLogDetail
 
     private static async Task<IResult> ApiAsync(Guid id, AppDbContext db, Audit audit, CancellationToken ct)
     {
-        if (await db.PromptLog.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct) is not { } e)
+        if (await db.RequestLog.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct) is not { } e)
         {
             return Results.NotFound();
         }
-        var body = await db.PromptLogBodies.AsNoTracking().SingleOrDefaultAsync(b => b.EntryId == id, ct);
-        var request = PromptLogWriter.Unzip(body?.Request);
-        var response = PromptLogWriter.Unzip(body?.Response);
-        await audit.WriteAsync("prompts.detail.viewed", id.ToString(), detail: $"api {e.Model}");
+        var body = await db.RequestLogBodies.AsNoTracking().SingleOrDefaultAsync(b => b.EntryId == id, ct);
+        var request = RequestLogWriter.Unzip(body?.Request);
+        var response = RequestLogWriter.Unzip(body?.Response);
+        await audit.WriteAsync("requests.detail.viewed", id.ToString(), detail: $"api {e.Model}");
         var message = response?["message"];
         // The calls among what it sent, each with its result when this request carried that too.
         var sent = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -102,12 +102,12 @@ public static class PromptLogDetail
         var results = new Dictionary<string, string>(StringComparer.Ordinal);
         if (message?["tool_calls"] is JsonArray { Count: > 0 } && e.Thread is not null)
         {
-            var later = await db.PromptLog.AsNoTracking().Where(p => p.UserId == e.UserId && p.Thread == e.Thread && p.ChatId == e.ChatId && p.At > e.At)
+            var later = await db.RequestLog.AsNoTracking().Where(p => p.UserId == e.UserId && p.Thread == e.Thread && p.ChatId == e.ChatId && p.At > e.At)
                 .OrderBy(p => p.At).Take(ResultSteps)
-                .Join(db.PromptLogBodies, p => p.Id, b => b.EntryId, (p, b) => b.Request).ToListAsync(ct);
+                .Join(db.RequestLogBodies, p => p.Id, b => b.EntryId, (p, b) => b.Request).ToListAsync(ct);
             foreach (var zipped in later)
             {
-                ResultsOf(PromptLogWriter.Unzip(zipped), results);
+                ResultsOf(RequestLogWriter.Unzip(zipped), results);
             }
         }
         return Results.Ok(new
@@ -138,7 +138,7 @@ public static class PromptLogDetail
         var rounds = first == Guid.Empty ? [] : await db.ChatMessages.AsNoTracking()
             .Where(m => m.ConversationId == q.ConversationId && (m.Id == first || m.AnswerId == first))
             .OrderBy(m => m.Sequence).ToListAsync(ct);
-        await audit.WriteAsync("prompts.detail.viewed", id.ToString(), detail: "chat");
+        await audit.WriteAsync("requests.detail.viewed", id.ToString(), detail: "chat");
         // Each call's result beside it: the round's tool messages, by the call they answer.
         var said = rounds.Where(m => m.Role == "tool" && m.ToolCallId is not null).GroupBy(m => m.ToolCallId!, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First().Content, StringComparer.Ordinal);
@@ -162,22 +162,22 @@ public static class PromptLogDetail
     /// </summary>
     private static async Task<IResult> RunAsync(Guid chat, AppDbContext db, Audit audit, CancellationToken ct)
     {
-        var steps = await db.PromptLog.AsNoTracking().Where(p => p.ChatId == chat).OrderBy(p => p.At).Take(MostSteps)
+        var steps = await db.RequestLog.AsNoTracking().Where(p => p.ChatId == chat).OrderBy(p => p.At).Take(MostSteps)
             .Select(p => new { p.Id, p.At, p.Thread, p.Model, p.State, p.Error, p.DurationMs, p.PromptTokens, p.CompletionTokens, p.Answer, p.Prompt }).ToListAsync(ct);
         var threads = steps.Select(s => s.Thread ?? "").Distinct().ToList();
         var c = await db.Conversations.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == chat).Select(x => new { x.Title, x.Origin, x.UserId }).SingleOrDefaultAsync(ct);
         var questions = (await db.ChatMessages.AsNoTracking().Where(m => m.ConversationId == chat && m.Role == "user").OrderBy(m => m.Sequence)
             .Select(m => new { m.Id, at = m.CreatedAt, m.Content }).Take(MostSteps).ToListAsync(ct))
             .Select(m => new { m.Id, m.at, text = m.Content.Length > 300 ? m.Content[..300] + "…" : m.Content }).ToList();
-        await audit.WriteAsync("prompts.run.viewed", chat.ToString(), detail: $"{steps.Count} steps");
+        await audit.WriteAsync("requests.run.viewed", chat.ToString(), detail: $"{steps.Count} steps");
         // Each step's tool calls with their arguments, and each one's result (from its thread's next step), short: the step opened has them whole.
         var ids = steps.Select(s => s.Id).ToList();
         var bodies = new Dictionary<Guid, (JsonNode? Request, JsonNode? Response)>();
         foreach (var chunk in ids.Chunk(200))
         {
-            foreach (var b in await db.PromptLogBodies.AsNoTracking().Where(b => chunk.Contains(b.EntryId)).ToListAsync(ct))
+            foreach (var b in await db.RequestLogBodies.AsNoTracking().Where(b => chunk.Contains(b.EntryId)).ToListAsync(ct))
             {
-                bodies[b.EntryId] = (PromptLogWriter.Unzip(b.Request), PromptLogWriter.Unzip(b.Response));
+                bodies[b.EntryId] = (RequestLogWriter.Unzip(b.Request), RequestLogWriter.Unzip(b.Response));
             }
         }
         // By thread: call ids are the model's, and two threads may both have a call_0.

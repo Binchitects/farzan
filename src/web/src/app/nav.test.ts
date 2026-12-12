@@ -58,7 +58,7 @@ describe('nav', () => {
     expect(Object.fromEntries(admin.map((s) => [s.title, s.items.map((i) => i.title)]))).toEqual({
       Organization: ['Scorecard', 'People', 'Groups', 'Access', 'Sign-in', 'Broadcasts', 'Feedback'],
       Infrastructure: ['Models', 'Benchmarks', 'Tools', 'Plugins', 'Storage'],
-      'Security and Setup': ['Settings', 'Safeguards', 'Security', 'Audit log', 'Prompt log'],
+      'Security and Setup': ['Settings', 'Safeguards', 'Security', 'Audit log', 'Request log'],
       'Core Intel': ['Knowledge', 'Data sources', 'Packs', 'Code', 'Scopes'],
     })
     const paths = navigation.flatMap((s) => [...s.items, ...s.items.flatMap((i) => i.tabs ?? [])]).map((i) => i.path)

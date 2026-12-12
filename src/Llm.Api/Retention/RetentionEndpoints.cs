@@ -28,9 +28,9 @@ public static class RetentionEndpoints
         {
             var me = (await users.GetUserAsync(p))!;
             var (used, limit) = await quotas.OfAsync(me.Id, ct);
-            // The prompt log: whether API requests are kept in it, and for how many days (0: forever).
-            int? promptLogDays = gateway.CurrentValue.LogPrompts ? kept.CurrentValue.PromptLogDays : null;
-            return Results.Ok(new { retentionDays = await retention.DaysForAsync(me, ct), files = new { bytes = used, limitBytes = limit }, promptLogDays });
+            // The request log: whether API requests are kept in it, and for how many days (0: forever).
+            int? requestLogDays = gateway.CurrentValue.LogRequests ? kept.CurrentValue.RequestLogDays : null;
+            return Results.Ok(new { retentionDays = await retention.DaysForAsync(me, ct), files = new { bytes = used, limitBytes = limit }, requestLogDays });
         }).PersonOnly();
     }
 

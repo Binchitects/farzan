@@ -170,7 +170,7 @@ public sealed partial class ChatService(
     }
 
     /// <summary>
-    /// An answer without a word, kept so the chat says why when it is read again (and a scheduled task, and the prompt log): its model
+    /// An answer without a word, kept so the chat says why when it is read again (and a scheduled task, and the request log): its model
     /// refused, its line refused it (busy, waited too long, taken out by an admin), or an admin stopped it before it began. Its id.
     /// </summary>
     private async Task<Guid> KeepUnansweredAsync(AppUser user, Conversation conversation, ChatMessage question, string modelName, MessageStatus status, string why,

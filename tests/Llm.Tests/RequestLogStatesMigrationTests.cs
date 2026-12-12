@@ -10,11 +10,11 @@ using Npgsql;
 namespace Llm.Tests;
 
 /// <summary>
-/// Upgrading a stack whose prompt log already has API requests to the log of every state: each one kept, as done (only
+/// Upgrading a stack whose request log already has API requests to the log of every state: each one kept, as done (only
 /// answered requests were kept before), with no error and no time taken known.
 /// </summary>
 [Collection(nameof(AppCollection))]
-public sealed class PromptLogStatesMigrationTests(AppFixture app)
+public sealed class RequestLogStatesMigrationTests(AppFixture app)
 {
     [Fact]
     public async Task Requests_logged_before_the_states_are_kept_as_done()
@@ -40,7 +40,7 @@ public sealed class PromptLogStatesMigrationTests(AppFixture app)
         }
         await db.Database.MigrateAsync();
 
-        var kept = await db.PromptLog.AsNoTracking().SingleAsync(p => p.Id == line);
-        Assert.Equal((PromptLogEntry.Done, null, null, "7"), (kept.State, kept.Error, kept.DurationMs, kept.Answer));
+        var kept = await db.RequestLog.AsNoTracking().SingleAsync(p => p.Id == line);
+        Assert.Equal((RequestLogEntry.Done, null, null, "7"), (kept.State, kept.Error, kept.DurationMs, kept.Answer));
     }
 }

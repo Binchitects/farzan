@@ -23,20 +23,20 @@ namespace Llm.Api.Gateway;
 /// <summary>The answer cache's settings, in the Gateway section.</summary>
 public sealed class AnswerCacheOptions
 {
-    /// <summary>Gateway:LogPrompts: each API request's last question and answer kept in the prompt log.</summary>
-    public bool LogPrompts { get; set; } = true;
+    /// <summary>Gateway:LogRequests: each API request's last question and answer kept in the request log.</summary>
+    public bool LogRequests { get; set; } = true;
 
-    /// <summary>Gateway:PromptLogFull: each API request kept whole (its new messages, its tools, the answer's thinking and tool calls), zipped.</summary>
-    public bool PromptLogFull { get; set; } = true;
+    /// <summary>Gateway:RequestLogFull: each API request kept whole (its new messages, its tools, the answer's thinking and tool calls), zipped.</summary>
+    public bool RequestLogFull { get; set; } = true;
 
-    /// <summary>Gateway:PromptLogKeep: how many characters of each question and answer are kept.</summary>
-    public int PromptLogKeep { get; set; } = Llm.Core.Chat.PromptLogEntry.MaxText;
+    /// <summary>Gateway:RequestLogKeep: how many characters of each question and answer are kept.</summary>
+    public int RequestLogKeep { get; set; } = Llm.Core.Chat.RequestLogEntry.MaxText;
 
-    /// <summary>Gateway:PromptLogPictures: a question's pictures kept with it.</summary>
-    public bool PromptLogPictures { get; set; } = true;
+    /// <summary>Gateway:RequestLogPictures: a question's pictures kept with it.</summary>
+    public bool RequestLogPictures { get; set; } = true;
 
-    /// <summary>Gateway:PromptLogModels: only these models' requests kept (one a line or comma); empty: every model's.</summary>
-    public string? PromptLogModels { get; set; }
+    /// <summary>Gateway:RequestLogModels: only these models' requests kept (one a line or comma); empty: every model's.</summary>
+    public string? RequestLogModels { get; set; }
 
     /// <summary>A list setting's items: one a line or comma, trimmed, empty ones dropped.</summary>
     public static List<string> Split(string? list) =>
@@ -183,7 +183,7 @@ public sealed class AnswerCache(AppDbContext db, KeyBook book, AnswerCacheState 
     /// The chat.completion a gateway response holds: the JSON itself, or one put together from the
     /// stream's chunks (words, thinking, tool calls, usage). Null when it is not a complete answer:
     /// an error, a stream cut short, a choice without its finish. <paramref name="cut"/>: a stream cut
-    /// short (its caller went away, an admin stopped it), put together as far as it went, for the prompt log.
+    /// short (its caller went away, an admin stopped it), put together as far as it went, for the request log.
     /// </summary>
     public static JsonObject? Assemble(string text, bool streamed, bool cut = false)
     {
@@ -369,7 +369,7 @@ public sealed class AnswerCache(AppDbContext db, KeyBook book, AnswerCacheState 
 
 /// <summary>
 /// The completions of API keys: Traefik sends gateway.DOMAIN's /v1/chat/completions (and the other
-/// ways agents ask) to the app. The key's line, the fair line, the prompt log and the answer cache
+/// ways agents ask) to the app. The key's line, the fair line, the request log and the answer cache
 /// (when on) are here; everything the cache does not answer goes on to the app's own gateway, and
 /// streams back.
 /// </summary>
@@ -380,7 +380,7 @@ public static class AnswerCacheEndpoints
     /// <summary>Answers larger than this are not kept.</summary>
     private const int MostCachedAnswer = 4 * 1024 * 1024;
 
-    // The most of an answer the prompt log reads (it keeps 20,000 characters of it; a stream carries more than its words).
+    // The most of an answer the request log reads (it keeps 20,000 characters of it; a stream carries more than its words).
     private const int MostLoggedAnswer = 8 * 1024 * 1024;
 
     /// <summary>The error's type when an admin took the request out of the line or stopped it (Admin → Line).</summary>
@@ -402,7 +402,7 @@ public static class AnswerCacheEndpoints
         services.AddSingleton<OwnKeyPlaces>();
         services.AddSingleton<KeyBook>();
         services.AddSingleton<KeyPeople>();
-        services.AddSingleton<PromptLogWriter>();
+        services.AddSingleton<RequestLogWriter>();
         services.AddScoped<Admission>();
         services.AddScoped<RateWindows>();
         services.Configure<Tags.TagOptions>(config.GetSection("Tags"));
@@ -497,7 +497,7 @@ public static class AnswerCacheEndpoints
     }
 
     private static async Task ProxyAsync(HttpContext http, AnswerCache cache, KeyLine line, Chat.EngineRoute route, Chat.AnswerGate gate, KeyPeople people,
-        PromptLogWriter prompts)
+        RequestLogWriter prompts)
     {
         var ct = http.RequestAborted;
         var request = http.Request;
@@ -585,9 +585,9 @@ public static class AnswerCacheEndpoints
                 if (holder is not null)
                 {
                     own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
-                    if (cache.Options.LogPrompts)
+                    if (cache.Options.LogRequests)
                     {
-                        prompts.Begin(holder.UserId, holder.Hash, json)?.End(PromptLogEntry.Refused, refusal.Status, error: refusal.Message);
+                        prompts.Begin(holder.UserId, holder.Hash, json)?.End(RequestLogEntry.Refused, refusal.Status, error: refusal.Message);
                     }
                 }
                 await FailAsync(refusal.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
@@ -608,23 +608,23 @@ public static class AnswerCacheEndpoints
             var includeUsage = json?["stream_options"]?["include_usage"] is JsonValue u && u.TryGetValue<bool>(out var yes) && yes;
             http.Response.ContentType = streamed ? "text/event-stream" : "application/json";
             await http.Response.WriteAsync(AnswerCache.Render(kept, streamed, includeUsage), ct);
-            // Answered from the cache, and in the prompt log all the same: the person asked it and got this.
-            if (cache.Options.LogPrompts && completions && json is not null && await people.ForAsync(key!, ct) is { } cached)
+            // Answered from the cache, and in the request log all the same: the person asked it and got this.
+            if (cache.Options.LogRequests && completions && json is not null && await people.ForAsync(key!, ct) is { } cached)
             {
                 prompts.Record(cached.Id, AnswerCache.HashOf(key!), json, kept, StatusCodes.Status200OK);
             }
             return;
         }
 
-        // The prompt log (Gateway:LogPrompts): the request from its arrival, whatever becomes of it.
-        var logged = cache.Options.LogPrompts && completions && json is not null && key is { Length: > 0 } && await people.ForAsync(key, ct) is { } asker
+        // The request log (Gateway:LogRequests): the request from its arrival, whatever becomes of it.
+        var logged = cache.Options.LogRequests && completions && json is not null && key is { Length: > 0 } && await people.ForAsync(key, ct) is { } asker
             ? prompts.Begin(asker.Id, AnswerCache.HashOf(key), json)
             : null;
         using var _closing = logged?.Closing(ct);
         // again: worth asking again in a while (Retry-After); not after an admin's removal.
         async Task RefuseAsync(int status, string message, string type, bool again = true)
         {
-            logged?.End(PromptLogEntry.Refused, status, error: message);
+            logged?.End(RequestLogEntry.Refused, status, error: message);
             http.Response.StatusCode = status;
             if (again)
             {
@@ -641,7 +641,7 @@ public static class AnswerCacheEndpoints
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            logged?.End(PromptLogEntry.Stopped, 499, error: "The caller went away while it waited for its turn.");
+            logged?.End(RequestLogEntry.Stopped, 499, error: "The caller went away while it waited for its turn.");
             throw;
         }
         using var _place = place;
@@ -677,7 +677,7 @@ public static class AnswerCacheEndpoints
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                logged?.End(PromptLogEntry.Stopped, 499, error: "The caller went away while it waited for its turn.");
+                logged?.End(RequestLogEntry.Stopped, 499, error: "The caller went away while it waited for its turn.");
                 throw;
             }
         }
@@ -686,11 +686,11 @@ public static class AnswerCacheEndpoints
         using var stopping = turn is null ? null : CancellationTokenSource.CreateLinkedTokenSource(ct, turn.Stopped);
         var work = stopping?.Token ?? ct;
         bool StoppedByAdmin() => turn?.StopReason is not null && !ct.IsCancellationRequested;
-        // completion: the answer as far as it went out, for the prompt log.
+        // completion: the answer as far as it went out, for the request log.
         async Task StopAsync(bool sse, JsonObject? completion = null)
         {
             var why = Chat.AnswerGate.StoppedBy(turn!.StopReason!);
-            logged?.End(PromptLogEntry.Stopped, StatusCodes.Status403Forbidden, error: why, completion: completion);
+            logged?.End(RequestLogEntry.Stopped, StatusCodes.Status403Forbidden, error: why, completion: completion);
             if (!http.Response.HasStarted)
             {
                 http.Response.Clear();
@@ -761,7 +761,7 @@ public static class AnswerCacheEndpoints
         {
             // The engine refused or could not be reached: the caller gets its words, in the OpenAI shape.
             var status = ex.Status ?? StatusCodes.Status502BadGateway;
-            logged?.End(PromptLogEntry.Failed, status, error: ex.Message);
+            logged?.End(RequestLogEntry.Failed, status, error: ex.Message);
             await FailAsync(status, status == 404 ? "model_not_found" : status >= 500 ? "upstream_error" : "invalid_request_error", ex.Message);
             return;
         }
@@ -796,7 +796,7 @@ public static class AnswerCacheEndpoints
                 http.Response.Headers.ContentLength = null;
             }
             var keep = lookup is not null && res.IsSuccessStatusCode ? new MemoryStream() : null;
-            // The prompt log: the answer as it went out, whole (or as far as it went), or the error the caller got.
+            // The request log: the answer as it went out, whole (or as far as it went), or the error the caller got.
             var written = logged is not null ? new MemoryStream() : null;
             var sse = res.Content.Headers.ContentType?.MediaType == "text/event-stream" || streamed;
             await using var upstream = await res.Content.ReadAsStreamAsync(work);
@@ -839,7 +839,7 @@ public static class AnswerCacheEndpoints
             }
             catch (Exception ex) when ((ex is OperationCanceledException or IOException) && StoppedByAdmin())
             {
-                // Stopped by an admin while it answered: in the prompt log as stopped, with why and what had gone out.
+                // Stopped by an admin while it answered: in the request log as stopped, with why and what had gone out.
                 await StopAsync(sse, written is not null && res.IsSuccessStatusCode ? AnswerCache.Assemble(Encoding.UTF8.GetString(written.ToArray()), sse, cut: true) : null);
                 return;
             }
@@ -847,7 +847,7 @@ public static class AnswerCacheEndpoints
             {
                 // The caller went away (or the gateway broke off): what had come is kept.
                 var partial = written is not null && res.IsSuccessStatusCode ? AnswerCache.Assemble(Encoding.UTF8.GetString(written.ToArray()), sse, cut: true) : null;
-                logged.End(ct.IsCancellationRequested ? PromptLogEntry.Stopped : PromptLogEntry.Failed, ct.IsCancellationRequested ? 499 : (int)res.StatusCode,
+                logged.End(ct.IsCancellationRequested ? RequestLogEntry.Stopped : RequestLogEntry.Failed, ct.IsCancellationRequested ? 499 : (int)res.StatusCode,
                     error: ct.IsCancellationRequested ? "The caller went away before the answer was whole." : $"The answer broke off: {ex.Message}", completion: partial);
                 throw;
             }
@@ -865,7 +865,7 @@ public static class AnswerCacheEndpoints
                 }
                 else
                 {
-                    var why = PromptLogWriter.ErrorOf(said) ?? $"The model answered {(int)res.StatusCode}.";
+                    var why = RequestLogWriter.ErrorOf(said) ?? $"The model answered {(int)res.StatusCode}.";
                     message = anthropic ? Protocols.AnthropicMessages.Error((int)res.StatusCode, why) : Protocols.OpenAiResponses.Error((int)res.StatusCode, why);
                 }
                 await http.Response.WriteAsync(message, ct);
@@ -875,11 +875,11 @@ public static class AnswerCacheEndpoints
                 var text = Encoding.UTF8.GetString(written.ToArray());
                 if (res.IsSuccessStatusCode)
                 {
-                    logged.End(PromptLogEntry.Done, (int)res.StatusCode, completion: AnswerCache.Assemble(text, sse));
+                    logged.End(RequestLogEntry.Done, (int)res.StatusCode, completion: AnswerCache.Assemble(text, sse));
                 }
                 else
                 {
-                    logged.End(PromptLogEntry.Failed, (int)res.StatusCode, error: PromptLogWriter.ErrorOf(text) ?? $"The gateway answered {(int)res.StatusCode}.");
+                    logged.End(RequestLogEntry.Failed, (int)res.StatusCode, error: RequestLogWriter.ErrorOf(text) ?? $"The gateway answered {(int)res.StatusCode}.");
                 }
             }
             if (keep is not null && AnswerCache.Assemble(Encoding.UTF8.GetString(keep.ToArray()), sse) is { } answer)

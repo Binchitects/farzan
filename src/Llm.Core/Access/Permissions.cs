@@ -48,7 +48,7 @@ public static class Permissions
     public const string FeedbackManage = "feedback.manage";
     public const string BroadcastsSend = "broadcasts.send";
     /// <summary>Not a ".read": the Auditor role, which holds every read, does not get it with them.</summary>
-    public const string PromptsReview = "prompts.review";
+    public const string RequestsReview = "requests.review";
     public const string AlertsManage = "alerts.manage";
     public const string RetentionManage = "retention.manage";
     public const string LegalHoldManage = "legalhold.manage";
@@ -220,7 +220,7 @@ public static class Permissions
         new(HardwareRead, "Oversight", "See the hardware dashboards: the GPUs, CPUs, memory, disks, network, temperatures and power.", true),
         new(FeedbackManage, "Oversight", "Read what people send about Arena (Send feedback), mark it and answer it.", true),
         new(BroadcastsSend, "Oversight", "Send a message to everyone, or to some groups: their bell, a banner above every page, and Code Arena.", true),
-        new(PromptsReview, "Oversight", "Read everyone's questions and answers, in the chat and with API keys (the prompt log); each search is audited.", true),
+        new(RequestsReview, "Oversight", "Read everyone's questions and answers, in the chat and with API keys (the request log); each search is audited.", true),
         new(AlertsManage, "Oversight", "Set alert rules and where they go.", true),
         new(SafeguardsRead, "Safeguards", "See the safeguard rules, what they did, and try texts on the test bench.", true),
         new(SafeguardsManage, "Safeguards", "Make, change, order and remove safeguard rules.", true),

@@ -22,7 +22,7 @@ http:
       middlewares: [secure]
       tls: {{ if $acme }}{ certResolver: letsencrypt }{{ else }}{}{{ end }}
     # The API for keys (OpenAI and Anthropic protocols) goes by the app alone, never straight to the
-    # model gateway: each key's line, the fair line, the answer cache, the prompt log, the person's voice
+    # model gateway: each key's line, the fair line, the answer cache, the request log, the person's voice
     # and language, and only the model API's own paths passed on (the gateway's management and pages
     # are not found). While the app is down, it is down too.
     gateway:

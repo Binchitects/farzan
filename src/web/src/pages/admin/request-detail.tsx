@@ -254,7 +254,7 @@ function ChatAnswer({ d }: { d: ChatDetail }) {
 }
 
 function RunView({ chat, onOpen }: { chat: string; onOpen: (id: string) => void }) {
-  const run = useQuery({ queryKey: ['admin', 'prompts', 'run', chat], queryFn: () => api<Run>(`/api/admin/prompts/runs/${chat}`) })
+  const run = useQuery({ queryKey: ['admin', 'requests', 'run', chat], queryFn: () => api<Run>(`/api/admin/requests/runs/${chat}`) })
   if (!run.data) return <Skeleton className="h-40" />
   const r = run.data
   if (r.steps.length === 0) return <p className="text-sm text-muted-foreground">No step of it came through an API key.</p>
@@ -286,12 +286,12 @@ function RunView({ chat, onOpen }: { chat: string; onOpen: (id: string) => void 
   )
 }
 
-/** A line of the prompt log in full: this step (or a chat question's answer round by round), and its whole run by thread. */
+/** A line of the request log in full: this step (or a chat question's answer round by round), and its whole run by thread. */
 export function PromptDetail({ source, id, run, onClose }: { source: 'chat' | 'api'; id: string; run: string | null; onClose: () => void }) {
   const [step, setStep] = useState(id)
   const detail = useQuery({
-    queryKey: ['admin', 'prompts', 'detail', source, step],
-    queryFn: () => api<ApiDetail | ChatDetail>(`/api/admin/prompts/${source}/${step}/detail`),
+    queryKey: ['admin', 'requests', 'detail', source, step],
+    queryFn: () => api<ApiDetail | ChatDetail>(`/api/admin/requests/${source}/${step}/detail`),
   })
   const [tab, setTab] = useState('step')
   return (

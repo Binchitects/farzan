@@ -59,11 +59,11 @@ public sealed class SecurityPostureTests(AppFixture app)
         var before = await ChecksAsync(f);
         Assert.Equal(ComplianceChecks.Warn, before["network-allow"].State);
         Assert.Equal(ComplianceChecks.Ok, before["unsigned-plugins"].State);
-        Assert.Equal(ComplianceChecks.Ok, before["prompt-log"].State);
+        Assert.Equal(ComplianceChecks.Ok, before["request-log"].State);
         Assert.Equal(ComplianceChecks.Ok, before["master-key"].State);
 
         await SetAsync(admin, "Plugins:AllowUnsigned", "true");
-        await SetAsync(admin, "Gateway:LogPrompts", "false");
+        await SetAsync(admin, "Gateway:LogRequests", "false");
         // 0.0.0.0/0 lets the admin in from wherever the test runs: the page refuses a list that would lock them out.
         await SetAsync(admin, Llm.Api.Oidc.AddressFilter.AllowKey, "0.0.0.0/0\n::/0");
         await WithDbAsync(f, db =>
@@ -76,7 +76,7 @@ public sealed class SecurityPostureTests(AppFixture app)
         });
         var after = await ChecksAsync(f);
         Assert.Equal(ComplianceChecks.Fail, after["unsigned-plugins"].State);
-        Assert.Equal(ComplianceChecks.Warn, after["prompt-log"].State);
+        Assert.Equal(ComplianceChecks.Warn, after["request-log"].State);
         Assert.Equal(ComplianceChecks.Ok, after["network-allow"].State);
         Assert.Equal(ComplianceChecks.Warn, after["master-key"].State);
         Assert.Contains("1 request in the last 30 days used the master key", after["master-key"].Detail, StringComparison.Ordinal);

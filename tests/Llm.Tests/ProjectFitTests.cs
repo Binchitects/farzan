@@ -124,10 +124,10 @@ public sealed class ProjectFitTests(AppFixture app)
         await AskAsync(f, key, "Why does the invoice total round wrong? [project 1]");
         await AskAsync(f, key, "Plan my holiday in Rome");
         await AskAsync(f, lonerKey, "Anything at all");
-        await f.Services.GetRequiredService<PromptLogWriter>().FlushAsync();
+        await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
         var rows = await BookedAsync(f, id, 2);
         await BookedAsync(f, loner, 1);
-        // One more of theirs whose words were never kept (as when the prompt log of API requests is off).
+        // One more of theirs whose words were never kept (as when the request log of API requests is off).
         await using (var scope = f.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -151,8 +151,8 @@ public sealed class ProjectFitTests(AppFixture app)
         Assert.Equal("Nothing to do with work.", mine[2].ProjectFitReason);
         Assert.Equal(ProjectJudge.NoProject, all.Single(r => r.UserId == loner).ProjectFit);
 
-        // The prompt log's numbers and Accounting say so.
-        var n = await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts/numbers?person={name}&fit=unrelated"));
+        // The request log's numbers and Accounting say so.
+        var n = await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests/numbers?person={name}&fit=unrelated"));
         Assert.Equal(1, n.GetProperty("requests").GetInt32());
     }
 

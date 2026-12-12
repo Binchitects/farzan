@@ -172,7 +172,7 @@ export const navigation: NavSection[] = [
       { title: 'Safeguards', path: '/admin/safeguards', icon: ShieldAlert, keywords: ['guardrails', 'dlp', 'secrets', 'personal data', 'pii', 'blocked words', 'moderation', 'jailbreak', 'prompt injection', 'review', 'refused'], permission: 'safeguards.read' },
       { title: 'Security', path: '/admin/security', icon: ScanSearch, keywords: ['vulnerabilities', 'cve', 'findings', 'exploited', 'sbom', 'risks accepted', 'secrets', 'advisories', 'scanners', 'policies', 'grc', 'compliance', 'iso 27001', 'soc 2', 'hipaa', 'gdpr', 'controls', 'evidence', 'attest', 'auditor'], tabs: securityTabs },
       { title: 'Audit log', path: '/admin/audit', icon: ScrollText, keywords: ['events', 'history', 'security'], permission: 'audit.read' },
-      { title: 'Prompt log', path: '/admin/prompts', icon: ScrollText, keywords: ['prompts', 'questions', 'answers', 'review', 'what people asked', 'log', 'report', 'injection'], permission: 'prompts.review' },
+      { title: 'Request log', path: '/admin/requests', icon: ScrollText, keywords: ['prompts', 'questions', 'answers', 'review', 'what people asked', 'log', 'report', 'injection'], permission: 'requests.review' },
     ],
   },
   {

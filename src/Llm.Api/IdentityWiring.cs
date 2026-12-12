@@ -725,10 +725,10 @@ public static class IdentityWiring
         Quality.QualityEndpoints.MapQuality(app);
         Quality.ProductFeedbackEndpoints.MapProductFeedback(app);
         Notifications.BroadcastEndpoints.MapBroadcasts(app);
-        Quality.PromptLogEndpoints.MapPromptLog(app);
+        Quality.RequestLogEndpoints.MapRequestLog(app);
         AdminHelp.AdminAssistant.MapAdminAssistant(app);
         Tags.TagEndpoints.MapTags(app);
-        Quality.PromptLogReport.MapPromptLogReport(app);
+        Quality.RequestLogReport.MapRequestLogReport(app);
         Chat.ChecklistEndpoints.MapChecklists(app);
         Projects.ProjectWorkEndpoints.MapProjectWork(app);
         Code.CodeArenaAutomation.MapCodeArenaAutomation(app);

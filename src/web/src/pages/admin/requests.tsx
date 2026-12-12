@@ -25,9 +25,9 @@ import { useFilters } from '@/lib/use-filters'
 import { useTimeWindow } from '@/lib/use-time-window'
 import { cn } from '@/lib/utils'
 import { Markdown } from '@/pages/chat/markdown'
-import { PromptDetail } from './prompt-detail'
-import { PromptNumbers } from './prompt-numbers'
-import { WriteReport } from './prompt-write'
+import { PromptDetail } from './request-detail'
+import { PromptNumbers } from './request-numbers'
+import { WriteReport } from './request-write'
 
 type State = 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'refused'
 
@@ -92,11 +92,11 @@ const states: Record<State, { label: string; icon: ReactNode; variant: 'default'
 }
 
 /**
- * Admin → Prompt log (prompts.review): everyone's questions and answers, in the chat and with API keys, in any state (waiting,
+ * Admin → Request log (requests.review): everyone's questions and answers, in the chat and with API keys, in any state (waiting,
  * running, done, failed and why, stopped, refused); each search is audited. Long questions and answers show their start, and
  * all of it on Show all. While any shown is waiting or running, the page looks again every few seconds.
  */
-export function PromptLogPage() {
+export function RequestLogPage() {
   // What is searched, in the address: a link opens the same search, a reload keeps it.
   const filters = useFilters(['q', 'person', 'source', 'state', 'tag', 'model', 'tool', 'run', 'verdict'] as const, { source: 'all', state: 'all' })
   const search = { ...filters.values, source: filters.values.source as Source, state: filters.values.state as State | 'all' }
@@ -110,7 +110,7 @@ export function PromptLogPage() {
   // When it was asked, in the address; any time until a window is chosen.
   const time = useTimeWindow({ from: allTime.from, to: 'now' })
   const log = useInfiniteQuery({
-    queryKey: ['admin', 'prompts', search, time.key],
+    queryKey: ['admin', 'requests', search, time.key],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const p = time.query()
@@ -124,7 +124,7 @@ export function PromptLogPage() {
       if (search.run) p.set('run', search.run)
       if (search.verdict) p.set('verdict', search.verdict)
       if (pageParam) p.set('before', pageParam)
-      return api<{ items: Logged[]; next: string | null }>(`/api/admin/prompts?${p}`, { signal })
+      return api<{ items: Logged[]; next: string | null }>(`/api/admin/requests?${p}`, { signal })
     },
     getNextPageParam: (last) => last.next,
     refetchInterval: (q) => (q.state.data?.pages.some((p) => p.items.some((i) => i.state === 'running' || i.state === 'waiting')) ? 5000 : false),
@@ -137,8 +137,8 @@ export function PromptLogPage() {
   return (
     <>
       <PageHeader
-        title="Prompt log"
-        description="Everyone's questions and the answers they got, newest first, whatever became of them: running, done, failed, stopped or refused. In the chat (as long as the chats are kept, Code Arena's sessions and rooms among them) and with API keys (Settings: Prompt log of API requests). Every search you make here is in the audit log."
+        title="Request log"
+        description="Everyone's questions and the answers they got, newest first, whatever became of them: running, done, failed, stopped or refused. In the chat (as long as the chats are kept, Code Arena's sessions and rooms among them) and with API keys (Settings: Request log of API requests). Every search you make here is in the audit log."
       />
       <Tabs value={view} onValueChange={setView}>
         <TabsList className="mb-4">
@@ -270,7 +270,7 @@ export function PromptLogPage() {
       {log.error && <QueryError error={log.error} retry={() => log.refetch()} />}
       {log.isPending && <Skeleton className="h-40" />}
       {log.data && items.length === 0 && <p className="text-sm text-muted-foreground">Nothing found.</p>}
-      <ul className="grid gap-4" aria-label="Prompt log">
+      <ul className="grid gap-4" aria-label="Request log">
         {items.map((i, n) => (
           <li key={`${i.at}-${i.source}-${n}`}>
             <Entry item={i} onAnalyse={() => setFocus({ text: i.question, person: i.person?.userName ?? null })} />
@@ -350,10 +350,10 @@ function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) 
           what={i.source === 'chat' ? 'its chat' : 'this request'}
           tags={i.tags ?? []}
           brief={i.brief}
-          save={(tags) => api(`/api/admin/prompts/${i.source}/${i.id}/tags`, { method: 'PUT', body: { tags } })}
-          summarize={() => api<{ brief: string | null; tags: string[] }>(`/api/admin/prompts/${i.source}/${i.id}/summarize`, { body: {} })}
+          save={(tags) => api(`/api/admin/requests/${i.source}/${i.id}/tags`, { method: 'PUT', body: { tags } })}
+          summarize={() => api<{ brief: string | null; tags: string[] }>(`/api/admin/requests/${i.source}/${i.id}/summarize`, { body: {} })}
           onDone={() => {
-            void queryClient.invalidateQueries({ queryKey: ['admin', 'prompts'] })
+            void queryClient.invalidateQueries({ queryKey: ['admin', 'requests'] })
             void queryClient.invalidateQueries({ queryKey: ['tags'] })
           }}
         />
@@ -501,12 +501,12 @@ interface Report {
 const percent = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : '–')
 const ms = (v: number | null) => (v === null ? '–' : formatValue(v, 'ms'))
 
-/** The prompt log over a window: by model (how they ended, how long they took), the people who asked most, the tags, each day. */
+/** The request log over a window: by model (how they ended, how long they took), the people who asked most, the tags, each day. */
 function PromptReport() {
   const time = useTimeWindow({ from: 'now-30d', to: 'now' })
   const report = useQuery({
-    queryKey: ['admin', 'prompts', 'report', time.key],
-    queryFn: ({ signal }) => api<Report>(`/api/admin/prompts/report?${time.query()}`, { signal }),
+    queryKey: ['admin', 'requests', 'report', time.key],
+    queryFn: ({ signal }) => api<Report>(`/api/admin/requests/report?${time.query()}`, { signal }),
   })
   const r = report.data
   return (
@@ -514,7 +514,7 @@ function PromptReport() {
       <div className="flex flex-wrap items-end gap-3">
         <TimeWindow value={time.range} onChange={time.set} presets={reportPresets} />
         <Button variant="outline" asChild>
-          <a href={`/api/admin/prompts/report?${time.query()}&format=csv`} download>
+          <a href={`/api/admin/requests/report?${time.query()}&format=csv`} download>
             <Download /> CSV
           </a>
         </Button>

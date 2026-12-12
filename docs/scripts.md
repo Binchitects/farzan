@@ -228,7 +228,7 @@ apart.
 ```bash
 ./arenactl test                     # app, code-arena, core-intel, web, deploy
 ./arenactl test web deploy
-./arenactl test app --filter PromptLogTests
+./arenactl test app --filter RequestLogTests
 ```
 
 The .NET suites need the SDK 10, or Docker for its container (`tools/dn`);

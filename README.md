@@ -143,7 +143,7 @@ AI systems, and how ready you are for each certification.
 ### 🛡️ Yours to run
 SSO, LDAP and two-factor sign-in; API keys of one's own, each with its limits
 and budget; groups decide models and tools, and a fair line keeps everyone
-moving when it is busy. An audit log nobody changes unseen, a prompt log
+moving when it is busy. An audit log nobody changes unseen, a request log
 behind its own permission, live checks of every control and the evidence in
 one download. A dashboard for each role, llama.cpp, vLLM or SGLang as the
 engine, an installer for offline hosts in one file that installs only the

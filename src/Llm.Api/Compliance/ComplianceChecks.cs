@@ -61,7 +61,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         ("vulnerabilities", "Repositories are reviewed for security, and what is found fixed or accepted in time"),
         ("network-allow", "Only the company's addresses reach Arena"),
         ("master-key", "Nobody calls the API with the master key"),
-        ("prompt-log", "API requests are kept in the prompt log"),
+        ("request-log", "API requests are kept in the request log"),
         ("tool-tls", "Every tool server's certificate is checked"),
         ("injection-rules", "Prompt injection is looked for and refused"),
         ("secret-rules", "Secrets are kept from the models"),
@@ -71,7 +71,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
 
     /// <summary>The checks of how Arena is set up (Admin → Security → Configuration review), each a fix in Settings or a page.</summary>
     public static readonly IReadOnlyList<string> Configuration =
-        ["passwords", "sessions", "two-factor", "network-allow", "master-key", "audit-forwarding", "prompt-log", "chat-retention", "backups", "certificate", "data-key",
+        ["passwords", "sessions", "two-factor", "network-allow", "master-key", "audit-forwarding", "request-log", "chat-retention", "backups", "certificate", "data-key",
             "files-sealed", "tool-tls", "injection-rules", "secret-rules", "personal-data", "skill-scanning", "unsigned-plugins"];
 
     /// <summary>The checks <paramref name="ids"/> names, in <see cref="All"/>'s order.</summary>
@@ -116,7 +116,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
                 "vulnerabilities" => await VulnerabilitiesAsync(ct),
                 "network-allow" => NetworkAllow(),
                 "master-key" => await MasterKeyAsync(ct),
-                "prompt-log" => PromptLog(),
+                "request-log" => RequestLog(),
                 "tool-tls" => await ToolTlsAsync(ct),
                 "injection-rules" => await RulesAsync("injection", Fail, "Prompt injection", ct),
                 "secret-rules" => await RulesAsync("secrets", Warn, "Secrets", ct),
@@ -150,9 +150,9 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
             : (Warn, $"{used} request{(used == 1 ? "" : "s")} in the last 30 days used the master key, which belongs to nobody: give each caller a key of its own (Admin → People → a person → API keys) and keep the master key for the stack.");
     }
 
-    private (string, string) PromptLog() => On("Gateway:LogPrompts")
-        ? (Ok, "Every API request is kept in the prompt log, with its person and key.")
-        : (Warn, "API requests are not kept in the prompt log (Settings → API keys → Prompt log of API requests): what a key asked cannot be looked into after the fact.");
+    private (string, string) RequestLog() => On("Gateway:LogRequests")
+        ? (Ok, "Every API request is kept in the request log, with its person and key.")
+        : (Warn, "API requests are not kept in the request log (Settings → API keys → Request log of API requests): what a key asked cannot be looked into after the fact.");
 
     private async Task<(string, string)> ToolTlsAsync(CancellationToken ct)
     {
@@ -306,9 +306,9 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
     private (string, string) RecordsRetention()
     {
         var r = retention.CurrentValue;
-        var forever = new[] { ("the gateway's request log", r.GatewayLogDays), ("the record of tool calls", r.ToolCallDays), ("news in the bell", r.NotificationDays), ("the prompt log of API requests", r.PromptLogDays) }
+        var forever = new[] { ("the gateway's request log", r.GatewayLogDays), ("the record of tool calls", r.ToolCallDays), ("news in the bell", r.NotificationDays), ("the request log of API requests", r.RequestLogDays) }
             .Where(x => x.Item2 <= 0).Select(x => x.Item1).ToList();
-        var said = $"The audit log {(r.AuditYears > 0 ? $"{r.AuditYears} years" : "forever")}; the gateway's request log {Days(r.GatewayLogDays)}, tool calls {Days(r.ToolCallDays)}, the bell {Days(r.NotificationDays)}, the prompt log {Days(r.PromptLogDays)}.";
+        var said = $"The audit log {(r.AuditYears > 0 ? $"{r.AuditYears} years" : "forever")}; the gateway's request log {Days(r.GatewayLogDays)}, tool calls {Days(r.ToolCallDays)}, the bell {Days(r.NotificationDays)}, the request log {Days(r.RequestLogDays)}.";
         if (r.AuditYears is > 0 and < 6)
         {
             return (Warn, $"{said} HIPAA keeps the audit log six years: set Settings → Data retention → Keep the audit log for to 6.");

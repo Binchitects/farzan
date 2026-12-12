@@ -18,7 +18,7 @@ namespace Llm.Api.Projects;
 /// Use outside the plan: each request that came with no project (a chat in none, a key of no project, nothing named) is read
 /// by a model against the person's own projects (their names, descriptions and goals): related to one (it is counted there,
 /// marked inferred), or not project related, with a sentence why. An API key's requests are read the same way, never taken
-/// as unrelated for coming through a key. A request whose words are not kept (the prompt log of API requests off, a model
+/// as unrelated for coming through a key. A request whose words are not kept (the request log of API requests off, a model
 /// left out of it, kept no longer) is not judged; a person in no project has no plan to be outside of. Settings → API keys:
 /// Projects:JudgeUse (on), Projects:JudgeModel (empty: the model for small steps). The replica that leads looks every few minutes.
 /// </summary>
@@ -35,7 +35,7 @@ public sealed partial class ProjectJudge(IServiceScopeFactory scopes, Operations
     /// <summary>How far back requests are judged: older ones stay as they were booked.</summary>
     public static readonly TimeSpan Back = TimeSpan.FromDays(30);
 
-    /// <summary>How near in time a prompt log line must be to a ledger row to be its words (the same person, key and model).</summary>
+    /// <summary>How near in time a request log line must be to a ledger row to be its words (the same person, key and model).</summary>
     public static readonly TimeSpan Near = TimeSpan.FromMinutes(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -105,7 +105,7 @@ public sealed partial class ProjectJudge(IServiceScopeFactory scopes, Operations
             foreach (var r in asked.Where(a => a.Words is null).Select(a => a.Row))
             {
                 (r.ProjectFit, r.ProjectFitReason) = (Unjudged, r.ConversationId is null
-                    ? "Its words are not kept (Settings → API keys → Prompt log of API requests, its models and how long it keeps them)."
+                    ? "Its words are not kept (Settings → API keys → Request log of API requests, its models and how long it keeps them)."
                     : "Its chat's words are no longer kept.");
             }
             foreach (var batch in asked.Where(a => a.Words is not null).Chunk(Batch))
@@ -136,7 +136,7 @@ public sealed partial class ProjectJudge(IServiceScopeFactory scopes, Operations
     }
 
     /// <summary>
-    /// What each request asked: an API request's from the prompt log (the line of the same person, key and model nearest in
+    /// What each request asked: an API request's from the request log (the line of the same person, key and model nearest in
     /// time, within <see cref="Near"/>), a chat's from its chat (its person's question before the request); null when not kept.
     /// </summary>
     private static async Task<List<ToJudge>> WordsAsync(AppDbContext db, List<GatewayRequest> rows, CancellationToken ct)
@@ -144,7 +144,7 @@ public sealed partial class ProjectJudge(IServiceScopeFactory scopes, Operations
         var user = rows[0].UserId!.Value;
         var from = rows.Min(r => r.StartedAt) - Near;
         var to = rows.Max(r => r.StartedAt) + Near;
-        var logged = await db.PromptLog.AsNoTracking().Where(p => p.UserId == user && p.At >= from && p.At <= to)
+        var logged = await db.RequestLog.AsNoTracking().Where(p => p.UserId == user && p.At >= from && p.At <= to)
             .Select(p => new { p.Id, p.KeyToken, p.Model, p.At, p.Prompt, p.PromptTokens, p.CompletionTokens }).ToListAsync(ct);
         // Each line is one request's: taken once, the one with the same tokens first.
         var taken = new HashSet<Guid>();

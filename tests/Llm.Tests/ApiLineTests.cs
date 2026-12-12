@@ -123,11 +123,11 @@ public sealed class ApiLineTests(AppFixture app)
         Assert.DoesNotContain("[DONE]", streamed, StringComparison.Ordinal);
         Assert.Equal((0, 0), gate.Now());
 
-        // The prompt log has both, with why.
+        // The request log has both, with why.
         List<JsonElement> items = [];
         for (var waited = 0; waited < 10_000; waited += 50)
         {
-            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/prompts?person={name}&source=api"))).GetProperty("items").EnumerateArray()];
+            items = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}&source=api"))).GetProperty("items").EnumerateArray()];
             if (items.Count == 2 && items.All(i => i.GetProperty("state").GetString() is "refused" or "stopped"))
             {
                 break;

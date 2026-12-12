@@ -35,12 +35,12 @@ public sealed record LogNumbers(DateTimeOffset From, DateTimeOffset To, int Requ
     IReadOnlyList<string> NotNarrowed, IReadOnlyList<LogFit>? Fits = null);
 
 /// <summary>
-/// Admin → Prompt log → Analyse (prompts.review): the filtered log's exact numbers, as JSON and as a report file, and the
+/// Admin → Request log → Analyse (requests.review): the filtered log's exact numbers, as JSON and as a report file, and the
 /// written report as a file. Each read is audited, as the log's searches are.
 /// </summary>
-public static class PromptLogAnalysis
+public static class RequestLogAnalysis
 {
-    public static void MapPromptLogAnalysis(this RouteGroupBuilder g)
+    public static void MapRequestLogAnalysis(this RouteGroupBuilder g)
     {
         g.MapGet("/numbers", NumbersAsync);
         g.MapGet("/numbers/file", NumbersFileAsync);
@@ -180,7 +180,7 @@ public static class PromptLogAnalysis
 
     /// <summary>The numbers as a report: its figures, a chart of the days, and the tables by model, person and safeguard.</summary>
     public static ReportDocument Document(LogNumbers n, string subtitle, DateTimeOffset made, string? by) => new(
-        "Prompt log: the numbers", subtitle, n.From, n.To, made,
+        "Request log: the numbers", subtitle, n.From, n.To, made,
         [
             new("Requests", n.Requests.ToString("N0", CultureInfo.InvariantCulture), $"{n.People} people"),
             new("Tokens in", n.Input.ToString("N0", CultureInfo.InvariantCulture), $"{n.Cached.ToString("N0", CultureInfo.InvariantCulture)} cached"),
@@ -216,7 +216,7 @@ public static class PromptLogAnalysis
         {
             return problem;
         }
-        await audit.WriteAsync("prompts.numbers", f.Person, detail: $"{Said(f)}; {numbers!.Requests} requests");
+        await audit.WriteAsync("requests.numbers", f.Person, detail: $"{Said(f)}; {numbers!.Requests} requests");
         return Results.Ok(numbers);
     }
 
@@ -230,11 +230,11 @@ public static class PromptLogAnalysis
         }
         var said = Said(f);
         var doc = Document(numbers!, said.Length > 0 ? said : "Everyone, every model", clock.GetUtcNow(), p.Identity?.Name);
-        if (ReportFiles.Result(doc, format, "prompt-log-numbers") is not { } file)
+        if (ReportFiles.Result(doc, format, "request-log-numbers") is not { } file)
         {
             return AuthEndpoints.Problem(400, "format", "Save as pdf, xlsx or csv.");
         }
-        await audit.WriteAsync("prompts.numbers.file", f.Person, detail: $"{said}; {format ?? "pdf"}; {numbers!.Requests} requests");
+        await audit.WriteAsync("requests.numbers.file", f.Person, detail: $"{said}; {format ?? "pdf"}; {numbers!.Requests} requests");
         return file;
     }
 
@@ -252,9 +252,9 @@ public static class PromptLogAnalysis
         {
             return AuthEndpoints.Problem(400, "markdown", "A report is between 1 and 400,000 characters.");
         }
-        var title = string.IsNullOrWhiteSpace(body.Title) ? "Prompt log report" : body.Title.Trim();
+        var title = string.IsNullOrWhiteSpace(body.Title) ? "Request log report" : body.Title.Trim();
         var name = ReportFiles.Safe(title) + "-" + clock.GetUtcNow().UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-        await audit.WriteAsync("prompts.report.file", title, detail: $"{body.Format ?? "md"}; {markdown.Length} characters");
+        await audit.WriteAsync("requests.report.file", title, detail: $"{body.Format ?? "md"}; {markdown.Length} characters");
         // A model wrote it: whoever reads the file later is told so.
         markdown = branding.CurrentValue.WithNotice(markdown);
         switch ((body.Format ?? "md").ToLowerInvariant())

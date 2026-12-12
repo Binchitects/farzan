@@ -136,15 +136,15 @@ export function SecurityOverviewPage() {
         </CardContent>
       </Card>
       <div className="grid gap-3 sm:grid-cols-2">
-        {holds(me, 'prompts.review') && (
+        {holds(me, 'requests.review') && (
           <Card>
             <CardHeader>
-              <CardTitle>Prompt log</CardTitle>
+              <CardTitle>Request log</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
               Every question and answer, filtered by person, model and verdict, with reports on them.{' '}
-              <Link to="/admin/prompts" className="text-primary-ink underline-offset-2 hover:underline">
-                Open the prompt log
+              <Link to="/admin/requests" className="text-primary-ink underline-offset-2 hover:underline">
+                Open the request log
               </Link>
             </CardContent>
           </Card>

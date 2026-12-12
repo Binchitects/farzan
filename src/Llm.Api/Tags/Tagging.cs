@@ -14,7 +14,7 @@ public sealed class TagOptions
 }
 
 /// <summary>
-/// Tags on chats, projects and the prompt log's lines (review, security, …): short words, lower case, a dash for a space,
+/// Tags on chats, projects and the request log's lines (review, security, …): short words, lower case, a dash for a space,
 /// letters of any language, digits, '-' and '_'. A chat's request counts under its chat's tags and its project's
 /// (Accounting → By tag).
 /// </summary>

@@ -20,8 +20,8 @@ interface AccountData {
   retentionDays: number | null
   /** What their files take, and their room (null: no limit). */
   files?: { bytes: number; limitBytes: number | null }
-  /** Days the prompt log keeps a question asked with an API key (0: forever); null: not kept. */
-  promptLogDays?: number | null
+  /** Days the request log keeps a question asked with an API key (0: forever); null: not kept. */
+  requestLogDays?: number | null
 }
 
 /** A person's own copy of their data, how long their chats are kept, and what their files take of their room. */
@@ -41,10 +41,10 @@ export function YourData({ mayExport = true }: { mayExport?: boolean } = {}) {
         </CardDescription>
         {data.data && (
           <p className="text-sm text-muted-foreground">
-            Your questions and the answers you got, in chats and with your API keys, can be read by the people who run this with the right to the prompt log; each time they
+            Your questions and the answers you got, in chats and with your API keys, can be read by the people who run this with the right to the request log; each time they
             look is kept in the audit log.
-            {data.data.promptLogDays === 0 && ' Questions asked with API keys are kept in the prompt log for good.'}
-            {!!data.data.promptLogDays && ` Questions asked with API keys are kept in the prompt log for ${data.data.promptLogDays} days.`}
+            {data.data.requestLogDays === 0 && ' Questions asked with API keys are kept in the request log for good.'}
+            {!!data.data.requestLogDays && ` Questions asked with API keys are kept in the request log for ${data.data.requestLogDays} days.`}
           </p>
         )}
       </CardHeader>

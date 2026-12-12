@@ -32,7 +32,7 @@ public sealed class ExportMarkTests(AppFixture app)
     }
 
     private static async Task<byte[]> WrittenReportAsync(TestBrowser admin, string format) =>
-        await (await admin.PostAsync("/api/admin/prompts/report/file", new { title = "Leak", markdown = "# Secret plan\n\nTop secret.", format })).Content.ReadAsByteArrayAsync();
+        await (await admin.PostAsync("/api/admin/requests/report/file", new { title = "Leak", markdown = "# Secret plan\n\nTop secret.", format })).Content.ReadAsByteArrayAsync();
 
     [Fact]
     [Trait("Control", "DAT-08")]
@@ -42,9 +42,9 @@ public sealed class ExportMarkTests(AppFixture app)
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var md = await WrittenReportAsync(admin, "md");
         var docx = await WrittenReportAsync(admin, "docx");
-        var xlsx = await (await admin.GetAsync("/api/admin/prompts/numbers/file?format=xlsx")).Content.ReadAsByteArrayAsync();
-        var csv = await (await admin.GetAsync("/api/admin/prompts/numbers/file?format=csv")).Content.ReadAsByteArrayAsync();
-        var pdf = await (await admin.GetAsync("/api/admin/prompts/numbers/file?format=pdf")).Content.ReadAsByteArrayAsync();
+        var xlsx = await (await admin.GetAsync("/api/admin/requests/numbers/file?format=xlsx")).Content.ReadAsByteArrayAsync();
+        var csv = await (await admin.GetAsync("/api/admin/requests/numbers/file?format=csv")).Content.ReadAsByteArrayAsync();
+        var pdf = await (await admin.GetAsync("/api/admin/requests/numbers/file?format=pdf")).Content.ReadAsByteArrayAsync();
         foreach (var (bytes, name) in new[] { (md, "a.md"), (docx, "a.docx"), (xlsx, "a.xlsx"), (csv, "a.csv"), (pdf, "a.pdf") })
         {
             Assert.NotNull(ExportMarks.Read(bytes));
@@ -104,7 +104,7 @@ public sealed class ExportMarkTests(AppFixture app)
             var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
             var md = Encoding.UTF8.GetString(await WrittenReportAsync(admin, "md"));
             Assert.StartsWith("*Confidential · Binchitects · exported by admin on ", md, StringComparison.Ordinal);
-            var csv = Encoding.UTF8.GetString(await (await admin.GetAsync("/api/admin/prompts/numbers/file?format=csv")).Content.ReadAsByteArrayAsync());
+            var csv = Encoding.UTF8.GetString(await (await admin.GetAsync("/api/admin/requests/numbers/file?format=csv")).Content.ReadAsByteArrayAsync());
             Assert.StartsWith("\uFEFF# Confidential · Binchitects · exported by admin", csv, StringComparison.Ordinal);
         }
         await using (var f = NewApp(new() { ["Exports:Watermark"] = "false" }))

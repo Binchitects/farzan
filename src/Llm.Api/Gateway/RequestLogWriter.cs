@@ -8,12 +8,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Llm.Api.Gateway;
 
 /// <summary>
-/// Keeps each API request in the prompt log (Gateway:LogPrompts) from the moment it arrives: waiting for its turn, running,
+/// Keeps each API request in the request log (Gateway:LogRequests) from the moment it arrives: waiting for its turn, running,
 /// then done, failed, stopped (the caller went away) or refused, with its answer or why it failed. The writes never hold a
 /// request up: they run behind it in order, and one that fails is logged and dropped.
 /// </summary>
-public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimeProvider clock, Microsoft.Extensions.Options.IOptionsMonitor<AnswerCacheOptions> options,
-    ILogger<PromptLogWriter> logger)
+public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimeProvider clock, Microsoft.Extensions.Options.IOptionsMonitor<AnswerCacheOptions> options,
+    ILogger<RequestLogWriter> logger)
 {
     /// <summary>The question a request asks: its last user message's text (its text parts, for a message of parts).</summary>
     public static string? LastQuestion(JsonObject request)
@@ -32,16 +32,16 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
 
     /// <summary>
     /// The pictures a request's last question carried as data (its image_url parts: data:TYPE;base64,...), at most
-    /// <see cref="PromptLogFile.MaxFiles"/>, each at most <see cref="PromptLogFile.MaxBytes"/>; a picture by address is not fetched.
+    /// <see cref="RequestLogFile.MaxFiles"/>, each at most <see cref="RequestLogFile.MaxBytes"/>; a picture by address is not fetched.
     /// </summary>
-    public static IReadOnlyList<PromptLogFile> PicturesOf(JsonObject request)
+    public static IReadOnlyList<RequestLogFile> PicturesOf(JsonObject request)
     {
         if (request["messages"] is not JsonArray messages || messages.LastOrDefault(m => m?["role"]?.GetValue<string>() == "user") is not JsonObject { } last
             || last["content"] is not JsonArray parts)
         {
             return [];
         }
-        var pictures = new List<PromptLogFile>();
+        var pictures = new List<RequestLogFile>();
         foreach (var part in parts.OfType<JsonObject>().Where(p => p["type"]?.GetValue<string>() == "image_url"))
         {
             var url = part["image_url"] is JsonObject o ? o["url"]?.GetValue<string>() : part["image_url"]?.GetValue<string>();
@@ -60,13 +60,13 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
             {
                 continue;
             }
-            if (data.Length > PromptLogFile.MaxBytes || !type.StartsWith("image/", StringComparison.Ordinal) || type.Length > 100)
+            if (data.Length > RequestLogFile.MaxBytes || !type.StartsWith("image/", StringComparison.Ordinal) || type.Length > 100)
             {
                 continue;
             }
             var extension = type[6..] switch { "jpeg" => "jpg", "svg+xml" => "svg", var t when t.All(char.IsAsciiLetterOrDigit) => t, _ => "img" };
-            pictures.Add(new PromptLogFile { Name = $"picture-{pictures.Count + 1}.{extension}", ContentType = type, Data = data });
-            if (pictures.Count == PromptLogFile.MaxFiles)
+            pictures.Add(new RequestLogFile { Name = $"picture-{pictures.Count + 1}.{extension}", ContentType = type, Data = data });
+            if (pictures.Count == RequestLogFile.MaxFiles)
             {
                 break;
             }
@@ -105,15 +105,15 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
 
     private static string Short(string s) => s.Length <= 2000 ? s : s[..1999] + "…";
 
-    /// <summary>How much of a question or an answer is kept (Gateway:PromptLogKeep), at most <see cref="PromptLogEntry.MaxText"/>.</summary>
-    private int Keep => Math.Clamp(options.CurrentValue.PromptLogKeep, 200, PromptLogEntry.MaxText);
+    /// <summary>How much of a question or an answer is kept (Gateway:RequestLogKeep), at most <see cref="RequestLogEntry.MaxText"/>.</summary>
+    private int Keep => Math.Clamp(options.CurrentValue.RequestLogKeep, 200, RequestLogEntry.MaxText);
 
     private string Cut(string s) => s.Length <= Keep ? s : s[..(Keep - 1)] + "…";
 
-    /// <summary>Whether this model's requests are kept (Gateway:PromptLogModels: one a line or comma; empty: every model).</summary>
+    /// <summary>Whether this model's requests are kept (Gateway:RequestLogModels: one a line or comma; empty: every model).</summary>
     public bool Logs(string? model)
     {
-        var only = AnswerCacheOptions.Split(options.CurrentValue.PromptLogModels);
+        var only = AnswerCacheOptions.Split(options.CurrentValue.RequestLogModels);
         return only.Count == 0 || (model is { Length: > 0 } && only.Contains(model, StringComparer.OrdinalIgnoreCase));
     }
 
@@ -123,40 +123,40 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
     /// </summary>
     public sealed class Line
     {
-        private readonly PromptLogWriter _writer;
+        private readonly RequestLogWriter _writer;
         private readonly Lock _lock = new();
         private Task _last;
         private bool _ended;
 
-        internal Line(PromptLogWriter writer, PromptLogEntry entry, IReadOnlyList<PromptLogFile> pictures, byte[]? body = null)
+        internal Line(RequestLogWriter writer, RequestLogEntry entry, IReadOnlyList<RequestLogFile> pictures, byte[]? body = null)
         {
             _writer = writer;
             Entry = entry;
             Started = writer.Clock.GetTimestamp();
             _last = writer.WriteAsync(db =>
             {
-                db.PromptLog.Add(entry);
+                db.RequestLog.Add(entry);
                 // The request in full: what it sent, zipped (its answer joins it as it ends).
                 if (body is not null)
                 {
-                    db.PromptLogBodies.Add(new PromptLogBody { EntryId = entry.Id, Request = body });
+                    db.RequestLogBodies.Add(new RequestLogBody { EntryId = entry.Id, Request = body });
                 }
                 // The question's pictures go in with it, and go with it (the line's retention).
                 foreach (var picture in pictures)
                 {
                     picture.EntryId = entry.Id;
-                    db.PromptLogFiles.Add(picture);
+                    db.RequestLogFiles.Add(picture);
                 }
                 return db.SaveChangesAsync();
             });
         }
 
-        public PromptLogEntry Entry { get; }
+        public RequestLogEntry Entry { get; }
 
         private long Started { get; }
 
         /// <summary>Its turn came: it is with the model now.</summary>
-        public void Running() => Then(PromptLogEntry.Running, null, null, 0);
+        public void Running() => Then(RequestLogEntry.Running, null, null, 0);
 
         /// <summary>Its end: done, failed, stopped or refused, with what was answered and why it failed. Only the first end counts.</summary>
         public void End(string state, int status, string? answer = null, string? error = null, JsonObject? completion = null)
@@ -176,7 +176,7 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
         {
             var id = Entry.Id;
             var ms = (int)Math.Min(int.MaxValue, _writer.Clock.GetElapsedTime(Started).TotalMilliseconds);
-            var done = state is not (PromptLogEntry.Waiting or PromptLogEntry.Running);
+            var done = state is not (RequestLogEntry.Waiting or RequestLogEntry.Running);
             int? promptTokens = completion?["usage"]?["prompt_tokens"]?.GetValue<int>();
             int? completionTokens = completion?["usage"]?["completion_tokens"]?.GetValue<int>();
             var said = answer is null ? null : _writer.Cut(answer);
@@ -187,7 +187,7 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
             {
                 _last = _last.ContinueWith(_ => _writer.WriteAsync(async db =>
                 {
-                    await db.PromptLog.Where(p => p.Id == id).ExecuteUpdateAsync(u =>
+                    await db.RequestLog.Where(p => p.Id == id).ExecuteUpdateAsync(u =>
                 {
                     u.SetProperty(p => p.State, state).SetProperty(p => p.Status, status);
                     if (said is not null)
@@ -213,7 +213,7 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
                 });
                     if (whole is not null)
                     {
-                        await db.PromptLogBodies.Where(b => b.EntryId == id).ExecuteUpdateAsync(u => u.SetProperty(b => b.Response, whole));
+                        await db.RequestLogBodies.Where(b => b.EntryId == id).ExecuteUpdateAsync(u => u.SetProperty(b => b.Response, whole));
                     }
                 }), TaskScheduler.Default).Unwrap();
             }
@@ -227,7 +227,7 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
 
         private sealed class Closer(Line line, CancellationToken caller) : IDisposable
         {
-            public void Dispose() => line.End(caller.IsCancellationRequested ? PromptLogEntry.Stopped : PromptLogEntry.Failed, caller.IsCancellationRequested ? 499 : 500,
+            public void Dispose() => line.End(caller.IsCancellationRequested ? RequestLogEntry.Stopped : RequestLogEntry.Failed, caller.IsCancellationRequested ? 499 : 500,
                 error: caller.IsCancellationRequested ? "The caller went away before the answer." : "The request ended without an answer.");
         }
 
@@ -246,8 +246,8 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
 
     private TimeProvider Clock => clock;
 
-    /// <summary>Gateway:PromptLogFull: each request kept whole (its messages, tools and answer), not only its last question.</summary>
-    private bool Full => options.CurrentValue.PromptLogFull;
+    /// <summary>Gateway:RequestLogFull: each request kept whole (its messages, tools and answer), not only its last question.</summary>
+    private bool Full => options.CurrentValue.RequestLogFull;
 
     /// <summary>The run a request is a step of: its chat:ID tag (Code Arena's, the chat's), if it has one.</summary>
     public static Guid? ChatOf(JsonObject request) =>
@@ -320,7 +320,7 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
     public static byte[] Zip(JsonNode body)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(body.ToJsonString());
-        if (bytes.Length > PromptLogBody.MaxBytes)
+        if (bytes.Length > RequestLogBody.MaxBytes)
         {
             bytes = System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["cut"] = true, ["bytes"] = bytes.Length }.ToJsonString());
         }
@@ -351,24 +351,24 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
         {
             return null;
         }
-        var pictures = options.CurrentValue.PromptLogPictures ? PicturesOf(request) : [];
+        var pictures = options.CurrentValue.RequestLogPictures ? PicturesOf(request) : [];
         if (question.Length == 0 && pictures.Count == 0)
         {
             return null;
         }
         var chat = ChatOf(request);
         var (body, from, thread) = Full ? Request(person, chat, request) : (null, 0, null);
-        return new Line(this, new PromptLogEntry
+        return new Line(this, new RequestLogEntry
         {
             UserId = person, KeyToken = keyToken, Model = request["model"]?.GetValue<string>() ?? "",
             Prompt = question.Length > 0 ? Cut(question) : pictures.Count == 1 ? "(a picture)" : $"({pictures.Count} pictures)", Status = 0,
-            State = PromptLogEntry.Waiting, At = clock.GetUtcNow(), ChatId = chat, Thread = thread, From = body is null ? null : from,
+            State = RequestLogEntry.Waiting, At = clock.GetUtcNow(), ChatId = chat, Thread = thread, From = body is null ? null : from,
         }, pictures, body);
     }
 
     /// <summary>A request answered at once (from the answer cache): in the log done, with its answer.</summary>
     public void Record(Guid person, string? keyToken, JsonObject request, JsonObject? completion, int status) =>
-        Begin(person, keyToken, request)?.End(status is >= 200 and < 300 ? PromptLogEntry.Done : PromptLogEntry.Failed, status, completion: completion);
+        Begin(person, keyToken, request)?.End(status is >= 200 and < 300 ? RequestLogEntry.Done : RequestLogEntry.Failed, status, completion: completion);
 
     /// <summary>The writes under way, to wait for (tests).</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Task, byte> _pending = new();
@@ -403,6 +403,6 @@ public sealed partial class PromptLogWriter(IServiceScopeFactory scopes, TimePro
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "An API request's line in the prompt log was not written: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An API request's line in the request log was not written: {Reason}")]
     private static partial void LogFailed(ILogger logger, string reason);
 }

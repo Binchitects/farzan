@@ -16,22 +16,22 @@ public sealed record LogReportRequest(string? Ask, string? Model = null, string?
     string? Focus = null);
 
 /// <summary>
-/// A report written on a filtered prompt log, with a model the person chooses (one they may use, as them: their credit and
+/// A report written on a filtered request log, with a model the person chooses (one they may use, as them: their credit and
 /// safeguards): the lines the filters find (at most <see cref="MostLines"/>, newest first), read a part at a time (each
-/// part's notes on what it shows for the question asked), then one report from the notes. For prompts.review only, as the
+/// part's notes on what it shows for the question asked), then one report from the notes. For requests.review only, as the
 /// log itself, and audited: who, which filters, which model, how many lines. Its progress and the report come as events.
 /// </summary>
-public static class PromptLogReports
+public static class RequestLogReports
 {
     public const int MostLines = 2000;
 
     /// <summary>A part of the log the model reads at once, in characters (about 6,000 tokens).</summary>
     public const int PartChars = 24_000;
 
-    public static void MapPromptLogReports(this RouteGroupBuilder g) => g.MapPost("/write", WriteAsync);
+    public static void MapRequestLogReports(this RouteGroupBuilder g) => g.MapPost("/write", WriteAsync);
 
     /// <summary>A line of the log as the model reads it: when, who, where, the model and how it ended, the question and the answer.</summary>
-    internal static string Line(PromptLogEndpoints.Row r, string who)
+    internal static string Line(RequestLogEndpoints.Row r, string who)
     {
         static string Cut(string? s, int most) => s is null ? "" : s.Length <= most ? s : s[..most] + "…";
         return $"[{r.At.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}] {who} ({r.Source}{(r.Model is { } m ? ", " + m : "")}, {r.State}"
@@ -82,9 +82,9 @@ public static class PromptLogReports
             await Endpoints.AuthEndpoints.Problem(400, "focus", "The prompt to look at is at most 20,000 characters.").ExecuteAsync(http);
             return;
         }
-        var filter = new PromptLogEndpoints.LogFilter(body.Q, body.Person, body.Source, body.State, body.Tag, body.From, body.To, null, body.SearchModel, body.Project, body.Tool, body.Run,
+        var filter = new RequestLogEndpoints.LogFilter(body.Q, body.Person, body.Source, body.State, body.Tag, body.From, body.To, null, body.SearchModel, body.Project, body.Tool, body.Run,
             body.Verdict);
-        var (rows, problem) = await PromptLogEndpoints.FindAsync(filter, MostLines, db, jobs, clock, ct);
+        var (rows, problem) = await RequestLogEndpoints.FindAsync(filter, MostLines, db, jobs, clock, ct);
         if (problem is not null)
         {
             await problem.ExecuteAsync(http);
@@ -101,7 +101,7 @@ public static class PromptLogReports
             body.Verdict is { Length: > 0 } v ? $"verdict {v}" : null, body.From is { } f ? $"from {f:O}" : null, body.To is { } t ? $"to {t:O}" : null,
         }.OfType<string>());
         // The numbers of every request the filters match, exact: the report carries them as they are, and the model writes on them.
-        var (numbers, _) = await PromptLogAnalysis.CountAsync(new LogNumbersFilter(body.Person, body.SearchModel, body.Project, body.Run, body.Source,
+        var (numbers, _) = await RequestLogAnalysis.CountAsync(new LogNumbersFilter(body.Person, body.SearchModel, body.Project, body.Run, body.Source,
             body.From ?? (rows!.Count > 0 ? rows.Min(r => r.At) : null), body.To, body.Verdict), db, clock, ct);
         if (numbers is not null)
         {
@@ -111,8 +111,8 @@ public static class PromptLogReports
                     body.State is { Length: > 0 } and not "all" ? "state" : null }.OfType<string>()],
             };
         }
-        var numbersMd = numbers is null ? "" : PromptLogAnalysis.Markdown(numbers);
-        await audit.WriteAsync("prompts.report.written", null, detail: $"{lines.Count} lines; {(said.Length > 0 ? said : "no filter")}; model {body.Model ?? "default"}; asked: {(ask.Length > 300 ? ask[..300] + "…" : ask)}{(focus is null ? "" : "; one prompt against them")}");
+        var numbersMd = numbers is null ? "" : RequestLogAnalysis.Markdown(numbers);
+        await audit.WriteAsync("requests.report.written", null, detail: $"{lines.Count} lines; {(said.Length > 0 ? said : "no filter")}; model {body.Model ?? "default"}; asked: {(ask.Length > 300 ? ask[..300] + "…" : ask)}{(focus is null ? "" : "; one prompt against them")}");
         var focusSaid = focus is null ? "" : $"""
 
             The reader wants it about ONE prompt, set against these lines: is it like the person's usual prompts, new, a repeat, part of a series, an
@@ -152,7 +152,7 @@ public static class PromptLogReports
         var source = parts.Count == 1 ? parts[0] : string.Join("\n\n", notes);
         var written = await one.AskAsync(me, source, $"""
             Write the report the reader asked for: "{ask}".
-            It is on {lines.Count} lines of a prompt log of an AI assistant (questions people asked and the answers), {window}{(said.Length > 0 ? $"; filtered by {said}" : "")}.
+            It is on {lines.Count} lines of a request log of an AI assistant (questions people asked and the answers), {window}{(said.Length > 0 ? $"; filtered by {said}" : "")}.
             {(parts.Count == 1 ? "Here are the lines." : "Here are notes on its parts, read one at a time.")}
             In Markdown: a title, a summary of a few sentences, then sections with what was found (numbers, who, when, short quotes as examples),
             then what to do about it. Say plainly what the log cannot tell. Write in the language the reader wrote in.

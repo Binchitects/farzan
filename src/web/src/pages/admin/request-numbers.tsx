@@ -61,7 +61,7 @@ const money = (v: number) => (v > 0 && v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toL
 const n = (v: number) => v.toLocaleString()
 
 /**
- * Admin → Prompt log → Numbers: every request the person, model, place and time chosen match, counted from the ledger (what
+ * Admin → Request log → Numbers: every request the person, model, place and time chosen match, counted from the ledger (what
  * usage and accounting count, never only the lines a model reads): tokens in, cached and out, cost, by model and person,
  * and what the safeguards did. Saved as PDF, Excel or CSV. Each look is audited.
  */
@@ -74,8 +74,8 @@ export function PromptNumbers({ filters, query }: { filters: NumbersFilters; que
   if (filters.source !== 'all') p.set('source', filters.source)
   if (filters.run) p.set('run', filters.run)
   const numbers = useQuery({
-    queryKey: ['admin', 'prompts', 'numbers', p.toString()],
-    queryFn: ({ signal }) => api<LogNumbers>(`/api/admin/prompts/numbers?${p}`, { signal }),
+    queryKey: ['admin', 'requests', 'numbers', p.toString()],
+    queryFn: ({ signal }) => api<LogNumbers>(`/api/admin/requests/numbers?${p}`, { signal }),
   })
   if (numbers.isPending) return <Skeleton className="h-40" />
   if (numbers.error) return <QueryError error={numbers.error} retry={() => numbers.refetch()} />
@@ -121,7 +121,7 @@ export function PromptNumbers({ filters, query }: { filters: NumbersFilters; que
       </dl>
       <div className="flex flex-wrap gap-2">
         {(['pdf', 'xlsx', 'csv'] as const).map((f) => (
-          <a key={f} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-sm hover:bg-muted" href={`/api/admin/prompts/numbers/file?${p}&format=${f}`} download>
+          <a key={f} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-sm hover:bg-muted" href={`/api/admin/requests/numbers/file?${p}&format=${f}`} download>
             <Download className="size-4" aria-hidden /> {f === 'xlsx' ? 'Excel' : f.toUpperCase()}
           </a>
         ))}

@@ -15,6 +15,20 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.7.0 (2026-12-12)
+
+### :boom: Breaking changes & Deprecations
+
+- **The prompt log is the Request log.** Admin → Request log (`/admin/requests`, `/api/admin/requests`), the permission
+  `requests.review`, the settings `Gateway:LogRequests`, `Gateway:RequestLog…` and `Retention:RequestLogDays`, and
+  audit entries `requests.…`. An upgrade keeps the log and carries roles, settings and notifications over; scripts
+  that call the old addresses or filter the audit log for `prompts.` need the new names.
+
+### :warning: Weakened controls
+
+- LOG-01: nothing is weaker. Its check `app:prompt-log` is named `app:request-log` since the log was renamed; it checks
+  the same.
+
 ## v8.6.1 (2026-12-12)
 
 A fault in the offline bundle of 8.6.0.

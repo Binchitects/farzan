@@ -14,7 +14,7 @@ line numbers are as of commit 127b2a5b; each claim was read in the file cited.
 - **Credentials are already held.** The app already has the engine key (`Engine__ApiKey`, deploy/docker-compose.yml:87; `EngineOptions.ApiKey`, src/Llm.Api/Models/Engine.cs:36). It already decrypts the remote servers' keys (ModelCatalog.cs:1065).
 
 ```
-before:  caller ─▶ Traefik ─▶ app (KeyLine, AnswerGate, cache, prompt log) ─HTTP─▶ LiteLLM ─▶ guardrail callback ─▶ app
+before:  caller ─▶ Traefik ─▶ app (KeyLine, AnswerGate, cache, request log) ─HTTP─▶ LiteLLM ─▶ guardrail callback ─▶ app
                                                                                      └──▶ llamacpp / vllm / sglang / remote / imagegen / audio
 after:   caller ─▶ Traefik ─▶ app: GatewayEndpoints ─▶ Admission ─▶ protocol adapter ─▶ ModelGateway ─▶ Balancer ─▶ Upstream ─▶ engines
          app's own callers ─▶ GatewayChat (same public API) ─▶ ModelGateway ...                 └▶ RequestLog (gateway.requests)
@@ -28,7 +28,7 @@ after:   caller ─▶ Traefik ─▶ app: GatewayEndpoints ─▶ Admission ─
 
 | Path(s) | Methods | Callers | Today | New |
 |---|---|---|---|---|
-| `/v1/chat/completions`, `/chat/completions` | POST, plus OPTIONS (missing today) | API keys, Code Arena, Code Studio workspaces, agents | AnswerCache.cs:430-431 → LiteLLM | `GatewayEndpoints`: Admission, answer cache, prompt log, KeyLine, AnswerGate, slot pin, `ModelGateway` |
+| `/v1/chat/completions`, `/chat/completions` | POST, plus OPTIONS (missing today) | API keys, Code Arena, Code Studio workspaces, agents | AnswerCache.cs:430-431 → LiteLLM | `GatewayEndpoints`: Admission, answer cache, request log, KeyLine, AnswerGate, slot pin, `ModelGateway` |
 | `/v1/messages`, `/messages` | POST, OPTIONS | Claude Code (`ANTHROPIC_BASE_URL`, src/web/src/pages/setup-tools.ts:227-299) | AnswerCache.cs:434-438, LiteLLM translates | Anthropic adapter (§1.5) → the same pipeline as chat completions |
 | `/v1/messages/count_tokens`, `/messages/count_tokens` | POST | Claude Code | ApiPassage.cs:23 | Counted by the engine's tokenizer (§1.5) |
 | `/v1/responses`, `/responses` | POST, OPTIONS | Codex (`wire_api="responses"`) | AnswerCache.cs:434-438 | Responses adapter (§1.5) |
@@ -103,13 +103,13 @@ Attribution comes from the call itself: the person, user id, surface, tag and co
   - From the deltas: `reasoning_content`, `content`, `tool_calls` and `finish_reason` (:413-435).
   - The time of the first content byte (TTFT).
 - **Errors in the stream.** A chunk with `error` ends the call with no status (GatewayChat.cs:393-397).
-- **The answer cache and the prompt log** read the assembled answer from the meter. Today they keep raw buffers of up to 4 MB and 8 MB per request (AnswerCache.cs:397-400); the meter bounds memory per stream.
+- **The answer cache and the request log** read the assembled answer from the meter. Today they keep raw buffers of up to 4 MB and 8 MB per request (AnswerCache.cs:397-400); the meter bounds memory per stream.
 - **The `model` field in responses** is rewritten to the name the caller used, but only when the upstream name differs (copies `NAME@i`, a remote's `Remote` name). §7 compares this with LiteLLM's behaviour.
 - **What GatewayChat's events keep reading.** `ReasoningDelta`, `ContentDelta`, `ToolCallDelta`, `Finished`, `UsageReport` and `EngineTimings` keep their exact meaning. Images still read `data[0].b64_json` (:149). Transcriptions still read `text`, `words`, `segments`, `language` and `duration` (:209-223).
 
 ### 1.5 Protocol translation
 
-Every protocol is turned into one chat-completions request. Admission, safeguards, the line, the prompt log and slot pinning then apply the same way to all of them. Today `/v1/messages`, `/v1/responses` and `/v1/completions` get only KeyLine before the pass-through (AnswerCache.cs:532, 603, 634).
+Every protocol is turned into one chat-completions request. Admission, safeguards, the line, the request log and slot pinning then apply the same way to all of them. Today `/v1/messages`, `/v1/responses` and `/v1/completions` get only KeyLine before the pass-through (AnswerCache.cs:532, 603, 634).
 
 **Anthropic Messages (`/v1/messages`).**
 
@@ -162,7 +162,7 @@ API keys and Code Studio workspace keys are admitted in this order. Each refusal
 | 8 | Credit of the request's kind (the person's and their groups') | 400 `credit` with the refusal text | GuardrailEndpoints.cs:74-79; CreditKinds.cs:10 |
 | 9 | `Safeguards.CheckApiAsync`: BLOCKED gives 400; INTERVENED masks the texts in the messages | 400 `safeguards` or masked text | GuardrailEndpoints.cs:80-82; Safeguards.cs:221-244 |
 | 10 | Room for the model: `EngineRoute.RoomForKeyAsync` (llama.cpp room and `LineFull`; vLLM `StartForKeyAsync` and `PressureAsync`) | 503 `model_not_ready` with Retry-After 30 | EngineRoute.cs:282-397 |
-| 11 | Answer cache, prompt log, KeyLine (per-key places, `ApiQueueTimeout`, 429 Retry-After 30), AnswerGate (503 `service_busy`, 429 `TooLong`), slot pinning | as today | AnswerCache.cs:539-669; KeyLine.cs:32-58; KeyPeople.cs:107-134 |
+| 11 | Answer cache, request log, KeyLine (per-key places, `ApiQueueTimeout`, 429 Retry-After 30), AnswerGate (503 `service_busy`, 429 `TooLong`), slot pinning | as today | AnswerCache.cs:539-669; KeyLine.cs:32-58; KeyPeople.cs:107-134 |
 
 Calls the app makes itself skip checks 1-10, as the guardrail let the chat key's requests pass (GuardrailEndpoints.cs:59-62). The chat checks credit and safeguards itself, for example ModelCatalog.cs:1375 and ChatTools.cs:419.
 
@@ -210,7 +210,7 @@ One row in `gateway.requests` per request, whatever happened to it: done, failed
   - Embeddings: prompt tokens × input price.
 - **One price source.** LiteLLM priced from a copy of the same prices, registered at sync time (ModelCatalog.cs:1149-1167, 1204-1209), so the two could drift until the next sync.
 - **Writing.** Rows go through a bounded channel, flushed every `Gateway:LogFlush` (1 s) or every 500 rows with Npgsql binary COPY, and drained on shutdown. The key's lifetime `spend` and `last_used_at` are updated in the same flush.
-- **Prompt log link.** A logged API request uses the same id in `prompt_log` and `gateway.requests`, so the prompt log can show cost and cached tokens.
+- **Request log link.** A logged API request uses the same id in `request_log` and `gateway.requests`, so the request log can show cost and cached tokens.
 - **Credit kind and surface** are decided at write time:
 
 | Kind | Rule | Rule today (UsageEndpoints.cs:36-42) |
@@ -223,7 +223,7 @@ One row in `gateway.requests` per request, whatever happened to it: done, failed
 
 ### 1.10 Errors
 
-- **Bodies.** Every error body takes the OpenAI shape `{"error":{"message","type","code"}}`, or Anthropic's on `/v1/messages`. `GatewayChat.Explain` already reads `error.message` (GatewayChat.cs:455), and PromptLogWriter's `ErrorOf` reads the same shape (PromptLogWriter.cs:112-113).
+- **Bodies.** Every error body takes the OpenAI shape `{"error":{"message","type","code"}}`, or Anthropic's on `/v1/messages`. `GatewayChat.Explain` already reads `error.message` (GatewayChat.cs:455), and RequestLogWriter's `ErrorOf` reads the same shape (RequestLogWriter.cs:112-113).
 - **Sentences kept**, because deployed clients parse them:
   - "Limit type: requests|tokens. Current limit: N" (CodeArena/Gateway.cs:582-600).
   - "Budget has been exceeded" (GatewayChat.cs:462; GatewayRateLimitTests.cs:95-96).
@@ -258,7 +258,7 @@ They come from the existing `app` scrape job (prometheus.yml:70-73). LiteLLM's m
 ### 1.12 Improvements over LiteLLM
 
 1. One hop and one container less: no ~160 first-start migrations (docs/architecture.md:168, 181), no start-up waits, no 1 GiB Python pod (values.yaml:134).
-2. Every protocol gets admission, safeguards, the line, the prompt log and slot pinning. Today messages, responses and completions are passed straight through.
+2. Every protocol gets admission, safeguards, the line, the request log and slot pinning. Today messages, responses and completions are passed straight through.
 3. Access is decided live from the app's tables. The 10-minute push to LiteLLM goes: `KeyAccessWatcher` (KeyAccess.cs:104-245), `KeyAccess.SyncAsync` and `BlocksAsync`, `RateLimits.SyncAsync`, `KeyWriters` (whose only reason is racing those pushes, KeyWriters.cs:3-8), `GroupTeams`, `CreditMove`. Revocation is instant on every replica.
 4. Usage is exact on every stream (include_usage forced), with cached tokens from `timings.cache_n` when missing.
 5. The ledger stores the person at write time, plus surface, tag, refusal reason and cache hits. Panels need no `coalesce` chains, side calls show spend per feature (tags were sent but never stored), and GDPR erasure becomes correct (§2.8).
@@ -295,7 +295,7 @@ All three tables live in the app database `llmapp`, in a schema `gateway`. Colum
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | uuid PK | `Guid.CreateVersion7()`; the same id as `prompt_log.Id` when logged |
+| `id` | uuid PK | `Guid.CreateVersion7()`; the same id as `request_log.Id` when logged |
 | `started_at` | timestamptz not null | Replaces `"startTime"` (timestamp without zone, SpendLog.cs:97) |
 | `first_token_at` | timestamptz null | TTFT; replaces `"completionStartTime"` |
 | `ended_at` | timestamptz not null | |
@@ -480,7 +480,7 @@ Every class LiteLLM touches today:
 | `AnswerCacheEndpoints.ProxyAsync` | Becomes `GatewayEndpoints.ChatCompletionsAsync`, its steps kept; the forwarding block (:671-750) is replaced by ModelGateway |
 | `ApiPassage` | Delete; its paths are mapped by `GatewayEndpoints` |
 | `KeySpeech` | Keep the pre-processing (voice defaults, language splice, picture credit, GpuShare, ReadyAsync); forwarding goes through ModelGateway; `PersonAsync` reads `KeyBook` |
-| `KeyLine`, `AnswerGate`, `SlotTable`, `PromptLogWriter` | Keep; KeyLine takes a hash and limits from `KeyBook` |
+| `KeyLine`, `AnswerGate`, `SlotTable`, `RequestLogWriter` | Keep; KeyLine takes a hash and limits from `KeyBook` |
 | `KeyPeople`, `OwnKeyPlaces` | Delete (into `KeyBook`) |
 | `EngineRoute` | Keep. `RoomForKeyAsync` is called by Admission. The StartForKeyAsync wording "the gateway's fallbacks answer" now refers to the app's own fallback. |
 | `ModelCatalog` | `SyncGatewayAsync`, `SyncGatewayOnceAsync`, `MediaAsync`, `MediaPrices`, `Pooled`, `Info`, `Prices`, `GivenFallbacks` and `Syncing` (:985-1220) move to `GatewayRoutes.BuildAsync`, which returns `Deployment` records with no LiteLLM JSON |
@@ -597,7 +597,7 @@ Every class LiteLLM touches today:
 | `Gateway:KeyCacheSeconds` | 10 |
 | `Gateway:Mode` | Temporary: `litellm`, `chat` or `own`; a Settings-page setting, deleted in commit 19 |
 
-Kept: `ENGINE_KEY`, now also used by the app for chat traffic upstream; `Gateway:LogPrompts`, `AnswerCache`, `AnswerCacheTtl`, `RequestsPerMinute`, `TokensPerMinute`; `Chat:ApiRequestsPerKey`, `ApiQueueTimeout`, `RequestTimeout`; `Retention:GatewayLogDays`.
+Kept: `ENGINE_KEY`, now also used by the app for chat traffic upstream; `Gateway:LogRequests`, `AnswerCache`, `AnswerCacheTtl`, `RequestsPerMinute`, `TokensPerMinute`; `Chat:ApiRequestsPerKey`, `ApiQueueTimeout`, `RequestTimeout`; `Retention:GatewayLogDays`.
 
 **Docs and compliance** (all compiled into the in-app Help through manual.ts):
 
@@ -684,7 +684,7 @@ Web and e2e:
 5. `AdmissionTests`: each of the 11 steps in §1.6 gives the right status, body and headers, writes a refused row with the reason, and sends nothing upstream. Covers `/v1/messages` and `/v1/responses` too.
 6. `RateWindowsTests`: two `WebApplicationFactory` instances on one database count as one; windows roll over; tokens are charged at the end; "used this minute" is exact.
 7. `KeyBudgetTests`: a rolling 30-day budget, and the "Budget has been exceeded" sentence.
-8. `RequestLogTests`: one row per status (done, failed, stopped, refused, cached); batch flush and drain at shutdown; cost per call type; the `prompt_log` id link; person and surface for every caller kind (Safeguards with no person included).
+8. `RequestLogTests`: one row per status (done, failed, stopped, refused, cached); batch flush and drain at shutdown; cost per call type; the `request_log` id link; person and surface for every caller kind (Safeguards with no person included).
 9. Protocol goldens in `tests/Llm.Tests/Resources/gateway/` for Anthropic (text, tools, thinking, images, stream event order, errors, count_tokens, x-api-key) and for Responses (input items, function_call, reasoning, SSE, `previous_response_id` refused), with captures taken from LiteLLM in commit 14 and 15's shadow runs.
 10. Media: transcription priced by `duration` for every `response_format`; speech priced per character; images by `n`; CORS preflight on every `/v1` path.
 11. `LedgerImportTests`: LitellmSeed → rows equal to today's `Person`, `Cached`, `Model`, `KeyAlias` and `CreditKind` rules; idempotent; keys of every kind; the chat key skipped.
@@ -710,8 +710,8 @@ Each commit builds, passes the full Llm.Tests and CodeArena.Tests suites and the
 | # | Commit | What it changes | How it is verified |
 |---|---|---|---|
 | 0 | Plan the app's own gateway | docs/design/own-gateway.md (this design) and a docs/plan.md "Next" entry | compliance-docs.py and release-scan guards |
-| 1 | API completions: refusals, fallbacks and preflights | Three defects on today's path. (a) AnswerCache.cs:661-664: `TakeAsync`'s `ChatGatewayException` gives 503 `model_not_ready` with Retry-After and closes the prompt-log line as Refused, not a bare 500 (EngineRoute.cs:658-663; GatewayExceptionHandler.cs:8). (b) Send the fallback's model with its slot (`json["model"] = sending.Model`). (c) OPTIONS on `/v1/chat/completions` and `/chat/completions`. | New cases in ApiLineTests and AnswerCacheTests; live: a full engine gives a JSON 503 |
-| 2 | Code Studio workspaces call the app | `gateway_url` = `ArenaUrl` (`http://app:8080`); `Workspaces:GatewayUrl` removed; litellm off the `workspaces` network (compose:161-162; helm tools.yaml:455/474). Workspaces now get KeyLine, AnswerGate, the prompt log and slot pinning. | CodeStudioTests (spec `gateway_url`); test_runtime_parity; the Helm render test; live: a workspace's Code Arena answers and appears in the prompt log |
+| 1 | API completions: refusals, fallbacks and preflights | Three defects on today's path. (a) AnswerCache.cs:661-664: `TakeAsync`'s `ChatGatewayException` gives 503 `model_not_ready` with Retry-After and closes the request-log line as Refused, not a bare 500 (EngineRoute.cs:658-663; GatewayExceptionHandler.cs:8). (b) Send the fallback's model with its slot (`json["model"] = sending.Model`). (c) OPTIONS on `/v1/chat/completions` and `/chat/completions`. | New cases in ApiLineTests and AnswerCacheTests; live: a full engine gives a JSON 503 |
+| 2 | Code Studio workspaces call the app | `gateway_url` = `ArenaUrl` (`http://app:8080`); `Workspaces:GatewayUrl` removed; litellm off the `workspaces` network (compose:161-162; helm tools.yaml:455/474). Workspaces now get KeyLine, AnswerGate, the request log and slot pinning. | CodeStudioTests (spec `gateway_url`); test_runtime_parity; the Helm render test; live: a workspace's Code Arena answers and appears in the request log |
 | 3 | Routes built from the app's database | `GatewayRoutes.BuildAsync` and `Deployment` are extracted from SyncGatewayOnceAsync; LiteLLM JSON is produced from Deployments with byte-identical params and fingerprints, so nothing is re-registered on deploy | The existing registration tests pass unchanged; new GatewayRoutesTests; live: LiteLLM's `/model/info` unchanged after deploy (no deletes in the log) |
 | 4 | The model list from the app | `ChatModels` reads GatewayRoutes; `AppFixture.AddModelAsync` replaces `Gateway.Models` in ~25 test files | Full suite; live: `/api/chat/models` JSON identical before and after |
 | 5 | The gateway's tables | EF entities and migration: `gateway.requests`, `gateway.api_keys`, UNLOGGED `gateway.rate_windows`, the two views | Migration upgrade test; live migration |
@@ -772,7 +772,7 @@ Commit 11 (2026-11-11): with `Gateway:Mode` `own`, API keys' chat completions ar
 and not expired, its person enabled and with API access, the model there and theirs, the requests and tokens a minute
 in `gateway.rate_windows` with Retry-After and the `x-ratelimit-*` headers and the sentence Code Arena reads, the own
 key's 30-day budget with "Budget has been exceeded!", credit, the safeguards with masked texts sent masked, room for the
-model), each refusal booked as refused; then the answer cache, the prompt log, KeyLine and AnswerGate as before, and
+model), each refusal booked as refused; then the answer cache, the request log, KeyLine and AnswerGate as before, and
 ModelGateway instead of LiteLLM, the engine's own error passed through. AdmissionTests. In the mode, six API tests check
 LiteLLM's behaviour, not the app's: a model the fake LiteLLM took without its being registered (now 404), the chat key on
 the wire, 401 for a key whose API access is off (now 403 with why), and LiteLLM's budget error from the fake engine.
@@ -793,7 +793,7 @@ OwnApiTests; ApiPassageTests' NET-01 evidence holds in both modes.
 
 Commit 14 (2026-11-11): with Mode own, `/v1/messages` and `/messages` become one chat completion
 (`Protocols/AnthropicMessages`: system, text, pictures, tool_use and tool_result, tools and tool_choice, stop
-sequences, thinking; a server tool gets a 400 that says so) and take the API's whole way (Admission, the prompt log,
+sequences, thinking; a server tool gets a 400 that says so) and take the API's whole way (Admission, the request log,
 KeyLine, AnswerGate, ModelGateway); the answer comes back as Anthropic's message or its events (thinking, text and
 tool_use blocks, input_json_delta, the stop reason, usage with cache_read_input_tokens), errors in its shape.
 `count_tokens` is counted by llama.cpp's template and tokenizer, vLLM's or SGLang's tokenizer, else estimated.

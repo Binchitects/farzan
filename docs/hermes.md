@@ -275,7 +275,7 @@ curl https://gateway.llm.localhost/v1/chat/completions \
 ```
 
 Then confirm the call landed on **you**: the app's **Usage & cost** page
-(Everyone), or Admin → Prompt log with your user name. The gateway's own
+(Everyone), or Admin → Request log with your user name. The gateway's own
 management (`/user/info` and the like) is not reachable from outside the stack.
 
 If spend did not move, the request was attributed to nobody — almost always

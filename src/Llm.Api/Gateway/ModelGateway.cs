@@ -416,7 +416,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         var failed = Row(caller, asked, null, null, attempts, started);
         failed.Status = GatewayRequest.Failed;
         failed.HttpStatus = (short)(lastStatus ?? 500);
-        failed.Error = Short(PromptLogWriter.ErrorOf(lastError ?? "") ?? lastError);
+        failed.Error = Short(RequestLogWriter.ErrorOf(lastError ?? "") ?? lastError);
         failed.EndedAt = clock.GetUtcNow();
         failed.DurationMs = (int)(failed.EndedAt - started).TotalMilliseconds;
         Write(failed);
@@ -490,7 +490,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         {
             var said = await res.Content.ReadAsStringAsync(ct);
             res.Dispose();
-            (row.Status, row.HttpStatus, row.Error, row.EndedAt) = (GatewayRequest.Failed, (short)res.StatusCode, Short(PromptLogWriter.ErrorOf(said) ?? said), clock.GetUtcNow());
+            (row.Status, row.HttpStatus, row.Error, row.EndedAt) = (GatewayRequest.Failed, (short)res.StatusCode, Short(RequestLogWriter.ErrorOf(said) ?? said), clock.GetUtcNow());
             row.DurationMs = (int)(row.EndedAt - started).TotalMilliseconds;
             Write(row);
             return passErrors ? new HttpResponseMessage(res.StatusCode) { Content = new StringContent(said, Encoding.UTF8, "application/json") } : throw ChatGatewayException.From(said, (int)res.StatusCode);
@@ -588,7 +588,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         row.Cost = (d.Price ?? new TokenPrice(0, 0, 0)).Cost(row.PromptTokens, row.CachedTokens, row.CompletionTokens);
         if (meter.Error is { } error)
         {
-            (row.Status, row.HttpStatus, row.Error) = (GatewayRequest.Failed, 500, Short(PromptLogWriter.ErrorOf(error) ?? error));
+            (row.Status, row.HttpStatus, row.Error) = (GatewayRequest.Failed, 500, Short(RequestLogWriter.ErrorOf(error) ?? error));
         }
         else if (!whole)
         {

@@ -21,7 +21,7 @@ public sealed record TagsRequest(string[]? Tags);
 
 /// <summary>
 /// Tags and summaries: the known tags and the person's own in use; Summarize and tag on their chat or project (it keeps the
-/// tags already there and adds the ones that fit); on the prompt log's lines, with prompts.review, tags set by hand and
+/// tags already there and adds the ones that fit); on the request log's lines, with requests.review, tags set by hand and
 /// Summarize and tag (a chat's question tags its chat). Each is audited.
 /// </summary>
 public static class TagEndpoints
@@ -33,7 +33,7 @@ public static class TagEndpoints
         me.MapPost("/chat/conversations/{id:guid}/summarize", SummarizeChatAsync);
         me.MapPost("/projects/{id:guid}/summarize", SummarizeProjectAsync);
         me.MapPut("/projects/{id:guid}/tags", TagProjectAsync);
-        var review = app.MapGroup("/api/admin/prompts").RequirePermissions(Core.Access.Permissions.PromptsReview, Core.Access.Permissions.PromptsReview);
+        var review = app.MapGroup("/api/admin/requests").RequirePermissions(Core.Access.Permissions.RequestsReview, Core.Access.Permissions.RequestsReview);
         review.MapPut("/{source}/{id:guid}/tags", TagPromptAsync);
         review.MapPost("/{source}/{id:guid}/summarize", SummarizePromptAsync);
     }
@@ -152,7 +152,7 @@ public static class TagEndpoints
     private static async Task<IResult> TagPromptAsync(string source, Guid id, TagsRequest body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, Audit audit, CancellationToken ct)
     {
         var tags = Tagging.Clean(body.Tags);
-        if (source == "api" && await db.PromptLog.SingleOrDefaultAsync(e => e.Id == id, ct) is { } line)
+        if (source == "api" && await db.RequestLog.SingleOrDefaultAsync(e => e.Id == id, ct) is { } line)
         {
             line.Tags = tags;
         }
@@ -165,7 +165,7 @@ public static class TagEndpoints
             return Results.NotFound();
         }
         await db.SaveChangesAsync(ct);
-        await audit.WriteAsync("prompts.tagged", id.ToString(), detail: $"{source}: {string.Join(", ", tags)}", actor: await Me(p, users));
+        await audit.WriteAsync("requests.tagged", id.ToString(), detail: $"{source}: {string.Join(", ", tags)}", actor: await Me(p, users));
         return Results.Ok(new { tags });
     }
 
@@ -176,7 +176,7 @@ public static class TagEndpoints
         Summary? s;
         List<string> tags;
         string? brief;
-        if (source == "api" && await db.PromptLog.SingleOrDefaultAsync(e => e.Id == id, ct) is { } line)
+        if (source == "api" && await db.RequestLog.SingleOrDefaultAsync(e => e.Id == id, ct) is { } line)
         {
             if ((s = await summaries.SummarizeAsync(me, $"Question: {line.Prompt}\n\nAnswer: {line.Answer ?? line.Error ?? "(none)"}", ct)) is null)
             {
@@ -199,7 +199,7 @@ public static class TagEndpoints
             return Results.NotFound();
         }
         await db.SaveChangesAsync(ct);
-        await audit.WriteAsync("prompts.summarized", id.ToString(), detail: $"{source}: {string.Join(", ", tags)}", actor: me);
+        await audit.WriteAsync("requests.summarized", id.ToString(), detail: $"{source}: {string.Join(", ", tags)}", actor: me);
         return Results.Ok(new { brief, tags });
     }
 }

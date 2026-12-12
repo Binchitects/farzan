@@ -819,7 +819,7 @@ from the start. Code Arena's chats kept in Arena fold the same way.
 
 Under the chat's message box, and wherever else a model writes an answer (the
 science lab, meeting minutes, Code Studio's reviews, security reviews and fixes,
-Ask your data, Automations' steps, the admin assistant, the prompt log's written
+Ask your data, Automations' steps, the admin assistant, the request log's written
 reports), one line says: *AI can make mistakes. Double-check answers.* Every
 export of a model's answer ends with it too: a chat saved as Markdown or a web
 page, a canvas as Markdown, Word or PDF, a written report as Markdown, Word or
@@ -1103,7 +1103,7 @@ word of yours, at most 10. The known ones (Admin → Settings → API keys →
 Tags) are offered first. **Summarize and tag** has the model for small steps
 (else your default model) read it, write what it is about in a sentence or
 two, and add the known tags that fit; the tags already there stay. Admin →
-Accounting counts the use **By tag**, and Admin → Prompt log searches and
+Accounting counts the use **By tag**, and Admin → Request log searches and
 reports by tag.
 
 ### What a project used
@@ -1169,12 +1169,12 @@ does Admin → Accounting. Each export is audited.
 
 Every report and dashboard page (Usage & cost, the admin's dashboards, Usage
 by group and its chargeback, a project's page, Traces, Logs, the Leaderboard,
-the Audit log, the Prompt log, Feedback, and Core Intel's own overview, people and
+the Audit log, the Request log, Feedback, and Core Intel's own overview, people and
 Settings) has the same **time window**: a preset (from the last hours to the
 last year, today, this week, this month, last month) or a **custom range**
 between two days, at most 400 days. Traces and Logs offer the live ones too
 (the last five minutes on), and **Live** in Logs follows a window that ends
-now. The Leaderboard, the Audit log, the Prompt log and Feedback start at
+now. The Leaderboard, the Audit log, the Request log and Feedback start at
 **All time**. The chargeback is by whole months: its presets are months (this
 month to the last twelve, this year), and a custom range counts each month it
 touches. The window is kept in the page's address (`?from=…&to=…`, as the
@@ -2427,10 +2427,10 @@ their turn:
 
 - A chat belongs to one person. Nobody else can read it in the app's chat,
   **admins included**: every query is filtered by the signed-in person,
-  attachments too. The exceptions: the **prompt log** (Admin → Prompt log, for
-  those with `prompts.review`: each question and its answer, in chats and with
-  API keys, every search audited as `prompts.viewed`; Your account → Your data
-  says so, see [admin.md](admin.md#prompt-log)); a shared chat's link
+  attachments too. The exceptions: the **request log** (Admin → Request log, for
+  those with `requests.review`: each question and its answer, in chats and with
+  API keys, every search audited as `requests.viewed`; Your account → Your data
+  says so, see [admin.md](admin.md#request-log)); a shared chat's link
   (read-only, for the company or chosen groups) and an assistant's files (for
   the people it is shared with), both the owner's to make; a down vote with **Share this chat with the admins**, which
   lets admins read that chat, down to the rated answer, from Admin → Quality

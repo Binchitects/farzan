@@ -67,11 +67,11 @@ describe('a time window on every report', () => {
     await offersTheWindows()
   })
 
-  it('the prompt log searches within the window', async () => {
-    const calls = fakeApi(admin, { 'GET /api/admin/prompts': () => ({ json: { items: [], next: null } }) })
-    renderApp('/admin/prompts?from=now-1M/M&to=now-1M/M')
-    await waitFor(() => expect(asked(calls, '/api/admin/prompts')).not.toBeNull())
-    const w = asked(calls, '/api/admin/prompts')!
+  it('the request log searches within the window', async () => {
+    const calls = fakeApi(admin, { 'GET /api/admin/requests': () => ({ json: { items: [], next: null } }) })
+    renderApp('/admin/requests?from=now-1M/M&to=now-1M/M')
+    await waitFor(() => expect(asked(calls, '/api/admin/requests')).not.toBeNull())
+    const w = asked(calls, '/api/admin/requests')!
     const now = new Date()
     expect(Date.parse(w.from!)).toBe(new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime())
     expect(Date.parse(w.to!)).toBe(new Date(now.getFullYear(), now.getMonth(), 1).getTime())

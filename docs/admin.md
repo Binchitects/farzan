@@ -23,7 +23,7 @@ The **Admin** tab of the sidebar has four sections:
 |---|---|
 | **Organization** | People, Groups, Access, Sign-in, Broadcasts, Feedback |
 | **Infrastructure** | Models, Tools, Plugins, Storage |
-| **Security and Setup** | Settings, Safeguards, Security (its tabs: **Code findings** and **GRC**, the compliance center), Audit log, Prompt log |
+| **Security and Setup** | Settings, Safeguards, Security (its tabs: **Code findings** and **GRC**, the compliance center), Audit log, Request log |
 | **Core Intel** | Knowledge, Data sources, Packs, Code (its tabs: **Indexing** and **Explore**), Scopes |
 
 The **Monitoring** tab keeps Overview, Dashboards, Line, Monitoring, Alerts, Logs, Traces, Quality and Accounting. A
@@ -1485,8 +1485,8 @@ either list.
 **Admin → Security** holds security in one place. Its tabs: **Overview**, **Scanners and policies** and
 **Configuration review** (with `security.read`, which the Safety officer, the Compliance officer and the Security
 reviewer template hold, and the Auditor as every `.read`), **Code findings** (`reviews.admin`, with Code installed) and
-**GRC** (`compliance.read`, the compliance center). The prompt log is linked from the overview for whoever holds
-`prompts.review`.
+**GRC** (`compliance.read`, the compliance center). The request log is linked from the overview for whoever holds
+`requests.review`.
 
 #### Security overview
 
@@ -1512,7 +1512,7 @@ the injection signs they found, then the red and amber checks first, each with w
 
 Each setting that decides how safe Arena is, checked against what is expected: passwords and lockout, sessions,
 two-factor sign-in, the network allow list, the master key's use in the last 30 days, the audit log sent to a SIEM,
-the prompt log of API requests, chats' retention, backups, the certificate, secrets and files encrypted at rest, tool
+the request log of API requests, chats' retention, backups, the certificate, secrets and files encrypted at rest, tool
 servers reached without checking their certificate, the safeguards for injection, secrets and personal data, skill
 scanning and unsigned plugins. Each says what it found and what to change, red first; where one click puts it right
 there is a button (with `compliance.manage`). They are the compliance center's checks (`app:` in
@@ -1547,8 +1547,8 @@ pack is installed, or when the advisories are more than a week old.
 ### Labels and marks on exports
 
 Settings → **Exports** decides what every file leaving Arena carries: the reports
-(Accounting, usage, dashboards, projects, the prompt log's numbers) as PDF,
-Excel or CSV, the prompt log's written reports and canvases as Markdown, Word or
+(Accounting, usage, dashboards, projects, the request log's numbers) as PDF,
+Excel or CSV, the request log's written reports and canvases as Markdown, Word or
 PDF, and a chat saved as Markdown, a web page or JSON.
 
 - **Label every export** (off as installed): a visible label, the
@@ -1597,9 +1597,9 @@ one cannot be dismissed while it lasts. The list says how many it reached and
 how many dismissed it. Sending and ending are audited (`broadcast.sent`,
 `broadcast.ended`).
 
-### Prompt log
+### Request log
 
-**Prompt log** (Oversight, with `prompts.review`, a permission of its own that
+**Request log** (Oversight, with `requests.review`, a permission of its own that
 no built-in role but the admins' has; the Auditor's `.read` permissions do not
 include it) shows everyone's questions and the answers they got, newest first,
 whatever became of them. Each has a state: **Waiting** (in line for its turn),
@@ -1618,12 +1618,12 @@ While any shown is waiting or running, the page looks again every 5 seconds.
 - **API**: each chat completion asked with an API key, from the moment it
   arrives: its last question and the whole answer as it went out (cut at
   20,000 characters each, one from the answer cache too), its tokens and the
-  time from its arrival to its end, its wait for a turn included. **Settings → Data retention → Keep API requests in the prompt log
-  for** (90 days by default, 0 forever) keeps them; **Settings → API keys → Prompt log of API
+  time from its arrival to its end, its wait for a turn included. **Settings → Data retention → Keep API requests in the request log
+  for** (90 days by default, 0 forever) keeps them; **Settings → API keys → Request log of API
   requests** off keeps none. Deleting a person deletes theirs. Also under
-  **Settings → API keys**: **Prompt log: how much of each question and
-  answer** (20,000 characters by default, at least 200), **Prompt log: keep
-  the pictures** (off: only the words) and **Prompt log: only these models**
+  **Settings → API keys**: **Request log: how much of each question and
+  answer** (20,000 characters by default, at least 200), **Request log: keep
+  the pictures** (off: only the words) and **Request log: only these models**
   (one a line; empty: every model's).
 
 Each question can carry **tags** (review, security, …; a chat's question
@@ -1633,13 +1633,13 @@ default model) write what it is about in a sentence or two and add the known
 tags that fit. **Settings → API keys → Tags** lists the known ones, one a
 line; others may be typed, but Summarize and tag picks only from the list.
 Search by tag with **Tag**. Setting them is in the audit log as
-`prompts.tagged` and `prompts.summarized`.
+`requests.tagged` and `requests.summarized`.
 
 **Report** shows the log over a time: the API requests by model (how many,
 the share failed, stopped, the time from arrival to end on average, the
 median and the 95th percentile, tokens), the chat's answers by model, the
 people who asked most, the tags and each day; **CSV** saves it. Each report
-is in the audit log as `prompts.report`.
+is in the audit log as `requests.report`.
 
 **Safeguards** filters by what the safeguards did: blocked, injection attempts
 (any rule looking for injection that acted), masked, warned, asked for a reason,
@@ -1654,7 +1654,7 @@ the cache apart) and out, cost, by model and by person, and what the safeguards
 did by detector and outcome, with the blocks and the injection signs. The words,
 tag and tool filters are not in the ledger: the numbers say they do not follow
 them. **PDF**, **Excel** and **CSV** save them. Each look is audited
-(`prompts.numbers`, `prompts.numbers.file`).
+(`requests.numbers`, `requests.numbers.file`).
 
 **Analyse and report** writes a report on the lines the filters find now (up to
 2,000, newest first) with a model you choose, as you (your credit and
@@ -1664,11 +1664,11 @@ project's progress, failures, topics). A long log is read a part at a time, then
 one report is written from the notes; it shows as it is written. Under it the
 exact numbers above are put as they are (the model is given them and told to use
 no other totals). **PDF**, **Word** and **Markdown** save it
-(`prompts.report.file`). **Against history**, on any line, reads that one prompt
+(`requests.report.file`). **Against history**, on any line, reads that one prompt
 against its person's whole log (or against the filtered lines, when the log is
 narrowed to that person): whether it is like their usual prompts, new, a repeat
 or an escalation, and what the lines around it show. Each is in the audit log
-as `prompts.report.written`, with the filters, the model, how many lines and
+as `requests.report.written`, with the filters, the model, how many lines and
 whether one prompt was read against them.
 
 Search by words (in the question, and in an API answer), by person (user name
@@ -1680,8 +1680,8 @@ chat's pictures and documents; the pictures an API request sent as data, at
 most 8 of 10 MB each, kept with its line and gone with it), and **Made by the
 answer** what the answer's tools made (pictures, Python's files, documents):
 pictures shown small and opened whole in a tab, other files to save. Every
-search is in the audit log as `prompts.viewed`, with what was searched for and
-how many were shown, and every file opened as `prompts.file.viewed`. **Your account → Your data** tells each person that their
+search is in the audit log as `requests.viewed`, with what was searched for and
+how many were shown, and every file opened as `requests.file.viewed`. **Your account → Your data** tells each person that their
 questions can be read this way.
 
 ### Quality
@@ -1947,7 +1947,7 @@ instead of the model:
   which refuses it. A person who turns the cache off for their key loses what
   was kept for it at once.
 - **How it is reached**: all of `gateway.DOMAIN` goes to the app, cache on or
-  off: each key's line, the fair line and the prompt log are the app's too.
+  off: each key's line, the fair line and the request log are the app's too.
   Nothing goes around it: while the app is down, the API is down. The app
   passes on to the model gateway only the model API's own paths, with the
   caller's own key, and streams the answer back as it comes; the gateway's
@@ -1982,15 +1982,15 @@ request that is work for one of them is counted there, marked `inferred`, with
 the model's reason; one that is not is **not project related**. A request made
 with an API key is read exactly as a chat's: it is never taken as unrelated for
 coming through a key. What cannot be read is said so, never called unrelated: a
-request whose words are not kept (the prompt log of API requests off, its model
+request whose words are not kept (the request log of API requests off, its model
 left out of it, kept no longer) is **not judged**; the master key's has no
 person; a person in no project has no plan to be outside of. An API request's
-words are its line in the prompt log (the same person, key and model, at that
+words are its line in the request log (the same person, key and model, at that
 time); a chat's, its question. The model's calls are billed to the person, as
 their chats' small steps are.
 
 Admin → Accounting splits use in no project into *not project related*, *not
-judged* and *the person is in none*; the prompt log's **Numbers** has a **Plan**
+judged* and *the person is in none*; the request log's **Numbers** has a **Plan**
 filter and a table of how each request got its project or why it has none, and
 **Analyse and report** a ready-made ask, **Outside the plan**.
 
@@ -2294,7 +2294,7 @@ caller is told it:
   at once after a 429 or a 5xx, which would put it back in the line. One
   stopped while it streams ends with an error chunk of that type
   (`data: {"error":{"message":"Stopped by an admin: …","type":"removed_by_admin","code":"403"}}`),
-  which the clients raise. The prompt log has it as refused or stopped, with
+  which the clients raise. The request log has it as refused or stopped, with
   the reason; a stopped one keeps the answer as far as it went out. Code
   Arena shows the admin's words rather than a refused key.
 

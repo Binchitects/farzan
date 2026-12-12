@@ -15,7 +15,7 @@ public sealed class GatewayRequest
     public const string Refused = "refused";
     public const string Cached = "cached";
 
-    /// <summary>The same as the prompt log's line when the request is logged there.</summary>
+    /// <summary>The same as the request log's line when the request is logged there.</summary>
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public DateTimeOffset StartedAt { get; set; }
     /// <summary>When its first word came: the time to first token.</summary>

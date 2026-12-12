@@ -261,7 +261,7 @@ public sealed class AnswerCacheTests(AppFixture app)
     public void Traefik_sends_the_whole_api_host_by_the_app_and_never_around_it()
     {
         var routes = File.ReadAllText(Path.Combine(AppFixture.PluginsPath, "..", "deploy", "config", "traefik", "routes.yml"));
-        // The key's line, the fair line and the prompt log are the app's: the gateway's host is the app's alone, with no fallback.
+        // The key's line, the fair line and the request log are the app's: the gateway's host is the app's alone, with no fallback.
         Assert.Matches(@"gateway:\n\s+rule: Host\(`gateway\.\{\{ \$domain \}\}`\)\n\s+service: app\n", routes);
         Assert.DoesNotContain("litellm", routes, StringComparison.Ordinal);
         Assert.DoesNotContain("failover", routes, StringComparison.Ordinal);
@@ -301,7 +301,7 @@ public sealed class AnswerCacheTests(AppFixture app)
         Assert.Equal(message.ToJsonString(), again["choices"]![0]!["message"]!.ToJsonString());
         Assert.Equal(0, again["usage"]!["prompt_tokens"]!.GetValue<int>());
 
-        // Cut short (no finish, no [DONE]): not an answer to keep, but for the prompt log what went out, as far as it went.
+        // Cut short (no finish, no [DONE]): not an answer to keep, but for the request log what went out, as far as it went.
         var cut = sse[..sse.IndexOf("\"finish_reason\"", StringComparison.Ordinal)];
         Assert.Null(AnswerCache.Assemble(cut, streamed: true));
         var sofar = AnswerCache.Assemble(cut, streamed: true, cut: true)!;

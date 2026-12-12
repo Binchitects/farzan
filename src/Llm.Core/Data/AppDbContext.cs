@@ -115,9 +115,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Compliance.ExportMark> ExportMarks => Set<Compliance.ExportMark>();
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<ProductFeedbackImage> ProductFeedbackImages => Set<ProductFeedbackImage>();
-    public DbSet<PromptLogEntry> PromptLog => Set<PromptLogEntry>();
-    public DbSet<PromptLogFile> PromptLogFiles => Set<PromptLogFile>();
-    public DbSet<PromptLogBody> PromptLogBodies => Set<PromptLogBody>();
+    public DbSet<RequestLogEntry> RequestLog => Set<RequestLogEntry>();
+    public DbSet<RequestLogFile> RequestLogFiles => Set<RequestLogFile>();
+    public DbSet<RequestLogBody> RequestLogBodies => Set<RequestLogBody>();
     public DbSet<Checklist> Checklists => Set<Checklist>();
     public DbSet<ChecklistRun> ChecklistRuns => Set<ChecklistRun>();
     public DbSet<Code.BusinessSystem> BusinessSystems => Set<Code.BusinessSystem>();
@@ -206,9 +206,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ChatAttachment>().Property(a => a.Data).HasConversion(maybeFiles, sameMaybeFile);
         builder.Entity<ChatAttachment>().Property(a => a.Sound).HasConversion(maybeFiles, sameMaybeFile);
         builder.Entity<ChatAttachment>().Property(a => a.Text).HasConversion(v => sealer.SealText(v), v => sealer.OpenText(v));
-        // A prompt log's requests and answers in full: sealed as files are.
-        builder.Entity<PromptLogBody>().Property(b => b.Request).HasConversion(files, sameFile);
-        builder.Entity<PromptLogBody>().Property(b => b.Response).HasConversion(maybeFiles, sameMaybeFile);
+        // A request log's requests and answers in full: sealed as files are.
+        builder.Entity<RequestLogBody>().Property(b => b.Request).HasConversion(files, sameFile);
+        builder.Entity<RequestLogBody>().Property(b => b.Response).HasConversion(maybeFiles, sameMaybeFile);
         builder.Entity<AttachmentPage>().Property(p => p.Data).HasConversion(files, sameFile);
         builder.Entity<Decks.DeckTemplate>().Property(t => t.Data).HasConversion(files, sameFile);
         builder.Entity<Decks.DeckSource>().Property(t => t.Data).HasConversion(files, sameFile);
@@ -994,17 +994,17 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.ResumeAt).HasFilter("\"Status\" = 'waiting' AND \"ResumeAt\" IS NOT NULL");
             e.HasOne<Studio.WorkflowRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<PromptLogEntry>(e =>
+        builder.Entity<RequestLogEntry>(e =>
         {
             // Upgrades: rows from before 8.0 have none.
             e.Property(x => x.Tags).HasDefaultValueSql("'{}'::text[]");
             e.Property(x => x.Brief).HasMaxLength(2000);
-            e.ToTable("prompt_log");
+            e.ToTable("request_log");
             e.Property(x => x.KeyToken).HasMaxLength(64);
             e.Property(x => x.Model).HasMaxLength(200);
-            e.Property(x => x.Prompt).HasMaxLength(PromptLogEntry.MaxText);
-            e.Property(x => x.Answer).HasMaxLength(PromptLogEntry.MaxText);
-            e.Property(x => x.State).HasMaxLength(16).HasDefaultValue(PromptLogEntry.Done);
+            e.Property(x => x.Prompt).HasMaxLength(RequestLogEntry.MaxText);
+            e.Property(x => x.Answer).HasMaxLength(RequestLogEntry.MaxText);
+            e.Property(x => x.State).HasMaxLength(16).HasDefaultValue(RequestLogEntry.Done);
             e.Property(x => x.Error).HasMaxLength(2000);
             e.HasIndex(x => x.At);
             e.HasIndex(x => new { x.UserId, x.At });
@@ -1012,19 +1012,19 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.ChatId, x.At }).HasFilter("\"ChatId\" IS NOT NULL");
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<PromptLogBody>(e =>
+        builder.Entity<RequestLogBody>(e =>
         {
-            e.ToTable("prompt_log_bodies");
+            e.ToTable("request_log_bodies");
             e.HasKey(x => x.EntryId);
-            e.HasOne<PromptLogEntry>().WithOne().HasForeignKey<PromptLogBody>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<RequestLogEntry>().WithOne().HasForeignKey<RequestLogBody>(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<PromptLogFile>(e =>
+        builder.Entity<RequestLogFile>(e =>
         {
-            e.ToTable("prompt_log_files");
+            e.ToTable("request_log_files");
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.HasIndex(x => x.EntryId);
-            e.HasOne<PromptLogEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<RequestLogEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<KnowledgeFile>(e =>
         {

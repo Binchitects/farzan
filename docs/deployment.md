@@ -465,7 +465,7 @@ shared by several pods: on more than one node they need ReadWriteMany storage
 NGINX and a sticky cookie for Traefik; another controller needs its own.
 `gateway.DOMAIN` goes to the app alone, as in compose: the app answers the
 requests that ask a model (each key's line, the fair line, the answer cache,
-the prompt log, the person's voice and language) and sends each on to its
+the request log, the person's voice and language) and sends each on to its
 engine itself; no engine is reachable from outside. While no app pod is ready, the API is down too (502 or
 503): nothing goes around the app.
 External Postgres: `postgresql.enabled=false` and `externalDatabase`. Logs reach

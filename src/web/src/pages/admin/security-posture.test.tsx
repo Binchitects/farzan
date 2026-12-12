@@ -31,7 +31,7 @@ describe('Admin → Security', () => {
     const first = await screen.findByRole('list', { name: 'What to look at first' })
     expect(within(first).getByText("Every tool server's certificate is checked")).toBeInTheDocument()
     expect(within(first).queryByText('Strong passwords and lockout')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Open the prompt log' })).toHaveAttribute('href', '/admin/prompts')
+    expect(screen.getByRole('link', { name: 'Open the request log' })).toHaveAttribute('href', '/admin/requests')
   })
 
   it('reviews the configuration, red first, with the step to take for one who may', async () => {

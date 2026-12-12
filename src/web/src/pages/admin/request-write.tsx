@@ -58,7 +58,7 @@ const DEFAULT = '__default__'
 
 /** A report saved as a file the server makes, or as the Markdown it is. */
 async function save(markdown: string, format: 'md' | 'docx' | 'pdf') {
-  const { blob, name } = await apiFile('/api/admin/prompts/report/file', { body: { title: 'Prompt log report', markdown, format } })
+  const { blob, name } = await apiFile('/api/admin/requests/report/file', { body: { title: 'Request log report', markdown, format } })
   saveBlob(blob, name)
 }
 
@@ -103,7 +103,7 @@ export function WriteReport({ filters, focus, onClose }: { filters: LogFilters; 
     }
     try {
       await streamChat(
-        '/api/admin/prompts/write',
+        '/api/admin/requests/write',
         body,
         (e) => {
           const w = e as unknown as WriteEvent

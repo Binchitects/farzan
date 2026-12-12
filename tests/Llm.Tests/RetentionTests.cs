@@ -193,19 +193,19 @@ public sealed class RetentionTests(AppFixture app)
         await using var __ = f;
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var (ann, annId, annName) = await PersonAsync(f, admin);
-        // An API request of theirs kept whole in the prompt log: its tool call and result, its answer, its picture.
+        // An API request of theirs kept whole in the request log: its tool call and result, its answer, its picture.
         await using (var scope = f.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var line = new Llm.Core.Chat.PromptLogEntry { UserId = annId, Model = "m", Prompt = "Fix the build", Answer = "Fixed.", Status = 200, At = DateTimeOffset.UtcNow };
-            db.PromptLog.Add(line);
-            db.PromptLogBodies.Add(new Llm.Core.Chat.PromptLogBody
+            var line = new Llm.Core.Chat.RequestLogEntry { UserId = annId, Model = "m", Prompt = "Fix the build", Answer = "Fixed.", Status = 200, At = DateTimeOffset.UtcNow };
+            db.RequestLog.Add(line);
+            db.RequestLogBodies.Add(new Llm.Core.Chat.RequestLogBody
             {
                 EntryId = line.Id,
-                Request = Llm.Api.Gateway.PromptLogWriter.Zip(System.Text.Json.Nodes.JsonNode.Parse("""{"messages":[{"role":"tool","tool_call_id":"call_1","content":"class A { int x = ; }"}],"tools":["read_file"]}""")!),
-                Response = Llm.Api.Gateway.PromptLogWriter.Zip(System.Text.Json.Nodes.JsonNode.Parse("""{"finish_reason":"stop","message":{"role":"assistant","content":"Fixed.","reasoning_content":"The semicolon."}}""")!),
+                Request = Llm.Api.Gateway.RequestLogWriter.Zip(System.Text.Json.Nodes.JsonNode.Parse("""{"messages":[{"role":"tool","tool_call_id":"call_1","content":"class A { int x = ; }"}],"tools":["read_file"]}""")!),
+                Response = Llm.Api.Gateway.RequestLogWriter.Zip(System.Text.Json.Nodes.JsonNode.Parse("""{"finish_reason":"stop","message":{"role":"assistant","content":"Fixed.","reasoning_content":"The semicolon."}}""")!),
             });
-            db.PromptLogFiles.Add(new Llm.Core.Chat.PromptLogFile { EntryId = line.Id, Name = "picture-1.png", ContentType = "image/png", Data = [1, 2, 3] });
+            db.RequestLogFiles.Add(new Llm.Core.Chat.RequestLogFile { EntryId = line.Id, Name = "picture-1.png", ContentType = "image/png", Data = [1, 2, 3] });
             var week = new DateOnly(2026, 11, 30);
             db.PersonSkillWeeks.Add(new Llm.Core.Scorecard.PersonSkillWeek { Week = week, UserId = annId, Score = 42, Level = "Practised", Skills = """[{"key":"research","score":70}]""" });
             db.PulseAnswers.Add(new Llm.Core.Scorecard.PulseAnswer { Week = week, UserId = annId, Satisfaction = 4, Helped = 5, At = DateTimeOffset.UtcNow });
@@ -231,7 +231,7 @@ public sealed class RetentionTests(AppFixture app)
         Assert.Contains("Read my plan", md, StringComparison.Ordinal);
         Assert.Contains("## Assistant", md, StringComparison.Ordinal);
         Assert.Equal("step one, step two", zip.Single(e => e.Key.StartsWith("files/", StringComparison.Ordinal) && e.Key.EndsWith("plan.txt", StringComparison.Ordinal)).Value);
-        // The prompt log: each line, and the request whole beside it (the tool's result, the answer's thinking), with its picture.
+        // The request log: each line, and the request whole beside it (the tool's result, the answer's thinking), with its picture.
         Assert.Contains("Fix the build", zip["api-prompts.json"], StringComparison.Ordinal);
         var whole = zip.Single(e => e.Key.StartsWith("api-prompts/", StringComparison.Ordinal) && e.Key.EndsWith(".json", StringComparison.Ordinal));
         Assert.Contains(whole.Key, zip["api-prompts.json"], StringComparison.Ordinal);
