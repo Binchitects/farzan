@@ -128,6 +128,33 @@ public sealed class GatewayMediaTests(AppFixture app)
         Assert.Equal(("(sound: q.mp3)", "What is the capital of France?"), (lines[byCall["transcription"].Id].Prompt, lines[byCall["transcription"].Id].Answer));
         Assert.Equal(["sound.mp3 audio/mpeg"], FilesOf("transcription"));
 
+        // As streams: words as they are heard (priced by the length the last event tells), sound as events, pictures as events.
+        var words = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([1, 2, 3]) { Headers = { ContentType = new MediaTypeHeaderValue("audio/wav") } }, "file", "w.wav" },
+            { new StringContent("test-ears"), "model" },
+            { new StringContent("true"), "stream" },
+        };
+        var live = await PostAsync("/v1/audio/transcriptions", words);
+        Assert.Equal("text/event-stream", live.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("transcript.text.delta", await live.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var told = await PostAsync("/v1/audio/speech", new StringContent("""{"model":"test-voice","input":"Hi","voice":"af_bella","stream_format":"sse"}""", Encoding.UTF8, "application/json"));
+        Assert.Contains("speech.audio.done", await told.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var drawn = await PostAsync("/v1/images/generations", new StringContent("""{"model":"test-picture","prompt":"a pear","stream":true,"partial_images":2}""", Encoding.UTF8, "application/json"));
+        Assert.Equal("text/event-stream", drawn.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("event: image_generation.completed\ndata: {\"b64_json\":", await drawn.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.False(app.Model.ImageRequests.Last().ContainsKey("stream"));
+        await gateway.FlushAsync(default);
+        await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+        var streamed = (await db.GatewayRequests.AsNoTracking().Where(r => r.UserId == id).ToListAsync()).Where(r => rows.All(x => x.Id != r.Id)).ToList();
+        var transcribed = streamed.Single(r => r.Call == "transcription");
+        Assert.Equal((3.5, 0.00035m, "done"), (transcribed.Seconds!.Value, transcribed.Cost, transcribed.Status));
+        Assert.Equal("What is the capital of France?", (await db.RequestLog.AsNoTracking().SingleAsync(l => l.Id == transcribed.Id)).Answer!.Trim());
+        var sse = streamed.Single(r => r.Call == "speech");
+        Assert.Equal("audio/pcm", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == sse.Id)).ContentType);
+        var drawnLine = streamed.Single(r => r.Call == "image").Id;
+        Assert.Equal("made-1.png", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == drawnLine)).Name);
+
         // Their reviewer gets them: what went in apart from what was made, sound served to be played.
         var listed = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/requests?person={name}@example.test"))).GetProperty("items").EnumerateArray().ToList();
         var sound = listed.Single(i => i.GetProperty("id").GetGuid() == byCall["speech"].Id).GetProperty("made").EnumerateArray().Single();

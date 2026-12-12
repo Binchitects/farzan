@@ -26,6 +26,10 @@ Sections used:
 - **Video, music and picture changes with API keys**: `/v1/videos` and `/v1/audio/music` as jobs (asked for,
   followed as server-sent events, fetched), `/v1/images/edits` (with a mask), `/v1/images/cutout` and
   `/v1/images/upscale`; billed to the key and logged, their results kept for a day.
+- **Media answers as streams**: transcripts as they are heard (`stream=true`), speech as events
+  (`stream_format: "sse"`), pictures as events (`stream: true`).
+- **Fixed: a streamed transcription was not charged** (its length could not be read), and the speech
+  server's last streamed event had no words.
 - **Media calls are in the request log.** A picture, speech or transcription call shows what was asked, what was
   made and its files (sound and video play in the page), each file up to 10 MB. `/v1/models` says where each media
   model is asked, what it costs per picture, character or second, and whether it streams.

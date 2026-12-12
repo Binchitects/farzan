@@ -555,6 +555,23 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                 res.Content.Headers.ContentType = type;
                 return res;
             }
+            if (call == "transcription" && res.Content.Headers.ContentType?.MediaType == "text/event-stream")
+            {
+                // Words as they are heard: priced by the length the server's last event tells.
+                var type = res.Content.Headers.ContentType;
+                var heard = new MemoryStream();
+                var events = new EndedStream(await res.Content.ReadAsStreamAsync(ct), (whole, failure) =>
+                {
+                    row.Seconds = MediaStreams.Transcript(heard.ToArray()).Seconds;
+                    row.Cost = failure is null ? (decimal)(row.Seconds ?? 0) * Unit("input_cost_per_second") : 0;
+                    row.UsageEstimated = row.Seconds is null;
+                    End(failure is not null ? GatewayRequest.Failed : whole ? GatewayRequest.Done : GatewayRequest.Stopped, failure is not null ? 502 : whole ? 200 : 499,
+                        failure is not null ? "The words broke off: " + failure : null);
+                }) { Copy = heard };
+                res.Content = new StreamContent(events);
+                res.Content.Headers.ContentType = type;
+                return res;
+            }
             var bytes = await res.Content.ReadAsByteArrayAsync(ct);
             var headers = res.Content.Headers.ContentType;
             res.Content = new ByteArrayContent(bytes);
@@ -1247,6 +1264,9 @@ internal sealed class EndedStream(Stream inner, Action<bool, string?> ended) : S
 {
     private int _ended;
 
+    /// <summary>Where what is read is also written.</summary>
+    public Stream? Copy { get; init; }
+
     public override bool CanRead => true;
     public override bool CanSeek => false;
     public override bool CanWrite => false;
@@ -1263,6 +1283,10 @@ internal sealed class EndedStream(Stream inner, Action<bool, string?> ended) : S
         try
         {
             var n = await inner.ReadAsync(buffer, cancellationToken);
+            if (n > 0 && Copy is { } copy)
+            {
+                copy.Write(buffer.Span[..n]);
+            }
             if (n == 0 && buffer.Length > 0)
             {
                 End(true, null);

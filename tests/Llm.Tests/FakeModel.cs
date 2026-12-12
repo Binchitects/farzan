@@ -141,6 +141,20 @@ public sealed class FakeModel : HttpMessageHandler
         {
             var form = await request.Content!.ReadAsStringAsync(cancellationToken);
             Transcriptions.Enqueue(form);
+            // Asked as a stream: the speech server's own events (as the built image sends them, the length with the last).
+            if (form.Contains("name=stream", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                        data: {"delta":" What is the capital of France?","type":"transcript.text.delta"}
+
+                        data: {"text":" What is the capital of France?","type":"transcript.text.done","duration":3.5}
+
+
+                        """, Encoding.UTF8, "text/event-stream"),
+                };
+            }
             // A meeting's (asked part by part, with their times): two people agreeing who does what.
             if (form.Contains("timestamp_granularities", StringComparison.Ordinal))
             {
@@ -162,6 +176,13 @@ public sealed class FakeModel : HttpMessageHandler
         if (request.RequestUri!.AbsolutePath.EndsWith("/audio/speech", StringComparison.Ordinal))
         {
             SpeechRequests.Enqueue(body);
+            if (body["stream_format"]?.ToString() == "sse")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("data: {\"type\":\"speech.audio.delta\",\"audio\":\"AAD//w==\"}\n\ndata: {\"type\":\"speech.audio.done\"}\n\n", Encoding.UTF8, "text/event-stream"),
+                };
+            }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0x49, 0x44, 0x33, 4, 0]) { Headers = { ContentType = new("audio/mpeg") } } };
         }
         if (request.RequestUri!.AbsolutePath.EndsWith("/images/generations", StringComparison.Ordinal))

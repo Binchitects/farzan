@@ -188,17 +188,31 @@ public static class KeyMedia
         var language = call == "transcription" && string.IsNullOrEmpty(form!["language"].ToString()) ? await voices.LanguageOfAsync(admitted.User, ct) : null;
         HttpResponseMessage res;
         line?.Running();
+        // A picture asked for as a stream: told it is being made, then each picture as an event (the server gives no partial ones).
+        var events = call == "image" && json!["stream"] is JsonValue sv && sv.TryGetValue<bool>(out var streamed) && streamed;
+        if (events)
+        {
+            json!.Remove("stream");
+            json.Remove("partial_images");
+            json["response_format"] = "b64_json";
+        }
         try
         {
-            res = call switch
+            var making = call switch
             {
-                "transcription" => await own.MediaAsync(path, model!, () => Transcription(form!, model!, language), "application/json", caller, ct,
+                "transcription" => own.MediaAsync(path, model!, () => Transcription(form!, model!, language), "application/json", caller, ct,
                     passErrors: true),
-                "image" => await own.MediaAsync(path, model!, () => new StringContent(json!.ToJsonString(), Encoding.UTF8, "application/json"), "application/json", caller, ct,
+                "image" => own.MediaAsync(path, model!, () => new StringContent(json!.ToJsonString(), Encoding.UTF8, "application/json"), "application/json", caller, ct,
                     pictures: json!["n"] is JsonValue n && n.TryGetValue<int>(out var count) ? Math.Clamp(count, 1, 10) : 1, passErrors: true),
-                _ => await own.MediaAsync(path, model!, () => new StringContent(json!.ToJsonString(), Encoding.UTF8, "application/json"), "audio/mpeg", caller, ct,
+                _ => own.MediaAsync(path, model!, () => new StringContent(json!.ToJsonString(), Encoding.UTF8, "application/json"), "audio/mpeg", caller, ct,
                     characters: json!["input"]?.ToString().Length ?? 0, passErrors: true),
             };
+            if (events)
+            {
+                await PictureEventsAsync(http, making, line);
+                return true;
+            }
+            res = await making;
         }
         catch (ChatGatewayException ex)
         {
@@ -209,7 +223,8 @@ public static class KeyMedia
         using (res)
         {
             http.Response.StatusCode = (int)res.StatusCode;
-            if (call == "transcription" && res.IsSuccessStatusCode)
+            var heard = call == "transcription" && res.Content.Headers.ContentType?.MediaType == "text/event-stream";
+            if (call == "transcription" && res.IsSuccessStatusCode && !heard)
             {
                 var verbose = await res.Content.ReadAsStringAsync(ct);
                 var (text, type) = Render(verbose, asked);
@@ -227,7 +242,9 @@ public static class KeyMedia
             }
             http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             await using var upstream = await res.Content.ReadAsStreamAsync(ct);
-            // The sound goes on as the speech server writes it.
+            // The sound (or the words) goes on as the speech server writes it. Words are read to their end even when the
+            // caller has gone: their last event prices them.
+            var gone = false;
             var buffer = new byte[16 * 1024];
             int read;
             // What went to the caller, for its line: held up to what is kept (pictures' answer, a few of them), else its size and print.
@@ -235,7 +252,7 @@ public static class KeyMedia
             using var print = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
             var most = call == "image" ? MostRead : Llm.Core.Chat.RequestLogFile.MaxBytes;
             long total = 0;
-            while ((read = await upstream.ReadAsync(buffer, ct)) > 0)
+            while ((read = await upstream.ReadAsync(buffer, heard ? CancellationToken.None : ct)) > 0)
             {
                 total += read;
                 print.AppendData(buffer, 0, read);
@@ -243,14 +260,29 @@ public static class KeyMedia
                 {
                     held.Write(buffer, 0, read);
                 }
-                await http.Response.Body.WriteAsync(buffer.AsMemory(0, read), ct);
-                await http.Response.Body.FlushAsync(ct);
+                if (gone)
+                {
+                    continue;
+                }
+                try
+                {
+                    await http.Response.Body.WriteAsync(buffer.AsMemory(0, read), ct);
+                    await http.Response.Body.FlushAsync(ct);
+                }
+                catch (Exception e) when (heard && e is OperationCanceledException or IOException)
+                {
+                    gone = true;
+                }
             }
             if (line is not null)
             {
                 if (!res.IsSuccessStatusCode)
                 {
                     line.End(Llm.Core.Chat.RequestLogEntry.Failed, (int)res.StatusCode, error: RequestLogWriter.ErrorOf(Encoding.UTF8.GetString(held.ToArray())));
+                }
+                else if (heard)
+                {
+                    line.End(Llm.Core.Chat.RequestLogEntry.Done, 200, total <= most ? MediaStreams.Transcript(held.ToArray()).Text : "(a transcript too long to keep)");
                 }
                 else
                 {
@@ -262,6 +294,56 @@ public static class KeyMedia
             }
         }
         return true;
+    }
+
+    /// <summary>A picture request's answer as OpenAI's image stream: comments while it is made, an event for each picture.</summary>
+    private static async Task PictureEventsAsync(HttpContext http, Task<HttpResponseMessage> making, RequestLogWriter.Line? line)
+    {
+        var ct = http.RequestAborted;
+        http.Response.ContentType = "text/event-stream";
+        http.Response.Headers.CacheControl = "no-cache";
+        http.Response.Headers["X-Accel-Buffering"] = "no";
+        http.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        async Task Send(string text)
+        {
+            await http.Response.WriteAsync(text, ct);
+            await http.Response.Body.FlushAsync(ct);
+        }
+        Task Event(string type, JsonObject data)
+        {
+            data["type"] = type;
+            return Send($"event: {type}\ndata: {data.ToJsonString()}\n\n");
+        }
+        await Send(": making\n\n");
+        while (await Task.WhenAny(making, Task.Delay(TimeSpan.FromSeconds(10), ct)) != making)
+        {
+            await Send(": making\n\n");
+        }
+        try
+        {
+            using var res = await making;
+            var body = await res.Content.ReadAsByteArrayAsync(ct);
+            if (!res.IsSuccessStatusCode)
+            {
+                var why = RequestLogWriter.ErrorOf(Encoding.UTF8.GetString(body)) ?? "The picture could not be made.";
+                line?.End(Llm.Core.Chat.RequestLogEntry.Failed, (int)res.StatusCode, error: why);
+                await Event("error", new JsonObject { ["error"] = new JsonObject { ["message"] = why, ["type"] = "upstream_error" } });
+                return;
+            }
+            var (made, note) = Made("image", body, "application/json");
+            line?.Attach(made);
+            line?.End(Llm.Core.Chat.RequestLogEntry.Done, 200, note ?? (made.Count == 1 ? "(a picture)" : $"({made.Count} pictures)"));
+            var answer = JsonNode.Parse(body);
+            foreach (var picture in answer?["data"] as JsonArray ?? [])
+            {
+                await Event("image_generation.completed", new JsonObject { ["b64_json"] = picture?["b64_json"]?.DeepClone(), ["created_at"] = answer!["created"]?.DeepClone() });
+            }
+        }
+        catch (ChatGatewayException ex)
+        {
+            line?.End(Llm.Core.Chat.RequestLogEntry.Failed, ex.Status ?? 502, error: ex.Message);
+            await Event("error", new JsonObject { ["error"] = new JsonObject { ["message"] = ex.Message, ["type"] = "upstream_error" } });
+        }
     }
 
     /// <summary>What a request asked, for its line: the prompt or the text, or the sound sent (kept with it).</summary>
@@ -303,7 +385,14 @@ public static class KeyMedia
         }
         if (call == "speech")
         {
-            Add(answer, type ?? "audio/mpeg");
+            if (type == "text/event-stream")
+            {
+                Add(MediaStreams.Speech(answer), "audio/pcm");
+            }
+            else
+            {
+                Add(answer, type ?? "audio/mpeg");
+            }
             return (files, note);
         }
         try

@@ -549,6 +549,19 @@ then removed.
   `/v1/images/cutout` (the background taken away) and `/v1/images/upscale`
   (four times as large) answer with `data[].b64_json`.
 
+### Streamed media
+
+- `/v1/audio/transcriptions` with `stream=true`: `transcript.text.delta` events
+  as the sound is heard, then `transcript.text.done` with the whole text and the
+  sound's `duration`, which prices it. A caller who leaves early still pays:
+  the server's words are read to their end.
+- `/v1/audio/speech`: the sound goes on as it is made; with
+  `stream_format: "sse"`, as `speech.audio.delta` events of 16-bit PCM.
+- `/v1/images/generations` with `stream: true`: a comment every few seconds
+  while it is drawn, then an `image_generation.completed` event for each
+  picture. The picture server gives no partial pictures, so there are none.
+- Video and music are followed at their job's `/events`.
+
 ### Arena MCP
 
 `https://DOMAIN/mcp` (and `/mcp/code`, the tools as code) is the app's MCP

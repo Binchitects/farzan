@@ -16,9 +16,9 @@ public static class MediaKinds
 {
     public static readonly IReadOnlyList<MediaKind> All =
     [
-        new("image_generation", "image", ["/v1/images/generations", "/v1/images/edits", "/v1/images/upscale"], ["text", "image"], "image", false),
+        new("image_generation", "image", ["/v1/images/generations", "/v1/images/edits", "/v1/images/upscale"], ["text", "image"], "image", true),
         new("audio_speech", "speech", ["/v1/audio/speech"], ["text"], "audio", true),
-        new("audio_transcription", "transcription", ["/v1/audio/transcriptions"], ["audio"], "text", false),
+        new("audio_transcription", "transcription", ["/v1/audio/transcriptions"], ["audio"], "text", true),
         new("video_generation", "video", ["/v1/videos"], ["text", "image"], "video", true),
         new("music_generation", "music", ["/v1/audio/music"], ["text"], "audio", true),
         new("image_cutout", "cutout", ["/v1/images/cutout"], ["image"], "image", false),
@@ -45,7 +45,7 @@ public static class MediaFiles
 
     public static string Extension(string type) => type.Split(';')[0].Trim().ToLowerInvariant() switch
     {
-        "audio/mpeg" => "mp3", "audio/wav" or "audio/x-wav" => "wav", "audio/ogg" => "ogg", "audio/flac" => "flac", "audio/mp4" or "audio/x-m4a" => "m4a",
+        "audio/mpeg" => "mp3", "audio/pcm" => "pcm", "audio/wav" or "audio/x-wav" => "wav", "audio/ogg" => "ogg", "audio/flac" => "flac", "audio/mp4" or "audio/x-m4a" => "m4a",
         "audio/webm" or "video/webm" => "webm", "video/mp4" => "mp4", "image/png" => "png", "image/jpeg" => "jpg", "image/webp" => "webp", "model/gltf-binary" => "glb", _ => "bin",
     };
 

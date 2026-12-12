@@ -22,6 +22,21 @@ RUN apt-get update \
 USER ubuntu
 # PyPI over a slow or lossy link: a minute per read and ten tries before a package counts as missing.
 ENV PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10 PIP_DISABLE_PIP_VERSION_CHECK=1
+# A streamed transcription's last event is given its words (the release joins them from a generator already read, so it
+# says nothing) and the sound's length, which prices it.
+RUN python - <<'PY'
+p = "/home/ubuntu/speaches/src/speaches/executors/whisper.py"
+s = open(p).read()
+for old, new in (
+    ("            for segment in segments:\n                yield openai.types.audio.TranscriptionTextDeltaEvent(",
+     "            heard = []\n            for segment in segments:\n                heard.append(segment.text)\n                yield openai.types.audio.TranscriptionTextDeltaEvent("),
+    ('text="".join(segment.text for segment in segments), logprobs=None\n',
+     'text="".join(heard), logprobs=None, duration=_transcription_info.duration\n'),
+):
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
+open(p, "w").write(s)
+PY
 RUN --mount=type=cache,target=/home/ubuntu/.cache/pip,uid=1000 \
     python -m ensurepip --upgrade \
  && { python -m pip check > /tmp/pip-before.txt 2>&1 || :; } \
