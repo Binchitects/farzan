@@ -193,7 +193,7 @@ public static class MediaEndpoints
         var me = await Me(p, users);
         var now = clock.GetUtcNow();
         var recent = now.AddMinutes(-15);
-        var jobs = await db.MediaJobs.AsNoTracking().Where(j => j.OwnerId == me.Id && (j.Status == MediaJob.Working || j.FinishedAt > recent))
+        var jobs = await db.MediaJobs.AsNoTracking().Where(j => j.OwnerId == me.Id && j.Surface == null && (j.Status == MediaJob.Working || j.FinishedAt > recent))
             .OrderByDescending(j => j.CreatedAt).Take(20).ToListAsync(ct);
         return Results.Ok(jobs.Select(j => View(j, now)));
     }

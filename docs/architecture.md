@@ -130,10 +130,11 @@ without `/v1`):
 | `/v1/chat/completions` | the key's line, the answer cache (when on), the request log, the model's line with the chat's answers, the session's engine slot | the model's engine or GPU server |
 | `/v1/messages`, `/v1/responses`, `/v1/completions` | the key's line; Anthropic's messages and the Responses protocol turned into a chat completion and back; not cached | the model's engine or GPU server |
 | `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/images/generations` | the person's voice and language; the picture credit, the picture model loaded first; booked per character, second and picture | the speech or picture server |
-| `/v1/models`, `/v1/models/{id}`, `/v1/model/info` | the models the key may call, and what each is (its window, its longest answer, its prices) | answered by the app |
+| `/v1/videos`, `/v1/audio/music` (and `/{id}`, `/{id}/content`, `/{id}/events`) | a job: made in the background by the media studio's machinery, asked for or followed as server-sent events, fetched; booked per second to the key | the video or studio server |
+| `/v1/images/edits`, `/v1/images/cutout`, `/v1/images/upscale` | the same, answered with the picture once it is made | the picture or studio server |
 | `/v1/messages/count_tokens` | the key's line; tokens counted by the engine's own tokenizer | the engine |
 | `/v1/models`, `/v1/models/{id}`, `/v1/model/info` | the models the key may use, with each one's window, longest answer, modalities, abilities and prices (under the names OpenAI, OpenRouter, vLLM, Anthropic and Groq give them). The app's own embeddings model is not listed, and `/v1/embeddings` is not served to keys | the app |
-| `/v1/moderations`, `/v1/rerank`, `/v2/rerank`, `/v1/audio/translations`, `/v1/images/edits`, `/v1/images/variations` | no server here serves them | a 404 `model_not_found` that says so |
+| `/v1/moderations`, `/v1/rerank`, `/v2/rerank`, `/v1/audio/translations`, `/v1/images/variations` | no server here serves them | a 404 `model_not_found` that says so |
 | anything else | the app's other paths answer here too: those it answers on `DOMAIN` (`/api`, `/connect`, `/.well-known`, `/scim`, `/mcp`), and `/healthz` and `/readyz`. Every other path is a plain 404 | |
 
 **Prompt cache hits.** Arena books what each engine says its cache served
@@ -527,6 +528,26 @@ gets the language they speak ([chat.md](chat.md#your-voice)). A picture from
 this stack's own model checks the person's picture credit, holds the GPU and
 loads the model first. Each is admitted as any request, sent to its server and
 booked per character, second heard or picture.
+
+### Video, music and picture changes by API key
+
+A job is let in as any request is (the key, its person, the model, the minute's
+limits, credit, budget, safeguards), then made as the media studio makes its
+own: the person's room and daily pictures, its turn on the GPU, the mark that a
+model made it. It is booked to the key and has a line in the request log. What
+it was sent and what it made are kept for a day, outside the person's gallery,
+then removed.
+
+- `POST /v1/videos` (`model`, `prompt`, `seconds`, `size`, an optional
+  `input_reference` picture) and `POST /v1/audio/music` (`prompt`, `lyrics`,
+  `seconds`) answer at once with the job (`video_…`, `music_…`).
+  `GET /v1/videos/{id}` says where it is (`queued`, `in_progress`,
+  `completed`, `failed`), `/events` follows it as server-sent events,
+  `/content` gives the file, `DELETE` removes it. Only its person's keys see it.
+- `POST /v1/images/edits` (a form: `image`, `prompt`, `model`, an optional
+  `mask` PNG, transparent where the picture is to change),
+  `/v1/images/cutout` (the background taken away) and `/v1/images/upscale`
+  (four times as large) answer with `data[].b64_json`.
 
 ### Arena MCP
 

@@ -37,18 +37,20 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
 
     public Task Finished(Guid job) => _running.TryGetValue(job, out var t) ? t : Task.CompletedTask;
 
-    public void Go(Guid job, Painted? painted = null)
+    /// <param name="line">A key's job's line in the request log, held open while it runs.</param>
+    public void Go(Guid job, Painted? painted = null, Gateway.RequestLogWriter.Line? line = null)
     {
         _running[job] = Task.Run(async () =>
         {
             try
             {
-                await RunAsync(job, painted, CancellationToken.None);
+                await RunAsync(job, painted, line, CancellationToken.None);
             }
             catch (Exception ex)
             {
                 JobFailed(logger, job, ex);
                 await FailAsync(job, "It stopped unexpectedly. Try again.");
+                line?.End(Llm.Core.Chat.RequestLogEntry.Failed, 500, error: "It stopped unexpectedly.");
             }
             finally
             {
@@ -62,7 +64,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     /// <summary>The options a job was given (its JSON), read leniently.</summary>
     private static double? Number(JsonNode? o, string key) => o?[key] is JsonValue v && v.TryGetValue<double>(out var d) ? d : null;
 
-    private async Task RunAsync(Guid id, Painted? painted, CancellationToken ct)
+    private async Task RunAsync(Guid id, Painted? painted, Gateway.RequestLogWriter.Line? line, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
@@ -70,10 +72,13 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var job = await db.MediaJobs.SingleAsync(j => j.Id == id, ct);
         var me = await db.Users.AsNoTracking().SingleAsync(u => u.Id == job.OwnerId, ct);
         var started = clock.GetUtcNow();
+        var api = job.Surface == MediaJob.Api;
+        line?.Running();
         try
         {
             var made = await MakeAsync(sp, db, job, me, painted, ct);
-            job.Items = JsonSerializer.Serialize(made.Select(i => i.Id));
+            // A key's job answers with its files; the studio's with its gallery's items.
+            job.Items = JsonSerializer.Serialize(made.Select(i => api ? i.AttachmentId : i.Id));
             job.Status = MediaJob.Done;
             job.Phase = null;
         }
@@ -88,6 +93,14 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         }
         job.FinishedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(CancellationToken.None);
+        if (line is not null)
+        {
+            await LogAsync(db, job, line);
+        }
+        if (api)
+        {
+            return;
+        }
         // Work that took a while is said in the bell: the person may have left the page.
         if (job.FinishedAt - started > TimeSpan.FromSeconds(45))
         {
@@ -100,6 +113,33 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 ? new Notifications.News("media", $"Your {what} {(what == "pictures" ? "are" : "is")} ready", job.Prompt, "/media")
                 : new Notifications.News("media", $"Your {what} could not be made", job.Error, "/media"), CancellationToken.None);
         }
+    }
+
+    /// <summary>A key's job's end in the request log: what it made, or why not.</summary>
+    private static async Task LogAsync(AppDbContext db, MediaJob job, Gateway.RequestLogWriter.Line line)
+    {
+        if (job.Status != MediaJob.Done)
+        {
+            line.End(Llm.Core.Chat.RequestLogEntry.Failed, 400, error: job.Error);
+            return;
+        }
+        var ids = JsonSerializer.Deserialize<List<Guid>>(job.Items) ?? [];
+        var files = new List<Llm.Core.Chat.RequestLogFile>();
+        var notes = new List<string>();
+        foreach (var made in await db.ChatAttachments.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync())
+        {
+            var (file, note) = Gateway.MediaFiles.Keep($"{Gateway.MediaFiles.Made}{files.Count + 1}.{Gateway.MediaFiles.Extension(made.ContentType)}", made.ContentType, made.Data!);
+            if (file is not null)
+            {
+                files.Add(file);
+            }
+            if (note is not null)
+            {
+                notes.Add(note);
+            }
+        }
+        line.Attach(files);
+        line.End(Llm.Core.Chat.RequestLogEntry.Done, 200, notes.Count > 0 ? string.Join(' ', notes) : "(made)");
     }
 
     private async Task FailAsync(Guid id, string why)
@@ -126,11 +166,15 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         await db.SaveChangesAsync();
     }
 
-    private static async Task<MediaControl.Model> ModelAsync(IServiceProvider sp, AppUser me, string mode, CancellationToken ct)
+    private static async Task<MediaControl.Model> ModelAsync(IServiceProvider sp, AppUser me, string mode, string? named, CancellationToken ct)
     {
         var media = sp.GetRequiredService<MediaControl>();
         var ours = media.All.Where(m => m.Mode == mode).Select(m => m.Name).ToList();
         var allowed = await sp.GetRequiredService<ModelPolicy>().AllowedAsync(me, ours, ct);
+        if (named is not null)
+        {
+            return media.All.FirstOrDefault(m => m.Mode == mode && m.Name == named && allowed.Contains(m.Name)) ?? throw new Refused($"You may not use {named} for this.");
+        }
         return media.Pick(mode, null, allowed)
             ?? throw new Refused(mode == Llm.Core.Models.MediaModes.Video ? "There is no video model you may use (Admin → Models)." : "There is no picture model you may use (Admin → Models).");
     }
@@ -147,10 +191,12 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         }
         var video = job.Action == MediaJob.Move;
         var options = JsonNode.Parse(job.Options);
-        var model = await ModelAsync(sp, me, video ? Llm.Core.Models.MediaModes.Video : Llm.Core.Models.MediaModes.Image, ct);
-        var source = job.SourceId is { } sid ? await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sid && i.OwnerId == me.Id, ct) : null;
+        var api = job.Surface == MediaJob.Api;
+        var model = await ModelAsync(sp, me, video ? Llm.Core.Models.MediaModes.Video : Llm.Core.Models.MediaModes.Image, job.Model, ct);
+        var source = await SourceAsync(db, job, me, ct);
         var file = source is null ? null : await db.ChatAttachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == source.AttachmentId, ct);
-        if (job.Action != MediaJob.Make && file?.Data is null)
+        // A key may ask for a clip from words alone.
+        if (job.Action != MediaJob.Make && file?.Data is null && !(api && job.Action == MediaJob.Move && job.SourceId is null))
         {
             throw new Refused("The picture it works on is gone.");
         }
@@ -245,14 +291,14 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                         break;
                     case MediaJob.Enlarge:
                         await PhaseAsync(db, job, "Enlarging");
-                        var (big, bw, bh) = await server.EnlargeAsync(await ModelAsync(sp, me, Llm.Core.Models.MediaModes.Image, ct), file!.Data!, ct);
+                        var (big, bw, bh) = await server.EnlargeAsync(model, file!.Data!, ct);
                         results.Add((big, "image/jpeg", bw, bh, null));
                         break;
                     case MediaJob.Move:
                         var seconds = (int)Math.Clamp(Number(options, "seconds") ?? 3, 1, Math.Max(1, model.Row.MaxSeconds ?? 5));
                         await PhaseAsync(db, job, $"Making a {seconds}-second clip (a few minutes)");
                         var (clip, type) = await server.VideoAsync(model, prompt.Length > 0 ? prompt : "gentle natural motion, the camera still", seconds, ct,
-                            start: SdServer.DataUrl(file!.Data!, file.ContentType), size: SdServer.VideoSize(model, size?.Width ?? w, size?.Height ?? h));
+                            start: file is null ? null : SdServer.DataUrl(file.Data!, file.ContentType), size: SdServer.VideoSize(model, size?.Width ?? w, size?.Height ?? h));
                         results.Add((clip, type, null, null, seconds));
                         break;
                     default:
@@ -287,7 +333,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             var attachment = new ChatAttachment
             {
                 UserId = me.Id, FileName = stem + type switch { "image/png" => ".png", "image/jpeg" => ".jpg", "video/webm" => ".webm", _ => ".avi" }, ContentType = type, Size = data.Length,
-                Kind = video ? "video" : "image", Data = data, Text = "", Seconds = secs, Origin = video ? "video" : "picture",
+                Kind = video ? "video" : "image", Data = data, Text = "", Seconds = secs, Origin = api ? MediaJob.Api : video ? "video" : "picture",
             };
             db.ChatAttachments.Add(attachment);
             var item = new MediaItem
@@ -297,7 +343,10 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 // An enlargement looks as its picture did, small; a clip, as the picture it starts from.
                 Thumb = type == "image/png" ? Thumb(data) : source?.Thumb,
             };
-            db.MediaItems.Add(item);
+            if (!api)
+            {
+                db.MediaItems.Add(item);
+            }
             items.Add(item);
         }
         await db.SaveChangesAsync(ct);
@@ -308,13 +357,29 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         if (video)
         {
             var secs = results[0].Seconds ?? 0;
-            await spendLog.BookVideoAsync(me.Email ?? "", model.Name, secs, (model.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * (decimal)secs, began, DateTimeOffset.UtcNow, ct);
+            await spendLog.BookVideoAsync(me.Email ?? "", model.Name, secs, (model.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * (decimal)secs, began, DateTimeOffset.UtcNow, ct, BookerOf(job));
         }
         else
         {
-            await spendLog.BookPicturesAsync(me.Email ?? "", model.Name, results.Count, (model.Row.UnitPrice ?? prices.Defaults.PerImage) * results.Count, began, DateTimeOffset.UtcNow, ct);
+            await spendLog.BookPicturesAsync(me.Email ?? "", model.Name, results.Count, (model.Row.UnitPrice ?? prices.Defaults.PerImage) * results.Count, began, DateTimeOffset.UtcNow, ct,
+                BookerOf(job));
         }
         return items;
+    }
+
+    /// <summary>Whose call it is in the ledger: a key's job's, with its line in the request log; else the chat's.</summary>
+    private static Gateway.Booker? BookerOf(MediaJob job) => job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, job.LineId) : null;
+
+    /// <summary>What the job works on: the person's gallery item, or the file a key sent.</summary>
+    private static async Task<MediaItem?> SourceAsync(AppDbContext db, MediaJob job, AppUser me, CancellationToken ct)
+    {
+        if (job.SourceId is not { } id)
+        {
+            return null;
+        }
+        return job.Surface == MediaJob.Api
+            ? new MediaItem { Id = id, OwnerId = me.Id, AttachmentId = id, Kind = MediaItem.Picture, Action = "upload" }
+            : await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id && i.OwnerId == me.Id, ct);
     }
 
     /// <summary>The least a painted change's area is, a side (with what is around the painting): the model needs to see where it is.</summary>
@@ -336,7 +401,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     {
         var options = JsonNode.Parse(job.Options);
         var server = sp.GetRequiredService<StudioServer>();
-        var source = job.SourceId is { } sid ? await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sid && i.OwnerId == me.Id, ct) : null;
+        var api = job.Surface == MediaJob.Api;
+        var source = await SourceAsync(db, job, me, ct);
         var file = source is null ? null : await db.ChatAttachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == source.AttachmentId, ct);
         if (job.Action == MediaJob.Cutout && file?.Data is null)
         {
@@ -436,7 +502,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var attachment = new ChatAttachment
         {
             UserId = me.Id, FileName = stem + (picture ? "-cutout.png" : ".mp3"), ContentType = type, Size = data.Length, Kind = picture ? "image" : "audio",
-            Data = data, Text = job.Action == MediaJob.Speak ? prompt : "", Seconds = seconds, Origin = picture ? "picture" : job.Action == MediaJob.Music ? "music" : "speech",
+            Data = data, Text = job.Action == MediaJob.Speak ? prompt : "", Seconds = seconds, Origin = api ? MediaJob.Api : picture ? "picture" : job.Action == MediaJob.Music ? "music" : "speech",
         };
         db.ChatAttachments.Add(attachment);
         var item = new MediaItem
@@ -445,7 +511,10 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             Prompt = prompt.Length > 0 ? prompt : source?.Prompt, ParentId = source?.Id, Width = width, Height = height, Seconds = seconds, Model = model,
             Thumb = picture ? Thumb(data) : null,
         };
-        db.MediaItems.Add(item);
+        if (!api)
+        {
+            db.MediaItems.Add(item);
+        }
         await db.SaveChangesAsync(ct);
 
         var prices = sp.GetRequiredService<Gateway.PriceBook>();
@@ -454,13 +523,13 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         switch (job.Action)
         {
             case MediaJob.Cutout:
-                await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, ct);
+                await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, ct, BookerOf(job));
                 break;
             case MediaJob.Speak:
-                await spendLog.BookSoundAsync(call, me.Email ?? "", model, prompt.Length, prices.Speech(prompt.Length), began, now, ct);
+                await spendLog.BookSoundAsync(call, me.Email ?? "", model, prompt.Length, prices.Speech(prompt.Length), began, now, ct, BookerOf(job));
                 break;
             default:
-                await spendLog.BookSoundAsync(call, me.Email ?? "", model, seconds ?? 0, prices.Defaults.PerMusicMinute * (decimal)(seconds ?? 0) / 60m, began, now, ct);
+                await spendLog.BookSoundAsync(call, me.Email ?? "", model, seconds ?? 0, prices.Defaults.PerMusicMinute * (decimal)(seconds ?? 0) / 60m, began, now, ct, BookerOf(job));
                 break;
         }
         return [item];

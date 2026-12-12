@@ -256,10 +256,22 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
             {
                 Add(m.Name, Deployment.Image, "sd-cpp-local", MediaModels.ImageUrl, new JsonObject { ["mode"] = m.Mode }, m.Row.UnitPrice);
             }
-            else if (m.Id is not null && await modules.HasAsync("audio", ct))
+            else if (m.Mode == MediaModes.Video && await modules.HasAsync("videogen", ct))
+            {
+                Add(m.Name, Deployment.Image, m.Name, MediaModels.VideoUrl, new JsonObject { ["mode"] = m.Mode }, m.Row.UnitPrice);
+            }
+            else if (m.Mode != MediaModes.Video && m.Id is not null && await modules.HasAsync("audio", ct))
             {
                 Add(m.Name, Deployment.Audio, m.Id, MediaModels.AudioUrl, new JsonObject { ["mode"] = m.Mode }, m.Row.UnitPrice);
             }
+        }
+        // The studio server's: music, and a picture's background taken away (made by the app's jobs, not passed on).
+        if (await modules.HasAsync("studio", ct))
+        {
+            Add(Llm.Api.Media.StudioServer.MusicModel, Deployment.Audio, Llm.Api.Media.StudioServer.MusicModel, MediaModels.StudioUrl,
+                new JsonObject { ["mode"] = "music_generation" }, null);
+            Add(Llm.Api.Media.StudioServer.CutoutModel, Deployment.Image, Llm.Api.Media.StudioServer.CutoutModel, MediaModels.StudioUrl,
+                new JsonObject { ["mode"] = "image_cutout" }, null);
         }
     }
 
@@ -272,6 +284,13 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
     {
         switch (mode)
         {
+            case "video_generation":
+                given["output_cost_per_video_second"] = own ?? p.PerVideoSecond;
+                break;
+            case "music_generation":
+                given["output_cost_per_second"] = (own ?? p.PerMusicMinute) / 60m;
+                break;
+            case "image_cutout":
             case "image_generation":
                 given["input_cost_per_image"] = own ?? p.PerImage;
                 given["input_cost_per_token"] = 0m;

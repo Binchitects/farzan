@@ -22,7 +22,7 @@ public static class ApiPassage
         "/v1/rerank", "/rerank", "/v2/rerank",
         "/v1/messages/count_tokens", "/messages/count_tokens",
         "/v1/audio/translations", "/audio/translations",
-        "/v1/images/edits", "/images/edits", "/v1/images/variations", "/images/variations",
+        "/v1/images/variations", "/images/variations",
     ];
 
     public static void MapApiPassage(this IEndpointRouteBuilder app)

@@ -1345,6 +1345,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Media.MediaJob>(e =>
         {
             e.ToTable("media_jobs");
+            e.Property(x => x.Surface).HasMaxLength(8);
+            e.Property(x => x.Model).HasMaxLength(200);
             e.Property(x => x.Action).HasMaxLength(16);
             e.Property(x => x.Prompt).HasMaxLength(4000);
             e.Property(x => x.Status).HasMaxLength(16);

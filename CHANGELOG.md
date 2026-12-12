@@ -23,6 +23,9 @@ Sections used:
   adjustments are recorded in it (never changed, only reversed), what its requests cost is taken from them, and it
   has a ledger, charts and a CSV. A **prepaid** account that is used up refuses new requests. Usage & cost shows each
   person the balance that pays for them. Needs the new permission `billing.write` (the Billing role has it).
+- **Video, music and picture changes with API keys**: `/v1/videos` and `/v1/audio/music` as jobs (asked for,
+  followed as server-sent events, fetched), `/v1/images/edits` (with a mask), `/v1/images/cutout` and
+  `/v1/images/upscale`; billed to the key and logged, their results kept for a day.
 - **Media calls are in the request log.** A picture, speech or transcription call shows what was asked, what was
   made and its files (sound and video play in the page), each file up to 10 MB. `/v1/models` says where each media
   model is asked, what it costs per picture, character or second, and whether it streams.

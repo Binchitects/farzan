@@ -44,6 +44,7 @@ public sealed class MediaJob
     public const string Working = "working";
     public const string Done = "done";
     public const string Failed = "failed";
+    public const string Api = "api";
 
     /// <summary>Pictures from words.</summary>
     public const string Make = "make";
@@ -98,6 +99,14 @@ public sealed class MediaJob
     public string Items { get; set; } = "[]";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? FinishedAt { get; set; }
+    /// <summary>"api" for a key's job (not the studio page's): its result is kept apart from the gallery, for a day.</summary>
+    public string? Surface { get; set; }
+    /// <summary>The model asked for; null: the studio's pick.</summary>
+    public string? Model { get; set; }
+    public string? KeyHash { get; set; }
+    public string? KeyAlias { get; set; }
+    /// <summary>Its line in the request log, which its ledger line shares.</summary>
+    public Guid? LineId { get; set; }
 }
 
 /// <summary>

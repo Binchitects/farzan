@@ -408,6 +408,117 @@ public sealed class MediaStudioTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_key_makes_clips_and_music_as_jobs_and_changes_pictures_billed_to_it_logged_and_kept_out_of_the_gallery()
+    {
+        var library = Directory.CreateTempSubdirectory("media-api-");
+        var server = new FakeSd();
+        var studio = new FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("keyjobs_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:videogen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName, ["Gateway:KeyCacheSeconds"] = "0" },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+            async Task<(string Key, Guid Id, TestBrowser Browser)> Someone()
+            {
+                var name = "kj" + Guid.NewGuid().ToString("N")[..8];
+                var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = name, email = $"{name}@example.test" }));
+                return (made.GetProperty("apiKey").GetString()!, made.GetProperty("id").GetGuid(),
+                    await new TestBrowser(f).SignedInAsync(name, made.GetProperty("password").GetString()!));
+            }
+            var (key, id, browser) = await Someone();
+            var (other, _, _) = await Someone();
+            var client = f.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"https://gateway.{AppFixture.Domain}"), HandleCookies = false });
+            async Task<HttpResponseMessage> Send(HttpMethod method, string path, HttpContent? content = null, string? with = null)
+            {
+                using var req = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = content };
+                req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", with ?? key);
+                return await client.SendAsync(req);
+            }
+            static StringContent Body(string json) => new(json, System.Text.Encoding.UTF8, "application/json");
+            static async Task<JsonElement> Read(HttpResponseMessage res)
+            {
+                var text = await res.Content.ReadAsStringAsync();
+                Assert.True(res.IsSuccessStatusCode, text);
+                return JsonDocument.Parse(text).RootElement.Clone();
+            }
+
+            var models = (await Read(await Send(HttpMethod.Get, "/v1/models"))).GetProperty("data").EnumerateArray().ToDictionary(m => m.GetProperty("id").GetString()!);
+            Assert.Equal("/v1/videos", models[MediaModels.VideoModel].GetProperty("endpoints")[0].GetString());
+            Assert.Equal("/v1/audio/music", models[StudioServer.MusicModel].GetProperty("endpoints")[0].GetString());
+
+            // A clip from words: asked for, told as it goes, fetched.
+            var asked = await Read(await Send(HttpMethod.Post, "/v1/videos", Body($$"""{"model":"{{MediaModels.VideoModel}}","prompt":"a wave","seconds":"2"}""")));
+            var clip = asked.GetProperty("id").GetString()!;
+            Assert.StartsWith("video_", clip, StringComparison.Ordinal);
+            var events = await (await Send(HttpMethod.Get, $"/v1/videos/{clip}/events")).Content.ReadAsStringAsync();
+            Assert.Contains("event: video.completed", events, StringComparison.Ordinal);
+            var done = await Read(await Send(HttpMethod.Get, $"/v1/videos/{clip}"));
+            Assert.Equal(("completed", "2"), (done.GetProperty("status").GetString(), done.GetProperty("seconds").GetString()));
+            var content = await Send(HttpMethod.Get, $"/v1/videos/{clip}/content");
+            Assert.Equal("video/webm", content.Content.Headers.ContentType!.MediaType);
+            // Another person's key: there is no such job.
+            await StatusAssert.Is(HttpStatusCode.NotFound, await Send(HttpMethod.Get, $"/v1/videos/{clip}", with: other));
+            await StatusAssert.Is(HttpStatusCode.NotFound, await Send(HttpMethod.Get, $"/v1/videos/{clip}/content", with: other));
+            await StatusAssert.Is(HttpStatusCode.Unauthorized, await Send(HttpMethod.Get, $"/v1/videos/{clip}", with: "sk-nobody"));
+
+            // Music.
+            var song = (await Read(await Send(HttpMethod.Post, "/v1/audio/music", Body("""{"prompt":"calm piano","seconds":20}""")))).GetProperty("id").GetString()!;
+            await (await Send(HttpMethod.Get, $"/v1/audio/music/{song}/events")).Content.ReadAsStringAsync();
+            Assert.Equal("audio/mpeg", (await Send(HttpMethod.Get, $"/v1/audio/music/{song}/content")).Content.Headers.ContentType!.MediaType);
+            await StatusAssert.Is(HttpStatusCode.OK, await Send(HttpMethod.Delete, $"/v1/audio/music/{song}"));
+            await StatusAssert.Is(HttpStatusCode.NotFound, await Send(HttpMethod.Get, $"/v1/audio/music/{song}"));
+
+            // A picture changed where a mask says, one cut out, one enlarged: answered with the picture.
+            var picture = Png.Encode(Solid(64, 64, 200, 0, 0));
+            var mask = Solid(64, 64, 0, 0, 0);
+            var holed = RgbaPng(new Png.Image(64, 64, [.. mask.Rgba.Select((v, i) => i % 4 == 3 && i < mask.Rgba.Length / 2 ? (byte)0 : v)]));
+            MultipartFormDataContent Form(byte[] image, byte[]? withMask, params (string, string)[] fields)
+            {
+                var form = new MultipartFormDataContent { { new ByteArrayContent(image) { Headers = { ContentType = new("image/png") } }, "image", "in.png" } };
+                if (withMask is not null)
+                {
+                    form.Add(new ByteArrayContent(withMask) { Headers = { ContentType = new("image/png") } }, "mask", "mask.png");
+                }
+                foreach (var (name, value) in fields)
+                {
+                    form.Add(new StringContent(value), name);
+                }
+                return form;
+            }
+            var edited = await Read(await Send(HttpMethod.Post, "/v1/images/edits", Form(picture, holed, ("model", MediaModels.ImageModel), ("prompt", "add a sail"))));
+            Assert.Equal((64, 64), Png.SizeOf(Convert.FromBase64String(edited.GetProperty("data")[0].GetProperty("b64_json").GetString()!)) is { } e ? (e.Width, e.Height) : default);
+            await Read(await Send(HttpMethod.Post, "/v1/images/cutout", Form(picture, null)));
+            await Read(await Send(HttpMethod.Post, "/v1/images/upscale", Form(picture, null, ("model", MediaModels.ImageModel))));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await Send(HttpMethod.Post, "/v1/images/edits", Body("""{"prompt":"x"}""")));
+            await StatusAssert.Is(HttpStatusCode.NotFound, await Send(HttpMethod.Post, "/v1/videos", Body("""{"model":"no-such","prompt":"x"}""")));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await Send(HttpMethod.Post, "/v1/videos", Body($$"""{"model":"{{MediaModels.ImageModel}}","prompt":"x"}""")));
+
+            // Each booked to the key, its line in the request log the ledger's own; nothing of it in the gallery or the studio's jobs.
+            await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+            await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
+            await using var scope = f.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var rows = await db.GatewayRequests.AsNoTracking().Where(r => r.UserId == id && r.Status == "done").ToListAsync();
+            Assert.Equal(["image", "image", "image", "music", "video"], rows.Select(r => r.Call).Order());
+            Assert.All(rows, r => Assert.True(r.Surface == "api" && r.KeyHash != null && r.Cost > 0, $"{r.Call} {r.Surface} {r.KeyHash} {r.Cost}"));
+            var lines = await db.RequestLog.AsNoTracking().Where(l => l.UserId == id && l.State == "done").ToListAsync();
+            Assert.Equal(rows.Select(r => r.Id).Order(), lines.Select(l => l.Id).Order());
+            var clipLine = lines.Single(l => l.Model == MediaModels.VideoModel);
+            Assert.Equal("a wave", clipLine.Prompt);
+            Assert.Equal("video/webm", (await db.RequestLogFiles.AsNoTracking().SingleAsync(x => x.EntryId == clipLine.Id)).ContentType);
+            Assert.Empty((await browser.JsonAsync(await browser.GetAsync("/api/media/items"))).GetProperty("items").EnumerateArray());
+            Assert.Empty((await browser.JsonAsync(await browser.GetAsync("/api/media/jobs"))).EnumerateArray());
+        }
+        finally
+        {
+            library.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task An_upload_goes_into_the_studio_and_stays_the_persons_when_taken_out()
     {
         var (f, _, library) = await NewAppAsync();

@@ -58,8 +58,10 @@ public sealed class MediaModelsTests(AppFixture app)
         Assert.Equal(0.015m / 1000, (await app.RoutesOfAsync(f)).Single(m => m.Name == MediaModels.TextToSpeech).Params["input_cost_per_character"]!.GetValue<decimal>());
         var price = (await MediaRowsAsync(admin)).Single(r => r.GetProperty("name").GetString() == MediaModels.ImageModel).GetProperty("unitPrice");
         Assert.Equal((0.03m, true), (price.GetProperty("amount").GetDecimal(), price.GetProperty("own").GetBoolean()));
-        // Videos are made by the app, not the gateway.
-        Assert.DoesNotContain(await app.RoutesOfAsync(f), m => m.Name == MediaModels.VideoModel);
+        // A video model is there for keys too (its jobs are made by the app), priced by the second.
+        var video = (await app.RoutesOfAsync(f)).Single(m => m.Name == MediaModels.VideoModel);
+        Assert.Equal("video_generation", video.Mode);
+        Assert.NotNull(video.Params["output_cost_per_video_second"]);
     }
 
     [Fact]

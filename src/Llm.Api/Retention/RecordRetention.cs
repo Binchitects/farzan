@@ -35,6 +35,7 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
             var before = now.AddDays(-o.GatewayLogDays);
             gatewayGone = await LedgerAsync(before, ct);
         }
+        await ApiResultsAsync(now - Gateway.KeyJobs.Kept, ct);
         var swept = new RecordsSwept(auditGone, gatewayGone, toolsGone, newsGone, promptsGone);
         if (swept.Total > 0)
         {
@@ -42,6 +43,15 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
                 $"past their time: {auditGone} audit entries, {gatewayGone} gateway requests, {toolsGone} tool calls, {newsGone} notifications, {promptsGone} API requests in the request log");
         }
         return swept;
+    }
+
+    /// <summary>What keys' media jobs were sent and made, a day after: the request log keeps its own copy, for its own time.</summary>
+    private async Task ApiResultsAsync(DateTimeOffset before, CancellationToken ct)
+    {
+        await db.ChatAttachments.Where(a => a.Origin == Llm.Core.Media.MediaJob.Api && a.CreatedAt < before
+            && db.Users.Any(u => u.Id == a.UserId && u.LegalHoldSince == null)).ExecuteDeleteAsync(ct);
+        await db.MediaJobs.Where(j => j.Surface == Llm.Core.Media.MediaJob.Api && j.CreatedAt < before && db.Users.Any(u => u.Id == j.OwnerId && u.LegalHoldSince == null))
+            .ExecuteDeleteAsync(ct);
     }
 
     /// <summary>

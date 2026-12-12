@@ -16,12 +16,22 @@ public static class MediaKinds
 {
     public static readonly IReadOnlyList<MediaKind> All =
     [
-        new("image_generation", "image", ["/v1/images/generations"], ["text"], "image", false),
+        new("image_generation", "image", ["/v1/images/generations", "/v1/images/edits", "/v1/images/upscale"], ["text", "image"], "image", false),
         new("audio_speech", "speech", ["/v1/audio/speech"], ["text"], "audio", true),
         new("audio_transcription", "transcription", ["/v1/audio/transcriptions"], ["audio"], "text", false),
+        new("video_generation", "video", ["/v1/videos"], ["text", "image"], "video", true),
+        new("music_generation", "music", ["/v1/audio/music"], ["text"], "audio", true),
+        new("image_cutout", "cutout", ["/v1/images/cutout"], ["image"], "image", false),
     ];
 
     public static MediaKind? Of(string mode) => All.FirstOrDefault(k => k.Mode == mode);
+
+    /// <summary>The mode of the model a media job's action needs.</summary>
+    public static string ModeOf(string action) => action switch
+    {
+        Llm.Core.Media.MediaJob.Move => "video_generation", Llm.Core.Media.MediaJob.Music => "music_generation", Llm.Core.Media.MediaJob.Cutout => "image_cutout",
+        _ => "image_generation",
+    };
 
     /// <summary>The kind asked at this path (with or without /v1), or null.</summary>
     public static MediaKind? At(string path) => All.FirstOrDefault(k => k.Endpoints.Any(e => path.EndsWith(e[3..], StringComparison.Ordinal)));

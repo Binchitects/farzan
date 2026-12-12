@@ -9,8 +9,11 @@ namespace Llm.Api.Gateway;
 public static class CreditKinds
 {
     /// <summary>A picture, video or speech model's kind; any other model's request with an API key is an API request.</summary>
-    public static CreditKind OfModel(string? model, MediaControl media) => (model is null ? null : media.Find(model)?.Mode) switch
+    public static CreditKind OfModel(string? model, MediaControl media) => (model is null ? null : model == Llm.Api.Media.StudioServer.MusicModel ? "music_generation"
+        : model == Llm.Api.Media.StudioServer.CutoutModel ? "image_cutout" : media.Find(model)?.Mode) switch
     {
+        "music_generation" => CreditKind.Speech,
+        "image_cutout" => CreditKind.Pictures,
         "image_generation" => CreditKind.Pictures,
         "video_generation" => CreditKind.Video,
         "audio_transcription" or "audio_speech" => CreditKind.Speech,

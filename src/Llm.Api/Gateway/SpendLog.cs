@@ -12,6 +12,9 @@ namespace Llm.Api.Gateway;
 /// <param name="Unpriced">Requests in the range that cannot be priced again: speech and transcriptions, whose length the log does not keep.</param>
 public sealed record SpendChange(int Rows, decimal Before, decimal After, int Unpriced);
 
+/// <summary>Whose call a booking is when not the chat's: a key's job (its surface, key and request log line).</summary>
+public sealed record Booker(string Surface, string? KeyHash = null, string? KeyAlias = null, Guid? Line = null);
+
 /// <summary>
 /// Writes to the app's ledger of model requests (gateway.requests), where every page reads spend from (usage, credit, the
 /// dashboards, chargeback): a video clip, and a picture or a sound the media studio has its servers make themselves, each
@@ -34,25 +37,26 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
     /// length kept so its cost can be worked out again. A ledger that cannot be written is logged and left: the clip is
     /// made, and its cost is still where it was made.
     /// </summary>
-    public Task BookVideoAsync(string email, string model, double seconds, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) =>
-        BookAsync(VideoCall, Models.MediaModels.VideoUrl, email, model, cost, start, end, new JsonObject { ["video_seconds"] = seconds }, ct);
+    public Task BookVideoAsync(string email, string model, double seconds, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Booker? by = null) =>
+        BookAsync(VideoCall, Models.MediaModels.VideoUrl, email, model, cost, start, end, new JsonObject { ["video_seconds"] = seconds }, by, ct);
 
     /// <summary>Pictures made for a person by the picture server itself (the media studio: changed, enlarged), as the gateway books one.</summary>
-    public Task BookPicturesAsync(string email, string model, int count, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) =>
-        BookAsync(PictureCall, Models.MediaModels.ImageUrl, email, model, cost, start, end, new JsonObject { ["pictures"] = count }, ct);
+    public Task BookPicturesAsync(string email, string model, int count, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Booker? by = null) =>
+        BookAsync(PictureCall, Models.MediaModels.ImageUrl, email, model, cost, start, end, new JsonObject { ["pictures"] = count }, by, ct);
 
     /// <summary>A sound the studio server made for a person: speech (its characters kept) or music (its seconds kept).</summary>
-    public Task BookSoundAsync(string call, string email, string model, double amount, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) =>
+    public Task BookSoundAsync(string call, string email, string model, double amount, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct,
+        Booker? by = null) =>
         BookAsync(call, Models.MediaModels.StudioUrl, email, model, cost, start, end,
-            new JsonObject { [call == SpeechCall ? "characters" : "music_seconds"] = amount }, ct);
+            new JsonObject { [call == SpeechCall ? "characters" : "music_seconds"] = amount }, by, ct);
 
     private async Task BookAsync(string call, string apiBase, string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end,
-        JsonObject metadata, CancellationToken ct)
+        JsonObject metadata, Booker? by, CancellationToken ct)
     {
         try
         {
             var id = $"arena-{call switch { VideoCall => "video", PictureCall => "picture", SpeechCall => "speech", _ => "music" }}-{Guid.NewGuid():N}";
-            await LedgerAsync(id, call, apiBase, email, model, cost, start, end, metadata, ct);
+            await LedgerAsync(id, call, apiBase, email, model, cost, start, end, metadata, by, ct);
         }
         catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
         {
@@ -62,7 +66,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
 
     /// <summary>The booking in the ledger, at once (its credit counts it now).</summary>
     private async Task LedgerAsync(string id, string call, string apiBase, string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end,
-        JsonObject metadata, CancellationToken ct)
+        JsonObject metadata, Booker? by, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
@@ -71,9 +75,9 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         var userId = await db.Users.Where(u => u.NormalizedEmail == normalized).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);
         var row = new Llm.Core.Gateway.GatewayRequest
         {
-            StartedAt = start, EndedAt = end, DurationMs = (int)Math.Max(0, (end - start).TotalMilliseconds), Surface = "media",
+            Id = by?.Line ?? Guid.CreateVersion7(), StartedAt = start, EndedAt = end, DurationMs = (int)Math.Max(0, (end - start).TotalMilliseconds), Surface = by?.Surface ?? "media",
             Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", _ => "music" }, Protocol = "internal",
-            CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyAlias = Chat.ChatKey.Alias,
+            CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
             Model = model, Deployment = Uri.TryCreate(apiBase, UriKind.Absolute, out var u) ? u.Authority : null, Cost = cost,
             Seconds = metadata["video_seconds"]?.GetValue<double>() ?? metadata["music_seconds"]?.GetValue<double>(),
             Pictures = metadata["pictures"]?.GetValue<int>(), Characters = metadata["characters"] is { } c ? (int)c.GetValue<double>() : null,
