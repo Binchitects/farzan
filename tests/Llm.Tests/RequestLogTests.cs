@@ -412,6 +412,17 @@ public sealed class RequestLogTests(AppFixture app)
         var refused = Asked(items, "Another one, please.");
         Assert.Equal("refused", refused.GetProperty("state").GetString());
         Assert.Contains("waited longer than", refused.GetProperty("error").GetString(), StringComparison.Ordinal);
+        // The ledger's line of a refused request is the request log's line: one id.
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
+            var id = refused.GetProperty("id").GetGuid();
+            for (var i = 0; i < 100 && !db.GatewayRequests.Any(r => r.Id == id); i++)
+            {
+                await Task.Delay(50);
+            }
+            Assert.True(db.GatewayRequests.Any(r => r.Id == id), "the ledger has no line with the log line's id");
+        }
         var failed = Asked(items, "[budget] Spend more.");
         Assert.Equal("failed", failed.GetProperty("state").GetString());
         Assert.StartsWith("Budget has been exceeded!", failed.GetProperty("error").GetString(), StringComparison.Ordinal);

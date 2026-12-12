@@ -586,11 +586,10 @@ public static class AnswerCacheEndpoints
                 var holder = key is { Length: > 0 } ? await http.RequestServices.GetRequiredService<KeyBook>().ForAsync(key, ct) : null;
                 if (holder is not null)
                 {
-                    own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
-                    if (cache.Options.LogRequests)
-                    {
-                        prompts.Begin(holder.UserId, holder.Hash, json)?.End(RequestLogEntry.Refused, refusal.Status, error: refusal.Message);
-                    }
+                    // The same id in both: the ledger's line is the request log's line.
+                    var turnedAway = cache.Options.LogRequests ? prompts.Begin(holder.UserId, holder.Hash, json) : null;
+                    turnedAway?.End(RequestLogEntry.Refused, refusal.Status, error: refusal.Message);
+                    own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: turnedAway?.Entry.Id), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
                 }
                 await FailAsync(refusal.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
                 return;
@@ -624,9 +623,16 @@ public static class AnswerCacheEndpoints
             : null;
         using var _closing = logged?.Closing(ct);
         // again: worth asking again in a while (Retry-After); not after an admin's removal.
+        // The ledger's line of a request that never reached the model: the request log's line, under the same id.
+        void NeverSent(int status, string reason, string message, string state = Llm.Core.Gateway.GatewayRequest.Refused) =>
+            own.Refused(OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>()) with
+                {
+                    Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id,
+                }, json!["model"]?.ToString(), status, reason, message, state);
         async Task RefuseAsync(int status, string message, string type, bool again = true)
         {
             logged?.End(RequestLogEntry.Refused, status, error: message);
+            NeverSent(status, type, message);
             http.Response.StatusCode = status;
             if (again)
             {
@@ -643,7 +649,9 @@ public static class AnswerCacheEndpoints
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            logged?.End(RequestLogEntry.Stopped, 499, error: "The caller went away while it waited for its turn.");
+            const string gone = "The caller went away while it waited for its turn.";
+            logged?.End(RequestLogEntry.Stopped, 499, error: gone);
+            NeverSent(499, "left_waiting", gone, Llm.Core.Gateway.GatewayRequest.Stopped);
             throw;
         }
         using var _place = place;

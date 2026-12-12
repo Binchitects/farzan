@@ -152,11 +152,11 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         Write(row);
     }
 
-    public void Refused(GatewayCaller caller, string? model, int status, string reason, string message)
+    public void Refused(GatewayCaller caller, string? model, int status, string reason, string message, string state = GatewayRequest.Refused)
     {
         EnsureWriter();
         var row = Row(caller, model ?? "", null, null, 0, clock.GetUtcNow());
-        (row.Status, row.HttpStatus, row.Refusal, row.Error, row.EndedAt) = (GatewayRequest.Refused, (short)status, reason.Length <= 32 ? reason : reason[..32], Short(message), row.StartedAt);
+        (row.Status, row.HttpStatus, row.Refusal, row.Error, row.EndedAt) = (state, (short)status, reason.Length <= 32 ? reason : reason[..32], Short(message), row.StartedAt);
         Write(row);
     }
 
