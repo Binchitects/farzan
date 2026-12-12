@@ -52,7 +52,7 @@ export function LivePage() {
     if (loaded && new URL(loaded.name).pathname !== window.location.pathname) window.location.replace(window.location.href)
   }, [])
 
-  const use = (next: Source | null) => {
+  const feed = (next: Source | null) => {
     current.current?.stop()
     current.current = next
     setSource(next)
@@ -72,7 +72,7 @@ export function LivePage() {
     }
     events.addEventListener('stream.closed', () => {
       events.close()
-      use(null)
+      feed(null)
       setSession(null)
     })
     return () => events.close()
@@ -106,7 +106,7 @@ export function LivePage() {
   }
 
   const stop = async () => {
-    use(null)
+    feed(null)
     if (session) await api(`/api/streams/${session}`, { method: 'DELETE' }).catch((e: unknown) => setError(errorMessage(e)))
     setSession(null)
   }
@@ -128,7 +128,7 @@ export function LivePage() {
         void send({ image: canvas.toDataURL('image/jpeg', 0.7) })
       }
       const timer = setInterval(frame, 5000)
-      use({ name, stop: () => (clearInterval(timer), stream.getTracks().forEach((t) => t.stop()), (player.srcObject = null)) })
+      feed({ name, stop: () => (clearInterval(timer), stream.getTracks().forEach((t) => t.stop()), (player.srcObject = null)) })
     } catch (e) {
       setError(errorMessage(e))
     }
@@ -154,7 +154,7 @@ export function LivePage() {
       }
       audio.createMediaStreamSource(stream).connect(node)
       node.connect(audio.destination)
-      use({ name: 'microphone', stop: () => (node.disconnect(), void audio.close(), stream.getTracks().forEach((t) => t.stop())) })
+      feed({ name: 'microphone', stop: () => (node.disconnect(), void audio.close(), stream.getTracks().forEach((t) => t.stop())) })
     } catch (e) {
       setError(errorMessage(e))
     }
@@ -171,13 +171,13 @@ export function LivePage() {
         if (text) await send({ text })
       } catch (e) {
         setError(errorMessage(e))
-        use(null)
+        feed(null)
       }
     }
     await next()
     if (!again) return
     const timer = setInterval(() => void next(), 3000)
-    use({ name: 'file', stop: () => clearInterval(timer) })
+    feed({ name: 'file', stop: () => clearInterval(timer) })
   }
 
   const picker = (window as unknown as { showOpenFilePicker?: () => Promise<{ getFile: () => Promise<File> }[]> }).showOpenFilePicker
@@ -241,7 +241,7 @@ export function LivePage() {
                 Send lines
               </Button>
               {source ? (
-                <Button variant="secondary" onClick={() => use(null)}>
+                <Button variant="secondary" onClick={() => feed(null)}>
                   <Square /> Stop the {source.name}
                 </Button>
               ) : (
