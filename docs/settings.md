@@ -53,10 +53,13 @@ it is saved.
 | A second of video | 0.05 | each second of a clip |
 | A minute of sound turned into text | 0.006 | speech to text, by the sound's length |
 | 1,000 characters read aloud | 0.015 | text to speech |
+| A minute of music | 0.06 | the studio's music |
+| A 3D model | 0.10 | each model the studio makes; a picture drawn for it is priced as a picture |
 
 The defaults are about what hosted services charge for a small open model; set
 your own. A new price counts from the moment it is saved: what was booked
-before keeps the price it had. Below the prices, **Recalculate past costs**
+before keeps the price it had (music and 3D models keep what they cost, also when
+recalculated). Below the prices, **Recalculate past costs**
 works out the costs of chosen days again at today's prices, on request
 ([admin.md](admin.md#prices)).
 
