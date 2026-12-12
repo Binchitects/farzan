@@ -97,8 +97,10 @@ public sealed class ProjectFitTests(AppFixture app)
         Assert.Contains("project_not_allowed", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         await StatusAssert.Is(HttpStatusCode.OK, await AskAsync(f, key, "fourth"));
 
-        var booked = await BookedAsync(f, id, 3);
-        Assert.Equal([(mine, "header"), (mine, "metadata"), ((Guid?)null, (string?)null)], booked.Select(r => (r.ProjectId, r.ProjectSource)).Select(x => ((Guid?)x.ProjectId, x.ProjectSource)));
+        // The refused one has its ledger line too: no project, no cost.
+        var booked = await BookedAsync(f, id, 4);
+        Assert.Equal([(mine, "header"), (mine, "metadata"), ((Guid?)null, (string?)null), ((Guid?)null, (string?)null)], booked.Select(r => (r.ProjectId, r.ProjectSource)));
+        Assert.Equal((GatewayRequest.Refused, "project_not_allowed", 0m), (booked[2].Status, booked[2].Refusal, booked[2].Cost));
 
         // Their own key, moved into their project: what it asks from now on counts there.
         var own = await me.JsonAsync(await me.PostAsync("/api/account/keys/own", new { name = "CI" }));
@@ -106,7 +108,7 @@ public sealed class ProjectFitTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.Forbidden, await me.PutAsync($"/api/account/keys/own/{token}", new { name = "CI", projectId = notMine, setProject = true }));
         await StatusAssert.Is(HttpStatusCode.OK, await me.PutAsync($"/api/account/keys/own/{token}", new { name = "CI", projectId = mine, setProject = true }));
         await StatusAssert.Is(HttpStatusCode.OK, await AskAsync(f, own.GetProperty("apiKey").GetString()!, "fifth"));
-        var last = (await BookedAsync(f, id, 4)).Last();
+        var last = (await BookedAsync(f, id, 5)).Last();
         Assert.Equal((mine, "key"), ((Guid)last.ProjectId!, last.ProjectSource!));
     }
 
