@@ -530,6 +530,7 @@ public sealed class MediaStudioTests(AppFixture app)
                 var model = await Send(HttpMethod.Get, $"/v1/3d/generations/{made}/content");
                 await StatusAssert.Is(HttpStatusCode.OK, model);
                 Assert.Equal("model/gltf-binary", model.Content.Headers.ContentType!.MediaType);
+                Assert.Equal("model/stl", (await Send(HttpMethod.Get, $"/v1/3d/generations/{made}/content?format=stl&millimetres=50")).Content.Headers.ContentType!.MediaType);
                 return (await Read(await Send(HttpMethod.Get, $"/v1/3d/generations/{made}"))).GetProperty("model").GetString()!;
             }
             Assert.Equal(StudioServer.Fine3dModel, await ModelOf(Body("""{"prompt":"a mug"}""")));
@@ -612,6 +613,15 @@ public sealed class MediaStudioTests(AppFixture app)
             await StatusAssert.Is(HttpStatusCode.NotFound, await other.GetAsync($"/api/media/items/{id}/print"));
             await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
             Assert.Equal([("3d", 1)], await BookedAsync(f, email));
+            await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
+            await using (var scope = f.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var row = await db.GatewayRequests.AsNoTracking().SingleAsync(r => r.Person == email);
+                var line = await db.RequestLog.AsNoTracking().SingleAsync(l => l.Id == row.Id);
+                Assert.Equal(("TripoSR", "done"), (line.Model, line.State));
+                Assert.Contains("model/gltf-binary", await db.RequestLogFiles.AsNoTracking().Where(x => x.EntryId == line.Id).Select(x => x.ContentType).ToListAsync());
+            }
 
             // In a chat, the tool makes one from a picture of theirs by its name, waits for it and shows it.
             var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { tools = new[] { "model3d" } }))).GetProperty("id").GetGuid();

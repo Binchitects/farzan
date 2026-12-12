@@ -1279,7 +1279,8 @@ controls:
       video a model made (speech, voices, music, clips, stories) say so too,
       where XMP's spec puts it: an MP3's ID3v2 tag, an MP4's uuid box, a WAV's
       or an AVI's _PMX chunk; WebM, which has no place for XMP, in a Matroska
-      tag. The chat's read-aloud, streamed as it plays, is not kept and not
+      tag. A 3D model a model made says so in its GLB's asset extras, and its
+      print (STL) in its header. The chat's read-aloud, streamed as it plays, is not kept and not
       marked.
     frameworks:
       euaiact: [Art.50]
@@ -1288,6 +1289,7 @@ controls:
     docs: [compliance/README.md#ai-systems]
     tests:
       - Llm.Tests/AiGovernanceTests.A_generated_picture_says_in_its_metadata_that_a_model_made_or_changed_it
+      - Llm.Tests/AiGovernanceTests.A_3D_model_and_its_print_say_a_model_made_them
       - Llm.Tests/AiGovernanceTests.Generated_sound_and_video_say_in_their_metadata_that_a_model_made_them
     operator: >-
       Tell people elsewhere too where your use of AI is not obvious (a

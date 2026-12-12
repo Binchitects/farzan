@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CircleCheck, CircleStop, CircleX, Clock, Download, FileText, LoaderCircle, ScanSearch, Tag } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, lazy, Suspense } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
@@ -28,6 +28,9 @@ import { Markdown } from '@/pages/chat/markdown'
 import { PromptDetail } from './request-detail'
 import { PromptNumbers } from './request-numbers'
 import { WriteReport } from './request-write'
+
+/** The 3D viewer, loaded when a model is shown. */
+const ModelViewer = lazy(() => import('../chat/model-viewer'))
 
 type State = 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'refused'
 
@@ -388,6 +391,7 @@ function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) 
 function Files({ label, files }: { label: string; files: LoggedFile[] }) {
   const pictures = files.filter((f) => f.kind === 'image' && f.contentType.startsWith('image/'))
   const sounds = files.filter((f) => f.contentType.startsWith('audio/') || f.contentType.startsWith('video/'))
+  const models = files.filter((f) => f.contentType === 'model/gltf-binary')
   const others = files.filter((f) => !pictures.includes(f) && !sounds.includes(f))
   return (
     <section aria-label={label} className="grid gap-1.5">
@@ -408,6 +412,11 @@ function Files({ label, files }: { label: string; files: LoggedFile[] }) {
           <audio key={f.id} src={f.url} controls preload="none" aria-label={f.name} className="w-full max-w-md" />
         ),
       )}
+      {models.map((f) => (
+        <Suspense key={f.id} fallback={<p className="text-xs text-muted-foreground">Loading the 3D viewer…</p>}>
+          <ModelViewer url={f.url} fileName={f.name} />
+        </Suspense>
+      ))}
       {others.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {others.map((f) => (

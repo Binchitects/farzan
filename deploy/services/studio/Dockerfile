@@ -33,7 +33,7 @@ RUN pip install --no-cache-dir \
 ARG TRIPOSR_VERSION=107cefdc244c39106fa830359024f6a2f1c78871
 ARG TRIPOSG_VERSION=fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c
 RUN pip install --no-cache-dir trimesh==5.2.5 scikit-image==0.26.0 fast-simplification==0.2.0 jaxtyping==0.3.11 typeguard==4.7.0 \
-      opencv-python-headless==5.1.0.95 \
+      opencv-python-headless==5.1.0.95 imageio==2.38.2 tifffile==2026.11.26 wadler-lindig==0.1.8 \
  && python - <<'PY'
 import io, os, sysconfig, tarfile, urllib.request
 

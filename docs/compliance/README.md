@@ -324,6 +324,8 @@ type in XMP: `trainedAlgorithmicMedia`, or `compositeWithTrainedAlgorithmicMedia
 for a person's picture a model changed). PNG and JPEG carry the mark, and so do
 the sound and video models make: MP3 (in its ID3v2 tag), MP4, WAV and AVI in
 XMP where its spec puts it, and WebM in a Matroska tag (`DIGITAL_SOURCE_TYPE`).
+3D models carry it in their GLB (`asset.extras`), and their STL prints in the
+file's header.
 The chat's read-aloud is streamed as it plays and not kept: it is not marked.
 
 ## Readiness and the auditor's package

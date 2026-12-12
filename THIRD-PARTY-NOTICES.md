@@ -618,6 +618,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `uvicorn` | 0.54.0 | BSD-3-Clause |
 | `vllm-gguf-plugin` | 0.0.5 | Apache-2.0 |
 | `vtracer` | 0.6.15 | MIT |
+| `wadler-lindig` | 0.1.8 | Apache-2.0 |
 | `xgboost-cpu` | 3.4.1 | Apache-2.0 |
 | `xlsxwriter` | 3.3.5 | BSD-2-Clause |
 

@@ -88,21 +88,21 @@ export default function ModelViewer({ url, fileName }: { url: string; fileName: 
 }
 
 const vertex = `#version 300 es
-in vec3 aPos; in vec3 aNormal; in vec2 aUv;
+in vec3 aPos; in vec3 aNormal; in vec2 aUv; in vec4 aColor;
 uniform mat4 uViewProj; uniform vec2 uUvScale; uniform vec2 uUvOffset;
-out vec3 vPos; out vec3 vNormal; out vec2 vUv;
-void main() { vPos = aPos; vNormal = aNormal; vUv = aUv * uUvScale + uUvOffset; gl_Position = uViewProj * vec4(aPos, 1.0); }`
+out vec3 vPos; out vec3 vNormal; out vec2 vUv; out vec4 vColor;
+void main() { vColor = aColor; vPos = aPos; vNormal = aNormal; vUv = aUv * uUvScale + uUvOffset; gl_Position = uViewProj * vec4(aPos, 1.0); }`
 
 const fragment = `#version 300 es
 precision highp float;
-in vec3 vPos; in vec3 vNormal; in vec2 vUv;
+in vec3 vPos; in vec3 vNormal; in vec2 vUv; in vec4 vColor;
 uniform vec4 uColor; uniform bool uHasTex; uniform sampler2D uTex;
 uniform float uMetallic; uniform float uRoughness; uniform float uTransmission; uniform vec3 uEmissive;
 uniform vec3 uEye; uniform vec3 uKeyDir; uniform float uAmbient; uniform float uKey;
 uniform int uLights; uniform vec3 uLightPos[8]; uniform vec3 uLightColor[8]; uniform float uLightPower[8]; uniform vec3 uLightDir[8]; uniform int uLightKind[8];
 out vec4 outColor;
 void main() {
-  vec4 base = uColor;
+  vec4 base = uColor * vColor;
   if (uHasTex) base *= texture(uTex, vUv);
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
@@ -216,6 +216,7 @@ class Scene {
       attribute('aPos', m.positions, 3)
       attribute('aNormal', m.normals, 3)
       attribute('aUv', m.uvs[m.material.texture?.uv ?? 0] ?? m.uvs[0] ?? new Float32Array((m.positions.length / 3) * 2), 2)
+      attribute('aColor', m.colors ?? new Float32Array((m.positions.length / 3) * 4).fill(1), 4)
       const ib = gl.createBuffer()!
       buffers.push(ib)
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib)

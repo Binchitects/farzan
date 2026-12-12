@@ -181,6 +181,7 @@ public sealed class AiGovernanceTests(AppFixture app)
     private static global::System.Text.Json.JsonValueKind System_JsonNull() => global::System.Text.Json.JsonValueKind.Null;
 
     [Fact]
+    [Trait("Control", "GOV-10")]
     public void A_3D_model_and_its_print_say_a_model_made_them()
     {
         static byte[] Le(int v) => BitConverter.GetBytes(v);

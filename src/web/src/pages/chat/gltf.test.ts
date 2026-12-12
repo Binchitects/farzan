@@ -68,6 +68,30 @@ describe('the 3D viewer reads a .glb', () => {
     expect(model.max).toEqual([11, 1, 0])
   })
 
+  it('reads each point\'s colour, normalized bytes as fractions', () => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])
+    const colors = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 51, 255])
+    const bin = new Uint8Array(48)
+    bin.set(new Uint8Array(positions.buffer), 0)
+    bin.set(colors, 36)
+    const json = new TextEncoder().encode(JSON.stringify({
+      asset: { version: '2.0' }, nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0, COLOR_0: 1 } }] }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5121, normalized: true, count: 3, type: 'VEC4' }],
+      bufferViews: [{ byteOffset: 0, byteLength: 36 }, { byteOffset: 36, byteLength: 12 }], buffers: [{ byteLength: 48 }],
+    }))
+    const padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(32)
+    padded.set(json)
+    const glb = new Uint8Array(28 + padded.length + bin.length)
+    const view = new DataView(glb.buffer)
+    ;[0x46546c67, 2, glb.length, padded.length, 0x4e4f534a].forEach((n, i) => view.setUint32(i * 4, n, true))
+    glb.set(padded, 20)
+    view.setUint32(20 + padded.length, bin.length, true)
+    view.setUint32(24 + padded.length, 0x004e4942, true)
+    glb.set(bin, 28 + padded.length)
+    const [mesh] = parseGlb(glb.buffer).meshes
+    expect([...mesh.colors!].map((c) => Math.round(c * 255))).toEqual([...colors])
+  })
+
   it('refuses what is not a .glb', () => {
     expect(() => readGlb(new ArrayBuffer(40))).toThrow(GltfError)
   })

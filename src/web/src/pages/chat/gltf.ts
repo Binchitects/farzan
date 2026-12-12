@@ -24,6 +24,8 @@ export interface GltfMesh {
   positions: Float32Array
   normals: Float32Array
   uvs: Float32Array[]
+  /** Each point's own colour (COLOR_0), linear RGBA; null when the mesh has none. */
+  colors: Float32Array | null
   indices: Uint32Array
   material: GltfMaterial
 }
@@ -112,7 +114,8 @@ function read(json: Json, bin: DataView | null, index: number): Float32Array | U
   const a = json.accessors?.[index]
   if (!a) throw new GltfError(`No accessor ${index}.`)
   const n = sizes[a.type] ?? 1
-  const out = a.componentType === 5126 ? new Float32Array(a.count * n) : new Uint32Array(a.count * n)
+  // Normalized whole numbers are fractions: kept as such.
+  const out = a.componentType === 5126 || a.normalized ? new Float32Array(a.count * n) : new Uint32Array(a.count * n)
   if (a.bufferView === undefined || !bin) return out
   const bv = json.bufferViews![a.bufferView]
   const bytes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }[a.componentType] ?? 4
@@ -271,7 +274,14 @@ export function parseGlb(buffer: ArrayBuffer): GltfModel {
         }
         const uvs: Float32Array[] = []
         for (let k = 0; prim.attributes[`TEXCOORD_${k}`] !== undefined; k++) uvs.push(read(json, bin, prim.attributes[`TEXCOORD_${k}`]) as Float32Array)
-        meshes.push({ positions, normals, uvs, indices, material: material(json, prim.material) })
+        let colors: Float32Array | null = null
+        if (prim.attributes.COLOR_0 !== undefined) {
+          const c = read(json, bin, prim.attributes.COLOR_0)
+          const each = c.length / count
+          colors = new Float32Array(count * 4).fill(1)
+          for (let i = 0; i < count; i++) for (let k = 0; k < each; k++) colors[i * 4 + k] = c[i * each + k]
+        }
+        meshes.push({ positions, normals, uvs, colors, indices, material: material(json, prim.material) })
       }
     }
     for (const c of node.children ?? []) visit(c, world, depth + 1)

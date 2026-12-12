@@ -542,7 +542,8 @@ then removed.
   `input_reference` picture) and `POST /v1/audio/music` (`prompt`, `lyrics`,
   `seconds`) answer at once with the job (`video_…`, `music_…`).
   `POST /v1/3d/generations` (`prompt`, or a picture as `image`; `model` TripoSG or
-  TripoSR) works the same way (`model_…`) and gives a GLB, booked per model.
+  TripoSR) works the same way (`model_…`) and gives a GLB (`?format=stl&millimetres=`
+  for one to print), booked per model.
   `GET /v1/videos/{id}` says where it is (`queued`, `in_progress`,
   `completed`, `failed`), `/events` follows it as server-sent events,
   `/content` gives the file, `DELETE` removes it. Only its person's keys see it.

@@ -97,7 +97,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
     /// <summary>
     /// The requests of a time range at today's prices, in the ledger: chat completions by their tokens (cached ones at the
     /// cached price), clips by their length, pictures booked as free at one picture each; a sound (speech, music, a
-    /// transcription) and a clip of no known length keep what they cost. <paramref name="onlyFree"/>: only those booked at
+    /// transcription), a 3D model and a clip of no known length keep what they cost. <paramref name="onlyFree"/>: only those booked at
     /// no cost. Applied, each changed row is written; otherwise only counted.
     /// </summary>
     public async Task<SpendChange> RepriceAsync(DateTimeOffset from, DateTimeOffset to, bool onlyFree, IReadOnlyDictionary<string, TokenPrice> models, PriceOptions defaults,

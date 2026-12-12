@@ -374,7 +374,19 @@ public static class KeyJobs
             await ErrorAsync(http, 404, "not_found", job.Status == MediaJob.Done ? "Its result is no longer kept." : "It is not made yet.");
             return;
         }
-        http.Response.ContentType = file.ContentType;
+        var type = file.ContentType;
+        // A 3D model also as an STL to print (?format=stl&millimetres=100).
+        if (action == MediaJob.Model3d && http.Request.Query["format"] == "stl")
+        {
+            var side = int.TryParse(http.Request.Query["millimetres"], out var mm) ? Math.Clamp(mm, 10, 1000) : 100;
+            if (await http.RequestServices.GetRequiredService<StudioServer>().PrintAsync(data, side, http.RequestAborted) is not { } stl)
+            {
+                await ErrorAsync(http, 503, "unavailable", "The studio server did not make the STL.");
+                return;
+            }
+            (data, type) = (AiMark.Mark(stl, "model/stl"), "model/stl");
+        }
+        http.Response.ContentType = type;
         http.Response.ContentLength = data.Length;
         await http.Response.Body.WriteAsync(data, http.RequestAborted);
     }
