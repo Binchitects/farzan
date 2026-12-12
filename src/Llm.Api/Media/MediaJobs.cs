@@ -495,8 +495,15 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             drawn = (await sp.GetRequiredService<SdServer>().PicturesAsync(painter, $"{prompt}, a single object, full view, centered, on a plain white background", 1024, 1024, 1, ct))[0];
             media.Touch(painter.Name);
             var each = painter.Row.UnitPrice ?? sp.GetRequiredService<Gateway.PriceBook>().Defaults.PerImage;
+            // Its own line in the request log, which its ledger line shares; what it cost is kept with the job.
+            var drawing = prompt;
+            var logged = await sp.GetRequiredService<Gateway.RequestLogWriter>()
+                .RecordMediaAsync(me.Email, me.Id, painter.Name, drawing, drawn, "image/png", job.Surface == MediaJob.Api ? job.KeyHash : null);
             await sp.GetRequiredService<Gateway.SpendLog>().BookPicturesAsync(me.Email ?? "", painter.Name, 1, each, at, DateTimeOffset.UtcNow, ct,
-                job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias) : new("media", null, Chat.ChatKey.Alias));
+                job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, logged.Line) : logged);
+            var kept = JsonNode.Parse(job.Options)!.AsObject();
+            kept["drawnCost"] = each;
+            job.Options = kept.ToJsonString();
         }
         // Its turn on the GPU (with pictures and videos), and room made when the server has less free than its model needs.
         await PhaseAsync(db, job, "Waiting for its turn on the GPU");

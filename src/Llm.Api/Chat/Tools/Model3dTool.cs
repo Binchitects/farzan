@@ -91,6 +91,6 @@ public sealed class Model3dTool(Operations.Modules modules, AppDbContext db, Stu
             return new ToolResult(new JsonObject
             {
                 ["shown_to_the_person"] = true, ["file"] = attachment.FileName, ["model"] = seen.Model,
-            }.ToJsonString(Mcp.Plain), Files: [attachment]) { Cost = prices.Defaults.Per3dModel };
+            }.ToJsonString(Mcp.Plain), Files: [attachment]) { Cost = prices.Defaults.Per3dModel + (JsonNode.Parse(seen.Options)?["drawnCost"]?.GetValue<decimal>() ?? 0m) };
         }));
 }

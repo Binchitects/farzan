@@ -436,9 +436,10 @@ public sealed partial class RequestLogWriter(IServiceScopeFactory scopes, TimePr
     }
 
     /// <summary>A picture, clip or sound the app made for a person, in their log; how its ledger line is then booked (the same id).</summary>
-    public async Task<Booker> RecordMediaAsync(string? email, Guid? person, string model, string words, byte[] made, string type)
+    public async Task<Booker> RecordMediaAsync(string? email, Guid? person, string model, string words, byte[] made, string type, string? keyHash = null)
     {
-        var line = await BeginMediaAsync(email, person, model, words, []);
+        // With a key (its hash), the line is that key's.
+        var line = keyHash is not null && person is { } keyed ? BeginMedia(keyed, keyHash, model, words, []) : await BeginMediaAsync(email, person, model, words, []);
         if (line is not null)
         {
             var (file, note) = MediaFiles.Keep($"{MediaFiles.Made}1.{MediaFiles.Extension(type)}", type, made);

@@ -546,9 +546,8 @@ public sealed class MediaStudioTests(AppFixture app)
             Assert.Equal(["3d", "3d", "image", "image", "image", "image", "music", "video"], rows.Select(r => r.Call).Order());
             Assert.All(rows, r => Assert.True(r.Surface == "api" && r.KeyHash != null && r.Cost > 0, $"{r.Call} {r.Surface} {r.KeyHash} {r.Cost}"));
             var lines = await db.RequestLog.AsNoTracking().Where(l => l.UserId == id && l.State == "done").ToListAsync();
-            // The picture drawn for a model of words is a ledger row of its own, its words in the model's line.
-            Assert.Equal(rows.Count - 1, lines.Count);
-            Assert.All(lines, l => Assert.Contains(l.Id, rows.Select(r => r.Id)));
+            // (the picture drawn for a model of words too: a request of its own, with its line).
+            Assert.Equal(rows.Select(r => r.Id).Order(), lines.Select(l => l.Id).Order());
             var unmade = await db.GatewayRequests.AsNoTracking().SingleAsync(r => r.UserId == id && r.Status == "failed");
             Assert.Equal(("music", 0m), (unmade.Call, unmade.Cost));
             Assert.Equal("failed", (await db.RequestLog.AsNoTracking().SingleAsync(l => l.Id == unmade.Id)).State);
@@ -633,6 +632,7 @@ public sealed class MediaStudioTests(AppFixture app)
             Assert.Contains(".glb", result.GetProperty("text").GetString(), StringComparison.Ordinal);
             await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
             Assert.Equal(2, (await BookedAsync(f, email)).Single(x => x.Item1 == "3d").Item2);
+            Assert.Equal(0.10m, result.GetProperty("cost").GetDecimal());
         }
         finally
         {
