@@ -80,7 +80,9 @@ export function LivePage() {
 
   // Leaving the page stops the sources and closes the session.
   const open = useRef<string | null>(null)
-  open.current = session
+  useEffect(() => {
+    open.current = session
+  }, [session])
   useEffect(
     () => () => {
       current.current?.stop()
