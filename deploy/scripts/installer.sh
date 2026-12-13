@@ -28,11 +28,16 @@
 #             upgrade the same way, asking about what was changed since (the certificates and the
 #             override stay as they are). An upgrade cut off (Ctrl-C, a lost session) is carried on
 #             when it runs again, by its bundle or a newer release's, or rolled back by --rollback; a
-#             rollback cut off half way is finished when upgrade runs again. Services waiting for a
-#             model file (the embedding server) do not fail it.
+#             rollback cut off half way is finished when upgrade runs again. When the old release
+#             was put back by hand instead and answers, the cut-off run's record is set aside (no
+#             older backup is restored over what was written since) and the upgrade starts anew.
+#             Services waiting for a model file (the embedding server) do not fail it.
 #   repair    checks the installation against the bundle and puts right what is wrong:
 #             missing or changed files, missing images, volumes' owners, stopped or unhealthy
-#             containers; each finding is reported with what was done
+#             containers; each finding is reported with what was done. repair --hard, from any
+#             state: sets a cut-off run's record aside, backs up the data as it is, makes every
+#             container again from the bundle and brings the data back (--from-backup DIR: that
+#             backup's data instead)
 #   remove    stops and removes the stack's containers and images. The data stays (volumes,
 #             .env, backups, models, and python:3.13-slim, which backups read them with) unless
 #             --purge
@@ -247,7 +252,7 @@ SETS=()
 DIR="" BUNDLE_ARG="" ENGINE="" PROJECT_ARG="" YES=0 DRY=0 LOG_ARG="" TIMEOUT=15
 DOMAIN_ARG="" EMAIL_ARG="" MODELS_ARG="" DATA_ARG="" MODEL_ARG="" HTTP_ARG="" HTTPS_ARG="" ACME_ARG="" GITLAB_ARG="" GITLAB_TOKEN_FILE=""
 POS=() MESSAGE_ARG="" ALL_ARG=0
-CPU_ONLY=0 WITH_ARG="" WITHOUT_ARG="" KEEP_IMAGES=0 KEEP_FAILED=0 NO_CERT=0 HOSTS=0 SKIP_REQ=0 FIX_REQ=0 PURGE=0 CONFIRM_ARG="" FINAL_BACKUP="" ROLLBACK=0 DEFAULTS_ARG=""
+CPU_ONLY=0 WITH_ARG="" WITHOUT_ARG="" KEEP_IMAGES=0 KEEP_FAILED=0 NO_CERT=0 HOSTS=0 SKIP_REQ=0 FIX_REQ=0 PURGE=0 CONFIRM_ARG="" FINAL_BACKUP="" ROLLBACK=0 DEFAULTS_ARG="" NO_ROLLBACK=0 HARD=0 FROM_BACKUP=""
 only() { local c; for c in "${@:2}"; do [[ $CMD == "$c" ]] && return 0; done; usage_error "$1 is for ${*:2}"; }
 value() { [[ $2 -gt 1 ]] || usage_error "$1 needs a value"; }
 while [[ $# -gt 0 ]]; do
@@ -284,6 +289,8 @@ while [[ $# -gt 0 ]]; do
     --fix) only "$1" requirements; FIX_REQ=1 ;;
     --install-requirements) only "$1" install; FIX_REQ=1 ;;
     --rollback) only "$1" upgrade; ROLLBACK=1 ;;
+    --hard) only "$1" repair; HARD=1 ;;
+    --from-backup) only "$1" repair; value "$1" $#; FROM_BACKUP="$2"; shift; [[ "$FROM_BACKUP" == /* && -d "$FROM_BACKUP" ]] || usage_error "--from-backup is a backup's folder (absolute)" ;;
     --purge) only "$1" remove; PURGE=1 ;;
     --confirm) only "$1" remove; value "$1" $#; CONFIRM_ARG="$2"; shift ;;
     --final-backup) only "$1" remove; value "$1" $#; FINAL_BACKUP="$2"; shift ;;
@@ -617,6 +624,21 @@ carry_data() {   # carry_data plan|do: the service's data from before 8.4 under 
   [[ -n "$was" ]] || return 0
   old="${PROJECT}_$was"
   [[ -n "$DATA_DIR" ]] || return 0
+  # Both folders: a release from before 8.4 was put back by hand after the data had moved. The one FROM reads (the old
+  # name) is in use; an empty one goes, and a core-intel left by the cut-off run is kept aside, never removed.
+  if [[ -d "$DATA_DIR/$was" && -d "$DATA_DIR/core-intel" && -n "$(ls -A "$DATA_DIR/core-intel" 2>/dev/null)" ]]; then
+    local aside
+    if [[ -z "$(ls -A "$DATA_DIR/$was" 2>/dev/null)" ]]; then
+      [[ $1 == plan ]] && { would "remove the empty $DATA_DIR/$was"; return 0; }
+      rmdir "$DATA_DIR/$was" || die "cannot remove the empty $DATA_DIR/$was"
+    else
+      aside="$DATA_DIR/core-intel.aside-$(date +%Y%m%d-%H%M%S)"
+      [[ $1 == plan ]] && { would "keep $DATA_DIR/core-intel aside (left by a cut-off upgrade), and rename $DATA_DIR/$was, which $FROM uses, to $DATA_DIR/core-intel"; return 0; }
+      dc_down --remove-orphans
+      mv "$DATA_DIR/core-intel" "$aside" || die "moving $DATA_DIR/core-intel aside failed"
+      note "$DATA_DIR/core-intel, left by a cut-off upgrade, is kept as $aside: $FROM's data is in $DATA_DIR/$was, and it is that which moves on"
+    fi
+  fi
   if [[ -d "$DATA_DIR/$was" && ! -e "$DATA_DIR/core-intel" ]] \
     || { [[ -d "$DATA_DIR/$was" && -d "$DATA_DIR/core-intel" && -z "$(ls -A "$DATA_DIR/core-intel" 2>/dev/null)" ]]; }; then
     if [[ $1 == plan ]]; then would "rename $DATA_DIR/$was to $DATA_DIR/core-intel (the code-intelligence service's data; a rollback renames it back)"; return 0; fi
@@ -625,8 +647,6 @@ carry_data() {   # carry_data plan|do: the service's data from before 8.4 under 
     mv "$DATA_DIR/$was" "$DATA_DIR/core-intel" || die "renaming $DATA_DIR/$was to $DATA_DIR/core-intel failed"
     printf 'renamed\t%s\n' "$was" > "$SNAP/carried-data"
     did "$DATA_DIR/$was is $DATA_DIR/core-intel now"
-  elif [[ -d "$DATA_DIR/$was" ]]; then
-    die "$DATA_DIR/$was and $DATA_DIR/core-intel are both there, and $DATA_DIR/core-intel is not empty: the data is not renamed over it (move one aside, then upgrade again)"
   fi
   # The volume that named the old folder: compose makes the new one, bound to the new folder.
   if volume_exists "$old"; then
@@ -644,6 +664,26 @@ carry_data() {   # carry_data plan|do: the service's data from before 8.4 under 
       E volume rm "$old" >/dev/null 2>&1 || note "the $old volume could not be removed ($ENGINE volume rm $old by hand): it names a folder no longer there"
     fi
   fi
+  return 0
+}
+# A backup from before 8.4 holds the service's data under its old name, which this release's compose does not have:
+# the restore filled a volume of that name in the engine's storage. Moved into the data folder; what was there is kept.
+carry_restored() {
+  local was vol aside
+  [[ -n "$DATA_DIR" ]] || return 0
+  for was in code-intel argus; do
+    vol="${PROJECT}_$was"
+    volume_exists "$vol" && [[ -z "$(volume_device "$vol")" ]] || continue
+    if [[ -n "$(ls -A "$DATA_DIR/core-intel" 2>/dev/null)" ]]; then
+      aside="$DATA_DIR/core-intel.aside-$(date +%Y%m%d-%H%M%S)-restore"
+      mv "$DATA_DIR/core-intel" "$aside" || { bad "moving $DATA_DIR/core-intel aside failed"; return 1; }
+      note "$DATA_DIR/core-intel is kept as $aside: the backup's data takes its place"
+    fi
+    mkdir -p "$DATA_DIR/core-intel" || { bad "cannot make $DATA_DIR/core-intel"; return 1; }
+    in_helper -v "$vol:/from:ro" -v "$DATA_DIR/core-intel:/to" "$HELPER" sh -c 'cp -a /from/. /to/' || { bad "copying the restored $vol into $DATA_DIR/core-intel failed"; return 1; }
+    E volume rm "$vol" >/dev/null 2>&1
+    ok "the backup's $was data is $DATA_DIR/core-intel"
+  done
   return 0
 }
 uncarry_data() {   # the rollback's: the service's data back under the name its release reads
@@ -3252,11 +3292,15 @@ by_hand() {
   say "  tar -xpf $SNAP/deploy.tar -C $DEPLOY --exclude=./certs --exclude=./docker-compose.override.yml"
   say "      ($FROM's files and .env, as the data will be; the certificates and the override stay as they are)"
   say "  the old images: each line of $SNAP/IMAGES is REFERENCE ID TAG: $ENGINE tag TAG REFERENCE"
+  local how="" was=""
+  [[ -f "$SNAP/carried-data" ]] && IFS=$'\t' read -r how was < "$SNAP/carried-data"
+  [[ $how == renamed ]] && say "  if $DATA_DIR/core-intel is there: mv $DATA_DIR/core-intel $DATA_DIR/${was:-argus}      (the data's folder under $FROM's name)"
   if [[ $started -eq 1 ]]; then
     say "  $(env_hint) bash $SNAP/backup.sh --deploy $DEPLOY$eng --out $SNAP/data-before-rollback   (the data as it is, kept)"
     say "  $(env_hint) bash $SNAP/backup.sh --deploy $DEPLOY$eng --restore --from $BACKUP --yes"
   fi
   say "  $(dc_hint) up -d --pull never"
+  say "Once $FROM runs, upgrade again (or repair --hard): it takes a new backup of the data as it is then."
 }
 # FROM's record back in STATE, as the rollback point kept it (the record of the release rolled back from goes).
 # A rollback point an earlier installer made has none: FROM's files' checksums from the bundle's list of that
@@ -3315,6 +3359,55 @@ finish_rollback() {
   [[ -f "$BACKUP_SCRIPT" ]] || BACKUP_SCRIPT=""
   run_rollback "$started"
 }
+# FROM's files and images as the rollback point kept them, when deploy/ is not FROM's any more.
+put_from_back() {
+  local ref id tag cur old
+  [[ -f "$SNAP/deploy.tar" && -f "$SNAP/IMAGES" ]] || return 0
+  # The images first: the cut-off run may have moved the names to its own.
+  while IFS=$'\t' read -r ref id tag; do
+    [[ -n "$ref" ]] && { E tag "$tag" "$ref" >/dev/null 2>&1 || note "the old image of $ref ($tag) is gone"; }
+  done < "$SNAP/IMAGES"
+  cur="$(cat "$DEPLOY/docker-compose.yml" 2>/dev/null)"; old="$(tar -xOf "$SNAP/deploy.tar" ./docker-compose.yml 2>/dev/null)"
+  [[ -n "$old" && "$cur" != "$old" ]] || return 0
+  # Nothing runs while the files and the data's folder change under it.
+  dc_down --remove-orphans
+  restore_files || die "putting $FROM's files back from $SNAP failed"
+  uncarry_data || die "putting the data's folder back failed"
+  ok "$FROM's files and images are back"
+}
+# The record and rollback point of a cut-off upgrade moved out of the way, kept.
+set_record_aside() {   # set_record_aside FROM
+  local aside
+  aside="$STATE/set-aside/$(date +%Y%m%d-%H%M%S)-$$"
+  (umask 077; mkdir -p "$aside") || die "cannot make $aside"
+  # VERSION beside deploy/ may still name the release the cut-off run wrote: FROM's again.
+  [[ -f "$STATE/rollback/$1/VERSION" ]] && cp -p "$STATE/rollback/$1/VERSION" "$DIR/VERSION"
+  [[ -d "$STATE/rollback/$1" ]] && { mv "$STATE/rollback/$1" "$aside/rollback-$1" || die "moving $STATE/rollback/$1 aside failed"; }
+  mv "$MARKER" "$aside/upgrade" || die "moving $MARKER aside failed"
+  state_set version "$1" status installed target ""
+  ok "the record of the cut-off upgrade is kept in $aside"
+}
+# A cut-off upgrade that someone put right by hand: FROM answers again while the record says it is being upgraded.
+# Carrying it on (or finishing its rollback) would restore the older backup over what was written since, so the record
+# is set aside and what runs now is taken as it is.
+STALE_SET_ASIDE=0
+set_aside_stale_upgrade() {
+  local from
+  [[ -f "$MARKER" ]] || return 0
+  # Before a backup was taken, FROM still serves and nothing is stale: that upgrade is carried on.
+  [[ -n "$(marker_get backup)" || "$(marker_get started)" == 1 || "$(marker_get rolling-back)" == 1 ]] || return 0
+  from="$(marker_get from)"
+  read_settings
+  [[ -n "$from" && "$(app_version)" == "$from" ]] || return 0
+  STALE_SET_ASIDE=1
+  say "$from answers again, though an upgrade to $(marker_get to) is recorded as cut off here: it was put back by hand. That record is out of date; the data as it is now stays."
+  [[ $DRY -eq 1 ]] && { would "set the record of the cut-off upgrade aside"; return 0; }
+  lock
+  FROM="$from"; SNAP="$STATE/rollback/$from"
+  put_from_back
+  set_record_aside "$from"
+}
+
 # upgrade --rollback while an upgrade is cut off (Ctrl-C, a lost session): back to FROM as a failed upgrade goes,
 # with the data of its backup once the new release had started, in place of carrying it on.
 rollback_cut_off() {
@@ -3322,6 +3415,7 @@ rollback_cut_off() {
   FROM="$(marker_get from)"; SNAP="$STATE/rollback/$FROM"; BACKUP="$(marker_get backup)"
   started="$(marker_get started)"; started="${started:-0}"
   EXCUSED="$(marker_get excused)"
+  [[ "$(marker_get norollback)" == 1 ]] && refuse "there is no true copy of $FROM to roll back to: run repair --hard again (the data before that run: $BACKUP)"
   say "An upgrade of $DIR from $FROM to $(marker_get to) was cut off: it is rolled back to $FROM$([[ $DRY -eq 1 ]] && echo " -- dry run: nothing is done")"
   if [[ $DRY -eq 1 ]]; then
     would "stop it, put back $FROM's files and images$([[ $started == 1 ]] && echo ", restore $BACKUP (the data as it is kept in a backup first)"), start $FROM"
@@ -3355,7 +3449,9 @@ cmd_upgrade() {
   [[ -f "$DEPLOY/docker-compose.yml" ]] || refuse "no installation in $DIR (no deploy/docker-compose.yml): install instead"
   [[ -f "$DEPLOY/.env" ]] || refuse "$DEPLOY has no .env: its secrets open the data; put it back first"
   read_settings
-  if [[ -f "$MARKER" && "$(marker_get rolling-back)" == 1 ]]; then finish_rollback; return; fi
+  [[ $HARD -eq 1 ]] || set_aside_stale_upgrade
+  if [[ $STALE_SET_ASIDE -eq 1 && $ROLLBACK -eq 1 ]]; then say "Nothing to roll back: $(installed_version) runs."; return 0; fi
+  if [[ $STALE_SET_ASIDE -eq 0 && -f "$MARKER" && "$(marker_get rolling-back)" == 1 ]]; then finish_rollback; return; fi
   if [[ $ROLLBACK -eq 1 && -f "$MARKER" ]]; then rollback_cut_off; return; fi
   if [[ $ROLLBACK -eq 1 ]]; then cmd_rollback; return; fi
   if [[ -f "$MARKER" ]]; then
@@ -3378,7 +3474,7 @@ cmd_upgrade() {
     refuse "$iv is installed ($src); this bundle upgrades $UPGRADES_FROM or newer. Upgrade to $UPGRADES_FROM first (its own way, docs/deployment.md), then run this"
   fi
   cmp="$(vercmp "$iv" "$BVERSION")"
-  if [[ $cmp == 0 && ! -f "$MARKER" ]]; then say "$PRODUCT $iv is installed in $DIR already ($src): nothing to upgrade. (repair checks it against this bundle.)"; return 0; fi
+  if [[ $cmp == 0 && ! -f "$MARKER" && $HARD -eq 0 ]]; then say "$PRODUCT $iv is installed in $DIR already ($src): nothing to upgrade. (repair checks it against this bundle.)"; return 0; fi
   [[ $cmp == 1 ]] && refuse "$iv is installed ($src), newer than this bundle's $BVERSION: going back is a restore of the backup taken before that upgrade (upgrade --rollback with its bundle)"
   FROM="$iv"
   SNAP="$STATE/rollback/$FROM"
@@ -3391,7 +3487,7 @@ cmd_upgrade() {
     DATA_DIR="${DATA_DIR%/}"
   fi
 
-  say "Upgrade $PRODUCT in $DIR from $FROM ($src) to $BVERSION ($ENGINE, project $PROJECT)$([[ $DRY -eq 1 ]] && echo " -- dry run: nothing is done")"
+  say "$([[ $HARD -eq 1 ]] && echo "Hard repair of" || echo "Upgrade") $PRODUCT in $DIR from $FROM ($src) to $BVERSION ($ENGINE, project $PROJECT)$([[ $DRY -eq 1 ]] && echo " -- dry run: nothing is done")"
   # The features: those on before (from a release before the list, those whose services ran), and
   # a feature new in this release asked about (unattended: off, and named).
   local svc active id
@@ -3451,7 +3547,7 @@ cmd_upgrade() {
     return 0
   fi
   preflight upgrade
-  confirm "Upgrade from $FROM to $BVERSION? (a backup is taken first)" || refuse "not confirmed"
+  confirm "$([[ $HARD -eq 1 ]] && echo "Hard repair: every container is made again from $BVERSION and the data brought back" || echo "Upgrade from $FROM to $BVERSION")? (a backup is taken first)" || refuse "not confirmed"
   lock; start_log
   # This release's backup.sh (5.2.0's takes neither --deploy nor --podman), kept with the rollback
   # copy: the bundle's folder is gone when the .run ends, and a rollback by hand needs it.
@@ -3487,6 +3583,7 @@ cmd_upgrade() {
     EXCUSED="$(not_up_now)"
     [[ -n "$EXCUSED" ]] && note "not up before the upgrade: $EXCUSED(the upgrade does not wait for them)"
     marker_set from "$FROM" to "$BVERSION" backup "" started 0 excused "$EXCUSED"
+    [[ $NO_ROLLBACK -eq 1 ]] && marker_set norollback 1
   fi
   state_set status upgrading target "$BVERSION"
 
@@ -3508,6 +3605,8 @@ cmd_upgrade() {
       ok "backup: $BACKUP"
       note "a rollback (by itself on a failure, or upgrade --rollback later) puts back $FROM's images, the files this upgrade changes and the data of this backup; what is written after it is kept in a backup of its own first"
     fi
+    # A hard repair takes every container and network away (volumes and the data folder stay) and makes them again.
+    [[ $HARD -eq 1 ]] && { step "containers removed (the data stays)"; dc_down --remove-orphans; }
     step "deploy/ ($FROM -> $BVERSION; .env, overrides, certificates, backups and models kept)"
     SYNC_ADDED="$SNAP/added"; touch "$SYNC_ADDED"
     sync_deploy upgrade "$FROM" do
@@ -3539,6 +3638,12 @@ cmd_upgrade() {
     step "permissions"
     fix_permissions do
     marker_set started 1
+    if [[ -n "$FROM_BACKUP" ]]; then
+      step "the data of $FROM_BACKUP"
+      dc_down
+      backup_sh --restore --from "$FROM_BACKUP" --yes || { bad "restoring $FROM_BACKUP failed"; return 1; }
+      carry_restored || return 1
+    fi
     start_stack || return 1
     fix_started
     remove_off_containers do
@@ -3557,12 +3662,18 @@ cmd_upgrade() {
     say "The upgrade to $BVERSION failed (above). Rolling back to $FROM."
     # The images it loaded stay on the host (an upgrade again finds them): remove knows them.
     record_images
+    if [[ "$(marker_get norollback)" == 1 ]]; then
+      say "There is no true copy of $FROM to roll back to: the data as it was before this run is in $BACKUP."
+      say "Put the cause right, then run repair --hard again."
+      exit 5
+    fi
     run_rollback "$started"
   fi
   record_state
   # shellcheck disable=SC2046
   record_kept $(cat "$SNAP/kept" "$SNAP/beside" 2>/dev/null)
-  state_set target "" previous "$FROM"
+  if [[ "$(marker_get norollback)" == 1 || "$FROM" == "$BVERSION" ]]; then rm -f "$SNAP/info"; state_set target "" previous ""
+  else state_set target "" previous "$FROM"; fi
   rm -f "$MARKER"
   carried_done
   # Carried on from an older bundle's cut-off upgrade: the images it loaded of that release's own, which nothing
@@ -3578,12 +3689,13 @@ cmd_upgrade() {
   read_settings
   MODEL_WAITING="$(model_waits | xargs)"
   say ""
-  say "Upgraded from $FROM to $BVERSION$([[ -n "$MODEL_WAITING" ]] && echo ": healthy, waiting for models ($MODEL_WAITING; below)"). The backup from before it: $BACKUP"
+  say "$([[ $HARD -eq 1 ]] && echo "Hard repair done: $BVERSION runs, with the data as it was$([[ -n "$FROM_BACKUP" ]] && echo " in $FROM_BACKUP")" || echo "Upgraded from $FROM to $BVERSION")$([[ -n "$MODEL_WAITING" ]] && echo ": healthy, waiting for models ($MODEL_WAITING; below)"). The backup from before it: $BACKUP"
   say "  features: $(feat_count)"
   say "  .env: $(cat "$SNAP/env-added" 2>/dev/null | grep -c .) key(s) added$([[ -s "$SNAP/env-added" ]] && echo " ($(tr '\n' ' ' < "$SNAP/env-added" | sed 's/ $//'))")"
   say_file_changes "$(tr '\n' ' ' < "$SNAP/reapply" 2>/dev/null)" "$(tr '\n' ' ' < "$SNAP/beside" 2>/dev/null)" "$(tr '\n' ' ' < "$SNAP/kept" 2>/dev/null)"
-  say "  $FROM's images stay for a rollback (upgrade --rollback): $(wc -l < "$SNAP/IMAGES") tags $PROJECT-rollback:$FROM-...;"
-  say "  to free their space: $ENGINE image rm \$(cut -f3 $SNAP/IMAGES)"
+  if [[ -f "$SNAP/info" ]]; then say "  $FROM's images stay for a rollback (upgrade --rollback): $(wc -l < "$SNAP/IMAGES") tags $PROJECT-rollback:$FROM-...;"
+    say "  to free their space: $ENGINE image rm \$(cut -f3 $SNAP/IMAGES)"
+  fi
   print_access
 }
 
@@ -3647,11 +3759,58 @@ readers_of() {   # readers_of FILE... (paths in DEPLOY)
       }
     }' | sort -u
 }
+# repair --hard: whatever state the installation is in (a cut-off upgrade, a failed rollback, one put back by hand),
+# the record of a cut-off run is set aside, a backup of the data as it is now is taken, every container is made again
+# from this bundle, and the data is brought back (that of --from-backup, when given).
+cmd_hard_repair() {
+  local from="" to="" started=0
+  need_bundle
+  [[ -f "$DEPLOY/docker-compose.yml" && -f "$DEPLOY/.env" ]] || refuse "no installation in $DIR (deploy/docker-compose.yml and deploy/.env): its secrets open the data"
+  [[ -z "$FROM_BACKUP" || -f "$FROM_BACKUP/SHA256SUMS" ]] || refuse "$FROM_BACKUP is no backup (no SHA256SUMS)"
+  read_settings
+  if [[ -f "$MARKER" ]]; then from="$(marker_get from)"; to="$(marker_get to)"; started="$(marker_get started)"
+  else from="$(installed_version)"
+  fi
+  [[ -n "$from" ]] || from="$BVERSION"
+  # Data a newer release has migrated does not open with an older one.
+  if [[ "$started" == 1 && -n "$to" && "$(vercmp "$to" "$BVERSION")" == 1 && -z "$FROM_BACKUP" && "$(app_version)" != "$from" ]]; then
+    refuse "$to had started on this data: repair with $to's bundle or a newer one, or give a backup taken before it (--from-backup)"
+  fi
+  if [[ $DRY -eq 1 ]]; then
+    say "Hard repair of $DIR ($from) with $BVERSION -- dry run: nothing is done"
+    [[ -f "$MARKER" ]] && would "set the record of the upgrade to $to that was cut off aside"
+    would "back up the data as it is, remove the containers, put $BVERSION's files and images in place$([[ -n "$FROM_BACKUP" ]] && echo ", restore $FROM_BACKUP"), start it and check it"
+    return 0
+  fi
+  # A .env that still has the old names was never carried to the new ones, whatever the record says.
+  if [[ "$(vercmp "$from" "$CODE_INTEL_NAMES_BEFORE")" != -1 ]]; then
+    if [[ -n "$(env_line "$DEPLOY/.env" ARGUS_KEY)" ]]; then from="$UPGRADES_FROM"
+    elif [[ -n "$(env_line "$DEPLOY/.env" CODE_INTEL_KEY)" ]]; then from=8.0.0; fi
+  fi
+  if [[ -f "$MARKER" ]]; then
+    lock
+    FROM="$from"; SNAP="$STATE/rollback/$from"
+    # A release that had started keeps its files and data (it is repaired forwards); without a true copy of
+    # FROM's files and images there is nothing to go back to. Either way, no rollback point is made up.
+    if [[ "$(marker_get norollback)" == 1 || ( "$started" == 1 && "$(app_version)" != "$from" ) || ! -f "$SNAP/deploy.tar" || ! -f "$SNAP/IMAGES" ]]; then
+      NO_ROLLBACK=1
+      [[ -n "$(marker_get backup)" ]] && note "the backup the cut-off run took, from before $to: $(marker_get backup)"
+    else put_from_back
+    fi
+    set_record_aside "$from"
+  fi
+  [[ -n "$to" && "$to" != "$BVERSION" ]] && TAKEOVER="$to"
+  state_set version "$from"
+  cmd_upgrade
+}
 cmd_repair() {
+  [[ -z "$FROM_BACKUP" || $HARD -eq 1 ]] || usage_error "--from-backup is for repair --hard"
+  if [[ $HARD -eq 1 ]]; then cmd_hard_repair; return; fi
+  set_aside_stale_upgrade
   local iv f sum cur problems=0 svc name st health ref act=do pre
   local -a restored=()
   [[ -f "$DEPLOY/docker-compose.yml" ]] || refuse "no installation in $DIR"
-  [[ -f "$MARKER" ]] && refuse "an upgrade to $(marker_get to)$([[ "$(marker_get rolling-back)" == 1 ]] && echo ", or its rollback,") was cut off here: run upgrade again (with that bundle) to finish it first"
+  [[ -f "$MARKER" ]] && refuse "an upgrade to $(marker_get to)$([[ "$(marker_get rolling-back)" == 1 ]] && echo ", or its rollback,") was cut off here: run upgrade again (with that bundle) to finish it, upgrade --rollback to go back, or repair --hard"
   read_settings
   iv="$(installed_version)"
   [[ $DRY -eq 1 ]] && act=plan
@@ -4093,7 +4252,8 @@ named_services() {
 cmd_stop() {
   local -a svcs
   [[ -f "$DEPLOY/docker-compose.yml" ]] || refuse "no installation in $DIR"
-  [[ -f "$MARKER" ]] && refuse "an upgrade was cut off here: run upgrade again to finish it first"
+  set_aside_stale_upgrade
+  [[ -f "$MARKER" ]] && refuse "an upgrade was cut off here: run upgrade again to finish it, or repair --hard"
   read_settings
   named_services; svcs=("${SVCS[@]}")
   say "Stop $([[ ${#POS[@]} -eq 0 ]] && echo "every service of $PRODUCT" || echo "${svcs[*]}") in $DIR ($ENGINE, project $PROJECT)$([[ $DRY -eq 1 ]] && echo " -- dry run: nothing is done")"
@@ -4113,7 +4273,8 @@ cmd_stop() {
 cmd_start() {
   local -a svcs
   [[ -f "$DEPLOY/docker-compose.yml" ]] || refuse "no installation in $DIR"
-  [[ -f "$MARKER" ]] && refuse "an upgrade was cut off here: run upgrade again to finish it first"
+  set_aside_stale_upgrade
+  [[ -f "$MARKER" ]] && refuse "an upgrade was cut off here: run upgrade again to finish it, or repair --hard"
   if [[ "$(state_get maintenance)" == on && ${#POS[@]} -eq 0 ]]; then
     refuse "the stack is in maintenance: maintenance off brings it all back (start SERVICE starts one in the meantime)"
   fi
@@ -4244,7 +4405,8 @@ cmd_maintenance() {
       fi
       return 0 ;;
     on)
-      [[ -f "$MARKER" ]] && refuse "an upgrade was cut off here: run upgrade again to finish it first"
+      set_aside_stale_upgrade
+      [[ -f "$MARKER" ]] && refuse "an upgrade was cut off here: run upgrade again to finish it, or repair --hard"
       if [[ "$(state_get maintenance)" == on ]]; then
         [[ -n "$MESSAGE_ARG" ]] || { say "Already in maintenance since $(state_get maintenance-since)."; return 0; }
         if [[ $DRY -eq 1 ]]; then would "change the page's message"; return 0; fi

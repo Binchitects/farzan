@@ -1400,6 +1400,26 @@ know the installation as before. The old release's images stay for that until
 you remove them; the upgrade prints the command. The model library's owner is
 the host's: an upgrade does not change it.
 
+#### When an upgrade or its rollback did not finish
+
+- **The old release is down or half started**: run the same bundle's `upgrade`
+  again (it carries on), or `upgrade --rollback`.
+- **You put the old release back by hand** and it answers: run `upgrade` again.
+  The installer sets the record of the cut-off run aside (kept in
+  `.arena-install/set-aside/`), takes a new backup of the data as it is now and
+  upgrades. No older backup is restored over it.
+- **Anything else**: `repair --hard`, from the bundle of the release you want.
+
+```bash
+sudo sh arena-VERSION-offline.run repair --hard --dir /srv/arena
+```
+
+It sets the record of a cut-off run aside, backs up the data as it is, removes
+the containers and networks (the volumes, `DATA_DIR`, `.env`, certificates,
+models and backups stay), puts the bundle's files and images in place, starts
+the stack on the same data and checks it. `--from-backup DIR` brings back the
+data of that backup instead. A failure rolls back, as an upgrade does.
+
 #### Repair, status, verify
 
 `repair` checks the installation against the bundle and puts right what it

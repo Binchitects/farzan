@@ -1370,6 +1370,42 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(values["DOMAIN"], "new.example")
         self.assertFalse({"NEW_KEY", "NEW_SETTING", "DATA_DIR", "COMPOSE_PROFILES"} & set(values), values)
 
+    def test_An_upgrade_put_back_by_hand_is_taken_as_it_runs(self):
+        # The old release restored by hand after a failed rollback: the record stayed, repair and upgrade went no further,
+        # and each try restored the older backup over what had been written since.
+        deploy = self.old_install(version_file=True)
+        self.stopped("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s", at="==> waiting for every service")
+        state = self.dir / ".arena-install"
+        for line in (state / "rollback" / "5.2.0" / "IMAGES").read_text().splitlines():
+            ref, _, tag = line.split("\t")
+            subprocess.run(["docker", "tag", tag, ref], env=self.r.env(), check=True)
+        subprocess.run(["tar", "-xpf", str(state / "rollback" / "5.2.0" / "deploy.tar"), "-C", str(deploy)], check=True)
+        self.compose_up(deploy)
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s")
+        self.assertEqual(r.returncode, 0, self.output(r))
+        self.assertIn("it was put back by hand", r.stdout)
+        self.assertNotIn("carrying on the upgrade", r.stdout)
+        self.assertIn("Upgraded from 5.2.0 to 9.9.9", r.stdout)
+        self.assertEqual(len(list((state / "set-aside").glob("*/upgrade"))), 1)
+
+    def test_A_hard_repair_from_a_cut_off_upgrade(self):
+        self.old_install(version_file=True)
+        self.stopped("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s", at="==> waiting for every service")
+        r = self.r.run("repair", "--dir", str(self.dir), "--hard", "--yes", "--timeout", "5s")
+        self.assertEqual(r.returncode, 0, self.output(r))
+        self.assertIn("Hard repair done: 9.9.9 runs", r.stdout)
+        self.assertFalse((self.dir / ".arena-install" / "upgrade").exists())
+
+    def test_A_hard_repair_without_a_rollback_copy_offers_no_rollback(self):
+        # One made up from the new release's files and images looked like a rollback point and could not work.
+        self.old_install(version_file=True)
+        self.stopped("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s", at="==> waiting for every service")
+        shutil.rmtree(self.dir / ".arena-install" / "rollback")
+        r = self.r.run("repair", "--dir", str(self.dir), "--hard", "--yes", "--timeout", "5s")
+        self.assertEqual(r.returncode, 0, self.output(r))
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--rollback", "--yes")
+        self.assertIn("no upgrade of this installer to roll back here", self.output(r))
+
     def test_An_upgrade_cut_off_can_be_rolled_back_instead(self):
         # upgrade --rollback looked only for a finished upgrade: one cut off was refused ("no upgrade of this installer
         # to roll back here"), with the new release half started.
@@ -2246,6 +2282,16 @@ class UpgradeFrom83Tests(unittest.TestCase):
         (self.dir / "VERSION").write_text("8.3.0\n")
         subprocess.run(["docker", "compose", "up", "-d"], cwd=deploy, env=self.r.env({"COMPOSE_PROJECT_NAME": "arena"}), check=True)
         return deploy
+
+    def test_Both_data_folders_do_not_stop_an_upgrade(self):
+        self.old_install()
+        (self.dir / "data" / "core-intel").mkdir()
+        (self.dir / "data" / "core-intel" / "index.db").write_text("left behind\n")
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "5s")
+        self.assertEqual(r.returncode, 0, self.output(r))
+        self.assertEqual((self.dir / "data" / "core-intel" / "index.db").read_text(), "the index\n")
+        aside = list((self.dir / "data").glob("core-intel.aside-*"))
+        self.assertEqual([(a / "index.db").read_text() for a in aside], ["left behind\n"])
 
     def test_An_upgrade_from_8_3_carries_code_intel_to_core_intel_and_a_rollback_puts_it_back(self):
         deploy = self.old_install()

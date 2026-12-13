@@ -15,6 +15,21 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.7.1 (2026-12-14)
+
+### :sparkles: New features & Enhancements
+
+- **`repair --hard`**: from any state, a backup of the data as it is, every container made again from the bundle,
+  and the data brought back (`--from-backup DIR`: that backup's).
+
+### :bug: Bugs fixed
+
+- **An upgrade from before 8.4 put back by hand could never be upgraded again**: both `code-intel` and `core-intel`
+  data folders were there and the installer stopped. The one left by the cut-off run is now kept aside.
+- **Each retry after a hand restore brought back the older backup**, over what had been written since. When the old
+  release answers again, the cut-off run's record is set aside and a new backup is taken.
+- The steps printed when a rollback fails now include moving the data folder back.
+
 ## v8.7.0 (2026-12-13)
 
 ### :sparkles: New features & Enhancements
