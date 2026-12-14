@@ -4424,10 +4424,11 @@ maint_until_page() {
 maint_auto_on() {   # maint_auto_on MESSAGE
   [[ $NO_MAINT -eq 0 && $DRY -eq 0 && "$(state_get maintenance)" != on ]] || return 0
   dc --profile maintenance config --services 2>/dev/null | grep -qx maintenance || return 0
+  local up=0; [[ -f "$DEPLOY/$MAINT_ROUTE_REL" ]] && up=1
   maint_write_page "$1" "$(date '+%Y-%m-%d %H:%M %Z')"
   dc --profile maintenance up -d --no-build --pull never --no-deps maintenance >> "$LOG" 2>&1 || { note "no maintenance page: its container did not start ($LOG)"; return 0; }
   maint_write_route
-  ok "the maintenance page is up until the services answer again"
+  (( up )) || ok "the maintenance page is up until the services answer again"
 }
 # The page's container alone (the route stays). It is in a profile, which "compose down" leaves running, and a release
 # before the page does not know the service: taken away by name, when it is this project's.
