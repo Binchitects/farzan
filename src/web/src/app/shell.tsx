@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, ChevronsLeft, ChevronsRight, CodeXml, Menu, Search } from 'lucide-react'
+import { BookOpen, ChevronsLeft, ChevronsRight, CodeXml, Menu, Search, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useMatches, useNavigate, useResolvedPath } from 'react-router'
 import { BroadcastBanner, type ActiveBroadcast } from '@/components/app/broadcasts'
@@ -66,8 +66,10 @@ export function Shell() {
 }
 
 function SignedIn({ me }: { me: Me }) {
-  const info = useQuery({ ...infoQuery, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true })
+  const info = useQuery({ ...infoQuery, refetchInterval: 60_000, refetchOnWindowFocus: true })
   useNewVersion(info.data?.version)
+  // Maintenance on: those who manage the service work on, with a line saying so; everyone else is told.
+  const manages = me.isAdmin || !!me.permissions?.includes('settings.manage')
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -119,6 +121,8 @@ function SignedIn({ me }: { me: Me }) {
       return !c
     })
   }
+
+  if (info.data?.maintenance && !manages) return <UnderMaintenance name={name} message={info.data.maintenance} />
 
   return (
     // The owl's pattern behind every page (index.css: .owl-pattern), the sidebar's too.
@@ -175,6 +179,11 @@ function SignedIn({ me }: { me: Me }) {
           </div>
         </header>
         <div className="mx-auto w-full max-w-(--page-max) px-4 pt-3 empty:hidden sm:px-6 lg:px-8">
+          {info.data?.maintenance && manages && (
+            <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+              Maintenance mode is on: everyone else is turned away. <Link to="/admin/settings" className="underline underline-offset-2">Turn it off in Settings</Link> when you are done.
+            </p>
+          )}
           <BroadcastBanner get={(signal) => api<ActiveBroadcast[]>('/api/broadcasts', { signal })} dismiss={(id) => api(`/api/broadcasts/${id}/dismiss`, { body: {} })} />
         </div>
         <main id="main" tabIndex={-1} className={cn('w-full flex-1 outline-none', fullBleed ? 'min-h-0' : 'mx-auto max-w-(--page-max) px-4 py-6 sm:px-6 lg:px-8')}>
@@ -210,6 +219,17 @@ function NotInstalled({ item, admin }: { item: NavItem; admin: boolean }) {
         'This feature is off on this server. Ask an admin if you need it.'
       )}
     </EmptyState>
+  )
+}
+
+/** Maintenance on: in place of the app, for those who do not manage it. */
+function UnderMaintenance({ name, message }: { name: string; message: string }) {
+  return (
+    <main className="grid min-h-dvh place-items-center p-6">
+      <EmptyState icon={Wrench} title={`${name} is under maintenance`} className="max-w-lg">
+        {message}
+      </EmptyState>
+    </main>
   )
 }
 

@@ -29,6 +29,7 @@ public static class SettingsCatalog
     private const string AuditGroup = "Audit log";
     private const string ComplianceGroup = "Compliance";
     private const string NoticeGroup = "Sign-in notice";
+    private const string MaintenanceGroup = "Maintenance";
     private const string Safeguards = "Safeguards";
     private const string Knowledge = "Company knowledge";
     private const string Retention = "Data retention";
@@ -442,6 +443,11 @@ public static class SettingsCatalog
         new("Audit:Webhook", AuditGroup, "Post it to a webhook", "Every entry, as it is written, posted as JSON in batches (each entry with its hash, so the receiver can walk the chain too) to this https:// address: a SIEM's HTTP collector (Splunk HEC, Elastic, Sentinel's data collector through a relay). Empty: none.", SettingType.Secret, SettingScope.Live)
             { Pattern = @"https://\S+", PatternHelp = "an https:// URL" },
         new("Audit:WebhookSecret", AuditGroup, "The webhook's signing key", "Each post carries X-Arena-Signature: sha256= and the HMAC-SHA256 of its body with this key, in hex, for the receiver to check. Make one with: openssl rand -hex 32.", SettingType.Secret, SettingScope.Live),
+
+        new("Maintenance:On", MaintenanceGroup, "Maintenance mode", "While on, only Owners and those who may change settings use the service; everyone else sees the message below, and API keys and coding tools get 503 with it. Work already running in the background goes on.", SettingType.Boolean, SettingScope.Live)
+            { Default = "false", Impact = "Everyone but Owners and those who change settings is turned away until it is off.", Dangerous = true },
+        new("Maintenance:Message", MaintenanceGroup, "What people see", "Shown in the app and returned to API clients while maintenance is on. Empty: that the service will be back soon.", SettingType.Text, SettingScope.Live)
+            { Max = 500, Lines = 3 },
 
         new("Notice:Title", NoticeGroup, "Title", "Above the notice, on the sign-in page and where people accept it.", SettingType.Text, SettingScope.Live)
             { Default = "Before you use this service", Optional = false, Max = 120 },

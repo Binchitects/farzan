@@ -83,6 +83,8 @@ app.UseAuthentication();
 // Code's forwarded ports (their own hosts under the domain): answered here, before anything of Arena's API.
 app.UseTwoFactorEnrolment();
 Llm.Api.Compliance.NoticeGate.UseNoticeGate(app);
+// Maintenance on (Settings → Maintenance): the API to those who manage the service alone.
+Llm.Api.Operations.MaintenanceMode.UseMaintenanceMode(app);
 // The admin API only from the admins' (and Owners') addresses, when those lists are set.
 app.Use((http, next) => Llm.Api.Oidc.NetworkAccess.GuardAsync(http, () => next(http)));
 app.UseAuthorization();
@@ -99,6 +101,7 @@ var api = app.MapGroup("/api");
 // Public: the sign-in page shows the name, headline and where to get help.
 api.MapGet("/info", async (Microsoft.Extensions.Options.IOptionsMonitor<Llm.Api.Settings.BrandingOptions> branding,
     Microsoft.Extensions.Options.IOptionsMonitor<Llm.Api.Compliance.NoticeOptions> notice, Llm.Core.Data.AppDbContext db,
+    Microsoft.Extensions.Options.IOptionsMonitor<Llm.Api.Operations.MaintenanceOptions> maintenance,
     Microsoft.Extensions.Options.IOptions<Llm.Api.Operations.CoreIntelOptions> coreIntel, Microsoft.Extensions.Options.IOptions<Llm.Api.Identity.AuthOptions> auth,
     IConfiguration config, CancellationToken ct) =>
 {
@@ -122,6 +125,8 @@ api.MapGet("/info", async (Microsoft.Extensions.Options.IOptionsMonitor<Llm.Api.
         source = b.SourceUrl,
         // What everyone accepts before using the service, shown on the sign-in page too.
         notice = notice.CurrentValue.On ? new { notice.CurrentValue.Title, notice.CurrentValue.Text, notice.CurrentValue.Version } : null,
+        // Maintenance on: what everyone but those who manage the service is shown.
+        maintenance = maintenance.CurrentValue.On ? maintenance.CurrentValue.Shown : null,
     };
 }).AllowAnonymous("The sign-in page's name, headline and help: public.");
 api.MapFallback(() => Results.NotFound()).AllowAnonymous("A plain 404.");

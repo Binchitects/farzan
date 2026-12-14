@@ -96,6 +96,7 @@ export function LoginPage() {
           ) : (
             <CodeStep redirect={redirect} remember={remember} onBack={() => setStep('password')} />
           )}
+          {info.data?.maintenance && <p role="status" className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">Under maintenance: {info.data.maintenance}</p>}
           {info.data?.supportContact && <Support contact={info.data.supportContact} />}
           {info.data?.notice && (
             <details className="mt-4 text-xs text-muted-foreground">

@@ -944,6 +944,17 @@ everything as the features have it, waits until every service is healthy, and on
 something is not healthy, the page stays and the command says what. `./arenactl maintenance status` (and `status`)
 say whether it is on, since when and with what message.
 
+**By itself.** While `upgrade`, `repair --hard`, a rollback or a changed setting (`config`) has the services down,
+the installer puts the same page up and takes it down when they answer again; `--no-maintenance` leaves it out. A page
+you put up with `maintenance on` is left as it is. Upgrading from before 8.1, which had no page, it appears once the
+new files are in place, not during the backup. Should a run be killed with the page up, run it again, or
+`maintenance off`.
+
+**In the app.** To change models or settings while people are kept out, turn on **Settings → Maintenance**: Owners
+and those who may change settings work as always (with a line saying maintenance is on); everyone else sees your
+message, and API keys and coding tools get 503 with it. Nothing is stopped: work already running in the background
+goes on.
+
 `./arenactl stop` stops the whole stack (after a yes; `--yes` without asking) and `./arenactl start` starts it again
 from the images on the host, waiting until it is healthy. Both take services by name (`./arenactl stop app web`).
 The data stays; an installation's own copy does the same: `DIR/deploy/scripts/installer.sh stop --dir DIR`.

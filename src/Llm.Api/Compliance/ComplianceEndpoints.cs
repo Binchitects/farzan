@@ -97,6 +97,7 @@ public static class ComplianceEndpoints
         services.AddScoped<AccessReviews>();
         services.AddScoped<DataRequests>();
         services.Configure<NoticeOptions>(config.GetSection("Notice"));
+        services.Configure<Operations.MaintenanceOptions>(config.GetSection("Maintenance"));
         services.AddScoped<Notice>();
         services.Configure<SecurityOptions>(config.GetSection("Security"));
         services.AddSingleton<SecurityWatch>();

@@ -341,9 +341,10 @@ def stateful(args: list[str]) -> int | None:
             return 0
         if "python -c" in joined:
             out = mount(args, "/out")
-            name = args[-1].split("/out/")[-1].split()[0]
-            with gzip.open(os.path.join(out, name), "wb") as f:
-                f.write(b"a volume\n")
+            # The archive and its list of files.
+            for name in dict.fromkeys(re.findall(r"/out/([\w-][\w.-]*)", args[-1])):
+                with gzip.open(os.path.join(out, name), "wb") as f:
+                    f.write(b"a volume\n")
             print(0)
             return 0
         return 0

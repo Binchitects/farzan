@@ -17,6 +17,8 @@ export interface AppInfo {
   source?: string
   /** The sign-in notice everyone accepts (acceptable use, the privacy notice); null: none. */
   notice?: { title: string; text: string; version: string } | null
+  /** Maintenance on: its message; null: off. */
+  maintenance?: string | null
 }
 
 /** A support contact as a link: an email address becomes mailto:, a web address stays. */

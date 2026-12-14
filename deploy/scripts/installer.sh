@@ -80,6 +80,7 @@
 #   --docker, --podman   the engine (default: the one the installation runs on, else Docker)
 #   --project NAME       the compose project (default: COMPOSE_PROJECT_NAME in .env, else arena)
 #   --yes                no questions, the defaults: for unattended runs
+#   --no-maintenance     upgrade, repair --hard, config: no maintenance page while the services are down
 #   --dry-run            the plan; nothing is written, loaded, started or removed
 #   --log FILE           the log (default DIR/.arena-install/logs/COMMAND-TIME.log; status and
 #                        verify keep one only beside an installation; a dry run, none)
@@ -252,7 +253,7 @@ SETS=()
 DIR="" BUNDLE_ARG="" ENGINE="" PROJECT_ARG="" YES=0 DRY=0 LOG_ARG="" TIMEOUT=15
 DOMAIN_ARG="" EMAIL_ARG="" MODELS_ARG="" DATA_ARG="" MODEL_ARG="" HTTP_ARG="" HTTPS_ARG="" ACME_ARG="" GITLAB_ARG="" GITLAB_TOKEN_FILE=""
 POS=() MESSAGE_ARG="" ALL_ARG=0
-CPU_ONLY=0 WITH_ARG="" WITHOUT_ARG="" KEEP_IMAGES=0 KEEP_FAILED=0 NO_CERT=0 HOSTS=0 SKIP_REQ=0 FIX_REQ=0 PURGE=0 CONFIRM_ARG="" FINAL_BACKUP="" ROLLBACK=0 DEFAULTS_ARG="" NO_ROLLBACK=0 HARD=0 FROM_BACKUP=""
+CPU_ONLY=0 WITH_ARG="" WITHOUT_ARG="" KEEP_IMAGES=0 KEEP_FAILED=0 NO_CERT=0 HOSTS=0 SKIP_REQ=0 FIX_REQ=0 PURGE=0 CONFIRM_ARG="" FINAL_BACKUP="" ROLLBACK=0 DEFAULTS_ARG="" NO_ROLLBACK=0 NO_MAINT=0 HARD=0 FROM_BACKUP=""
 only() { local c; for c in "${@:2}"; do [[ $CMD == "$c" ]] && return 0; done; usage_error "$1 is for ${*:2}"; }
 value() { [[ $2 -gt 1 ]] || usage_error "$1 needs a value"; }
 while [[ $# -gt 0 ]]; do
@@ -297,6 +298,7 @@ while [[ $# -gt 0 ]]; do
     --set) only "$1" install upgrade repair config; value "$1" $#; [[ "$2" =~ ^[A-Z][A-Z0-9_]*= ]] || usage_error "--set is KEY=VALUE (KEY=@FILE reads the value from a file)"; SETS+=("$2"); shift ;;
     --message) only "$1" maintenance; value "$1" $#; MESSAGE_ARG="$2"; shift ;;
     --all) only "$1" maintenance; ALL_ARG=1 ;;
+    --no-maintenance) NO_MAINT=1 ;;
     -h|--help) usage ;;
     -*) usage_error "unknown option: $1" ;;
     *) [[ $CMD == stop || $CMD == start || $CMD == maintenance ]] || usage_error "unknown option: $1"
@@ -742,7 +744,8 @@ sys.stdout.write(o.open(r, timeout=10).read().decode())
 '
 ask_service() {   # ask_service TRAEFIK_HOST SERVICE_URL PATH [TOKEN] -> the answer's body
   local host=$1 inside=$2 path=$3 token=${4:-} hdr=""
-  if command -v curl >/dev/null; then
+  # With the maintenance page up, Traefik answers for every address: the service is asked inside the stack.
+  if command -v curl >/dev/null && [[ ! -f "$DEPLOY/config/traefik/maintenance.yml" ]]; then
     if [[ -n "$token" ]]; then
       hdr="$(mktemp)" && chmod 600 "$hdr" || return 1
       printf 'x-core-intel-admin-token: %s\n' "$token" > "$hdr"
@@ -2427,10 +2430,13 @@ cmd_config() {
   fi
   step "starting again what the settings touch ($ENGINE compose up -d)"
   images_present || die "images are missing: repair from the bundle"
+  # The backup's own settings start nothing again: no page for them.
+  [[ -z "$(printf '%s\n' "${SET_ORDER[@]}" | grep -v '^BACKUP_')" ]] || maint_auto_on "Settings are being changed; Arena will be back in a moment."
   dc up -d --no-build --pull never --remove-orphans > "$STATE/up.log" 2>&1 \
-    || { tail -n 20 "$STATE/up.log" | sed 's/^/    /'; die "$ENGINE compose up failed with them (above): .env keeps them; installer.sh config changes them back"; }
+    || { tail -n 20 "$STATE/up.log" | sed 's/^/    /'; maint_auto_off; die "$ENGINE compose up failed with them (above): .env keeps them; installer.sh config changes them back"; }
   ok "started"
-  wait_healthy || die "the stack is not healthy with the new settings: installer.sh config changes them back, repair puts the rest right"
+  wait_healthy || { maint_auto_off; die "the stack is not healthy with the new settings: installer.sh config changes them back, repair puts the rest right"; }
+  maint_auto_off
   [[ " ${SET_ORDER[*]} " == *" DOMAIN "* ]] && note "the address changed: people sign in at https://$DOMAIN"
   [[ " ${SET_ORDER[*]} " == *" BACKUP_TIME "* ]] && note "the daily backup's time: scripts/backup.sh --install-timer sets it"
   return 0
@@ -3303,7 +3309,8 @@ by_hand() {
   [[ -f "$SNAP/carried-data" ]] && IFS=$'\t' read -r how was < "$SNAP/carried-data"
   [[ $how == renamed ]] && say "  if $DATA_DIR/core-intel is there: mv $DATA_DIR/core-intel $DATA_DIR/${was:-argus}      (the data's folder under $FROM's name)"
   if [[ $started -eq 1 ]]; then
-    say "  $(env_hint) bash $SNAP/backup.sh --deploy $DEPLOY$eng --out $SNAP/data-before-rollback   (the data as it is, kept)"
+    say "  rm -f config/traefik/maintenance.yml   (a maintenance page left up)"
+  say "  $(env_hint) bash $SNAP/backup.sh --deploy $DEPLOY$eng --out $SNAP/data-before-rollback   (the data as it is, kept)"
     say "  $(env_hint) bash $SNAP/backup.sh --deploy $DEPLOY$eng --restore --from $BACKUP --yes"
   fi
   say "  $(dc_hint) up -d --pull never"
@@ -3329,7 +3336,9 @@ restore_record() {
 run_rollback() {   # run_rollback STARTED
   local started=$1 manual asked
   manual="$(marker_get manual)"; asked="$(marker_get asked)"
+  maint_auto_on "Arena is being put back as it was and will be back soon."
   if rollback "$started"; then
+    maint_auto_off
     rm -f "$MARKER"
     if [[ $manual == 1 ]]; then
       state_set version "$FROM" previous "" status installed target ""
@@ -3345,6 +3354,8 @@ run_rollback() {   # run_rollback STARTED
     [[ $asked == 1 ]] && exit 0
     exit 4
   fi
+  # Put right by hand, the page must not stay over what answers again.
+  maint_auto_off
   by_hand "$started"
   exit 5
 }
@@ -3413,6 +3424,7 @@ set_aside_stale_upgrade() {
   FROM="$from"; SNAP="$STATE/rollback/$from"
   put_from_back
   set_record_aside "$from"
+  maint_auto_off
 }
 
 # upgrade --rollback while an upgrade is cut off (Ctrl-C, a lost session): back to FROM as a failed upgrade goes,
@@ -3593,6 +3605,7 @@ cmd_upgrade() {
     [[ $NO_ROLLBACK -eq 1 ]] && marker_set norollback 1
   fi
   state_set status upgrading target "$BVERSION"
+  # Carried on after a cut-off run, a page it left is up already; a new one comes where the services stop.
 
   # From here a failure rolls back.
   local failed=""
@@ -3603,6 +3616,7 @@ cmd_upgrade() {
     load_images upgrade || return 1
     if [[ -z "$BACKUP" ]]; then
       step "backup (scripts/backup.sh: the database, the volumes, .env and config)"
+      maint_auto_on "Arena is being upgraded and will be back soon."
       stop_writers
       backup_sh || { bad "the backup failed (its log is in $BACKUP_DIR)"; return 1; }
       BACKUP="$(ls -1d "$BACKUP_DIR"/20[0-9][0-9]-*_* 2>/dev/null | grep -v '\.part$' | sort | tail -n1)"
@@ -3651,10 +3665,12 @@ cmd_upgrade() {
       backup_sh --restore --from "$FROM_BACKUP" --yes || { bad "restoring $FROM_BACKUP failed"; return 1; }
       carry_restored || return 1
     fi
+    maint_auto_on "Arena is being upgraded and will be back soon."
     start_stack || return 1
     fix_started
     remove_off_containers do
     wait_healthy || return 1
+    maint_auto_off
     check_versions "$BVERSION" || return 1
     step "LiteLLM's database"
     drop_litellm_db do "$FROM"
@@ -3672,6 +3688,7 @@ cmd_upgrade() {
     if [[ "$(marker_get norollback)" == 1 ]]; then
       say "There is no true copy of $FROM to roll back to: the data as it was before this run is in $BACKUP."
       say "Put the cause right, then run repair --hard again."
+      maint_auto_off
       exit 5
     fi
     run_rollback "$started"
@@ -3815,6 +3832,8 @@ cmd_repair() {
   [[ -z "$FROM_BACKUP" || $HARD -eq 1 ]] || usage_error "--from-backup is for repair --hard"
   if [[ $HARD -eq 1 ]]; then cmd_hard_repair; return; fi
   set_aside_stale_upgrade
+  # A page a cut-off run left over a stack with nothing cut off any more.
+  [[ -f "$MARKER" ]] || maint_auto_off
   local iv f sum cur problems=0 svc name st health ref act=do pre
   local -a restored=()
   [[ -f "$DEPLOY/docker-compose.yml" ]] || refuse "no installation in $DIR"
@@ -4396,6 +4415,22 @@ maint_until_page() {
     sleep 2
   done
   return 1
+}
+# The page while the installer itself has the stack down (an upgrade, a rollback, a changed setting): up before, gone
+# after. A page an operator put up (maintenance on) is theirs: left alone. A release before the page has none until
+# its files are in place, and then this is asked again. --no-maintenance: none.
+maint_auto_on() {   # maint_auto_on MESSAGE
+  [[ $NO_MAINT -eq 0 && $DRY -eq 0 && "$(state_get maintenance)" != on ]] || return 0
+  dc --profile maintenance config --services 2>/dev/null | grep -qx maintenance || return 0
+  maint_write_page "$1" "$(date '+%Y-%m-%d %H:%M %Z')"
+  dc --profile maintenance up -d --no-build --pull never --no-deps maintenance >> "$LOG" 2>&1 || { note "no maintenance page: its container did not start ($LOG)"; return 0; }
+  maint_write_route
+}
+maint_auto_off() {
+  [[ "$(state_get maintenance)" != on && -f "$DEPLOY/$MAINT_ROUTE_REL" ]] || return 0
+  [[ $DRY -eq 0 ]] || return 0
+  rm -f -- "${DEPLOY:?}/${MAINT_ROUTE_REL:?}"
+  dc --profile maintenance rm -sf maintenance >> "${LOG:-/dev/null}" 2>&1 || :
 }
 cmd_maintenance() {
   local what="${POS[0]}" since keep svc
