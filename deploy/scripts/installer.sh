@@ -3261,6 +3261,7 @@ rollback() {   # rollback STARTED -> 0 when FROM runs again
   # and .env that open it, before anything is put back; before that, FROM still runs on what it had.
   if [[ $started -eq 1 ]]; then
     dc_down --remove-orphans
+    maint_remove_container
     [[ -n "$BACKUP" && -d "$BACKUP" ]] || { bad "no backup to restore (${BACKUP:-none})"; return 1; }
     if [[ "$(marker_get kept)" != 1 ]]; then
       say "  a backup of the data as it is now, before the restore replaces it"
@@ -3662,6 +3663,7 @@ cmd_upgrade() {
     if [[ -n "$FROM_BACKUP" ]]; then
       step "the data of $FROM_BACKUP"
       dc_down
+      maint_remove_container
       backup_sh --restore --from "$FROM_BACKUP" --yes || { bad "restoring $FROM_BACKUP failed"; return 1; }
       carry_restored || return 1
     fi
@@ -4426,11 +4428,17 @@ maint_auto_on() {   # maint_auto_on MESSAGE
   dc --profile maintenance up -d --no-build --pull never --no-deps maintenance >> "$LOG" 2>&1 || { note "no maintenance page: its container did not start ($LOG)"; return 0; }
   maint_write_route
 }
+# The page's container alone (the route stays). It is in a profile, which "compose down" leaves running, and a release
+# before the page does not know the service: taken away by name, when it is this project's.
+maint_remove_container() {
+  [[ "$(E inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' maintenance 2>/dev/null)" == "$PROJECT" ]] || return 0
+  E rm -f maintenance >/dev/null 2>&1 || :
+}
 maint_auto_off() {
   [[ "$(state_get maintenance)" != on && -f "$DEPLOY/$MAINT_ROUTE_REL" ]] || return 0
   [[ $DRY -eq 0 ]] || return 0
   rm -f -- "${DEPLOY:?}/${MAINT_ROUTE_REL:?}"
-  dc --profile maintenance rm -sf maintenance >> "${LOG:-/dev/null}" 2>&1 || :
+    maint_remove_container
 }
 cmd_maintenance() {
   local what="${POS[0]}" since keep svc

@@ -521,7 +521,8 @@ if [[ $ACTION == restore ]]; then
     vol="$(basename "$a" .tar.gz)"; VOLUMES+=("${vol%.inc}")
   done
   "$ENGINE" image inspect "$HELPER" >/dev/null 2>&1 || die "$HELPER_MISSING"
-  if "$ENGINE" compose ps -q 2>/dev/null | grep -q .; then
+  # The maintenance page's container mounts none of the data: it may stay up.
+  if "$ENGINE" compose ps --services 2>/dev/null | grep -vx maintenance | grep -q .; then
     die "the stack is running. Stop it first: $ENGINE compose down   (volumes are kept)"
   fi
   say "Restoring from $FROM. This OVERWRITES the current volumes$([[ $WITH_CONFIG -eq 1 ]] && echo " and config")."
