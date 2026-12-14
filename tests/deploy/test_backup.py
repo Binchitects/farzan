@@ -300,6 +300,53 @@ def real_compose() -> str | None:
     return docker if ok else None
 
 
+class ChainPruneTests(unittest.TestCase):
+    """Incremental backups name the one before ("base:"): nothing a kept one is built on is removed."""
+
+    def setUp(self):
+        self.s = Sandbox()
+        self.s.write(".env", "DB_PASSWORD=x\n")
+
+    def tearDown(self):
+        self.s.cleanup()
+
+    def make(self, name: str, base: str = ""):
+        self.s.write(f"backups/{name}/MANIFEST", f"backup: {name}\n" + (f"base: {base}\n" if base else ""))
+        self.s.write(f"backups/{name}/SHA256SUMS", "")
+        self.s.write(f"backups/{name}/RESULT", "ok\n")
+
+    def names(self) -> list[str]:
+        return sorted(p.name for p in (self.s.deploy / "backups").iterdir() if p.is_dir())
+
+    def test_The_full_backup_a_kept_incremental_needs_stays_and_older_chains_go(self):
+        self.make("2026-11-01_010000")
+        self.make("2026-11-02_010000", "2026-11-01_010000")
+        self.make("2026-11-08_010000")
+        self.make("2026-11-09_010000", "2026-11-08_010000")
+        self.make("2026-11-10_010000", "2026-11-09_010000")
+        r = self.s.run("backup.sh", "--prune", "--keep", "1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(["2026-11-08_010000", "2026-11-09_010000", "2026-11-10_010000"], self.names())
+
+
+class ScheduledKindTests(unittest.TestCase):
+    """What the timer takes: a full one on BACKUP_FULL_DAY, incrementals the other times, the day's own included."""
+
+    def decide(self, today: str, full_today: bool, kind: str = "full", incremental: str = "1") -> str:
+        script = (Path(__file__).resolve().parents[2] / "deploy" / "scripts" / "backup.sh").read_text()
+        code = script[script.index("if [[ $KIND == full && ${BACKUP_SCHEDULED:-0}"):script.index('BASE=""; FULL_STAMP=""; WHY=""')]
+        preamble = (f"KIND={kind}; INCREMENTAL={incremental}; FULL_DAY=Sun; good_full_today() {{ return {0 if full_today else 1}; }}; "
+                    f"date() {{ echo {today}; }}; BACKUP_SCHEDULED=1\n")
+        return subprocess.run(["bash", "-c", preamble + code + "echo $KIND"], capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_A_week_of_the_two_timers_is_one_full_and_seven_incrementals(self):
+        week = [self.decide("Sun", False)] + [self.decide("Sun", True)] + [self.decide(d, False) for d in "Mon Tue Wed Thu Fri Sat".split()]
+        self.assertEqual(["full"] + ["incremental"] * 7, week)
+
+    def test_Without_incrementals_every_scheduled_one_is_full(self):
+        self.assertEqual("full", self.decide("Tue", True, incremental="0"))
+
+
 class ComposeMountTests(unittest.TestCase):
     """The app mounts BACKUP_DIR (Admin -> Storage): every value backup.sh takes is the same folder there."""
 
@@ -370,7 +417,7 @@ class SnapshotTests(unittest.TestCase):
             (src / "imagegen.json").write_text("{}")
             out = Path(d) / "out.tar.gz"
             # A pipe opened for reading waits for a writer: before the fix, this never ended.
-            r = subprocess.run([sys.executable, "-c", code.replace('"/src"', repr(str(src))), str(out)], capture_output=True, text=True, timeout=30)
+            r = subprocess.run([sys.executable, "-c", code.replace('"/src"', repr(str(src))), str(out), str(Path(d) / "files.gz")], capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(r.stdout.strip(), "1")
             with tarfile.open(out) as tar:

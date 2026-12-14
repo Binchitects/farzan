@@ -57,6 +57,9 @@ BACKUP_DIR           | Backups       | path    | ./backups     | Where backups g
 BACKUP_COPY_DIR      | Backups       | path    | -             | A second copy of each backup (another disk)
 BACKUP_KEEP          | Backups       | number  | 14            | How many backups are kept
 BACKUP_TIME          | Backups       | time    | 03:30         | When the daily backup runs (scripts/backup.sh --install-timer)
+BACKUP_INCREMENTAL   | Backups       | choice:1/0 | 1          | The daily backups are incremental between the week's full ones (0: every one full)
+BACKUP_FULL_DAY      | Backups       | choice:Mon/Tue/Wed/Thu/Fri/Sat/Sun | Sun | The day of the week's full backup
+BACKUP_FULL_TIME     | Backups       | time    | 01:00         | When that full backup runs
 GPU_POWER_LIMIT_W    | Power and heat | number | -             | Watts per GPU (empty: the card's own)
 CPU_POWER_LIMIT_W    | Power and heat | number | -             | CPU package watts (Intel; empty: the firmware's)
 THERMAL_POLICY       | Power and heat | choice:on/off | on      | While a GPU or the CPU runs hot, its cap steps down

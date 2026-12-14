@@ -29,7 +29,7 @@ public sealed record FolderSize(string Name, long Bytes);
 /// <param name="Name">When it began, in the host's local time: a zone the app does not know.</param>
 /// <param name="At">When it began, as its MANIFEST says in UTC; null for a backup from before scripts/backup.sh wrote that.</param>
 /// <param name="Encrypted">Its MANIFEST says it is encrypted (BACKUP_KEY_FILE).</param>
-public sealed record Backup(string Name, long Bytes, DateTimeOffset? At, string? Result, bool Latest, bool Encrypted = false);
+public sealed record Backup(string Name, long Bytes, DateTimeOffset? At, string? Result, bool Latest, bool Encrypted = false, string? Base = null);
 
 /// <summary>The backups folder as the app sees it (read only).</summary>
 /// <param name="State">ok, missing (not mounted) or unreadable (another user's).</param>
@@ -276,7 +276,7 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
             }
             if (e is DirectoryInfo d && BackupName().IsMatch(d.Name))
             {
-                backups.Add(new Backup(d.Name, cache.Bytes(d.FullName), Started(d.FullName), Result(d.FullName), d.Name == latest, Encrypted(d.FullName)));
+                backups.Add(new Backup(d.Name, cache.Bytes(d.FullName), Started(d.FullName), Result(d.FullName), d.Name == latest, Encrypted(d.FullName), BaseOf(d.FullName)));
             }
             else
             {
@@ -287,11 +287,36 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
         return new BackupReport(dir, "ok", backups.Sum(b => b.Bytes), other, backups);
     }
 
-    /// <summary>The backups beyond the newest <paramref name="keep"/>, never the latest one nor the newest that ended well.</summary>
+    /// <summary>The backups beyond the newest <paramref name="keep"/>, never the latest one nor the newest that ended well,
+    /// nor one a kept incremental backup is built on (backup.sh --prune keeps the same).</summary>
     public static IReadOnlyList<Backup> Beyond(BackupReport report, int keep)
     {
         var newestOk = report.Backups.FirstOrDefault(b => b.Result == "ok")?.Name;
-        return [.. report.Backups.Skip(Math.Max(1, keep)).Where(b => !b.Latest && b.Name != newestOk)];
+        var byName = report.Backups.ToDictionary(b => b.Name, StringComparer.Ordinal);
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var kept in report.Backups.Where((b, i) => i < Math.Max(1, keep) || b.Latest || b.Name == newestOk))
+        {
+            for (var b = kept; b is not null && needed.Add(b.Name); b = b.Base is { } on ? byName.GetValueOrDefault(on) : null)
+            {
+            }
+        }
+        return [.. report.Backups.Where(b => !needed.Contains(b.Name))];
+    }
+
+    /// <summary>The backup an incremental one is built on, from its MANIFEST; null for a full one.</summary>
+    private static string? BaseOf(string dir)
+    {
+        const string Key = "base: ";
+        try
+        {
+            var path = Path.Combine(dir, "MANIFEST");
+            var line = File.Exists(path) ? File.ReadLines(path).FirstOrDefault(l => l.StartsWith(Key, StringComparison.Ordinal)) : null;
+            return line?[Key.Length..].Trim();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static string? Result(string dir)

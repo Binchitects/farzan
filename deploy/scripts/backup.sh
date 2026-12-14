@@ -6,7 +6,8 @@
 #   ./scripts/backup.sh                          one complete (full) backup now
 #   ./scripts/backup.sh --incremental            only what changed since the last backup (a full one where there
 #                                                is nothing sound to build on)
-#   ./scripts/backup.sh --scheduled              what the timer runs: full on BACKUP_FULL_DAY, else incremental
+#   ./scripts/backup.sh --scheduled              what the timer runs (BACKUP_SCHEDULED=1): full on BACKUP_FULL_DAY,
+#                                                else incremental
 #   ./scripts/backup.sh --list                   the backups present
 #   ./scripts/backup.sh --verify [DIR]           check a backup (default: latest) against its checksums
 #   ./scripts/backup.sh --prune [--keep N]       remove the backups beyond the newest N (default BACKUP_KEEP) now:
@@ -391,7 +392,8 @@ Type=oneshot
 User=${RUN_USER}
 WorkingDirectory=${ROOT}
 $([[ $ENGINE == podman ]] && echo "$NEEDS")
-ExecStart=${ROOT}/scripts/backup.sh$([[ $ENGINE == podman ]] && echo " --podman") --scheduled
+Environment=BACKUP_SCHEDULED=1
+ExecStart=${ROOT}/scripts/backup.sh$([[ $ENGINE == podman ]] && echo " --podman")
 Nice=10
 IOSchedulingClass=idle
 EOF
@@ -665,6 +667,7 @@ find_base() {
   (( $(date +%s) - started < CHAIN_DAYS * 86400 )) || { WHY="the full backup is over $CHAIN_DAYS days old"; return 1; }
   BASE="$(basename "$d")"; FULL_STAMP="$(basename "$full")"
 }
+if [[ $KIND == full && ${BACKUP_SCHEDULED:-0} == 1 ]]; then KIND=scheduled; fi
 if [[ $KIND == scheduled ]]; then
   KIND=incremental
   [[ $INCREMENTAL == 1 ]] || KIND=full

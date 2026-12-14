@@ -15,6 +15,15 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.8.0 (unreleased)
+
+### :sparkles: New features & Enhancements
+
+- **Incremental backups**: a full one each week and an incremental one every day (`BACKUP_FULL_DAY`,
+  `BACKUP_FULL_TIME`, `BACKUP_INCREMENTAL`). A restore from an incremental brings in the whole chain.
+- **Faster backups**: compression on several cores, and what does not shrink is stored as it is. A full backup of
+  a 5 GB stack went from 137 s to 30 s; an incremental of it took 6 s.
+
 ## v8.7.1 (2026-12-14)
 
 ### :sparkles: New features & Enhancements

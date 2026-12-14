@@ -233,7 +233,7 @@ public sealed partial class StorageCleanups(AppDbContext db, StorageFiles files,
         var warnings = new List<string>();
         if (report.Backups.Count > 0)
         {
-            warnings.Add($"The newest {keep} stay, and always the latest one and the newest that ended well.");
+            warnings.Add($"The newest {keep} stay, and always the latest one and the newest that ended well; a full backup stays while a kept incremental one is built on it.");
         }
         if (since is { } start)
         {

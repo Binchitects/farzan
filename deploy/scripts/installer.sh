@@ -2619,6 +2619,13 @@ schedule_backups() {
   if said="$(backup_sh --install-timer 2>&1)"; then ok "the daily backup: ${said%%$'\n'*}"
   else note "the daily backup was not set: ${said##*$'\n'} ($how)"; fi
 }
+# A timer an earlier release made: made again, so it takes the incrementals and the week's full one.
+refresh_schedule() {
+  local unit="${BACKUP_UNIT_DIR:-/etc/systemd/system}/${PROJECT}-backup.timer"
+  [[ -f "$unit" ]] || return 0
+  # BACKUP_SCRIPT may be the rollback's copy: the timer runs the installed one.
+  BACKUP_SCRIPT="" schedule_backups
+}
 unlink_cli() {
   local l
   for l in "${ARENA_CLI_DIR:-/usr/local/bin}/arenactl" "$HOME/.local/bin/arenactl"; do
@@ -3689,6 +3696,7 @@ cmd_upgrade() {
   read_settings
   MODEL_WAITING="$(model_waits | xargs)"
   say ""
+  refresh_schedule
   say "$([[ $HARD -eq 1 ]] && echo "Hard repair done: $BVERSION runs, with the data as it was$([[ -n "$FROM_BACKUP" ]] && echo " in $FROM_BACKUP")" || echo "Upgraded from $FROM to $BVERSION")$([[ -n "$MODEL_WAITING" ]] && echo ": healthy, waiting for models ($MODEL_WAITING; below)"). The backup from before it: $BACKUP"
   say "  features: $(feat_count)"
   say "  .env: $(cat "$SNAP/env-added" 2>/dev/null | grep -c .) key(s) added$([[ -s "$SNAP/env-added" ]] && echo " ($(tr '\n' ' ' < "$SNAP/env-added" | sed 's/ $//'))")"

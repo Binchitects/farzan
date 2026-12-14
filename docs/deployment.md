@@ -952,7 +952,7 @@ The data stays; an installation's own copy does the same: `DIR/deploy/scripts/in
 
 `./arenactl backup` backs up the database (a consistent dump), every named
 volume and the configuration into `backups/`; `sudo ./arenactl backup schedule
-03:30` runs it each day at 03:30 (or `hourly`, `"every 6h"`, `"Mon,Thu 02:00"`,
+03:30` runs it each day at 03:30 (incremental, with one full backup a week) (or `hourly`, `"every 6h"`, `"Mon,Thu 02:00"`,
 `weekly`, any systemd calendar), `./arenactl backup schedule show` says when it
 runs next and how the last one ended, and `sudo ./arenactl backup schedule off`
 stops it. It runs the installation's own
@@ -961,6 +961,22 @@ installation and no checkout, run `scripts/backup.sh` in its `deploy/` with the
 same options. A new installation the installer made as root, on a host with
 systemd, has the daily timer already; without root, the installer says the
 command to run.
+**Incremental backups.** The timer takes one **full** backup a week
+(`BACKUP_FULL_DAY` at `BACKUP_FULL_TIME`, Sunday 01:00) and an **incremental**
+one at `BACKUP_TIME` every day, the full backup's day included: a week is one
+full and seven incrementals. An incremental holds only the files changed since
+the backup before it; the database is dumped whole each time, and a SQLite
+database that changed is taken whole. Restore one as any other: it brings in
+the full backup and each incremental up to it, which must all be beside it.
+Pruning never removes a backup a kept incremental needs, so a few more than
+`BACKUP_KEEP` may stay. A full backup is taken instead where there is nothing
+sound to build on: none yet, a failed or missing one in the chain, a full one
+over 8 days old, a restore since, or another encryption key.
+`BACKUP_INCREMENTAL=0` makes every scheduled backup full; `backup.sh` run by
+hand, and the one the installer takes before an upgrade, are always full.
+`./arenactl backup --incremental` takes one now. A second copy
+(`BACKUP_COPY_DIR`) gets the whole chain.
+
 Models are not backed up: they are in `MODELS_DIR` and can be fetched again.
 `BACKUP_DIR`, `BACKUP_COPY_DIR` (a verified second copy on another disk),
 `BACKUP_KEEP`, `BACKUP_INCLUDE_LOGS` and `BACKUP_TIME` in `.env` change where,
