@@ -15,6 +15,8 @@ public sealed class MaintenanceTests(AppFixture app)
         await using var f = app.Create(app.ConnectionStringFor("maintenance_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway());
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var visitor = new TestBrowser(f);
+        var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = "pat", email = "pat@example.test" }));
+        var person = await new TestBrowser(f).SignedInAsync("pat", made.GetProperty("password").GetString()!);
         await StatusAssert.Is(HttpStatusCode.OK, await admin.Http.PutAsJsonAsync(new Uri("/api/admin/config", UriKind.Relative),
             new { changes = new[] { new { key = "Maintenance:On", value = "true" }, new { key = "Maintenance:Message", value = "Back at noon." } } }));
 
@@ -22,6 +24,7 @@ public sealed class MaintenanceTests(AppFixture app)
         Assert.Equal("Back at noon.", info.GetProperty("maintenance").GetString());
         // The admin works as always.
         await StatusAssert.Is(HttpStatusCode.OK, await admin.GetAsync("/api/admin/people"));
+        await StatusAssert.Is(HttpStatusCode.ServiceUnavailable, await person.GetAsync("/api/chats"));
         // Anyone else, and keys, are told.
         var refused = await visitor.GetAsync("/api/admin/people");
         await StatusAssert.Is(HttpStatusCode.ServiceUnavailable, refused);

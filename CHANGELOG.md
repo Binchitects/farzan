@@ -22,7 +22,7 @@ Sections used:
 - **Incremental backups**: a full one each week and an incremental one every day (`BACKUP_FULL_DAY`,
   `BACKUP_FULL_TIME`, `BACKUP_INCREMENTAL`). A restore from an incremental brings in the whole chain.
 - **Faster backups**: compression on several cores, and what does not shrink is stored as it is. A full backup of
-  a 5 GB stack went from 137 s to 30 s; an incremental of it took 6 s.
+  a copy of a 5 GB stack's files (no database dump) went from 137 s to 30 s; an incremental of it took 6 s.
 - **Maintenance mode in the app** (Settings → Maintenance): Owners and those who change settings work on; everyone
   else, and API keys, get your message.
 - **The maintenance page by itself** while an upgrade, a hard repair, a rollback or a changed setting has the services

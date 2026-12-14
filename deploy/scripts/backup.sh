@@ -534,7 +534,7 @@ if [[ $ACTION == restore ]]; then
     say "==> config (written through links, so files land where the live ones are)"
     cp "$FROM/config/.env" .env
     while IFS= read -r f; do
-      rel="${f#"$FROM/config/stack-config/"}"; mkdir -p "$CFG/$(dirname "$rel")"; cp -p "$f" "$CFG/$rel"
+      rel="${f#"$FROM/config/stack-config/"}"; [[ "$rel" == traefik/maintenance.yml ]] && continue; mkdir -p "$CFG/$(dirname "$rel")"; cp -p "$f" "$CFG/$rel"
     done < <(find "$FROM/config/stack-config" -type f)
     for f in "$FROM"/config/compose/*; do
       [[ -f "$f" ]] || continue
@@ -704,6 +704,9 @@ for f in "${CFILES[@]}"; do
 done
 [[ ${#CFILES[@]} -eq 0 ]] && cp docker-compose.yml "$OUT/config/compose/"
 cp -rL "$CFG" "$OUT/config/stack-config" 2>/dev/null || fail "config/ (a link that points nowhere?)"
+# The maintenance page's route and files are of the moment (an upgrade takes its backup with the page up):
+# restored, the route would answer every address with a page that is not running.
+rm -rf "${OUT:?}/config/stack-config/maintenance" "${OUT:?}/config/stack-config/traefik/maintenance.yml"
 { git -C "$ROOT" rev-parse HEAD; git -C "$ROOT" status --short; } > "$OUT/config/git-state.txt" 2>/dev/null || true
 git -C "$ROOT" diff > "$OUT/config/git-local-changes.patch" 2>/dev/null || true
 say "  $(find "$OUT/config" -type f | wc -l) files (.env, $(ls "$OUT/config/compose" | wc -l) compose file(s), config/ with links followed)"

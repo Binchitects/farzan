@@ -318,6 +318,17 @@ class ChainPruneTests(unittest.TestCase):
     def names(self) -> list[str]:
         return sorted(p.name for p in (self.s.deploy / "backups").iterdir() if p.is_dir())
 
+    def test_The_maintenance_page_of_the_moment_is_not_in_a_backup(self):
+        self.s.write("config/traefik/maintenance.yml", "http: {}\n")
+        self.s.write("config/traefik/routes.yml", "http: {}\n")
+        self.s.write("config/maintenance/index.html", "back soon\n")
+        self.s.run("backup.sh")
+        [made] = [p for p in (self.s.deploy / "backups").iterdir() if p.is_dir() and p.name.startswith("20")]
+        kept = made / "config" / "stack-config"
+        self.assertTrue((kept / "traefik" / "routes.yml").exists())
+        self.assertFalse((kept / "traefik" / "maintenance.yml").exists())
+        self.assertFalse((kept / "maintenance").exists())
+
     def test_The_full_backup_a_kept_incremental_needs_stays_and_older_chains_go(self):
         self.make("2026-11-01_010000")
         self.make("2026-11-02_010000", "2026-11-01_010000")

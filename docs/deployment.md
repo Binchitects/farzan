@@ -952,7 +952,8 @@ new files are in place, not during the backup. Should a run be killed with the p
 
 **In the app.** To change models or settings while people are kept out, turn on **Settings → Maintenance**: Owners
 and those who may change settings work as always (with a line saying maintenance is on); everyone else sees your
-message, and API keys and coding tools get 503 with it. Nothing is stopped: work already running in the background
+message, and API keys and coding tools get 503 with it, as do plugin and GitLab webhooks (their senders try again).
+Signing in, single sign-on to other apps and SCIM stay. Nothing is stopped: work already running in the background
 goes on.
 
 `./arenactl stop` stops the whole stack (after a yes; `--yes` without asking) and `./arenactl start` starts it again

@@ -71,6 +71,8 @@ if [[ -z "$FROM" ]]; then
 fi
 [[ -d "$FROM" ]] || die "no backup at $FROM"
 FROM="$(cd "$FROM" && pwd)"
+# What is restored: the backup where it lies (an incremental needs those beside it; backup.sh opens them itself).
+SOURCE="$FROM"
 # An encrypted backup (BACKUP_KEY_FILE) is checked through its plain copy, opened in the work folder and removed with it.
 ENCRYPTED=0; grep -q '^encrypted: ' "$FROM/MANIFEST" 2>/dev/null && ENCRYPTED=1
 if [[ $ENCRYPTED -eq 0 ]]; then
@@ -138,7 +140,7 @@ say "  it holds $(python3 -c 'import json, sys; f = json.load(open(sys.argv[1]))
 
 say "==> restored with scripts/backup.sh --restore, into $PROJECT"
 STARTED=1
-tp_run "$ROOT/scripts/backup.sh" --restore --from "$FROM" --yes || die "the restore failed"
+tp_run "$ROOT/scripts/backup.sh" --restore --from "$SOURCE" --yes || die "the restore failed"
 
 say "==> $TP_CORE up"
 # shellcheck disable=SC2086

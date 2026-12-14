@@ -2629,8 +2629,10 @@ schedule_backups() {
 refresh_schedule() {
   local unit="${BACKUP_UNIT_DIR:-/etc/systemd/system}/${PROJECT}-backup.timer"
   [[ -f "$unit" ]] || return 0
+  # As the user it ran as: backups made root's are ones the app cannot read.
+  local user; user="$(sed -n 's/^User=//p' "${unit%.timer}.service" 2>/dev/null)"
   # BACKUP_SCRIPT may be the rollback's copy: the timer runs the installed one.
-  BACKUP_SCRIPT="" schedule_backups
+  BACKUP_SCRIPT="" SUDO_USER="${user:-${SUDO_USER:-root}}" schedule_backups
 }
 unlink_cli() {
   local l
@@ -4433,6 +4435,8 @@ maint_auto_on() {   # maint_auto_on MESSAGE
 # The page's container alone (the route stays). It is in a profile, which "compose down" leaves running, and a release
 # before the page does not know the service: taken away by name, when it is this project's.
 maint_remove_container() {
+  # An operator's page (maintenance on) stays through what the installer does.
+  [[ "$(state_get maintenance)" != on ]] || return 0
   [[ "$(E inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' maintenance 2>/dev/null)" == "$PROJECT" ]] || return 0
   E rm -f maintenance >/dev/null 2>&1 || :
 }
