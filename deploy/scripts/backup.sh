@@ -3,12 +3,15 @@
 # Copyright (C) 2026 Binchitects
 # Back up everything a restore needs, by itself, into BACKUP_DIR.
 #
-#   ./scripts/backup.sh                          one complete backup now (what the timer runs)
+#   ./scripts/backup.sh                          one complete (full) backup now
+#   ./scripts/backup.sh --incremental            only what changed since the last backup (a full one where there
+#                                                is nothing sound to build on)
+#   ./scripts/backup.sh --scheduled              what the timer runs: full on BACKUP_FULL_DAY, else incremental
 #   ./scripts/backup.sh --list                   the backups present
 #   ./scripts/backup.sh --verify [DIR]           check a backup (default: latest) against its checksums
 #   ./scripts/backup.sh --prune [--keep N]       remove the backups beyond the newest N (default BACKUP_KEEP) now:
 #                                                never the latest, nor the newest that ended well
-#   sudo ./scripts/backup.sh --install-timer     run it daily through systemd (at BACKUP_TIME)
+#   sudo ./scripts/backup.sh --install-timer     run it through systemd: daily at BACKUP_TIME, and the week's full
 #   sudo ./scripts/backup.sh schedule WHEN [--keep N] [--copy-dir DIR]
 #                                                when it runs, through systemd, saved in .env (BACKUP_TIME, BACKUP_KEEP,
 #                                                BACKUP_COPY_DIR): WHEN is 03:30 (each day then), hourly, "every 6h",
@@ -35,6 +38,9 @@
 #   BACKUP_KEEP           how many backups to keep                default 14
 #   BACKUP_INCLUDE_LOGS   1 = also Loki logs, Prometheus metrics  default 1
 #   BACKUP_TIME           when the timer runs it (systemd): HH:MM each day, or a systemd calendar  default 03:30
+#   BACKUP_INCREMENTAL    1 = incrementals between the full ones; 0 = every scheduled backup full  default 1
+#   BACKUP_FULL_DAY       the weekday of the week's full backup (Mon..Sun)  default Sun
+#   BACKUP_FULL_TIME      when that day's full backup runs (HH:MM)          default 01:00
 #   BACKUP_KEY_FILE       encrypt each backup with the key in this file (AES-256, its key stretched by PBKDF2):
 #                         make one with  openssl rand -base64 48 > /root/arena-backup.key && chmod 600 /root/arena-backup.key
 #                         and keep a copy where the backups are not: without it, they cannot be opened   default none
@@ -45,6 +51,10 @@
 #   volumes/<name>.tar.gz  every other named volume. SQLite databases inside them (chats,
 #                          the core-intel index and audit) are copied
 #                          with SQLite's online backup, so a write in progress cannot tear them.
+#   volumes/<name>.files.gz  every file the volume held then, with its size and times
+#   volumes/<name>.inc.tar.gz  in an incremental backup: only the files changed since the one before it
+#                          (MANIFEST's "base:"), which a restore needs with it, back to the full backup.
+#                          The database is dumped whole each time; a SQLite database that changed is taken whole.
 #   config/                .env, every compose file named in COMPOSE_FILE, and config/
 #                          (Traefik's routes, Prometheus's rules, the other files compose mounts).
 #   MANIFEST, SHA256SUMS   what was taken, from which commit, when it started (UTC); a checksum
@@ -93,6 +103,12 @@ BACKUP_DIR="$(env_get BACKUP_DIR)"; BACKUP_DIR="${BACKUP_DIR:-./backups}"
 KEEP="$(env_get BACKUP_KEEP)"; KEEP="${KEEP:-14}"
 INCLUDE_LOGS="$(env_get BACKUP_INCLUDE_LOGS)"; INCLUDE_LOGS="${INCLUDE_LOGS:-1}"
 BACKUP_TIME="$(env_get BACKUP_TIME)"; BACKUP_TIME="${BACKUP_TIME:-03:30}"
+INCREMENTAL="$(env_get BACKUP_INCREMENTAL)"; INCREMENTAL="${INCREMENTAL:-1}"
+FULL_DAY="$(env_get BACKUP_FULL_DAY)"; FULL_DAY="${FULL_DAY:-Sun}"
+FULL_TIME="$(env_get BACKUP_FULL_TIME)"; FULL_TIME="${FULL_TIME:-01:00}"
+# A chain of incrementals is not built on a full backup older than this (days): a week's and a day's grace.
+CHAIN_DAYS=8
+JOBS="$(nproc 2>/dev/null || echo 2)"; (( JOBS > 8 )) && JOBS=8
 PG_USER=arena
 # The image cpu-temp-exporter already runs: on an air-gapped host a backup must
 # not need an image that was never pulled (or was pruned as unused). It is never pulled.
@@ -108,10 +124,13 @@ case "$COPY_DIR" in ""|/*) ;; *) COPY_DIR="$ROOT/${COPY_DIR#./}" ;; esac
 SKIP_VOLUMES=" audio acme sandbox blender lean postgres media-status vllm-status valkey "
 LOG_VOLUMES=" loki prometheus alertmanager "
 
-ACTION=backup; FROM=""; WITH_CONFIG=0; VERIFY_DIR=""; YES=0; OPEN_TO=""; WHEN=""; KEEP_SET=""; COPY_SET=""
+ACTION=backup; KIND=full; FROM=""; WITH_CONFIG=0; VERIFY_DIR=""; YES=0; OPEN_TO=""; WHEN=""; KEEP_SET=""; COPY_SET=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list) ACTION=list; shift ;;
+    --full) KIND=full; shift ;;
+    --incremental) KIND=incremental; shift ;;
+    --scheduled) KIND=scheduled; shift ;;
     --verify) ACTION=verify; shift; if [[ $# -gt 0 && "${1:0:2}" != "--" ]]; then VERIFY_DIR="$1"; shift; fi ;;
     --install-timer) ACTION=timer; shift ;;
     schedule|--schedule) ACTION=schedule; shift
@@ -139,12 +158,13 @@ compose_volumes() { "$ENGINE" compose config --volumes 2>/dev/null; }
 verify_dir() {   # verify_dir <backup dir>
   local dir=$1
   [[ -f "$dir/SHA256SUMS" ]] || { say "  $dir: no SHA256SUMS"; return 1; }
-  (cd "$dir" && sha256sum -c --quiet SHA256SUMS) || { say "  $dir: CHECKSUM MISMATCH"; return 1; }
+  (cd "$dir" && xargs -d '\n' -n1 -P "$JOBS" sh -c 'printf "%s\n" "$1" | sha256sum -c --quiet -' sh < SHA256SUMS) \
+    || { say "  $dir: CHECKSUM MISMATCH"; return 1; }
   local f
   if is_encrypted "$dir"; then
     # Without its key here, the checksums are what can be checked: the backup is whole, if not readable.
     [[ -n "$KEY_FILE" && -r "$KEY_FILE" ]] || { say "  $dir: encrypted; the checksums match (without BACKUP_KEY_FILE here, nothing is opened)"; return 0; }
-    for f in "$dir"/postgres.sql.gz.enc "$dir"/volumes/*.tar.gz.enc "$dir"/config.tar.gz.enc; do
+    for f in "$dir"/postgres.sql.gz.enc "$dir"/volumes/*.gz.enc "$dir"/config.tar.gz.enc; do
       [[ -f "$f" ]] || continue
       open_stream "$f" 2>/dev/null | gzip -t 2>/dev/null || { say "  $dir: $(basename "$f") does not open with BACKUP_KEY_FILE, or is corrupt"; return 1; }
     done
@@ -154,10 +174,12 @@ verify_dir() {   # verify_dir <backup dir>
     fi
     return 0
   fi
-  for f in "$dir"/postgres.sql.gz "$dir"/volumes/*.tar.gz; do
-    [[ -f "$f" ]] || continue
-    gzip -t "$f" 2>/dev/null || { say "  $dir: corrupt archive $(basename "$f")"; return 1; }
-  done
+  local -a archives=()
+  for f in "$dir"/postgres.sql.gz "$dir"/volumes/*.gz; do [[ -f "$f" ]] && archives+=("$f"); done
+  if (( ${#archives[@]} )); then
+    printf '%s\0' "${archives[@]}" | xargs -0 -n1 -P "$JOBS" sh -c 'gzip -t "$1" 2>/dev/null || { echo "  corrupt archive $1"; exit 1; }' sh \
+      || { say "  $dir: corrupt archive (above)"; return 1; }
+  fi
   if [[ -f "$dir/postgres.sql.gz" ]]; then
     zcat "$dir/postgres.sql.gz" | tail -n 5 | grep -q "PostgreSQL database cluster dump complete" \
       || { say "  $dir: postgres dump is incomplete"; return 1; }
@@ -195,7 +217,22 @@ open_backup() {   # open_backup <encrypted dir> <out>
   (cd "$out" && find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS)
 }
 
-latest_backup() { ls -1d "$BACKUP_DIR"/20[0-9][0-9]-*_* 2>/dev/null | sort | tail -n1; }
+latest_backup() { ls -1d "$BACKUP_DIR"/20[0-9][0-9]-*_* 2>/dev/null | grep -v '\.part$' | sort | tail -n1; }
+
+# An incremental backup needs the ones before it, back to a full one: each names the one before ("base:"), beside it.
+manifest_get() { sed -n "s/^$2: //p" "$1/MANIFEST" 2>/dev/null | head -n1; }
+chain_of() {   # chain_of <backup dir>: that folder, then those it needs, newest first; fails where one is not there
+  local d=${1%/} base
+  while :; do
+    printf '%s\n' "$d"
+    base="$(manifest_get "$d" base)"
+    [[ -n "$base" ]] || return 0
+    [[ "$base" =~ ^20[0-9-]+_[0-9]+$ && "$base" < "$(basename "$d")" && -f "$(dirname "$d")/$base/SHA256SUMS" ]] || return 1
+    d="$(dirname "$d")/$base"
+  done
+}
+# The backups a set of backups cannot do without: themselves and all they are built on.
+needed_by() { local d; for d in "$@"; do chain_of "$d" || :; done | sort -u; }
 
 # A folder the backups go to: made private when it is ours. The app mounts BACKUP_DIR,
 # and Docker makes a missing folder it mounts root's: an empty one we may not write in
@@ -238,7 +275,9 @@ if [[ $ACTION == list ]]; then
   for where in "$BACKUP_DIR" ${COPY_DIR:+"$COPY_DIR"}; do
     say "Backups in $where (keeping $KEEP):"
     for d in $(ls -1d "$where"/20[0-9][0-9]-*_* 2>/dev/null | grep -v '\.part$' | sort); do
-      printf '  %s  %6s  %s\n' "$(basename "$d")" "$(du -sh "$d" 2>/dev/null | cut -f1)" "$(cat "$d/RESULT" 2>/dev/null)"
+      kind="$(manifest_get "$d" kind)"; base="$(manifest_get "$d" base)"
+      printf '  %s  %6s  %-11s %s%s\n' "$(basename "$d")" "$(du -sh "$d" 2>/dev/null | cut -f1)" "${kind:-full}" "$(cat "$d/RESULT" 2>/dev/null)" \
+        "$([[ -n "$base" ]] && echo "  on $base")"
     done
   done
   exit 0
@@ -266,8 +305,11 @@ if [[ $ACTION == prune ]]; then
       if [[ "$(head -n1 "$d/RESULT" 2>/dev/null)" == ok ]]; then good="${d##*/}"; break; fi
     done
     removed=0
+    mapfile -t need < <(needed_by "${all[@]:0:KEEP}" ${latest:+"$where/$latest"} ${good:+"$where/$good"})
     for d in "${all[@]:KEEP}"; do
       case "${d##*/}" in "$latest"|"$good") continue ;; esac
+      # An incremental that is kept needs it.
+      printf '%s\n' "${need[@]}" | grep -qxF "$d" && continue
       rm -rf "$d" && say "  removed old backup $d" && removed=$((removed+1))
     done
     say "$where: kept the newest $KEEP$([[ -n "$good" ]] && echo " and $good (the newest that ended well)"), removed $removed"
@@ -311,6 +353,11 @@ env_put() {   # env_put KEY VALUE
 # BACKUP_UNIT_DIR is for its tests: the unit files in a folder of theirs, with no root.
 UNIT_DIR="${BACKUP_UNIT_DIR:-/etc/systemd/system}"
 need_root() { [[ $EUID -eq 0 || -n "${BACKUP_UNIT_DIR:-}" ]] || die "a schedule is systemd's: sudo $0 $1"; }
+full_calendar() {   # the week's full backup, as systemd has it
+  [[ "$FULL_DAY" =~ ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$ ]] || die "BACKUP_FULL_DAY is one of Mon Tue Wed Thu Fri Sat Sun (not '$FULL_DAY')"
+  [[ "$FULL_TIME" =~ ^([01]?[0-9]|2[0-3]):[0-5][0-9]$ ]] || die "BACKUP_FULL_TIME is HH:MM (not '$FULL_TIME')"
+  printf '%s *-*-* %s:00' "$FULL_DAY" "$FULL_TIME"
+}
 install_timer() {   # writes and starts PROJECT-backup.timer at CAL
   need_root "$([[ $ACTION == schedule ]] && echo "schedule \"$WHEN\"" || echo --install-timer)"
   command -v systemctl >/dev/null 2>&1 || die "no systemd here: run $0 from the host's own scheduler (cron: $0 >> /var/log/${PROJECT}-backup.log 2>&1)"
@@ -344,7 +391,7 @@ Type=oneshot
 User=${RUN_USER}
 WorkingDirectory=${ROOT}
 $([[ $ENGINE == podman ]] && echo "$NEEDS")
-ExecStart=${ROOT}/scripts/backup.sh$([[ $ENGINE == podman ]] && echo " --podman")
+ExecStart=${ROOT}/scripts/backup.sh$([[ $ENGINE == podman ]] && echo " --podman") --scheduled
 Nice=10
 IOSchedulingClass=idle
 EOF
@@ -354,6 +401,7 @@ Description=${PROJECT}: backup (${CAL})
 
 [Timer]
 OnCalendar=${CAL}
+$([[ $INCREMENTAL == 1 ]] && echo "OnCalendar=$(full_calendar)")
 Persistent=true
 RandomizedDelaySec=5min
 
@@ -363,6 +411,7 @@ EOF
   systemctl daemon-reload && systemctl enable --now "${PROJECT}-backup.timer" >/dev/null || die "systemd did not take ${PROJECT}-backup.timer"
   # A timer already there takes its new calendar now, not at its next start.
   systemctl restart "${PROJECT}-backup.timer" >/dev/null 2>&1 || :
+  [[ $INCREMENTAL == 1 ]] && say "  incremental backups, and a full one each ${FULL_DAY} at ${FULL_TIME}"
   say "  ${PROJECT}-backup.timer: ${CAL}, as ${RUN_USER}; keeps the newest ${KEEP}$([[ -n "$COPY_DIR" ]] && echo ", a copy in $COPY_DIR")"
   systemctl list-timers "${PROJECT}-backup.timer" --no-pager | sed -n '1,2p' | sed 's/^/  /'
   say "  run one now:   sudo systemctl start ${PROJECT}-backup.service"
@@ -371,6 +420,8 @@ EOF
 show_schedule() {
   local latest
   say "Backups of $PROJECT in $BACKUP_DIR: the newest $KEEP kept$([[ -n "$COPY_DIR" ]] && echo ", each good one copied to $COPY_DIR")"
+  if [[ $INCREMENTAL == 1 ]]; then say "  incremental backups at BACKUP_TIME, a full one each $FULL_DAY at $FULL_TIME (BACKUP_INCREMENTAL=0: every one full)"
+  else say "  every scheduled backup full (BACKUP_INCREMENTAL=0)"; fi
   say "  BACKUP_TIME: $BACKUP_TIME ($(calendar_of "$BACKUP_TIME" 2>/dev/null || echo "not a time systemd knows"))"
   if command -v systemctl >/dev/null 2>&1 && systemctl cat "${PROJECT}-backup.timer" >/dev/null 2>&1; then
     say "  timer: $(systemctl is-enabled "${PROJECT}-backup.timer" 2>/dev/null), $(systemctl is-active "${PROJECT}-backup.timer" 2>/dev/null); $(systemctl show -p OnCalendar --value "${PROJECT}-backup.timer" 2>/dev/null | head -n1)"
@@ -425,18 +476,48 @@ if [[ $ACTION == open ]]; then
   exit 0
 fi
 
+# What an incremental's list does not have (deleted, or now another kind of thing) goes from the restored volume.
+PRUNE_PY='
+import gzip, json, os, shutil, stat, sys
+kind = lambda m: "d" if stat.S_ISDIR(m) else "l" if stat.S_ISLNK(m) else "f"
+with gzip.open(sys.argv[1], "rt") as fh:
+    listed = {e[0]: e[1] for e in map(json.loads, fh)}
+for dirpath, dirnames, filenames in os.walk("/target", topdown=False):
+    for name in filenames + dirnames:
+        path = os.path.join(dirpath, name)
+        arc = os.path.relpath(path, "/target")
+        k = kind(os.lstat(path).st_mode)
+        if listed.get(arc) != k:
+            shutil.rmtree(path) if k == "d" else os.remove(path)
+'
+
 # ========================================================================= restore
 if [[ $ACTION == restore ]]; then
   [[ -n "$FROM" && -d "$FROM" ]] || die "pass --from <backup directory>"
   FROM="$(cd "$FROM" && pwd)"
-  verify_dir "$FROM" || die "the backup does not verify; not restoring from it"
-  if is_encrypted "$FROM"; then
+  # CHAIN: the backup asked for, then (an incremental) those it is built on, newest first.
+  CHAIN=(); chain="$(chain_of "$FROM")" || die "$FROM is incremental, and a backup it is built on is not beside it ($(dirname "$FROM")): restore from a copy that has them all"
+  mapfile -t CHAIN <<<"$chain"
+  for i in "${!CHAIN[@]}"; do
+    verify_dir "${CHAIN[$i]}" || die "the backup ${CHAIN[$i]} does not verify; not restoring from it"
+  done
+  PLAINS=()
+  trap 'rm -rf ${PLAINS[@]+"${PLAINS[@]}"}' EXIT
+  for i in "${!CHAIN[@]}"; do
+    is_encrypted "${CHAIN[$i]}" || continue
     # Restored from a plain copy beside it, removed however the restore ends.
-    PLAIN="$(mktemp -d "$(dirname "$FROM")/.restore-XXXXXX")" || die "cannot make a folder to open the backup in"
-    trap 'rm -rf "$PLAIN"' EXIT
-    rmdir "$PLAIN" && open_backup "$FROM" "$PLAIN"
-    FROM="$PLAIN"
-  fi
+    plain="$(mktemp -d "$(dirname "$FROM")/.restore-XXXXXX")" || die "cannot make a folder to open the backup in"
+    PLAINS+=("$plain")
+    rmdir "$plain" && open_backup "${CHAIN[$i]}" "$plain"
+    CHAIN[$i]="$plain"
+  done
+  FROM="${CHAIN[0]}"
+  # The volumes it holds: whole, or as changes on a whole one further back.
+  VOLUMES=()
+  for a in "$FROM"/volumes/*.tar.gz; do
+    [[ -f "$a" ]] || continue
+    vol="$(basename "$a" .tar.gz)"; VOLUMES+=("${vol%.inc}")
+  done
   "$ENGINE" image inspect "$HELPER" >/dev/null 2>&1 || die "$HELPER_MISSING"
   if "$ENGINE" compose ps -q 2>/dev/null | grep -q .; then
     die "the stack is running. Stop it first: $ENGINE compose down   (volumes are kept)"
@@ -463,9 +544,7 @@ if [[ $ACTION == restore ]]; then
   # A volume made otherwise than compose defines it now (in the engine's storage before DATA_DIR, or
   # bound elsewhere) would stop compose at its question: its data is replaced anyway, so it goes first.
   # A bound volume's folder stays; it is emptied and filled below.
-  for a in "$FROM"/volumes/*.tar.gz "$FROM/postgres.sql.gz"; do
-    [[ -f "$a" ]] || continue
-    vol="$(basename "$a" .tar.gz)"; [[ "$a" == */postgres.sql.gz ]] && vol=postgres
+  for vol in ${VOLUMES[@]+"${VOLUMES[@]}"} $([[ -f "$FROM/postgres.sql.gz" ]] && echo postgres); do
     "$ENGINE" volume rm "${PROJECT}_${vol}" >/dev/null 2>&1 || :
   done
   # Bound volumes need their folders before compose makes them.
@@ -474,12 +553,20 @@ if [[ $ACTION == restore ]]; then
     for vol in $(sed -n 's/.*device: "\${DATA_DIR[^}]*}\/\([a-z0-9-]*\)".*/\1/p' docker-compose.yml 2>/dev/null); do mkdir -p "$data_dir/$vol" || die "cannot make $data_dir/$vol"; done
   fi
   "$ENGINE" compose up --no-start --no-build --pull never >/dev/null 2>&1 || die "$ENGINE compose up --no-start failed"
-  for a in "$FROM"/volumes/*.tar.gz; do
-    [[ -f "$a" ]] || continue
-    vol="$(basename "$a" .tar.gz)"
-    "$ENGINE" run --rm --pull never --network none --label arena.helper=1 -v "${PROJECT}_${vol}:/target" -v "$FROM/volumes:/backup:ro" "$HELPER" \
-      sh -c "find /target -mindepth 1 -delete && tar -xzpf /backup/${vol}.tar.gz --numeric-owner -C /target" \
-      && say "  restored  $vol" || die "restoring $vol failed"
+  for vol in ${VOLUMES[@]+"${VOLUMES[@]}"}; do
+    # The whole archive, the newest at or before the backup asked for; then each one's changes, oldest first.
+    start=-1
+    for i in "${!CHAIN[@]}"; do [[ -f "${CHAIN[$i]}/volumes/$vol.tar.gz" ]] && { start=$i; break; }; done
+    (( start >= 0 )) || die "restoring $vol failed: no backup in the chain has it whole"
+    "$ENGINE" run --rm --pull never --network none --label arena.helper=1 -v "${PROJECT}_${vol}:/target" -v "${CHAIN[$start]}/volumes:/backup:ro" "$HELPER" \
+      sh -c "find /target -mindepth 1 -delete && tar -xzpf /backup/${vol}.tar.gz --numeric-owner -C /target" || die "restoring $vol failed"
+    for (( i = start - 1; i >= 0; i-- )); do
+      [[ -f "${CHAIN[$i]}/volumes/$vol.inc.tar.gz" ]] || die "restoring $vol failed: ${CHAIN[$i]} has no changes of it"
+      # What was gone by then (the list of files then) goes first; then what changed comes in.
+      "$ENGINE" run --rm --pull never --network none --label arena.helper=1 -v "${PROJECT}_${vol}:/target" -v "${CHAIN[$i]}/volumes:/backup:ro" "$HELPER" \
+        sh -c "python -c '$PRUNE_PY' /backup/${vol}.files.gz && tar -xzpf /backup/${vol}.inc.tar.gz --numeric-owner -C /target" || die "restoring $vol failed"
+    done
+    say "  restored  $vol$( (( start > 0 )) && echo "  (a full backup and $start incremental(s))")"
   done
 
   if [[ -f "$FROM/postgres.sql.gz" ]]; then
@@ -526,6 +613,8 @@ if [[ $ACTION == restore ]]; then
       "$ENGINE" compose stop postgres >/dev/null 2>&1
     fi
   fi
+  # The files are not the ones the last backup listed: the next backup is a full one.
+  { [[ -d "$BACKUP_DIR" ]] && : > "$BACKUP_DIR/.restored"; } 2>/dev/null || :
   say ""; say "Done. Start the stack: $ENGINE compose up -d"
   exit 0
 fi
@@ -546,6 +635,44 @@ fi
 exec 9>"$BACKUP_DIR/.backup.lock"
 flock -n 9 || die "another backup is running"
 
+good_full_today() {
+  local d
+  for d in "$BACKUP_DIR/$(date +%Y-%m-%d)"_*; do
+    [[ -d "$d" && -z "$(manifest_get "$d" base)" && "$(head -n1 "$d/RESULT" 2>/dev/null)" == ok ]] && return 0
+  done
+  return 1
+}
+# The backup to build an incremental on: the newest one, when it and all it is built on ended well, list their files,
+# are of this project and the same key, and the full one under them is a week old at most. Else why not, in WHY.
+find_base() {
+  local d chain full started
+  BASE=""; FULL_STAMP=""; WHY="there is no backup yet"
+  d="$(latest_backup)"; [[ -n "$d" ]] || return 1
+  [[ ! -e "$BACKUP_DIR/.restored" ]] || { WHY="the data was restored since the last one"; return 1; }
+  chain="$(chain_of "$d")" || { WHY="a backup the last one is built on is gone"; return 1; }
+  while IFS= read -r full; do
+    [[ "$(head -n1 "$full/RESULT" 2>/dev/null)" == ok ]] || { WHY="$(basename "$full") did not end well"; return 1; }
+  done <<<"$chain"
+  full="$(tail -n1 <<<"$chain")"
+  [[ "$(manifest_get "$d" lists)" == 1 ]] || { WHY="the last one lists no files (an earlier release's)"; return 1; }
+  [[ "$(manifest_get "$d" project | awk '{print $1}')" == "$PROJECT" ]] || { WHY="the last one is another project's"; return 1; }
+  if [[ -n "$KEY_FILE" ]]; then
+    [[ "$(manifest_get "$d" encrypted)" == *"sha256 $(key_id)" ]] || { WHY="the last one is not encrypted with this key"; return 1; }
+  else
+    ! is_encrypted "$d" || { WHY="the last one is encrypted, and there is no key now"; return 1; }
+  fi
+  started="$(date -d "$(manifest_get "$full" started)" +%s 2>/dev/null)" || { WHY="the full backup says no time"; return 1; }
+  (( $(date +%s) - started < CHAIN_DAYS * 86400 )) || { WHY="the full backup is over $CHAIN_DAYS days old"; return 1; }
+  BASE="$(basename "$d")"; FULL_STAMP="$(basename "$full")"
+}
+if [[ $KIND == scheduled ]]; then
+  KIND=incremental
+  [[ $INCREMENTAL == 1 ]] || KIND=full
+  [[ $KIND == incremental && "$(LC_ALL=C date +%a)" == "$FULL_DAY" ]] && ! good_full_today && KIND=full
+fi
+BASE=""; FULL_STAMP=""; WHY=""
+if [[ $KIND == incremental ]]; then find_base || KIND=full; fi
+
 # The folder is named in the host's local time; MANIFEST says when in UTC as well.
 START=$(date +%s)
 STAMP="$(date -d "@$START" +%Y-%m-%d_%H%M%S)"
@@ -559,7 +686,8 @@ UIDGID="$(id -u):$(id -g)"
 # Rootless Podman: the container's root is this user here (its uid 1000 is another host uid).
 [[ $ENGINE == podman ]] && UIDGID="0:0"
 
-say "backup $STAMP -> $OUT"
+say "backup $STAMP ($KIND$([[ -n "$BASE" ]] && echo " on $BASE")) -> $OUT"
+[[ -n "$WHY" && $KIND == full ]] && say "  full, not incremental: $WHY"
 
 # ---- 1. configuration and credentials ---------------------------------------
 say "==> config and credentials"
@@ -579,7 +707,8 @@ say "  $(find "$OUT/config" -type f | wc -l) files (.env, $(ls "$OUT/config/comp
 # ---- 2. the databases -----------------------------------------------------------
 say "==> postgres"
 if "$ENGINE" exec postgres pg_isready -U "$PG_USER" -d postgres >/dev/null 2>&1; then
-  if "$ENGINE" exec postgres pg_dumpall -U "$PG_USER" --clean --if-exists | gzip -6 > "$OUT/postgres.sql.gz" \
+  PACK="gzip -1"; command -v pigz >/dev/null 2>&1 && PACK="pigz -1"
+  if "$ENGINE" exec postgres pg_dumpall -U "$PG_USER" --clean --if-exists | $PACK > "$OUT/postgres.sql.gz" \
      && zcat "$OUT/postgres.sql.gz" | tail -n 5 | grep -q "PostgreSQL database cluster dump complete"; then
     say "  postgres.sql.gz $(du -h "$OUT/postgres.sql.gz" | cut -f1) (pg_dumpall)"
   else
@@ -593,29 +722,73 @@ fi
 # ---- 3. volumes -------------------------------------------------------------------
 say "==> volumes"
 SNAPSHOT_PY='
-import os, sqlite3, stat, sys, tarfile, tempfile
-src, out = "/src", sys.argv[1]
+import collections, gzip, json, os, sqlite3, stat, sys, tarfile, tempfile, zlib
+from concurrent.futures import ThreadPoolExecutor
+src, out, listing = "/src", sys.argv[1], sys.argv[2]
+previous = {}
+if len(sys.argv) > 3:
+    with gzip.open(sys.argv[3], "rt") as fh:
+        for e in map(json.loads, fh): previous[e[0]] = e[1:]
 companions = ("-wal", "-shm", "-journal")
+kind = lambda m: "d" if stat.S_ISDIR(m) else "l" if stat.S_ISLNK(m) else "f"
 def is_sqlite(p):
     # Only a regular file is opened: a pipe (the log of a server) would wait for ever for a writer.
     try:
         if not stat.S_ISREG(os.lstat(p).st_mode): return False
         with open(p, "rb") as fh: return fh.read(16) == b"SQLite format 3\x00"
     except OSError: return False
+def mark(path, st):
+    return [kind(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino]
+
+class Gzip:
+    # gzip members of a megabyte each, compressed on several cores; what does not shrink (compressed already:
+    # the logs, pictures) is stored as it is. Any gzip reads them as one file.
+    def __init__(self, path):
+        self.f, self.buf, self.n = open(path, "wb"), bytearray(), min(8, os.cpu_count() or 2)
+        self.pool, self.queue = ThreadPoolExecutor(self.n), collections.deque()
+    @staticmethod
+    def pack(chunk):
+        head = chunk[:65536]
+        level = 0 if len(zlib.compress(head, 1)) > 0.95 * len(head) else 1
+        return gzip.compress(chunk, level, mtime=0)
+    def push(self, chunk):
+        self.queue.append(self.pool.submit(self.pack, chunk))
+        while len(self.queue) > 2 * self.n: self.f.write(self.queue.popleft().result())
+    def write(self, data):
+        self.buf += data
+        while len(self.buf) >= 1 << 20:
+            self.push(bytes(self.buf[: 1 << 20])); del self.buf[: 1 << 20]
+        return len(data)
+    def close(self):
+        if self.buf or not self.queue: self.push(bytes(self.buf))
+        while self.queue: self.f.write(self.queue.popleft().result())
+        self.f.close()
+
 n_sql = 0
-with tarfile.open(out, "w:gz", compresslevel=6) as tar:
+packed, lines = Gzip(out), Gzip(listing)
+with tarfile.open(fileobj=packed, mode="w|") as tar:
     for dirpath, dirnames, filenames in os.walk(src):
         dirnames.sort()
         rel = os.path.relpath(dirpath, src)
         if rel != ".":
             tar.add(dirpath, arcname=rel, recursive=False)
-        for name in sorted(filenames):
+            lines.write((json.dumps([rel, "d"]) + "\n").encode())
+        # A link to a folder is not walked into: taken as the link it is.
+        for name in sorted(filenames + [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]):
             path = os.path.join(dirpath, name)
             arc = os.path.normpath(os.path.join(rel, name))
             if name.endswith(companions) and is_sqlite(path[: -len(next(c for c in companions if name.endswith(c)))]):
                 continue  # folded into the snapshot of its database
-            if not os.path.islink(path) and is_sqlite(path):
-                st = os.stat(path)
+            try: st = os.lstat(path)
+            except OSError: continue
+            sql = not stat.S_ISLNK(st.st_mode) and is_sqlite(path)
+            now = mark(path, st)
+            if sql and os.path.exists(path + "-wal"):
+                now += mark(path, os.lstat(path + "-wal"))[1:]
+            lines.write((json.dumps([arc] + now) + "\n").encode())
+            if previous.get(arc) == now:
+                continue
+            if sql:
                 with tempfile.NamedTemporaryFile(dir="/tmp", delete=False) as tmp:
                     tmp_path = tmp.name
                 s = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
@@ -627,6 +800,7 @@ with tarfile.open(out, "w:gz", compresslevel=6) as tar:
                 os.unlink(tmp_path); n_sql += 1
             else:
                 tar.add(path, arcname=arc, recursive=False)
+packed.close(); lines.close()
 print(n_sql)
 '
 HAVE_HELPER=1
@@ -640,10 +814,21 @@ for vol in $(compose_volumes); do
   case "$SKIP_VOLUMES" in *" $vol "*) continue ;; esac
   if [[ "$INCLUDE_LOGS" != 1 ]]; then case "$LOG_VOLUMES" in *" $vol "*) continue ;; esac; fi
   "$ENGINE" volume inspect "${PROJECT}_${vol}" >/dev/null 2>&1 || continue
+  # Changes on the base's list of this volume; whole where it has none (a volume added since).
+  tar="${vol}.tar.gz"; prev=""
+  if [[ -n "$BASE" && -f "$BACKUP_DIR/$BASE/volumes/${vol}.files.gz" ]]; then
+    tar="${vol}.inc.tar.gz"; prev=/out/.previous.gz; cp "$BACKUP_DIR/$BASE/volumes/${vol}.files.gz" "$OUT/volumes/.previous.gz"
+  elif [[ -n "$BASE" && -f "$BACKUP_DIR/$BASE/volumes/${vol}.files.gz.enc" ]]; then
+    tar="${vol}.inc.tar.gz"; prev=/out/.previous.gz; open_stream "$BACKUP_DIR/$BASE/volumes/${vol}.files.gz.enc" > "$OUT/volumes/.previous.gz"
+  fi
+  files="${vol}.files.gz"
   n_sql=$("$ENGINE" run --rm --pull never --network none --label arena.helper=1 -v "${PROJECT}_${vol}:/src" -v "$OUT/volumes:/out" "$HELPER" \
-          sh -c "python -c '$SNAPSHOT_PY' /out/${vol}.tar.gz && chown ${UIDGID} /out/${vol}.tar.gz && chmod 600 /out/${vol}.tar.gz" 2>>"$LOG")
-  if [[ $? -eq 0 && -s "$OUT/volumes/${vol}.tar.gz" ]]; then
-    printf '  %-22s %7s%s\n' "$vol" "$(du -h "$OUT/volumes/${vol}.tar.gz" | cut -f1)" "$([[ "${n_sql:-0}" -gt 0 ]] && echo "  (${n_sql} SQLite database(s) via online backup)")"
+          sh -c "python -c '$SNAPSHOT_PY' /out/$tar /out/$files $prev && chown ${UIDGID} /out/$tar /out/$files && chmod 600 /out/$tar /out/$files" 2>>"$LOG")
+  rc=$?
+  rm -f "$OUT/volumes/.previous.gz"
+  if [[ $rc -eq 0 && -s "$OUT/volumes/$tar" ]]; then
+    printf '  %-22s %7s%s%s\n' "$vol" "$(du -h "$OUT/volumes/$tar" | cut -f1)" "$([[ -n "$prev" ]] && echo "  changes")" \
+      "$([[ "${n_sql:-0}" -gt 0 ]] && echo "  (${n_sql} SQLite database(s) via online backup)")"
   else
     fail "volume $vol"
   fi
@@ -664,6 +849,9 @@ fi
 # ---- 4. manifest, checksums, verify ----------------------------------------------
 {
   echo "backup: $STAMP"
+  echo "kind: $KIND"
+  echo "lists: 1"
+  if [[ -n "$BASE" ]]; then echo "base: $BASE"; echo "full: $FULL_STAMP"; fi
   echo "started: $(date -u -d "@$START" +%Y-%m-%dT%H:%M:%SZ)"
   echo "host: $(hostname)"
   echo "project: $PROJECT   domain: $(env_get DOMAIN)"
@@ -674,12 +862,14 @@ fi
   echo "restore: $ROOT/scripts/backup.sh$([[ $ENGINE == podman ]] && echo " --podman") --restore --from $OUT [--with-config]"
   [[ -n "$ENCRYPTED" ]] && echo "encrypted: $ENCRYPTED"
 } > "$OUT/MANIFEST"
-(cd "$OUT" && find . -type f ! -name SHA256SUMS ! -name backup.log ! -name RESULT ! -name .restore-psql.log -printf '%P\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS)
+(cd "$OUT" && find . -type f ! -name SHA256SUMS ! -name backup.log ! -name RESULT ! -name .restore-psql.log -printf '%P\n' | sort \
+  | xargs -d '\n' -n1 -P "$JOBS" sha256sum | sort -k2 > SHA256SUMS)
 if verify_dir "$OUT"; then say "==> verified: $(wc -l < "$OUT/SHA256SUMS") files match their checksums"; else fail "verification"; fi
 chmod -R go-rwx "$OUT"
 
 RESULT="ok"; [[ $FAILED -gt 0 ]] && RESULT="FAILED ($FAILED problem(s))"
 echo "$RESULT" > "$OUT/RESULT"
+[[ $FAILED -eq 0 && -z "$BASE" ]] && rm -f "$BACKUP_DIR/.restored"
 
 # ---- 5. second copy on another disk, verified there ---------------------------------
 # Copied under a .part name and renamed only once its checksums match, so a
@@ -688,13 +878,18 @@ echo "$RESULT" > "$OUT/RESULT"
 COPY="none"
 if [[ -n "$COPY_DIR" && $FAILED -eq 0 ]]; then
   say "==> second copy -> $COPY_DIR"
-  if mkdir -p "$COPY_DIR" && chmod 700 "$COPY_DIR" && rm -rf "$COPY_DIR/$STAMP.part" \
-     && cp -a "$OUT" "$COPY_DIR/$STAMP.part" && verify_dir "$COPY_DIR/$STAMP.part" \
-     && mv "$COPY_DIR/$STAMP.part" "$COPY_DIR/$STAMP"; then
-    COPY="ok"; say "  verified: $COPY_DIR/$STAMP"
-  else
-    COPY="FAILED"; say "  FAILED: second copy to $COPY_DIR"
-  fi
+  COPY="ok"
+  # Oldest first, and only those the copy does not have yet: an incremental there needs all it is built on.
+  while IFS= read -r d; do
+    name="$(basename "$d")"
+    [[ -f "$COPY_DIR/$name/SHA256SUMS" ]] && continue
+    if mkdir -p "$COPY_DIR" && chmod 700 "$COPY_DIR" && rm -rf "$COPY_DIR/$name.part" \
+       && cp -a "$d" "$COPY_DIR/$name.part" && verify_dir "$COPY_DIR/$name.part" && mv "$COPY_DIR/$name.part" "$COPY_DIR/$name"; then
+      say "  verified: $COPY_DIR/$name"
+    else
+      COPY="FAILED"; say "  FAILED: second copy to $COPY_DIR"; break
+    fi
+  done < <(chain_of "$OUT" | tac)
 fi
 printf '%s  %-8s %6s  %ss  %s%s\n' "$STAMP" "$RESULT" "$(du -sh "$OUT" | cut -f1)" "$(( $(date +%s) - START ))" "$OUT" \
   "$([[ $COPY != none ]] && echo "  copy $COPY")" >> "$BACKUP_DIR/history.log"
@@ -706,7 +901,12 @@ prune() {   # prune <dir>: point latest at this backup and keep the newest KEEP
   ln -sfn "$STAMP" "$dir/latest"
   mapfile -t all < <(ls -1d "$dir"/20[0-9][0-9]-*_* 2>/dev/null | grep -v '\.part$' | sort)
   if (( ${#all[@]} > KEEP )); then
-    for old in "${all[@]:0:${#all[@]}-KEEP}"; do rm -rf "$old" && say "  removed old backup $old"; done
+    local -a need
+    mapfile -t need < <(needed_by "${all[@]:${#all[@]}-KEEP}")
+    for old in "${all[@]:0:${#all[@]}-KEEP}"; do
+      printf '%s\n' "${need[@]}" | grep -qxF "$old" && continue   # a kept incremental is built on it
+      rm -rf "$old" && say "  removed old backup $old"
+    done
   fi
 }
 if [[ $FAILED -eq 0 ]]; then
