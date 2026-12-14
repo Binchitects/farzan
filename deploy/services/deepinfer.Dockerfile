@@ -4,7 +4,7 @@
 # commit, with deepseek-recipe (MIT) from PyPI. Arena's server around it is mounted from services/deepinfer. DeepInfer
 # runs DeepSeek-V4.1-Flash alone, on NVIDIA SM100 GPUs.
 #
-# NEVER BUILT OR RUN by this project: no such GPU was at hand. Expect to fix things.
+# Built since 8.8.0, NEVER RUN by this project: no such GPU was at hand. Expect to fix things.
 #
 #   docker compose -f docker-compose.yml -f deepinfer-build.yml --profile deepinfer build deepinfer
 #
@@ -26,7 +26,7 @@ ARG DEEPINFER_REF=f894829c56c72ac9cfc5ecae95fbe3583c9b0e60
 ARG PIP_INDEX_URL=
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git g++ cmake python3-dev python3-venv \
+ && apt-get install -y --no-install-recommends ca-certificates git g++ cmake pciutils libdw-dev libelf-dev python3-dev python3-venv \
  && rm -rf /var/lib/apt/lists/*
 
 RUN python3 -m venv /opt/deepinfer
@@ -37,10 +37,18 @@ RUN git init -q /src/deepinfer \
  && git -C /src/deepinfer checkout -q FETCH_HEAD
 
 # DeepInfer's own build: its requirements (TileKernels pinned by it), its libraries (submodules), then its extension.
+# Its libraries choose what to compile by lspci, and the machine that builds need not have the GPU: for this step
+# alone lspci names one. In the running container it is the real one.
+# FlashMLA fails its build when a kernel of its own spills registers, which some do with NVCC 13.2 (it is measured
+# upstream with 13.3). Slower kernels, not wrong ones: its own switch leaves the check out.
 RUN --mount=type=cache,target=/root/.cache/pip \
     cd /src/deepinfer \
  && { [ -n "$PIP_INDEX_URL" ] || unset PIP_INDEX_URL; } \
- && DEEPINFER_ACCELERATOR=nvidia ./build.sh \
+ && mkdir /tmp/build-gpu \
+ && printf '#!/bin/sh\necho "00:00.0 3D controller: NVIDIA Corporation Device 0000"\n' > /tmp/build-gpu/lspci \
+ && chmod +x /tmp/build-gpu/lspci \
+ && PATH="/tmp/build-gpu:$PATH" DEEPINFER_ACCELERATOR=nvidia FLASH_MLA_SKIP_REG_SPILL_CHECK=1 ./build.sh \
+ && rm -r /tmp/build-gpu \
  && pip install --timeout 60 --retries 5 "deepseek-recipe==0.2.0"
 
 ENV PYTHONPATH=/src/deepinfer \
