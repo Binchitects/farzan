@@ -10,7 +10,9 @@ LABEL org.opencontainers.image.licenses="AGPL-3.0-only OR LicenseRef-Farzan-Comm
       org.opencontainers.image.source="https://github.com/Binchitects/farzan"
 # The base's own packages brought up to date first: a fix Debian has shipped is in the image even when the base
 # image on the registry is older than it.
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# REFRESHED is bumped when Debian ships fixes: the layer is cached otherwise.
+ARG REFRESHED=2026-12-16
+RUN : "refreshed ${REFRESHED}" && apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 # PyPI over a slow or lossy link: a minute per read and ten tries before a package counts as missing (a read
 # that timed out read as "no matching distribution"). Only pip reads it.
 ENV PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10

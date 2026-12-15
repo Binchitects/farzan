@@ -14,7 +14,10 @@ LABEL org.opencontainers.image.licenses="(AGPL-3.0-only OR LicenseRef-Farzan-Com
       org.opencontainers.image.vendor="Binchitects" \
       org.opencontainers.image.source="https://github.com/Binchitects/farzan"
 
-RUN apt-get update \
+# Bumped when Debian ships fixes (the layer below is cached otherwise, and holds the packages of the day it was first built).
+ARG REFRESHED=2026-12-16
+RUN : "refreshed ${REFRESHED}" \
+ && apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends pgbackrest \
  && rm -rf /var/lib/apt/lists/* \

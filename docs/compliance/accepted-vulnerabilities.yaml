@@ -85,3 +85,25 @@
   package: "image:lmsysorg/sglang:v0.5.23-cu130-runtime cargo:zip 0.6.6 (sglang-radix-tree's Cargo.lock)"
   reason: "only the radix tree's source lock file names it: the built module (libmem_cache.so) carries none of it, and its Cargo.toml does not ask for it"
   until: 2027-02-28
+
+# SGLang 1.0.0 asks for pillow below 13 (its own requirement), and the fixes of these five are in 13.0.0 and later.
+- id: CVE-2026-96639
+  package: "image:arena-sglang pypi:pillow 12.3.0"
+  reason: "SGLang 1.0.0 requires pillow<13 and 12.3.0 is the newest of those; the fix is in 13.0.0. The images it decodes are the ones a person sends to a vision model of their own library, in an engine container with no network of its own"
+  until: 2027-02-28
+- id: CVE-2026-112393
+  package: "image:arena-sglang pypi:pillow 12.3.0"
+  reason: "as CVE-2026-96639 (SGLang 1.0.0 requires pillow<13; the fix is in 13.0.0)"
+  until: 2027-02-28
+- id: CVE-2026-112398
+  package: "image:arena-sglang pypi:pillow 12.3.0"
+  reason: "as CVE-2026-96639 (SGLang 1.0.0 requires pillow<13; the fix is in 13.0.0)"
+  until: 2027-02-28
+- id: CVE-2026-112403
+  package: "image:arena-sglang pypi:pillow 12.3.0"
+  reason: "as CVE-2026-96639 (SGLang 1.0.0 requires pillow<13; the fix is in 13.0.0)"
+  until: 2027-02-28
+- id: CVE-2026-112900
+  package: "image:arena-sglang pypi:pillow 12.3.0"
+  reason: "as CVE-2026-96639 (SGLang 1.0.0 requires pillow<13; the fix is in 13.0.0)"
+  until: 2027-02-28

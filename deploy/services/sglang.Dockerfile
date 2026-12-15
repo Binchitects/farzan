@@ -24,7 +24,11 @@ ARG SGLANG_VERSION=1.0.0
 ARG PIP_INDEX_URL=
 
 # gcc and the C headers for the kernels compiled as they are first used (Triton, FlashInfer's JIT); procps for the supervisor.
-RUN apt-get update \
+# REFRESHED is bumped when Debian ships fixes (perl-base's three criticals of 2026-12): the layer is cached otherwise.
+ARG REFRESHED=2026-12-16
+RUN : "refreshed ${REFRESHED}" \
+ && apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends gcc g++ libc6-dev ca-certificates procps libnuma1 \
  && rm -rf /var/lib/apt/lists/*
 

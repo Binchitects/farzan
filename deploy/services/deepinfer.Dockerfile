@@ -51,6 +51,13 @@ RUN --mount=type=cache,target=/root/.cache/pip \
  && rm -r /tmp/build-gpu \
  && pip install --timeout 60 --retries 5 "deepseek-recipe==0.2.0"
 
+# Pillow 13: the 11.3 its libraries pulled in has five critical advisories (CVE-2026-96639, -112393, -112398, -112403, -112900),
+# fixed from 13.0.0; nothing here asks below 13. A layer of its own, so the build above is not run again.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    { [ -n "$PIP_INDEX_URL" ] || unset PIP_INDEX_URL; } \
+ && pip install --timeout 60 --retries 5 "pillow>=13.0.0" \
+ && python -c "import PIL; print('pillow', PIL.__version__)"
+
 ENV PYTHONPATH=/src/deepinfer \
     HF_HUB_OFFLINE=1
 
