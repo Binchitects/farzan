@@ -726,6 +726,7 @@ public static class IdentityWiring
         Chat.MemoryEndpoints.MapMemories(app);
         Chat.SkillEndpoints.MapSkills(app);
         Quality.QualityEndpoints.MapQuality(app);
+        Chat.Tools.TriageEndpoints.MapTriage(app);
         Quality.ProductFeedbackEndpoints.MapProductFeedback(app);
         Notifications.BroadcastEndpoints.MapBroadcasts(app);
         Quality.RequestLogEndpoints.MapRequestLog(app);

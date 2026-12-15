@@ -353,4 +353,49 @@ public sealed class LayaTests(AppFixture app, ITestOutputHelper output) : IDispo
         Assert.Equal("delivery", persian["answers"]!["topic"]!["choice"]!.GetValue<string>());
         Assert.True(persian["answers"]!["late"]!["noul"]!.GetValue<double>() >= 0.85);
     }
+
+    [Fact]
+    public async Task Triage_calls_are_passed_on_to_the_laya_module_for_those_who_manage_tools_and_for_nobody_else()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+
+        var put = await admin.PutAsync("/api/admin/triage/workflows/tickets", new { questions = new { team = new { type = "choice", instructions = "Which team?", criteria = new[] { "billing", "tech" } } } });
+        await StatusAssert.Is(HttpStatusCode.OK, put);
+        Assert.Equal("PUT", (await admin.JsonAsync(put)).GetProperty("method").GetString());
+        Assert.Contains(_laya.TriageCalls, c => c.Method == "PUT" && c.Path == "/v1/triage/workflows/tickets" && c.Body!.Contains("\"team\"", StringComparison.Ordinal));
+
+        var run = await admin.PostAsync("/api/admin/triage/run", new { workflow = "tickets", items = new[] { new { id = 1, state = "charged twice" } } });
+        await StatusAssert.Is(HttpStatusCode.OK, run);
+        Assert.Equal("/v1/triage", (await admin.JsonAsync(run)).GetProperty("path").GetString());
+
+        await StatusAssert.Is(HttpStatusCode.NotFound, await admin.PostAsync("/api/admin/triage/run", new { workflow = "missing", items = new[] { new { id = 1, state = "x" } } }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/triage/feedback", new { workflow = "tickets", items = new[] { new { state = "x", answers = new { team = "billing" } } } }));
+        Assert.Equal("GET", (await admin.JsonAsync(await admin.GetAsync("/api/admin/triage/stats"))).GetProperty("method").GetString());
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PutAsync("/api/admin/triage/workflows/Bad%20Name", new { questions = new { } }));
+
+        // Someone without the right to manage tools is refused, and nothing is passed on for them.
+        var (person, _, _) = await PersonAsync(f);
+        var before = _laya.TriageCalls.Count;
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await person.PostAsync("/api/admin/triage/run", new { workflow = "tickets", items = new[] { new { id = 1, state = "x" } } }));
+        Assert.Equal(before, _laya.TriageCalls.Count);
+    }
+
+    [Fact]
+    public async Task Triage_says_so_when_the_laya_module_is_off_or_does_not_answer()
+    {
+        await using (var off = NewApp(module: false))
+        {
+            var admin = await new TestBrowser(off).SignedInAsync("admin", AppFixture.AdminPassword);
+            var res = await admin.GetAsync("/api/admin/triage/stats");
+            await StatusAssert.Is(HttpStatusCode.ServiceUnavailable, res);
+            Assert.Contains("laya module is off", await res.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+        await using var down = NewApp();
+        _laya.Down = true;
+        var admin2 = await new TestBrowser(down).SignedInAsync("admin", AppFixture.AdminPassword);
+        var gone = await admin2.GetAsync("/api/admin/triage/stats");
+        await StatusAssert.Is(HttpStatusCode.ServiceUnavailable, gone);
+        Assert.Contains("cannot be reached", await gone.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
 }

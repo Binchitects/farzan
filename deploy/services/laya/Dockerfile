@@ -19,7 +19,7 @@ ENV PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
       torch==2.14.1+cpu laya==0.3.27
 
-COPY server.py /app/server.py
+COPY server.py triage.py /app/
 
 ENV LAYA_DIR=/models/laya \
     LAYA_PORT=8000 \

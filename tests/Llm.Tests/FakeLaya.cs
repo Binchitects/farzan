@@ -22,6 +22,9 @@ public sealed class FakeLaya : HttpMessageHandler
 
     public List<JsonObject> Requests { get; } = [];
 
+    /// <summary>Each triage call (method, path, body) the app passed on.</summary>
+    public List<(string Method, string Path, string? Body)> TriageCalls { get; } = [];
+
     /// <summary>Each decide request's Content-Length (null: sent in chunks).</summary>
     public List<long?> Lengths { get; } = [];
 
@@ -39,6 +42,18 @@ public sealed class FakeLaya : HttpMessageHandler
                 ["status"] = Loading ? "loading" : "ready",
                 ["ready"] = Loading ? new JsonArray() : new JsonArray("english", "multilingual"),
             });
+        }
+        if (path.StartsWith("/v1/triage", StringComparison.Ordinal))
+        {
+            // Triage as the laya module answers it, reduced to an echo: what was asked, and how.
+            var sent = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            lock (Requests)
+            {
+                TriageCalls.Add((request.Method.Method, path, sent));
+            }
+            return path == "/v1/triage" && sent?.Contains("\"workflow\":\"missing\"", StringComparison.Ordinal) == true
+                ? Json(new JsonObject { ["error"] = "no workflow missing" }, HttpStatusCode.NotFound)
+                : Json(new JsonObject { ["method"] = request.Method.Method, ["path"] = path, ["sent"] = sent is null ? null : JsonNode.Parse(sent) });
         }
         if (path != "/v1/decide" || request.Method != HttpMethod.Post)
         {

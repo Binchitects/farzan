@@ -16,6 +16,9 @@ public sealed class LayaOptions
 
     /// <summary>Longest one call may take: a forward pass is milliseconds, but calls wait their turn.</summary>
     public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Longest a triage call may take: thousands of events, and the decision model reads those nothing cheaper can answer.</summary>
+    public int TriageTimeoutSeconds { get; set; } = 300;
 }
 
 public sealed class LayaException(string message) : Exception(message);
@@ -52,6 +55,36 @@ public sealed class LayaClient(IHttpClientFactory http, IOptionsMonitor<LayaOpti
         }
         _health = (notReady, clock.GetUtcNow());
         return notReady;
+    }
+
+    /// <summary>
+    /// A triage call (/v1/triage/*: events tagged by the cache, the classifier and the decision model) passed on as it came: the status and body
+    /// the laya module answered. Throws <see cref="LayaException"/> when it cannot be reached or does not answer in time.
+    /// </summary>
+    public async Task<(int Status, byte[] Body)> ForwardAsync(HttpMethod method, string path, byte[]? body, CancellationToken ct)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(options.CurrentValue.TriageTimeoutSeconds));
+        using var req = new HttpRequestMessage(method, options.CurrentValue.Url.TrimEnd('/') + path);
+        if (body is not null)
+        {
+            req.Content = new ByteArrayContent(body);
+            req.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        }
+        try
+        {
+            using var res = await http.CreateClient(Client).SendAsync(req, wait.Token);
+            return ((int)res.StatusCode, await res.Content.ReadAsByteArrayAsync(wait.Token));
+        }
+        catch (HttpRequestException ex)
+        {
+            _health = null;
+            throw new LayaException($"Laya cannot be reached: {ex.Message}");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new LayaException($"Laya did not answer within {options.CurrentValue.TriageTimeoutSeconds} seconds: send fewer events at once.");
+        }
     }
 
     /// <summary>One forward pass: Laya's answers, the checkpoint that read the state, the time it took. Throws <see cref="LayaException"/> with what went wrong.</summary>

@@ -15,6 +15,21 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.9.0 (unreleased)
+
+### :rocket: Epics and highlights
+
+- **Triage at scale** ([docs/triage.md](docs/triage.md)): events are tagged by a cascade, so Laya reads only what nothing cheaper can
+  answer: a fingerprint of the event (numbers, ids and times masked), a cache of what was decided, a fast classifier that Laya's
+  answers and people's tags teach (audited against Laya, and switched off while it disagrees), then Laya in batches. Measured:
+  about 123,000 events a second from the cache and 39,000 from the classifier on one core; Laya alone does about 3 a second on a
+  CPU, so the speed is the cascade's, for streams that repeat or that can be learnt.
+
+### :sparkles: New features & Enhancements
+
+- Admin → Tools: `/api/admin/triage/*` (workflows, run, feedback, stats), passed on to the laya module.
+- The laya module reads batches (`predict_batch`), keeps a bounded queue for what it cannot read now, and takes people's tags.
+
 ## v8.8.0 (2026-12-14)
 
 ### :sparkles: New features & Enhancements
