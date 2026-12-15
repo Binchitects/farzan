@@ -979,6 +979,32 @@ and the bundle change, the offline scenarios. Release: merge, tag v8.7.0, GitHub
 | DINO ViT-B/16 config (TripoSR reads it) | huggingface.co/facebook/dino-vitb16 | 1 KB | Apache-2.0 |
 | pip: trimesh, scikit-image, fast-simplification, jaxtyping, typeguard, opencv-python-headless and their deps | pypi.org | ~100 MB | MIT, BSD, Apache-2.0 |
 
+## v8.9 (asked 2026-12-16)
+
+Decision models at scale: tag, categorise and triage a very large stream of events (thousands to millions of items a
+second or a minute) with small decision models (Laya, and the ones the user names: jev, kerk; not yet identified) instead
+of a chat model. Today's Laya is one forward pass at a time on the CPU (about 0.6 s: two items a second): the gap to the
+goal is the whole release.
+
+1. The decision-model contract: a model that reads many items at once and returns, for each, typed answers with
+   probabilities (choice, score, yes/no), whatever it is (Laya, jev, kerk, a plain classifier). One adapter per
+   model; the engine, batch size and device are the model's settings.
+2. Batching: a micro-batcher in front of every decision model (items wait a few milliseconds, or until a batch is
+   full), on the GPU where there is one, many CPU workers where there is not; the throughput measured per model and
+   hardware, and shown in Admin (items a second, latency, queue length).
+3. Bulk and stream input: NDJSON/CSV/Parquet upload and a streaming endpoint; a queue (the stack's own, durable, with
+   back-pressure) that millions of events can be put in; every item keeps its id.
+4. Tags: the taxonomy (questions and options per workflow), versioned; results stored as tags with their
+   probabilities and the model and taxonomy version; searchable and countable.
+5. Triage: thresholds per tag (act above 0.85, otherwise send on): unsure items go to a bigger model or a person's
+   queue; their answers can become the next training or calibration set.
+6. Measurement: a labelled set per workflow, accuracy and calibration against it, and a load test that states what
+   each model does on this host (never a number before it is measured).
+7. Packages and images: every package and image scanned for known vulnerabilities and updated (release-scan and
+   image-scan), what cannot be updated accepted with a reason and a date.
+
+Open: what jev and kerk are (source, licence), where the events come from, the target rate and the hardware.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
