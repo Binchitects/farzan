@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import tempfile
 import threading
 import unittest
 import unittest.mock
@@ -229,6 +230,34 @@ class Evaluate(unittest.TestCase):
         self.assertTrue(triage.right_answer(q, 1.4, 1))
         self.assertFalse(triage.right_answer(q, 1.6, 1))
         self.assertFalse(triage.right_answer(q, None, 0))
+
+
+class Kept(unittest.TestCase):
+    def test_what_was_learnt_comes_back_after_a_restart(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = triage.Triage(Stub(), model_items=1000, batch=8, directory=d)
+            wf = t.define("w", QUESTIONS, min_train=20, min_class=3, audit=0)
+            t.run(wf, [{"id": i, "state": f"{'invoice' if i % 2 else 'outage'} {'down' if i % 3 == 0 else 'slow'} {'q' * i}"} for i in range(60)])
+            self.assertTrue(t.save())
+
+            stub = Stub()
+            again = triage.Triage(stub, model_items=1000, batch=8, directory=d)
+            self.assertEqual(1, again.load())
+            back = again.get("w")
+            self.assertEqual((wf.version, wf.opts, wf.fast.taught, len(wf.cache)), (back.version, back.opts, back.fast.taught, len(back.cache)))
+            out = again.run(back, [{"id": "c", "state": "invoice down qqq"}, {"id": "f", "state": "invoice slow zebra"}])
+            self.assertEqual(["cache", "fast"], [r["source"] for r in out])
+            self.assertEqual(0, stub.read)
+
+    def test_a_broken_file_starts_clean_and_a_folder_that_cannot_be_written_does_not_stop_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "w.json").write_text('{"format": 1, "name": "w"', encoding="utf-8")
+            t = triage.Triage(Stub(), directory=d)
+            self.assertEqual(0, t.load())
+        t = triage.Triage(Stub(), directory="/nonexistent/triage")
+        self.assertEqual(0, t.load())
+        t.define("w", QUESTIONS)
+        self.assertFalse(t.save())
 
 
 class Turns(unittest.TestCase):

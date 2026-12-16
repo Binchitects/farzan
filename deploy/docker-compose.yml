@@ -741,7 +741,8 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment: { LAYA_THREADS: "4" }
-    volumes: ["${MODELS_DIR:-./models}:/models:ro"]
+    # laya: what triage has learnt (workflows, their cache and classifier).
+    volumes: ["${MODELS_DIR:-./models}:/models:ro", laya:/data]
     networks: [laya]
     mem_limit: 6g
     cpus: 4
@@ -925,6 +926,8 @@ volumes:
     driver_opts: { type: none, o: bind, device: "${DATA_DIR:?set DATA_DIR in .env: an absolute folder for the stack's data}/blender" }
   lean:
     driver_opts: { type: none, o: bind, device: "${DATA_DIR:?set DATA_DIR in .env: an absolute folder for the stack's data}/lean" }
+  laya:
+    driver_opts: { type: none, o: bind, device: "${DATA_DIR:?set DATA_DIR in .env: an absolute folder for the stack's data}/laya" }
   core-intel:
     driver_opts: { type: none, o: bind, device: "${DATA_DIR:?set DATA_DIR in .env: an absolute folder for the stack's data}/core-intel" }
   audio:

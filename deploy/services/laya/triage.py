@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import sys
 import threading
 import time
 from collections import OrderedDict, deque
@@ -185,6 +186,9 @@ class Workflow:
                  min_train: int = 200, min_class: int = 5, audit: float = 0.02, agree: float = 0.97, cache: int = 200_000):
         self.name, self.questions, self.version = name, questions, version
         self.route_at, self.audit, self.agree = route_at, audit, agree
+        # As defined, for the copy on disk.
+        self.opts = {"route_at": route_at, "fast_sure": fast_sure, "min_train": min_train, "min_class": min_class, "audit": audit,
+                     "agree": agree, "cache": cache}
         self.cache = Lru(cache)
         self.fast = Fast(questions, min_train, min_class, fast_sure)
         self.audits: deque[bool] = deque(maxlen=200)
@@ -265,6 +269,9 @@ class Triage:
         self.started = time.time()
         self.events = 0
         self.dropped = 0
+        # What is learnt is written to directory, when it changed since the last write.
+        self.changes = self.saved = 0
+        self.saving = threading.Lock()
 
     # -- workflows
     def define(self, name: str, questions: dict, **opts) -> Workflow:
@@ -279,6 +286,7 @@ class Triage:
                 # The same questions: what was learnt stays (a changed threshold needs no new cache).
                 wf.cache, wf.fast = old.cache, old.fast
             self.workflows[name] = wf
+            self.changes += 1
             return wf
 
     def get(self, name: str) -> Workflow | None:
@@ -341,6 +349,7 @@ class Triage:
     def read(self, wf, fps, masked_of, need, results, items, checkpoint, learn) -> None:
         states = [masked_of[fp][1] for fp in fps]
         raws = self.read_batch(states, wf.questions, checkpoint)
+        self.changes += learn
         for fp, raw in zip(fps, raws):
             answers = tidy(wf.questions, raw.get("answers", {}))
             if len(masked_of[fp]) == 3:
@@ -433,6 +442,7 @@ class Triage:
             if len(raw) == len(wf.questions):
                 wf.cache.put(hashlib.blake2b(masked.encode(), digest_size=12).hexdigest(), tidy(wf.questions, raw))
             taught += 1
+        self.changes += taught > 0
         return taught
 
     # -- the queue the decision model reads in the background
@@ -472,6 +482,7 @@ class Triage:
                     masked = mask(flat)
                     wf.cache.put(key[2], tidy(wf.questions, raw.get("answers", {})))
                     wf.fast.teach(masked, raw.get("answers", {}), wf.route_at)
+                self.changes += 1
         finally:
             with self.lock:
                 for key, _, _ in take:
@@ -487,6 +498,68 @@ class Triage:
             except Exception:  # noqa: BLE001 (a bad batch must not stop the worker; its items are dropped from the queue)
                 time.sleep(1)
 
+    # -- what is learnt, kept across a restart: one JSON file per workflow (the queue is not kept)
+    def save(self) -> bool:
+        """Writes every workflow if anything changed; False when it could not (said once in the log, tried again next time)."""
+        if not self.directory:
+            return True
+        with self.saving:
+            changes = self.changes
+            if changes == self.saved:
+                return True
+            try:
+                for wf in list(self.workflows.values()):
+                    with wf.cache.lock:
+                        cache = list(wf.cache.data.items())
+                    f = wf.fast
+                    with f.lock:
+                        fast = {"prior": {q: dict(v) for q, v in f.prior.items()}, "totals": {q: dict(v) for q, v in f.totals.items()},
+                                "counts": {q: {k: dict(row) for k, row in v.items()} for q, v in f.counts.items()}, "taught": dict(f.taught)}
+                    path = os.path.join(self.directory, wf.name + ".json")
+                    with open(path + ".new", "w", encoding="utf-8") as out:
+                        json.dump({"format": 1, "name": wf.name, "version": wf.version, "questions": wf.questions, "options": wf.opts,
+                                   "cache": cache, "fast": fast}, out, ensure_ascii=False, separators=(",", ":"))
+                    os.replace(path + ".new", path)  # a stop halfway leaves the last whole copy
+            except OSError as e:
+                if self.saved >= 0:
+                    print(f"laya: triage: what is learnt is not kept ({type(e).__name__} in {self.directory})", file=sys.stderr, flush=True)
+                self.saved = -1
+                return False
+            self.saved = changes
+            return True
+
+    def load(self) -> int:
+        """The workflows on disk; a file that cannot be read starts clean. Returns how many came back."""
+        if not self.directory:
+            return 0
+        try:
+            names = sorted(n for n in os.listdir(self.directory) if n.endswith(".json"))
+        except OSError:
+            return 0
+        for n in names:
+            try:
+                with open(os.path.join(self.directory, n), encoding="utf-8") as f:
+                    kept = json.load(f)
+                if kept["format"] != 1 or kept["name"] + ".json" != n:
+                    raise ValueError("not this module's file")
+                wf = Workflow(kept["name"], kept["questions"], int(kept["version"]), **kept["options"])
+                for fp, answers in kept["cache"]:
+                    wf.cache.put(fp, answers)
+                for part in ("prior", "totals", "counts", "taught"):
+                    table = getattr(wf.fast, part)
+                    if set(kept["fast"][part]) != set(table):
+                        raise ValueError("the classifier does not match the questions")
+                    table.update(kept["fast"][part])
+                self.workflows[wf.name] = wf
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                print(f"laya: triage: {n} could not be read ({type(e).__name__}): that workflow starts clean", file=sys.stderr, flush=True)
+        return len(self.workflows)
+
+    def saver(self, every: float = 60) -> None:
+        while True:
+            time.sleep(every)
+            self.save()
+
     def stats(self) -> dict:
         up = max(time.time() - self.started, 1e-9)
         return {"events": self.events, "events_per_second": round(self.events / up, 1), "queue": len(self.queue), "queue_max": self.queue_max,
@@ -494,5 +567,7 @@ class Triage:
 
 
 def from_env(read_batch) -> Triage:
-    return Triage(read_batch, queue_max=int(os.environ.get("TRIAGE_QUEUE", "20000")), batch=int(os.environ.get("TRIAGE_BATCH", "32")),
-                  model_items=int(os.environ.get("TRIAGE_MODEL_ITEMS", "16")))
+    triage = Triage(read_batch, queue_max=int(os.environ.get("TRIAGE_QUEUE", "20000")), batch=int(os.environ.get("TRIAGE_BATCH", "32")),
+                    model_items=int(os.environ.get("TRIAGE_MODEL_ITEMS", "16")), directory=os.environ.get("TRIAGE_DIR") or None)
+    triage.load()
+    return triage

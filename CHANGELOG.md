@@ -32,6 +32,7 @@ Sections used:
 - `evaluate` and `tools/triage-eval.py` measure a workflow on events whose tags you know; `evals/triage/support.json` is a small
   example. Zero-shot Laya is right 83% of the time on its choice question and 69% on its yes/no one, confident or not: evaluate
   before acting on `auto`.
+- What triage learns is kept across restarts, in a new `laya` data volume (the installer makes it and backups hold it).
 - The laya module reads batches (`predict_batch`), keeps a bounded queue for what it cannot read now, and takes people's tags.
 
 ## v8.8.0 (2026-12-14)

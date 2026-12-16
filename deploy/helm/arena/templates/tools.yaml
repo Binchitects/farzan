@@ -333,7 +333,7 @@ spec:
     spec:
       {{- include "arena.podDefaults" . | nindent 6 }}
       automountServiceAccountToken: false
-      securityContext: { runAsUser: 65534, runAsGroup: 65534, runAsNonRoot: true }
+      securityContext: { runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, runAsNonRoot: true }
       containers:
         - name: laya
           image: {{ include "arena.image" (dict "root" $ "image" .Values.images.laya) }}
@@ -346,9 +346,11 @@ spec:
           readinessProbe: { httpGet: { path: /health, port: http }, periodSeconds: 30 }
           volumeMounts:
             - { name: models, mountPath: /models, readOnly: true }
+            - { name: data, mountPath: /data }
             - { name: tmp, mountPath: /tmp }
       volumes:
         {{- include "arena.claim" (list "models" (include "arena.modelsClaim" .)) | nindent 8 }}
+        {{- include "arena.claim" (list "data" "arena-laya") | nindent 8 }}
         - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
 ---
 apiVersion: v1

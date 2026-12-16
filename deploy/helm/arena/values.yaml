@@ -365,6 +365,7 @@ persistence:
   ollamaData: { size: 200Gi }
   blender: { size: 10Gi }
   lean: { size: 1Gi }
+  laya: { size: 2Gi }
 
 ingress:
   enabled: true

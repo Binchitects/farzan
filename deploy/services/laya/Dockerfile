@@ -22,9 +22,12 @@ RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/wh
       torch==2.14.1+cpu laya==0.3.27
 
 COPY server.py triage.py /app/
+# What triage has learnt (the laya volume): the module's user writes it.
+RUN mkdir /data && chown 65534:65534 /data
 
 ENV LAYA_DIR=/models/laya \
     LAYA_PORT=8000 \
+    TRIAGE_DIR=/data \
     HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     HF_HUB_DISABLE_TELEMETRY=1 \

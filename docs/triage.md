@@ -22,7 +22,9 @@ When Laya cannot read everything now (a request spends at most `TRIAGE_MODEL_ITE
 answered `pending` with route `review` and wait in a bounded queue (`TRIAGE_QUEUE`, 20,000): they are read in the
 background, so asking again later is a cache hit. Laya reads 4 events a turn (`TRIAGE_TURN`) and a waiting single
 decision (`/v1/decide`) goes first: it answered in 0.2 to 0.8 s while about 500 events were queued. A full queue drops and counts what does not fit (`dropped`).
-Nothing is kept across a restart of the module: it learns again.
+What is learnt (each workflow, its cache and classifier) is written to the `laya` volume (`DATA_DIR/laya`) every minute
+and when the module stops, and read when it starts; the queue is not kept. A file that cannot be read starts that
+workflow clean.
 
 ## The API (laya module, passed on by the app)
 

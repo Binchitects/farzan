@@ -34,6 +34,7 @@ spec:
 {{- $own := list }}
 {{- if .Values.coreIntel.enabled }}{{ $own = append $own (list .Values.coreIntel.claim .Values.coreIntel.size) }}{{ end }}
 {{- if .Values.audio.enabled }}{{ $own = append $own (list "arena-audio" .Values.audio.size) }}{{ end }}
+{{- if .Values.laya.enabled }}{{ $own = append $own (list "arena-laya" $p.laya.size) }}{{ end }}
 {{- if .Values.monitoring.enabled }}
 {{- $own = append $own (list "arena-prometheus" .Values.monitoring.prometheusSize) }}
 {{- $own = append $own (list "arena-loki" .Values.monitoring.lokiSize) }}

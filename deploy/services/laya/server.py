@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import re
 import select
 import socket
@@ -598,9 +599,17 @@ def main() -> None:
     Handler.decider = decider
     Handler.triage = triage_lib.from_env(decider.read_batch)
     threading.Thread(target=Handler.triage.worker, daemon=True).start()
+    threading.Thread(target=Handler.triage.saver, daemon=True).start()
     threading.Thread(target=load_all, args=(decider,), daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     log(f"listening on :{PORT}, checkpoints from {LAYA_DIR}")
+
+    def stop(*_):
+        # Python as a container's first process ignores SIGTERM unless told: what was learnt since the last write is kept.
+        Handler.triage.save()
+        os._exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
     server.serve_forever()
 
 
