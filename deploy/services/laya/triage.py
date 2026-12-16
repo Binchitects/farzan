@@ -221,6 +221,15 @@ def route_of(answers: dict, route_at: float) -> str:
     return "auto"
 
 
+def right_answer(q: dict, got, want) -> bool:
+    """Whether an answer is the known one: a score's is the nearest level (0 is the lowest)."""
+    if got is None:
+        return False
+    if q["type"] == "score":
+        return int(got + 0.5) == want
+    return got == want
+
+
 def tidy(questions: dict, raw: dict) -> dict:
     """The decision model's answers as {question: {answer, p, confidence, probabilities}} (a score's answer is its level)."""
     out = {}
@@ -345,6 +354,62 @@ class Triage:
                 wf.fast.teach(masked_of[fp][0], raw.get("answers", {}), wf.route_at)
             for i in need[fp]:
                 results[i] = self.result(wf, items[i], "model", answers)
+
+    def evaluate(self, wf: Workflow, labelled: list[dict], checkpoint: str = "auto") -> dict:
+        """
+        The workflow as it is now against events whose tags are known: each is answered from the cache, the classifier or
+        the decision model, and counted by source and question. Nothing is learnt, cached or counted in the stats.
+        """
+        answered: list[tuple[str, dict] | None] = [None] * len(labelled)
+        unread = []
+        fast_on = wf.fast_on()
+        for i, item in enumerate(labelled):
+            state = item["state"]
+            masked = mask(state if isinstance(state, str) else json.dumps(state, ensure_ascii=False, sort_keys=True))
+            hit = wf.cache.get(hashlib.blake2b(masked.encode(), digest_size=12).hexdigest())
+            guess = wf.fast.predict(masked) if hit is None and fast_on else None
+            if hit is not None:
+                answered[i] = ("cache", hit)
+            elif guess is not None:
+                answered[i] = ("fast", {q: {"answer": (c == "yes") if wf.questions[q]["type"] == "noul" else c, "p": p[c]} for q, (c, p) in guess.items()})
+            else:
+                unread.append(i)
+        started = time.perf_counter()
+        for start in range(0, len(unread), self.batch):
+            part = unread[start : start + self.batch]
+            for i, raw in zip(part, self.read_batch([labelled[i]["state"] for i in part], wf.questions, checkpoint)):
+                answered[i] = ("model", tidy(wf.questions, raw.get("answers", {})))
+        seconds = time.perf_counter() - started
+
+        sources: dict[str, dict] = {}
+        questions: dict[str, dict] = {}
+        for item, (source, answers) in zip(labelled, answered):
+            row = sources.setdefault(source, {"items": 0, "review": 0, "auto": 0, "auto_right": 0})
+            row["items"] += 1
+            route = route_of(answers, wf.route_at)
+            row[route] += 1
+            all_right = True
+            for qid, want in item["answers"].items():
+                got = answers.get(qid) or {}
+                right = right_answer(wf.questions[qid], got.get("answer"), want)
+                all_right = all_right and right
+                q = questions.setdefault(qid, {"items": 0, "right": 0, "sure": 0, "sure_right": 0})
+                q["items"] += 1
+                q["right"] += right
+                if (got.get("p") or 0) >= wf.route_at:
+                    q["sure"] += 1
+                    q["sure_right"] += right
+            if route == "auto":
+                row["auto_right"] += all_right
+        for q in questions.values():
+            q["accuracy"] = round(q["right"] / q["items"], 4)
+            q["sure_accuracy"] = round(q["sure_right"] / q["sure"], 4) if q["sure"] else None
+        total = len(labelled)
+        auto = sum(r["auto"] for r in sources.values())
+        return {"workflow": wf.name, "version": wf.version, "route_at": wf.route_at, "items": total,
+                "review_rate": round(1 - auto / total, 4) if total else None,
+                "auto_accuracy": round(sum(r["auto_right"] for r in sources.values()) / auto, 4) if auto else None,
+                "questions": questions, "sources": sources, "model_reads": len(unread), "model_seconds": round(seconds, 3)}
 
     def feedback(self, wf: Workflow, labelled: list[dict]) -> int:
         """People's tags ({state, answers: {question: option or true/false}}): sure answers for their fingerprints, and teaching for the classifier."""

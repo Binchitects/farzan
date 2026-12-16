@@ -1,0 +1,356 @@
+{
+ "about": "48 support messages written and tagged by hand for this repository (not from real users).",
+ "questions": {
+  "team": {
+   "type": "choice",
+   "instructions": "Which team should handle this message?",
+   "criteria": {
+    "billing": "payments, invoices, charges, refunds",
+    "technical": "errors, crashes, outages, slowness",
+    "account": "sign-in, password, permissions, user management"
+   }
+  },
+  "urgent": {
+   "type": "noul",
+   "instructions": "Does this need action within the hour?"
+  }
+ },
+ "items": [
+  {
+   "state": "We were charged twice this morning and our card is now over its limit",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Payment run fails in an hour and the invoice total is wrong by thousands",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Money was taken from our account without any order, stop it now",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Our service will be cut off today although we paid the invoice",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "A fraudulent charge just appeared on our company card",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "The refund has to reach us before payroll closes this afternoon",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Checkout is charging every customer twice right now",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Our bank blocks the transfer unless you correct the invoice in the next hour",
+   "answers": {
+    "team": "billing",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Could you send last quarter's invoices as PDF when you have time",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "What does the annual plan cost for twenty users",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Please change the billing address on future invoices",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "I would like a refund for the unused month, no hurry",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Is VAT included in the listed price",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Can we pay by bank transfer from next year",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "The invoice shows our old company name",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Do you offer a discount for schools",
+   "answers": {
+    "team": "billing",
+    "urgent": false
+   }
+  },
+  {
+   "state": "The whole site is down and no customer can order",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Production database stopped accepting writes a few minutes ago",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Every request to the API returns 500 since the last deploy",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Our warehouse cannot print labels, shipping is stopped",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "The server room alarm fired and the servers are overheating",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Users are losing data every time they press save, right now",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "The payment page crashes for all visitors",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Disk is 99 percent full on the main database and growing",
+   "answers": {
+    "team": "technical",
+    "urgent": true
+   }
+  },
+  {
+   "state": "The export button is slightly misaligned in dark mode",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Search feels a bit slow on very large projects",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "It would be nice if the app remembered the last filter",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "A typo appears on the settings page",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "The nightly report arrived ten minutes late yesterday",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Charts do not render in an old browser we rarely use",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Could you support importing from CSV files",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "The tooltip stays open after scrolling",
+   "answers": {
+    "team": "technical",
+    "urgent": false
+   }
+  },
+  {
+   "state": "An employee who left still has admin access, remove it immediately",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Someone signed in to my account from another country just now",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Nobody in the company can sign in this morning",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "My password was changed by someone else and I cannot get in",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "The only administrator is locked out and we have an audit in an hour",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "A contractor can see salary records and must not",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "Our access keys were published by mistake, revoke them now",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "The CEO is locked out before the board meeting starts",
+   "answers": {
+    "team": "account",
+    "urgent": true
+   }
+  },
+  {
+   "state": "How do I change the email address on my profile",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Please add a new colleague next month",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Can we rename a team",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "I forgot which username I used, no rush",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Is two-factor sign-in available for our plan",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Where can I set my time zone",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "We want to review who has which role sometime this quarter",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  },
+  {
+   "state": "Can the profile picture be removed",
+   "answers": {
+    "team": "account",
+    "urgent": false
+   }
+  }
+ ]
+}

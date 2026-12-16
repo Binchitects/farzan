@@ -362,8 +362,8 @@ def workflow_answer(tri, name: str, body) -> dict:
     return tri.define(name, questions, **workflow_options(body)).summary()
 
 
-def feedback_answer(tri, body) -> dict:
-    """POST /v1/triage/feedback: events people have tagged, {workflow, items: [{state, answers: {question: option, or true/false}}]}."""
+def labelled_items(tri, body) -> tuple:
+    """The workflow and the tagged events of {workflow, items: [{state, answers: {question: option, true/false, or a score's level}}]}, or Refused."""
     if not isinstance(body, dict) or set(body) - {"workflow", "items"}:
         raise bad("send {workflow, items}")
     wf = tri.get(body.get("workflow")) if isinstance(body.get("workflow"), str) else None
@@ -385,7 +385,26 @@ def feedback_answer(tri, body) -> dict:
                 raise bad(f"item {n}: {qid} is not one of its options")
             if q["type"] == "noul" and not isinstance(value, bool):
                 raise bad(f"item {n}: {qid} is true or false")
+            if q["type"] == "score" and (type(value) is not int or not 0 <= value < len(q["criteria"])):
+                raise bad(f"item {n}: {qid} is a level, 0 to {len(q['criteria']) - 1}")
+    return wf, items
+
+
+def feedback_answer(tri, body) -> dict:
+    """POST /v1/triage/feedback: events people have tagged (labelled_items)."""
+    wf, items = labelled_items(tri, body)
     return {"taught": tri.feedback(wf, items), "workflow": wf.name}
+
+
+def evaluate_answer(tri, body) -> dict:
+    """POST /v1/triage/evaluate: events with known tags, {workflow, items: [{state, answers}], checkpoint}."""
+    if not isinstance(body, dict):
+        raise bad("send {workflow, items}")
+    checkpoint = body.get("checkpoint") or "auto"
+    if checkpoint not in CHOICES:
+        raise bad("checkpoint must be auto, english or multilingual")
+    wf, items = labelled_items(tri, {k: v for k, v in body.items() if k != "checkpoint"})
+    return tri.evaluate(wf, items, checkpoint)
 
 
 def triage_answer(tri, body) -> dict:
@@ -462,6 +481,9 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/v1/triage":
             self.triage_call(lambda body: triage_answer(self.triage, body), MAX_TRIAGE_BODY)
+            return
+        if path == "/v1/triage/evaluate":
+            self.triage_call(lambda body: evaluate_answer(self.triage, body), MAX_TRIAGE_BODY)
             return
         if path == "/v1/triage/feedback":
             self.triage_call(lambda body: feedback_answer(self.triage, body), MAX_TRIAGE_BODY)

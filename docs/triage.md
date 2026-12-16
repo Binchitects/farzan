@@ -15,12 +15,13 @@ is below and the app passes it on under `/api/admin/triage/*` (Admin permission 
 | 5. Route | `auto` when every answer's probability reaches `route_at` (0.85), else `review` | |
 
 An audit keeps the classifier honest: 2% of what it would answer (`audit`) is also read by Laya, and their agreement is
-reported. When it falls under `agree` (0.97) over 50 audits, the classifier is switched off for ten minutes (it keeps
+reported (the same answer, with Laya itself at `route_at` or surer). When it falls under `agree` (0.97) over 50 audits, the classifier is switched off for ten minutes (it keeps
 learning) and Laya answers again.
 
 When Laya cannot read everything now (a request spends at most `TRIAGE_MODEL_ITEMS`, 16, of its reads), the rest are
 answered `pending` with route `review` and wait in a bounded queue (`TRIAGE_QUEUE`, 20,000): they are read in the
-background, so asking again later is a cache hit. A full queue drops and counts what does not fit (`dropped`).
+background, so asking again later is a cache hit. Laya reads 4 events a turn (`TRIAGE_TURN`) and a waiting single
+decision (`/v1/decide`) goes first: it answered in 0.2 to 0.8 s while about 500 events were queued. A full queue drops and counts what does not fit (`dropped`).
 Nothing is kept across a restart of the module: it learns again.
 
 ## The API (laya module, passed on by the app)
@@ -29,6 +30,7 @@ Nothing is kept across a restart of the module: it learns again.
 PUT  /api/admin/triage/workflows/NAME   {"questions": {...}, "route_at": 0.85, "fast_sure": 0.97, "min_train": 200,
                                          "min_class": 5, "audit": 0.02, "agree": 0.97, "cache": 200000}
 POST /api/admin/triage/run              {"workflow": "NAME", "items": [{"id": "e1", "state": "text or JSON"}], "learn": true}
+POST /api/admin/triage/evaluate         {"workflow": "NAME", "items": [{"state": "...", "answers": {...}}]}
 POST /api/admin/triage/feedback         {"workflow": "NAME", "items": [{"state": "...", "answers": {"team": "billing", "urgent": true}}]}
 GET  /api/admin/triage/stats
 ```
@@ -57,6 +59,24 @@ that is a GPU's job, not this release's.
 
 Laya zero-shot is often not sure (in the test above 6 of 8 templates went to review at 0.85). The answers improve with
 better option descriptions and with people's tags through feedback; the review rate is what to watch in `stats`.
+
+## How right it is
+
+`evaluate` reads events whose tags you already know and reports, per question, how many answers were right, and how many
+of those sure enough to act on were right; per source (cache, classifier, Laya), how many would go to review. Nothing is
+learnt from them. `tools/triage-eval.py` does it for a set in a file; `evals/triage/support.json` is a small example, 48
+support messages written and tagged by hand for this repository (two questions; an example, not a benchmark).
+
+English Laya, zero-shot, on that set:
+
+| `route_at` | Sent to review | Both tags right, of those not sent | `team` right (when sure) | `urgent` right (when sure) |
+|---|---|---|---|---|
+| 0.85 | 77% | 64% | 83% (100% of 15) | 69% (69% of 35) |
+| 0.60 | 27% | 66% | 83% (94% of 36) | 69% (70% of 47) |
+
+The yes/no question is the warning: Laya is as often wrong when it is sure (`urgent`) as when it is not, so a high
+`route_at` does not protect it, while the choice question (`team`) does improve with the threshold. **Evaluate each
+workflow on your own labelled events before acting on `auto`**, and rewrite or drop a question that does not hold up.
 
 ## Not here
 

@@ -208,6 +208,29 @@ class Feedback(unittest.TestCase):
         self.assertEqual(0, wf.fast.taught["urgent"])
 
 
+class Evaluate(unittest.TestCase):
+    def test_known_tags_are_counted_by_source_and_question_and_nothing_is_learnt(self):
+        t, stub = tri()
+        wf = t.get("w")
+        t.run(wf, [{"id": 1, "state": "invoice paid twice"}])
+        before = wf.summary()
+        report = t.evaluate(wf, [{"state": "invoice paid twice", "answers": {"team": "billing", "urgent": False}},
+                                 {"state": "everything is down", "answers": {"team": "billing", "urgent": True}}])
+        self.assertEqual({"cache", "model"}, set(report["sources"]))
+        self.assertEqual(1.0, report["questions"]["urgent"]["accuracy"])
+        self.assertEqual(0.5, report["questions"]["team"]["accuracy"])
+        self.assertEqual(0.5, report["auto_accuracy"])
+        self.assertEqual(0.0, report["review_rate"])
+        after = wf.summary()
+        self.assertEqual((before["cache_entries"], before["answered"], before["fast_taught"]), (after["cache_entries"], after["answered"], after["fast_taught"]))
+
+    def test_a_score_is_right_at_the_nearest_level(self):
+        q = {"type": "score"}
+        self.assertTrue(triage.right_answer(q, 1.4, 1))
+        self.assertFalse(triage.right_answer(q, 1.6, 1))
+        self.assertFalse(triage.right_answer(q, None, 0))
+
+
 class Turns(unittest.TestCase):
     def test_a_batch_is_read_a_few_states_a_turn_and_a_waiting_decide_goes_first(self):
         parts, waited = [], []

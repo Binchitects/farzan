@@ -370,6 +370,7 @@ public sealed class LayaTests(AppFixture app, ITestOutputHelper output) : IDispo
         Assert.Equal("/v1/triage", (await admin.JsonAsync(run)).GetProperty("path").GetString());
 
         await StatusAssert.Is(HttpStatusCode.NotFound, await admin.PostAsync("/api/admin/triage/run", new { workflow = "missing", items = new[] { new { id = 1, state = "x" } } }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/triage/evaluate", new { workflow = "tickets", items = new[] { new { state = "x", answers = new { team = "billing" } } } }));
         await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/triage/feedback", new { workflow = "tickets", items = new[] { new { state = "x", answers = new { team = "billing" } } } }));
         Assert.Equal("GET", (await admin.JsonAsync(await admin.GetAsync("/api/admin/triage/stats"))).GetProperty("method").GetString());
         await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PutAsync("/api/admin/triage/workflows/Bad%20Name", new { questions = new { } }));

@@ -28,6 +28,7 @@ public static partial class TriageEndpoints
                 ? Results.BadRequest(new { error = "A workflow's name is lowercase letters, digits, - and _ (at most 64)." })
                 : await BodyThen(req, laya, modules, HttpMethod.Put, "/v1/triage/workflows/" + name, ct));
         g.MapPost("/run", (HttpRequest req, LayaClient laya, Modules modules, CancellationToken ct) => BodyThen(req, laya, modules, HttpMethod.Post, "/v1/triage", ct));
+        g.MapPost("/evaluate", (HttpRequest req, LayaClient laya, Modules modules, CancellationToken ct) => BodyThen(req, laya, modules, HttpMethod.Post, "/v1/triage/evaluate", ct));
         g.MapPost("/feedback", (HttpRequest req, LayaClient laya, Modules modules, CancellationToken ct) => BodyThen(req, laya, modules, HttpMethod.Post, "/v1/triage/feedback", ct));
     }
 

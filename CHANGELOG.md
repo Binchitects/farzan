@@ -27,7 +27,11 @@ Sections used:
 
 ### :sparkles: New features & Enhancements
 
-- Admin → Tools: `/api/admin/triage/*` (workflows, run, feedback, stats), passed on to the laya module.
+- An admin API, no page yet: `/api/admin/triage/*` (workflows, run, evaluate, feedback, stats; permission **Tools**), passed on to the
+  laya module.
+- `evaluate` and `tools/triage-eval.py` measure a workflow on events whose tags you know; `evals/triage/support.json` is a small
+  example. Zero-shot Laya is right 83% of the time on its choice question and 69% on its yes/no one, confident or not: evaluate
+  before acting on `auto`.
 - The laya module reads batches (`predict_batch`), keeps a bounded queue for what it cannot read now, and takes people's tags.
 
 ## v8.8.0 (2026-12-14)

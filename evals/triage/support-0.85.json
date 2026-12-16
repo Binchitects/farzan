@@ -1,0 +1,36 @@
+{
+  "workflow": "eval085",
+  "version": 1,
+  "route_at": 0.85,
+  "items": 48,
+  "review_rate": 0.7708,
+  "auto_accuracy": 0.6364,
+  "questions": {
+    "team": {
+      "items": 48,
+      "right": 40,
+      "sure": 15,
+      "sure_right": 15,
+      "accuracy": 0.8333,
+      "sure_accuracy": 1.0
+    },
+    "urgent": {
+      "items": 48,
+      "right": 33,
+      "sure": 35,
+      "sure_right": 24,
+      "accuracy": 0.6875,
+      "sure_accuracy": 0.6857
+    }
+  },
+  "sources": {
+    "model": {
+      "items": 48,
+      "review": 37,
+      "auto": 11,
+      "auto_right": 7
+    }
+  },
+  "model_reads": 48,
+  "model_seconds": 6.359
+}
