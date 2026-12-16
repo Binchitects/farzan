@@ -9,8 +9,9 @@ this repository; they left it with 8.2.)
 
 ## Getting it
 
-From its releases: one file, put on your PATH. **Your account → Connect your
-tools → Code Arena** gives the lines to sign in:
+From this Arena, when an administrator has published a version (**Your account →
+Connect your tools** lists the packages), else from its releases. Unpack it, put
+`code-arena` on your PATH, and sign in:
 
 ```bash
 code-arena login --url https://DOMAIN              # asks for your API key
@@ -21,6 +22,34 @@ code-arena doctor                                  # what this Arena offers it, 
 It talks only to this Arena, with the person's API key: the model through the
 gateway, and Arena's tools as the person. `feature.code_arena` (Admin → Access)
 says who may use it.
+
+## The update server
+
+This Arena can serve Code Arena's builds itself, so that computers update without
+reaching GitHub.
+
+1. **Admin → Code Arena → Add packages**: the packages of a release, as published
+   (`code-arena-VERSION-SYSTEM.tar.gz`, `.zip` for Windows), one per system your
+   people use. Check them against the release's `SHA256SUMS`; the page shows each
+   package's SHA-256.
+2. **Publish** the version.
+
+Code Arena signed in to this Arena asks at start and once a day
+(`GET /api/downloads/code-arena`). A version newer than its own is said, and on the
+person's **Update** it is downloaded, checked against the size and SHA-256 listed,
+and put in the program's place; a restart runs it (Code Arena 1.7.0 and later
+releases do this). It is a click, not silent: nothing replaces itself unasked, and
+`update.check` turns the daily look off.
+
+- Publishing an older version does not downgrade anyone.
+- With nothing published the address answers 404, and Code Arena looks at its
+  GitHub releases instead (unless `update.github` is off).
+- The builds are served without signing in: they hold no data. They are **not
+  signed** by this Arena's CA; their integrity rests on the site's TLS and the
+  SHA-256. A Code Arena that was installed with the Arena's signing CA beside it
+  takes them the same way, since this Arena lists no signature.
+- Files live in the `code-arena` data volume (`DATA_DIR/code-arena`), which the
+  backups hold. About 25 MB a system a version: remove old ones.
 
 ## Chats in Arena
 

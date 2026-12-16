@@ -102,6 +102,7 @@ export const routes: RouteObject[] = [
               { path: 'sign-in', ...lazy(() => import('@/pages/admin/sign-in').then((m) => ({ Component: m.SignInPage }))) },
               { path: 'models', ...lazy(() => import('@/pages/admin/models').then((m) => ({ Component: m.ModelsPage }))) },
               { path: 'scorecard', ...lazy(() => import('@/pages/admin/scorecard').then((m) => ({ Component: m.ScorecardPage }))) },
+              { path: 'code-arena', ...lazy(() => import('@/pages/admin/code-arena').then((m) => ({ Component: m.CodeArenaPage }))) },
               { path: 'benchmarks', ...lazy(() => import('@/pages/admin/benchmarks').then((m) => ({ Component: m.BenchmarksPage }))) },
               { path: 'settings', ...lazy(() => import('@/pages/admin/settings').then((m) => ({ Component: m.SettingsPage }))) },
               { path: 'audit', ...lazy(() => import('@/pages/admin/audit').then((m) => ({ Component: m.AuditPage }))) },

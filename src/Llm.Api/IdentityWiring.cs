@@ -43,6 +43,7 @@ public static class IdentityWiring
         services.ConfigureHttpClientDefaults(b => b.ConfigurePrimaryHttpMessageHandler(Operations.CompanyCa.Handler));
         services.Configure<Downloads.CertificateOptions>(config.GetSection("Certificates"));
         services.AddSingleton<Downloads.SiteCertificate>();
+        services.AddSingleton<Downloads.CodeArenaReleases>();
         services.AddSingleton<Operations.Replicas>();
         services.AddHostedService(sp => sp.GetRequiredService<Operations.Replicas>());
 
@@ -757,6 +758,7 @@ public static class IdentityWiring
         Models.HuggingFaceEndpoints.MapHuggingFace(app);
         Notifications.NotificationEndpoints.MapNotifications(app);
         Downloads.CertificateEndpoints.MapCertificate(app);
+        Downloads.CodeArenaEndpoints.MapCodeArenaDownloads(app);
         Models.RemoteServerEndpoints.MapRemoteServers(app);
         app.MapGovernance();
         AnswerCacheEndpoints.MapAnswerCache(app);

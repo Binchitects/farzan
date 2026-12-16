@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon } from 'lucide-react'
+import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, SquareTerminal } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -160,6 +160,7 @@ export const navigation: NavSection[] = [
       { title: 'Models', path: '/admin/models', icon: Boxes, keywords: ['switch', 'load', 'llama', 'library', 'gguf', 'permissions'], permission: 'models.read' },
       { title: 'Benchmarks', path: '/admin/benchmarks', icon: ListChecks, keywords: ['evaluate', 'evaluation', 'test models', 'compare models', 'score', 'guardrails', 'accuracy'], permission: 'models.manage' },
       { title: 'Tools', path: '/admin/tools', icon: Wrench, keywords: ['mcp', 'core-intel', 'image generation', 'calculator', 'permissions', 'openapi', 'api'], permission: 'tools.read' },
+      { title: 'Code Arena', path: '/admin/code-arena', icon: SquareTerminal, keywords: ['update server', 'versions', 'releases', 'cli', 'agent', 'ide', 'download'], permission: 'settings.manage' },
       { title: 'Plugins', path: '/admin/plugins', icon: Blocks, keywords: ['catalog', 'install', 'jira', 'gitlab issues', 'oauth', 'integrations'], permission: 'plugins.read' },
       { title: 'Storage', path: '/admin/storage', icon: HardDrive, keywords: ['disk', 'space', 'files', 'uploads', 'database', 'backups', 'quota', 'clean up', 'models', 'logs'], permission: 'storage.read' },
     ],

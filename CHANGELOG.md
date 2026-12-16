@@ -19,6 +19,9 @@ Sections used:
 
 ### :rocket: Epics and highlights
 
+- **Arena is Code Arena's update server** ([docs/code-arena.md](docs/code-arena.md#the-update-server)): Admin → Code Arena takes a
+  release's packages and publishes a version; Code Arena on people's computers says it is there, and on their Update downloads it,
+  checks it and replaces itself (1.7.0 and later releases need no change). The builds are not signed by the Arena's CA.
 - **Triage at scale** ([docs/triage.md](docs/triage.md)): events are tagged by a cascade, so Laya reads only what nothing cheaper can
   answer: a fingerprint of the event (numbers, ids and times masked), a cache of what was decided, a fast classifier that Laya's
   answers and people's tags teach (audited against Laya, and switched off while it disagrees), then Laya in batches. Measured:
@@ -32,6 +35,7 @@ Sections used:
 - `evaluate` and `tools/triage-eval.py` measure a workflow on events whose tags you know; `evals/triage/support.json` is a small
   example. Zero-shot Laya is right 83% of the time on its choice question and 69% on its yes/no one, confident or not: evaluate
   before acting on `auto`.
+- A new `code-arena` data volume holds the versions; **Connect your tools** offers the published packages for a first install.
 - What triage learns is kept across restarts, in a new `laya` data volume (the installer makes it and backups hold it).
 - The laya module reads batches (`predict_batch`), keeps a bounded queue for what it cannot read now, and takes people's tags.
 

@@ -98,6 +98,7 @@ spec:
             - { name: sandbox, mountPath: /sandbox }
             - { name: blender, mountPath: /blender }
             - { name: lean, mountPath: /lean }
+            - { name: code-arena, mountPath: /code-arena }
             {{- if .Values.gitlab.caCert }}
             - { name: company-ca, mountPath: /etc/arena/company-ca.pem, subPath: company-ca.pem, readOnly: true }
             {{- end }}
@@ -118,6 +119,7 @@ spec:
         {{- include "arena.claim" (list "sandbox" "arena-sandbox") | nindent 8 }}
         {{- include "arena.claim" (list "blender" "arena-blender") | nindent 8 }}
         {{- include "arena.claim" (list "lean" "arena-lean") | nindent 8 }}
+        {{- include "arena.claim" (list "code-arena" "arena-code-arena") | nindent 8 }}
         {{- if and (not .Values.postgresql.enabled) .Values.externalDatabase.caSecret }}
         - { name: db-ca, secret: { secretName: {{ .Values.externalDatabase.caSecret }} } }
         {{- end }}

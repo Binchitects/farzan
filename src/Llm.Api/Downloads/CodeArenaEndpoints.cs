@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+// Copyright (C) 2026 Binchitects
+using Llm.Api.Access;
+using Llm.Api.Identity;
+using Llm.Core.Access;
+
+namespace Llm.Api.Downloads;
+
+/// <summary>
+/// Arena as Code Arena's update server. /api/downloads/code-arena is what Code Arena asks (at start and daily) and takes
+/// its new builds from: the published version, each system's size and SHA-256; 404 while none is published. Public: a build
+/// holds no data and does nothing without a person's key. /api/admin/code-arena adds, publishes and removes versions.
+/// </summary>
+public static class CodeArenaEndpoints
+{
+    public static void MapCodeArenaDownloads(IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/downloads/code-arena").AllowAnonymous("Public builds of Code Arena: nothing private.");
+        g.MapGet("", (CodeArenaReleases releases) => Published(releases) is { } r
+            ? Results.Ok(new
+            {
+                version = r.Version,
+                builds = r.Builds.Select(b => new
+                {
+                    rid = b.Rid,
+                    system = CodeArenaReleases.Systems.First(s => s.Rid == b.Rid).System,
+                    size = b.Size,
+                    sha256 = b.Sha256,
+                    ide = b.IdeSha256 is null ? null : new { size = b.IdeSize, sha256 = b.IdeSha256 },
+                    package = b.Package,
+                    packageSize = b.PackageSize,
+                    packageSha256 = b.PackageSha256,
+                }),
+            })
+            : NoBuilds());
+        g.MapGet("/{rid}", (string rid, CodeArenaReleases releases) => Send(releases, rid, "program"));
+        g.MapGet("/{rid}/ide", (string rid, CodeArenaReleases releases) => Send(releases, rid, "ide"));
+        g.MapGet("/{rid}/package", (string rid, CodeArenaReleases releases) => Send(releases, rid, "package"));
+
+        var a = app.MapGroup("/api/admin/code-arena").RequirePermission(Permissions.SettingsManage);
+        a.MapGet("", (CodeArenaReleases releases) => Results.Ok(new { releases = releases.All(), systems = CodeArenaReleases.Systems.Select(s => new { rid = s.Rid, system = s.System }) }));
+        a.MapPut("/packages/{name}", UploadAsync);
+        a.MapPut("/published", async (Publish body, CodeArenaReleases releases, Audit audit, CancellationToken ct) => await Tried(async () =>
+        {
+            await releases.PublishAsync(body.Version, ct);
+            await audit.WriteAsync(body.Version is null ? "codearena.unpublish" : "codearena.publish", body.Version);
+            return Results.NoContent();
+        }));
+        a.MapDelete("/versions/{version}", async (string version, CodeArenaReleases releases, Audit audit, CancellationToken ct) => await Tried(async () =>
+        {
+            await releases.DeleteAsync(version, ct);
+            await audit.WriteAsync("codearena.remove", version);
+            return Results.NoContent();
+        }));
+    }
+
+    public sealed record Publish(string? Version);
+
+    private static CodeArenaRelease? Published(CodeArenaReleases releases) => releases.PublishedVersion() is { } v ? releases.Get(v) : null;
+
+    private static IResult NoBuilds() => Results.NotFound(new { error = "This Arena serves no Code Arena builds." });
+
+    private static IResult Send(CodeArenaReleases releases, string rid, string what) =>
+        Published(releases) is { } r && releases.PathOf(r.Version, rid, what) is { } path
+            ? Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true)
+            : NoBuilds();
+
+    private static async Task<IResult> UploadAsync(string name, HttpRequest request, CodeArenaReleases releases, Audit audit, CancellationToken ct)
+    {
+        if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
+            limit.MaxRequestBodySize = CodeArenaReleases.MostPackage + 1024;
+        }
+        return await Tried(async () =>
+        {
+            var release = await releases.AddAsync(name, request.Body, ct);
+            await audit.WriteAsync("codearena.upload", name);
+            return Results.Ok(release);
+        });
+    }
+
+    private static async Task<IResult> Tried(Func<Task<IResult>> act)
+    {
+        try
+        {
+            return await act();
+        }
+        catch (CodeArenaReleaseException e)
+        {
+            return Results.Json(new { error = e.Message }, statusCode: e.Status);
+        }
+    }
+}

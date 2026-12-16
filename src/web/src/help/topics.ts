@@ -931,6 +931,19 @@ export const topics = {
     manual: { doc: 'scorecard', section: 'reading-it' },
   },
 
+  'code-arena-releases': {
+    title: 'Code Arena versions',
+    about: 'The versions of Code Arena this Arena holds, and the one it offers to Code Arena on people\'s computers.',
+    admin: true,
+    parts: [
+      { name: 'Add packages', text: 'The packages of a release as they were published: code-arena-VERSION-SYSTEM.tar.gz, or .zip for Windows, one for each system your people use.' },
+      { name: 'Publish', text: 'Code Arena asks at start and once a day. A version newer than its own is said, and installed when the person says so. An older published version never downgrades anyone.' },
+      { name: 'Unpublish and remove', text: 'With nothing published, Code Arena is told this Arena serves no builds. The published version cannot be removed, and its builds are not replaced.' },
+    ],
+    tasks: [{ title: 'Roll out a new version', steps: ['Press **Add packages** and choose every package of the release.', 'Check the systems listed under the version.', 'Press **Publish**.'] }],
+    manual: { doc: 'code-arena', section: 'the-update-server' },
+  },
+
   benchmarks: {
     title: 'Benchmarks',
     about: 'Sets of tasks with a rule for each answer, run on your models to see what each gets right, how fast and at what cost.',

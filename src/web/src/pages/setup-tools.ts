@@ -137,7 +137,7 @@ export const tools: Tool[] = [
       "Our own coding agent, in your terminal: one file, that talks only to this Arena (the model through the gateway, all of Arena's tools as you), with file, shell and git tools on your machine, its sessions synced with your chats here.",
     steps: (c) => [
       {
-        text: "Install it from its own releases (Code Arena is its own project, github.com/Binchitects/code-arena): one file for Linux, macOS or Windows, put on your PATH. Then sign in to this Arena with your API key (Your account → API key):",
+        text: "Install it from the downloads above when this Arena offers them, else from its own releases (github.com/Binchitects/code-arena): unpack it and put code-arena on your PATH. Then sign in to this Arena with your API key (Your account → API key):",
         file: 'shell',
         code: `code-arena login --url ${c.origin}`,
       },

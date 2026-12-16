@@ -40,6 +40,33 @@ interface McpInfo {
   notServed?: { id: string; title: string; why: string }[]
 }
 
+/** Code Arena as this Arena serves it (Admin → Code Arena), for a first install: nothing when no version is published. */
+function CodeArenaDownloads() {
+  const feed = useQuery({
+    queryKey: ['code-arena-builds'],
+    queryFn: ({ signal }) => api<{ version: string; builds: { rid: string; system: string }[] }>('/api/downloads/code-arena', { signal }),
+    retry: false,
+  })
+  if (!feed.data?.builds?.length) return null
+  return (
+    <Card aria-label="Code Arena">
+      <CardHeader>
+        <CardTitle>Code Arena {feed.data.version}</CardTitle>
+        <CardDescription>The coding agent for your computer. Unpack it, run code-arena login with this address, and later versions are offered inside it.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-2">
+        {feed.data.builds.map((b) => (
+          <Button key={b.rid} variant="outline" size="sm" asChild>
+            <a href={`/api/downloads/code-arena/${b.rid}/package`} download>
+              <Download /> {b.system}
+            </a>
+          </Button>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
 /** The certificate the site serves: whether a public CA vouches for it, else the one to trust (/api/downloads/certificate). */
 interface SiteCertificate {
   available: boolean
@@ -104,6 +131,7 @@ export function ConnectPage() {
         {context.ca && certificate.data && <TrustCertificate certificate={certificate.data} os={os} />}
 
         <ApiKey onNewKey={setNewKey} />
+        <CodeArenaDownloads />
 
         <Card>
           <CardHeader>

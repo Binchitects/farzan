@@ -34,7 +34,7 @@ COPY deploy/features deploy/settings deploy/
 COPY deploy/services/blender/tool/ deploy/services/blender/tool/
 RUN dotnet publish src/Llm.Api/Llm.Api.csproj -c Release --no-restore -o /out ${APP_VERSION:+-p:AppVersion=$APP_VERSION} \
  && rm -f /out/*.pdb \
- && mkdir -p /shared/engine-config /shared/directory /shared/sandbox
+ && mkdir -p /shared/engine-config /shared/directory /shared/sandbox /shared/code-arena
 
 # Chiseled: no shell, no package manager, runs as a non-root user.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled

@@ -366,6 +366,7 @@ persistence:
   blender: { size: 10Gi }
   lean: { size: 1Gi }
   laya: { size: 2Gi }
+  codeArena: { size: 5Gi }
 
 ingress:
   enabled: true
