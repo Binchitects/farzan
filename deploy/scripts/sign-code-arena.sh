@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
 # Signs one Code Arena version this Arena holds (Admin -> Code Arena), with a code-signing certificate
 # of the stack's own CA (certs/ca.key, which scripts/make-cert.sh made). From then on the app offers
 # only signed builds, and Code Arena checks each update against that CA before it replaces itself.
@@ -16,18 +18,17 @@
 # which turns signing on. A company's own code-signing certificate goes in signing/ as code-signing.crt
 # and .key (RSA). The key stays on the host. Windows Authenticode signatures are not added.
 set -eu
-cd "$(dirname "$0")/.."
-
 version="" yes=0 check=0
 for a in "$@"; do
   case "$a" in
     --check) check=1 ;;
     --yes) yes=1 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,19p' "$0"; exit 0 ;;
     -*) echo "sign-code-arena: unknown option $a (--help)" >&2; exit 2 ;;
     *) version=$a ;;
   esac
 done
+cd "$(dirname "$0")/.."
 die() { echo "sign-code-arena: $*" >&2; exit 1; }
 command -v openssl >/dev/null || die "openssl is not installed"
 command -v python3 >/dev/null || die "python3 is not installed"
