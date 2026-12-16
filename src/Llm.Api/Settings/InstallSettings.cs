@@ -112,6 +112,7 @@ public static class InstallSettings
         ["Engine:VllmStatusDir"] = "The engines' status volume as the app mounts it",
         ["Knowledge:FolderRoot"] = "Where an admin mounts the folders a folder source reads, inside the app's container",
         ["Laya:Url"] = "Laya on the stack's network",
+        ["Laya:TriageTimeoutSeconds"] = "How long the app waits for the laya module to tag a call's events (thousands at once)",
         ["Lean:Dir"] = "The lean-jobs volume as the app mounts it",
         ["Oidc:ApiSecret"] = "The engine API's client secret, made by the installer and shared with its client",
         ["Oidc:LangfuseSecret"] = "Langfuse's client secret, made by the installer and shared with Langfuse",
