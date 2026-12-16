@@ -45,12 +45,36 @@ releases do this). It is a click, not silent: nothing replaces itself unasked, a
 - Publishing an older version does not downgrade anyone.
 - With nothing published the address answers 404, and Code Arena looks at its
   GitHub releases instead (unless `update.github` is off).
-- The builds are served without signing in: they hold no data. They are **not
-  signed** by this Arena's CA; their integrity rests on the site's TLS and the
-  SHA-256. A Code Arena that was installed with the Arena's signing CA beside it
-  takes them the same way, since this Arena lists no signature.
+- The builds are served without signing in: they hold no data.
 - Files live in the `code-arena` data volume (`DATA_DIR/code-arena`), which the
   backups hold. About 25 MB a system a version: remove old ones.
+
+### Signing
+
+Without it, a build's integrity rests on the site's TLS and the SHA-256 this same
+server lists. With it, Code Arena also checks that the stack's own CA signed the
+build. On the host, after adding a version's packages:
+
+```bash
+sudo arenactl sign VERSION    # then publish it in Admin → Code Arena
+sudo arenactl sign --check    # is the published version signed?
+```
+
+The command reads each program out of its release package, stops if the app holds
+a different one, and prints the packages' SHA-256 to compare with the release's
+`SHA256SUMS` before you confirm. The key stays on the host (`deploy/signing/`);
+the app only reads the signature (`DATA_DIR/code-arena-signature`).
+
+Once a version has been signed, **only signed builds are offered**: publishing an
+unsigned version is refused, and a system added later waits for `sign` to be run
+again. To stop signing, remove `DATA_DIR/code-arena-signature`'s contents.
+
+Code Arena checks the signature against `code-arena-signing-ca.pem` beside the
+program when it is there (put the Arena's `ca.crt` there to pin it), else the CA
+it trusts for this Arena, else the system's. It believes the server when it says
+a build is unsigned, so signing protects against a build changed or added without
+the host's key, as long as the app itself is not taken over. No Authenticode
+signature is added to the Windows programs, and Kubernetes installs do not sign.
 
 ## Chats in Arena
 

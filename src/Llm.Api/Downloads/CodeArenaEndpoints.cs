@@ -16,9 +16,11 @@ public static class CodeArenaEndpoints
     public static void MapCodeArenaDownloads(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/downloads/code-arena").AllowAnonymous("Public builds of Code Arena: nothing private.");
-        g.MapGet("", (CodeArenaReleases releases) => Published(releases) is { } r
+        g.MapGet("", (CodeArenaReleases releases) => releases.Offered() is { Release: var r, Signature: var by }
             ? Results.Ok(new
             {
+                // There only when signed: Code Arena then checks its build against the signed list and the CA.
+                signature = by,
                 version = r.Version,
                 builds = r.Builds.Select(b => new
                 {
@@ -33,12 +35,24 @@ public static class CodeArenaEndpoints
                 }),
             })
             : NoBuilds());
+        g.MapGet("/SHA256SUMS", (CodeArenaReleases releases) => SendSignature(releases, "SHA256SUMS", "text/plain"));
+        g.MapGet("/SHA256SUMS.sig", (CodeArenaReleases releases) => SendSignature(releases, "SHA256SUMS.sig", "application/octet-stream"));
+        g.MapGet("/code-signing.crt", (CodeArenaReleases releases) => SendSignature(releases, "code-signing.crt", "application/x-pem-file"));
         g.MapGet("/{rid}", (string rid, CodeArenaReleases releases) => Send(releases, rid, "program"));
         g.MapGet("/{rid}/ide", (string rid, CodeArenaReleases releases) => Send(releases, rid, "ide"));
         g.MapGet("/{rid}/package", (string rid, CodeArenaReleases releases) => Send(releases, rid, "package"));
 
         var a = app.MapGroup("/api/admin/code-arena").RequirePermission(Permissions.SettingsManage);
-        a.MapGet("", (CodeArenaReleases releases) => Results.Ok(new { releases = releases.All(), systems = CodeArenaReleases.Systems.Select(s => new { rid = s.Rid, system = s.System }) }));
+        a.MapGet("", (CodeArenaReleases releases) =>
+        {
+            var signing = releases.Signing;
+            return Results.Ok(new
+            {
+                signing,
+                releases = releases.All().Select(r => new { r.Version, r.Published, r.Added, r.Builds, signed = signing ? releases.Covered(r).Builds.Select(b => b.Rid) : [] }),
+                systems = CodeArenaReleases.Systems.Select(s => new { rid = s.Rid, system = s.System }),
+            });
+        });
         a.MapPut("/packages/{name}", UploadAsync);
         a.MapPut("/published", async (Publish body, CodeArenaReleases releases, Audit audit, CancellationToken ct) => await Tried(async () =>
         {
@@ -56,14 +70,15 @@ public static class CodeArenaEndpoints
 
     public sealed record Publish(string? Version);
 
-    private static CodeArenaRelease? Published(CodeArenaReleases releases) => releases.PublishedVersion() is { } v ? releases.Get(v) : null;
-
     private static IResult NoBuilds() => Results.NotFound(new { error = "This Arena serves no Code Arena builds." });
 
     private static IResult Send(CodeArenaReleases releases, string rid, string what) =>
-        Published(releases) is { } r && releases.PathOf(r.Version, rid, what) is { } path
+        releases.Offered() is { Release: var r } && r.Builds.Any(b => b.Rid == rid) && releases.PathOf(r.Version, rid, what) is { } path
             ? Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true)
             : NoBuilds();
+
+    private static IResult SendSignature(CodeArenaReleases releases, string name, string type) =>
+        releases.Offered() is { Release: var r, Signature: not null } && releases.SignatureFile(r.Version, name) is { } path ? Results.File(path, type) : NoBuilds();
 
     private static async Task<IResult> UploadAsync(string name, HttpRequest request, CodeArenaReleases releases, Audit audit, CancellationToken ct)
     {

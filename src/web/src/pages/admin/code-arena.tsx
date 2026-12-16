@@ -28,9 +28,13 @@ interface Release {
   published: boolean
   added: string
   builds: Build[]
+  /** The systems whose builds are signed. */
+  signed: string[]
 }
 
 interface Held {
+  /** This Arena signs its builds (the host did): only signed ones are offered. */
+  signing: boolean
   releases: Release[]
   systems: { rid: string; system: string }[]
 }
@@ -117,6 +121,7 @@ export function CodeArenaPage() {
                 <CardTitle className="flex items-center gap-2">
                   {r.version}
                   {r.published && <Badge variant="success">Published</Badge>}
+                  {held.data.signing && <Badge variant={r.signed.length === r.builds.length ? 'secondary' : 'warning'}>{r.signed.length === r.builds.length ? 'Signed' : 'Not signed'}</Badge>}
                 </CardTitle>
                 <div className="flex flex-wrap gap-2">
                   {r.published ? (
@@ -141,7 +146,12 @@ export function CodeArenaPage() {
                   )}
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="grid gap-3">
+                {held.data.signing && r.signed.length < r.builds.length && (
+                  <p className="text-sm text-muted-foreground">
+                    Sign it on the host before publishing: <code className="font-mono">sudo arenactl sign {r.version}</code>
+                  </p>
+                )}
                 <ul className="grid gap-1.5 text-sm">
                   {r.builds.map((b) => (
                     <li key={b.rid} className="flex flex-wrap items-baseline justify-between gap-x-4">

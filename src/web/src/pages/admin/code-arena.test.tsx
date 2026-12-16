@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { admin, fakeApi, renderApp } from '@/test/utils'
 
 const build = { rid: 'linux-x64', size: 100, sha256: 'a', package: 'code-arena-2.0.0-linux-x64.tar.gz', packageSize: 27_000_000, packageSha256: 'b' }
-const held = { releases: [{ version: '2.0.0', published: false, added: '2026-12-16T00:00:00Z', builds: [build] }], systems: [{ rid: 'linux-x64', system: 'Linux (x64)' }] }
+const held = { releases: [{ version: '2.0.0', published: false, added: '2026-12-16T00:00:00Z', builds: [build], signed: [] }], signing: false, systems: [{ rid: 'linux-x64', system: 'Linux (x64)' }] }
 
 describe('code arena versions', () => {
   it('publishes a version, and sends a package as its bytes', async () => {

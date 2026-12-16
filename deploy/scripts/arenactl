@@ -18,7 +18,7 @@
 #   arenactl backup [options]           a backup now (scripts/backup.sh; --install-timer: daily)
 #   arenactl restore BACKUP [options]   a backup restored (scripts/backup.sh --restore)
 #   arenactl cert [options]             the certificate (scripts/make-cert.sh)
-#   arenactl sign [--check]             Code Arena's builds signed (scripts/sign-code-arena.sh)
+#   arenactl sign VERSION | --check     a Code Arena version signed with the stack's CA (sign-code-arena.sh)
 #   arenactl hosts                      the stack's names in /etc/hosts (scripts/setup-hosts.sh)
 #   arenactl check NAME [options]       a live check: sandboxes, blender, sandbox, lean, functional,
 #                                       dashboards, gpu, compliance, recovery, clients

@@ -4,6 +4,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -16,10 +17,16 @@ public sealed class CodeArenaReleaseTests(AppFixture app) : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("arena-releases-").FullName;
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    private readonly string _signatures = Directory.CreateTempSubdirectory("arena-signatures-").FullName;
+
+    public void Dispose()
+    {
+        Directory.Delete(_folder, recursive: true);
+        Directory.Delete(_signatures, recursive: true);
+    }
 
     private WebApplicationFactory<Program> NewApp() => app.Create(app.ConnectionStringFor("releases_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
-        new Dictionary<string, string?> { ["CodeArena:Directory"] = _folder });
+        new Dictionary<string, string?> { ["CodeArena:Directory"] = _folder, ["CodeArena:SignatureDirectory"] = _signatures });
 
     private static byte[] TarGz(params (string Name, string Content)[] files)
     {
@@ -128,6 +135,55 @@ public sealed class CodeArenaReleaseTests(AppFixture app) : IDisposable
         var person = await new TestBrowser(f).SignedInAsync(name2, made.GetProperty("password").GetString()!);
         await StatusAssert.Is(HttpStatusCode.Forbidden, await UploadAsync(person, "code-arena-2.0.0-linux-x64.tar.gz", TarGz(("code-arena", "x"))));
         await StatusAssert.Is(HttpStatusCode.Forbidden, await person.GetAsync("/api/admin/code-arena"));
+    }
+
+    /// <summary>What scripts/sign-code-arena.sh writes: the list, its signature and the certificate, for one version.</summary>
+    private void Sign(string version, params string[] lines)
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=Code Arena (test)", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        var list = Encoding.ASCII.GetBytes(string.Concat(lines.Select(l => l + "\n")));
+        var folder = Directory.CreateDirectory(Path.Combine(_signatures, version)).FullName;
+        File.WriteAllBytes(Path.Combine(folder, "SHA256SUMS"), list);
+        File.WriteAllBytes(Path.Combine(folder, "SHA256SUMS.sig"), key.SignData(list, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        File.WriteAllText(Path.Combine(folder, "code-signing.crt"), cert.ExportCertificatePem());
+        File.WriteAllText(Path.Combine(_signatures, "code-signing.crt"), cert.ExportCertificatePem());
+    }
+
+    [Fact]
+    public async Task Where_this_Arena_signs_only_a_signed_build_is_published_and_offered()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var anyone = new TestBrowser(f);
+        var package = TarGz(("code-arena", "signed program"));
+        var line = $"{Sha("signed program")}  linux-x64/code-arena";
+        var packageLine = $"{Convert.ToHexStringLower(SHA256.HashData(package))}  linux-x64/code-arena-3.0.0-linux-x64.tar.gz";
+        await StatusAssert.Is(HttpStatusCode.OK, await UploadAsync(admin, "code-arena-3.0.0-linux-x64.tar.gz", package));
+
+        // Another version's signature turns signing on: this one is not signed, so it is not published.
+        Sign("1.0.0", "x  linux-x64/code-arena");
+        await StatusAssert.Is(HttpStatusCode.Conflict, await admin.PutAsync("/api/admin/code-arena/published", new { version = "3.0.0" }));
+
+        Sign("3.0.0", line, packageLine);
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync("/api/admin/code-arena/published", new { version = "3.0.0" }));
+        var feed = await anyone.JsonAsync(await anyone.GetAsync("/api/downloads/code-arena"));
+        Assert.Equal("Code Arena (test)", feed.GetProperty("signature").GetProperty("signer").GetString());
+        Assert.Contains(line, await (await anyone.GetAsync("/api/downloads/code-arena/SHA256SUMS")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        await StatusAssert.Is(HttpStatusCode.OK, await anyone.GetAsync("/api/downloads/code-arena/SHA256SUMS.sig"));
+        await StatusAssert.Is(HttpStatusCode.OK, await anyone.GetAsync("/api/downloads/code-arena/code-signing.crt"));
+
+        // A system added afterwards is not offered until it is signed too.
+        await StatusAssert.Is(HttpStatusCode.OK, await UploadAsync(admin, "code-arena-3.0.0-osx-arm64.tar.gz", TarGz(("code-arena", "for mac"))));
+        feed = await anyone.JsonAsync(await anyone.GetAsync("/api/downloads/code-arena"));
+        Assert.Equal(["linux-x64"], feed.GetProperty("builds").EnumerateArray().Select(b => b.GetProperty("rid").GetString()));
+        await StatusAssert.Is(HttpStatusCode.NotFound, await anyone.GetAsync("/api/downloads/code-arena/osx-arm64"));
+
+        // A list changed after it was signed is no signature: nothing is offered.
+        File.AppendAllText(Path.Combine(_signatures, "3.0.0", "SHA256SUMS"), "more\n");
+        await StatusAssert.Is(HttpStatusCode.NotFound, await anyone.GetAsync("/api/downloads/code-arena"));
+        await StatusAssert.Is(HttpStatusCode.NotFound, await anyone.GetAsync("/api/downloads/code-arena/linux-x64"));
     }
 
     [Fact]

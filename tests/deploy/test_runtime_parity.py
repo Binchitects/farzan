@@ -55,6 +55,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("env", "plugins", "PLUGINS_SOCKET_GID"): "compose: the socket's group is the app's; the chart has no socket",
     # Mounts.
     ("mount", "app", "/backups"): "backup.sh's backups, for Admin -> Storage: compose only",
+    ("mount", "app", "/code-arena-signature"): "Code Arena signing runs on a compose host, with the CA key there; on Kubernetes the builds are unsigned",
     ("mount", "app", "/plugin-runtime"): "the plugin runtime's socket (compose); the chart reaches it over TCP",
     ("mount", "app", "/db-ca"): "externalDatabase.caSecret; compose mounts the CA in the override",
     ("mount", "llamacpp", "/dev/shm"): "compose's shm_size, as an emptyDir in memory",

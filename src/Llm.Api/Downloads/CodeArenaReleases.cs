@@ -3,12 +3,16 @@
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 
 namespace Llm.Api.Downloads;
 
 /// <summary>One system's build of a release: the program Code Arena replaces itself with, and the package people install first.</summary>
 public sealed record CodeArenaFile(string Rid, long Size, string Sha256, long? IdeSize, string? IdeSha256, string Package, long PackageSize, string PackageSha256);
+
+/// <summary>Who signed a version's builds, and until when the certificate holds.</summary>
+public sealed record CodeArenaSignature(string Signer, string Issuer, DateTimeOffset Expires);
 
 public sealed record CodeArenaRelease(string Version, bool Published, DateTimeOffset Added, IReadOnlyList<CodeArenaFile> Builds);
 
@@ -46,6 +50,63 @@ public sealed partial class CodeArenaReleases(IConfiguration config, TimeProvide
     public string Root => config["CodeArena:Directory"] is { Length: > 0 } d ? d : "/code-arena";
 
     private sealed record Build(CodeArenaFile File, DateTimeOffset Added);
+
+    /// <summary>CodeArena:SignatureDirectory: what scripts/sign-code-arena.sh wrote on the host, mounted read only.</summary>
+    public string SignatureRoot => config["CodeArena:SignatureDirectory"] is { Length: > 0 } d ? d : "/code-arena-signature";
+
+    /// <summary>Whether this Arena signs its builds: the host put its certificate there, which the app cannot.</summary>
+    public bool Signing => File.Exists(Path.Combine(SignatureRoot, "code-signing.crt"));
+
+    /// <summary>A file of a version's signature (SHA256SUMS, SHA256SUMS.sig, code-signing.crt), or null.</summary>
+    public string? SignatureFile(string version, string name) =>
+        VersionName().IsMatch(version) && Path.Combine(SignatureRoot, version, name) is var f && File.Exists(f) ? f : null;
+
+    /// <summary>
+    /// The builds of a version that its signed list holds as they are (the program, and the launcher when there is one), and
+    /// who signed; nothing when the list is missing or its signature does not hold for its certificate.
+    /// </summary>
+    public (IReadOnlyList<CodeArenaFile> Builds, CodeArenaSignature? By) Covered(CodeArenaRelease release)
+    {
+        if (SignatureFile(release.Version, "SHA256SUMS") is not { } list || SignatureFile(release.Version, "SHA256SUMS.sig") is not { } sig
+            || SignatureFile(release.Version, "code-signing.crt") is not { } crt)
+        {
+            return ([], null);
+        }
+        try
+        {
+            var bytes = File.ReadAllBytes(list);
+            using var cert = X509Certificate2.CreateFromPem(File.ReadAllText(crt));
+            using var key = cert.GetRSAPublicKey();
+            if (key is null || cert.NotAfter.ToUniversalTime() < clock.GetUtcNow() || !key.VerifyData(bytes, File.ReadAllBytes(sig), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
+            {
+                return ([], null);
+            }
+            var lines = System.Text.Encoding.ASCII.GetString(bytes).Split('\n').ToHashSet(StringComparer.Ordinal);
+            var covered = release.Builds.Where(b => lines.Contains($"{b.Sha256}  {b.Rid}/{Program(b.Rid)}")
+                && (b.IdeSha256 is null || lines.Contains($"{b.IdeSha256}  {b.Rid}/{Launcher(b.Rid)}"))
+                && lines.Contains($"{b.PackageSha256}  {b.Rid}/{b.Package}")).ToList();
+            return (covered, covered.Count == 0 ? null : new(cert.GetNameInfo(X509NameType.SimpleName, false), cert.GetNameInfo(X509NameType.SimpleName, true), cert.NotAfter.ToUniversalTime()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
+        {
+            return ([], null);
+        }
+    }
+
+    /// <summary>What Code Arena is offered: the published version, and where this Arena signs, only its signed builds.</summary>
+    public (CodeArenaRelease Release, CodeArenaSignature? Signature)? Offered()
+    {
+        if (PublishedVersion() is not { } v || Get(v) is not { } release)
+        {
+            return null;
+        }
+        if (!Signing)
+        {
+            return (release, null);
+        }
+        var (builds, by) = Covered(release);
+        return builds.Count == 0 ? null : (release with { Builds = builds }, by);
+    }
 
     public string? PublishedVersion() => File.Exists(Path.Combine(Root, "published")) ? File.ReadAllText(Path.Combine(Root, "published")).Trim() is var v && VersionName().IsMatch(v) ? v : null : null;
 
@@ -255,9 +316,10 @@ public sealed partial class CodeArenaReleases(IConfiguration config, TimeProvide
                 File.Delete(file);
                 return;
             }
-            if (Get(version) is null)
+            var release = Get(version) ?? throw new CodeArenaReleaseException(404, $"There is no Code Arena {version} here.");
+            if (Signing && release.Builds.Select(b => b.Rid).Except(Covered(release).Builds.Select(b => b.Rid)).ToList() is { Count: > 0 } unsigned)
             {
-                throw new CodeArenaReleaseException(404, $"There is no Code Arena {version} here.");
+                throw new CodeArenaReleaseException(409, $"This Arena signs its builds, and {version} is not signed for {string.Join(", ", unsigned)}. On the host: sudo arenactl sign {version}");
             }
             await File.WriteAllTextAsync(file + ".new", version, ct);
             File.Move(file + ".new", file, overwrite: true);
