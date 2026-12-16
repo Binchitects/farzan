@@ -124,6 +124,14 @@ class Cascade(unittest.TestCase):
         self.assertTrue(wf.summary()["fast_paused"])
         self.assertFalse(wf.fast_on())
 
+    def test_an_audit_the_model_is_unsure_of_is_not_agreement(self):
+        t, stub = tri(min_train=20, min_class=3, audit=1.0)
+        wf = t.get("w")
+        t.run(wf, [{"id": i, "state": f"{'invoice' if i % 2 else 'outage'} {'down' if i % 3 == 0 else 'slow'} {'q' * i}"} for i in range(60)])
+        wf.route_at = 0.99  # the same answers as before, now none of them sure enough
+        t.run(wf, [{"id": "n", "state": "invoice slow yak"}])
+        self.assertEqual(0.0, wf.summary()["fast_agreement"])
+
     def test_a_score_question_keeps_the_classifier_out(self):
         t, _ = tri()
         scored = dict(QUESTIONS, level={"type": "score", "instructions": "How bad?", "criteria": ["low", "high"]})
@@ -198,6 +206,25 @@ class Feedback(unittest.TestCase):
         wf = t.define("scored", scored)
         self.assertEqual(1, t.feedback(wf, [{"state": "x", "answers": {"team": "billing", "level": 1}}]))
         self.assertEqual(0, wf.fast.taught["urgent"])
+
+
+class Turns(unittest.TestCase):
+    def test_a_batch_is_read_a_few_states_a_turn_and_a_waiting_decide_goes_first(self):
+        parts, waited = [], []
+        decider = server.Decider()
+
+        class Agent:
+            def predict_batch(self, states, questions, **_):
+                parts.append(len(states))
+                if len(parts) == 1:
+                    decider.waiting = 1  # a /v1/decide call arrives during the first turn
+                    threading.Timer(0.2, lambda: (waited.append(len(parts)), setattr(decider, "waiting", 0))).start()
+                return [{"answers": {}} for _ in states]
+
+        decider.agents["english"] = Agent()
+        decider.read_batch(["an event"] * (server.TURN * 2 + 1), QUESTIONS, "english")
+        self.assertEqual([server.TURN, server.TURN, 1], parts)
+        self.assertEqual([1], waited)  # no second turn until the call had gone
 
 
 class Http(unittest.TestCase):

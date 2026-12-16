@@ -337,7 +337,8 @@ class Triage:
             if len(masked_of[fp]) == 3:
                 # An audit: the classifier's guess against the decision model's answer.
                 guess = masked_of[fp][2]
-                agrees = all(answers[q]["answer"] == g["answer"] for q, g in guess.items() if q in answers)
+                # Agreement needs the model to be sure as well: the same answer it would have sent to review is not one.
+                agrees = all(answers[q]["answer"] == g["answer"] and (answers[q]["p"] or 0) >= wf.route_at for q, g in guess.items() if q in answers)
                 wf.audited(agrees)
             if learn:
                 wf.cache.put(fp, answers)

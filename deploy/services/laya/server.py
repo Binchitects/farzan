@@ -49,6 +49,8 @@ MAX_TRIAGE_BODY = 16 * 1024 * 1024
 MAX_ITEMS = 5000
 BATCH_WAIT = 120.0
 BATCH_SIZE = int(os.environ.get("TRIAGE_BATCH", "32"))
+# The states Laya reads in one turn of the lock (more helps a GPU, not a CPU).
+TURN = max(1, int(os.environ.get("TRIAGE_TURN", "4")))
 MAX_STATE = 20_000
 MAX_QUESTIONS = 20
 MAX_OPTIONS = 20
@@ -252,17 +254,28 @@ class Decider:
             groups.setdefault(name, []).append(i)
         out: list[dict | None] = [None] * len(states)
         for name, idx in groups.items():
-            if not self.lock.acquire(timeout=BATCH_WAIT):
-                raise busy()
-            try:
-                results = self.agents[name].predict_batch([states[i] for i in idx], questions, batch_size=BATCH_SIZE, sort_by_length=True)
-            except ValueError as e:
-                raise Refused(422, str(e)) from e
-            finally:
-                self.lock.release()
-            for i, r in zip(idx, results):
-                out[i] = r
+            # A few states a turn, and a waiting /v1/decide goes first: a whole batch under the lock would keep it
+            # past its wait (a CPU reads a few states a second, whatever the batch).
+            for start in range(0, len(idx), TURN):
+                part = idx[start : start + TURN]
+                self.give_way()
+                if not self.lock.acquire(timeout=BATCH_WAIT):
+                    raise busy()
+                try:
+                    results = self.agents[name].predict_batch([states[i] for i in part], questions, batch_size=BATCH_SIZE, sort_by_length=True)
+                except ValueError as e:
+                    raise Refused(422, str(e)) from e
+                finally:
+                    self.lock.release()
+                for i, r in zip(part, results):
+                    out[i] = r
         return out  # type: ignore[return-value]
+
+    def give_way(self) -> None:
+        """Waits, at most LOCK_WAIT, while /v1/decide calls wait: the lock is not fair, and a batch would take it again at once."""
+        until = time.monotonic() + LOCK_WAIT
+        while self.waiting and time.monotonic() < until:
+            time.sleep(0.01)
 
     def health(self) -> dict:
         ready = [n for n in CHECKPOINTS if n in self.agents]
