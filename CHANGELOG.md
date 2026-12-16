@@ -20,7 +20,7 @@ Sections used:
 ### :rocket: Epics and highlights
 
 - **Arena is Code Arena's update server** ([docs/code-arena.md](docs/code-arena.md#the-update-server)): Admin → Code Arena takes a
-  release's packages and publishes a version; Code Arena on people's computers says it is there, and on their Update downloads it,
+  release's packages and publishes a version; Code Arena's IDE on people's computers says it is there, and on their Update downloads it,
   checks it and replaces itself (1.7.0 and later releases need no change). The builds are not signed by the Arena's CA.
 - **Triage at scale** ([docs/triage.md](docs/triage.md)): events are tagged by a cascade, so Laya reads only what nothing cheaper can
   answer: a fingerprint of the event (numbers, ids and times masked), a cache of what was decided, a fast classifier that Laya's

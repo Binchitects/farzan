@@ -937,7 +937,7 @@ export const topics = {
     admin: true,
     parts: [
       { name: 'Add packages', text: 'The packages of a release as they were published: code-arena-VERSION-SYSTEM.tar.gz, or .zip for Windows, one for each system your people use.' },
-      { name: 'Publish', text: 'Code Arena asks at start and once a day. A version newer than its own is said, and installed when the person says so. An older published version never downgrades anyone.' },
+      { name: 'Publish', text: 'Code Arena\'s IDE asks at start and once a day. A version newer than its own is said, and installed when the person says so. An older published version never downgrades anyone.' },
       { name: 'Unpublish and remove', text: 'With nothing published, Code Arena is told this Arena serves no builds. The published version cannot be removed, and its builds are not replaced.' },
     ],
     tasks: [{ title: 'Roll out a new version', steps: ['Press **Add packages** and choose every package of the release.', 'Check the systems listed under the version.', 'Press **Publish**.'] }],

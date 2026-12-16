@@ -34,8 +34,9 @@ reaching GitHub.
    package's SHA-256.
 2. **Publish** the version.
 
-Code Arena signed in to this Arena asks at start and once a day
-(`GET /api/downloads/code-arena`). A version newer than its own is said, and on the
+Code Arena's IDE, signed in to this Arena, asks at start and once a day
+(`GET /api/downloads/code-arena`); in a terminal, `code-arena doctor` says it, and
+there is no terminal command that installs it. A version newer than its own is said, and on the
 person's **Update** it is downloaded, checked against the size and SHA-256 listed,
 and put in the program's place; a restart runs it (Code Arena 1.7.0 and later
 releases do this). It is a click, not silent: nothing replaces itself unasked, and

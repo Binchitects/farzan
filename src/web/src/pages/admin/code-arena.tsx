@@ -78,7 +78,7 @@ export function CodeArenaPage() {
     <>
       <PageHeader
         title="Code Arena"
-        description="The versions of Code Arena this Arena holds. The published one is offered to Code Arena on people's computers: it checks at start and once a day, says a newer version is there, and installs it when they say so."
+        description="The versions of Code Arena this Arena holds. The published one is offered to Code Arena on people's computers: its IDE checks at start and once a day, says a newer version is there, and installs it when they say so."
         actions={
           <>
             <input
