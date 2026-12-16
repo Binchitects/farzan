@@ -1003,6 +1003,12 @@ goal is the whole release.
 7. Packages and images: every package and image scanned for known vulnerabilities and updated (release-scan and
    image-scan), what cannot be updated accepted with a reason and a date.
 
+Done so far: the cascade with batched Laya and its admin API (3, in part), thresholds and people's feedback (5, in part),
+evaluation on labelled events (6, without a load test per model or a calibration measure), state kept across restarts,
+and the image and package scan (7, in part: the .NET, SGLang and DeepInfer images are not rebuilt yet).
+Left: a common contract and other providers (1), GPU batching and throughput in Admin (2), file upload, streaming and a
+durable queue (3), a searchable tag store (4), an Admin page.
+
 Open: what jev and kerk are (source, licence), where the events come from, the target rate and the hardware.
 
 ## Next
