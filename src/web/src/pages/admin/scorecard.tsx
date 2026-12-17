@@ -62,7 +62,7 @@ export function ScorecardPage() {
     <>
       <PageHeader
         title="Scorecard"
-        description="How using AI is going, week by week: each number scored between a floor and a target. What cannot be measured is left out, never counted as zero."
+        description="How using AI is going, week by week, each number scored between a floor and a target. What cannot be measured is left out."
         actions={
           manage && (
             <>

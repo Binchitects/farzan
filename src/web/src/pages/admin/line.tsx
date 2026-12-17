@@ -218,7 +218,7 @@ export function LinePage() {
     <>
       <PageHeader
         title="Line"
-        description="Chat answers and API requests running now, and those waiting their turn in the order they will be served: a higher priority first, then whoever has fewest running, then whoever was served longest ago."
+        description="Chat answers and API requests running now, and those waiting in the order they will be served: priority, then fewest running, then longest since served."
       />
       <p className="mb-4 text-sm text-muted-foreground">
         {l.answersAtOnce > 0 ? `${l.answersAtOnce} at once for everyone` : 'No limit for everyone beyond each model’s places'} · {l.answersPerPerson} per person unless set for them or their group ·{' '}

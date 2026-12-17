@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { Activity, ArrowRight, Cpu, FileSearch, Gauge, HardDrive, LayoutDashboard, LineChart, ScrollText, SearchCode, Server, Users } from 'lucide-react'
+import { Activity, Cpu, FileSearch, Gauge, HardDrive, LayoutDashboard, LineChart, ScrollText, SearchCode, Server, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { DashboardView } from '@/components/dashboards/dashboard-view'
 import type { DashboardDef } from '@/components/dashboards/types'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { coreIntelName } from '@/lib/brand'
 
 interface Listed {
@@ -52,7 +51,7 @@ export function DashboardsPage() {
   const shown = list.data.filter((d) => d.uid !== 'usage-by-user')
   return (
     <>
-      <PageHeader title="Dashboards" description="The stack at work, in three areas each seen with its own permission: the model and its users, the system, the hardware. Every panel runs its query here, against Prometheus, Loki and the gateway's database." />
+      <PageHeader title="Dashboards" description="The stack at work, in three areas with their own permissions. Every panel queries Prometheus, Loki or the gateway's database." />
       <div className="grid gap-8">
         {areas.map((area) => {
           const here = shown.filter((d) => d.area === area.key).sort((a, b) => Number(b.main) - Number(a.main))
@@ -62,31 +61,23 @@ export function DashboardsPage() {
               <h2 id={`area-${area.key}`} className="text-sm font-semibold">
                 {area.title} <span className="font-normal text-muted-foreground">· {area.who}</span>
               </h2>
-              <ul className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label={area.title}>
+              <ul className="grid divide-y rounded-lg border bg-card" aria-label={area.title}>
                 {here.map((d) => {
                   const a = about[d.uid] ?? { icon: LayoutDashboard, text: '' }
                   return (
                     <li key={d.uid}>
                       <Link
                         to={`/admin/dashboards/${d.uid}`}
-                        className={cn(
-                          'group flex h-full items-start gap-4 rounded-xl border bg-card p-5 shadow-xs transition-[border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring',
-                          d.main && 'border-primary/40',
-                        )}
+                        className="group flex items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset"
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
-                          <a.icon className="size-4.5" aria-hidden="true" />
+                        <a.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-primary-ink" aria-hidden="true" />
+                        <span className="grid min-w-0 flex-1 gap-0.5">
+                          <span className="font-medium">{d.title}</span>
+                          <span className="text-[0.8125rem] text-muted-foreground">{a.text}</span>
                         </span>
-                        <span className="grid min-w-0 gap-1">
-                          <span className="flex items-center gap-1 font-semibold">
-                            {d.title}
-                            <ArrowRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-                          </span>
-                          <span className="text-sm text-muted-foreground">{a.text}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {d.main ? 'The area’s dashboard · ' : 'In detail · '}
-                            {d.panels} panels
-                          </span>
+                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                          {d.main ? 'The area’s dashboard · ' : ''}
+                          {d.panels} panels
                         </span>
                       </Link>
                     </li>

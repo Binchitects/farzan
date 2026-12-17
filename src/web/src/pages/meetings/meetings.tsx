@@ -146,7 +146,7 @@ export function MeetingsPage() {
     <>
       <PageHeader
         title="Meetings"
-        description="Record a meeting here, or upload one: who said what, the minutes with the decisions and the action items, a reminder for each on its day, and a chat to ask about it."
+        description="Record or upload a meeting: who said what, minutes with decisions and actions, reminders, and a chat about it."
       />
       {mayUse(me.data, 'feature.speech') && (
       <Card className="mb-8">

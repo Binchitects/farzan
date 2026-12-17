@@ -38,7 +38,7 @@ export function StudioPage() {
     <>
       <PageHeader
         title="Automations"
-        description="Workflows that do the work as you: started by hand, on a schedule, by a webhook, GitLab, a room's message or a form; steps that ask a model, use tools, decide, loop and wait for your yes; what they give out goes to the bell, a room, an email, a chat channel, GitLab or a file. Scheduled tasks are here too: a workflow on a schedule. Every run is kept, to read and replay."
+        description="Workflows that work as you: started by hand, a schedule, a webhook, GitLab, a room or a form; steps ask a model, use tools, decide and wait for your yes. Every run is kept to read and replay."
         actions={
           <Button onClick={() => make.mutate({ name: 'A new workflow', flow: blank })} loading={make.isPending}>
             <Plus /> New workflow

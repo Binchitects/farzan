@@ -141,7 +141,7 @@ export function RequestLogPage() {
     <>
       <PageHeader
         title="Request log"
-        description="Everyone's questions and the answers they got, newest first, whatever became of them: running, done, failed, stopped or refused. In the chat (as long as the chats are kept, Code Arena's sessions and rooms among them) and with API keys (Settings: Request log of API requests). Every search you make here is in the audit log."
+        description="Everyone's questions and answers, newest first, whatever became of them. Every search here is in the audit log."
       />
       <Tabs value={view} onValueChange={setView}>
         <TabsList className="mb-4">

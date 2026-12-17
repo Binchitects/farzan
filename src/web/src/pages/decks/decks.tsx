@@ -77,7 +77,7 @@ export function DecksPage() {
     <>
       <PageHeader
         title="Decks"
-        description="Slides from a few words, an outline or a document: the model writes them, with charts from the company's data and pictures from the picture model, in the company's look. Change them by asking, present them, download them as PowerPoint or PDF, or open a PowerPoint file to revise it."
+        description="Slides from a few words, an outline or a document, with charts from company data, in the company's look. Edit by asking; download as PowerPoint or PDF."
         actions={
           <>
             <Button variant="outline" asChild>

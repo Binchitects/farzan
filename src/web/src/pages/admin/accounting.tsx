@@ -172,7 +172,7 @@ export function AccountingPage() {
     <>
       <PageHeader
         title="Accounting"
-        description="What running the models really cost over the time chosen, power, hardware and service, against the time before; what a unit of use costs; and that cost shared out to each group, cost centre, person, project, model and kind of work. Spend is the use at the prices of Settings → Prices; cost is the machine's own running cost."
+        description="What running the models cost over the time chosen against the time before, per unit of use and shared out by group, cost centre, person, project, model and kind of work. Spend is use at Settings → Prices; cost is the machine's own."
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <TimeWindow value={time.range} onChange={time.set} />

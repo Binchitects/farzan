@@ -136,7 +136,7 @@ export function BenchmarksPage() {
     <>
       <PageHeader
         title="Benchmarks"
-        description="Sets of tasks with a rule for each answer. Run one on your models to see what each gets right, how fast, and at what cost; compare them, and watch them over time."
+        description="Sets of tasks with a rule per answer: run one on your models to see what each gets right, how fast and at what cost."
         actions={
           <>
             <input

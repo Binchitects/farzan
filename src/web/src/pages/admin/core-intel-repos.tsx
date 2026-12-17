@@ -607,7 +607,7 @@ export function RepositoriesCard({ gitlabUrl, running = false }: { gitlabUrl: st
           {scheduleOf === 'all' && view && (
             <ScheduleForm
               title="Schedule for all"
-              description="Every repository without a schedule of its own is reindexed on this one. With each scheduled pass, it is brought up to date when the Schedule above starts a pass."
+              description="Every repository without its own schedule is reindexed on this one."
               initial={view.schedule.default}
               timeZone={view.schedule.time_zone}
               pending={policy.isPending}

@@ -135,7 +135,7 @@ export function SkillsPage() {
     <>
       <PageHeader
         title="Skills"
-        description="Instructions for work you ask often, with parameters filled in each time: type / in the chat to use one, or let the model use it on its own when a question fits what it is for. Keep them to yourself, share them with your groups, or, as an admin, with everyone."
+        description="Instructions for work you ask often: type / in the chat to use one, or let the model pick it. Keep yours private, or share with groups."
         actions={
           mayMake && (
             <>

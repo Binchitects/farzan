@@ -111,7 +111,7 @@ export function ToolsPage() {
     <>
       <PageHeader
         title="Tools"
-        description="What the chat's model may call, and for whom. Turn a tool off, give it to some groups only, have it ask before each call, customize it, or add an MCP server, an API, or a tool of your own."
+        description="What the chat's model may call, and for whom: turn a tool off, limit it to groups, make it ask first, or add your own."
         actions={
           <div className="flex flex-wrap gap-2">
             {may.edit && (

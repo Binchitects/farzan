@@ -125,7 +125,7 @@ export function PluginsPage() {
     <>
       <PageHeader
         title="Plugins"
-        description="Tools for the chat, and plugins with code and pages of their own (each run apart, with only what you grant it). Installed, each is a tool in Admin → Tools, where you choose who may use it."
+        description="Plugins add tools and pages, each run apart with only what you grant it. An installed one is a tool in Admin → Tools."
         actions={
           <>
             <input

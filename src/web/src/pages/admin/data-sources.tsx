@@ -106,7 +106,7 @@ export function DataSourcesPage() {
     <>
       <PageHeader
         title="Data sources"
-        description="Databases people may ask in words (Workspace → Data, and the chat's Company data tool): PostgreSQL, MySQL or MariaDB, and SQL Server, read only. PostgreSQL and SQL Server run a query only after its plan shows it reads only the tables you open here; MySQL only with an account that may read nothing else."
+        description="Databases people may ask in words (Data, and the chat's Company data tool): PostgreSQL, MySQL or MariaDB, and SQL Server, read only."
         actions={
           <Button onClick={() => setEditing('new')}>
             <Plus /> Connect a database

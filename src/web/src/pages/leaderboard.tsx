@@ -92,7 +92,7 @@ export function LeaderboardPage() {
     <>
       <PageHeader
         title="Leaderboard"
-        description="The company's models on its own questions (compared blind in the chat, each vote moving an Elo rating), and its people by the skills they have practised."
+        description="Models on the company's own questions (blind votes, Elo) and people by the skills they practised."
         actions={!hidden && <TimeWindow value={time.range} onChange={time.set} presets={[allTime, ...reportPresets]} />}
       />
       {q.isPending && <PageSkeleton />}

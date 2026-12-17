@@ -127,7 +127,7 @@ export function FeedbackPage() {
   const { items, counts } = list.data
   return (
     <>
-      <PageHeader title="Feedback" description="What people send about Arena and Code Arena (Send feedback, in their menu): ideas, problems and praise, with the page they sent it from. Answer it, and they get the answer in their bell." />
+      <PageHeader title="Feedback" description="What people send from Send feedback: ideas, problems and praise, with the page they sent it from. Your answer reaches their bell." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
       <TimeWindow value={time.range} onChange={time.set} presets={[allTime, ...reportPresets]} />
       <Segmented

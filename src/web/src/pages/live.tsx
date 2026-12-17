@@ -188,7 +188,7 @@ export function LivePage() {
     <div className="space-y-4">
       <PageHeader
         title="Live"
-        description="Feed a model as things happen: log lines, camera or screen frames, the microphone. It keeps answering about what you asked it to watch for, while this page is open. Each turn is billed as a request."
+        description="Feed a model log lines, camera or screen frames or the microphone as they happen; it answers about what you asked it to watch for. Each turn is billed as a request."
       />
       {error && <Alert variant="destructive">{error}</Alert>}
       <Card>
