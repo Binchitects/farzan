@@ -131,7 +131,7 @@ function SignedIn({ me }: { me: Me }) {
       </a>
       {/* The column stretches with the page (its background never ends); the panel inside stays in view. */}
       <aside
-        className={cn('hidden shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:block', collapsed ? 'w-14' : 'w-60')}
+        className={cn('hidden shrink-0 border-r-0 bg-[color-mix(in_oklch,var(--primary)_6%,var(--sidebar))] text-sidebar-foreground transition-[width] duration-200 md:block', collapsed ? 'w-14' : 'w-60')}
         aria-label="Sidebar"
       >
         <div className="sticky top-0 flex h-dvh flex-col">
@@ -161,7 +161,7 @@ function SignedIn({ me }: { me: Me }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-3 sm:px-5">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border/60 bg-background px-3 sm:px-5">
           <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
@@ -185,7 +185,7 @@ function SignedIn({ me }: { me: Me }) {
           )}
           <BroadcastBanner get={(signal) => api<ActiveBroadcast[]>('/api/broadcasts', { signal })} dismiss={(id) => api(`/api/broadcasts/${id}/dismiss`, { body: {} })} />
         </div>
-        <main id="main" tabIndex={-1} className={cn('w-full flex-1 outline-none', fullBleed ? 'min-h-0' : 'mx-auto max-w-(--page-max) px-4 py-6 sm:px-6 lg:px-8')}>
+        <main id="main" tabIndex={-1} className={cn('w-full flex-1 outline-none', fullBleed ? 'min-h-0' : 'mx-auto max-w-(--page-max) px-4 py-5 sm:px-6 lg:px-8')}>
           {notInstalled ? (
             <NotInstalled item={notInstalled} admin={me.isAdmin} />
           ) : notAllowed ? (
@@ -314,7 +314,7 @@ function Brand({ name, icon, collapsed }: { name: string; icon: string; collapse
     toast(eyeSays[said.current++ % eyeSays.length])
   }, []))
   return (
-    <Link to="/" onClick={blink} className={cn('flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4 font-semibold', collapsed && 'justify-center px-0')}>
+    <Link to="/" onClick={blink} className={cn('flex h-12 shrink-0 items-center gap-2.5 px-4 font-semibold', collapsed && 'justify-center px-0')}>
       <img src={icon} alt="" className="size-7 rounded-md object-contain" />
       {!collapsed && <span className="truncate">{name}</span>}
     </Link>
@@ -337,7 +337,7 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       onClick={onNavigate}
       className={cn(
         'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
-        active ? 'bg-primary/10 font-semibold text-primary-ink' : 'text-sidebar-foreground/85',
+        active ? 'bg-primary font-semibold text-primary-foreground' : 'text-sidebar-foreground/85',
         collapsed && 'mx-auto size-9 justify-center px-0',
       )}
     >
@@ -384,7 +384,7 @@ function SpaceTabs({ available, space, onChoose, collapsed }: { available: typeo
             className={cn(
               'flex items-center justify-center rounded-md text-xs font-medium transition-colors duration-150 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               collapsed ? 'mx-auto size-9' : 'h-12 flex-col gap-1 px-1',
-              selected ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground',
+              selected ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
             )}
           >
             <sp.icon className="size-4 shrink-0" aria-hidden="true" />

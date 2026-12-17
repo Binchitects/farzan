@@ -129,7 +129,7 @@ export function ChatPage() {
   })
 
   return (
-    <div className={cn('grid h-[calc(100dvh-3.5rem)] min-h-0', listFolded ? 'lg:grid-cols-[3rem_minmax(0,1fr)]' : 'lg:grid-cols-[16rem_minmax(0,1fr)] 2xl:grid-cols-[19rem_minmax(0,1fr)]')}>
+    <div className={cn('grid h-[calc(100dvh-3rem)] min-h-0', listFolded ? 'lg:grid-cols-[3rem_minmax(0,1fr)]' : 'lg:grid-cols-[16rem_minmax(0,1fr)] 2xl:grid-cols-[19rem_minmax(0,1fr)]')}>
       <div className="hidden min-h-0 border-r bg-sidebar lg:block">
         <ChatList activeId={id} activeAssistant={assistantId} onNew={() => startNew()} foldable />
       </div>

@@ -115,7 +115,7 @@ export function SharedChatPage() {
     />
   )
   return (
-    <div className={cn('grid h-[calc(100dvh-3.5rem)] min-h-0 min-w-0', filesOpen && wide && 'grid-cols-[minmax(0,1fr)_26rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]')}>
+    <div className={cn('grid h-[calc(100dvh-3rem)] min-h-0 min-w-0', filesOpen && wide && 'grid-cols-[minmax(0,1fr)_26rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]')}>
       <div className="flex min-h-0 min-w-0 flex-col">
         <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5">
           <div className="grid min-w-0 flex-1">

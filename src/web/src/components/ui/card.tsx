@@ -4,11 +4,11 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Card({ className, ...props }: ComponentProps<'section'>) {
-  return <section className={cn('flex min-w-0 flex-col gap-4 rounded-lg bg-muted/60 py-4 text-card-foreground', className)} {...props} />
+  return <section className={cn('flex min-w-0 flex-col gap-3 rounded-lg bg-muted/60 py-3.5 text-card-foreground', className)} {...props} />
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('grid auto-rows-min grid-rows-[auto_auto] items-start gap-0.5 px-5 has-[[data-slot=card-action]]:grid-cols-[1fr_auto]', className)} {...props} />
+  return <div className={cn('grid auto-rows-min grid-rows-[auto_auto] items-start gap-0.5 px-4 has-[[data-slot=card-action]]:grid-cols-[1fr_auto]', className)} {...props} />
 }
 
 export function CardTitle({ className, children, ...props }: ComponentProps<'h2'>) {
@@ -28,9 +28,9 @@ export function CardAction({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function CardContent({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('px-5 [&>div.divide-y]:rounded-none [&>div.divide-y]:border-x-0 [&>ul.divide-y]:rounded-none [&>ul.divide-y]:border-x-0 [&>ul.divide-y]:border-y-0 [&>div.divide-y]:border-y-0', className)} {...props} />
+  return <div className={cn('px-4 [&>div.divide-y]:rounded-none [&>div.divide-y]:border-x-0 [&>ul.divide-y]:rounded-none [&>ul.divide-y]:border-x-0 [&>ul.divide-y]:border-y-0 [&>div.divide-y]:border-y-0', className)} {...props} />
 }
 
 export function CardFooter({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex items-center gap-2 border-t px-5 pt-4', className)} {...props} />
+  return <div className={cn('flex items-center gap-2 border-t px-4 pt-3', className)} {...props} />
 }
