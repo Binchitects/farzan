@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { withTheme } from './helpers'
 
 // Screenshots of the main pages, for design reviews and before/after pairs. Off unless SHOTS_DIR is set:
 //   SHOTS_DIR=/tmp/shots SHOTS_THEMES=light,dark E2E_PASSWORD=... E2E_CHANNEL=chrome npx playwright test shots --project=desktop
@@ -39,10 +40,8 @@ for (const theme of themes) {
   const [color, mode] = theme.includes(':') ? theme.split(':') : ['default', theme]
   for (const [name, path] of all.filter(([n]) => !pages.length || pages.includes(n))) {
     test(`${name} ${theme}`, async ({ page }, info) => {
-      await page.addInitScript(([m, c]) => {
-        localStorage.setItem('theme', m!)
-        localStorage.setItem('color-theme', c!)
-      }, [mode, color])
+      // The signed-in person's saved colour theme would win over the local one: withTheme overrides both.
+      await withTheme(page, mode as 'light' | 'dark', color === 'default' ? undefined : color)
       await page.goto(path)
       await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 20_000 }).catch(() => {})
       await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
