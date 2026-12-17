@@ -30,6 +30,7 @@ Sections used:
 - `e2e/shots.spec.ts`: screenshots of the main pages in any theme (`SHOTS_DIR`), for design reviews.
 
 ### :arrow_up: Deps updates
+- Engines: llama.cpp b13409 (CUDA and ROCm; five new flags in the model form's Advanced box), Strata 0.2.33, Ollama 0.40.23.
 - Images: Traefik v3.8.2, Prometheus v3.17.0, Alloy v1.23.0, nvidia_gpu_exporter 2.2.0, Valkey 9.2 (latest patch), Node 26.15.0, and the Python, .NET, Go and Alpine bases pulled again. npm packages within their ranges (both web apps: no known vulnerabilities; lockfiles written by npm 11), YamlDotNet 18.1.1. The release scan finds one low (`torch@2.11.0`, GHSA-rrmf-rvhw-rf47); the image scan finds no unaccepted critical.
 
 ### :bug: Bugs fixed

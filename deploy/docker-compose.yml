@@ -199,7 +199,7 @@ services:
   llamacpp:
     <<: [*service, *gpu]
     profiles: [chat-models]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13024
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
     container_name: llamacpp
     entrypoint: [/bin/sh, /router.sh]
     environment:
@@ -336,7 +336,7 @@ services:
   # strata-data). Off until asked for: COMPOSE_PROFILES=strata.
   strata:
     <<: [*service, *gpu]
-    image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:0.2.28-cuda13}
+    image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:0.2.33-cuda13}
     container_name: strata
     profiles: [strata]
     entrypoint: [/usr/bin/tini, --, /bin/sh, /vllm/supervisor.sh]
@@ -489,7 +489,7 @@ services:
   embed:
     <<: *service
     profiles: [knowledge]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13024
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
     container_name: embed
     volumes: ["${MODELS_DIR:-./models}:/models"]
     entrypoint: [/bin/sh, -c]

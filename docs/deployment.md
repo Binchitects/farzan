@@ -635,7 +635,7 @@ how). **no**: missing, with the reason.
   `lmdeploy.enabled`.
 - **Strata** is off until asked for: the `strata` feature, `--with strata`.
   `STRATA_IMAGE` is Strata's own image from GitHub's registry
-  (`ghcr.io/niko1221/strata:0.2.28-cuda13`, 2.5 GB). Strata (MIT,
+  (`ghcr.io/niko1221/strata:0.2.33-cuda13`, 2.5 GB). Strata (MIT,
   github.com/Niko1221/Strata) is an engine on llama.cpp's for a few large MoE
   families as GGUF files (Qwen3.8-Flash-Next, Qwen3.6-35B-A3B): the experts that
   do not fit the GPUs stay in RAM and are read as each token needs them. The
@@ -674,7 +674,7 @@ how). **no**: missing, with the reason.
   needs a driver of r580 or later (CUDA 13). Its load is read from its
   `/v1/stats`. Kubernetes: `freetoken.enabled`.
 - **Ollama** is off until asked for: the `ollama` feature, `--with ollama`.
-  arena-ollama is built here from Ollama's GitHub release (`OLLAMA_VERSION`, 0.40.21; the
+  arena-ollama is built here from Ollama's GitHub release (`OLLAMA_VERSION`, 0.40.23; the
   archive, about 1.7 GB, is checked against its pinned SHA-256; MIT): Ollama's own program and its CUDA 12 and 13 backends on the python
   image (`services/ollama.Dockerfile`). Ollama's own server asks no key, so
   `services/ollama/serve.py` runs `ollama serve` on its container's loopback

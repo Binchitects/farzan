@@ -1,6 +1,6 @@
 {
   "kind": "llamacpp",
-  "version": "b13024",
+  "version": "b13409",
   "flags": [
     {
       "name": "--adaptive-decay",
@@ -123,6 +123,41 @@
       "help": "logical maximum batch size"
     },
     {
+      "name": "--cache-disk",
+      "aliases": [
+        "-cdisk"
+      ],
+      "value": "PATH",
+      "kind": "value",
+      "choices": [],
+      "default": "disabled, requires cache-ram",
+      "env": "LLAMA_ARG_CACHE_DISK",
+      "group": "example-specific params",
+      "help": "experimental: directory of the disk prompt cache: the prompts that are dropped from the RAM cache are saved there and loaded back when needed, also after a restart"
+    },
+    {
+      "name": "--cache-disk-max-size",
+      "aliases": [],
+      "value": "N",
+      "kind": "number",
+      "choices": [],
+      "default": "-1, -1 - no limit",
+      "env": "LLAMA_ARG_CACHE_DISK_MAX_SIZE",
+      "group": "example-specific params",
+      "help": "set the maximum size of the disk prompt cache directory in MiB, the oldest files are removed first"
+    },
+    {
+      "name": "--cache-disk-min-tokens",
+      "aliases": [],
+      "value": "N",
+      "kind": "number",
+      "choices": [],
+      "default": "1024",
+      "env": "LLAMA_ARG_CACHE_DISK_MIN_TOKENS",
+      "group": "example-specific params",
+      "help": "minimum number of tokens for a prompt to be saved to the disk prompt cache, and to gain when one is loaded, fewer tokens are faster to process again than to load"
+    },
+    {
       "name": "--cache-idle-slots",
       "aliases": [
         "--no-cache-idle-slots"
@@ -210,6 +245,19 @@
       "env": "LLAMA_ARG_CACHE_TYPE_V",
       "group": "common params",
       "help": "KV cache data type for V allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1"
+    },
+    {
+      "name": "--chat-input-special",
+      "aliases": [
+        "--no-chat-input-special"
+      ],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": "enabled",
+      "env": "LLAMA_ARG_CHAT_INPUT_SPECIAL",
+      "group": "example-specific params",
+      "help": "experimental: whether to parse special tokens from user input messages in chat completions, does not affect the raw /completions endpoint  note: this is not a security feature, do not rely on it to prevent prompt injection"
     },
     {
       "name": "--chat-template",
@@ -2056,6 +2104,17 @@
       "help": "RNG seed"
     },
     {
+      "name": "--service-sock",
+      "aliases": [],
+      "value": "PATH",
+      "kind": "value",
+      "choices": [],
+      "default": "disabled",
+      "env": "LLAMA_ARG_SERVICE_SOCK",
+      "group": "example-specific params",
+      "help": "for router server, UNIX socket (ending in .sock) of the service API used by 'llama service'"
+    },
+    {
       "name": "--skip-chat-parsing",
       "aliases": [
         "--no-skip-chat-parsing"
@@ -2987,10 +3046,10 @@
       "value": null,
       "kind": "switch",
       "choices": [],
-      "default": "disabled",
+      "default": null,
       "env": "LLAMA_ARG_UI_AGENT",
       "group": "example-specific params",
-      "help": "enable agent mode in Llama Chat with nothing enabled on the server: the tools that run in the browser and MCP servers the browser reaches itself, no server tools and no MCP proxy  note: not needed with --agent, --tools or --ui-mcp-proxy, they enable agent mode in Llama Chat too"
+      "help": "deprecated and ignored: Llama Chat offers the browser's tools and MCP servers on any llama-server"
     },
     {
       "name": "--ui-config",

@@ -1,6 +1,6 @@
 {
   "kind": "strata",
-  "version": "0.2.28",
+  "version": "0.2.33",
   "flags": [
     {
       "name": "--access",
@@ -61,7 +61,7 @@
       "name": "--cpu-coexec",
       "aliases": [],
       "value": "N",
-      "kind": "int",
+      "kind": "number",
       "choices": [],
       "default": null,
       "env": null,
@@ -138,7 +138,7 @@
       "name": "--draft-tokens",
       "aliases": [],
       "value": "N",
-      "kind": "int",
+      "kind": "number",
       "choices": [],
       "default": null,
       "env": null,
@@ -427,7 +427,7 @@
       "name": "--parallel",
       "aliases": [],
       "value": "N",
-      "kind": "int",
+      "kind": "number",
       "choices": [],
       "default": null,
       "env": null,
@@ -448,13 +448,13 @@
     {
       "name": "--ple",
       "aliases": [],
-      "value": "q4|q8",
+      "value": "q4|q8|default|bf16",
       "kind": "value",
       "choices": [],
       "default": null,
       "env": null,
       "group": "what to run",
-      "help": "Qwen4-35B-A3B only: the PLE n-gram table the model reads beside its weights. q4 (11.5 GB) is the default; q8 (21.8 GB) is more exact and is chosen by itself when the RAM holds it. The build (Compact, Balanced, Ultra) is the model name: --model Balanced"
+      "help": "Qwen4-35B-A3B only: the PLE n-gram table the model reads beside its weights. Compact / Balanced / Ultra: q4 (11.5 GB) is the default; q8 (21.8 GB) is more exact and is chosen by itself when the RAM holds it. The kquants builds and GSQ-RCO-IQ3_S: default (their own table) or bf16 (full precision, 41 GB more download; kept for later runs). The build (Compact, Balanced, Ultra) is the model name: --model Balanced"
     },
     {
       "name": "--pool-cores",
@@ -471,7 +471,7 @@
       "name": "--port",
       "aliases": [],
       "value": "N",
-      "kind": "int",
+      "kind": "number",
       "choices": [],
       "default": null,
       "env": null,
@@ -493,7 +493,7 @@
       "name": "--ram-budget-gib",
       "aliases": [],
       "value": "N",
-      "kind": "int",
+      "kind": "number",
       "choices": [],
       "default": "the available RAM less 6 GiB",
       "env": null,
@@ -693,7 +693,7 @@
       "name": "--vram-budget-gib",
       "aliases": [],
       "value": "N",
-      "kind": "int",
+      "kind": "number",
       "choices": [],
       "default": "what is free",
       "env": null,

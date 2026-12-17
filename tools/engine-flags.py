@@ -28,11 +28,11 @@ OUT = ROOT / "src" / "Llm.Api" / "Models" / "engine-flags"
 
 # kind -> (docker image argument in the compose files, the command that prints its help, whether it needs --gpus all)
 ENGINES = {
-    "llamacpp": ("ghcr.io/ggml-org/llama.cpp:server-cuda-b13024", ["/app/llama-server", "--help"], False, "cpp"),
+    "llamacpp": ("ghcr.io/ggml-org/llama.cpp:server-cuda-b13409", ["/app/llama-server", "--help"], False, "cpp"),
     "vllm": ("arena-vllm:latest", ["vllm", "serve", "--help=all"], True, "argparse"),
     "sglang": ("arena-sglang:1.0.0", ["python", "-m", "sglang.launch_server", "--help"], False, "argparse"),
     "lmdeploy": ("arena-lmdeploy:0.18.0", ["lmdeploy", "serve", "api_server", "--help"], False, "argparse"),
-    "strata": ("ghcr.io/niko1221/strata:0.2.28-cuda13", ["strata", "launch", "--help"], True, "argparse"),
+    "strata": ("ghcr.io/niko1221/strata:0.2.33-cuda13", ["strata", "launch", "--help"], True, "argparse"),
     "freetoken": ("arena-freetoken:latest", ["ft", "serve", "--help"], False, "argparse"),
     "ollama": ("arena-ollama:latest", ["ollama", "serve", "--help"], False, "env"),
     "sdcpp": ("ghcr.io/leejet/stable-diffusion.cpp:arena-dc3c26a20107", ["/sd-server", "-h"], True, "cpp"),

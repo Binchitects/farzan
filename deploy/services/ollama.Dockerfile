@@ -8,15 +8,15 @@
 #   docker compose --profile ollama build ollama
 #
 # Build arguments:
-#   OLLAMA_VERSION   Ollama's release, pinned (0.40.21), with the SHA-256 of its two archives (OLLAMA_SHA256_AMD64, _ARM64)
+#   OLLAMA_VERSION   Ollama's release, pinned (0.40.23), with the SHA-256 of its two archives (OLLAMA_SHA256_AMD64, _ARM64)
 #   BASE_IMAGE     the base: python:3.13-slim
 #
 # Ollama runs nothing from ollama.com (OLLAMA_NO_CLOUD, set by the launcher) and pulls no model: the launcher makes a GGUF
 # file of the library its model.
 ARG BASE_IMAGE=python:3.13-slim
-ARG OLLAMA_VERSION=0.40.21
-ARG OLLAMA_SHA256_AMD64=cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b
-ARG OLLAMA_SHA256_ARM64=3c1ea88ea926ff2996ded5d2062a4fca3cccde198b2b3997603b10d121a8be67
+ARG OLLAMA_VERSION=0.40.23
+ARG OLLAMA_SHA256_AMD64=fbf188459b018a528cfac8b6b0c084bf090999a4d68e7508d74cc714b30b5963
+ARG OLLAMA_SHA256_ARM64=8e390d3bc05f75e48eedc23f26d169de84f820c121c05e63f33ce34e296502a9
 
 # Ollama's release archive (bin/ollama, lib/ollama), fetched, checked and unpacked in a stage of its own: the final image
 # has neither curl nor zstd.

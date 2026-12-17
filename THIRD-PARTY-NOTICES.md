@@ -630,7 +630,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `gitleaks` | 8.30.1 | MIT |
 | `lean4` | 4.35.0 | Apache-2.0 |
 | `lmdeploy` | 0.18.0 | Apache-2.0 |
-| `ollama` | 0.40.21 | MIT |
+| `ollama` | 0.40.23 | MIT |
 | `opengrep` | 2.2.0 | LGPL-2.1-only |
 | `sglang` | 1.0.0 | Apache-2.0 |
 | `triposg` | fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c | MIT |
