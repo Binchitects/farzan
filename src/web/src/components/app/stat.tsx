@@ -6,14 +6,14 @@ import { cn } from '@/lib/utils'
 /** A headline number: label, value, and a line of context. */
 export function Stat({ label, value, hint, tone, className, text }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'warning' | 'destructive'; className?: string; text?: boolean }) {
   return (
-    <div className={cn('@container min-w-0 rounded-lg border bg-card px-4 py-3', className)}>
+    <div className={cn('@container min-w-0 rounded-lg bg-muted/60 px-4 py-3.5', className)}>
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div
         className={cn(
-          'mt-1.5 font-semibold tabular-nums',
+          'mt-1 font-bold tracking-tight tabular-nums',
           // A name rather than a number: smaller, and it wraps instead of losing its end. A number shrinks with its
           // card (a narrow grid, a panel open beside the page) before it is ever cut.
-          text ? 'text-lg leading-snug break-words' : 'truncate text-[clamp(1rem,13cqi,1.5rem)]',
+          text ? 'text-lg leading-snug break-words' : 'truncate text-[clamp(1.125rem,15cqi,2rem)]',
           tone === 'warning' && 'text-warning-ink',
           tone === 'destructive' && 'text-destructive-ink',
         )}

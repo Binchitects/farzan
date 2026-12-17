@@ -1361,7 +1361,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
                       onClick={() => void send(s.text)}
                       className="flex items-start gap-2 rounded-xl border bg-card p-3 text-left text-sm text-muted-foreground transition-[color,border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:text-foreground hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
                     >
-                      <s.icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <s.icon className="mt-0.5 size-4 shrink-0 text-primary-ink" aria-hidden="true" />
                       {s.text}
                     </button>
                   ))}
@@ -1661,7 +1661,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
         {dragging && (
           <div className="pointer-events-none absolute inset-2 z-40 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-primary/5 backdrop-blur-[1px]">
             <p className="flex items-center gap-2 rounded-lg bg-popover px-4 py-2 font-medium shadow-md">
-              <FileUp className="size-5 text-primary" aria-hidden="true" /> Drop files to attach them
+              <FileUp className="size-5 text-primary-ink" aria-hidden="true" /> Drop files to attach them
             </p>
           </div>
         )}

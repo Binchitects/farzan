@@ -132,7 +132,7 @@ export function DecksPage() {
               />
             </Field>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <label className="cursor-pointer text-primary underline-offset-4 hover:underline">
+              <label className="cursor-pointer text-primary-ink underline-offset-4 hover:underline">
                 {file ? 'Another document' : 'From a document of yours'}
                 <input type="file" accept=".pdf,.docx,.pptx,.md,.txt,.html" className="sr-only" onChange={(e) => e.target.files?.[0] && void attach(e.target.files[0])} />
               </label>

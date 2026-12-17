@@ -131,7 +131,7 @@ function Roles({ data }: { data: AccessOverview }) {
           <Plus /> New role
         </Button>
       </div>
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="divide-y-2 divide-background rounded-lg bg-muted/60">
       {data.roles.map((r) => (
         <li key={r.id} className="grid gap-2 px-5 py-4">
           <div>

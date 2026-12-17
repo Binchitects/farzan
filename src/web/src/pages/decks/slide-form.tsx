@@ -194,7 +194,7 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
             <Textarea rows={2} maxLength={1000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A rising arrow over a city at dawn, flat illustration" />
           </Field>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <label className="cursor-pointer text-primary underline-offset-4 hover:underline">
+            <label className="cursor-pointer text-primary-ink underline-offset-4 hover:underline">
               Use a picture of yours
               <input type="file" accept="image/png,image/jpeg,image/gif" className="sr-only" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
             </label>

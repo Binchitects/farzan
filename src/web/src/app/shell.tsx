@@ -337,7 +337,7 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       onClick={onNavigate}
       className={cn(
         'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
-        active ? 'bg-sidebar-accent text-foreground' : 'text-sidebar-foreground/85',
+        active ? 'bg-primary/10 font-semibold text-primary-ink' : 'text-sidebar-foreground/85',
         collapsed && 'mx-auto size-9 justify-center px-0',
       )}
     >

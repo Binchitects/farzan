@@ -81,7 +81,7 @@ function Node({ step, loc, props }: { step: FlowStep; loc: Loc; props: CanvasPro
         ran?.status === 'failed' && 'border-destructive/60',
       )}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
         <Icon className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">

@@ -195,7 +195,7 @@ function CodeStep({ redirect, remember, onBack }: { redirect: string; remember: 
     <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby="code-title">
       <div>
         <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-primary/10">
-          <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
+          <ShieldCheck className="size-5 text-primary-ink" aria-hidden="true" />
         </div>
         <h1 id="code-title" className="text-2xl font-semibold tracking-tight">
           Two-factor sign-in

@@ -162,7 +162,7 @@ export function ArenaTurn({
   return (
     <section className="grid min-w-0 animate-enter gap-3" aria-label="Comparison" aria-busy={!!arena.answering}>
       <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <Scale className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Scale className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
         {arena.answering
           ? `Comparing two models: answering ${arena.step ?? 1} of ${arena.of ?? 2}, one after the other`
           : arena.vote

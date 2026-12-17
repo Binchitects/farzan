@@ -419,7 +419,7 @@ export const ToolCard = memo(function ToolCard({
           className="mt-2 flex max-w-full items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-left text-sm shadow-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
           aria-label={`Open ${canvas.title} in the canvas`}
         >
-          <FilePen className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <FilePen className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
           <span className="min-w-0 truncate font-medium">{canvas.title}</span>
           <span className="shrink-0 text-xs text-muted-foreground">version {canvas.version} · Open</span>
         </button>

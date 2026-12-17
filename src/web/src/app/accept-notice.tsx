@@ -37,7 +37,7 @@ export function AcceptNotice({ me }: { me: Me }) {
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10">
       <div className="grid w-full max-w-2xl gap-5">
         <div className="grid gap-2">
-          <FileText className="size-8 text-primary" aria-hidden="true" />
+          <FileText className="size-8 text-primary-ink" aria-hidden="true" />
           <h1 className="text-2xl font-semibold tracking-tight">{n?.title ?? 'Before you use this service'}</h1>
           <p className="text-muted-foreground">
             Hello {me.displayName}. {n?.acceptedVersion ? 'The notice changed since you last accepted it.' : 'Please read this first.'}

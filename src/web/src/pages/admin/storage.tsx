@@ -207,7 +207,7 @@ function Disks({ disks, threshold }: { disks: Disk[]; threshold: number }) {
               <span className="flex items-center gap-2">
                 {d.perDay !== null && (d.perDay > 0 ? `${size(d.perDay)} a day` : d.perDay < 0 ? `${size(-d.perDay)} freed a day` : 'steady')}
                 {d.fullInDays !== null && d.fullInDays < 365 && <Badge variant={d.fullInDays < 14 ? 'warning' : 'secondary'}>full in about {Math.max(1, Math.round(d.fullInDays))} days</Badge>}
-                <Sparkline points={d.trend} className="h-6 w-24 text-primary" />
+                <Sparkline points={d.trend} className="h-6 w-24 text-primary-ink" />
               </span>
             </div>
           </div>
@@ -256,7 +256,7 @@ const roomColumns = (r: StorageReport): ColumnDef<Row>[] => [
     id: 'trend',
     header: () => <span className="sr-only">Trend</span>,
     enableSorting: false,
-    cell: ({ row: { original: row } }) => row.trend && r.trends[row.trend] && <Sparkline points={r.trends[row.trend]!} className="h-6 w-24 text-primary" />,
+    cell: ({ row: { original: row } }) => row.trend && r.trends[row.trend] && <Sparkline points={r.trends[row.trend]!} className="h-6 w-24 text-primary-ink" />,
   },
 ]
 

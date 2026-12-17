@@ -513,7 +513,7 @@ function StepDetail({ step }: { step: Run['steps'][number] }) {
       {step.output && <AiNotice className="justify-start" />}
       {step.error && <p className="text-xs text-destructive-ink">{step.error}</p>}
       {step.link && (
-        <a href={step.link} className="flex w-fit items-center gap-1 text-xs text-primary hover:underline" target={step.link.startsWith('/api/') ? undefined : '_self'}>
+        <a href={step.link} className="flex w-fit items-center gap-1 text-xs text-primary-ink hover:underline" target={step.link.startsWith('/api/') ? undefined : '_self'}>
           <ExternalLink className="size-3" /> {step.link.startsWith('/chat/') ? 'Open its chat' : 'Open it'}
         </a>
       )}

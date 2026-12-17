@@ -293,7 +293,7 @@ function TrustCertificate({ certificate, os }: { certificate: SiteCertificate; o
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="size-5 text-primary" aria-hidden="true" /> Trust this site's certificate
+          <ShieldCheck className="size-5 text-primary-ink" aria-hidden="true" /> Trust this site's certificate
         </CardTitle>
         <CardDescription>
           This Arena's certificate comes from its own certificate authority, not a public one, so your tools refuse to connect until they trust it. Download it, check its fingerprint, and install it once on your computer; each tool's steps below add what that tool needs besides.

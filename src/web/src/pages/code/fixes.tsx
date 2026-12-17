@@ -382,7 +382,7 @@ export function FixPage() {
               </span>
             )}
             {f.mergeRequestUrl && (
-              <a href={f.mergeRequestUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm text-primary hover:underline">
+              <a href={f.mergeRequestUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm text-primary-ink hover:underline">
                 <ExternalLink className="size-3.5" /> The merge request
               </a>
             )}

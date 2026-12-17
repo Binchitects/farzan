@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Card({ className, ...props }: ComponentProps<'section'>) {
-  return <section className={cn('flex min-w-0 flex-col gap-4 rounded-lg border bg-card py-4 text-card-foreground', className)} {...props} />
+  return <section className={cn('flex min-w-0 flex-col gap-4 rounded-lg bg-muted/60 py-4 text-card-foreground', className)} {...props} />
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<'div'>) {
@@ -28,7 +28,7 @@ export function CardAction({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function CardContent({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('px-5 [&>div.divide-y]:rounded-none [&>div.divide-y]:border-x-0 [&>ul.divide-y]:rounded-none [&>ul.divide-y]:border-x-0', className)} {...props} />
+  return <div className={cn('px-5 [&>div.divide-y]:rounded-none [&>div.divide-y]:border-x-0 [&>ul.divide-y]:rounded-none [&>ul.divide-y]:border-x-0 [&>ul.divide-y]:border-y-0 [&>div.divide-y]:border-y-0', className)} {...props} />
 }
 
 export function CardFooter({ className, ...props }: ComponentProps<'div'>) {

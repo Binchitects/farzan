@@ -228,7 +228,7 @@ describe('shell', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const people = within(nav).getByRole('link', { name: 'People' })
     // Its class is its own, not a class function's source text (a tooltip trigger joins classes as strings).
-    expect(people.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'size-9', 'bg-sidebar-accent']))
+    expect(people.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'size-9', 'bg-primary/10']))
     expect(people.className).not.toMatch(/isActive|=>/)
     expect(people).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Groups' })).not.toHaveAttribute('aria-current')

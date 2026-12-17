@@ -43,7 +43,7 @@ export function HomePage() {
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-4xl font-bold tracking-tight">
           {greeting()}, {first}
         </h1>
         <p className="mt-1 text-muted-foreground">What would you like to do?</p>
@@ -124,7 +124,7 @@ function QuickAction({ to, icon, title, description }: { to: string; icon: React
   return (
     <Link
       to={to}
-      className="group flex items-start gap-3 rounded-md border-b px-2 py-3 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="group flex items-start gap-3 rounded-md px-2 py-2.5 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
     >
       <div className="mt-0.5 shrink-0 text-muted-foreground group-hover:text-primary-ink [&_svg]:size-4">{icon}</div>
       <div className="min-w-0">
@@ -145,7 +145,7 @@ function AdminSummary() {
         <CardTitle>System</CardTitle>
         <CardDescription>{d?.model ? `Serving ${d.model}` : 'The stack at a glance'}</CardDescription>
         <CardAction>
-          <Link to="/admin" className="text-sm font-medium text-primary hover:underline">
+          <Link to="/admin" className="text-sm font-medium text-primary-ink hover:underline">
             Overview
           </Link>
         </CardAction>

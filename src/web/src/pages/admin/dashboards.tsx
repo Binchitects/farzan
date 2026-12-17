@@ -61,7 +61,7 @@ export function DashboardsPage() {
               <h2 id={`area-${area.key}`} className="text-sm font-semibold">
                 {area.title} <span className="font-normal text-muted-foreground">· {area.who}</span>
               </h2>
-              <ul className="grid divide-y rounded-lg border bg-card" aria-label={area.title}>
+              <ul className="grid divide-y-2 divide-background rounded-lg bg-muted/60" aria-label={area.title}>
                 {here.map((d) => {
                   const a = about[d.uid] ?? { icon: LayoutDashboard, text: '' }
                   return (
