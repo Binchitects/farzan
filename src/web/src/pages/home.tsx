@@ -43,7 +43,7 @@ export function HomePage() {
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="text-4xl font-bold tracking-tight">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           {greeting()}, {first}
         </h1>
         <p className="mt-1 text-muted-foreground">What would you like to do?</p>
