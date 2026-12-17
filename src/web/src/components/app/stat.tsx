@@ -14,6 +14,7 @@ export function Stat({ label, value, hint, tone, className, text }: { label: str
           // A name rather than a number: smaller, and it wraps instead of losing its end. A number shrinks with its
           // card (a narrow grid, a panel open beside the page) before it is ever cut.
           text ? 'text-lg leading-snug break-words' : 'truncate text-[clamp(1.125rem,15cqi,2rem)]',
+          !tone && 'text-primary-ink',
           tone === 'warning' && 'text-warning-ink',
           tone === 'destructive' && 'text-destructive-ink',
         )}

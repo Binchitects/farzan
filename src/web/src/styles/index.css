@@ -1785,3 +1785,15 @@ section.bg-muted\/60 :is(div, li, article, a, ul):is(.rounded-lg, .rounded-md).b
 section.bg-muted\/60 :is(div, li, article, a, ul, dl, p):is(.bg-muted\/60) {
   background-color: var(--card);
 }
+
+/*
+ * Everything clickable that sits as a tile or a row on a tinted surface answers the pointer and the keyboard the same
+ * way: it lifts to the card colour and takes a brand ring. Reduced motion keeps the colour change, loses the move.
+ */
+main :is(a, button):is([class*='bg-muted/60'], [class*='bg-muted/30']):not([disabled]) {
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+main :is(a, button):is([class*='bg-muted/60'], [class*='bg-muted/30']):not([disabled]):hover {
+  background-color: var(--card);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--primary) 45%, transparent);
+}
