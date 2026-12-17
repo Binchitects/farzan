@@ -27,6 +27,7 @@ Sections used:
 - `e2e/shots.spec.ts`: screenshots of the main pages in any theme (`SHOTS_DIR`), for design reviews.
 
 ### :bug: Bugs fixed
+- A long title, path or token no longer widens a page: grids shrink to their column, text breaks where it must, and badges wrap. Checked on 25 pages at 1280 and 320 px with every text made very long.
 - `/chat` was 6 px too wide at 320 px: the model picker now shrinks.
 
 ## v8.9.0 (unreleased)

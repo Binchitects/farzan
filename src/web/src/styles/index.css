@@ -1203,6 +1203,17 @@
     -webkit-text-size-adjust: 100%;
   }
   /*
+   * A grid without columns of its own has one column as wide as its longest unbroken line: a long title or path pushes
+   * the whole page wider. One column that may shrink (grid-cols-* utilities, a layer above, still win).
+   */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A long path, name or token breaks where it must instead of widening the page (inherited by all text in the page). */
+  main {
+    overflow-wrap: anywhere;
+  }
+  /*
    * What people type and what they wrote, line by line: each line takes the direction of its own
    * first letters (a Persian line under an English one), not the first line's for all.
    */

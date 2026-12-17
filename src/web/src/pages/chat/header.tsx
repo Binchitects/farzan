@@ -115,7 +115,7 @@ export function ThinkingPicker({ config, value, onChange }: { config: ChatConfig
   const defaultLabel = config.presets.find((p) => p.level === config.defaultThinking)?.label
   return (
     <Select value={value ?? DEFAULT} onValueChange={(v) => onChange(v === DEFAULT ? null : v)}>
-      <SelectTrigger size="sm" className="h-8 w-auto shrink-0 gap-1.5 border-transparent bg-transparent px-2 shadow-none hover:bg-accent [&>svg:last-child]:hidden @lg:[&>svg:last-child]:block" aria-label="Thinking">
+      <SelectTrigger size="sm" className="h-8 w-auto max-w-40 min-w-0 shrink gap-1.5 border-transparent bg-transparent px-2 shadow-none hover:bg-accent [&>svg:last-child]:hidden @lg:[&>svg:last-child]:block" aria-label="Thinking">
         <Brain className="size-4 text-muted-foreground" aria-hidden="true" />
         {/* In a narrow header (a phone, Code Arena's chat beside the editor) the icon alone: the model's name keeps its room, and the choice shows when the list opens. */}
         <span className="hidden @lg:inline">

@@ -272,7 +272,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
                   and differently, and what to fix first.
                 </p>
                 <RepositoryPicker list={list} setList={setList} all={all} setAll={setAll} most={10} />
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-wrap items-start gap-2">
                   <Field label="What it is for" className="min-w-56 flex-1">
                     <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Payments, before 2.0" />
                   </Field>
@@ -327,7 +327,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
           <h2 id="reviews-title" className="text-lg font-semibold">
             Reviews
           </h2>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
             <Segmented
               label="Which reviews"
               value={kind}
@@ -339,7 +339,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
                 { value: 'automatic', label: 'Automatic' },
               ]}
             />
-            <Input value={words} onChange={(e) => setWords(e.target.value)} placeholder="Find a review" aria-label="Find a review" className="h-9 w-48" />
+            <Input value={words} onChange={(e) => setWords(e.target.value)} placeholder="Find a review" aria-label="Find a review" className="h-9 w-48 max-w-full" />
           </div>
         </div>
         {reviews.error ? (

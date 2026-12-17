@@ -164,10 +164,10 @@ export function SecurityPage() {
                     </div>
                   </>
                 )}
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Branch, tag or commit" className="w-56" hint={many === 'several' ? 'The same in each, or each one’s default branch.' : undefined}>
-                    <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="the default branch" />
-                  </Field>
+                <Field label="Branch, tag or commit" className="w-56" hint={many === 'several' ? 'The same in each, or each one’s default branch.' : undefined}>
+                  <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="the default branch" />
+                </Field>
+                <div>
                   <Button type="submit" loading={busy} disabled={many === 'one' ? !project.trim() : !mayStartRepositories(all, list, 20)}>
                     <ShieldCheck /> {many === 'one' ? 'Review security' : all ? 'Review all my repositories' : `Review ${repositories.length} repositories`}
                   </Button>
