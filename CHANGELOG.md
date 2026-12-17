@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.10.0 (unreleased)
+## v8.10.0 (2026-12-17)
 
 ### :rocket: Epics and highlights
 - **A bolder, quieter web UI.** Bold titles and large numerals; cards, lists and stat tiles are tinted surfaces instead of outlines; no shadows on resting surfaces, three radii, a solid top bar; the tiled owl pattern stays on sign-in and empty states only. Home, Dashboards and Access are flat lists; page descriptions are one or two lines (the detail is in each page's help). Design brief: [docs/design/ui-refresh-8.10.md](docs/design/ui-refresh-8.10.md).
@@ -30,6 +30,7 @@ Sections used:
 - `e2e/shots.spec.ts`: screenshots of the main pages in any theme (`SHOTS_DIR`), for design reviews.
 
 ### :arrow_up: Deps updates
+- Qwen 4 runs on vLLM (the pinned nightly stays: v0.35.0 lacks the Qwen4-35B-A3B architecture name), SGLang 1.0.0, llama.cpp b13409, Strata and FreeToken. Ollama (its Qwen 4 is Apple-only) and LMDeploy (its support is an unmerged pull request) do not run it yet.
 - Engines: llama.cpp b13409 (CUDA and ROCm; five new flags in the model form's Advanced box), Strata 0.2.33, Ollama 0.40.23.
 - Images: Traefik v3.8.2, Prometheus v3.17.0, Alloy v1.23.0, nvidia_gpu_exporter 2.2.0, Valkey 9.2 (latest patch), Node 26.15.0, and the Python, .NET, Go and Alpine bases pulled again. npm packages within their ranges (both web apps: no known vulnerabilities; lockfiles written by npm 11), YamlDotNet 18.1.1. The release scan finds one low (`torch@2.11.0`, GHSA-rrmf-rvhw-rf47); the image scan finds no unaccepted critical.
 
