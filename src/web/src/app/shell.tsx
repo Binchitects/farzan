@@ -384,7 +384,7 @@ function SpaceTabs({ available, space, onChoose, collapsed }: { available: typeo
             className={cn(
               'flex items-center justify-center rounded-md text-xs font-medium transition-colors duration-150 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               collapsed ? 'mx-auto size-9' : 'h-12 flex-col gap-1 px-1',
-              selected ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
+              selected ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'text-muted-foreground',
             )}
           >
             <sp.icon className="size-4 shrink-0" aria-hidden="true" />
