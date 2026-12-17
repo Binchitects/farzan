@@ -185,11 +185,17 @@ A release is a tag, `vX.Y.Z`, on a commit of `main` whose suites all pass.
 
 1. `VERSION` says the release, and `CHANGELOG.md` has its notes: what changed
    for people, what an upgrade does, and anything an admin must do.
-2. Every suite passes: the .NET tests, both web apps (`tsc`, `oxlint`,
+2. The first-login tour is this release's: `latestTour` in
+   `src/web/src/app/whats-new.tsx` says `release: 'X.Y'` and has a page for each
+   thing people will notice (what changed for them, and where to try it; a page
+   an admin permission or a feature gates says so). Written with the release,
+   not after: a test fails when the tour is older than `VERSION`. Check each
+   page's route and permission against `src/web/src/app/nav.ts`.
+3. Every suite passes: the .NET tests, both web apps (`tsc`, `oxlint`,
    `vitest`), the deployment tooling (`python3 -m unittest discover -s
    tests/deploy`), and the outside-in suites against the stack running this
    commit ([testing.md](testing.md)).
-3. The compliance checks pass against the stack running this commit:
+4. The compliance checks pass against the stack running this commit:
    `./arenactl check compliance` exits 0
    ([compliance](compliance/README.md#checking-a-live-stack)). A change that
    makes a control weaker is under **Weakened controls** in the changelog.
@@ -202,15 +208,15 @@ A release is a tag, `vX.Y.Z`, on a commit of `main` whose suites all pass.
    THIRD-PARTY-NOTICES.md current, the licence labels, and every commit by the
    copyright holders or signed off). A new dependency: `python3
    tools/licence-check.py --write` lists it ([LICENSING.md](../LICENSING.md)).
-4. An upgrade from the oldest release the bundle takes (5.2.0) keeps every
+5. An upgrade from the oldest release the bundle takes (5.2.0) keeps every
    person, chat and setting: `./arenactl check upgrade --from v5.2.0
    --stop-live`. Each migration applies on that release's schema.
-5. The images: `./arenactl build --all` (every feature's, built and pulled).
-6. Code Arena: `tools/fetch-code-arena-packs.sh` before the images (the app
+6. The images: `./arenactl build --all` (every feature's, built and pulled).
+7. Code Arena: `tools/fetch-code-arena-packs.sh` before the images (the app
    image carries its builds); its packages for the release
    (`./arenactl code-arena`, into `dist/`) are made by the installer's
    step below when `dist/` has none.
-7. The offline installer: `./arenactl bundle --no-build` (the images of step 5;
+8. The offline installer: `./arenactl bundle --no-build` (the images of step 5;
    `--with-deps` for the host's dependencies, `--models` and `--packs` for a
    bundle that carries them) writes
    `dist/arena-VERSION-offline.run` and its `.sha256`. It needs the tags
@@ -219,11 +225,11 @@ A release is a tag, `vX.Y.Z`, on a commit of `main` whose suites all pass.
    `sh dist/arena-VERSION-offline.run verify`, and
    `sh dist/arena-VERSION-offline.run upgrade --dir DIR --dry-run` against
    an installation of the oldest release it upgrades.
-8. Tag the commit and push the tag, make the GitHub release (`gh release
+9. Tag the commit and push the tag, make the GitHub release (`gh release
    create vX.Y.Z --title "Farzan Arena X.Y.Z" --notes-file NOTES --latest`),
    and attach the SBOM (`dist/arena-VERSION.cdx.json` and its `.sha256`).
    The `.run` is too big for a release's assets: it is handed over as a file.
-9. The images on GitHub Packages: `./arenactl publish --release` pushes
+10. The images on GitHub Packages: `./arenactl publish --release` pushes
    every image the stack builds, by service, to
    `ghcr.io/binchitects/farzan/SERVICE:VERSION` (and `:latest` for a final
    release; a pre-release never moves it). The images are the bundle's own,

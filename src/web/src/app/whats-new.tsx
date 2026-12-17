@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Bot, Calculator, Cpu, ExternalLink, Gauge, Network, Palette, Plug, Repeat, UsersRound, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bot, Calculator, ExternalLink, Gauge, Layers, Network, Palette, Plug, Repeat, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -34,76 +34,77 @@ interface Tour {
 }
 
 const latestTour: Tour = {
-  release: '7.10',
+  release: '8.10',
   title: `What's new in ${productName}`,
   slides: [
     {
+      icon: Palette,
+      title: 'A bolder, quieter look',
+      text: 'Bold titles and big numbers, flat tinted surfaces instead of outlines, a menu grouped by task (Start, Find, Make, Code) with the rest under More, and fewer words on every page.',
+      to: '/',
+      action: 'Go to Home',
+    },
+    {
+      icon: Layers,
+      title: 'Review all your repositories',
+      text: 'Code and Security review list the repositories you may read: tick some, or choose All my repositories for one report. You only ever see and review what your own access allows.',
+      to: '/code',
+      action: 'Open Code',
+      permission: 'review.run',
+      feature: 'code-studio',
+    },
+    {
       icon: Network,
-      title: `${coreIntelName} knows who calls what`,
-      text: `Ask the chat for the callers of a method, what implements an interface or what a class extends: ${coreIntelName} walks the code’s symbol graph, in the repositories you can read, and says how sure it is.`,
+      title: `${coreIntelName}, one place for code, documents and data`,
+      text: `Lock a chat to a scope (/scope product-v3.5) and its code, documents and data answer only from inside it; a scope narrows what you read and never opens more.`,
       to: '/chat',
-      action: 'Ask in a chat',
+      action: 'Start a chat',
       feature: 'core-intel',
     },
     {
-      icon: Plug,
-      title: 'Code Arena on other providers',
-      text: `Besides ${productName}’s own models, Code Arena can work with Claude, DeepSeek or any OpenAI-style API you add, and its Tools menu lists every tool its model is given.`,
-      to: '/help/code-arena',
-      action: 'Read about Code Arena',
-    },
-    {
-      icon: Bot,
-      title: 'A tidier Code Arena chat',
-      text: 'Sub-agents started together are one card and a run of tool calls is one line, each opening to the detail; long sessions keep up, and Skip thinking answers at once.',
-      to: '/help/code-arena',
-      action: 'Read about Code Arena',
-    },
-    {
       icon: Repeat,
-      title: 'No more endless loops',
-      text: 'A model stuck repeating itself, in its thinking or its answer, is stopped there: what came before is kept, and a loop in the thinking gets the answer asked for again.',
+      title: 'Answers that run until done',
+      text: 'An answer cut at its limit carries on by itself in the same message, and under every answer you see where the time went: the model’s, the tools’ and yours.',
       to: '/chat',
       action: 'Start a chat',
     },
     {
-      icon: Palette,
-      title: 'Calmer themes',
-      text: 'The colour themes keep their colour to buttons, links and highlights; backgrounds are neutral, in light and dark.',
-      to: '/account',
-      action: 'Choose a theme',
+      icon: Plug,
+      title: 'Plugins with pages and tools',
+      text: 'Plugins can add tools for models, pages in the menu, panels beside a chat and scheduled jobs; each runs on its own, so one that breaks takes only itself down.',
+      to: '/help/plugins',
+      action: 'Read about plugins',
+    },
+    {
+      icon: Bot,
+      title: 'Code Arena updates itself',
+      text: `${productName} now offers Code Arena's updates: it says when a new version is there and replaces itself after checking it.`,
+      to: '/setup',
+      action: 'Open Connect your tools',
+    },
+    {
+      icon: Gauge,
+      title: 'Benchmarks and a scorecard',
+      text: 'Score any model on tasks you choose, and see five domains of how the company is doing, week by week.',
+      to: '/admin/benchmarks',
+      action: 'Open Benchmarks',
+      permission: 'models.manage',
     },
     {
       icon: Calculator,
-      title: 'Accounting',
-      text: 'What running the models really costs, power measured on the GPUs, the hardware written off and service, and each group’s, cost centre’s, person’s and project’s share, with a CSV for finance.',
+      title: 'Accounts and payments',
+      text: 'Accounts for people and groups with payments, refunds and a ledger; a prepaid account that runs out refuses new requests, and Usage & cost shows what is left.',
       to: '/admin/accounting',
       action: 'Open Accounting',
       permission: 'billing.read',
     },
     {
-      icon: Cpu,
-      title: 'Where the GPU time goes',
-      text: 'The Hardware dashboard shows GPU time busy and idle, the busiest hours of the week, the energy used, and what held work back: the GPUs, the line, the cache, memory, heat or the CPU.',
-      to: '/admin/dashboards/hardware',
-      action: 'Open the Hardware dashboard',
-      permission: 'hardware.read',
-    },
-    {
-      icon: Gauge,
-      title: 'The whole context for each person',
-      text: 'Each person gets a model’s full window, and the advisors say how many people fit at once on the GPUs; a model set too low for its GPU is pointed out.',
-      to: '/admin/models',
-      action: 'Open Models',
-      permission: 'models.read',
-    },
-    {
-      icon: UsersRound,
-      title: 'Sub-agents at once, per person and group',
-      text: 'How many sub-agents one person may run at once, in the chat and Code Arena, set for a group or a person, beside their requests at once.',
-      to: '/admin/groups',
-      action: 'Open Groups',
-      permission: 'groups.policies',
+      icon: ShieldCheck,
+      title: 'Security in one place',
+      text: 'Admin → Security gathers the posture, scanners, configuration review, exports and GRC, with daily advisories and the images checked before each release.',
+      to: '/admin/security/overview',
+      action: 'Open Security',
+      permission: 'security.read',
     },
   ],
 }
@@ -119,6 +120,9 @@ const before = (a: string, b: string) => {
 }
 
 /** Whether a person who has seen <seen> (null: none) should see the newest tour. */
+/** The release the tour is for (8.10): a release's tour is written before it ships, and a test holds this to VERSION. */
+export const tourRelease = latestTour.release
+
 export const wantsTour = (seen: string | null | undefined) => !seen || before(seen, latestTour.release)
 
 const seenQuery = {
