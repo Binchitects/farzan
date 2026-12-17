@@ -15,14 +15,27 @@ permissions:
 jobs:
   api:
     # The API and its core, against real Postgres and OpenLDAP (Testcontainers), and
-    # LiteLLM's schema from before 8.0, which the upgrade's import reads.
+    # LiteLLM's schema from before 8.0, which the upgrade's import reads. The test classes are
+    # split over 8 runners (tools/test-shard.py): one runner took over two hours and was lost.
+    name: api (${{ matrix.shard }}/8)
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { global-json-file: global.json }
-      - run: dotnet test tests/Llm.Tests -c Release --logger "console;verbosity=normal"
+      - run: dotnet build tests/Llm.Tests -c Release
+      - name: Tests of this shard
+        run: |
+          dotnet test tests/Llm.Tests -c Release --no-build --list-tests | python3 tools/test-shard.py --verify ${{ matrix.shard }} 8
+          filter=$(dotnet test tests/Llm.Tests -c Release --no-build --list-tests | python3 tools/test-shard.py ${{ matrix.shard }} 8)
+          dotnet test tests/Llm.Tests -c Release --no-build --filter "$filter" --logger "console;verbosity=normal"
       - name: Licensing, with the .NET packages
+        if: matrix.shard == 1
         # Every NuGet package the app and Core Intel resolve, against docs/compliance/licence-policy.yaml, and
         # THIRD-PARTY-NOTICES.md current with them (LICENSING.md).
         run: |
