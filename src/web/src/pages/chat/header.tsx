@@ -278,7 +278,7 @@ export function ChatHeader({
       <Button variant="ghost" size="icon-sm" className="shrink-0 lg:hidden" onClick={onOpenList} aria-label="Chats">
         <MessagesSquare />
       </Button>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex min-w-0 shrink items-center gap-1">
         {/* Without the model choice the company's default answers: no picker. */}
         {mayUse(config, 'feature.model_choice') && <ModelPicker config={config} value={settings.model ?? null} onChange={(model) => onChange({ model: model ?? '' })} />}
         <ThinkingPicker config={config} value={settings.thinking ?? null} onChange={(thinking) => onChange({ thinking: thinking ?? '' })} />
