@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, ChevronsLeft, ChevronsRight, CodeXml, Menu, Search, Wrench } from 'lucide-react'
+import { BookOpen, ChevronRight, ChevronsLeft, ChevronsRight, CodeXml, Menu, Search, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useMatches, useNavigate, useResolvedPath } from 'react-router'
 import { BroadcastBanner, type ActiveBroadcast } from '@/components/app/broadcasts'
@@ -411,19 +411,58 @@ function SidebarNav({ sections, collapsed, onNavigate }: { sections: NavSection[
       {available.length > 1 && <SpaceTabs available={available} space={space} onChoose={setSpace} collapsed={collapsed} />}
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 py-3">
         {shown.map((s, i) => (
-          <div key={s.title} className={collapsed ? 'mb-2' : 'mb-4'}>
-            {collapsed ? i > 0 && <div className="mx-2 mb-2 h-px bg-sidebar-border" aria-hidden="true" /> : <p className="px-2 pb-1.5 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">{s.title}</p>}
-            <ul className="grid gap-0.5">
-              {s.items.map((item) => (
-                <li key={item.path}>
-                  <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} />
-                </li>
-              ))}
-            </ul>
-          </div>
+          <NavGroup key={s.title} section={s} first={i === 0} collapsed={collapsed} onNavigate={onNavigate} />
         ))}
       </nav>
     </>
+  )
+}
+
+/** One group of the sidebar. A folded one (the pages used now and then) is a button that opens it, and stays open while its page is on screen. */
+function NavGroup({ section: s, first, collapsed, onNavigate }: { section: NavSection; first: boolean; collapsed: boolean; onNavigate?: () => void }) {
+  const { pathname } = useLocation()
+  const key = `nav-open:${s.title}`
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1'
+    } catch {
+      return false
+    }
+  })
+  const here = s.items.some((i) => (i.path === '/' ? pathname === '/' : pathname === i.path || pathname.startsWith(i.path + '/')))
+  const folded = !!s.fold && !collapsed && !open && !here
+  const id = `nav-group-${s.title.toLowerCase().replace(/\W+/g, '-')}`
+  const toggle = () => {
+    setOpen((o) => {
+      try {
+        localStorage.setItem(key, o ? '0' : '1')
+      } catch {
+        // not remembered in a private window
+      }
+      return !o
+    })
+  }
+  const heading = 'px-2 pb-1.5 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase'
+  return (
+    <div className={collapsed ? 'mb-2' : 'mb-4'}>
+      {collapsed ? (
+        !first && <div className="mx-2 mb-2 h-px bg-sidebar-border" aria-hidden="true" />
+      ) : s.fold ? (
+        <button type="button" onClick={toggle} aria-expanded={!folded} aria-controls={id} className={cn(heading, 'flex min-h-6 w-full items-center gap-1 rounded-md text-left uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none')}>
+          <ChevronRight className={cn('size-3 transition-transform', !folded && 'rotate-90')} aria-hidden="true" />
+          {s.title}
+        </button>
+      ) : (
+        <p className={heading}>{s.title}</p>
+      )}
+      <ul id={id} className="grid gap-0.5" hidden={folded}>
+        {s.items.map((item) => (
+          <li key={item.path}>
+            <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

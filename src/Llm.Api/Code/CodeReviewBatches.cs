@@ -14,8 +14,8 @@ using Microsoft.EntityFrameworkCore;
 using Branding;
 namespace Llm.Api.Code;
 
-/// <summary>A code review of several whole repositories: their paths (2 to <see cref="CodeReviewBatches.MostRepositories"/>), one ref for all or none, and whether to look across them.</summary>
-public sealed record NewReviewBatch(string[] Projects, string? Ref = null, bool Cross = true, string? Title = null);
+/// <summary>A code review of several whole repositories: their paths (2 to <see cref="CodeReviewBatches.MostRepositories"/>), or All of those the person may read (the server lists them, within the same limit); one ref for all or none, and whether to look across them.</summary>
+public sealed record NewReviewBatch(string[]? Projects = null, string? Ref = null, bool Cross = true, string? Title = null, bool All = false);
 
 /// <summary>
 /// Code reviews of several whole repositories at once (Code → Review → Several repositories): each repository
@@ -68,10 +68,24 @@ public static class CodeReviewBatches
         {
             return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: reviews read the code through it.");
         }
-        var projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (projects.Count < 2 || projects.Count > MostRepositories || projects.Any(x => x.Length > 500))
+        List<string> projects;
+        if (body.All)
         {
-            return AuthEndpoints.Problem(400, "projects", $"Name 2 to {MostRepositories} repositories, each by its path (group/project).");
+            // Theirs only, listed here as them: whatever the client sent is not used.
+            var (mine, problem) = await MyRepositories.AllAsync(coreIntel, me, MostRepositories, ct);
+            if (mine is null)
+            {
+                return AuthEndpoints.Problem(400, "projects", problem!);
+            }
+            projects = mine;
+        }
+        else
+        {
+            projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (projects.Count < 2 || projects.Count > MostRepositories || projects.Any(x => x.Length > 500))
+            {
+                return AuthEndpoints.Problem(400, "projects", $"Name 2 to {MostRepositories} repositories, each by its path (group/project).");
+            }
         }
         var reference = string.IsNullOrWhiteSpace(body.Ref) ? null : body.Ref.Trim();
         if (reference is { Length: > 300 } || body.Title is { Length: > 200 })
@@ -91,7 +105,7 @@ public static class CodeReviewBatches
         }));
         await db.SaveChangesAsync(ct);
         engine.StartBatch(batch.Id);
-        await audit.WriteAsync("review.start", $"{projects.Count} whole repositories: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
+        await audit.WriteAsync("review.start", $"{projects.Count} whole repositories{(body.All ? " (all of theirs)" : "")}: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
         return Results.Accepted($"/api/code/reviews/batches/{batch.Id}", new { batch.Id });
     }
 

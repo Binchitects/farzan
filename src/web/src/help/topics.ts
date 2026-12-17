@@ -821,7 +821,7 @@ export const topics = {
     parts: [
       { name: 'What is open', text: 'The open findings by severity across each repository\'s latest review, how many repositories, and what is running.' },
       { name: 'One repository', text: 'Name it (group/project, github:owner/repo or gitea:owner/repo) and maybe a branch, tag or commit.' },
-      { name: 'Several repositories', text: 'One a line, 2 to 20, with a name for the review and the same branch in each or each one\'s default. **Look across them** adds what they share and the paths from one to another.' },
+      { name: 'Several repositories', text: 'Tick them from the list of repositories you may read, or choose **All my repositories**; or type them one a line, 2 to 20. Add a name for the review and the same branch in each or each one\'s default. **Look across them** adds what they share and the paths from one to another.' },
       { name: 'Reviews', text: 'Reviews of several repositories, and each repository\'s review, with what is still open; find one by its repository.' },
     ],
     tasks: [

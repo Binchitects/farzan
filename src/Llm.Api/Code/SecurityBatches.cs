@@ -17,7 +17,7 @@ using Branding;
 namespace Llm.Api.Code;
 
 /// <summary>A review of several repositories: their paths (2 to <see cref="SecurityBatches.MostRepositories"/>), one ref for all or none, and whether to look across them.</summary>
-public sealed record NewSecurityBatch(string[] Projects, string? Ref = null, bool Cross = true, string? Title = null);
+public sealed record NewSecurityBatch(string[]? Projects = null, string? Ref = null, bool Cross = true, string? Title = null, bool All = false);
 
 /// <summary>A weakness (CWE) found in more than one of the repositories: a cause they share.</summary>
 public sealed record SharedWeakness(string Cwe, string Title, string Worst, int Findings, IReadOnlyList<string> Repositories);
@@ -186,14 +186,27 @@ public static class SecurityBatches
         {
             return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for security reviews.");
         }
-        var projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (projects.Count < 2 || projects.Count > MostRepositories)
+        List<string> projects;
+        if (body.All)
         {
-            return AuthEndpoints.Problem(400, "projects", $"Name 2 to {MostRepositories} repositories, each by its path (group/project).");
+            var (mine, problem) = await MyRepositories.AllAsync(coreIntel, me, MostRepositories, ct);
+            if (mine is null)
+            {
+                return AuthEndpoints.Problem(400, "projects", problem!);
+            }
+            projects = mine;
         }
-        if (projects.Any(x => x.Length > 500))
+        else
         {
-            return AuthEndpoints.Problem(400, "projects", "A repository's path has at most 500 characters.");
+            projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (projects.Count < 2 || projects.Count > MostRepositories)
+            {
+                return AuthEndpoints.Problem(400, "projects", $"Name 2 to {MostRepositories} repositories, each by its path (group/project).");
+            }
+            if (projects.Any(x => x.Length > 500))
+            {
+                return AuthEndpoints.Problem(400, "projects", "A repository's path has at most 500 characters.");
+            }
         }
         var reference = string.IsNullOrWhiteSpace(body.Ref) ? null : body.Ref.Trim();
         if (reference is { Length: > 300 } || body.Title is { Length: > 200 })
@@ -211,7 +224,7 @@ public static class SecurityBatches
         db.SecurityScans.AddRange(projects.Select((x, i) => new SecurityScan { UserId = me.Id, Project = x, Ref = reference, BatchId = batch.Id, CreatedAt = at.AddMilliseconds(i) }));
         await db.SaveChangesAsync(ct);
         engine.StartBatch(batch.Id);
-        await audit.WriteAsync("security.review.start", $"{projects.Count} repositories: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
+        await audit.WriteAsync("security.review.start", $"{projects.Count} repositories{(body.All ? " (all of theirs)" : "")}: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
         return Results.Accepted($"/api/code/security/batches/{batch.Id}", new { batch.Id });
     }
 

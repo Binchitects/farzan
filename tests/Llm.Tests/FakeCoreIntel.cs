@@ -150,6 +150,8 @@ public sealed class FakeCoreIntel : HttpMessageHandler
 
     /// <summary>Projects nobody may read ("group/project"), or one person may not ("email|group/project"): a tool asked about one says so, as core-intel does for a project the person is no member of.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, bool> Unreadable { get; } = new();
+    /// <summary>The repositories each person may read, by email (what index_status answers them): their paths.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string[]> ReadableRepos { get; } = new();
 
     /// <summary>core-intel's MCP endpoint, as the chat sees it: the chat token, the person's email, a session.</summary>
     private HttpResponseMessage Mcp(HttpRequestMessage request, JsonElement? body)
@@ -185,6 +187,8 @@ public sealed class FakeCoreIntel : HttpMessageHandler
             "tools/list" => """{"tools":[{"name":"find_symbol","description":"Find where a symbol is defined","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}}]}""",
             "tools/call" when p.GetProperty("arguments").TryGetProperty("project", out var asked) && (Unreadable.ContainsKey(asked.GetString()!) || Unreadable.ContainsKey($"{email}|{asked.GetString()}")) =>
                 """{"content":[{"type":"text","text":"No project by that path is visible to you."}],"isError":true}""",
+            "tools/call" when p.GetProperty("name").GetString() == "index_status" && email is not null && ReadableRepos.TryGetValue(email, out var readable) =>
+                $$"""{"content":[{"type":"text","text":"(structured)"}],"structuredContent":{"result":[{{string.Join(",", readable.SelectMany(r => new[] { $$"""{"repo_id":1,"path_with_namespace":"{{r}}","branch":"main","default_branch":"main","files":3}""", $$"""{"repo_id":1,"path_with_namespace":"{{r}}","branch":"dev","default_branch":"main","files":3}""" }))}}]},"isError":false}""",
             "tools/call" when Handlers.TryGetValue(p.GetProperty("name").GetString()!, out var handler) =>
                 $$"""{"content":[{"type":"text","text":"(structured)"}],"structuredContent":{{handler(p.GetProperty("arguments"))}},"isError":false}""",
             "tools/call" when Answers.TryGetValue(p.GetProperty("name").GetString()!, out var answer) =>

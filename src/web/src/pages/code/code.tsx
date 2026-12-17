@@ -23,7 +23,8 @@ import { api, errorMessage, mayUse, meQuery } from '@/lib/api'
 import { AutoReviews } from './auto-reviews'
 import { askCode, mergeRequestsQuery, reviewBatchesQuery, reviewsQuery, startReview, verdictLabel, type ReviewBrief } from './api'
 import { BusinessMapSection } from './business'
-import { repositoriesOf } from './severity'
+import { mayStartRepositories, repositoriesOf } from './severity'
+import { RepositoryOptions, RepositoryPicker } from './repository-picker'
 import { coreIntelName } from '@/lib/brand'
 
 /** A review's state in a word or two, with its verdict once done. */
@@ -57,6 +58,7 @@ export function CodePage() {
   const tab: Tab = shown.find((t) => t.value === asked)?.value ?? shown[0]?.value ?? 'review'
   return (
     <>
+      <RepositoryOptions />
       <PageHeader
         title="Code"
         description={`Review a change or a repository, and ask ${coreIntelName} about your code. Reviews read with your access and write nothing; Fix it opens merge requests as you.`}
@@ -115,6 +117,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
   const [list, setList] = useState('')
   const [title, setTitle] = useState('')
   const [cross, setCross] = useState(true)
+  const [all, setAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [kind, setKind] = useState<'all' | 'change' | 'repository' | 'automatic'>('all')
@@ -137,7 +140,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
   const review = (body: Parameters<typeof startReview>[0]) => run(async () => `/code/reviews/${(await startReview(body)).id}`)
   const several = () =>
     run(async () => {
-      const made = await api<{ id: string }>('/api/code/reviews/batches', { body: { projects: repositories, cross, ...(ref.trim() && { ref: ref.trim() }), ...(title.trim() && { title: title.trim() }) } })
+      const made = await api<{ id: string }>('/api/code/reviews/batches', { body: { ...(all ? { all: true } : { projects: repositories }), cross, ...(ref.trim() && { ref: ref.trim() }), ...(title.trim() && { title: title.trim() }) } })
       return `/code/reviews/batches/${made.id}`
     })
 
@@ -176,7 +179,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
                     setShown(project.trim())
                   }}
                 >
-                  <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" aria-label="Project" />
+                  <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" list="my-repositories" aria-label="Project" />
                   <Button type="submit" variant="outline" disabled={!project.trim()}>
                     Show
                   </Button>
@@ -228,7 +231,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
             {mayRun && what === 'branch' && (
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Project">
-                  <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" />
+                  <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" list="my-repositories" />
                 </Field>
                 <Field label="What it goes into">
                   <Input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="main" />
@@ -251,7 +254,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
                 </p>
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label="Repository" className="min-w-56 flex-1">
-                    <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" />
+                    <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" list="my-repositories" />
                   </Field>
                   <Field label="Branch, tag or commit" className="w-56">
                     <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="the default branch" />
@@ -268,9 +271,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
                   Each repository reviewed whole, one after the other; then looked at across: how they depend on each other (as {coreIntelName} resolved it), problems at their boundaries, what they do alike
                   and differently, and what to fix first.
                 </p>
-                <Field label="Repositories" hint={`One a line, 2 to 10. ${repositories.length} named.`}>
-                  <Textarea rows={4} value={list} onChange={(e) => setList(e.target.value)} placeholder={'payments/api\npayments/web\nshared/auth'} />
-                </Field>
+                <RepositoryPicker list={list} setList={setList} all={all} setAll={setAll} most={10} />
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label="What it is for" className="min-w-56 flex-1">
                     <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Payments, before 2.0" />
@@ -284,8 +285,8 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
                   <label htmlFor="review-cross">Look across them: their links, boundaries and what to fix first</label>
                 </div>
                 <div>
-                  <Button disabled={busy || repositories.length < 2 || repositories.length > 10} onClick={() => void several()}>
-                    <Layers /> Review {repositories.length} repositories
+                  <Button disabled={busy || !mayStartRepositories(all, list, 10)} onClick={() => void several()}>
+                    <Layers /> {all ? 'Review all my repositories' : `Review ${repositories.length} repositories`}
                   </Button>
                 </div>
               </div>
@@ -410,7 +411,7 @@ function AskTab() {
           <Textarea rows={4} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Where do we retry failed uploads, and is it safe?" aria-label="Question about code" />
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Project (optional)" className="min-w-56 flex-1">
-              <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" />
+              <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" list="my-repositories" />
             </Field>
             <Button disabled={busy || !question.trim()} onClick={() => void ask(question, project.trim() || undefined)}>
               <MessageSquareCode /> Ask

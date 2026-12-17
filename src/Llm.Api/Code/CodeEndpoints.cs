@@ -39,6 +39,7 @@ public static class CodeEndpoints
     public static void MapCode(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/code").RequireFeature("code-studio").PersonOnly();
+        g.MapGet("/projects", ProjectsAsync);
         g.MapGet("/mrs", MergeRequestsAsync).RequirePermission(Core.Access.Permissions.CodeRead);
         g.MapGet("/mr", MergeRequestAsync).RequirePermission(Core.Access.Permissions.CodeRead);
         g.MapPost("/ask", AskAsync).RequirePermission(Core.Access.Permissions.CodeRead);
@@ -80,6 +81,23 @@ public static class CodeEndpoints
     }
 
     /// <summary>A project's merge requests (open by default), as the person may read them.</summary>
+    /// <summary>The repositories this person may read, for the pickers (Code, Security review): asked of core-intel as them, so never one they may not.</summary>
+    private static async Task<IResult> ProjectsAsync(ClaimsPrincipal p, UserManager<AppUser> users, CoreIntelMcp coreIntel, CancellationToken ct)
+    {
+        if (!coreIntel.Enabled)
+        {
+            return Results.Ok(Array.Empty<object>());
+        }
+        try
+        {
+            return Results.Ok((await MyRepositories.ListAsync(coreIntel, (await users.GetUserAsync(p))!, ct)).Select(r => new { path = r.Path, defaultBranch = r.DefaultBranch, indexedAt = r.IndexedAt }));
+        }
+        catch (Exception ex) when (ex is McpException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return AuthEndpoints.Problem(502, "core-intel", $"Your repositories could not be listed: {ex.Message}");
+        }
+    }
+
     private static async Task<IResult> MergeRequestsAsync(string project, string? state, ClaimsPrincipal p, UserManager<AppUser> users, CoreIntelMcp coreIntel, CancellationToken ct)
     {
         var me = await Me(p, users);

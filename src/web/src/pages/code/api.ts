@@ -397,3 +397,13 @@ export const securityScanQuery = (id: string) => ({
   queryFn: ({ signal }: { signal: AbortSignal }) => api<Scan>(`/api/code/security/${id}`, { signal }),
   refetchInterval: (q: { state: { data?: Scan } }) => (q.state.data && running(q.state.data.scan) ? 2000 : false),
 })
+
+export type MyRepository = { path: string; defaultBranch: string | null; indexedAt: string | null }
+
+/** The repositories this person may read, listed by the server as them (never more than they may see). */
+export const myRepositoriesQuery = {
+  queryKey: ['code', 'projects'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<MyRepository[]>('/api/code/projects', { signal }),
+  staleTime: 60_000,
+}
+

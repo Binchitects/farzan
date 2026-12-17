@@ -182,6 +182,50 @@ public sealed class ReviewTests(AppFixture app)
     }
 
     [Fact]
+    public async Task All_my_repositories_lists_and_reviews_only_what_the_person_may_read()
+    {
+        Repository();
+        var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
+        var (_, email, me) = await PersonAsync(admin);
+        var (_, otherEmail, other) = await PersonAsync(admin);
+        var (_, loneEmail, lone) = await PersonAsync(admin);
+        app.CoreIntel.ReadableRepos[email] = ["g/app", "g/lib"];
+        // Another person's list holds a repository this one may not read.
+        app.CoreIntel.ReadableRepos[otherEmail] = ["g/app", "g/lib", "secret/vault"];
+        app.CoreIntel.ReadableRepos[loneEmail] = ["g/app"];
+
+        // The picker: their own, once each, whatever branches are indexed.
+        var mine = (await me.JsonAsync(await me.GetAsync("/api/code/projects"))).EnumerateArray().Select(r => r.GetProperty("path").GetString()).ToList();
+        Assert.Equal(["g/app", "g/lib"], mine);
+        var theirs = (await other.JsonAsync(await other.GetAsync("/api/code/projects"))).EnumerateArray().Select(r => r.GetProperty("path").GetString()).ToList();
+        Assert.Contains("secret/vault", theirs);
+        Assert.DoesNotContain("secret/vault", mine);
+
+        // "All": the server's list, never the client's: a repository named beside it is not reviewed.
+        var res = await me.PostAsync("/api/code/reviews/batches", new { all = true, projects = new[] { "secret/vault", "g/app" } });
+        await StatusAssert.Is(HttpStatusCode.Accepted, res);
+        var id = (await me.JsonAsync(res)).GetProperty("id").GetGuid();
+        JsonElement batch = default;
+        for (var i = 0; i < 400; i++)
+        {
+            batch = await me.JsonAsync(await me.GetAsync($"/api/code/reviews/batches/{id}"));
+            if (batch.GetProperty("batch").GetProperty("status").GetString() is "done" or "failed")
+            {
+                break;
+            }
+            await Task.Delay(50);
+        }
+        Assert.Equal(["g/app", "g/lib"], batch.GetProperty("reviews").EnumerateArray().Select(r => r.GetProperty("project").GetString()));
+
+        // One repository only: no batch, and it says why.
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await lone.PostAsync("/api/code/reviews/batches", new { all = true }));
+        // A person with none indexed to read.
+        var (_, _, nobody) = await PersonAsync(admin);
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/reviews/batches", new { all = true }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/security/batches", new { all = true }));
+    }
+
+    [Fact]
     public async Task An_agent_studio_step_reviews_a_whole_repository_and_hands_its_summary_to_the_next_step()
     {
         Repository();

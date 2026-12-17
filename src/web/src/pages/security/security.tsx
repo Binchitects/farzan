@@ -16,7 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useConfirm } from '@/components/ui/confirm'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
-import { Input, Textarea } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toaster'
@@ -24,7 +24,8 @@ import { api, errorMessage, mayUse, meQuery } from '@/lib/api'
 import { Markdown } from '@/pages/chat/markdown'
 import { securityBatchesQuery, securityBatchQuery, securityScansQuery, type BatchBrief, type ScanBrief, type SecurityFinding } from '@/pages/code/api'
 import { ScanState } from '@/pages/code/security'
-import { repositoriesOf, severities, severityVariant } from '@/pages/code/severity'
+import { RepositoryOptions, RepositoryPicker } from '@/pages/code/repository-picker'
+import { mayStartRepositories, repositoriesOf, severities, severityVariant } from '@/pages/code/severity'
 import { AiNotice } from '@/components/app/ai-notice'
 
 type Severity = SecurityFinding['severity']
@@ -63,6 +64,7 @@ export function SecurityPage() {
   const [ref, setRef] = useState('')
   const [title, setTitle] = useState('')
   const [cross, setCross] = useState(true)
+  const [all, setAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [words, setWords] = useState('')
   const repositories = repositoriesOf(list)
@@ -76,7 +78,7 @@ export function SecurityPage() {
         navigate(`/security/scans/${made.id}`)
       } else {
         const made = await api<{ id: string }>('/api/code/security/batches', {
-          body: { projects: repositories, cross, ...(ref.trim() && { ref: ref.trim() }), ...(title.trim() && { title: title.trim() }) },
+          body: { ...(all ? { all: true } : { projects: repositories }), cross, ...(ref.trim() && { ref: ref.trim() }), ...(title.trim() && { title: title.trim() }) },
         })
         await queryClient.invalidateQueries({ queryKey: ['code', 'security'] })
         navigate(`/security/batches/${made.id}`)
@@ -101,6 +103,7 @@ export function SecurityPage() {
 
   return (
     <>
+      <RepositoryOptions />
       <PageHeader
         title="Security review"
         description="Where outside data reaches a query, command, path, fetch or HTML, judged by the model, plus scanners, known vulnerabilities and secrets. One repository or several. Read with your access; nothing is written to the code host."
@@ -147,13 +150,11 @@ export function SecurityPage() {
               >
                 {many === 'one' ? (
                   <Field label="Repository">
-                    <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" />
+                    <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="group/project" list="my-repositories" />
                   </Field>
                 ) : (
                   <>
-                    <Field label="Repositories" hint={`One a line, 2 to 20. ${repositories.length} named.`}>
-                      <Textarea rows={4} value={list} onChange={(e) => setList(e.target.value)} placeholder={'payments/api\npayments/web\nshared/auth'} />
-                    </Field>
+                    <RepositoryPicker list={list} setList={setList} all={all} setAll={setAll} most={20} />
                     <Field label="What it is for" hint="Optional: a name for the review, such as a product or a release.">
                       <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Payments, before 2.0" />
                     </Field>
@@ -167,8 +168,8 @@ export function SecurityPage() {
                   <Field label="Branch, tag or commit" className="w-56" hint={many === 'several' ? 'The same in each, or each one’s default branch.' : undefined}>
                     <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="the default branch" />
                   </Field>
-                  <Button type="submit" loading={busy} disabled={many === 'one' ? !project.trim() : repositories.length < 2 || repositories.length > 20}>
-                    <ShieldCheck /> {many === 'one' ? 'Review security' : `Review ${repositories.length} repositories`}
+                  <Button type="submit" loading={busy} disabled={many === 'one' ? !project.trim() : !mayStartRepositories(all, list, 20)}>
+                    <ShieldCheck /> {many === 'one' ? 'Review security' : all ? 'Review all my repositories' : `Review ${repositories.length} repositories`}
                   </Button>
                 </div>
               </form>

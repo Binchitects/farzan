@@ -143,6 +143,43 @@ describe('code', () => {
     expect(within(screen.getByRole('list', { name: 'Every finding' })).getByRole('link')).toHaveAttribute('href', '/code/reviews/r1')
   })
 
+  it('lists the repositories the person may read, and reviews all of them without sending a list', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/code/reviews': () => ({ json: [] }),
+      'GET /api/code/reviews/batches': () => ({ json: [] }),
+      'GET /api/code/projects': () => ({ json: [{ path: 'g/app', defaultBranch: 'main', indexedAt: null }, { path: 'g/lib', defaultBranch: 'main', indexedAt: null }, { path: 'h/web', defaultBranch: 'main', indexedAt: null }] }),
+      'POST /api/code/reviews/batches': () => ({ status: 202, json: { id: 'b2' } }),
+      'GET /api/code/reviews/batches/b2': () => ({ json: { batch: { id: 'b2', title: null, ref: null, cross: true, status: 'running', step: null, model: null, error: null, createdAt: '2026-11-01T00:00:00Z', finishedAt: null }, report: null, links: null, by: 'Mo', mine: true, reviews: [], findings: [] } }),
+    })
+    const { router } = renderApp('/code?tab=review')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Several repositories' }))
+    const mine = await screen.findByRole('list', { name: 'Your repositories' })
+    expect(within(mine).getAllByRole('checkbox')).toHaveLength(3)
+    // Ticked ones are sent by path.
+    await userEvent.click(within(mine).getByRole('checkbox', { name: 'g/lib' }))
+    await userEvent.click(within(mine).getByRole('checkbox', { name: 'h/web' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Review 2 repositories' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code/reviews/batches/b2'))
+    expect(calls.find((c) => c.path === '/api/code/reviews/batches' && c.method === 'POST')?.body).toEqual({ projects: ['g/lib', 'h/web'], cross: true })
+  })
+
+  it('reviews all of one\'s own repositories with none sent: the server lists them', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/code/reviews': () => ({ json: [] }),
+      'GET /api/code/reviews/batches': () => ({ json: [] }),
+      'GET /api/code/projects': () => ({ json: [{ path: 'g/app', defaultBranch: 'main', indexedAt: null }, { path: 'g/lib', defaultBranch: 'main', indexedAt: null }] }),
+      'POST /api/code/reviews/batches': () => ({ status: 202, json: { id: 'b2' } }),
+      'GET /api/code/reviews/batches/b2': () => ({ json: { batch: { id: 'b2', title: null, ref: null, cross: true, status: 'running', step: null, model: null, error: null, createdAt: '2026-11-01T00:00:00Z', finishedAt: null }, report: null, links: null, by: 'Mo', mine: true, reviews: [], findings: [] } }),
+    })
+    renderApp('/code?tab=review')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Several repositories' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /All my repositories/ }))
+    expect(screen.queryByRole('list', { name: 'Your repositories' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Review all my repositories' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/code/reviews/batches' && c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.path === '/api/code/reviews/batches' && c.method === 'POST')?.body).toEqual({ all: true, cross: true })
+  })
+
   it('explores across repositories with Core Intel’s tools, each asked in a chat', async () => {
     const calls = fakeApi(member, {
       'GET /api/code/business': () => ({ json: { coreIntel: true, systems: [] } }),

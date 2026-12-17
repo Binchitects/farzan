@@ -26,6 +26,8 @@ export interface NavSection {
   /** The sidebar's tab it is under: the tools and chats, the dashboards, or the administration. */
   space: Space
   adminOnly?: boolean
+  /** Shown folded (its title a button) until opened; open while the current page is in it. */
+  fold?: boolean
   items: NavItem[]
 }
 
@@ -58,51 +60,53 @@ export const codeTabs: NavItem[] = [
 /** Each tab's groups, the most used first. */
 export const navigation: NavSection[] = [
   {
-    title: 'Everyday',
+    title: 'Start',
     space: 'work',
     items: [
       { title: 'Home', path: '/', icon: Home },
       { title: 'Chat', path: '/chat', icon: MessageSquare, keywords: ['conversation', 'ask', 'model', 'core-intel'], may: ['feature.chat'] },
       { title: 'Assistants', path: '/assistants', icon: Bot, keywords: ['gpts', 'gems', 'projects', 'instructions', 'knowledge', 'shared', 'team'] },
       { title: 'Projects', path: '/projects', icon: FolderKanban, keywords: ['project', 'team', 'accounting', 'budget', 'progress', 'goals', 'milestones', 'tasks', 'report', 'export', 'pdf', 'excel', 'global', 'plan', 'plans', 'board', 'kanban', 'steps'] },
+    ],
+  },
+  {
+    title: 'Find',
+    space: 'work',
+    items: [
       { title: 'Wiki', path: '/wiki', icon: BookOpenText, keywords: ['search', 'knowledge', 'documents', 'docs', 'handbook', 'code', 'files', 'tables', 'find', 'browse'], may: ['feature.wiki'] },
-    ],
-  },
-  {
-    title: 'Build',
-    space: 'work',
-    items: [
-      { title: 'Code', path: '/code', icon: GitPullRequest, keywords: ['code studio', 'review', 'merge request', 'mr', 'gitlab', 'diff', 'code assistant', 'branch', 'core-intel', 'security', 'vulnerability', 'cwe', 'owasp'], feature: 'code-studio', may: ['code.read', 'review.run'] },
-      { title: 'Security review', path: '/security', icon: ShieldCheck, keywords: ['security', 'vulnerabilities', 'sast', 'cwe', 'injection', 'secrets', 'dependencies', 'cve', 'scanners', 'several repositories', 'cross-repo', 'audit', 'pentest'], feature: 'code-studio', may: ['review.run', 'code.read'] },
-      { title: 'Automations', path: '/studio', icon: Workflow, keywords: ['agent studio', 'studio', 'workflow', 'automation', 'agent', 'zapier', 'n8n', 'flow', 'trigger', 'approval', 'webhook', 'form', 'scheduled tasks', 'tasks', 'schedule', 'cron', 'daily', 'weekly', 'report', 'digest', 'email', 'slack'], feature: 'agents', may: ['feature.studio'] },
-      { title: 'Apps', path: '/apps', icon: AppWindow, keywords: ['app', 'apps', 'tool', 'publish', 'page', 'component', 'gallery', 'remix'], feature: 'apps' },
-    ],
-  },
-  {
-    title: 'Create',
-    space: 'work',
-    items: [
-      { title: 'Media', path: '/media', icon: Palette, keywords: ['media studio', 'pictures', 'images', 'photo', 'edit', 'inpaint', 'paint', 'variations', 'upscale', 'enlarge', 'animate', 'video', 'clip', 'midjourney', 'photoshop'], feature: 'media', may: ['feature.pictures'] },
-      { title: 'Decks', path: '/decks', icon: Presentation, keywords: ['slides', 'presentation', 'powerpoint', 'pptx', 'pdf', 'deck', 'keynote', 'template'], feature: 'decks', may: ['feature.decks'] },
       { title: 'Data', path: '/data', icon: BarChart, keywords: ['ask your data', 'sql', 'database', 'query', 'chart', 'dashboard', 'board', 'report', 'analytics', 'bi'], feature: 'data', may: ['feature.data'] },
-      { title: 'Meetings', path: '/meetings', icon: AudioLines, keywords: ['meeting', 'record', 'recording', 'transcript', 'minutes', 'notes', 'action items', 'decisions', 'who said', 'speakers', 'otter', 'fireflies', 'call'], feature: 'meetings', may: ['feature.meetings'] },
-      { title: 'Live', path: '/live', icon: Radio, keywords: ['live', 'stream', 'watch', 'tail', 'log', 'camera', 'microphone', 'real time', 'monitor', 'screen'] },
-      { title: 'Science lab', path: '/lab', icon: FlaskConical, keywords: ['science', 'lab', 'mathematics', 'math', 'physics', 'chemistry', 'statistics', 'proof', 'sympy', 'units', 'notebook', 'wolfram'], feature: 'lab', may: ['feature.lab'] },
-    ],
-  },
-  {
-    title: 'Organize',
-    space: 'work',
-    items: [
-      { title: 'Checklists', path: '/checklists', icon: ListTodo, keywords: ['checklist', 'definition of done', 'steps', 'review', 'before merge', 'tick', 'todo'] },
-      { title: 'Skills', path: '/skills', icon: SquareSlash, keywords: ['slash commands', 'prompts', 'prompt library', 'templates', 'snippets', 'instructions', 'parameters'] },
       { title: 'Memory', path: '/memory', icon: Brain, keywords: ['remember', 'memories', 'recall', 'preferences', 'facts', 'decisions', 'lessons', 'pinned', 'context', 'what it knows about me'], may: ['feature.memory'] },
     ],
   },
   {
-    title: 'You',
+    title: 'Make',
     space: 'work',
     items: [
+      { title: 'Media', path: '/media', icon: Palette, keywords: ['media studio', 'pictures', 'images', 'photo', 'edit', 'inpaint', 'paint', 'variations', 'upscale', 'enlarge', 'animate', 'video', 'clip', 'midjourney', 'photoshop'], feature: 'media', may: ['feature.pictures'] },
+      { title: 'Decks', path: '/decks', icon: Presentation, keywords: ['slides', 'presentation', 'powerpoint', 'pptx', 'pdf', 'deck', 'keynote', 'template'], feature: 'decks', may: ['feature.decks'] },
+      { title: 'Meetings', path: '/meetings', icon: AudioLines, keywords: ['meeting', 'record', 'recording', 'transcript', 'minutes', 'notes', 'action items', 'decisions', 'who said', 'speakers', 'otter', 'fireflies', 'call'], feature: 'meetings', may: ['feature.meetings'] },
+      { title: 'Apps', path: '/apps', icon: AppWindow, keywords: ['app', 'apps', 'tool', 'publish', 'page', 'component', 'gallery', 'remix'], feature: 'apps' },
+      { title: 'Automations', path: '/studio', icon: Workflow, keywords: ['agent studio', 'studio', 'workflow', 'automation', 'agent', 'zapier', 'n8n', 'flow', 'trigger', 'approval', 'webhook', 'form', 'scheduled tasks', 'tasks', 'schedule', 'cron', 'daily', 'weekly', 'report', 'digest', 'email', 'slack'], feature: 'agents', may: ['feature.studio'] },
+    ],
+  },
+  {
+    title: 'Code',
+    space: 'work',
+    items: [
+      { title: 'Code', path: '/code', icon: GitPullRequest, keywords: ['code studio', 'review', 'merge request', 'mr', 'gitlab', 'diff', 'code assistant', 'branch', 'core-intel', 'security', 'vulnerability', 'cwe', 'owasp'], feature: 'code-studio', may: ['code.read', 'review.run'] },
+      { title: 'Security review', path: '/security', icon: ShieldCheck, keywords: ['security', 'vulnerabilities', 'sast', 'cwe', 'injection', 'secrets', 'dependencies', 'cve', 'scanners', 'several repositories', 'cross-repo', 'audit', 'pentest'], feature: 'code-studio', may: ['review.run', 'code.read'] },
+    ],
+  },
+  {
+    title: 'More',
+    space: 'work',
+    /** Folded away until opened: the pages used now and then. */
+    fold: true,
+    items: [
+      { title: 'Skills', path: '/skills', icon: SquareSlash, keywords: ['slash commands', 'prompts', 'prompt library', 'templates', 'snippets', 'instructions', 'parameters'] },
+      { title: 'Checklists', path: '/checklists', icon: ListTodo, keywords: ['checklist', 'definition of done', 'steps', 'review', 'before merge', 'tick', 'todo'] },
+      { title: 'Live', path: '/live', icon: Radio, keywords: ['live', 'stream', 'watch', 'tail', 'log', 'camera', 'microphone', 'real time', 'monitor', 'screen'] },
+      { title: 'Science lab', path: '/lab', icon: FlaskConical, keywords: ['science', 'lab', 'mathematics', 'math', 'physics', 'chemistry', 'statistics', 'proof', 'sympy', 'units', 'notebook', 'wolfram'], feature: 'lab', may: ['feature.lab'] },
       { title: 'Connect your tools', path: '/setup', icon: Plug, keywords: ['api key', 'token', 'claude code', 'qwen code', 'opencode', 'continue', 'mcp', 'harness', 'sdk', 'certificate'], may: ['feature.api_keys'] },
       { title: 'Usage & cost', path: '/usage', icon: BarChart3, keywords: ['tokens', 'spend', 'credit', 'budget'] },
       { title: 'Leaderboard', path: '/leaderboard', icon: Trophy, keywords: ['arena', 'compare', 'models', 'elo', 'vote', 'ranking'] },

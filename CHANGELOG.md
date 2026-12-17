@@ -21,6 +21,8 @@ Sections used:
 - **A bolder, quieter web UI.** Bold titles and large numerals; cards, lists and stat tiles are tinted surfaces instead of outlines; no shadows on resting surfaces, three radii, a solid top bar; the tiled owl pattern stays on sign-in and empty states only. Home, Dashboards and Access are flat lists; page descriptions are one or two lines (the detail is in each page's help). Design brief: [docs/design/ui-refresh-8.10.md](docs/design/ui-refresh-8.10.md).
 
 ### :sparkles: New features & Enhancements
+- **Code and Security review list your repositories.** `GET /api/code/projects` lists the repositories you may read (asked of Core Intel as you); several-repository reviews take them ticked from a list, or **All my repositories** (`all: true`), for any review or security review. The server lists them again when it starts, so a client cannot widen it. The path fields suggest them.
+- The Workspace menu is grouped by task (Start, Find, Make, Code) with the rest folded under More; Home shows six starters.
 - The chat shows one notice that answers can be wrong (Settings → Branding), not two. The admin assistant is a small icon button instead of a floating label over the page.
 - `e2e/shots.spec.ts`: screenshots of the main pages in any theme (`SHOTS_DIR`), for design reviews.
 

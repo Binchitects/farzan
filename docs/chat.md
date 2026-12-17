@@ -1285,7 +1285,8 @@ repositories, and every review, filtered to **All**, **Changes**,
   summary from its README, layout and languages: what it is and how it is
   built, its health area by area, what to fix and test first, with a
   verdict and a risk. Review again reads it whole again.
-- **Several repositories** (2 to 10, one a line, a name, the same branch in
+- **Several repositories** (2 to 10, ticked from the list of those you may
+  read, or **All my repositories**; or typed one a line; a name, the same branch in
   each or each one's default): each reviewed whole as above, one after the
   other (one review of several runs at a time), then, with **Look across
   them** on, Core Intel's `dependency_path` is asked for each pair (at most 15) and
@@ -1483,8 +1484,11 @@ A review of a repository says what is **new since the last review** of the
 same repository and ref (a badge on each new finding, and how many are new
 and how many are gone), by the same sameness that keeps decisions.
 
-**Several repositories at once.** Choose **Several repositories**, put 2 to 20
-repositories one a line, a name for the review (a product, a release) and the
+**Several repositories at once.** Choose **Several repositories**, tick 2 to 20
+repositories from the list of those you may read (it comes from the code host as
+you, so never one you may not read), or choose **All my repositories** (the server
+lists them again when it starts, within the same limit, and says so when you
+may read more); or type them one a line, a name for the review (a product, a release) and the
 same branch in each or each one's default branch. They are reviewed one after
 the other, each its own review as above (your two reviews at once are not
 taken by it; one review of several runs at a time). With **Look across them**

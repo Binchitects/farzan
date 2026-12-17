@@ -53,7 +53,7 @@ export function HomePage() {
         <h2 id="get-started" className="text-sm font-semibold text-muted-foreground">
           Get started
         </h2>
-        <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-x-8 sm:grid-cols-2">
           {startersFor(me).map(({ to, title, description, Icon }) => (
             <QuickAction key={to} to={to} icon={<Icon />} title={title} description={description} />
           ))}
@@ -99,12 +99,12 @@ export function HomePage() {
 /** The first steps on Home: each of the main areas, in the order people usually start. */
 const starters: { to: string; title: string; description: string }[] = [
   { to: '/chat', title: 'Start a chat', description: `Ask the model; ${coreIntelName} searches your code, files and the web.` },
-  { to: '/code', title: 'Code', description: 'An IDE in your browser: review a branch, or have the agent fix an issue.' },
   { to: '/projects', title: 'Projects', description: 'A team’s repositories, goals and tasks, with cost and progress.' },
-  { to: '/setup', title: 'Connect your tools', description: 'Code Arena, your API key, and setups for your editor and scripts.' },
-  { to: '/studio', title: 'Automations', description: 'Agents and workflows that run on a schedule, a merge request or a form.' },
-  { to: '/skills', title: 'Skills', description: 'Slash commands for the chat and Code Arena, yours included.' },
+  { to: '/code', title: 'Code', description: 'An IDE in your browser: review a branch, or have the agent fix an issue.' },
   { to: '/media', title: 'Media', description: 'Pictures, video, voice and music.' },
+  { to: '/studio', title: 'Automations', description: 'Agents and workflows that run on a schedule, a merge request or a form.' },
+  { to: '/setup', title: 'Connect your tools', description: 'Code Arena, your API key, and setups for your editor and scripts.' },
+  { to: '/skills', title: 'Skills', description: 'Slash commands for the chat and Code Arena, yours included.' },
   { to: '/meetings', title: 'Meetings', description: 'Transcripts, minutes and actions from a meeting or call.' },
   { to: '/usage', title: 'Your usage', description: 'Tokens, cache hits and cost, by model and over time.' },
 ]
@@ -117,7 +117,7 @@ function startersFor(me: Me) {
     if (!item || off.has(item.feature ?? '') || !mayOpen(me, item)) return []
     if (item.permission && !me.isAdmin && !me.permissions?.includes(item.permission)) return []
     return [{ ...s, Icon: item.icon }]
-  })
+  }).slice(0, 6)
 }
 
 function QuickAction({ to, icon, title, description }: { to: string; icon: ReactNode; title: string; description: string }) {
