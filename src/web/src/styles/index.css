@@ -1765,3 +1765,12 @@
   --vscode-fontSize-body2: 12px;
   --vscode-fontSize-label2: 11px;
 }
+
+/* A row or box inside a card is a lighter surface, not a second outline: boxes with a colour of their own keep their border. */
+section.bg-muted\/60 :is(div, li, article, a, ul):is(.rounded-lg, .rounded-md).border:not([class*='bg-'], [class*='border-dashed'], [class*='border-destructive'], [class*='border-warning'], [class*='border-primary']) {
+  border-color: transparent;
+  background-color: var(--card);
+}
+section.bg-muted\/60 :is(div, li, article, a, ul, dl, p):is(.bg-muted\/60) {
+  background-color: var(--card);
+}

@@ -188,7 +188,7 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
         </>
       )}
       {['bullets', 'picture'].includes(layout) && (
-        <fieldset className="grid gap-2 rounded-lg border p-3">
+        <fieldset className="grid gap-2 rounded-lg bg-muted/60 p-3">
           <legend className="px-1 text-sm font-medium">Picture</legend>
           <Field label="Describe it (the picture model draws it)">
             <Textarea rows={2} maxLength={1000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A rising arrow over a city at dawn, flat illustration" />
@@ -207,7 +207,7 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
         </fieldset>
       )}
       {layout === 'chart' && (
-        <fieldset className="grid gap-2 rounded-lg border p-3">
+        <fieldset className="grid gap-2 rounded-lg bg-muted/60 p-3">
           <legend className="px-1 text-sm font-medium">Chart</legend>
           {sources.length > 0 ? (
             <div className="grid gap-2 sm:grid-cols-[12rem_1fr]">

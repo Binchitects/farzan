@@ -404,7 +404,7 @@ export function SecurityScanPage() {
         </Card>
       )}
       {s.status === 'done' && chosen.size > 0 && (
-        <section aria-label="Fix them" className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm">
+        <section aria-label="Fix them" className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-3 shadow-sm">
           <span className="text-sm">
             {chosen.size} chosen: a fix each, each its own branch and merge request. Two work at once; the rest wait their turn.
           </span>

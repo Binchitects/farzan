@@ -145,7 +145,7 @@ export function ConnectPage() {
             {models.length > 0 && (
               <ul className="grid gap-2 sm:grid-cols-2">
                 {models.map((m) => (
-                  <li key={m.name} className="grid gap-1 rounded-lg border px-3 py-2">
+                  <li key={m.name} className="grid gap-1 rounded-lg bg-muted/60 px-3 py-2">
                     <span className="flex flex-wrap items-center gap-2">
                       <code className="font-mono text-sm font-medium [overflow-wrap:anywhere]">{m.name}</code>
                       {!m.loaded && <Badge variant="outline">Not loaded now</Badge>}

@@ -142,7 +142,7 @@ function PasswordStep({ redirect, company, companyError, onTwoFactor }: { redire
   return (
     <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby="login-title">
       <div>
-        <h1 id="login-title" className="text-2xl font-semibold tracking-tight">
+        <h1 id="login-title" className="text-2xl font-bold tracking-tight">
           Sign in
         </h1>
         <p className="mt-1 text-muted-foreground">With your account or your company directory login.</p>
@@ -197,7 +197,7 @@ function CodeStep({ redirect, remember, onBack }: { redirect: string; remember: 
         <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-primary/10">
           <ShieldCheck className="size-5 text-primary-ink" aria-hidden="true" />
         </div>
-        <h1 id="code-title" className="text-2xl font-semibold tracking-tight">
+        <h1 id="code-title" className="text-2xl font-bold tracking-tight">
           Two-factor sign-in
         </h1>
         <p className="mt-1 text-muted-foreground">{recovery ? 'Enter one of your recovery codes.' : 'Enter the 6-digit code from your authenticator app.'}</p>

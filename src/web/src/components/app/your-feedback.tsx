@@ -45,7 +45,7 @@ export function YourFeedback() {
         {mine.data?.length === 0 && <p className="text-sm text-muted-foreground">Nothing sent yet.</p>}
         <ul className="grid gap-3" aria-label="Your feedback">
           {mine.data?.map((f) => (
-            <li key={f.id} className="grid gap-1.5 rounded-lg border px-3 py-2">
+            <li key={f.id} className="grid gap-1.5 rounded-lg bg-muted/60 px-3 py-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant={f.status === 'new' ? 'outline' : 'secondary'}>{status[f.status]}</Badge>
                 <span>{when(f.createdAt)}</span>

@@ -38,13 +38,13 @@ export function AcceptNotice({ me }: { me: Me }) {
       <div className="grid w-full max-w-2xl gap-5">
         <div className="grid gap-2">
           <FileText className="size-8 text-primary-ink" aria-hidden="true" />
-          <h1 className="text-2xl font-semibold tracking-tight">{n?.title ?? 'Before you use this service'}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{n?.title ?? 'Before you use this service'}</h1>
           <p className="text-muted-foreground">
             Hello {me.displayName}. {n?.acceptedVersion ? 'The notice changed since you last accepted it.' : 'Please read this first.'}
           </p>
         </div>
         {accept.error && <Alert variant="warning">{errorMessage(accept.error)}</Alert>}
-        <div className="max-h-[60vh] overflow-y-auto rounded-xl border bg-card p-5 text-sm">{n?.text ? <Markdown text={n.text} /> : <Skeleton className="h-40" />}</div>
+        <div className="max-h-[60vh] overflow-y-auto rounded-lg bg-muted/60 p-5 text-sm">{n?.text ? <Markdown text={n.text} /> : <Skeleton className="h-40" />}</div>
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => n && accept.mutate(n.version)} loading={accept.isPending} disabled={!n}>
             I have read it and accept it

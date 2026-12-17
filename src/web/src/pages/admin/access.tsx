@@ -897,7 +897,7 @@ function Requests() {
       ) : (
         <ul className="grid gap-3" aria-label="Access requests">
           {requests.data.map((r) => (
-            <li key={r.id} className="grid gap-2 rounded-lg border p-4 text-sm">
+            <li key={r.id} className="grid gap-2 rounded-lg bg-muted/60 p-4 text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{r.person.name}</span> asks for
                 <Badge variant="outline">{r.role ? `role ${r.role}` : `${r.resourceKind?.replace('_', ' ')} ${r.resource}`}</Badge>

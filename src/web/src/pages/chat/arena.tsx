@@ -174,7 +174,7 @@ export function ArenaTurn({
           const live = arena.answering === side
           const label = side === 'a' ? 'Model A' : 'Model B'
           return (
-            <section key={side} className={cn('min-w-0 rounded-xl border bg-card/40 p-4', winner === side && 'border-primary/60 ring-1 ring-primary/30')} aria-label={label}>
+            <section key={side} className={cn('min-w-0 rounded-lg bg-muted/60/40 p-4', winner === side && 'border-primary/60 ring-1 ring-primary/30')} aria-label={label}>
               <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-semibold">{label}</span>
                 {arena.models && <span className="truncate text-muted-foreground">{arena.models[side]}</span>}

@@ -34,7 +34,7 @@ export function ProjectsPage() {
     <>
       <PageHeader
         title="Projects"
-        description="Work several people do together: people, repositories, chats, goals and what it used. Global projects are everyone's to add to."
+        description="Work that several people do together: people, repositories, chats, goals and what it used. Global projects are everyone's to add to."
         actions={
           may && (
             <Button onClick={() => setMaking(true)}>

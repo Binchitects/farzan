@@ -92,7 +92,7 @@ function SpeakerRow({ s, onChange, me }: { s: MeetingSpeaker; onChange: (body: {
   const [find, setFind] = useState('')
   const people = useQuery(sharingPeopleQuery(find))
   return (
-    <li className="grid gap-1.5 rounded-lg border p-2.5 text-sm" aria-label={s.name}>
+    <li className="grid gap-1.5 rounded-lg bg-muted/60 p-2.5 text-sm" aria-label={s.name}>
       <div className="flex items-center gap-2">
         <UserRound className={cn('size-4 shrink-0', voice(s.speaker))} aria-hidden="true" />
         <Input
@@ -205,7 +205,7 @@ export function MeetingPage() {
       <header className="mb-6 grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           {title === null ? (
-            <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">
               <button type="button" className="text-left hover:underline" onClick={() => setTitle(m.title)} aria-label={`Rename ${m.title || 'the meeting'}`}>
                 {m.title || 'A meeting'}
               </button>
@@ -306,7 +306,7 @@ export function MeetingPage() {
               <CardContent className="grid gap-3">
                 <ul className="grid gap-2" aria-label="The action items">
                   {d.actions.map((a) => (
-                    <li key={a.id} className="grid gap-1.5 rounded-lg border p-2.5 text-sm" aria-label={a.text}>
+                    <li key={a.id} className="grid gap-1.5 rounded-lg bg-muted/60 p-2.5 text-sm" aria-label={a.text}>
                       <label className="flex items-start gap-2">
                         <input
                           type="checkbox"

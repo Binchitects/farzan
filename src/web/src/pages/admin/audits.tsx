@@ -276,7 +276,7 @@ function FindingForm({ finding, audits, mayManage, onClose }: { finding: Finding
       </Field>
       {finding?.verification && <p className="text-sm text-muted-foreground">Checked: {finding.verification}</p>}
       {finding && mayManage && !closed && (
-        <div className="grid gap-2 rounded-lg border p-3">
+        <div className="grid gap-2 rounded-lg bg-muted/60 p-3">
           {finding.status === 'open' ? (
             <Button type="button" variant="outline" loading={step.isPending} onClick={() => step.mutate({ path: '/done' })}>
               The action is taken
@@ -426,7 +426,7 @@ export function AuditsSection({ mayManage }: { mayManage: boolean }) {
             {v.audits.length === 0 ? (
               <p className="text-sm text-muted-foreground">None yet. An internal audit each year covers the management system and the controls in turn.</p>
             ) : (
-              <ul className="divide-y rounded-lg border bg-card text-sm">
+              <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
                 {v.audits.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
                     <button type="button" className="min-w-48 flex-1 text-left font-medium hover:underline" onClick={() => setForm({ kind: 'audit', audit: a })}>
@@ -459,7 +459,7 @@ export function AuditsSection({ mayManage }: { mayManage: boolean }) {
             {v.findings.length === 0 ? (
               <p className="text-sm text-muted-foreground">None.</p>
             ) : (
-              <ul className="divide-y rounded-lg border bg-card text-sm">
+              <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
                 {v.findings.map((f) => (
                   <li key={f.id}>
                     <button type="button" onClick={() => setForm({ kind: 'finding', finding: f })} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left hover:bg-muted/50">
@@ -479,7 +479,7 @@ export function AuditsSection({ mayManage }: { mayManage: boolean }) {
               {v.certificates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">None held yet.</p>
               ) : (
-                <ul className="divide-y rounded-lg border bg-card text-sm">
+                <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
                   {v.certificates.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
                       <span className="flex-1 font-medium">{label(c.framework)}</span>
@@ -496,7 +496,7 @@ export function AuditsSection({ mayManage }: { mayManage: boolean }) {
               {v.waivers.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No control is waived.</p>
               ) : (
-                <ul className="divide-y rounded-lg border bg-card text-sm">
+                <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
                   {v.waivers.map((w) => (
                     <li key={w.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 p-3', w.withdrawnAt && 'text-muted-foreground')}>
                       <span className="font-mono text-xs">{w.control}</span>

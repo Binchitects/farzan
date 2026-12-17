@@ -374,7 +374,7 @@ function ImageFile({ attachment }: { attachment: Extract<FileItem, { kind: 'atta
   return (
     <>
       <button type="button" onClick={() => setViewing(0)} className="block w-full cursor-zoom-in rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring" aria-label={`View ${attachment.fileName}`}>
-        <img src={attachmentUrl(attachment.id)} alt={attachment.fileName} className="w-full rounded-lg border" />
+        <img src={attachmentUrl(attachment.id)} alt={attachment.fileName} className="w-full rounded-lg bg-muted/60" />
       </button>
       <ImageViewer images={asViewerImages([attachment])} index={viewing} onIndex={setViewing} />
     </>

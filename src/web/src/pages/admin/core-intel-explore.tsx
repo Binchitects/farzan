@@ -478,7 +478,7 @@ function DocView({ path, source }: { path: string; source: string }) {
             <TabsTrigger value="source">Source</TabsTrigger>
           </TabsList>
           <TabsContent value="preview" className="mt-3">
-            <ScrollRegion label={`${d.data.title ?? path}, formatted`} className="max-h-[65dvh] rounded-lg border p-4 sm:p-6">
+            <ScrollRegion label={`${d.data.title ?? path}, formatted`} className="max-h-[65dvh] rounded-lg bg-muted/60 p-4 sm:p-6">
               <Markdown text={withoutFrontMatter(d.data.text)} />
               {d.data.truncated && <p className="mt-3 text-sm text-muted-foreground">The rest of the page is not shown.</p>}
             </ScrollRegion>

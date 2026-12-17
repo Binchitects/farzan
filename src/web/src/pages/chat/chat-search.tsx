@@ -175,7 +175,7 @@ export function ChatSearch({ onNavigate }: { onNavigate?: () => void }) {
             ) : (
               <ul className="grid gap-3" aria-label="Results">
                 {[...byChat].map(([chat, found]) => (
-                  <li key={chat} className="min-w-0 rounded-lg border">
+                  <li key={chat} className="min-w-0 rounded-lg bg-muted/60">
                     <p className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-sm font-medium">
                       <span dir="auto" className="truncate">
                         <Marked text={found[0]!.title} words={words} />

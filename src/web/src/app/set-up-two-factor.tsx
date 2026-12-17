@@ -19,7 +19,7 @@ export function SetUpTwoFactor({ me }: { me: Me }) {
       <div className="grid w-full max-w-lg gap-5">
         <div className="grid gap-2">
           <ShieldCheck className="size-8 text-primary-ink" aria-hidden="true" />
-          <h1 className="text-2xl font-semibold tracking-tight">Set up two-factor sign-in</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Set up two-factor sign-in</h1>
           <p className="text-muted-foreground">
             Hello {me.displayName}. Your company asks for a code from your phone as well as your password, so a stolen password is not enough. It takes a minute, and you need it from now on.
           </p>

@@ -38,7 +38,7 @@ function Source({ m }: { m: MemoryItem }) {
 function MemoryRow({ m, maxChars, onChange, onForget }: { m: MemoryItem; maxChars: number; onChange: (c: MemoryInput) => void; onForget: () => void }) {
   const [editing, setEditing] = useState<string | null>(null)
   return (
-    <li className="grid gap-1.5 rounded-lg border bg-card p-3 text-sm" aria-label={m.text}>
+    <li className="grid gap-1.5 rounded-lg bg-muted/60 p-3 text-sm" aria-label={m.text}>
       {editing !== null ? (
         <form
           className="flex min-w-0 items-center gap-1"
@@ -261,7 +261,7 @@ export function MemoryPage() {
           <CardContent>
             <ul className="grid gap-2" aria-label="Proposed memories">
               {proposals.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" aria-label={m.text}>
+                <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-2.5 text-sm" aria-label={m.text}>
                   <span dir="auto" className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     {m.text}
                   </span>

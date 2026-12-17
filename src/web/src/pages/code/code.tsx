@@ -59,7 +59,7 @@ export function CodePage() {
     <>
       <PageHeader
         title="Code"
-        description={`Review a change, a whole repository or several with the model, and ask ${coreIntelName} about your code across repositories. Reviews read with your own access and write nothing; Fix it pushes and opens merge requests as you, with your own token.`}
+        description={`Review a change or a repository, and ask ${coreIntelName} about your code. Reviews read with your access and write nothing; Fix it opens merge requests as you.`}
         actions={
           <>
             <Button variant="outline" asChild>
@@ -162,7 +162,7 @@ function ReviewTab({ mayRun, mayRead, mayAuto }: { mayRun: boolean; mayRead: boo
           <CardHeader>
             <CardTitle>{mayRun ? 'Start a review' : 'Merge requests'}</CardTitle>
             <CardDescription>
-              A project by its path: group/project in GitLab, github:owner/repo or gitea:owner/repo (link your token in your account first). Each finding is put to a second reviewer told to refute it.
+              A project by its path: group/project, github:owner/repo or gitea:owner/repo (link your token first). A second reviewer tries to refute each finding.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
