@@ -1186,7 +1186,13 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Three radii only: 6 px controls (md), 8 px containers (lg), full for pills. The larger steps are the container's. */
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  /* Resting surfaces are flat; shadow is for what floats (menus, dialogs). */
+  --shadow-xs: none;
+  --shadow-sm: none;
 }
 
 @layer base {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { PluginPanels } from '@/plugins/plugin-page'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, CheckCircle2, XCircle } from 'lucide-react'
+import { CheckCircle2, XCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { Badge } from '@/components/ui/badge'
@@ -53,7 +53,7 @@ export function HomePage() {
         <h2 id="get-started" className="text-sm font-semibold text-muted-foreground">
           Get started
         </h2>
-        <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
           {startersFor(me).map(({ to, title, description, Icon }) => (
             <QuickAction key={to} to={to} icon={<Icon />} title={title} description={description} />
           ))}
@@ -62,21 +62,20 @@ export function HomePage() {
       <Card>
         <CardHeader>
           <CardTitle>Your credit this month</CardTitle>
-          <CardDescription>One per kind: the chat&apos;s answers, your API keys&apos; requests, pictures, video and speech.</CardDescription>
         </CardHeader>
         <CardContent>
           {keys.isPending ? (
             <Skeleton className="h-8 w-48" />
           ) : keys.data?.standing ? (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
               {keys.data.standing.map((s) => {
                 // What binds first: their own credit or their group's.
                 const left = [s.credit === null ? null : Math.max(0, s.credit - s.spent), s.groupLeft].filter((v): v is number => v !== null)
                 const least = left.length ? Math.min(...left) : null
                 return (
-                  <li key={s.kind} className="grid gap-0.5 rounded-lg border px-3 py-2">
+                  <li key={s.kind} className="grid content-start gap-0.5 border-l-2 pl-3">
                     <span className="text-sm text-muted-foreground">{kindLabel[s.kind]}</span>
-                    <span className="text-lg font-semibold tabular-nums">
+                    <span className="text-base font-semibold tabular-nums">
                       {money(s.spent)} <span className="text-sm font-normal text-muted-foreground">{s.credit === null ? '' : `of ${money(s.credit)}`}</span>
                     </span>
                     <span className={least === 0 ? 'text-xs font-medium text-destructive-ink' : 'text-xs text-muted-foreground'}>
@@ -99,15 +98,15 @@ export function HomePage() {
 
 /** The first steps on Home: each of the main areas, in the order people usually start. */
 const starters: { to: string; title: string; description: string }[] = [
-  { to: '/chat', title: 'Start a chat', description: `Ask the model, with ${coreIntelName} searching the code you can read, files, the web and the tools you turn on.` },
-  { to: '/code', title: 'Code', description: 'A repository in an IDE in your browser: review a branch, or have the agent fix an issue and open the merge request.' },
-  { to: '/projects', title: 'Projects', description: 'A team’s repositories, goals and tasks, with what its work costs and how far it has come.' },
-  { to: '/setup', title: 'Connect your tools', description: 'Code Arena on your own machine, your API key, and setups for Claude Code, Qwen Code, your editor or scripts.' },
-  { to: '/studio', title: 'Automations', description: 'An agent or a workflow that runs by itself: on a schedule, on a merge request, on a form.' },
-  { to: '/skills', title: 'Skills', description: 'Slash commands for the chat and Code Arena: a code review, a test plan, a design doc, your own.' },
-  { to: '/media', title: 'Media', description: 'Pictures, video, voice and music: made, edited and cut out.' },
-  { to: '/meetings', title: 'Meetings', description: 'Record a meeting or a call: its transcript, minutes and actions.' },
-  { to: '/usage', title: 'Your usage', description: 'Tokens, cache hits and cost, over time and by model.' },
+  { to: '/chat', title: 'Start a chat', description: `Ask the model; ${coreIntelName} searches your code, files and the web.` },
+  { to: '/code', title: 'Code', description: 'An IDE in your browser: review a branch, or have the agent fix an issue.' },
+  { to: '/projects', title: 'Projects', description: 'A team’s repositories, goals and tasks, with cost and progress.' },
+  { to: '/setup', title: 'Connect your tools', description: 'Code Arena, your API key, and setups for your editor and scripts.' },
+  { to: '/studio', title: 'Automations', description: 'Agents and workflows that run on a schedule, a merge request or a form.' },
+  { to: '/skills', title: 'Skills', description: 'Slash commands for the chat and Code Arena, yours included.' },
+  { to: '/media', title: 'Media', description: 'Pictures, video, voice and music.' },
+  { to: '/meetings', title: 'Meetings', description: 'Transcripts, minutes and actions from a meeting or call.' },
+  { to: '/usage', title: 'Your usage', description: 'Tokens, cache hits and cost, by model and over time.' },
 ]
 
 /** The first steps this person can take: a page whose feature is off here, or that they may not open, is left out. */
@@ -125,14 +124,12 @@ function QuickAction({ to, icon, title, description }: { to: string; icon: React
   return (
     <Link
       to={to}
-      className="group flex items-start gap-4 rounded-xl border bg-card p-4 shadow-xs transition-[background-color,border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:bg-accent/40 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring sm:flex-col sm:gap-3 sm:p-5"
+      className="group flex items-start gap-3 rounded-md border-b px-2 py-3 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
     >
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4.5">{icon}</div>
+      <div className="mt-0.5 shrink-0 text-muted-foreground group-hover:text-primary-ink [&_svg]:size-4">{icon}</div>
       <div className="min-w-0">
-        <p className="flex items-center gap-1 font-semibold">
-          {title} <ArrowRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-        </p>
-        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+        <p className="font-medium">{title}</p>
+        <p className="text-[0.8125rem] text-muted-foreground">{description}</p>
       </div>
     </Link>
   )

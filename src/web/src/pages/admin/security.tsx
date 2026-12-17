@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { AlarmClock, CalendarClock, CheckCheck, FlameKindling, ShieldAlert, Sparkles } from 'lucide-react'
+import { CalendarClock, CheckCheck, ShieldAlert } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
@@ -160,11 +160,11 @@ export function SecurityPage() {
           )
         )}
         <StatGrid>
-          <Stat label="Open" value={severities.reduce((n, v) => n + t.open[v], 0)} hint={severities.map((v) => `${t.open[v]} ${v}`).join(' · ')} icon={ShieldAlert} />
-          <Stat label="Known exploited" value={t.exploited} icon={FlameKindling} tone={t.exploited > 0 ? 'destructive' : undefined} hint="On CISA's list" />
-          <Stat label="Past their time to fix" value={t.overdue} icon={AlarmClock} tone={t.overdue > 0 ? 'warning' : undefined} hint="7, 30, 90, 180 days by severity" />
-          <Stat label="New this week" value={t.fresh} icon={Sparkles} hint="Found in the last 7 days" />
-          <Stat label="Fixed this week" value={t.fixedThisWeek} icon={CheckCheck} hint={d.advisories ? `Advisories of ${d.advisories.asOf}` : undefined} />
+          <Stat label="Open" value={severities.reduce((n, v) => n + t.open[v], 0)} hint={severities.map((v) => `${t.open[v]} ${v}`).join(' · ')} />
+          <Stat label="Known exploited" value={t.exploited} tone={t.exploited > 0 ? 'destructive' : undefined} hint="On CISA's list" />
+          <Stat label="Past their time to fix" value={t.overdue} tone={t.overdue > 0 ? 'warning' : undefined} hint="7, 30, 90, 180 days by severity" />
+          <Stat label="New this week" value={t.fresh} hint="Found in the last 7 days" />
+          <Stat label="Fixed this week" value={t.fixedThisWeek} hint={d.advisories ? `Advisories of ${d.advisories.asOf}` : undefined} />
         </StatGrid>
         {d.repositories.length === 0 ? (
           <EmptyState icon={ShieldAlert} title="No repository has been reviewed yet">

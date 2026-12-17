@@ -249,8 +249,8 @@ export function AdminAssistant() {
     <>
       {/* On the page itself, not in its content: it floats in its corner however far the page is scrolled. */}
       {createPortal(
-        <Button className="fixed right-5 bottom-5 z-40 rounded-full shadow-lg" onClick={() => setOpen(true)} aria-label="Ask the admin assistant">
-          <Bot /> Assistant
+        <Button variant="outline" size="icon" className="fixed right-4 bottom-4 z-40 rounded-full bg-card shadow-md" onClick={() => setOpen(true)} aria-label="Ask the admin assistant" title="Admin assistant">
+          <Bot />
         </Button>,
         document.body,
       )}

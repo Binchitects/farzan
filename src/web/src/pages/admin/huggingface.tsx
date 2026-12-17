@@ -486,7 +486,7 @@ export function DownloadsCard({ onAdd }: { onAdd: (source: ModelSource) => void 
     <Card className="mb-4" aria-label="Downloads">
       <CardHeader>
         <CardTitle className="text-base">Downloads</CardTitle>
-        <CardDescription>From Hugging Face into the model library, one at a time. A paused or cut off one goes on from where it got to; each file is checked against its SHA-256.</CardDescription>
+        <CardDescription>One at a time; a cut off download resumes, and each file is checked against its SHA-256.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {list.data.map((d) => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, FolderGit2, Layers, ScanSearch, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
+import { Download, FolderGit2, Layers, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -111,10 +111,10 @@ export function SecurityPage() {
         <section aria-label="What is open">
           <StatGrid className="xl:grid-cols-6">
             {severities.map((v) => (
-              <Stat key={v} icon={ShieldAlert} label={`Open ${v}`} value={String(openNow(v))} tone={v === 'critical' || v === 'high' ? (openNow(v) > 0 ? 'destructive' : undefined) : undefined} />
+              <Stat key={v} label={`Open ${v}`} value={String(openNow(v))} tone={v === 'critical' || v === 'high' ? (openNow(v) > 0 ? 'destructive' : undefined) : undefined} />
             ))}
-            <Stat icon={FolderGit2} label="Repositories" value={String(latest.size)} hint="Each one's latest review" />
-            <Stat icon={ScanSearch} label="Running" value={String(running)} hint={`${batches.data?.length ?? 0} reviews of several`} />
+            <Stat label="Repositories" value={String(latest.size)} hint="Each one's latest review" />
+            <Stat label="Running" value={String(running)} hint={`${batches.data?.length ?? 0} reviews of several`} />
           </StatGrid>
         </section>
         )}

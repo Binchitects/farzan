@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { Coins, Database, DatabaseZap, Hash, MessageSquareText } from 'lucide-react'
 import { useOutletContext } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
@@ -102,11 +101,11 @@ function MyUsage() {
       {t && (
         <>
           <StatGrid>
-            <Stat icon={Hash} label="Requests" value={formatValue(t.requests)} />
-            <Stat icon={Database} label="Input, cache miss" value={formatValue(t.inputMiss)} />
-            <Stat icon={DatabaseZap} label="Input, cache hit" value={formatValue(t.inputHit)} hint={prompt ? `${formatValue((100 * t.inputHit) / prompt, 'percent')} of input` : undefined} />
-            <Stat icon={MessageSquareText} label="Output" value={formatValue(t.output)} />
-            <Stat icon={Coins} label="Cost" value={money(t.cost)} />
+            <Stat label="Requests" value={formatValue(t.requests)} />
+            <Stat label="Input, cache miss" value={formatValue(t.inputMiss)} />
+            <Stat label="Input, cache hit" value={formatValue(t.inputHit)} hint={prompt ? `${formatValue((100 * t.inputHit) / prompt, 'percent')} of input` : undefined} />
+            <Stat label="Output" value={formatValue(t.output)} />
+            <Stat label="Cost" value={money(t.cost)} />
           </StatGrid>
           {t.requests === 0 ? (
             <EmptyState title="No requests in this time range">Chats and API calls show up here within a minute.</EmptyState>

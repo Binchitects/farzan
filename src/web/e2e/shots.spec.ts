@@ -29,7 +29,7 @@ const all: [string, string][] = [
   ['admin-settings', '/admin/settings'],
   ['admin-security', '/admin/security/overview'],
   ['admin-tools', '/admin/tools'],
-  ['admin-dashboards', '/admin/monitoring/dashboards'],
+  ['admin-dashboards', '/admin/dashboards'],
   ['admin-audit', '/admin/audit'],
 ]
 

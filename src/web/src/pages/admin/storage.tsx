@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, Boxes, Database, FileStack, HardDrive, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -92,16 +92,15 @@ function Room({ r }: { r: StorageReport }) {
     <div className="grid gap-6">
       <StatGrid>
         <Stat
-          icon={HardDrive}
           label="Fullest disk"
           value={fullest ? `${Math.round(fullest.percent)}%` : '—'}
           tone={fullest?.above ? 'warning' : undefined}
           hint={fullest ? `${fullest.name} · ${size(fullest.free)} free` : 'no disk seen'}
         />
-        <Stat icon={Database} label="Databases" value={size(databases)} hint={plural(r.databases.list.length, 'database')} />
-        <Stat icon={FileStack} label="The chat's files" value={size(r.files.total?.bytes)} hint={r.files.total ? plural(r.files.total.count, 'file') : undefined} />
-        <Stat icon={Boxes} label="Model library" value={size(r.library.report?.bytes)} hint={r.library.report ? plural(r.library.report.files.length, 'model file') : 'not there'} />
-        <Stat icon={Archive} label="Backups" value={r.backups.state === 'ok' ? size(r.backups.bytes) : '—'} hint={r.backups.state === 'ok' ? plural(r.backups.backups.length, 'backup') : 'not seen'} />
+        <Stat label="Databases" value={size(databases)} hint={plural(r.databases.list.length, 'database')} />
+        <Stat label="The chat's files" value={size(r.files.total?.bytes)} hint={r.files.total ? plural(r.files.total.count, 'file') : undefined} />
+        <Stat label="Model library" value={size(r.library.report?.bytes)} hint={r.library.report ? plural(r.library.report.files.length, 'model file') : 'not there'} />
+        <Stat label="Backups" value={r.backups.state === 'ok' ? size(r.backups.bytes) : '—'} hint={r.backups.state === 'ok' ? plural(r.backups.backups.length, 'backup') : 'not seen'} />
       </StatGrid>
       {above.map((d) => (
         <Alert

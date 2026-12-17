@@ -191,7 +191,7 @@ export function ModelsPage() {
     <>
       <PageHeader
         title="Models"
-        description="Every model at the gateway, and who may use each. The engine holds several at once: the ones kept loaded stay, and the others load when asked for."
+        description="Every model at the gateway, and who may use each."
         actions={
           <>
             {holds(me, 'models.download') && (

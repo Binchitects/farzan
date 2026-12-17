@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { MessageSquareText, Scale, Share2, ThumbsDown, ThumbsUp, Vote } from 'lucide-react'
+import { Scale, Share2, ThumbsDown } from 'lucide-react'
 import { useState } from 'react'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
@@ -112,10 +112,10 @@ export function QualityPage() {
         {d && (
           <>
             <StatGrid className="xl:grid-cols-4">
-              <Stat icon={MessageSquareText} label="Answers" value={d.total.answers.toLocaleString()} />
-              <Stat icon={Vote} label="Rated" value={formatValue(d.total.ratedShare, 'percentunit', 0)} hint={`${d.total.rated.toLocaleString()} answers`} />
-              <Stat icon={ThumbsUp} label="Thumbs up" value={d.total.upRate === null ? '—' : formatValue(d.total.upRate, 'percentunit', 0)} hint="of the rated answers" />
-              <Stat icon={ThumbsDown} label="Thumbs down" value={d.total.down.toLocaleString()} hint={reasonsLine(d.total.reasons)} />
+              <Stat label="Answers" value={d.total.answers.toLocaleString()} />
+              <Stat label="Rated" value={formatValue(d.total.ratedShare, 'percentunit', 0)} hint={`${d.total.rated.toLocaleString()} answers`} />
+              <Stat label="Thumbs up" value={d.total.upRate === null ? '—' : formatValue(d.total.upRate, 'percentunit', 0)} hint="of the rated answers" />
+              <Stat label="Thumbs down" value={d.total.down.toLocaleString()} hint={reasonsLine(d.total.reasons)} />
             </StatGrid>
             <Card>
               <CardHeader>

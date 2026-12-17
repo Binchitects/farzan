@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
-import { Coins, Database, DatabaseZap, Hash, MessageSquareText } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { QueryError } from '@/components/app/query-state'
@@ -227,11 +226,11 @@ export function PromptList({ everyone = false, time: given }: { everyone?: boole
       {d?.problem && <Alert variant="warning">{d.problem}</Alert>}
       {t && (
         <StatGrid>
-          <Stat icon={Hash} label="Prompts" value={formatValue(t.prompts)} />
-          <Stat icon={Database} label="In" value={formatValue(t.prompt)} />
-          <Stat icon={DatabaseZap} label="Cached" value={formatValue(t.cached)} hint={t.prompt ? `${formatValue((100 * t.cached) / t.prompt, 'percent')} of in` : undefined} />
-          <Stat icon={MessageSquareText} label="Out" value={formatValue(t.completion)} />
-          <Stat icon={Coins} label="Cost" value={money(t.cost)} hint={costHint(t)} />
+          <Stat label="Prompts" value={formatValue(t.prompts)} />
+          <Stat label="In" value={formatValue(t.prompt)} />
+          <Stat label="Cached" value={formatValue(t.cached)} hint={t.prompt ? `${formatValue((100 * t.cached) / t.prompt, 'percent')} of in` : undefined} />
+          <Stat label="Out" value={formatValue(t.completion)} />
+          <Stat label="Cost" value={money(t.cost)} hint={costHint(t)} />
         </StatGrid>
       )}
       {d?.capped && (

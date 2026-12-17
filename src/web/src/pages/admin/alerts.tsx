@@ -102,9 +102,9 @@ export function AlertsPage() {
       <PageHeader title="Alerts" description="What fires now, what fired before, and every rule that watches the stack. Checked every 30 seconds." />
       <div className="grid gap-6">
         <StatGrid>
-          <Stat label="Firing now" value={firing ? active.length : '—'} icon={XCircle} tone={active.length ? 'destructive' : undefined} hint={firing && firing.length > active.length ? `${firing.length - active.length} silenced` : undefined} />
-          <Stat label="Pending" value={rules ? pending.length : '—'} icon={Clock} tone={pending.length ? 'warning' : undefined} hint="Condition met, waiting out its time" />
-          <Stat label="Rules" value={rules ? rules.length : '—'} icon={CheckCircle2} tone={broken.length ? 'warning' : undefined} hint={broken.length ? `${broken.length} cannot be evaluated` : 'All evaluate'} />
+          <Stat label="Firing now" value={firing ? active.length : '—'} tone={active.length ? 'destructive' : undefined} hint={firing && firing.length > active.length ? `${firing.length - active.length} silenced` : undefined} />
+          <Stat label="Pending" value={rules ? pending.length : '—'} tone={pending.length ? 'warning' : undefined} hint="Condition met, waiting out its time" />
+          <Stat label="Rules" value={rules ? rules.length : '—'} tone={broken.length ? 'warning' : undefined} hint={broken.length ? `${broken.length} cannot be evaluated` : 'All evaluate'} />
         </StatGrid>
 
         <Card>

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Binchitects
 import { PluginPanels } from '@/plugins/plugin-page'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Coins, Copy, Database, HardDrive, ShieldCheck, Users, WalletCards } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
@@ -29,14 +28,13 @@ export function OverviewPage() {
       <div className="grid gap-6">
         <PluginPanels slot="admin.dashboard" />
         <StatGrid>
-          <Stat icon={Activity} label="Services up" value={`${up}/${d.services.length}`} tone={up < d.services.length ? 'destructive' : undefined} hint={up < d.services.length ? `${d.services.length - up} down` : 'all healthy'} />
-          <Stat icon={Users} label="People" value={d.people} hint={`${d.admins} admin${d.admins === 1 ? '' : 's'}`} />
-          <Stat icon={Coins} label="Spend this month" value={money(d.spend)} hint="every key and chat" />
-          <Stat icon={WalletCards} label="Over credit" value={d.overCredit.length} tone={d.overCredit.length ? 'warning' : undefined} hint={d.overCredit.length ? 'at or past their credit' : 'nobody'} />
-          {(d.replicas?.count ?? 1) > 1 && <Stat icon={Copy} label="App replicas" value={d.replicas!.count} hint={d.replicas!.leads ? 'this one leads' : 'another one leads'} />}
+          <Stat label="Services up" value={`${up}/${d.services.length}`} tone={up < d.services.length ? 'destructive' : undefined} hint={up < d.services.length ? `${d.services.length - up} down` : 'all healthy'} />
+          <Stat label="People" value={d.people} hint={`${d.admins} admin${d.admins === 1 ? '' : 's'}`} />
+          <Stat label="Spend this month" value={money(d.spend)} hint="every key and chat" />
+          <Stat label="Over credit" value={d.overCredit.length} tone={d.overCredit.length ? 'warning' : undefined} hint={d.overCredit.length ? 'at or past their credit' : 'nobody'} />
+          {(d.replicas?.count ?? 1) > 1 && <Stat label="App replicas" value={d.replicas!.count} hint={d.replicas!.leads ? 'this one leads' : 'another one leads'} />}
           {d.index.configured && (
             <Stat
-              icon={Database}
               label="Code index"
               value={d.index.error ? 'Unreachable' : idx?.repos ? `${idx.repos - (idx.stale ?? 0)}/${idx.repos}` : 'Empty'}
               tone={d.index.error || !idx?.repos ? 'destructive' : idx.stale ? 'warning' : undefined}
@@ -107,7 +105,7 @@ export function OverviewPage() {
 function DiskStat({ disk }: { disk: NonNullable<Overview['storage']>['disks'][number] }) {
   return (
     <Stat
-      icon={HardDrive}
+
       label="Fullest disk"
       value={`${Math.round(disk.percent)}%`}
       tone={disk.above ? 'warning' : undefined}
@@ -127,10 +125,10 @@ const inDays = (days: number) => (days > 1 ? `in ${days} days` : days === 1 ? 't
 
 /** The certificate Traefik serves: when it expires, or that it is Traefik's own default (browsers warn). */
 function CertificateStat({ cert }: { cert: CertificateStatus }) {
-  if (cert.issuer === 'traefik') return <Stat icon={ShieldCheck} label="Certificate" value="Traefik's own" tone="warning" hint="browsers warn" text />
+  if (cert.issuer === 'traefik') return <Stat label="Certificate" value="Traefik's own" tone="warning" hint="browsers warn" text />
   return (
     <Stat
-      icon={ShieldCheck}
+
       label="Certificate"
       value={cert.days < 0 ? 'Expired' : `${cert.days} day${cert.days === 1 ? '' : 's'}`}
       tone={cert.days <= 7 ? 'destructive' : cert.days <= 30 ? 'warning' : undefined}
