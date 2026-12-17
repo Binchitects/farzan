@@ -143,8 +143,8 @@ describe('chat', () => {
     // An admin loaded the second model: the first is listed, not loaded; the default is the second.
     backend({ config: { model: 'Eyes-Model', models: [{ ...config.models[0], loaded: false }, config.models[1]] } })
     renderApp('/chat')
-    expect(await screen.findByRole('button', { name: 'Model: Eyes-Model' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Model: Eyes-Model' }))
+    expect(await screen.findByRole('button', { name: /^Model:\s*Eyes-Model/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Model:\s*Eyes-Model/ }))
     expect(await screen.findByRole('menuitem', { name: /Eyes-Model/ })).not.toHaveAttribute('aria-disabled')
     expect(screen.getByRole('menuitem', { name: /Main-Model/ })).toHaveAttribute('aria-disabled', 'true')
   })
@@ -216,7 +216,7 @@ describe('chat', () => {
     expect(within(eyes).getByText('Loads when asked')).toBeInTheDocument()
     expect(screen.getByText(/first answer wait while it loads/)).toBeInTheDocument()
     await userEvent.click(eyes)
-    expect(await screen.findByRole('button', { name: 'Model: Eyes-Model' })).toHaveTextContent('Loads when asked')
+    expect(await screen.findByRole('button', { name: /^Model:\s*Eyes-Model/ })).toHaveTextContent('Loads when asked')
   })
 
   it('code the model writes is in the Files panel, and a code block can be copied and downloaded', async () => {
@@ -1490,7 +1490,7 @@ describe('chat', () => {
     const auto = await screen.findByRole('menuitem', { name: /Auto/ })
     expect(auto).toHaveTextContent('Small-Model answers easy questions itself, and hands the rest to Main-Model')
     await userEvent.click(auto)
-    expect(await screen.findByRole('button', { name: 'Model: Auto' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Model:\s*Auto/ })).toBeInTheDocument()
     await ask('hi')
     expect(calls.find((c) => c.method === 'POST' && c.path === '/api/chat/conversations')?.body).toEqual({ model: 'auto' })
     const a = await screen.findByRole('region', { name: 'Answer' })
@@ -1508,7 +1508,7 @@ describe('chat', () => {
     const note = await screen.findByRole('note', { name: 'Auto' })
     expect(note).toHaveTextContent('Handed to Main-Model (thinking: Deep think): it needs careful reasoning (a proof).')
     expect(within(note).queryByRole('button', { name: 'Ask the big model' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Model: Auto' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Model:\s*Auto/ })).toBeInTheDocument()
   })
 
   it('without a model for small steps the menu has no Auto, and sub-agents on another model say so under the answer', async () => {

@@ -47,8 +47,10 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-8 min-w-0 max-w-64 shrink gap-1.5 px-2 font-semibold" aria-label={`Model: ${shown ?? 'none'}`}>
+        <Button variant="ghost" className="h-8 min-w-0 max-w-64 shrink gap-1.5 px-2 font-semibold">
           {auto && <Sparkles className="text-primary-ink" aria-hidden="true" />}
+          {/* The name is what is shown (with "Model: " said first): a label that left out the visible words breaks WCAG 2.5.3. */}
+          <span className="sr-only">Model: </span>
           <span className="truncate">{shown ?? 'No model'}</span>
           {!auto && current && !current.loaded && (current.onRequest ? <Badge variant="secondary">Loads when asked</Badge> : <Badge variant="warning">Not loaded</Badge>)}
           <ChevronDown className="opacity-60" />

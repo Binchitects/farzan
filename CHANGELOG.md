@@ -36,7 +36,7 @@ Sections used:
 - A long title, path or token no longer widens a page: grids shrink to their column, text breaks where it must, and badges wrap. Checked on 25 pages at 1280 and 320 px with every text made very long.
 - `/chat` was 6 px too wide at 320 px: the model picker now shrinks.
 
-## v8.9.0 (unreleased)
+## v8.9.0 (2026-12-17)
 
 ### :rocket: Epics and highlights
 

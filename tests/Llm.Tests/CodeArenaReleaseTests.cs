@@ -73,6 +73,10 @@ public sealed class CodeArenaReleaseTests(AppFixture app) : IDisposable
         var anyone = new TestBrowser(f);
 
         // Nothing published: Code Arena is told this Arena serves no builds (404).
+        // A page asks without a 404 in its console.
+        var none = await anyone.JsonAsync(await anyone.GetAsync("/api/downloads/code-arena/available"));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, none.GetProperty("version").ValueKind);
+        Assert.Equal(0, none.GetProperty("builds").GetArrayLength());
         await StatusAssert.Is(HttpStatusCode.NotFound, await anyone.GetAsync("/api/downloads/code-arena"));
 
         await StatusAssert.Is(HttpStatusCode.OK, await UploadAsync(admin, "code-arena-2.0.0-linux-x64.tar.gz",

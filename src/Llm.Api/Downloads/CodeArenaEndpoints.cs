@@ -35,6 +35,16 @@ public static class CodeArenaEndpoints
                 }),
             })
             : NoBuilds());
+        // For a page: what is offered, answered 200 even with nothing (the feed above is 404 then, which Code Arena reads as "ask GitHub").
+        g.MapGet("/available", (CodeArenaReleases releases) =>
+        {
+            var offered = releases.Offered();
+            return Results.Ok(new
+            {
+                version = offered?.Release.Version,
+                builds = (offered?.Release.Builds ?? []).Select(b => new { rid = b.Rid, system = CodeArenaReleases.Systems.First(s => s.Rid == b.Rid).System }),
+            });
+        });
         g.MapGet("/SHA256SUMS", (CodeArenaReleases releases) => SendSignature(releases, "SHA256SUMS", "text/plain"));
         g.MapGet("/SHA256SUMS.sig", (CodeArenaReleases releases) => SendSignature(releases, "SHA256SUMS.sig", "application/octet-stream"));
         g.MapGet("/code-signing.crt", (CodeArenaReleases releases) => SendSignature(releases, "code-signing.crt", "application/x-pem-file"));
