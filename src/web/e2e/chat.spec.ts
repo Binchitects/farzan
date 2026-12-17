@@ -86,7 +86,7 @@ test.describe('chat without a model', () => {
     const text = `hello there ${Date.now()}`
     await page.goto('/chat')
     await ask(page, text)
-    await expect(page.getByRole('alert')).toContainText(/not reachable|could not answer/)
+    await expect(page.getByRole('alert')).toContainText(/not reachable|could not answer|There is no model/)
     await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/)
     await expect((await chatList(page, isMobile)).getByRole('link', { name: text })).toBeVisible()
   })

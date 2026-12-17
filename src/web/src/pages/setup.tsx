@@ -44,7 +44,7 @@ interface McpInfo {
 function CodeArenaDownloads() {
   const feed = useQuery({
     queryKey: ['code-arena-builds'],
-    queryFn: ({ signal }) => api<{ version: string; builds: { rid: string; system: string }[] }>('/api/downloads/code-arena', { signal }),
+    queryFn: ({ signal }) => api<{ version: string | null; builds: { rid: string; system: string }[] }>('/api/downloads/code-arena/available', { signal }),
     retry: false,
   })
   if (!feed.data?.builds?.length) return null
