@@ -103,7 +103,7 @@ jobs:
             --security-opt no-new-privileges:true llm-web:ci
           docker run -d --name traefik --network e2e -p 8443:8443 -v "$PWD/certs:/certs:ro" \
             -v "$PWD/src/web/ci/traefik.yml:/etc/traefik/traefik.yml:ro" \
-            -v "$PWD/src/web/ci/routes.yml:/etc/traefik/routes.yml:ro" traefik:v3.8.0
+            -v "$PWD/src/web/ci/routes.yml:/etc/traefik/routes.yml:ro" traefik:v3.8.2
           for i in $(seq 1 60); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && \
             [ "$(docker inspect -f '{{.State.Health.Status}}' web)" = healthy ] && \

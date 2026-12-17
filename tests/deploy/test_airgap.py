@@ -11,7 +11,7 @@ from pathlib import Path
 
 from support import Sandbox
 
-IMAGES = """traefik:v3.8.0
+IMAGES = """traefik:v3.8.2
 arena-web
 arena-app
 pgvector/pgvector:0.8.7-pg16-bookworm

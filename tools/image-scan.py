@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ACCEPTED = ROOT / "docs" / "compliance" / "accepted-vulnerabilities.yaml"
-TRIVY = os.environ.get("TRIVY_IMAGE", "aquasec/trivy:0.76.2")
+TRIVY = os.environ.get("TRIVY_IMAGE", "aquasec/trivy:0.77.0")
 ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
 
 

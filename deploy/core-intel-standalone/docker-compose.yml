@@ -46,7 +46,7 @@ services:
   # Opt-in (COMPOSE_PROFILES=power-limits): it is PRIVILEGED -- treat it as root
   # on the host. Every value it changes is recorded and restored when cleared.
   power-limits:
-    image: utkuozdemir/nvidia_gpu_exporter:2.0.0
+    image: utkuozdemir/nvidia_gpu_exporter:2.2.0
     container_name: power-limits
     profiles: [power-limits]
     restart: unless-stopped

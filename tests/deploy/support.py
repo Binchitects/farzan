@@ -22,7 +22,7 @@ SCRIPTS = ["airgap.sh", "backup.sh", "test-project.sh", "restore-test.sh", "roll
 COMPOSE = """name: arena
 services:
   traefik:
-    image: traefik:v3.8.0
+    image: traefik:v3.8.2
     container_name: traefik
   web:
     build: { context: .., dockerfile: src/web/Dockerfile }

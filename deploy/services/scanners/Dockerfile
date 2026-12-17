@@ -39,22 +39,25 @@ LABEL org.opencontainers.image.licenses="(AGPL-3.0-only OR LicenseRef-Farzan-Com
 # that timed out read as "no matching distribution"). Only pip reads it.
 ENV PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
 
-ARG OPENGREP_VERSION=1.33.1
-ARG OPENGREP_SHA256=1a78593c369cd58a8545a1dfb2ce548139f028a1af4ea7d08bc5ce8385cde243
+ARG OPENGREP_VERSION=2.2.0
+ARG OPENGREP_SHA256=c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74
 ARG GITLEAKS_VERSION=8.30.1
-ARG TRIVY_VERSION=0.76.2
-ARG TRIVY_SHA256=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+ARG TRIVY_VERSION=0.77.0
+ARG TRIVY_SHA256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
 
 # git, to check out a bundle's commit and for gitleaks to read its history (its C commands only: Perl, which only
-# git's interactive and mail commands use, is removed again); opengrep's engine alone (LGPL-2.1: its command-line
-# wrapper unpacks some 250 MB of Python at each start, and the scanner gives the engine its rules and files itself);
+# git's interactive and mail commands use, is removed again); opengrep's engine alone (LGPL-2.1: from 2.0 it is one binary,
+# whose `--core` is the engine (the plain command unpacks some 250 MB of Python at each start); the scanner gives the engine its
+# rules and files itself, through opengrep-core, a line that runs `opengrep --core`);
 # and Trivy (Apache-2.0); gitleaks (MIT) comes built from the stage above. curl only while building. One layer, so what is removed takes no room.
 RUN apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends git ca-certificates curl \
- && curl -fsSL -o /tmp/opengrep.tgz "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/opengrep-core_linux_x86.tar.gz" \
- && echo "${OPENGREP_SHA256}  /tmp/opengrep.tgz" | sha256sum -c - \
- && mkdir -p /opt/opengrep && tar -xzf /tmp/opengrep.tgz -C /opt/opengrep opengrep-core \
+ && mkdir -p /opt/opengrep \
+ && curl -fsSL -o /opt/opengrep/opengrep "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/opengrep_linux_x86" \
+ && echo "${OPENGREP_SHA256}  /opt/opengrep/opengrep" | sha256sum -c - \
+ && chmod 755 /opt/opengrep/opengrep \
+ && printf '#!/bin/sh\nexec /opt/opengrep/opengrep --core "$@"\n' > /opt/opengrep/opengrep-core && chmod 755 /opt/opengrep/opengrep-core \
  && curl -fsSL -o /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
  && echo "${TRIVY_SHA256}  /tmp/trivy.tgz" | sha256sum -c - \
  && tar -xzf /tmp/trivy.tgz -C /usr/local/bin trivy \
@@ -69,18 +72,18 @@ COPY --from=gitleaks /gitleaks /usr/local/bin/gitleaks
 RUN gitleaks version
 
 # Bandit (Apache-2.0), and PyYAML for the rules.
-RUN pip install --no-cache-dir --only-binary=:all: bandit==1.9.4 pyyaml==6.0.4 \
+RUN pip install --no-cache-dir --only-binary=:all: bandit==1.9.4 pyyaml==6.0.5 \
  && bandit --version
 
 # SkillSpector (NVIDIA, Apache-2.0): an agent skill's instructions, scripts and dependencies checked for what a skill
 # should not do (hidden instructions, exfiltration, dangerous commands, known-vulnerable packages), as Arena's skills
 # are imported, made and changed. Static checks only at run time (--no-llm): the image reaches nothing.
 # PyPI's skillspector name was squatted before NVIDIA published to it (OSV MAL-2026-6561 lists the whole project):
-# the wheel installed is the one on NVIDIA's own release (github.com/NVIDIA/SkillSpector v2.13.8), by its SHA-256.
-ARG SKILLSPECTOR_SHA256=ad3e91a23830434d798cba46d3cf7b431990f64e6b7397939713305e55da1332
-RUN pip download --no-cache-dir --no-deps --only-binary=:all: -d /tmp/skillspector skillspector==2.13.8 \
- && echo "${SKILLSPECTOR_SHA256}  /tmp/skillspector/skillspector-2.13.8-py3-none-any.whl" | sha256sum -c - \
- && pip install --no-cache-dir --only-binary=:all: /tmp/skillspector/skillspector-2.13.8-py3-none-any.whl \
+# the wheel installed is the one on NVIDIA's own release (github.com/NVIDIA/SkillSpector v2.14.0), by its SHA-256.
+ARG SKILLSPECTOR_SHA256=c3e5b68d1094562676cfaf2b12c15935cac06f7b9e9916498cec6b61419109af
+RUN pip download --no-cache-dir --no-deps --only-binary=:all: -d /tmp/skillspector skillspector==2.14.0 \
+ && echo "${SKILLSPECTOR_SHA256}  /tmp/skillspector/skillspector-2.14.0-py3-none-any.whl" | sha256sum -c - \
+ && pip install --no-cache-dir --only-binary=:all: /tmp/skillspector/skillspector-2.14.0-py3-none-any.whl \
  && rm -rf /tmp/skillspector \
  && skillspector --version
 

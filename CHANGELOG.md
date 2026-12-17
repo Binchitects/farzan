@@ -21,12 +21,16 @@ Sections used:
 - **A bolder, quieter web UI.** Bold titles and large numerals; cards, lists and stat tiles are tinted surfaces instead of outlines; no shadows on resting surfaces, three radii, a solid top bar; the tiled owl pattern stays on sign-in and empty states only. Home, Dashboards and Access are flat lists; page descriptions are one or two lines (the detail is in each page's help). Design brief: [docs/design/ui-refresh-8.10.md](docs/design/ui-refresh-8.10.md).
 
 ### :sparkles: New features & Enhancements
+- **Scanners updated**: Trivy 0.77.0, opengrep 2.2.0 (from 2.0 it is one binary: the scanners image runs its `--core` engine, same rules and results; its build self-test passes), SkillSpector 2.14.0, PyYAML 6.0.5; gitleaks 8.30.1 and Bandit 1.9.4 are already the latest. `tools/image-scan.py` runs Trivy 0.77.0. GRC catalogs checked against their publishers' sources (NIST 800-53, 800-171, CSF 2.0, AI RMF, EU AI Act, Common Criteria): unchanged, so current.
 - **The first-login tour was nine releases old** (it said 7.10): it is the 8.10 tour now, and a test fails when the tour is older than `VERSION`; writing it is a step of the release process ([development.md](docs/development.md#releasing)).
 - Every page has the same brand accent: a bar beside the title, headline numbers in the brand colour, and tiles and rows that lift to the card colour with a brand ring on hover and focus.
 - **Code and Security review list your repositories.** `GET /api/code/projects` lists the repositories you may read (asked of Core Intel as you); several-repository reviews take them ticked from a list, or **All my repositories** (`all: true`), for any review or security review. The server lists them again when it starts, so a client cannot widen it. The path fields suggest them.
 - The Workspace menu is grouped by task (Start, Find, Make, Code) with the rest folded under More; Home shows six starters.
 - The chat shows one notice that answers can be wrong (Settings → Branding), not two. The admin assistant is a small icon button instead of a floating label over the page.
 - `e2e/shots.spec.ts`: screenshots of the main pages in any theme (`SHOTS_DIR`), for design reviews.
+
+### :arrow_up: Deps updates
+- Images: Traefik v3.8.2, Prometheus v3.17.0, Alloy v1.23.0, nvidia_gpu_exporter 2.2.0, Valkey 9.2 (latest patch), Node 26.15.0, and the Python, .NET, Go and Alpine bases pulled again. npm packages within their ranges (both web apps: no known vulnerabilities; lockfiles written by npm 11), YamlDotNet 18.1.1. The release scan finds one low (`torch@2.11.0`, GHSA-rrmf-rvhw-rf47); the image scan finds no unaccepted critical.
 
 ### :bug: Bugs fixed
 - A long title, path or token no longer widens a page: grids shrink to their column, text breaks where it must, and badges wrap. Checked on 25 pages at 1280 and 320 px with every text made very long.

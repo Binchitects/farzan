@@ -23,7 +23,7 @@ x-gpu: &gpu
 services:
   traefik:
     <<: *service
-    image: traefik:v3.8.0
+    image: traefik:v3.8.2
     container_name: traefik
     command:
       - --providers.file.directory=/etc/traefik/dynamic
@@ -793,7 +793,7 @@ services:
   prometheus:
     <<: *service
     profiles: [monitoring]
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     container_name: prometheus
     environment: { ENGINE_KEY: "${ENGINE_KEY}", CORE_INTEL_KEY: "${CORE_INTEL_KEY}" }
     entrypoint: [/bin/sh, -c]
@@ -828,7 +828,7 @@ services:
   alloy:
     <<: *service
     profiles: [monitoring]
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.23.0
     container_name: alloy
     command: [run, --storage.path=/var/lib/alloy/data, --disable-reporting, /etc/alloy/config.alloy]
     volumes:
@@ -847,7 +847,7 @@ services:
   gpu-exporter:
     <<: [*service, *gpu]
     profiles: [gpu-monitoring]
-    image: utkuozdemir/nvidia_gpu_exporter:2.0.0
+    image: utkuozdemir/nvidia_gpu_exporter:2.2.0
     container_name: gpu-exporter
 
   # Data-centre GPU detail (PCIe and NVLink throughput, SM and tensor activity, XID, ECC and retired pages)
