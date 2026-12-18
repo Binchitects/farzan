@@ -1011,6 +1011,14 @@ durable queue (3), a searchable tag store (4), an Admin page.
 
 Open: what jev and kerk are (source, licence), where the events come from, the target rate and the hardware.
 
+## v8.11 (asked 2026-12-18)
+
+Review Microsoft GraphRAG Zero and BrightKB for richer knowledge packs and
+knowledge bases. Start with a written review: what each does, what fits Core
+Intel (packs, scopes, retrieval), what it costs to index and to query, and
+what we would measure it against (the check questions of the packs). Reading
+papers and repos is free; any download or index run needs a yes.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
