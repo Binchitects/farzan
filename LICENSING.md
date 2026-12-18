@@ -161,7 +161,7 @@ link and requirements only; the qa pack's testing documentation is under MIT, Ap
 BSD-3-Clause, EPL-2.0, MPL-2.0, CC-BY-SA-4.0, the W3C's software and document licences, ODC-By-1.0 and US public
 domain, and AFL++'s documentation text under AGPL-3.0-or-later, as data, never code in the product; the web
 pack holds MDN's reference under CC-BY-SA-2.5, OWASP's cheat sheets under CC-BY-SA-4.0 and web libraries' documentation under
-MIT, ISC, BSD-2-Clause, Apache-2.0 and CC-BY-4.0;
+MIT, ISC, BSD-2-Clause, Apache-2.0 and CC-BY-4.0; the forensics pack holds NIST's and other government publications (public domain), RFCs, ForensicsWiki (CC-BY-SA-2.5), libyal's format documents (GFDL-1.3-or-later), Sigma's rules (DRL-1.1), MITRE's ATT&CK (MITRE's terms) and open-source tools' documentation under MIT, Apache-2.0, BSD, GPL, LGPL and AGPL-3.0, as data, never code in the product, and guides written for the pack;
 `core-intel pack info <name>` prints each).
 
 ### Source of the container images

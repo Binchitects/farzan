@@ -12,7 +12,7 @@ published.
 For each pack, in turn (one at a time: embedding takes the GPU):
 
   1. its source fetched again into .packwork/docsrc/NAME (git: a shallow fetch of its branch; sqlite and cppreference:
-     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa and web: their scripts; qt: the newest Qt 6
+     the newest archive upstream; security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa, forensics and web: their scripts; qt: the newest Qt 6
      release's documentation archives; advisories: core-intel's own renewal), each swapped in only when whole, so a failed fetch leaves the last good one;
   2. skipped when its source is the one the newest pack was built from (its commit, the archive's SHA-256, the texts'
      provenance), unless --force;
@@ -90,10 +90,10 @@ GIT = {
                   ("tldr", "https://github.com/tldr-pages/tldr.git", "main")],
 }
 ARCHIVE = ("sqlite", "cppreference")
-SCRIPTED = ("security", "grc", "iso", "law", "commoncriteria", "rust", "golang", "virtualization", "java", "qa", "web")
+SCRIPTED = ("security", "grc", "iso", "law", "commoncriteria", "rust", "golang", "virtualization", "java", "qa", "web", "forensics")
 DEVDOCS = ("rust", "golang", "virtualization")
 WEEKLY = ["advisories", "security", "grc", "iso", "law", "commoncriteria", "sqlite", "cppreference", "web", "python", "cpp", "debugger", "scripting", "dotnet",
-          "rust", "golang", "virtualization", "java", "qa", "qt"]
+          "rust", "golang", "virtualization", "java", "qa", "forensics", "qt"]
 # Where Qt's installer takes what it installs, and where only final releases are listed.
 QT_REPOSITORIES = "https://download.qt.io/online/qtsdkrepository/all_os/qt/"
 QT_RELEASES = "https://download.qt.io/official_releases/qt/"
@@ -355,6 +355,22 @@ def fetch_qa(dry: bool) -> None:
     run([sys.executable, "-I", tool, "--from", str(src), "--out", str(new)])
     shutil.rmtree(DOCSRC / "qa", ignore_errors=True)
     new.rename(DOCSRC / "qa")
+
+
+def fetch_forensics(dry: bool) -> None:
+    """The forensics pack's sources (forensic, incident-response and log-analysis documentation under open licences) renewed with
+    tools/forensics-docs.py: git checkouts at their newest commits or releases, NIST's, NIJ's and CISA's publications, RFCs, ATT&CK and D3FEND,
+    Wikipedia's articles (kept in .packwork/forensics-sources), and the pages written, with the guides written for the pack."""
+    if dry:
+        return
+    src = WORK / "forensics-sources"
+    tool = str(ROOT / "tools" / "forensics-docs.py")
+    run([sys.executable, "-I", tool, "--fetch", str(src)])
+    new = DOCSRC / ".forensics.new"
+    shutil.rmtree(new, ignore_errors=True)
+    run([sys.executable, "-I", tool, "--from", str(src), "--out", str(new)])
+    shutil.rmtree(DOCSRC / "forensics", ignore_errors=True)
+    new.rename(DOCSRC / "forensics")
 
 
 def fetch_web(dry: bool) -> None:
@@ -780,6 +796,8 @@ def main() -> int:
                     fetch_java(a.dry_run)
                 elif name == "qa":
                     fetch_qa(a.dry_run)
+                elif name == "forensics":
+                    fetch_forensics(a.dry_run)
                 elif name == "web":
                     fetch_web(a.dry_run)
                 elif name == "qt":
@@ -795,7 +813,7 @@ def main() -> int:
                 say(f"  building from {commit[:40] if commit else 'the fetched texts'} ...")
                 target = renew_advisories(a.version, embedder.url) if name == "advisories" else build(name, a.version, embedder.url, commit)
                 m = meta(target)
-                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa, web, qt): the pack is the one already there.
+                # Texts whose provenance is as before (security, grc, iso, law, commoncriteria, rust, golang, virtualization, java, qa, forensics, web, qt): the pack is the one already there.
                 if commit is None and name != "advisories" and m.get("source_commit") == current and not a.force:
                     target.unlink()
                     say(f"  unchanged upstream ({current[:40]}): kept")

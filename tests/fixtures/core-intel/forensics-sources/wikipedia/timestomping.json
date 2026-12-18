@@ -1,0 +1,1 @@
+{"title": "Timestomping", "revision": 1, "date": "2025-01-01", "text": "Timestomping alters file timestamps.\n\n== Detection ==\nCompare $SI and $FN.\n\n== See also ==\nNothing"}

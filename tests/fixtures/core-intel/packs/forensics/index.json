@@ -1,0 +1,152 @@
+{
+ "provenance": "zeek=v8.0.0,rfc=3fcf405150a5,wikipedia=6b86b273ff34,guides=e754443a11f8,fixture=forensics1",
+ "docs": [
+  {
+   "path": "detection/sigma/rules/windows/process_creation/proc_creation_win_susp_certutil_download.md",
+   "title": "Suspicious Certutil Download (Sigma rules, log analysis and detection)",
+   "url": "https://github.com/SigmaHQ/sigma/blob/master/rules/windows/process_creation/proc_creation_win_susp_certutil_download.yml",
+   "symbols": [
+    {
+     "name": "Suspicious Certutil Download",
+     "kind": "rule",
+     "namespace": "sigma",
+     "signature": "rule Suspicious Certutil Download"
+    },
+    {
+     "name": "19b08b1c-861d-4e75-a1ef-ea0c1baf202b",
+     "kind": "rule",
+     "namespace": "sigma",
+     "signature": "rule 19b08b1c-861d-4e75-a1ef-ea0c1baf202b"
+    },
+    {
+     "name": "attack.t1105",
+     "kind": "tag",
+     "namespace": "sigma",
+     "signature": "tag attack.t1105"
+    }
+   ]
+  },
+  {
+   "path": "detection/zeek/protocols/conn/main.zeek.md",
+   "title": "Zeek conn.log fields (Zeek 8.0.0, log analysis and detection)",
+   "url": "https://github.com/zeek/zeek/blob/master/scripts/base/protocols/conn/main.zeek",
+   "symbols": [
+    {
+     "name": "conn.log",
+     "kind": "log",
+     "namespace": "zeek",
+     "signature": "log conn.log"
+    }
+   ]
+  },
+  {
+   "path": "device/vendors/cisco.md",
+   "title": "Cisco devices: a test guide (Vendor guides, hardware and network devices)",
+   "url": "https://github.com/Binchitects/farzan/blob/main/tools/forensics-vendors/cisco.md",
+   "symbols": [
+    {
+     "name": "Cisco devices",
+     "kind": "guide",
+     "namespace": "forensics",
+     "signature": "guide Cisco devices"
+    }
+   ]
+  },
+  {
+   "path": "methods/links/links.md",
+   "title": "Sources that are not in this pack (a test list) (Links, methods and standards)",
+   "url": "https://github.com/Binchitects/farzan/blob/main/tools/forensics-vendors/links.md",
+   "symbols": [
+    {
+     "name": "Sources that are not in this pack (a test list)",
+     "kind": "guide",
+     "namespace": "forensics",
+     "signature": "guide Sources that are not in this pack (a test list)"
+    }
+   ]
+  },
+  {
+   "path": "methods/rfc/rfc3164.md",
+   "title": "RFC 3164: The BSD syslog Protocol (RFC, methods and standards)",
+   "url": "https://www.rfc-editor.org/rfc/rfc3164",
+   "symbols": [
+    {
+     "name": "RFC 3164",
+     "kind": "rfc",
+     "namespace": "rfc",
+     "signature": "rfc RFC 3164"
+    },
+    {
+     "name": "RFC3164",
+     "kind": "rfc",
+     "namespace": "rfc",
+     "signature": "rfc RFC3164"
+    }
+   ]
+  },
+  {
+   "path": "os/artifacts/windowseventlogsecurity.md",
+   "title": "Artifact WindowsEventLogSecurity (windows) (ForensicArtifacts, operating systems and file systems)",
+   "url": "https://github.com/ForensicArtifacts/artifacts/blob/main/artifacts/data/windows.yaml",
+   "symbols": [
+    {
+     "name": "WindowsEventLogSecurity",
+     "kind": "artifact",
+     "namespace": "forensicartifacts",
+     "signature": "artifact WindowsEventLogSecurity"
+    }
+   ]
+  },
+  {
+   "path": "os/artifacts/windowsprefetchfiles.md",
+   "title": "Artifact WindowsPrefetchFiles (windows) (ForensicArtifacts, operating systems and file systems)",
+   "url": "https://github.com/ForensicArtifacts/artifacts/blob/main/artifacts/data/windows.yaml",
+   "symbols": [
+    {
+     "name": "WindowsPrefetchFiles",
+     "kind": "artifact",
+     "namespace": "forensicartifacts",
+     "signature": "artifact WindowsPrefetchFiles"
+    }
+   ]
+  },
+  {
+   "path": "os/ossem-dd/windows/etw-providers/microsoft-windows-security-auditing/events/event-4688_v2.md",
+   "title": "Windows Event ID 4688: A new process has been created (OSSEM data dictionaries, operating systems and file systems)",
+   "url": "https://github.com/OTRF/OSSEM-DD/blob/main/windows/etw-providers/Microsoft-Windows-Security-Auditing/events/event-4688_v2.yml",
+   "symbols": [
+    {
+     "name": "Event ID 4688: A new process has been created",
+     "kind": "event",
+     "namespace": "ossem",
+     "signature": "event Event ID 4688: A new process has been created"
+    },
+    {
+     "name": "Event 4688",
+     "kind": "event",
+     "namespace": "ossem",
+     "signature": "event Event 4688"
+    },
+    {
+     "name": "4688",
+     "kind": "event",
+     "namespace": "ossem",
+     "signature": "event 4688"
+    }
+   ]
+  },
+  {
+   "path": "os/wikipedia/timestomping.md",
+   "title": "Timestomping (Wikipedia, 2025-01-01, operating systems and file systems)",
+   "url": "https://en.wikipedia.org/w/index.php?title=Timestomping&oldid=1",
+   "symbols": [
+    {
+     "name": "Timestomping",
+     "kind": "article",
+     "namespace": "wikipedia",
+     "signature": "article Timestomping"
+    }
+   ]
+  }
+ ]
+}

@@ -427,6 +427,49 @@ core-intel pack build --source qa --work-dir "$PWD/.packwork/docsrc/qa" --out pa
 
 The fetch needs git, curl and pdftotext and takes about 600 MB.
 
+## Digital forensics: the forensics pack
+
+Digital forensics and incident response, from the hardware and network devices to the operating system, the software and the
+logs, for defensive and educational use: how to collect, preserve and interpret evidence, not how to intrude. Built by
+`tools/forensics-docs.py` (which also fetches its sources) and renewed every week by `tools/packs-weekly.py`. A page's heading
+names its source, release and area, and every page ends with its source and licence; each repository's licence files are pages
+under `licenses/`.
+
+| Area (`lang`) | What is in it | Licences |
+|---|---|---|
+| `forensics-methods` | NIST SP 800-86, 800-101r1, 800-61r3, 800-92 (and the 800-92r1 draft), 800-72, 800-147, 800-193, 800-82r3, IR 8387 and IR 8428; the NIJ's guides for first responders and electronic crime scenes; CISA's incident and log guidance; RFCs on evidence, syslog (3164, 5424-5426, 5848), time (5905), flow export (7011, 7012, 3954), SNMP, Kerberos, TLS and e-mail; the list of what is link-only | US government works, IETF Trust |
+| `forensics-device` | the guides written for the pack for Cisco, MikroTik, HPE and Aruba, Juniper, Fortinet, Palo Alto, Ubiquiti, and BMCs, UEFI, Secure Boot and the TPM; ntc-templates' per-platform `show` commands (what each shows), DMTF Redfish schemas, pan.dev's PAN-OS documentation, the NSA's hardware and firmware guidance, CHIPSEC, flashrom, OpenOCD, UEFITool, binwalk | written for the pack, Apache-2.0, BSD-3-Clause, MIT, CC0, GPL-2.0 |
+| `forensics-os` | ForensicsWiki, ForensicArtifacts (where each artifact lives), libyal's format specifications (NTFS, EVTX, registry, LNK, Prefetch, ESE, PFF, EWF, BitLocker, APFS, ext, XFS, VSS), the Linux kernel's file-system and kdump documents, Linux Audit's record types, systemd's journal, Sysinternals, OSSEM and its Windows, Linux and macOS event dictionaries (4688 and the others), Yamato Security's log-setting guide, ALEAPP, iLEAPP and mac_apt's artifacts, Microsoft 365 and Entra audit logs, Google Cloud audit logs, about a hundred Wikipedia articles, and guides written for the pack (acquisition, Windows, Linux and macOS) | CC-BY-SA-2.5, Apache-2.0, **GFDL-1.3-or-later** (libyal's documents), MIT, GPL, LGPL-2.1, CC-BY-4.0, CC-BY-SA-4.0 |
+| `forensics-software` | nginx, Apache HTTP Server, SQL Server auditing, YARA, capa, FLOSS, oletools | BSD-2-Clause, Apache-2.0, CC-BY-4.0, MIT |
+| `forensics-detection` | Sigma's specification and rules, MITRE ATT&CK (enterprise, mobile, ICS), D3FEND, CAR, Zeek's log fields and documentation, Suricata, Wireshark's user guide and manual pages, Splunk's data-source documentation, and a guide to log analysis methods | DRL-1.1, MITRE terms, MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, CC-BY-4.0 |
+| `forensics-tools` | Plaso, Timesketch, GRR, Velociraptor's artifacts, osquery's tables, The Sleuth Kit, Autopsy, bulk_extractor, MemProcFS, LiME, AVML, WinPmem | Apache-2.0, AGPL-3.0, GPL-2.0, IBM-PL-1.0 and others, MIT |
+
+Each source is a facet too (`forensics-sigma`, `forensics-attack`, `forensics-zeek`, `forensics-artifacts`, `forensics-rfc`,
+`forensics-nist`, `forensics-vendors`, ...). Names are symbols: event ids (`4688`, `Event 4688`), ATT&CK ids (`T1059.001`),
+Sigma rule titles and ids, artifact names (`WindowsPrefetchFiles`), osquery tables, RFCs (`RFC 5424`) and NIST publications (`SP 800-86`).
+
+**Not repeated:** CVEs and the weakness lists are in the advisories and security packs, governance frameworks in grc, ISO's catalogue
+in iso, virtualization and hypervisor documentation in virtualization, scripting in scripting.
+
+**Link only, in `methods/links`** (copyright, terms, or a site that refuses scripts): ISO/IEC 27037, 27041, 27042 and 27043, SWGDE's
+and ACPO's guides, the NSA's Cisco password and network infrastructure guides (media.defense.gov answers scripts with 403), vendors'
+manuals (Cisco, MikroTik, HPE, Dell and the others), Apple's APFS reference and platform security guide, Volatility 3's
+documentation (its own licence), Velociraptor's documentation site (CC BY-NC-SA), MVT, SANS posters, Elastic's detection rules
+(Elastic License 2.0), the AWS CloudTrail guide. The vendor guides are written for the pack from public documentation, with no
+vendor text copied.
+
+**Note on libyal:** the format documents under `documentation/` are under the GNU Free Documentation License 1.3 or later (© Joachim
+Metz), not the licence of the libraries' code (LGPL-3.0-or-later); each page carries its licence notice.
+
+```bash
+python3 tools/forensics-docs.py --fetch .packwork/forensics-sources
+python3 tools/forensics-docs.py --from .packwork/forensics-sources --out .packwork/docsrc/forensics
+core-intel pack build --source forensics --work-dir "$PWD/.packwork/docsrc/forensics" --out packs/forensics-1.0.kpack --version 1.0
+```
+
+The fetch needs git, curl and pdftotext and takes about 1.3 GB (the Linux kernel and the larger repositories as sparse checkouts);
+it is polite to the sites (a second between RFC and Wikipedia requests).
+
 ## ISO standards: the iso pack
 
 The `iso` pack is ISO's catalogue of every deliverable, as ISO publishes it in
@@ -771,7 +814,7 @@ repository would otherwise record that repository's commit as the pack's
 provenance.
 
 Available sources: `python`, `web`, `cpp`, `dotnet`, `scripting`, `sqlite`,
-`cppreference`, `qt`, `grc`, `iso`, `law`, `commoncriteria`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
+`cppreference`, `qt`, `grc`, `iso`, `law`, `commoncriteria`, `forensics`, `security`, `advisories`, `debugger`, `algorithms`, `system-design`, the two composites
 `win32` and `wdk` (API reference *and* samples in one pack), and the halves on
 their own — `win32-docs`, `wdk-docs`, `win32-samples`, `wdk-samples`.
 `core-intel pack build --help` prints the list.

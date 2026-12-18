@@ -455,3 +455,66 @@ public sealed class QaTexts : IndexedTexts
         .. Areas.SelectMany(a => a.Tools.Select(t => (a.Area == "practice" && t == "nist" ? "qa-nist-practice" : $"qa-{t}", $"{a.Area}/{t}/"))),
     ];
 }
+
+/// <summary>
+/// Digital forensics and incident response, from hardware and network devices to operating systems, software, logs and the open
+/// tools, from openly licensed sources: NIST's forensic and incident-response publications, RFCs on evidence, syslog, time and flow
+/// export, ForensicsWiki, ForensicArtifacts, libyal's format specifications, the Linux kernel's file-system documentation, the Linux
+/// Audit and systemd documentation, Sysinternals, OSSEM's event dictionaries, Android, iOS and macOS artifact parsers' descriptions,
+/// cloud audit-log schemas, web-server, SQL Server and malware-analysis documentation, Sigma's rules, MITRE ATT&amp;CK, D3FEND and CAR,
+/// Zeek, Suricata, Wireshark, Plaso, Timesketch, GRR, Velociraptor's artifacts, osquery, The Sleuth Kit, Autopsy, bulk_extractor and the
+/// memory-acquisition tools, and guides written for the pack for each vendor's devices (Cisco, MikroTik, HPE and Aruba, Juniper,
+/// Fortinet, Palo Alto, Ubiquiti, BMCs), acquisition, Windows, Linux and macOS and log analysis. Not taken: ISO/IEC 27037 and the other
+/// sold standards, SWGDE and ACPO guides, vendors' manuals, Volatility 3's and Velociraptor's documentation, Elastic's rules; each is a
+/// link in <c>methods/links</c>. <c>tools/forensics-docs.py</c> fetches the sources and writes the work directory, with their commits
+/// and release tags as the provenance. A page's heading names its source, release and area; event ids ("4688"), ATT&amp;CK ids
+/// ("T1059.001"), Sigma rule titles and ids, artifact names ("WindowsPrefetchFiles"), osquery tables, RFCs and NIST publications are
+/// symbols; each area and each source is a facet.
+/// </summary>
+public sealed class ForensicsTexts : IndexedTexts
+{
+    public override string Name => "forensics";
+    public override string RepoUrl => "https://github.com/ForensicArtifacts/artifacts, https://forensics.wiki/, https://github.com/SigmaHQ/sigma, https://attack.mitre.org/, https://nvlpubs.nist.gov/";
+    public override string License =>
+        "LicenseRef-US-Government-Public-Domain AND Apache-2.0 AND MIT AND BSD-2-Clause AND BSD-3-Clause AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only " +
+        "AND LGPL-2.1-or-later AND AGPL-3.0-only AND CC-BY-4.0 AND CC-BY-SA-2.5 AND CC-BY-SA-4.0 AND CC0-1.0 AND GFDL-1.3-or-later AND CPL-1.0 AND IPL-1.0 " +
+        "AND LicenseRef-DRL-1.1 AND LicenseRef-MITRE-ATTACK AND LicenseRef-IETF-Trust AND AGPL-3.0-only OR LicenseRef-Farzan-Commercial";
+    public override string LicenseUrl => "https://spdx.org/licenses/";
+    public override string Attribution =>
+        "NIST publications (SP 800-86, 800-101r1, 800-61r3, 800-92, 800-72, 800-147, 800-193, 800-82r3, IR 8387, IR 8428), the National Institute of Justice's guides and CISA's alerts: " +
+        "works of the United States government (17 U.S.C. 105). RFCs: © the IETF Trust and the persons identified as the authors, reproduced under the IETF Trust Legal Provisions. " +
+        "ForensicsWiki: by its contributors, CC BY-SA 2.5, shared alike. ForensicArtifacts: © the ForensicArtifacts authors, Apache-2.0. libyal's format specifications (dtformats, libfsntfs, " +
+        "libevtx, libregf and the others): © Joachim Metz, GNU Free Documentation License 1.3 or later, each document carrying the licence's text. Sigma's specification: public domain; " +
+        "Sigma's rules: © the Sigma project and each rule's author, Detection Rule License 1.1. MITRE ATT&CK®, D3FEND and CAR: © The MITRE Corporation, reproduced under MITRE's licence " +
+        "(a non-exclusive, royalty-free licence on condition that MITRE's copyright notice and licence are reproduced); D3FEND is MIT, CAR Apache-2.0. OSSEM and its data dictionaries: © Roberto " +
+        "Rodriguez and the OSSEM authors, MIT. Yamato Security's EnableWindowsLogSettings: GPL-3.0. ALEAPP, iLEAPP, mac_apt: MIT. Microsoft's Sysinternals, SQL Server, Entra and " +
+        "Microsoft 365 Management Activity API documentation: © Microsoft, CC BY 4.0 (MIT for Entra's). Google's Cloud Audit Logs messages: Apache-2.0. Zeek's scripts: BSD-3-Clause, its " +
+        "documentation CC BY 4.0. Suricata: GPL-2.0, © the OISF. Wireshark: GPL-2.0-or-later. Splunk Security Content: Apache-2.0. Plaso, Timesketch, GRR: Apache-2.0. Velociraptor's artifacts: AGPL-3.0, " +
+        "pages shared under that licence. osquery: Apache-2.0. The Sleuth Kit: IBM Public License 1.0, CPL 1.0, GPL and others (the notice files are under licenses/). Autopsy: Apache-2.0. " +
+        "bulk_extractor: MIT. YARA: BSD-3-Clause. capa and FLOSS: Apache-2.0. oletools: BSD-2-Clause. MemProcFS: AGPL-3.0. LiME: GPL-2.0. AVML: MIT. WinPmem: Apache-2.0. nginx: BSD-2-Clause. " +
+        "Apache HTTP Server: Apache-2.0. Linux kernel documentation, Linux Audit's manual pages, CHIPSEC, flashrom, OpenOCD: GPL; systemd: LGPL-2.1-or-later; the Linux Audit specifications: CC BY 4.0. " +
+        "ntc-templates: Apache-2.0. DMTF Redfish schemas: BSD-3-Clause. pan.dev: MIT. The NSA's Hardware and Firmware Security Guidance: CC0. UEFITool: BSD-2-Clause. binwalk: MIT. Wikipedia's " +
+        "articles: by their contributors, CC BY-SA 4.0, each linking to the revision used; shared alike. The guides written for the pack are © Binchitects. Pages were converted to Markdown by " +
+        "Farzan Arena's tools/forensics-docs.py; each names its source, and the licence files of the repositories are under licenses/. Provided without warranty; for lawful, defensive and " +
+        "educational use. Names of products are their owners' trademarks.";
+    protected override string Writer => "tools/forensics-docs.py --from <what --fetch wrote> --out";
+
+    static readonly (string Area, string[] Sources)[] Areas =
+    [
+        ("methods", ["nist", "nij", "rfc", "cisa", "links"]),
+        ("device", ["ntc-templates", "redfish", "pan-dev", "nsa-hardware", "chipsec", "flashrom", "openocd", "uefitool", "binwalk", "vendors"]),
+        ("os", ["forensicswiki", "artifacts", "dtformats", "libyal", "linux", "audit", "systemd", "sysinternals", "ossem", "ossem-dd", "enablewinlog", "aleapp", "ileapp", "mac_apt",
+                "o365-api", "entra-docs", "googleapis", "wikipedia", "guides"]),
+        ("software", ["nginx", "httpd", "sql-docs", "yara", "capa", "floss", "oletools"]),
+        ("detection", ["sigma", "sigma-specification", "attack", "d3fend", "car", "zeek", "zeek-docs", "suricata", "wireshark", "splunk", "guides"]),
+        ("tools", ["plaso", "timesketch", "grr", "velociraptor", "osquery", "sleuthkit", "autopsy", "bulk_extractor", "memprocfs", "lime", "avml", "winpmem"]),
+    ];
+
+    /// <summary>lang="forensics-device", "forensics-os", "forensics-detection" (and the other areas) keeps a search to that area;
+    /// "forensics-sigma", "forensics-attack", "forensics-zeek", "forensics-artifacts" (and the other sources) to that source.</summary>
+    public override IReadOnlyList<(string Name, string Prefix)> Facets =>
+    [
+        .. Areas.Select(a => ($"forensics-{a.Area}", $"{a.Area}/")),
+        .. Areas.SelectMany(a => a.Sources.Select(s => ($"forensics-{s}", $"{a.Area}/{s}/"))).DistinctBy(f => f.Item1),
+    ];
+}

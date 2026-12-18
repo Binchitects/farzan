@@ -1,0 +1,171 @@
+# Windows Event ID 4688: A new process has been created (OSSEM data dictionaries, operating systems and file systems)
+
+This event generates every time a new process starts.
+
+- Event id: 4688
+- Event version: 2
+- Log source: Microsoft-Windows-Security-Auditing
+
+## Definition
+
+```yaml
+name: 'Event ID 4688: A new process has been created'
+description: This event generates every time a new process starts.
+platform: windows
+log_source: Microsoft-Windows-Security-Auditing
+event_id: '4688'
+event_version: '2'
+event_fields:
+- standard_name: UserSid
+  standard_type: TBD
+  name: SubjectUserSid
+  type: SID
+  description: SID of account that requested the "create process" operation.
+  sample_value: S-1-5-18
+- standard_name: UserName
+  standard_type: TBD
+  name: SubjectUserName
+  type: UnicodeString
+  description: the name of the account that requested the "create process" operation.
+  sample_value: WIN-GG82ULGC9GO$
+- standard_name: UserDomain
+  standard_type: TBD
+  name: SubjectDomainName
+  type: UnicodeString
+  description: subject's domain or computer name.
+  sample_value: CONTOSO
+- standard_name: UserLogonId
+  standard_type: TBD
+  name: SubjectLogonId
+  type: HexInt64
+  description: 'contains error code for Failure events. For Success events this parameter has "0x0" value. hexadecimal value that can help you correlate this event with recent events that might contain the same Logon ID, for example, "4624: An account was successfully logged on."'
+  sample_value: '0x3e7'
+- standard_name: ProcessId
+  standard_type: TBD
+  name: NewProcessId
+  type: Pointer
+  description: hexadecimal Process ID of the new process.
+  sample_value: '0x2bc'
+- standard_name: ProcessPath
+  standard_type: TBD
+  name: NewProcessName
+  type: UnicodeString
+  description: full path and the name of the executable for the new process.
+  sample_value: C:\Windows\System32\rundll32.exe
+- standard_name: ProcessTokenElevationType
+  standard_type: TBD
+  name: TokenElevationType
+  type: UnicodeString
+  description: Token elevation type. It can be Default(1), Full(2) or Limited(3)
+  sample_value: '%%1938'
+- standard_name: ProcessParentId
+  standard_type: TBD
+  name: ProcessId
+  type: Pointer
+  description: hexadecimal Process ID of the process which ran the new process.
+  sample_value: '0xe74'
+- standard_name: ProcessCommandLine
+  standard_type: TBD
+  name: CommandLine
+  type: UnicodeString
+  description: contains the name of executable and arguments which were passed to it. You must enable "Administrative Templates\System\Audit Process Creation\Include command line in process creation events" group policy to include command line in process creation events
+  sample_value: ''
+- standard_name: TargetUserSid
+  standard_type: TBD
+  name: TargetUserSid
+  type: SID
+  description: SID of target account.
+  sample_value: S-1-5-21-1377283216-344919071-3415362939-1104
+- standard_name: TargetUserName
+  standard_type: TBD
+  name: TargetUserName
+  type: UnicodeString
+  description: the name of the target account
+  sample_value: dadmin
+- standard_name: TargetUserDomain
+  standard_type: TBD
+  name: TargetDomainName
+  type: UnicodeString
+  description: target account's domain or computer name.
+  sample_value: CONTOSO
+- standard_name: TargetUserLogonId
+  standard_type: TBD
+  name: TargetLogonId
+  type: HexInt64
+  description: 'hexadecimal value that can help you correlate this event with recent events that might contain the same Logon ID, for example, "4624: An account was successfully logged on."'
+  sample_value: '0x4a5af0'
+- standard_name: ProcessParentPath
+  standard_type: TBD
+  name: ParentProcessName
+  type: UnicodeString
+  description: full path and the name of the executable for the process.
+  sample_value: C:\Windows\explorer.exe
+- standard_name: ProcessMandatorySid
+  standard_type: TBD
+  name: MandatoryLabel
+  type: SID
+  description: SID of integrity label which was assigned to the new process.
+  sample_value: S-1-16-8192
+references:
+- text: MS Source
+  link: https://github.com/MicrosoftDocs/windows-itpro-docs/blob/master/windows/security/threat-protection/auditing/event-4688.md
+- text: MS Security Auditing Category - Detailed Tracking
+  link: https://docs.microsoft.com/en-us/windows/security/threat-protection/auditing/advanced-security-audit-policy-settings#detailed-tracking
+- text: MS Security Auditing Sub-category - Audit Process Creation
+  link: https://github.com/MicrosoftDocs/windows-itpro-docs/tree/master/windows/security/threat-protection/auditing/audit-process-creation.md
+tags:
+- etw_level_Informational
+- etw_task_task_0
+- Detailed Tracking
+- Audit Process Creation
+event_sample:
+- format: friedly view
+  sample: |-
+    Log Name:      Security 
+    Source:        Microsoft-Windows-Security-Auditing 
+    Date:          8/10/2022 5:27:14 AM 
+    Event ID:      4688 
+    Task Category: Process Creation 
+    Level:         Information 
+    Keywords:      Audit Success 
+    User:          N/A 
+    Computer:      Pedro01 
+    Description:   A new process has been created. 
+    Creator Subject: 
+      Security ID:		PEDRO01\pedro 
+      Account Name:		pedro 
+      Account Domain:		PEDRO01 
+      Logon ID:		0x1D875C8 
+    Target Subject: 
+      Security ID:		NULL SID 
+      Account Name:		- 
+      Account Domain:		- 
+      Logon ID:		0x0 
+    Process Information: 
+      New Process ID:		0x25a4 
+      New Process Name:	C:\Windows\System32\auditpol.exe 
+      Token Elevation Type:	%%1937 
+      Mandatory Label:		Mandatory Label\High Mandatory Level 
+      Creator Process ID:	0x1544 
+      Creator Process Name:	C:\Users\IT01-Pedro\Downloads\payload.exe 
+      Process Command Line:	auditpol.exe /set /category:"Account Logon" /success:disable /failure:disable 
+- format: xml
+  sample: |-
+    <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"> 
+      <System> 
+        <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-a5ba-3e3b0328c30d}" /> 
+        <EventID>4688</EventID> 
+        <Version>2</Version> 
+        <Level>0</Level> 
+        <Task>13312</Task> 
+        <Opcode>0</Opcode> 
+        <Keywords>0x8020000000000000</Keywords> 
+        <TimeCreated SystemTime="2022-08-10T12:27:14.872672600Z" /> 
+        <EventRecordID>237286</EventRecordID> 
+        <Correlation /> 
+        <Execution 
+```
+
+---
+
+Source: OSSEM data dictionaries, https://github.com/OTRF/OSSEM-DD/blob/main/windows/etw-providers/Microsoft-Windows-Security-Auditing/events/event-4688_v2.yml (MIT, © Roberto Rodriguez and the OSSEM authors).

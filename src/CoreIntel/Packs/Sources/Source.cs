@@ -73,6 +73,7 @@ public static class SourceCatalog
         ["web"] = () => new WebDocs(),
         ["commoncriteria"] = () => new CommonCriteriaTexts(),
         ["qa"] = () => new QaTexts(),
+        ["forensics"] = () => new ForensicsTexts(),
         ["security"] = () => new SecurityTexts(),
         ["advisories"] = () => new AdvisoriesTexts(),
     };

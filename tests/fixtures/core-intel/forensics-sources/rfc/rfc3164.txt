@@ -1,0 +1,26 @@
+
+
+
+Network Working Group                                           C. Lonvick
+Request for Comments: 3164                                    Cisco Systems
+Category: Informational                                          August 2001
+
+
+                    The BSD Syslog Protocol
+
+Status of this Memo
+
+   This memo provides information for the Internet community.
+
+1.  Introduction
+
+   The timestamp is in the format "Mmm dd hh:mm:ss"; it has no year and no
+   time zone.
+
+Lonvick                      Informational                      [Page 1]
+
+RFC 3164                 BSD Syslog Protocol                 August 2001
+
+2.  Security Considerations
+
+   Syslog over UDP is unauthenticated.
