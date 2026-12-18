@@ -15,6 +15,14 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.10.1 (2026-12-18)
+
+### :sparkles: New features & Enhancements
+- **The 8.9 look is back.** The 8.10 restyling (flat tinted surfaces, brand-coloured sidebar, large titles) is reverted;
+  pages, cards, tables and colour themes look as in 8.9. What is not looks stays: the Workspace menu grouped by task,
+  repository pickers for reviews, long text that no longer widens pages, the 8.10 What's new tour, and the updated
+  scanners and images.
+
 ## v8.10.0 (2026-12-17)
 
 ### :rocket: Epics and highlights
