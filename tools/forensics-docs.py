@@ -1003,13 +1003,14 @@ def d3fend_source(w: Writer, raw: Path) -> None:
 
     def label(x) -> str:
         n = by_id.get(x if isinstance(x, str) else x.get("@id"))
-        return (n or {}).get("rdfs:label") or str(x)
+        got = (n or {}).get("rdfs:label") or str(x)
+        return str(got[0] if isinstance(got, list) and got else got.get("@value", "") if isinstance(got, dict) else got)
 
     for n in graph:
         name, definition = n.get("rdfs:label"), n.get("d3f:definition")
         ident = n.get("d3f:d3fend-id")
-        if not name or not definition or not isinstance(name, str):
-            continue
+        if not name or not definition or not isinstance(name, str) or not ident:
+            continue  # the defensive techniques only; the ontology's other classes (artifacts, SPARTA, weaknesses) are not pages
         sub = n.get("rdfs:subClassOf")
         parents = [label(s) for s in (sub if isinstance(sub, list) else [sub]) if s and (isinstance(s, str) or "@id" in s)]
         lines = [str(definition).strip(), ""]
