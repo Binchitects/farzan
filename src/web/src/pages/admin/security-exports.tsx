@@ -44,7 +44,7 @@ export function SecurityExportsPage() {
     <>
       <PageHeader
         title="Exports"
-        description="Who exported a file that turned up where it should not: an exact copy is found by its hash, a changed one by its signed code."
+        description="Who exported a file that turned up where it should not. Every export carries a signed code, and its hash is kept: an exact copy is found by its bytes, a changed one by its code."
       />
       <div
         className="grid place-items-center gap-3 rounded-xl border-2 border-dashed p-10 text-center text-sm text-muted-foreground"

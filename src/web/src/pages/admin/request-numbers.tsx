@@ -112,9 +112,9 @@ export function PromptNumbers({ filters, query }: { filters: NumbersFilters; que
       </Field>
       <dl className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {figures.map(([label, value, note]) => (
-          <div key={label} className="rounded-lg border bg-card p-3">
+          <div key={label} className="rounded-lg border p-3">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-2xl font-bold tabular-nums">{value}</dd>
+            <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
             {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
           </div>
         ))}

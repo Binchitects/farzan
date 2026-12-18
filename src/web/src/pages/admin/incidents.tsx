@@ -140,7 +140,7 @@ export function IncidentsSection({ mayManage }: { mayManage: boolean }) {
         )}
       </div>
       {incidents.length > 0 && (
-        <ul className="divide-y divide-border rounded-lg border bg-card">
+        <ul className="divide-y rounded-lg border bg-card">
           {incidents.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm">
               <Link to={`/admin/security/grc/incidents/${i.id}`} className="min-w-48 flex-1 font-medium text-primary-ink underline-offset-2 hover:underline">
@@ -156,7 +156,7 @@ export function IncidentsSection({ mayManage }: { mayManage: boolean }) {
       {alerts.length === 0 ? (
         <p className="text-sm text-muted-foreground">No security alert in the last 60 days.</p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border bg-card">
+        <ul className="divide-y rounded-lg border bg-card">
           {alerts.slice(0, 20).map((a) => (
             <li key={a.id} className="flex flex-wrap items-start gap-3 p-3 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />

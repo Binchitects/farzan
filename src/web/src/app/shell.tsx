@@ -125,13 +125,14 @@ function SignedIn({ me }: { me: Me }) {
   if (info.data?.maintenance && !manages) return <UnderMaintenance name={name} message={info.data.maintenance} />
 
   return (
-    <div className="flex min-h-dvh">
+    // The owl's pattern behind every page (index.css: .owl-pattern), the sidebar's too.
+    <div className="owl-pattern flex min-h-dvh">
       <a href="#main" className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Skip to content
       </a>
       {/* The column stretches with the page (its background never ends); the panel inside stays in view. */}
       <aside
-        className={cn('hidden shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:block', collapsed ? 'w-14' : 'w-60')}
+        className={cn('owl-pattern hidden shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:block', collapsed ? 'w-14' : 'w-60')}
         aria-label="Sidebar"
       >
         <div className="sticky top-0 flex h-dvh flex-col">
@@ -161,7 +162,7 @@ function SignedIn({ me }: { me: Me }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-card px-3 sm:px-5">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-5">
           <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
@@ -185,7 +186,7 @@ function SignedIn({ me }: { me: Me }) {
           )}
           <BroadcastBanner get={(signal) => api<ActiveBroadcast[]>('/api/broadcasts', { signal })} dismiss={(id) => api(`/api/broadcasts/${id}/dismiss`, { body: {} })} />
         </div>
-        <main id="main" tabIndex={-1} className={cn('w-full flex-1 outline-none', fullBleed ? 'min-h-0' : 'mx-auto max-w-(--page-max) px-4 py-5 sm:px-6 lg:px-8')}>
+        <main id="main" tabIndex={-1} className={cn('w-full flex-1 outline-none', fullBleed ? 'min-h-0' : 'mx-auto max-w-(--page-max) px-4 py-6 sm:px-6 lg:px-8')}>
           {notInstalled ? (
             <NotInstalled item={notInstalled} admin={me.isAdmin} />
           ) : notAllowed ? (
@@ -314,7 +315,7 @@ function Brand({ name, icon, collapsed }: { name: string; icon: string; collapse
     toast(eyeSays[said.current++ % eyeSays.length])
   }, []))
   return (
-    <Link to="/" onClick={blink} className={cn('flex h-12 shrink-0 items-center gap-2.5 px-4 font-semibold', collapsed && 'justify-center px-0')}>
+    <Link to="/" onClick={blink} className={cn('flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4 font-semibold', collapsed && 'justify-center px-0')}>
       <img src={icon} alt="" className="size-7 rounded-md object-contain" />
       {!collapsed && <span className="truncate">{name}</span>}
     </Link>
@@ -336,8 +337,8 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       aria-label={collapsed ? item.title : undefined}
       onClick={onNavigate}
       className={cn(
-        'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
-        active ? 'relative bg-sidebar-accent font-semibold text-sidebar-accent-foreground relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary [&>svg]:text-primary-ink' : 'text-sidebar-foreground',
+        'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
+        active ? 'bg-sidebar-accent text-foreground' : 'text-sidebar-foreground/85',
         collapsed && 'mx-auto size-9 justify-center px-0',
       )}
     >
@@ -384,7 +385,7 @@ function SpaceTabs({ available, space, onChoose, collapsed }: { available: typeo
             className={cn(
               'flex items-center justify-center rounded-md text-xs font-medium transition-colors duration-150 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               collapsed ? 'mx-auto size-9' : 'h-12 flex-col gap-1 px-1',
-              selected ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'text-muted-foreground',
+              selected ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground',
             )}
           >
             <sp.icon className="size-4 shrink-0" aria-hidden="true" />

@@ -35,7 +35,7 @@ export function CallBar({ call, names, me, canSpeak, readIn }: { call: Call; nam
   if (!call.joined && call.seats.length === 0) return null
   const people = [...new Set(call.seats.map((s) => s.person))]
   return (
-    <section className="mb-2 grid gap-2 rounded-lg border bg-card px-3 py-2 shadow-sm" aria-label="The call">
+    <section className="mb-2 grid gap-2 rounded-xl border bg-card px-3 py-2 shadow-sm" aria-label="The call">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="relative flex size-3 shrink-0" aria-hidden="true">
           {call.joined && call.speaking && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />}

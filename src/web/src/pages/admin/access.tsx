@@ -39,7 +39,7 @@ export function AccessPage() {
     <>
       <PageHeader
         title="Access"
-        description="Roles say what people may do; rules give or take models, tools, sources, repositories and features. The most specific wins: a person over their groups, a group over everyone."
+        description="Roles say what people may do; rules give or take a model, a tool, a knowledge source, a repository, a feature, or a shared assistant, skill or app. The most specific wins: a person's own over their groups', a group's over everyone's."
       />
       {access.error ? (
         <QueryError error={access.error} retry={() => access.refetch()} />
@@ -131,17 +131,17 @@ function Roles({ data }: { data: AccessOverview }) {
           <Plus /> New role
         </Button>
       </div>
-      <ul className="divide-y divide-border rounded-lg border bg-card">
       {data.roles.map((r) => (
-        <li key={r.id} className="grid gap-2 px-5 py-4">
-          <div>
-            <h3 className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-semibold">
+        <Card key={r.id}>
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2">
               {r.name}
               {r.builtIn ? <Badge variant="secondary">Built-in</Badge> : <Badge variant="outline">Custom</Badge>}
               <span className="text-xs font-normal text-muted-foreground">{r.permissions.length} permissions</span>
-            </h3>
-            {r.description && <p className="text-sm text-muted-foreground">{r.description}</p>}
-          </div>
+            </CardTitle>
+            {r.description && <CardDescription>{r.description}</CardDescription>}
+          </CardHeader>
+          <CardContent className="grid gap-3">
             <ul className="flex flex-wrap gap-1.5" aria-label={`Who holds ${r.name}`}>
               {r.holders.length === 0 && <li className="text-sm text-muted-foreground">Nobody holds it.</li>}
               {r.holders.map((h) => (
@@ -186,9 +186,9 @@ function Roles({ data }: { data: AccessOverview }) {
                 </Button>
               )}
             </div>
-        </li>
+          </CardContent>
+        </Card>
       ))}
-      </ul>
       {editing && <RoleDialog data={data} role={editing === 'new' ? null : editing} template={template} onClose={() => setEditing(null)} />}
       {choosing && (
         <TemplateDialog
@@ -897,7 +897,7 @@ function Requests() {
       ) : (
         <ul className="grid gap-3" aria-label="Access requests">
           {requests.data.map((r) => (
-            <li key={r.id} className="grid gap-2 rounded-lg border bg-card p-4 text-sm">
+            <li key={r.id} className="grid gap-2 rounded-lg border p-4 text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{r.person.name}</span> asks for
                 <Badge variant="outline">{r.role ? `role ${r.role}` : `${r.resourceKind?.replace('_', ' ')} ${r.resource}`}</Badge>

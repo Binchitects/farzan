@@ -154,7 +154,7 @@ function SystemForm({ system, from, mayManage, onClose }: { system: AiSystem | n
           {text('oversight', 'Human oversight', 'Who can stop or overrule it, and how.')}
           {text('evaluation', 'Evaluation', 'How it was measured for its task, and where the results are.')}
           {system && (
-            <section aria-label="Impact assessment" className="grid gap-2 rounded-lg border bg-card p-3">
+            <section aria-label="Impact assessment" className="grid gap-2 rounded-lg border p-3">
               <Field label="Impact assessment" hint={system.impactAssessedBy ? `By ${system.impactAssessedBy}, ${new Date(system.impactAssessedAt!).toLocaleDateString()}.` : 'Whom it affects, how, and what limits the harm.'}>
                 <Textarea value={assessment} onChange={(e) => setAssessment(e.target.value)} rows={4} maxLength={8000} disabled={!mayManage} />
               </Field>
@@ -167,7 +167,7 @@ function SystemForm({ system, from, mayManage, onClose }: { system: AiSystem | n
           )}
           {system && system.missing.length > 0 && <p className="text-sm text-warning-ink">Before it is in use: {system.missing.join('; ')}.</p>}
           {system && mayManage && !system.retiredAt && (
-            <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
+            <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
               {!system.inUseSince && (
                 <Button type="button" loading={step.isPending} onClick={() => step.mutate({ path: '/in-use' })}>
                   Put into use
@@ -249,7 +249,7 @@ export function AiSystemsSection({ mayManage }: { mayManage: boolean }) {
           {v.systems.length === 0 ? (
             <p className="text-sm text-muted-foreground">The register is empty.</p>
           ) : (
-            <ul className="divide-y divide-border rounded-lg border bg-card">
+            <ul className="divide-y rounded-lg border bg-card">
               {v.systems.map((s) => (
                 <li key={s.id}>
                   <button type="button" onClick={() => setForm({ system: s, from: null })} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left text-sm hover:bg-muted/50">

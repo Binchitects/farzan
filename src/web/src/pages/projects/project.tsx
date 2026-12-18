@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { PluginPanels } from '@/plugins/plugin-page'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AppWindow, Bot, ExternalLink, FolderGit2, GitMerge, Globe2, MessageSquare, Plus, SquareSlash, SquareTerminal, Tag, Trash2, Users } from 'lucide-react'
+import { AppWindow, Bot, Clock, Coins, ExternalLink, Gauge, FolderGit2, GitMerge, Globe2, Hash, Hourglass, ListChecks, MessageSquare, Plus, SquareSlash, SquareTerminal, Tag, Target, Timer, Trash2, Users } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -257,15 +257,15 @@ function Overview({ project: p, time }: { project: Project; time: TimeWindowStat
         <>
           {r.budget && <BudgetBar budget={r.budget} />}
           <StatGrid>
-            <Stat label="Cost" value={money(t.cost)} />
-            <Stat label="Tokens" value={formatValue(t.input + t.cached + t.output, 'short')} hint={`${formatValue(t.input + t.cached, 'short')} in (${formatValue(t.cached, 'short')} cached), ${formatValue(t.output, 'short')} out`} />
-            <Stat label="Requests" value={formatValue(t.requests)} hint={`${r.models.length} model${r.models.length === 1 ? '' : 's'}`} />
-            <Stat label="People" value={formatValue(t.people)} hint={`${formatValue(t.messages)} messages`} />
-            <Stat label="Active time" value={hours(t.activeSeconds)} hint="People reading the answers and writing back (a longer break counts a minute)" />
-            <Stat label="Agent time" value={hours(t.agentSeconds)} hint="The models answering, requests at once counted once" />
-            <Stat label="Waiting" value={hours(t.waitingSeconds ?? 0)} hint="People waiting for the answers: from each question to its answer's end" />
-            <Stat label="Goals done" value={`${progress.goalsDone} of ${progress.goals}`} hint={done !== null ? `${done}% done` : 'No goals yet'} />
-            <Stat label="Tasks done" value={`${tasksDone} of ${tasksAll}`} hint={`${progress.tasksDoneInRange} in this time; ${r.merged.length} merged`} />
+            <Stat icon={Coins} label="Cost" value={money(t.cost)} />
+            <Stat icon={Hash} label="Tokens" value={formatValue(t.input + t.cached + t.output, 'short')} hint={`${formatValue(t.input + t.cached, 'short')} in (${formatValue(t.cached, 'short')} cached), ${formatValue(t.output, 'short')} out`} />
+            <Stat icon={MessageSquare} label="Requests" value={formatValue(t.requests)} hint={`${r.models.length} model${r.models.length === 1 ? '' : 's'}`} />
+            <Stat icon={Users} label="People" value={formatValue(t.people)} hint={`${formatValue(t.messages)} messages`} />
+            <Stat icon={Clock} label="Active time" value={hours(t.activeSeconds)} hint="People reading the answers and writing back (a longer break counts a minute)" />
+            <Stat icon={Timer} label="Agent time" value={hours(t.agentSeconds)} hint="The models answering, requests at once counted once" />
+            <Stat icon={Hourglass} label="Waiting" value={hours(t.waitingSeconds ?? 0)} hint="People waiting for the answers: from each question to its answer's end" />
+            <Stat icon={Target} label="Goals done" value={`${progress.goalsDone} of ${progress.goals}`} hint={done !== null ? `${done}% done` : 'No goals yet'} />
+            <Stat icon={ListChecks} label="Tasks done" value={`${tasksDone} of ${tasksAll}`} hint={`${progress.tasksDoneInRange} in this time; ${r.merged.length} merged`} />
           </StatGrid>
           {t.requests === 0 && t.messages === 0 ? (
             <EmptyState title="Nothing in this time">Its chats&apos; and sessions&apos; requests show up here within a minute.</EmptyState>
@@ -373,7 +373,7 @@ function BudgetBar({ budget: b }: { budget: NonNullable<ProjectReport['budget']>
   const near = !over && b.percent >= b.alertPercent
   const width = Math.min(100, b.percent)
   return (
-    <div className="grid gap-1.5 rounded-lg border bg-card p-3">
+    <div className="grid gap-1.5 rounded-lg border p-3">
       <div className="flex flex-wrap justify-between gap-2 text-sm">
         <span className="font-medium">
           Budget this month: {money(b.spent)} of {money(b.monthly)}
@@ -494,10 +494,10 @@ function ByHand({ human: h }: { human: ProjectReport['human'] }) {
       </CardHeader>
       <CardContent>
         <StatGrid>
-          <Stat label="By hand" value={`${h.byHandHours} h`} hint={money(h.byHandCost)} />
-          <Stat label="Done in" value={`${h.peopleHours} h`} hint={`${money(h.actualCost)}; the models worked ${h.modelHours} h`} />
-          <Stat label="Faster" value={h.faster === null ? '–' : `${h.faster}×`} hint={h.savedHours >= 0 ? `${h.savedHours} h saved` : `${-h.savedHours} h more`} />
-          <Stat label={h.savedCost >= 0 ? 'Saved' : 'Cost more'} value={money(Math.abs(h.savedCost))} hint={h.byHandCost > 0 ? `${Math.round((100 * h.actualCost) / h.byHandCost)}% of by hand` : undefined} />
+          <Stat icon={Clock} label="By hand" value={`${h.byHandHours} h`} hint={money(h.byHandCost)} />
+          <Stat icon={Timer} label="Done in" value={`${h.peopleHours} h`} hint={`${money(h.actualCost)}; the models worked ${h.modelHours} h`} />
+          <Stat icon={Gauge} label="Faster" value={h.faster === null ? '–' : `${h.faster}×`} hint={h.savedHours >= 0 ? `${h.savedHours} h saved` : `${-h.savedHours} h more`} />
+          <Stat icon={Coins} label={h.savedCost >= 0 ? 'Saved' : 'Cost more'} value={money(Math.abs(h.savedCost))} hint={h.byHandCost > 0 ? `${Math.round((100 * h.actualCost) / h.byHandCost)}% of by hand` : undefined} />
         </StatGrid>
       </CardContent>
     </Card>
@@ -535,7 +535,7 @@ function Work({ project: p }: { project: Project }) {
           {p.goals.length === 0 && <p className="text-sm text-muted-foreground">No goals yet.</p>}
           <ul className="grid gap-2" aria-label="Goals">
             {p.goals.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5">
+              <li key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5">
                 <div className="min-w-0 flex-1">
                   <bdi className={g.status === 'dropped' ? 'text-sm text-muted-foreground line-through' : 'text-sm font-medium'}>{g.title}</bdi>
                   <p className="text-xs text-muted-foreground">
@@ -1121,7 +1121,7 @@ function Settings({ project: p, onDeleted }: { project: Project; onDeleted: () =
                 <Input type="date" value={form.dueOn} onChange={(e) => setForm({ ...form, dueOn: e.target.value })} className="w-44" />
               </Field>
             </div>
-            <div className="flex items-start justify-between gap-4 rounded-lg border bg-card p-3">
+            <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
               <div className="grid gap-0.5">
                 <label htmlFor="settings-global" className="text-sm font-medium">
                   Global project
@@ -1130,7 +1130,7 @@ function Settings({ project: p, onDeleted }: { project: Project; onDeleted: () =
               </div>
               <Switch id="settings-global" checked={form.global} onCheckedChange={(v) => setForm({ ...form, global: v })} />
             </div>
-            <fieldset className="grid gap-3 rounded-lg border bg-card p-3">
+            <fieldset className="grid gap-3 rounded-lg border p-3">
               <legend className="px-1 text-sm font-medium">Monthly budget</legend>
               <div className="flex flex-wrap gap-4">
                 <Field label="Dollars a month" hint="Empty: no budget.">

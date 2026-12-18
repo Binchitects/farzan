@@ -125,7 +125,7 @@ export function PluginsPage() {
     <>
       <PageHeader
         title="Plugins"
-        description="Plugins add tools and pages, each run apart with only what you grant it. An installed one is a tool in Admin → Tools."
+        description="Tools for the chat, and plugins with code and pages of their own (each run apart, with only what you grant it). Installed, each is a tool in Admin → Tools, where you choose who may use it."
         actions={
           <>
             <input
@@ -540,7 +540,7 @@ function InstallDialog({ source, onClose, onDone }: { source: Source | null; onC
               {!!p.skills?.length && <li>Adds skills for whoever may use it: {p.skills.map((x) => `/${x.name} (${x.title})`).join(', ')}.</li>}
             </ul>
             {!!p.permissions?.length && (
-              <div className="grid gap-1 rounded-lg border bg-card p-3 text-sm">
+              <div className="grid gap-1 rounded-lg border p-3 text-sm">
                 <p className="font-medium">Installing it grants it</p>
                 <ul className="list-disc pl-4 text-muted-foreground">
                   {p.permissions.map((x) => (

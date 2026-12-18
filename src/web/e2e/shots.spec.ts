@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
-import { withTheme } from './helpers.js'
+import { withTheme } from './helpers'
 
 // Screenshots of the main pages, for design reviews and before/after pairs. Off unless SHOTS_DIR is set:
 //   SHOTS_DIR=/tmp/shots SHOTS_THEMES=light,dark E2E_PASSWORD=... E2E_CHANNEL=chrome npx playwright test shots --project=desktop
@@ -30,7 +30,7 @@ const all: [string, string][] = [
   ['admin-settings', '/admin/settings'],
   ['admin-security', '/admin/security/overview'],
   ['admin-tools', '/admin/tools'],
-  ['admin-dashboards', '/admin/dashboards'],
+  ['admin-dashboards', '/admin/monitoring/dashboards'],
   ['admin-audit', '/admin/audit'],
 ]
 

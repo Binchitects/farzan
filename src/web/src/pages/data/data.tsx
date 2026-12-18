@@ -178,7 +178,7 @@ function TablesList({ source }: { source: DataSourceBrief }) {
       </DialogHeader>
       <div className="grid max-h-[60vh] gap-3 overflow-y-auto">
         {source.tables.map((t) => (
-          <section key={t.name} aria-label={t.name} className="rounded-lg border bg-card p-3">
+          <section key={t.name} aria-label={t.name} className="rounded-lg border p-3">
             <h3 className="flex items-center gap-2 font-mono text-sm font-medium">
               {t.name}
               {t.kind !== 'table' && <Badge variant="outline">{t.kind}</Badge>}
@@ -241,7 +241,7 @@ function AnswerCard({ answer, source, onChange, onFollowUp }: { answer: Asked; s
           </>
         )}
         {answer.sql && (
-          <details className="group rounded-lg border bg-card">
+          <details className="group rounded-lg border">
             <summary className="cursor-pointer px-3 py-2 text-sm font-medium select-none">SQL</summary>
             <div className="grid gap-2 border-t p-3">
               <Textarea rows={Math.min(12, sql.split('\n').length + 1)} value={sql} onChange={(e) => setSql(e.target.value)} className="font-mono text-xs" aria-label="The SQL" spellCheck={false} />

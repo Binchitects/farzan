@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCw } from 'lucide-react'
+import { Archive, Boxes, Database, FileStack, HardDrive, RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -92,15 +92,16 @@ function Room({ r }: { r: StorageReport }) {
     <div className="grid gap-6">
       <StatGrid>
         <Stat
+          icon={HardDrive}
           label="Fullest disk"
           value={fullest ? `${Math.round(fullest.percent)}%` : '—'}
           tone={fullest?.above ? 'warning' : undefined}
           hint={fullest ? `${fullest.name} · ${size(fullest.free)} free` : 'no disk seen'}
         />
-        <Stat label="Databases" value={size(databases)} hint={plural(r.databases.list.length, 'database')} />
-        <Stat label="The chat's files" value={size(r.files.total?.bytes)} hint={r.files.total ? plural(r.files.total.count, 'file') : undefined} />
-        <Stat label="Model library" value={size(r.library.report?.bytes)} hint={r.library.report ? plural(r.library.report.files.length, 'model file') : 'not there'} />
-        <Stat label="Backups" value={r.backups.state === 'ok' ? size(r.backups.bytes) : '—'} hint={r.backups.state === 'ok' ? plural(r.backups.backups.length, 'backup') : 'not seen'} />
+        <Stat icon={Database} label="Databases" value={size(databases)} hint={plural(r.databases.list.length, 'database')} />
+        <Stat icon={FileStack} label="The chat's files" value={size(r.files.total?.bytes)} hint={r.files.total ? plural(r.files.total.count, 'file') : undefined} />
+        <Stat icon={Boxes} label="Model library" value={size(r.library.report?.bytes)} hint={r.library.report ? plural(r.library.report.files.length, 'model file') : 'not there'} />
+        <Stat icon={Archive} label="Backups" value={r.backups.state === 'ok' ? size(r.backups.bytes) : '—'} hint={r.backups.state === 'ok' ? plural(r.backups.backups.length, 'backup') : 'not seen'} />
       </StatGrid>
       {above.map((d) => (
         <Alert
@@ -207,7 +208,7 @@ function Disks({ disks, threshold }: { disks: Disk[]; threshold: number }) {
               <span className="flex items-center gap-2">
                 {d.perDay !== null && (d.perDay > 0 ? `${size(d.perDay)} a day` : d.perDay < 0 ? `${size(-d.perDay)} freed a day` : 'steady')}
                 {d.fullInDays !== null && d.fullInDays < 365 && <Badge variant={d.fullInDays < 14 ? 'warning' : 'secondary'}>full in about {Math.max(1, Math.round(d.fullInDays))} days</Badge>}
-                <Sparkline points={d.trend} className="h-6 w-24 text-primary-ink" />
+                <Sparkline points={d.trend} className="h-6 w-24 text-primary" />
               </span>
             </div>
           </div>
@@ -256,7 +257,7 @@ const roomColumns = (r: StorageReport): ColumnDef<Row>[] => [
     id: 'trend',
     header: () => <span className="sr-only">Trend</span>,
     enableSorting: false,
-    cell: ({ row: { original: row } }) => row.trend && r.trends[row.trend] && <Sparkline points={r.trends[row.trend]!} className="h-6 w-24 text-primary-ink" />,
+    cell: ({ row: { original: row } }) => row.trend && r.trends[row.trend] && <Sparkline points={r.trends[row.trend]!} className="h-6 w-24 text-primary" />,
   },
 ]
 

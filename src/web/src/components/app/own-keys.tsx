@@ -194,7 +194,7 @@ export function OwnKeys() {
         {list.data && keys.length === 0 && <p className="text-sm text-muted-foreground">No key yet.</p>}
         <ul className="grid gap-2" aria-label="Your API keys">
           {keys.map((k) => (
-            <li key={k.id} className="grid gap-1 rounded-lg border bg-card px-3 py-2">
+            <li key={k.id} className="grid gap-1 rounded-lg border px-3 py-2">
               <div className="flex min-w-0 items-center gap-2">
                 <KeyRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate text-sm font-medium">{k.name}</span>

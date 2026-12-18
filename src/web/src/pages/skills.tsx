@@ -135,7 +135,7 @@ export function SkillsPage() {
     <>
       <PageHeader
         title="Skills"
-        description="Instructions for work you ask often: type / in the chat to use one, or let the model pick it. Keep yours private, or share with groups."
+        description="Instructions for work you ask often, with parameters filled in each time: type / in the chat to use one, or let the model use it on its own when a question fits what it is for. Keep them to yourself, share them with your groups, or, as an admin, with everyone."
         actions={
           mayMake && (
             <>
@@ -519,7 +519,7 @@ function SkillForm({ saved, library, onClose }: { saved: SkillItem | null; libra
           {parameters.length === 0 && <p className="text-xs text-muted-foreground">None: a {'{{name}}'} in the instructions adds one.</p>}
           <ul className="grid gap-2" aria-label="Parameters">
             {parameters.map((p, i) => (
-              <li key={i} aria-label={p.name || 'New parameter'} className="grid gap-2 rounded-lg border bg-card p-2.5 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_minmax(0,8rem)_auto_auto] sm:items-end">
+              <li key={i} aria-label={p.name || 'New parameter'} className="grid gap-2 rounded-lg border p-2.5 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_minmax(0,8rem)_auto_auto] sm:items-end">
                 <Field label="Name">
                   <Input required maxLength={40} autoComplete="off" className="font-mono" value={p.name} onChange={(e) => setParameter(i, { name: e.target.value })} />
                 </Field>

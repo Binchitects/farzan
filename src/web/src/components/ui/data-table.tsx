@@ -233,7 +233,7 @@ export function DataTable<T extends RowData>({
                     scope="col"
                     className={cn(
                       'px-3 text-left align-middle font-medium whitespace-nowrap text-muted-foreground',
-                      compact ? 'h-8 text-xs' : 'h-9',
+                      compact ? 'h-9 text-xs' : 'h-10',
                       h.column.id === 'select' && 'w-10',
                       h.column.columnDef.meta?.className,
                     )}
@@ -265,7 +265,7 @@ export function DataTable<T extends RowData>({
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className={cn('px-3 align-middle', compact ? 'py-1' : 'py-2', cell.column.columnDef.meta?.className)}>
+                    <td key={cell.id} className={cn('px-3 align-middle', compact ? 'py-1.5' : 'py-2.5', cell.column.columnDef.meta?.className)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

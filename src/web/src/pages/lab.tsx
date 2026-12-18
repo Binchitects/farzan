@@ -100,7 +100,7 @@ export function LabPage() {
     <>
       <PageHeader
         title="Science lab"
-        description="A problem worked step by step, each computation checked by SymPy, Pint or Python and kept as a notebook."
+        description="A problem worked step by step by a model with the lab's tools: each computation done and each step checked by SymPy, Pint or Python, never taken on trust, and kept as a notebook."
       />
       {fields.error && <QueryError error={fields.error} retry={() => fields.refetch()} />}
       {fields.data && !fields.data.available && (

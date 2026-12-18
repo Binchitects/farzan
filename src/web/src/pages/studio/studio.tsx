@@ -38,7 +38,7 @@ export function StudioPage() {
     <>
       <PageHeader
         title="Automations"
-        description="Workflows that work as you: started by hand, a schedule, a webhook, GitLab, a room or a form; steps ask a model, use tools, decide and wait for your yes. Every run is kept to read and replay."
+        description="Workflows that do the work as you: started by hand, on a schedule, by a webhook, GitLab, a room's message or a form; steps that ask a model, use tools, decide, loop and wait for your yes; what they give out goes to the bell, a room, an email, a chat channel, GitLab or a file. Scheduled tasks are here too: a workflow on a schedule. Every run is kept, to read and replay."
         actions={
           <Button onClick={() => make.mutate({ name: 'A new workflow', flow: blank })} loading={make.isPending}>
             <Plus /> New workflow
@@ -82,7 +82,7 @@ export function StudioPage() {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Shared with you">
             {shared.map((w) => (
               <li key={w.id}>
-                <Link to={`/studio/${w.id}`} className="block rounded-lg border bg-card p-4 text-sm hover:bg-accent/40">
+                <Link to={`/studio/${w.id}`} className="block rounded-xl border bg-card p-4 text-sm hover:bg-accent/40">
                   <span className="font-medium">{w.name}</span>
                   <span className="block text-xs text-muted-foreground">
                     By {w.owner ?? 'someone'} · {triggerLabels[w.trigger]}
@@ -104,7 +104,7 @@ export function StudioPage() {
                   type="button"
                   disabled={make.isPending}
                   onClick={() => make.mutate({ name: t.name, description: t.description, flow: t.flow })}
-                  className="flex h-full w-full flex-col gap-1 rounded-lg border bg-card p-4 text-left text-sm transition-colors hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex h-full w-full flex-col gap-1 rounded-xl border bg-card p-4 text-left text-sm transition-colors hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <span className="flex items-center gap-2 font-medium">
                     <Icon className="size-4 text-muted-foreground" aria-hidden="true" /> {t.name}

@@ -141,7 +141,7 @@ export function RequestLogPage() {
     <>
       <PageHeader
         title="Request log"
-        description="Everyone's questions and answers, newest first, whatever became of them. Every search here is in the audit log."
+        description="Everyone's questions and the answers they got, newest first, whatever became of them: running, done, failed, stopped or refused. In the chat (as long as the chats are kept, Code Arena's sessions and rooms among them) and with API keys (Settings: Request log of API requests). Every search you make here is in the audit log."
       />
       <Tabs value={view} onValueChange={setView}>
         <TabsList className="mb-4">
@@ -303,7 +303,7 @@ function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) 
     i.durationMs !== null ? `took ${formatValue(i.durationMs, 'ms')}` : null,
   ].filter(Boolean) as string[]
   return (
-    <article className="overflow-hidden rounded-lg border bg-card" aria-label={`${name}, ${s.label.toLowerCase()}, ${when(i.at)}`}>
+    <article className="overflow-hidden rounded-xl border bg-card shadow-xs" aria-label={`${name}, ${s.label.toLowerCase()}, ${when(i.at)}`}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b bg-muted/30 px-4 py-2.5">
         <Avatar name={name} className="size-7" />
         <div className="grid min-w-0 flex-1 gap-0.5">
@@ -407,7 +407,7 @@ function Files({ label, files }: { label: string; files: LoggedFile[] }) {
       )}
       {sounds.map((f) =>
         f.contentType.startsWith('video/') ? (
-          <video key={f.id} src={f.url} controls preload="metadata" aria-label={f.name} className="max-h-64 max-w-full rounded-lg border bg-card" />
+          <video key={f.id} src={f.url} controls preload="metadata" aria-label={f.name} className="max-h-64 max-w-full rounded-lg border" />
         ) : (
           <audio key={f.id} src={f.url} controls preload="none" aria-label={f.name} className="w-full max-w-md" />
         ),
@@ -559,7 +559,7 @@ function PromptReport() {
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-3">
+    <div className="rounded-xl border bg-card p-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-xl font-semibold tabular-nums">{value}</dd>
       {note && <dd className="text-xs text-muted-foreground">{note}</dd>}

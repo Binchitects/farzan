@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, FolderGit2, Layers, ShieldCheck, Trash2 } from 'lucide-react'
+import { Download, FolderGit2, Layers, ScanSearch, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -106,7 +106,7 @@ export function SecurityPage() {
       <RepositoryOptions />
       <PageHeader
         title="Security review"
-        description="Where outside data reaches a query, command, path, fetch or HTML, judged by the model, plus scanners, known vulnerabilities and secrets. One repository or several. Read with your access; nothing is written to the code host."
+        description="Where data from outside reaches a query, a command, a path, a fetch, a deserialiser or HTML, traced and judged by the model, with the security scanners, the packages' known vulnerabilities and the secrets in the history. One repository or several at once, looked at across for what they share. Read with your own access; nothing is written to the code host."
       />
       <div className="grid gap-6">
         {/* Nothing reviewed yet: the form comes first, not a row of noughts. */}
@@ -114,10 +114,10 @@ export function SecurityPage() {
         <section aria-label="What is open">
           <StatGrid className="xl:grid-cols-6">
             {severities.map((v) => (
-              <Stat key={v} label={`Open ${v}`} value={String(openNow(v))} tone={v === 'critical' || v === 'high' ? (openNow(v) > 0 ? 'destructive' : undefined) : undefined} />
+              <Stat key={v} icon={ShieldAlert} label={`Open ${v}`} value={String(openNow(v))} tone={v === 'critical' || v === 'high' ? (openNow(v) > 0 ? 'destructive' : undefined) : undefined} />
             ))}
-            <Stat label="Repositories" value={String(latest.size)} hint="Each one's latest review" />
-            <Stat label="Running" value={String(running)} hint={`${batches.data?.length ?? 0} reviews of several`} />
+            <Stat icon={FolderGit2} label="Repositories" value={String(latest.size)} hint="Each one's latest review" />
+            <Stat icon={ScanSearch} label="Running" value={String(running)} hint={`${batches.data?.length ?? 0} reviews of several`} />
           </StatGrid>
         </section>
         )}

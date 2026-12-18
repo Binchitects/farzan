@@ -75,13 +75,13 @@ function Node({ step, loc, props }: { step: FlowStep; loc: Loc; props: CanvasPro
       onClick={() => props.onSelect?.(loc)}
       aria-pressed={chosen}
       className={cn(
-        'flex w-72 max-w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
+        'flex w-72 max-w-full items-start gap-3 rounded-xl border bg-card p-3 text-left shadow-xs transition outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
         chosen && 'border-primary ring-2 ring-primary/30',
         props.current === step.id && 'border-primary ring-4 ring-primary/40',
         ran?.status === 'failed' && 'border-destructive/60',
       )}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">

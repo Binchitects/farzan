@@ -119,7 +119,7 @@ export function AccessGroupsPanel() {
 
 function GroupCard({ group: g, joins, onJoins }: { group: AccessGroup; joins: boolean; onJoins: (on: boolean) => void }) {
   return (
-    <li className="grid gap-3 rounded-lg border bg-card p-4">
+    <li className="grid gap-3 rounded-lg border p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-0.5">
           <p className="flex flex-wrap items-center gap-2 font-medium">

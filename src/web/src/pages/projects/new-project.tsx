@@ -51,7 +51,7 @@ export function NewProjectDialog({ open, onOpenChange, mayGlobal, onMade }: { op
             <Input type="date" value={form.dueOn} onChange={(e) => setForm({ ...form, dueOn: e.target.value })} className="w-44" />
           </Field>
           {mayGlobal && (
-            <div className="flex items-start justify-between gap-4 rounded-lg border bg-card p-3">
+            <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
               <div className="grid gap-0.5">
                 <label htmlFor="project-global" className="text-sm font-medium">
                   Global project

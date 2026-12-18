@@ -124,7 +124,7 @@ export function KnowledgePage() {
     <>
       <PageHeader
         title="Knowledge"
-        description="The company's documents the chat searches, each person seeing only what they may read: code hosts, Confluence, Jira, Notion, SharePoint, WebDAV, S3, folders, websites, feeds and uploads."
+        description="The company's documents the chat searches (Company knowledge, a tool in Admin → Tools), each person only what they may read: GitLab, GitHub and Gitea, Confluence, Jira, Notion, SharePoint and OneDrive, WebDAV, S3 buckets, folders, websites, feeds, and files uploaded here (scans and pictures read by OCR)."
         actions={
           mayAdd && (
             <Button onClick={() => setAdding(true)}>

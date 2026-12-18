@@ -146,7 +146,7 @@ export function MeetingsPage() {
     <>
       <PageHeader
         title="Meetings"
-        description="Record or upload a meeting: who said what, minutes with decisions and actions, reminders, and a chat about it."
+        description="Record a meeting here, or upload one: who said what, the minutes with the decisions and the action items, a reminder for each on its day, and a chat to ask about it."
       />
       {mayUse(me.data, 'feature.speech') && (
       <Card className="mb-8">
@@ -187,7 +187,7 @@ export function MeetingsPage() {
             <li key={m.id}>
               <Link
                 to={`/meetings/${m.id}`}
-                className="grid h-full gap-1.5 rounded-lg border bg-card p-4 text-sm outline-none transition-colors hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring"
+                className="grid h-full gap-1.5 rounded-xl border bg-card p-4 text-sm shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 <span className="flex items-center gap-2">
                   <FileAudio className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />

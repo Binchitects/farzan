@@ -188,13 +188,13 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
         </>
       )}
       {['bullets', 'picture'].includes(layout) && (
-        <fieldset className="grid gap-2 rounded-lg border bg-card p-3">
+        <fieldset className="grid gap-2 rounded-lg border p-3">
           <legend className="px-1 text-sm font-medium">Picture</legend>
           <Field label="Describe it (the picture model draws it)">
             <Textarea rows={2} maxLength={1000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A rising arrow over a city at dawn, flat illustration" />
           </Field>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <label className="cursor-pointer text-primary-ink underline-offset-4 hover:underline">
+            <label className="cursor-pointer text-primary underline-offset-4 hover:underline">
               Use a picture of yours
               <input type="file" accept="image/png,image/jpeg,image/gif" className="sr-only" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
             </label>
@@ -207,7 +207,7 @@ export function SlideForm({ slide, number, sources, onSave, onClose }: { slide: 
         </fieldset>
       )}
       {layout === 'chart' && (
-        <fieldset className="grid gap-2 rounded-lg border bg-card p-3">
+        <fieldset className="grid gap-2 rounded-lg border p-3">
           <legend className="px-1 text-sm font-medium">Chart</legend>
           {sources.length > 0 ? (
             <div className="grid gap-2 sm:grid-cols-[12rem_1fr]">

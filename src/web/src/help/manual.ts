@@ -217,7 +217,6 @@ export const notInTheManual = [
   'design/own-gateway.md',
   'design/v5.9-code-review-access.md',
   'design/v5.9-rooms.md',
-  'design/ui-refresh-8.10.md',
   'core-intel/roadmap.md',
   'core-intel/standalone/architecture.md',
   'core-intel/standalone/configuration.md',

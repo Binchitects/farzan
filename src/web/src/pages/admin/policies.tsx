@@ -296,7 +296,7 @@ export function PoliciesSection({ mayManage }: { mayManage: boolean }) {
       ) : data.data.length === 0 ? (
         <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">No policy yet. Adopt the templates that apply: they name each framework's clauses they serve.</p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border bg-card">
+        <ul className="divide-y rounded-lg border bg-card">
           {data.data.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => setOpen(p.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left text-sm hover:bg-muted/50">

@@ -149,7 +149,7 @@ export function AccessReviewPage() {
                 {title}
               </h2>
               <p className="text-sm text-muted-foreground">{about}</p>
-              <ul className="divide-y divide-border rounded-lg border bg-card">
+              <ul className="divide-y rounded-lg border bg-card">
                 {rows.map((item) => (
                   <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 text-sm">
                     <div className="min-w-48 flex-1">

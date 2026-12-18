@@ -703,7 +703,7 @@ export function RisksSection({ mayManage, controls }: { mayManage: boolean; cont
                 <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} /> Closed ones too
               </label>
             </div>
-            <ul className="divide-y divide-border rounded-lg border bg-card">
+            <ul className="divide-y rounded-lg border bg-card">
               {shown.map((r) => (
                 <li key={r.id}>
                   <button type="button" onClick={() => setOpen(r.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left text-sm hover:bg-muted/50">

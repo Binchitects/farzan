@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Filter, Settings2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Calculator, ChevronDown, ChevronRight, Coins, Cpu, Filter, Gauge, Hash, Settings2, Timer, TrendingUp, Users, Wrench, X, Zap } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -172,7 +172,7 @@ export function AccountingPage() {
     <>
       <PageHeader
         title="Accounting"
-        description="What running the models cost over the time chosen against the time before, per unit of use and shared out by group, cost centre, person, project, model and kind of work. Spend is use at Settings → Prices; cost is the machine's own."
+        description="What running the models really cost over the time chosen, power, hardware and service, against the time before; what a unit of use costs; and that cost shared out to each group, cost centre, person, project, model and kind of work. Spend is the use at the prices of Settings → Prices; cost is the machine's own running cost."
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <TimeWindow value={time.range} onChange={time.set} />
@@ -234,9 +234,9 @@ export function AccountingPage() {
 
         <section aria-label="The totals">
           <StatGrid className="xl:grid-cols-4">
-            <Stat label="Running cost" value={money(running.total)} hint={<Change value={before?.totalChange ?? null} worse="up" />} />
+            <Stat icon={Calculator} label="Running cost" value={money(running.total)} hint={<Change value={before?.totalChange ?? null} worse="up" />} />
             <Stat
-
+              icon={Coins}
               label="Spend at the prices"
               value={money(used.charged)}
               hint={
@@ -245,16 +245,17 @@ export function AccountingPage() {
                 </>
               }
             />
-            <Stat label="A month at this rate" value={money(health.monthlyRunning)} hint={`Spend at the prices ${money(health.monthlyCharged)} a month`} />
+            <Stat icon={TrendingUp} label="A month at this rate" value={money(health.monthlyRunning)} hint={`Spend at the prices ${money(health.monthlyCharged)} a month`} />
             <Stat
+              icon={Cpu}
               label="GPU idle"
               value={maybe(health.idleCost, money)}
               hint={health.gpuBusy === null ? 'The GPUs not measured' : `The GPUs busy ${pct(health.gpuBusy)} of the time: the rest is room for more`}
             />
-            <Stat label="A million tokens" value={maybe(unit.perMillionTokens, money)} hint={<>{n(used.tokens)} tokens ({n(used.input)} in, {n(used.cached)} cached, {n(used.output)} out) · <Change value={before?.tokensChange ?? null} /></>} />
-            <Stat label="A request" value={maybe(unit.perRequest, money)} hint={`${n(used.requests)} requests`} />
-            <Stat label="A person" value={maybe(unit.perPerson, money)} hint={`${used.people} ${used.people === 1 ? 'person' : 'people'} used it`} />
-            <Stat label="A model hour" value={maybe(unit.perModelHour, money)} hint={`${formatValue(used.modelHours * 3600, 'dtdurations')} of the models’ time`} />
+            <Stat icon={Hash} label="A million tokens" value={maybe(unit.perMillionTokens, money)} hint={<>{n(used.tokens)} tokens ({n(used.input)} in, {n(used.cached)} cached, {n(used.output)} out) · <Change value={before?.tokensChange ?? null} /></>} />
+            <Stat icon={Zap} label="A request" value={maybe(unit.perRequest, money)} hint={`${n(used.requests)} requests`} />
+            <Stat icon={Users} label="A person" value={maybe(unit.perPerson, money)} hint={`${used.people} ${used.people === 1 ? 'person' : 'people'} used it`} />
+            <Stat icon={Gauge} label="A model hour" value={maybe(unit.perModelHour, money)} hint={`${formatValue(used.modelHours * 3600, 'dtdurations')} of the models’ time`} />
           </StatGrid>
         </section>
 
@@ -400,10 +401,10 @@ function TimeCard({ time }: { time: AccountTime }) {
       </CardHeader>
       <CardContent className="grid gap-4">
         <StatGrid>
-          <Stat label="All" value={hours(time.all.hours)} hint="The model, tools and people together" />
-          <Stat label="The model" value={hours(time.all.modelHours)} hint={share(time.all.modelHours)} />
-          <Stat label="Tools" value={hours(time.all.toolHours)} hint={share(time.all.toolHours)} />
-          <Stat label="People" value={hours(time.all.humanHours)} hint={share(time.all.humanHours)} />
+          <Stat label="All" value={hours(time.all.hours)} hint="The model, tools and people together" icon={Timer} />
+          <Stat label="The model" value={hours(time.all.modelHours)} hint={share(time.all.modelHours)} icon={Cpu} />
+          <Stat label="Tools" value={hours(time.all.toolHours)} hint={share(time.all.toolHours)} icon={Wrench} />
+          <Stat label="People" value={hours(time.all.humanHours)} hint={share(time.all.humanHours)} icon={Users} />
         </StatGrid>
         <Tabs defaultValue="people">
           <TabsList>

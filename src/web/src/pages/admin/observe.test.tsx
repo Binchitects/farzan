@@ -39,7 +39,7 @@ describe('dashboards', () => {
     const { router } = renderApp('/admin/dashboards')
     // By area, the area's own dashboard first; an area with none of them shown is left out.
     const system = await screen.findByRole('list', { name: 'System' })
-    expect(within(system).getAllByRole('link').map((l) => l.querySelector('.font-medium')?.textContent)).toEqual(['System', 'Stack Logs'])
+    expect(within(system).getAllByRole('link').map((l) => l.querySelector('.font-semibold')?.textContent)).toEqual(['System', 'Stack Logs'])
     expect(screen.queryByRole('list', { name: 'Hardware' })).toBeNull()
     await userEvent.click(await screen.findByRole('link', { name: /Stack Logs/ }))
     expect(screen.queryByText('Usage by user')).not.toBeInTheDocument()

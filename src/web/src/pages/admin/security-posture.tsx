@@ -80,8 +80,8 @@ function Loading() {
 
 function Count({ n, of, label, tone }: { n: number; of?: number; label: string; tone?: string }) {
   return (
-    <div className="rounded-lg border bg-card px-4 py-3.5">
-      <div className={`text-3xl font-bold tracking-tight tabular-nums ${tone ?? ''}`}>
+    <div className="rounded-lg border p-3">
+      <div className={`text-2xl font-semibold tabular-nums ${tone ?? ''}`}>
         {n}
         {of !== undefined && <span className="text-base font-normal text-muted-foreground"> / {of}</span>}
       </div>
@@ -105,8 +105,8 @@ export function SecurityOverviewPage() {
     <>
       <PageHeader title="Security" description="How Arena is set up, the scanners and policies in force, and what they did in the last 7 days. Each part links where it is changed." />
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Count n={n('fail')} label="Not met in the configuration" tone={n('fail') ? 'text-destructive-ink' : ''} />
-        <Count n={n('warn')} label="Met in part" tone={n('warn') ? 'text-warning-ink' : ''} />
+        <Count n={n('fail')} label="Not met in the configuration" tone={n('fail') ? 'text-destructive' : ''} />
+        <Count n={n('warn')} label="Met in part" tone={n('warn') ? 'text-warning' : ''} />
         <Count n={blocked} label="Prompts the safeguards acted on this week" />
         <Count n={injection} label="Injection signs found this week" />
       </div>

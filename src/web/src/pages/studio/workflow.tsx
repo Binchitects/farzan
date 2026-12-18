@@ -214,7 +214,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
                 }}
               />
             </div>
-            <aside className="rounded-lg border bg-card p-4" aria-label="Settings of what is chosen">
+            <aside className="rounded-xl border bg-card p-4" aria-label="Settings of what is chosen">
               {selected === 'trigger' ? (
                 <TriggerEditor
                   trigger={flow.trigger}
@@ -463,7 +463,7 @@ export function RunView({ runId, owner }: { runId: string; owner: boolean }) {
           <div className="max-h-[36rem] overflow-auto rounded-xl border">
             <FlowCanvas flow={r.flow} selected={null} ran={lastByStep(steps.slice(0, index + 1))} current={shown?.stepId} />
           </div>
-          <div className="grid content-start gap-2 rounded-lg border bg-card p-3">
+          <div className="grid content-start gap-2 rounded-xl border bg-card p-3">
             <div className="flex items-center gap-1">
               <Button size="icon-sm" variant="outline" aria-label="The step before" disabled={index <= 0} onClick={() => setAt(Math.max(0, index - 1))}>
                 <ChevronLeft />
@@ -513,7 +513,7 @@ function StepDetail({ step }: { step: Run['steps'][number] }) {
       {step.output && <AiNotice className="justify-start" />}
       {step.error && <p className="text-xs text-destructive-ink">{step.error}</p>}
       {step.link && (
-        <a href={step.link} className="flex w-fit items-center gap-1 text-xs text-primary-ink hover:underline" target={step.link.startsWith('/api/') ? undefined : '_self'}>
+        <a href={step.link} className="flex w-fit items-center gap-1 text-xs text-primary hover:underline" target={step.link.startsWith('/api/') ? undefined : '_self'}>
           <ExternalLink className="size-3" /> {step.link.startsWith('/chat/') ? 'Open its chat' : 'Open it'}
         </a>
       )}

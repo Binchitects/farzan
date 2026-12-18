@@ -62,7 +62,7 @@ export function ScorecardPage() {
     <>
       <PageHeader
         title="Scorecard"
-        description="How using AI is going, week by week, each number scored between a floor and a target. What cannot be measured is left out."
+        description="How using AI is going, week by week: each number scored between a floor and a target. What cannot be measured is left out, never counted as zero."
         actions={
           manage && (
             <>
@@ -148,7 +148,7 @@ function Trend({ values, label }: { values: (number | null)[]; label: string }) 
   if (known.length < 2) return null
   const x = (i: number) => (i / (values.length - 1)) * 100
   return (
-    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="h-8 w-full text-primary-ink" role="img" aria-label={`${label}: ${known.map(([, v]) => Math.round(v)).join(', ')}`}>
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="h-8 w-full text-primary" role="img" aria-label={`${label}: ${known.map(([, v]) => Math.round(v)).join(', ')}`}>
       <polyline fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" points={known.map(([i, v]) => `${x(i)},${30 - (v / 100) * 28}`).join(' ')} />
     </svg>
   )

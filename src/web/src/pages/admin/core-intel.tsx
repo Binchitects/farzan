@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Database, Play } from 'lucide-react'
+import { Database, FileCode2, Hash, Play, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { CodeBlock } from '@/components/app/code-block'
 import { PageHeader } from '@/components/app/page-header'
@@ -104,14 +104,15 @@ export function IndexingPage() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <StatGrid className="xl:grid-cols-4">
           <Stat
+            icon={Database}
             label="Repositories"
             value={idx.repos ?? 0}
             hint={`${idx.branches && idx.branches !== idx.repos ? `${idx.branches.toLocaleString()} branches, ` : ''}${idx.stale ? `${idx.stale} out of date` : 'all current'}`}
             tone={idx.stale ? 'warning' : undefined}
           />
-          <Stat label="Failing" value={idx.errored ?? 0} tone={idx.errored ? 'destructive' : undefined} />
-          <Stat label="Files" value={formatValue(idx.files ?? 0)} />
-          <Stat label="Symbols" value={formatValue(idx.symbols ?? 0)} />
+          <Stat icon={TriangleAlert} label="Failing" value={idx.errored ?? 0} tone={idx.errored ? 'destructive' : undefined} />
+          <Stat icon={FileCode2} label="Files" value={formatValue(idx.files ?? 0)} />
+          <Stat icon={Hash} label="Symbols" value={formatValue(idx.symbols ?? 0)} />
         </StatGrid>
         <Card>
           <CardHeader>

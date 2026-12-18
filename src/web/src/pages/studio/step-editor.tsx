@@ -80,7 +80,7 @@ function Pairs({ label, value, onChange, values }: { label: string; value: Recor
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-sm font-medium">{label}</legend>
       {entries.map(([name, v], i) => (
-        <div key={i} className="grid gap-1 rounded-lg border bg-card p-2">
+        <div key={i} className="grid gap-1 rounded-lg border p-2">
           <div className="flex gap-2">
             <Input aria-label="Header name" value={name} placeholder="Authorization" className="font-mono text-xs" onChange={(e) => rename(name, e.target.value)} />
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take out ${name}`} onClick={() => onChange(Object.fromEntries(entries.filter(([k]) => k !== name)))}>
@@ -600,7 +600,7 @@ export function TriggerEditor({ trigger, onChange, hook, onSecret }: { trigger: 
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">{trigger.kind === 'form' ? "The form's fields" : 'Fields to fill when run'}</legend>
           {fields.map((f, i) => (
-            <div key={i} className="grid gap-2 rounded-lg border bg-card p-2">
+            <div key={i} className="grid gap-2 rounded-lg border p-2">
               <div className="flex gap-2">
                 <Input aria-label="Its label" value={f.label} placeholder="Label" onChange={(e) => setField(i, { label: e.target.value })} />
                 <Input aria-label="Its name" value={f.name} placeholder="name" className="w-28 font-mono text-xs" onChange={(e) => setField(i, { name: e.target.value.replace(/[^A-Za-z0-9_]/g, '') })} />

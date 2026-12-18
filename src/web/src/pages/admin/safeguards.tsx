@@ -41,7 +41,7 @@ export function SafeguardsPage() {
     <>
       <PageHeader
         title="Safeguards"
-        description="Rules on questions, files, answers, tools and API requests: block, mask, warn, ask for a reason, log or reroute. They run top to bottom."
+        description="Rules that look at questions, files, answers, tools and API requests, and block, mask, warn, ask for a reason, log or reroute. They run top to bottom; limits on messages and pictures are under Settings → Safeguards."
       />
       {rules.error ? (
         <QueryError error={rules.error} retry={() => rules.refetch()} />

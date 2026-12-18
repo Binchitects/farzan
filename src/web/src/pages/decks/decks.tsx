@@ -77,7 +77,7 @@ export function DecksPage() {
     <>
       <PageHeader
         title="Decks"
-        description="Slides from a few words, an outline or a document, with charts from company data, in the company's look. Edit by asking; download as PowerPoint or PDF."
+        description="Slides from a few words, an outline or a document: the model writes them, with charts from the company's data and pictures from the picture model, in the company's look. Change them by asking, present them, download them as PowerPoint or PDF, or open a PowerPoint file to revise it."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -132,7 +132,7 @@ export function DecksPage() {
               />
             </Field>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <label className="cursor-pointer text-primary-ink underline-offset-4 hover:underline">
+              <label className="cursor-pointer text-primary underline-offset-4 hover:underline">
                 {file ? 'Another document' : 'From a document of yours'}
                 <input type="file" accept=".pdf,.docx,.pptx,.md,.txt,.html" className="sr-only" onChange={(e) => e.target.files?.[0] && void attach(e.target.files[0])} />
               </label>
@@ -246,7 +246,7 @@ function TemplatesForm() {
       {error && <Alert variant="destructive">{error}</Alert>}
       <ul className="grid gap-2" aria-label="Templates">
         {(list.data ?? []).map((t) => (
-          <li key={t.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+          <li key={t.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
             <span className="flex gap-0.5" aria-hidden="true">
               {['accent1', 'accent2', 'accent3', 'dk2'].map((k) => (
                 <span key={k} className="size-3 rounded-sm border" style={{ background: t.theme.colors?.[k] }} />
@@ -544,7 +544,7 @@ export function DeckPage() {
             </div>
           )}
           <form
-            className="grid gap-2 rounded-lg border bg-card p-3"
+            className="grid gap-2 rounded-xl border p-3"
             onSubmit={(e) => {
               e.preventDefault()
               if (change.trim()) ask.mutate()

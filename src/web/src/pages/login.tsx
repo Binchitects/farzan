@@ -90,7 +90,7 @@ export function LoginPage() {
       </aside>
       <main className="relative flex flex-1 items-center justify-center px-4 pt-6 pb-10 sm:p-10">
         <HelpButton open={helpOpen} onOpenChange={setHelpOpen} className="absolute top-4 right-4" />
-        <div data-keep-clear className="w-full max-w-sm rounded-lg border bg-card p-6 text-card-foreground shadow-xl sm:p-8">
+        <div data-keep-clear className="w-full max-w-sm rounded-xl border bg-card p-6 text-card-foreground shadow-xl sm:p-8">
           {step === 'password' ? (
             <PasswordStep redirect={redirect} company={company.data?.label ?? null} companyError={companyError} onTwoFactor={(r) => { setRemember(r); setStep('2fa') }} />
           ) : (
@@ -142,7 +142,7 @@ function PasswordStep({ redirect, company, companyError, onTwoFactor }: { redire
   return (
     <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby="login-title">
       <div>
-        <h1 id="login-title" className="text-2xl font-bold tracking-tight">
+        <h1 id="login-title" className="text-2xl font-semibold tracking-tight">
           Sign in
         </h1>
         <p className="mt-1 text-muted-foreground">With your account or your company directory login.</p>
@@ -195,9 +195,9 @@ function CodeStep({ redirect, remember, onBack }: { redirect: string; remember: 
     <form onSubmit={submit} noValidate className="grid gap-5" aria-labelledby="code-title">
       <div>
         <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-primary/10">
-          <ShieldCheck className="size-5 text-primary-ink" aria-hidden="true" />
+          <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
         </div>
-        <h1 id="code-title" className="text-2xl font-bold tracking-tight">
+        <h1 id="code-title" className="text-2xl font-semibold tracking-tight">
           Two-factor sign-in
         </h1>
         <p className="mt-1 text-muted-foreground">{recovery ? 'Enter one of your recovery codes.' : 'Enter the 6-digit code from your authenticator app.'}</p>

@@ -237,7 +237,7 @@ export function MemoryPage() {
     <>
       <PageHeader
         title="Memory"
-        description="What the chat and Code Arena remember for you; each answer reads the pinned notes and those that matter to its question."
+        description="What the chat and Code Arena remember for you: about you, about your projects, and the company's. Each answer reads the pinned ones and those that matter to its question."
       />
       {!v.enabled && <Alert className="mb-4">Memory is off for everyone here: answers do not read these. An admin turns it on under Settings → Chat.</Alert>}
       <div className="mb-6 flex items-start gap-2">
@@ -261,7 +261,7 @@ export function MemoryPage() {
           <CardContent>
             <ul className="grid gap-2" aria-label="Proposed memories">
               {proposals.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5 text-sm" aria-label={m.text}>
+                <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" aria-label={m.text}>
                   <span dir="auto" className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     {m.text}
                   </span>

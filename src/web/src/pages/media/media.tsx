@@ -498,7 +498,7 @@ export function MediaPage() {
     <>
       <PageHeader
         title="Media"
-        description="Pictures and vector drawings from a few words; change one by saying how, trace it to SVG, animate it."
+        description="Pictures and vector drawings from a few words; change one by saying how (all of it, or only the part you paint over), trace it into an SVG, animate it, or make it move."
       />
       <div className="grid gap-4">
         {config.data ? <CreateCard config={config.data} onStory={setStory} /> : <Skeleton className="h-40 rounded-xl" />}

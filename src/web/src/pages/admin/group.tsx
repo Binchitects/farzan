@@ -114,7 +114,7 @@ export function GroupPage() {
       </Button>
       <div className="mb-6 flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{g.name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{g.name}</h1>
           {g.description && <p className="mt-1 text-muted-foreground">{g.description}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {g.builtIn ? (

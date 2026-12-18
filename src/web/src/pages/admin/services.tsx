@@ -6,7 +6,7 @@ import type { Probe } from './ops-api'
 /** Each service: up or down, in words and an icon, with what it does and what the probe saw. */
 export function ServiceList({ services }: { services: Probe[] }) {
   return (
-    <ul className="grid divide-y-2 divide-background rounded-lg">
+    <ul className="grid divide-y rounded-lg border">
       {services.map((s) => (
         <li key={s.name} className="flex items-start gap-3 px-4 py-3">
           {s.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />}

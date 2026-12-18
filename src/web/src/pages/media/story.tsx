@@ -67,7 +67,7 @@ export function StoryList({ onOpen }: { onOpen: (id: string) => void }) {
           const cover = s.shots.find((x) => x.picture)?.picture
           return (
             <li key={s.id} className="w-56 shrink-0 snap-start">
-              <button type="button" onClick={() => onOpen(s.id)} className="grid w-full gap-1.5 rounded-lg border bg-card p-2 text-left text-sm outline-none hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring">
+              <button type="button" onClick={() => onOpen(s.id)} className="grid w-full gap-1.5 rounded-xl border bg-card p-2 text-left text-sm outline-none hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring">
                 <span className="relative block aspect-video overflow-hidden rounded-lg bg-muted">
                   {cover ? <img src={cover} alt="" loading="lazy" className="size-full object-cover" /> : <Film className="absolute inset-0 m-auto size-6 text-muted-foreground" aria-hidden="true" />}
                   {s.status === 'making' && (
@@ -162,7 +162,7 @@ export function StoryEditor({ id, config, onClose }: { id: string; config: Media
         <DialogDescription className="line-clamp-2">{s.brief}</DialogDescription>
       </DialogHeader>
       {making && (
-        <output className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm" aria-live="polite">
+        <output className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm" aria-live="polite">
           <Spinner label="Being made" /> {s.phase ?? 'Being made'}… It takes a few minutes a shot; the bell says when it is ready.
         </output>
       )}
@@ -170,7 +170,7 @@ export function StoryEditor({ id, config, onClose }: { id: string; config: Media
       {video && <FinalVideo story={s} />}
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Shots">
         {shots.map((x, i) => (
-          <li key={i} className="grid content-start gap-2 rounded-lg border bg-card p-3">
+          <li key={i} className="grid content-start gap-2 rounded-xl border bg-card p-3">
             <div className="relative aspect-video overflow-hidden rounded-lg bg-muted">
               {x.clip ? (
                 // oxlint-disable-next-line jsx-a11y/media-has-caption -- its narration is beside it, and captions are in the video

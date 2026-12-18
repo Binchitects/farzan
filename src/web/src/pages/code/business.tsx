@@ -85,7 +85,7 @@ export function BusinessMapSection() {
             <li key={s.id}>
               <Link
                 to={`/code/business/${s.id}`}
-                className="grid h-full gap-1.5 rounded-lg border bg-card p-4 text-sm outline-none transition-colors hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring"
+                className="grid h-full gap-1.5 rounded-xl border bg-card p-4 text-sm shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 <span className="flex items-center gap-2">
                   <Boxes className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />

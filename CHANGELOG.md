@@ -15,14 +15,6 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.10.1 (2026-12-18)
-
-### :sparkles: New features & Enhancements
-- **A Fluent-style interface everywhere.** A neutral grey page with white, 8 px, hairline-bordered cards and a light shadow;
-  4-6 px controls; a solid top bar; the selected sidebar item is a light highlight with a brand bar; no gradients, glow or
-  hover lift. The six calm colour themes keep their colour for the accent only (surfaces are neutral); the VS Code themes
-  keep their own colours. Secondary text and borders are darker (light and dark; the contrast tests pass). No behaviour changed.
-
 ## v8.10.0 (2026-12-17)
 
 ### :rocket: Epics and highlights

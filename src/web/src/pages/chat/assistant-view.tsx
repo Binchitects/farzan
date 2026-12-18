@@ -197,7 +197,7 @@ export function AssistantView({ assistantId, onOpenList, onNewChat }: { assistan
             ) : (
               <ul className="grid gap-1.5" aria-label="Files">
                 {a.files.map((f) => (
-                  <li key={f.id} className="flex min-w-0 items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+                  <li key={f.id} className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                     <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate font-medium">{f.fileName}</span>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatValue(f.size, 'bytes')}</span>
@@ -424,7 +424,7 @@ function About({ a, config }: { a: Assistant; config?: ChatConfig }) {
         {a.starters.length > 0 && (
           <ul className="grid gap-1" aria-label="Conversation starters">
             {a.starters.map((s) => (
-              <li key={s} dir="auto" className="rounded-lg border bg-card px-3 py-2 text-muted-foreground">
+              <li key={s} dir="auto" className="rounded-lg border px-3 py-2 text-muted-foreground">
                 {s}
               </li>
             ))}
