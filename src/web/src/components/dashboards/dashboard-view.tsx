@@ -108,7 +108,7 @@ function Section({ uid, section: s, range, tick, vars }: { uid: string; section:
   return (
     <section className="grid gap-3" aria-label={s.title}>
       {s.title && <h2 className="text-base font-semibold">{s.title}</h2>}
-      {none && <p className="rounded-lg border border-dashed bg-card px-4 py-3 text-sm text-muted-foreground">{s.emptyText}</p>}
+      {none && <p className="rounded-xl border border-dashed bg-card px-4 py-3 text-sm text-muted-foreground">{s.emptyText}</p>}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-24" hidden={none}>
         {s.panels.map((p) => (
           <div

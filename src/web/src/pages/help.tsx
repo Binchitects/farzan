@@ -180,7 +180,7 @@ function Start({ groups }: { groups: Group[] }) {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {g.pages.map((p) => (
               <li key={p.id}>
-                <Link to={`/help/${p.id}`} className="flex h-full flex-col gap-1 rounded-lg border bg-card p-4 shadow-xs outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring">
+                <Link to={`/help/${p.id}`} className="flex h-full flex-col gap-1 rounded-xl border bg-card p-4 shadow-xs outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring">
                   <span className="font-medium">{p.title}</span>
                   <span className="text-sm text-muted-foreground">{p.about}</span>
                 </Link>

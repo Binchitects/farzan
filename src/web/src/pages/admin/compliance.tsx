@@ -36,7 +36,7 @@ function ReadinessPanel({ r, label }: { r: FrameworkReadiness; label: string }) 
   const [to, setTo] = useState('')
   const query = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()
   return (
-    <section aria-labelledby="readiness" className="grid gap-3 rounded-lg border bg-card p-4">
+    <section aria-labelledby="readiness" className="grid gap-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="readiness" className="text-lg font-semibold">
           Ready for {label}: {r.score} of 100
@@ -402,7 +402,7 @@ export function CompliancePage() {
                   type="button"
                   onClick={() => setFramework(chosen ? 'all' : f.key)}
                   aria-pressed={chosen}
-                  className={cn('rounded-lg border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/50', chosen && 'border-primary ring-1 ring-primary')}
+                  className={cn('rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/50', chosen && 'border-primary ring-1 ring-primary')}
                 >
                   <div className="text-xs font-medium text-muted-foreground">{data.frameworks[f.key]}</div>
                   <div className="mt-1 text-lg font-semibold">{f.label}</div>

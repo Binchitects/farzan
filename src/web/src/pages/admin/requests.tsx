@@ -303,7 +303,7 @@ function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) 
     i.durationMs !== null ? `took ${formatValue(i.durationMs, 'ms')}` : null,
   ].filter(Boolean) as string[]
   return (
-    <article className="overflow-hidden rounded-lg border bg-card shadow-xs" aria-label={`${name}, ${s.label.toLowerCase()}, ${when(i.at)}`}>
+    <article className="overflow-hidden rounded-xl border bg-card shadow-xs" aria-label={`${name}, ${s.label.toLowerCase()}, ${when(i.at)}`}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b bg-muted/30 px-4 py-2.5">
         <Avatar name={name} className="size-7" />
         <div className="grid min-w-0 flex-1 gap-0.5">
@@ -559,7 +559,7 @@ function PromptReport() {
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-3">
+    <div className="rounded-xl border bg-card p-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-xl font-semibold tabular-nums">{value}</dd>
       {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
@@ -575,7 +575,7 @@ function Table({ title, rows, timed, split, note }: { title: string; rows: Repor
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing in this window.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr>

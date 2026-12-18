@@ -787,7 +787,7 @@ function FilesDialog({ source, onClose }: { source: KnowledgeSource | null; onCl
           }}
           onDragLeave={() => setOver(false)}
           onDrop={drop}
-          className={`grid place-items-center gap-3 rounded-lg border-2 border-dashed px-4 py-8 text-center text-sm ${over ? 'border-primary bg-primary/5' : 'border-border'}`}
+          className={`grid place-items-center gap-3 rounded-xl border-2 border-dashed px-4 py-8 text-center text-sm ${over ? 'border-primary bg-primary/5' : 'border-border'}`}
         >
           <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
           <p className="text-muted-foreground">{sending ?? 'Drop files or a folder here'}</p>

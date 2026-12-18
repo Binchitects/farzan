@@ -15,16 +15,6 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.10.1 (2026-12-18)
-
-### :sparkles: New features & Enhancements
-- **Fluent 2 look.** The interface follows Microsoft's Fluent 2 design system: neutral greys with one brand blue, 4 px
-  controls and 8 px cards and flyouts, Fluent's four elevation shadows, 32 px buttons and fields with a darker bottom edge
-  that turns brand-coloured on focus, underline tabs, a light selected row with a brand bar in the sidebar, and the Segoe UI
-  type stack (Inter where Segoe UI is not installed). The six calm colour themes keep their colour for the accent only.
-  The 8.10 restyling (flat tinted surfaces, brand-coloured sidebar, large titles) is gone; the 8.10 menu grouping,
-  repository pickers, long-text fixes, What's new tour and updated scanners and images stay.
-
 ## v8.10.0 (2026-12-17)
 
 ### :rocket: Epics and highlights

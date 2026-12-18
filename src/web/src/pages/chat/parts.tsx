@@ -338,7 +338,7 @@ export const ToolCard = memo(function ToolCard({
         </div>
       )}
       {drawing && (
-        <output className="drawing mt-2 flex aspect-square w-64 max-w-full rounded-lg border text-sm text-muted-foreground">
+        <output className="drawing mt-2 flex aspect-square w-64 max-w-full rounded-xl border text-sm text-muted-foreground">
           <button type="button" onClick={snake} className="flex size-full flex-col items-center justify-center gap-2 rounded-xl outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring">
             <ImageIcon className="size-6" aria-hidden="true" />
             <span>Drawing the picture…{ran >= 1000 && <span className="tabular-nums"> {seconds(Math.floor(ran / 1000) * 1000)}</span>}</span>
@@ -352,7 +352,7 @@ export const ToolCard = memo(function ToolCard({
               <button
                 type="button"
                 onClick={() => setViewing(i)}
-                className="block cursor-zoom-in overflow-hidden rounded-lg border outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                className="block cursor-zoom-in overflow-hidden rounded-xl border outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 aria-label={`View ${p.fileName}`}
               >
                 <img src={attachmentUrl(p.id)} alt={p.fileName} className="max-h-96 w-auto max-w-full object-contain" loading="lazy" />
@@ -363,7 +363,7 @@ export const ToolCard = memo(function ToolCard({
         </ul>
       )}
       {filming && (
-        <output className="drawing mt-2 flex aspect-video w-96 max-w-full rounded-lg border text-sm text-muted-foreground">
+        <output className="drawing mt-2 flex aspect-video w-96 max-w-full rounded-xl border text-sm text-muted-foreground">
           <button type="button" onClick={stars} className="flex size-full flex-col items-center justify-center gap-2 rounded-xl outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring">
             <Clapperboard className="size-6" aria-hidden="true" />
             <span>Making the video, a few minutes…{ran >= 1000 && <span className="tabular-nums"> {seconds(Math.floor(ran / 1000) * 1000)}</span>}</span>

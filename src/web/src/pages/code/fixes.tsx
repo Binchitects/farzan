@@ -239,7 +239,7 @@ export function ChecksView({ checks }: { checks: Checks }) {
   const s = checks.scanners
   const r = checks.review
   return (
-    <section aria-label="Checked after the change" className="grid gap-2 rounded-lg border p-3 text-sm">
+    <section aria-label="Checked after the change" className="grid gap-2 rounded-xl border p-3 text-sm">
       <h2 className="text-sm font-semibold">Checked after the change</h2>
       {checks.note && <p className="text-muted-foreground">{checks.note}</p>}
       {s && (
@@ -411,7 +411,7 @@ export function FixPage() {
             </section>
           )}
           {f.status === 'ready' && (
-            <section aria-label="Open the merge request" className="grid gap-2 rounded-lg border p-3">
+            <section aria-label="Open the merge request" className="grid gap-2 rounded-xl border p-3">
               <Field label="Its title">
                 <Input value={title ?? `Fix: ${f.title}`} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
               </Field>
@@ -422,7 +422,7 @@ export function FixPage() {
           )}
           {['ready', 'failed', 'stopped'].includes(f.status) && (
             <form
-              className="grid gap-2 rounded-lg border p-3"
+              className="grid gap-2 rounded-xl border p-3"
               onSubmit={(e) => {
                 e.preventDefault()
                 again.mutate()

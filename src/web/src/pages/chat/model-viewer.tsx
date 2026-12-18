@@ -49,7 +49,7 @@ export default function ModelViewer({ url, fileName }: { url: string; fileName: 
 
   return (
     <figure className="mt-2 grid max-w-2xl gap-1">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border bg-gradient-to-b from-muted/30 to-muted">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border bg-gradient-to-b from-muted/30 to-muted">
         <canvas
           ref={canvas}
           tabIndex={0}
