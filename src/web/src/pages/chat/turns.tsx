@@ -252,7 +252,7 @@ export function QuestionTurn({
                 </button>
               </li>
             ) : (
-              <li key={a.id} className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
+              <li key={a.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
                 <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
                 <span className="max-w-48 truncate">{a.fileName}</span>
                 <span className="text-xs text-muted-foreground">{formatValue(a.size, 'bytes')}</span>

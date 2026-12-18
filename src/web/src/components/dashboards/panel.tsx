@@ -55,7 +55,7 @@ export function PanelView({ uid, panel, range, tick, vars = {}, level = 3, onEmp
 function Frame({ panel, action, children, className, compact, level = 3 }: { panel: PanelDef; action?: ReactNode; children: ReactNode; className?: string; compact?: boolean; level?: 2 | 3 }) {
   const Heading = level === 2 ? 'h2' : 'h3'
   return (
-    <section data-panel className={cn('@container flex h-full min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs', className)} aria-label={panel.title}>
+    <section data-panel className={cn('@container flex h-full min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 shadow-xs', className)} aria-label={panel.title}>
       {(panel.title || action) && (
         <header className="flex min-h-7 items-start justify-between gap-2">
           <Heading className={cn('flex min-w-0 items-start gap-1.5 font-semibold', compact ? 'text-xs text-muted-foreground' : 'text-sm')}>

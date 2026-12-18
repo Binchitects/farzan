@@ -114,7 +114,7 @@ function ServerRow({ server: s, onEdit, onChanged }: { server: RemoteServer; onE
     onError: (e) => toast.error(errorMessage(e)),
   })
   return (
-    <section aria-label={s.name} className="grid gap-2 rounded-xl border bg-card p-3">
+    <section aria-label={s.name} className="grid gap-2 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-start gap-2">
         <Server className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="grid min-w-0 flex-1">

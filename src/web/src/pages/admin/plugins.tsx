@@ -540,7 +540,7 @@ function InstallDialog({ source, onClose, onDone }: { source: Source | null; onC
               {!!p.skills?.length && <li>Adds skills for whoever may use it: {p.skills.map((x) => `/${x.name} (${x.title})`).join(', ')}.</li>}
             </ul>
             {!!p.permissions?.length && (
-              <div className="grid gap-1 rounded-xl border bg-card p-3 text-sm">
+              <div className="grid gap-1 rounded-lg border bg-card p-3 text-sm">
                 <p className="font-medium">Installing it grants it</p>
                 <ul className="list-disc pl-4 text-muted-foreground">
                   {p.permissions.map((x) => (

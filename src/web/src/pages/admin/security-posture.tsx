@@ -80,7 +80,7 @@ function Loading() {
 
 function Count({ n, of, label, tone }: { n: number; of?: number; label: string; tone?: string }) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-3.5">
+    <div className="rounded-lg border bg-card px-4 py-3.5">
       <div className={`text-3xl font-bold tracking-tight tabular-nums ${tone ?? ''}`}>
         {n}
         {of !== undefined && <span className="text-base font-normal text-muted-foreground"> / {of}</span>}

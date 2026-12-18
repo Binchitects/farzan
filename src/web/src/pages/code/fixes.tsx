@@ -217,7 +217,7 @@ export function FixesPage() {
           <ul className="grid gap-1.5" aria-label="Your fixes">
             {fixes.data.map((f) => (
               <li key={f.id}>
-                <Link to={`/code/fixes/${f.id}`} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm hover:bg-accent/40">
+                <Link to={`/code/fixes/${f.id}`} className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm hover:bg-accent/40">
                   <Badge variant={statusTone[f.status]}>{statusLabels[f.status]}</Badge>
                   <span className="min-w-0 flex-1 truncate font-medium">{f.title}</span>
                   <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -239,7 +239,7 @@ export function ChecksView({ checks }: { checks: Checks }) {
   const s = checks.scanners
   const r = checks.review
   return (
-    <section aria-label="Checked after the change" className="grid gap-2 rounded-xl border bg-card p-3 text-sm">
+    <section aria-label="Checked after the change" className="grid gap-2 rounded-lg border bg-card p-3 text-sm">
       <h2 className="text-sm font-semibold">Checked after the change</h2>
       {checks.note && <p className="text-muted-foreground">{checks.note}</p>}
       {s && (
@@ -389,7 +389,7 @@ export function FixPage() {
           </div>
           {f.error && <Alert variant={f.status === 'failed' ? 'destructive' : 'info'}>{f.error}</Alert>}
           {f.summary && (
-            <section aria-label="What it did" className="rounded-xl border bg-card p-3 text-sm">
+            <section aria-label="What it did" className="rounded-lg border bg-card p-3 text-sm">
               <Markdown text={f.summary} />
               <AiNotice className="justify-start" />
             </section>
@@ -411,7 +411,7 @@ export function FixPage() {
             </section>
           )}
           {f.status === 'ready' && (
-            <section aria-label="Open the merge request" className="grid gap-2 rounded-xl border bg-card p-3">
+            <section aria-label="Open the merge request" className="grid gap-2 rounded-lg border bg-card p-3">
               <Field label="Its title">
                 <Input value={title ?? `Fix: ${f.title}`} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
               </Field>
@@ -422,7 +422,7 @@ export function FixPage() {
           )}
           {['ready', 'failed', 'stopped'].includes(f.status) && (
             <form
-              className="grid gap-2 rounded-xl border bg-card p-3"
+              className="grid gap-2 rounded-lg border bg-card p-3"
               onSubmit={(e) => {
                 e.preventDefault()
                 again.mutate()

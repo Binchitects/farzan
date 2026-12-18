@@ -73,7 +73,7 @@ function FindingList({ rows, label, empty }: { rows: Row[]; label: string; empty
   return (
     <ul className="grid gap-2" aria-label={label}>
       {rows.map((f) => (
-        <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
+        <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm">
           <Badge variant={severityVariant[f.severity]}>{f.severity}</Badge>
           {f.exploited && <Badge variant="destructive">known exploited</Badge>}
           {f.overdue && <Badge variant="warning">past its time to fix</Badge>}
@@ -229,7 +229,7 @@ export function SecurityPage() {
             ) : (
               <ul className="grid gap-2" aria-label="Risks accepted">
                 {d.accepted.map((f) => (
-                  <li key={f.id} className="grid gap-1 rounded-xl border bg-card p-3 text-sm">
+                  <li key={f.id} className="grid gap-1 rounded-lg border bg-card p-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={severityVariant[f.severity]}>{f.severity}</Badge>
                       <Link to={`/code/security/${f.scanId}`} className="font-medium underline-offset-2 hover:underline">

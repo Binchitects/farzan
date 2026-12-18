@@ -36,7 +36,7 @@ export function QuestionCard({ raw, onAnswer }: { raw: string; onAnswer?: (text:
   }
 
   return (
-    <section aria-label="Questions for you" className="my-3 animate-enter rounded-xl border bg-card p-4">
+    <section aria-label="Questions for you" className="my-3 animate-enter rounded-lg border bg-card p-4">
       <p className="mb-3 flex items-center gap-2 text-sm font-medium">
         <MessageCircleQuestion className="size-4 text-primary-ink" aria-hidden="true" />
         {onAnswer ? (questions.length > 1 ? 'A few questions for you' : 'A question for you') : 'Asked you'}

@@ -29,7 +29,7 @@ export function CodeGoalLine({ chat }: { chat: string }) {
   if (!g) return null
   const active = g.status === 'working' || g.status === 'paused'
   return (
-    <section aria-labelledby={heading} className={cn('flex min-w-0 items-start gap-2 rounded-xl border bg-card px-3 py-2 text-sm', g.status === 'working' && 'border-primary/40')}>
+    <section aria-labelledby={heading} className={cn('flex min-w-0 items-start gap-2 rounded-lg border bg-card px-3 py-2 text-sm', g.status === 'working' && 'border-primary/40')}>
       {g.status === 'met' ? (
         <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
       ) : active ? (

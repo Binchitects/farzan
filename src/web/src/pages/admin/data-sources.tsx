@@ -443,7 +443,7 @@ function QueriesList({ source }: { source: Source }) {
       {queries.data?.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet.</p>}
       <ul className="grid max-h-[60vh] gap-2 overflow-y-auto" aria-label="Queries">
         {(queries.data ?? []).map((q) => (
-          <li key={q.id} className="rounded-xl border bg-card p-3 text-sm">
+          <li key={q.id} className="rounded-lg border bg-card p-3 text-sm">
             <p className="text-xs text-muted-foreground">
               {new Date(q.at).toLocaleString()} · {q.person} · {q.via} · {q.error ? 'failed' : `${q.rows} ${q.rows === 1 ? 'row' : 'rows'}`} · {q.milliseconds} ms
             </p>

@@ -214,7 +214,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
                 }}
               />
             </div>
-            <aside className="rounded-xl border bg-card p-4" aria-label="Settings of what is chosen">
+            <aside className="rounded-lg border bg-card p-4" aria-label="Settings of what is chosen">
               {selected === 'trigger' ? (
                 <TriggerEditor
                   trigger={flow.trigger}
@@ -395,7 +395,7 @@ function RunsList({ id, onOpen }: { id: string; onOpen: (run: string) => void })
     <ul className="grid gap-1.5" aria-label="Runs">
       {(runs.data ?? []).map((r) => (
         <li key={r.id}>
-          <button type="button" onClick={() => onOpen(r.id)} className="flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-accent/40">
+          <button type="button" onClick={() => onOpen(r.id)} className="flex w-full items-center gap-3 rounded-lg border bg-card px-3 py-2 text-left text-sm hover:bg-accent/40">
             <Badge variant={statusTone[r.status]}>{statusLabels[r.status]}</Badge>
             <span className="flex-1">{new Date(r.startedAt).toLocaleString()}</span>
             <span className="text-xs text-muted-foreground">
@@ -463,7 +463,7 @@ export function RunView({ runId, owner }: { runId: string; owner: boolean }) {
           <div className="max-h-[36rem] overflow-auto rounded-xl border">
             <FlowCanvas flow={r.flow} selected={null} ran={lastByStep(steps.slice(0, index + 1))} current={shown?.stepId} />
           </div>
-          <div className="grid content-start gap-2 rounded-xl border bg-card p-3">
+          <div className="grid content-start gap-2 rounded-lg border bg-card p-3">
             <div className="flex items-center gap-1">
               <Button size="icon-sm" variant="outline" aria-label="The step before" disabled={index <= 0} onClick={() => setAt(Math.max(0, index - 1))}>
                 <ChevronLeft />

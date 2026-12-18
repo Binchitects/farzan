@@ -29,7 +29,7 @@ export function BotAddresses() {
       <p className="text-sm font-medium">Where the platforms reach the app</p>
       <ul className="grid gap-2">
         {bots.data.platforms.map((p) => (
-          <li key={p.name} className="grid gap-1 rounded-xl border bg-card p-3" aria-label={p.title}>
+          <li key={p.name} className="grid gap-1 rounded-lg border bg-card p-3" aria-label={p.title}>
             <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
               {p.title}
               {p.ready ? (

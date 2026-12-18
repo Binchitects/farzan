@@ -124,9 +124,9 @@ function QuickAction({ to, icon, title, description }: { to: string; icon: React
   return (
     <Link
       to={to}
-      className="group flex items-start gap-3 rounded-2xl border bg-card p-5 shadow-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="group flex items-start gap-3 rounded-lg border bg-card p-4 shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary-ink ring-1 ring-primary/15 [&_svg]:size-5">{icon}</div>
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary-ink [&_svg]:size-[18px]">{icon}</div>
       <div className="min-w-0">
         <p className="font-medium">{title}</p>
         <p className="text-[0.8125rem] text-muted-foreground">{description}</p>

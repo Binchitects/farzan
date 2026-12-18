@@ -18,10 +18,10 @@ Sections used:
 ## v8.10.1 (2026-12-18)
 
 ### :sparkles: New features & Enhancements
-- **A current, clearer interface everywhere.** Larger rounded corners, white panels with a visible border and a soft layered
-  shadow on a light grey page with a faint brand glow, a translucent top bar, pill-shaped badges, a light highlight on the
-  selected sidebar item, bold headings, a Home page of icon cards, and darker secondary text and borders for contrast
-  (light and dark, all six colour themes; the contrast tests still pass). No behaviour changed.
+- **A Fluent-style interface everywhere.** A neutral grey page with white, 8 px, hairline-bordered cards and a light shadow;
+  4-6 px controls; a solid top bar; the selected sidebar item is a light highlight with a brand bar; no gradients, glow or
+  hover lift. The six calm colour themes keep their colour for the accent only (surfaces are neutral); the VS Code themes
+  keep their own colours. Secondary text and borders are darker (light and dark; the contrast tests pass). No behaviour changed.
 
 ## v8.10.0 (2026-12-17)
 

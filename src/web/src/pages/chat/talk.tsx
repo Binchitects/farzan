@@ -41,7 +41,7 @@ export function TalkBar({ state, onEnd }: { state: TalkState; onEnd: () => void 
   if (state === 'off') return null
   const active = state === 'hearing' || state === 'speaking'
   return (
-    <div className="mb-2 flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm shadow-sm" data-talk={state}>
+    <div className="mb-2 flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm" data-talk={state}>
       <span className="relative flex size-3 shrink-0" aria-hidden="true">
         {active && <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />}
         <span className={cn('relative inline-flex size-3 rounded-full', state === 'listening' || state === 'starting' ? 'bg-muted-foreground' : 'bg-primary')} />

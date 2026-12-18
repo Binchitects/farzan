@@ -161,7 +161,7 @@ function SignedIn({ me }: { me: Me }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/60 bg-background/75 px-3 backdrop-blur-xl sm:px-5">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border bg-card px-3 sm:px-5">
           <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
@@ -336,8 +336,8 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       aria-label={collapsed ? item.title : undefined}
       onClick={onNavigate}
       className={cn(
-        'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
-        active ? 'relative bg-sidebar-accent font-semibold text-sidebar-accent-foreground [&>svg]:text-primary-ink' : 'text-sidebar-foreground',
+        'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
+        active ? 'relative bg-sidebar-accent font-semibold text-sidebar-accent-foreground relative before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary [&>svg]:text-primary-ink' : 'text-sidebar-foreground',
         collapsed && 'mx-auto size-9 justify-center px-0',
       )}
     >

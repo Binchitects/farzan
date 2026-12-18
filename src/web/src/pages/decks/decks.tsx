@@ -246,7 +246,7 @@ function TemplatesForm() {
       {error && <Alert variant="destructive">{error}</Alert>}
       <ul className="grid gap-2" aria-label="Templates">
         {(list.data ?? []).map((t) => (
-          <li key={t.id} className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
+          <li key={t.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
             <span className="flex gap-0.5" aria-hidden="true">
               {['accent1', 'accent2', 'accent3', 'dk2'].map((k) => (
                 <span key={k} className="size-3 rounded-sm border" style={{ background: t.theme.colors?.[k] }} />
@@ -544,7 +544,7 @@ export function DeckPage() {
             </div>
           )}
           <form
-            className="grid gap-2 rounded-xl border bg-card p-3"
+            className="grid gap-2 rounded-lg border bg-card p-3"
             onSubmit={(e) => {
               e.preventDefault()
               if (change.trim()) ask.mutate()

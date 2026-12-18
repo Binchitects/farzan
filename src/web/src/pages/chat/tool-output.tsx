@@ -173,7 +173,7 @@ export function ToolOutput({ text, value, args, failed }: { text: string; value:
     body = (
       <ol className="grid gap-3" aria-label="What each sub-agent found">
         {agents.map((a, i) => (
-          <li key={i} className="grid gap-1.5 rounded-xl border bg-card p-3">
+          <li key={i} className="grid gap-1.5 rounded-lg border bg-card p-3">
             <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
               {a.title}
               <span className="text-xs font-normal text-muted-foreground">

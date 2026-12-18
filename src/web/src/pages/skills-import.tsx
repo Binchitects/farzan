@@ -197,7 +197,7 @@ function PreviewRow({ skill: s, action, name, onAction, onName }: { skill: Skill
   const label = `/${s.name}`
   const nameOk = slashName.test(name.trim())
   return (
-    <li className="grid gap-2 rounded-xl border bg-card p-3 text-sm" aria-label={label}>
+    <li className="grid gap-2 rounded-lg border bg-card p-3 text-sm" aria-label={label}>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-mono [overflow-wrap:anywhere]">{label}</span>
         <span dir="auto" className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
