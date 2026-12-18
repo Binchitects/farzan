@@ -74,7 +74,7 @@ function ConnectionRow({ connection: c, onChanged }: { connection: Connection; o
     onError: (e) => toast.error(errorMessage(e)),
   })
   return (
-    <li className="grid gap-2 rounded-lg border bg-card p-3" aria-label={c.title}>
+    <li className="grid gap-2 rounded-xl border bg-card p-3" aria-label={c.title}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{c.title}</span>
         {c.connected ? <Badge variant="success">Connected</Badge> : <Badge variant="secondary">Not connected</Badge>}

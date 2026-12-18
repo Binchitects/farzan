@@ -30,7 +30,7 @@ export function SlideExtras({
   const change = (i: number, patch: Partial<SlideShape>) => onShapes(shapes.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   return (
     <>
-      <fieldset className="grid gap-3 rounded-lg border bg-card p-3">
+      <fieldset className="grid gap-3 rounded-xl border bg-card p-3">
         <legend className="px-1 text-sm font-medium">Shapes</legend>
         <p className="text-xs text-muted-foreground">
           Shapes of your own over the slide. Place and size are in percent of the slide; a colour is one of the look’s (accent1 to accent6, tx1, tx2, bg1, bg2) or #RRGGBB.

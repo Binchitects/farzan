@@ -18,10 +18,10 @@ Sections used:
 ## v8.10.1 (2026-12-18)
 
 ### :sparkles: New features & Enhancements
-- **A standard, clearer interface everywhere.** Pages sit on a light grey background and every card, tile and list is a white panel with a
-  visible border; the selected item in the sidebar is a light highlight with a marker (not a solid blue block); titles are
-  regular headings; secondary text and borders are darker for contrast (light and dark, all six colour themes; the
-  contrast tests still pass); the Home page's starting points are cards with an icon. No behaviour changed.
+- **A current, clearer interface everywhere.** Larger rounded corners, white panels with a visible border and a soft layered
+  shadow on a light grey page with a faint brand glow, a translucent top bar, pill-shaped badges, a light highlight on the
+  selected sidebar item, bold headings, a Home page of icon cards, and darker secondary text and borders for contrast
+  (light and dark, all six colour themes; the contrast tests still pass). No behaviour changed.
 
 ## v8.10.0 (2026-12-17)
 

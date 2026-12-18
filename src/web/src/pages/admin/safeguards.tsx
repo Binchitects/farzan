@@ -143,7 +143,7 @@ function Rules({ data }: { data: RulesResponse }) {
       ) : (
         <ol className="grid gap-2" aria-label="Rules, in their order">
           {data.rules.map(({ rule, week }, i) => (
-            <li key={rule.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2.5">
+            <li key={rule.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-3 py-2.5">
               <div className="flex flex-col">
                 <Button variant="ghost" size="icon-sm" className="size-6" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${rule.name} up`}>
                   <ArrowUp />
@@ -534,7 +534,7 @@ function Chart() {
 
 function EventRow({ e }: { e: SafeguardEvent }) {
   return (
-    <li className="grid gap-1 rounded-lg border bg-card px-3 py-2 text-sm">
+    <li className="grid gap-1 rounded-xl border bg-card px-3 py-2 text-sm">
       <p className="flex flex-wrap items-center gap-1.5">
         <span className="font-medium">{e.ruleName}</span>
         <Badge variant={e.outcome === 'blocked' && !e.monitor ? 'destructive' : 'outline'}>{e.monitor ? `would be ${e.outcome}` : e.outcome}</Badge>

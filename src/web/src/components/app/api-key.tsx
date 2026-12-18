@@ -57,7 +57,7 @@ function CacheChoice() {
   const explain = `The same request again with your key, within ${hours(c.ttlHours)}, is answered from the cache: no cost, and the response says x-arena-cache: hit. For scripts and FAQ bots that ask the same thing.`
   if (c.mode === 'all') return <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{explain} An admin turned it on for every key.</p>
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border bg-card px-3 py-2">
+    <div className="flex items-start justify-between gap-3 rounded-xl border bg-card px-3 py-2">
       <div className="grid gap-0.5">
         <span id="answer-cache-label" className="text-sm font-medium">
           Answer repeated requests from the cache
@@ -137,7 +137,7 @@ export function ApiKey({ onNewKey }: { onNewKey?: (key: string) => void } = {}) 
           <ul className="grid gap-2">
             {d.keys.length === 0 && <li className="text-sm text-muted-foreground">No key yet. Make one to use the API.</li>}
             {d.keys.map((k) => (
-              <li key={k.alias + k.preview} className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2">
+              <li key={k.alias + k.preview} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2">
                 <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
                 <code className="font-mono text-[0.8125rem]">{k.preview ?? k.alias}</code>
                 {k.blocked && <Badge variant="destructive">Blocked</Badge>}

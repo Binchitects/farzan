@@ -14,7 +14,7 @@
  * state (good, warning, critical) and always come with an icon and a label.
  */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.75rem;
   --background: oklch(0.975 0.002 250);
   --foreground: oklch(0.2 0.015 260);
   --card: oklch(1 0 0);
@@ -1187,12 +1187,13 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   /* Three radii only: 6 px controls (md), 8 px containers (lg), full for pills. The larger steps are the container's. */
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
-  --radius-3xl: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
   /* A hairline shadow under cards and controls; the larger ones are for what floats (menus, dialogs). */
-  --shadow-xs: 0 1px 2px 0 color-mix(in oklch, var(--foreground) 7%, transparent);
-  --shadow-sm: 0 1px 3px 0 color-mix(in oklch, var(--foreground) 10%, transparent), 0 1px 2px -1px color-mix(in oklch, var(--foreground) 10%, transparent);
+  --shadow-xs: 0 1px 2px 0 color-mix(in oklch, var(--foreground) 6%, transparent);
+  --shadow-sm: 0 1px 2px 0 color-mix(in oklch, var(--foreground) 5%, transparent), 0 4px 14px -4px color-mix(in oklch, var(--foreground) 9%, transparent);
+  --shadow-md: 0 2px 4px 0 color-mix(in oklch, var(--foreground) 5%, transparent), 0 12px 28px -8px color-mix(in oklch, var(--foreground) 16%, transparent);
 }
 
 @layer base {
@@ -1223,6 +1224,9 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* A soft brand glow behind the page: depth without noise. */
+    background-image: radial-gradient(70rem 32rem at 90% -12%, color-mix(in oklch, var(--primary) 8%, transparent), transparent 62%), radial-gradient(48rem 26rem at -10% 0%, color-mix(in oklch, var(--primary) 5%, transparent), transparent 60%);
+    background-attachment: fixed;
     font-feature-settings: 'cv11', 'ss01';
     font-size: 0.875rem;
     line-height: 1.5;
@@ -1782,6 +1786,11 @@ main :is(a, button):is(.bg-card.border):not([disabled]) {
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
 }
 main :is(a, button):is(.bg-card.border):not([disabled]):hover {
-  border-color: color-mix(in oklch, var(--primary) 55%, var(--border));
-  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 10%, transparent);
+  border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+@media (prefers-reduced-motion: no-preference) {
+  main :is(a, button):is(.bg-card.border):not([disabled]):hover {
+    transform: translateY(-1px);
+  }
 }

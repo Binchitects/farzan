@@ -36,7 +36,7 @@ function ReadinessPanel({ r, label }: { r: FrameworkReadiness; label: string }) 
   const [to, setTo] = useState('')
   const query = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()
   return (
-    <section aria-labelledby="readiness" className="grid gap-3 rounded-lg border bg-card p-4">
+    <section aria-labelledby="readiness" className="grid gap-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="readiness" className="text-lg font-semibold">
           Ready for {label}: {r.score} of 100
@@ -211,7 +211,7 @@ function AccessReviews({ mayStart }: { mayStart: boolean }) {
       </div>
       {reviews.data?.length === 0 && <p className="text-sm text-muted-foreground">No review yet.</p>}
       {(reviews.data?.length ?? 0) > 0 && (
-        <ul className="divide-y divide-border rounded-lg border bg-card">
+        <ul className="divide-y divide-border rounded-xl border bg-card">
           {reviews.data!.slice(0, 8).map((r) => {
             const state = reviewState(r, now)
             return (
@@ -402,7 +402,7 @@ export function CompliancePage() {
                   type="button"
                   onClick={() => setFramework(chosen ? 'all' : f.key)}
                   aria-pressed={chosen}
-                  className={cn('rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/50', chosen && 'border-primary ring-1 ring-primary')}
+                  className={cn('rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50', chosen && 'border-primary ring-1 ring-primary')}
                 >
                   <div className="text-xs font-medium text-muted-foreground">{data.frameworks[f.key]}</div>
                   <div className="mt-1 text-lg font-semibold">{f.label}</div>
@@ -455,7 +455,7 @@ export function CompliancePage() {
               {data.checks.map((c) => {
                 const s = STATES[c.state]
                 return (
-                  <li key={c.id} className="flex gap-3 rounded-lg border bg-card p-3 text-sm">
+                  <li key={c.id} className="flex gap-3 rounded-xl border bg-card p-3 text-sm">
                     <s.icon className={cn('mt-0.5 size-4 shrink-0', s.tone)} aria-label={s.label} />
                     <div className="min-w-0">
                       <div className="font-medium">{c.title}</div>
@@ -476,7 +476,7 @@ export function CompliancePage() {
                 </h2>
                 <p className="text-sm text-muted-foreground">Each kind of data and record, how long it stays, and what removes it (Settings → Data retention).</p>
               </div>
-              <dl className="divide-y divide-border rounded-lg border bg-card text-sm">
+              <dl className="divide-y divide-border rounded-xl border bg-card text-sm">
                 {data.retention!.map((r) => (
                   <div key={r.what} className="grid gap-1 p-3 sm:grid-cols-[16rem_1fr]">
                     <dt className="font-medium">{r.what}</dt>

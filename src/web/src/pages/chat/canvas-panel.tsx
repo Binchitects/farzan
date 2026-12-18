@@ -223,7 +223,7 @@ function NewCanvas({ chatId, kind, onCancel, onMade }: { chatId: string; kind: '
     }
   }
   return (
-    <form onSubmit={submit} className="grid gap-2 rounded-lg border bg-card p-3" aria-label={kind === 'code' ? 'New code' : kind === 'slides' ? 'New slides' : 'New document'}>
+    <form onSubmit={submit} className="grid gap-2 rounded-xl border bg-card p-3" aria-label={kind === 'code' ? 'New code' : kind === 'slides' ? 'New slides' : 'New document'}>
       <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'code' ? 'File name, e.g. rename_photos.py' : 'Title'} aria-label="Title" autoFocus maxLength={200} />
       {kind === 'code' && <Input value={language} onChange={(e) => setLanguage(e.target.value)} placeholder="Language, e.g. python" aria-label="Language" maxLength={40} />}
       <div className="flex justify-end gap-2">

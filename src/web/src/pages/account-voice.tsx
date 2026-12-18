@@ -247,7 +247,7 @@ function Speed({ settings: v, onChange }: { settings: VoiceSettings; onChange: (
 function ReadAloud({ settings: v, disabled, onChange }: { settings: VoiceSettings; disabled: boolean; onChange: (on: boolean) => void }) {
   const id = useId()
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border bg-card px-3 py-2">
+    <div className="flex items-start justify-between gap-3 rounded-xl border bg-card px-3 py-2">
       <div className="grid gap-0.5">
         <span id={id} className="text-sm font-medium">
           Read answers aloud in Talk

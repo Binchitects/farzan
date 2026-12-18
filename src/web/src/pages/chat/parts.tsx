@@ -220,7 +220,7 @@ export const ToolCard = memo(function ToolCard({
   const canvas = result?.status === 'complete' ? result.details?.canvas : undefined
   return (
     <div className="my-2">
-      <Collapsible.Root open={open} onOpenChange={setOpen} className="animate-enter overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-sm">
+      <Collapsible.Root open={open} onOpenChange={setOpen} className="animate-enter overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-sm">
         <Collapsible.Trigger className="group flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset">
           <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-ink">
             <Icon className="size-3.5" aria-hidden="true" />
@@ -338,7 +338,7 @@ export const ToolCard = memo(function ToolCard({
         </div>
       )}
       {drawing && (
-        <output className="drawing mt-2 flex aspect-square w-64 max-w-full rounded-lg border bg-card text-sm text-muted-foreground">
+        <output className="drawing mt-2 flex aspect-square w-64 max-w-full rounded-xl border bg-card text-sm text-muted-foreground">
           <button type="button" onClick={snake} className="flex size-full flex-col items-center justify-center gap-2 rounded-xl outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring">
             <ImageIcon className="size-6" aria-hidden="true" />
             <span>Drawing the picture…{ran >= 1000 && <span className="tabular-nums"> {seconds(Math.floor(ran / 1000) * 1000)}</span>}</span>
@@ -363,7 +363,7 @@ export const ToolCard = memo(function ToolCard({
         </ul>
       )}
       {filming && (
-        <output className="drawing mt-2 flex aspect-video w-96 max-w-full rounded-lg border bg-card text-sm text-muted-foreground">
+        <output className="drawing mt-2 flex aspect-video w-96 max-w-full rounded-xl border bg-card text-sm text-muted-foreground">
           <button type="button" onClick={stars} className="flex size-full flex-col items-center justify-center gap-2 rounded-xl outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring">
             <Clapperboard className="size-6" aria-hidden="true" />
             <span>Making the video, a few minutes…{ran >= 1000 && <span className="tabular-nums"> {seconds(Math.floor(ran / 1000) * 1000)}</span>}</span>
@@ -393,7 +393,7 @@ export const ToolCard = memo(function ToolCard({
       {made.length > 0 && (
         <ul className="stagger mt-2 flex flex-wrap gap-2" aria-label="Files made">
           {made.map((f) => (
-            <li key={f.id} className="flex min-w-0 items-center gap-1 rounded-lg border bg-card py-1 pr-1 pl-2.5 text-sm">
+            <li key={f.id} className="flex min-w-0 items-center gap-1 rounded-xl border bg-card py-1 pr-1 pl-2.5 text-sm">
               <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               {f.kind === 'text' && onOpenFile ? (
                 <button type="button" onClick={() => onOpenFile(f.fileName)} className="min-w-0 truncate font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring" aria-label={`Open ${f.fileName} in the Files panel`}>
@@ -416,7 +416,7 @@ export const ToolCard = memo(function ToolCard({
         <button
           type="button"
           onClick={() => openCanvas(canvas.id)}
-          className="mt-2 flex max-w-full items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="mt-2 flex max-w-full items-center gap-2 rounded-xl border bg-card px-2.5 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
           aria-label={`Open ${canvas.title} in the canvas`}
         >
           <FilePen className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />

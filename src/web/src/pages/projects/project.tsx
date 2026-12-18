@@ -373,7 +373,7 @@ function BudgetBar({ budget: b }: { budget: NonNullable<ProjectReport['budget']>
   const near = !over && b.percent >= b.alertPercent
   const width = Math.min(100, b.percent)
   return (
-    <div className="grid gap-1.5 rounded-lg border bg-card p-3">
+    <div className="grid gap-1.5 rounded-xl border bg-card p-3">
       <div className="flex flex-wrap justify-between gap-2 text-sm">
         <span className="font-medium">
           Budget this month: {money(b.spent)} of {money(b.monthly)}
@@ -535,7 +535,7 @@ function Work({ project: p }: { project: Project }) {
           {p.goals.length === 0 && <p className="text-sm text-muted-foreground">No goals yet.</p>}
           <ul className="grid gap-2" aria-label="Goals">
             {p.goals.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5">
+              <li key={g.id} className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5">
                 <div className="min-w-0 flex-1">
                   <bdi className={g.status === 'dropped' ? 'text-sm text-muted-foreground line-through' : 'text-sm font-medium'}>{g.title}</bdi>
                   <p className="text-xs text-muted-foreground">
@@ -1121,7 +1121,7 @@ function Settings({ project: p, onDeleted }: { project: Project; onDeleted: () =
                 <Input type="date" value={form.dueOn} onChange={(e) => setForm({ ...form, dueOn: e.target.value })} className="w-44" />
               </Field>
             </div>
-            <div className="flex items-start justify-between gap-4 rounded-lg border bg-card p-3">
+            <div className="flex items-start justify-between gap-4 rounded-xl border bg-card p-3">
               <div className="grid gap-0.5">
                 <label htmlFor="settings-global" className="text-sm font-medium">
                   Global project
@@ -1130,7 +1130,7 @@ function Settings({ project: p, onDeleted }: { project: Project; onDeleted: () =
               </div>
               <Switch id="settings-global" checked={form.global} onCheckedChange={(v) => setForm({ ...form, global: v })} />
             </div>
-            <fieldset className="grid gap-3 rounded-lg border bg-card p-3">
+            <fieldset className="grid gap-3 rounded-xl border bg-card p-3">
               <legend className="px-1 text-sm font-medium">Monthly budget</legend>
               <div className="flex flex-wrap gap-4">
                 <Field label="Dollars a month" hint="Empty: no budget.">

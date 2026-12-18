@@ -222,7 +222,7 @@ export function SoaSection({ mayManage, controls }: { mayManage: boolean; contro
               <input type="checkbox" checked={undecided} onChange={(e) => setUndecided(e.target.checked)} /> Not decided only
             </label>
           </div>
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
               <thead className="border-b text-left text-xs text-muted-foreground">
                 <tr>

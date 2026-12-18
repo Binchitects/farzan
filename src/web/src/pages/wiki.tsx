@@ -311,7 +311,7 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
       {(where === 'all' || where === 'knowledge') && f.knowledge.length > 0 && (
         <ResultList title="Documents" icon={<FileText className="size-4" />}>
           {f.knowledge.map((h) => (
-            <li key={`${h.documentId}-${h.line}`} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+            <li key={`${h.documentId}-${h.line}`} className="grid gap-1 rounded-xl border bg-card px-4 py-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Link to={`/wiki/documents/${h.documentId}`} className="min-w-0 truncate font-medium underline-offset-2 hover:underline">
                   {h.title}
@@ -335,7 +335,7 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
       {(where === 'all' || where === 'code') && f.meaning.length > 0 && (
         <ResultList title="Near in meaning" icon={<Code2 className="size-4" />}>
           {f.meaning.map((h, i) => (
-            <li key={`${h.repoId}-${h.path}-${h.line}-${i}`} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+            <li key={`${h.repoId}-${h.path}-${h.line}-${i}`} className="grid gap-1 rounded-xl border bg-card px-4 py-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <FileLink repoId={h.repoId} repo={h.repo} path={h.path} line={h.line} />
                 <Badge variant="outline">
@@ -351,7 +351,7 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
       {(where === 'all' || where === 'packs') && (f.packs?.length ?? 0) > 0 && (
         <ResultList title="Knowledge packs" icon={<Package className="size-4" />}>
           {f.packs!.map((h, i) => (
-            <li key={`${h.source}-${h.docPath}-${i}`} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+            <li key={`${h.source}-${h.docPath}-${i}`} className="grid gap-1 rounded-xl border bg-card px-4 py-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {h.url ? (
                   <a href={h.url} target="_blank" rel="noreferrer" className="min-w-0 truncate font-medium underline-offset-2 hover:underline">
@@ -373,7 +373,7 @@ function Results({ found, where, filters, go }: { found: ReturnType<typeof useQu
       {(where === 'all' || where === 'data') && f.data.length > 0 && (
         <ResultList title="Data" icon={<Database className="size-4" />}>
           {f.data.map((h) => (
-            <li key={`${h.sourceId}-${h.table}`} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+            <li key={`${h.sourceId}-${h.table}`} className="grid gap-1 rounded-xl border bg-card px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm font-medium">{h.table}</span>
                 <Badge variant="outline">{h.source}</Badge>
@@ -451,7 +451,7 @@ function CodeResults({ hits, page, filters, go }: { hits: CodeHit[]; page: CodeP
       {hits.length > 0 && (
         <ol aria-label="Code matches" start={first} className="grid gap-2">
           {hits.map((h, i) => (
-            <li key={`${h.repoId}-${h.path}-${h.line}-${i}`} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+            <li key={`${h.repoId}-${h.path}-${h.line}-${i}`} className="grid gap-1 rounded-xl border bg-card px-4 py-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <FileLink repoId={h.repoId} repo={h.repo} path={h.path} line={h.line} />
                 {h.kind === 'symbol' ? (

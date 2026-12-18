@@ -127,7 +127,7 @@ function AgentPanel({ index, part, work, status, open, onOpenChange, onOpenFile,
   const thinking = running && !work?.text && steps.every((s) => s.result !== undefined)
   return (
     <li aria-label={title} className="min-w-0">
-      <Collapsible.Root open={open} onOpenChange={onOpenChange} className={cn('overflow-hidden rounded-lg border bg-card', running && 'border-primary/50')}>
+      <Collapsible.Root open={open} onOpenChange={onOpenChange} className={cn('overflow-hidden rounded-xl border bg-card', running && 'border-primary/50')}>
         <Collapsible.Trigger className="group flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-sm transition-colors outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset">
           <StatusIcon status={status} />
           <span className="shrink-0 text-muted-foreground tabular-nums">{index + 1}.</span>

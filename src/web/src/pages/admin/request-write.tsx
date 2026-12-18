@@ -197,7 +197,7 @@ export function WriteReport({ filters, focus, onClose }: { filters: LogFilters; 
             </p>
           )}
           {report && (
-            <section aria-label="The report" className="grid gap-2 rounded-lg border bg-card px-4 py-3">
+            <section aria-label="The report" className="grid gap-2 rounded-xl border bg-card px-4 py-3">
               <p className="text-xs text-muted-foreground">
                 {report.lines.toLocaleString()} lines, {report.window}
                 {report.filters ? `; ${report.filters}` : ''}
