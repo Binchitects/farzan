@@ -39,7 +39,7 @@ import urllib.request
 REQUIRED_TOOLS = [
     "find_symbol", "find_references", "search_code", "get_file",
     "index_status", "which_repo", "repo_map", "impact_of",
-    "docs_lookup", "docs_search", "docs_get", "docs_find",
+    "docs_lookup", "docs_search", "docs_get", "docs_find", "docs_related",
     "docs_verify", "docs_contracts", "code_contracts",
 ]
 

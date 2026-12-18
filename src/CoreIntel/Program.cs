@@ -16,7 +16,7 @@ public static class Program
     static readonly string[] Commands_ =
         ["embed", "index", "index-local", "retrieval-eval", "backup", "kpi", "status", "verify", "resolve", "graph-eval", "serve", "flush-acl", "pack", "user", "healthcheck"];
 
-    static readonly string[] PackCommands = ["build", "list", "install", "info", "remove", "update", "index", "renew"];
+    static readonly string[] PackCommands = ["build", "list", "install", "info", "remove", "update", "index", "renew", "links"];
 
     static readonly string[] UserCommands = ["add", "list", "passwd", "role", "disable", "enable"];
 
@@ -89,6 +89,8 @@ public static class Program
             .Opt("--index-url", "Published pack index JSON", required: true)),
         "pack renew" => Where(new ArgSpec($"{Prog} pack renew")
             .Opt("--work-dir", "Where the advisories' sources and pages are kept between renewals (default: beside the packs)")),
+        "pack links" => new ArgSpec($"{Prog} pack links").Positional("file", help: "A .kpack file")
+            .Opt("--out", "Write the pack with its link table here instead of changing FILE"),
         "pack index" => Where(new ArgSpec($"{Prog} pack index").Opt("--out", "Index JSON file to write", required: true)
             .Opt("--base-url", "Where the packs will be SERVED from.", required: true)
             .Positional("name", optional: true, help: "Only this pack (default: all)")),
@@ -181,6 +183,7 @@ public static class Program
                     "pack remove" => Cli.Commands.PackRemove(a),
                     "pack update" => Cli.Commands.PackUpdate(a),
                     "pack renew" => Cli.Commands.PackRenew(a),
+                    "pack links" => Cli.Commands.PackLinks(a),
                     _ => Cli.Commands.PackIndex(a),
                 };
             }

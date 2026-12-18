@@ -336,6 +336,7 @@ public static class PackBuilder
         FlushEmbeddings(conn, pending, embedFn, cache);
         var (symbols, skipped) = InsertSymbols(conn, source, workDir, docIds, null);
         var affected = WriteAffected(conn, source, workDir);
+        LinkBuilder.Rebuild(conn);
         tx.Commit();
         PackFormat.WriteMeta(conn, MetaFor(source, version, commit, docIds.Count, chunkTotal, symbols, skipped, affected));
     }
@@ -528,6 +529,7 @@ public static class PackBuilder
         }
         InsertSymbols(conn, source, workDir, docIds, changed);
         var affected = WriteAffected(conn, source, workDir);
+        LinkBuilder.Rebuild(conn); // links depend on every page and symbol: always recomputed, never carried over
         var chunkTotal = Convert.ToInt64(Sql.Scalar(conn, "SELECT count(*) FROM chunks"));
         var symbolTotal = Convert.ToInt64(Sql.Scalar(conn, "SELECT count(*) FROM api_symbols"));
         tx.Commit();

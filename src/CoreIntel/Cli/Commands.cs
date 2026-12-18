@@ -1191,6 +1191,19 @@ public static class Commands
         return 0;
     }
 
+    /// <summary>The link table written into a pack that was built without one (no model, no embedding).</summary>
+    public static int PackLinks(Parsed a)
+    {
+        var file = a.Pos("file")!;
+        if (!File.Exists(file)) throw new BuildError($"no such pack: {file}");
+        var target = a.Get("out") is { Length: > 0 } o ? o : file;
+        if (target != file) File.Copy(file, target, overwrite: true);
+        var started = NowF();
+        var (links, linked) = LinkBuilder.AddTo(target);
+        Out.WriteLine($"{target}: {links} links between {linked} pages in {Math.Round(NowF() - started, 1)} s");
+        return 0;
+    }
+
     public static int PackIndex(Parsed a)
     {
         var dest = PacksDirFor(a);

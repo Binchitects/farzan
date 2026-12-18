@@ -28,6 +28,9 @@ public sealed class Pack(string name, string path, SqliteConnection conn, Dictio
     public Dictionary<string, string> Facets => _facets ??= PackFormat.ParseFacets(Meta.GetValueOrDefault("facets"));
     Dictionary<string, string>? _facets;
     /// <summary>Whether it is an advisories pack, with a table of what each advisory affects.</summary>
+    public bool HasLinks => _hasLinks ??= Sql.Scalar(Conn, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'doc_links'") is long n && n > 0;
+    bool? _hasLinks;
+
     public bool HasAffected => _hasAffected ??= Sql.Scalar(Conn, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'affected'") is long n && n > 0;
     bool? _hasAffected;
     public void Dispose() => Conn.Dispose();
@@ -410,7 +413,7 @@ public static class PackStore
             var row = rows[0];
             var text = Decompress(row.Bytes("content"));
             int len = PyStr.Len(text);
-            return Attributed(pack, new JsonObject
+            var doc = new JsonObject
             {
                 ["doc_path"] = PyJson.From(row["path"]),
                 ["title"] = PyJson.From(row["title"]),
@@ -419,7 +422,71 @@ public static class PackStore
                 ["text"] = PyStr.Prefix(text, maxChars),
                 ["truncated"] = len > maxChars,
                 ["full_length"] = len,
-            });
+            };
+            if (pack.HasLinks && Query(pack, """
+                SELECT (SELECT count(*) FROM doc_links WHERE src = d.id) AS o, (SELECT count(*) FROM doc_links WHERE dst = d.id) AS i
+                FROM docs d WHERE d.path = ?
+                """, docPath) is [var counts] && (counts.Long("o") > 0 || counts.Long("i") > 0))
+                doc["related"] = new JsonObject
+                {
+                    ["links_to"] = counts.Long("o"), ["linked_from"] = counts.Long("i"),
+                    ["note"] = "docs_related(doc_path) lists them, each with where it comes from.",
+                };
+            return Attributed(pack, doc);
+        }
+        return null;
+    }
+
+    // --- related pages ---------------------------------------------------------------
+
+    /// <summary>How sure a link is, in the words the code graph uses.</summary>
+    static string HowSure(string kind) => kind == LinkBuilder.KindLink ? "strong" : "likely";
+
+    /// <summary>
+    /// The pages a page links to and the pages that link to it, from the pack's own references (<c>doc_links</c>): a
+    /// "strong" one is a link the page makes, a "likely" one a name the page uses that another page documents. Null when
+    /// no pack holds the page; a pack built before links answers with a note instead of rows.
+    /// </summary>
+    public static JsonObject? Related(IReadOnlyList<Pack> packs, string pathOrName, string? lang = null, string? source = null, int limit = 20)
+    {
+        foreach (var pack in packs)
+        {
+            if (!string.IsNullOrEmpty(source) && !string.Equals(pack.Name, source, StringComparison.OrdinalIgnoreCase)) continue;
+            var found = Query(pack, "SELECT id, path, title, url FROM docs WHERE path = ?", pathOrName);
+            if (found.Count == 0)
+            {
+                // A name: the page that documents it, by the same authority order docs_lookup uses.
+                var hit = LookupSymbol([pack], pathOrName, lang, 1).FirstOrDefault();
+                if (hit is not null) found = Query(pack, "SELECT id, path, title, url FROM docs WHERE path = ?", hit["doc_path"]!.GetValue<string>());
+            }
+            if (found.Count == 0) continue;
+            var doc = found[0];
+            var result = new JsonObject
+            {
+                ["doc_path"] = PyJson.From(doc["path"]), ["title"] = PyJson.From(doc["title"]), ["url"] = PyJson.From(doc["url"]),
+            };
+            if (!pack.HasLinks)
+            {
+                result["links_to"] = new JsonArray(); result["linked_from"] = new JsonArray();
+                result["note"] = $"Pack {pack.Name} was built before links were recorded; it has them from its next weekly build. Use docs_search for related pages.";
+                return Attributed(pack, result);
+            }
+            JsonArray Side(string sql)
+            {
+                var arr = new JsonArray();
+                foreach (var r in Query(pack, sql, doc.Long("id"), (long)limit))
+                    arr.Add(new JsonObject
+                    {
+                        ["doc_path"] = PyJson.From(r["path"]), ["title"] = PyJson.From(r["title"]), ["url"] = PyJson.From(r["url"]),
+                        ["how_sure"] = HowSure(r.Str("kind")), ["times"] = r.Long("n"),
+                    });
+                return arr;
+            }
+            const string cols = "d.path, d.title, d.url, l.kind, l.n";
+            result["links_to"] = Side($"SELECT {cols} FROM doc_links l JOIN docs d ON d.id = l.dst WHERE l.src = ? ORDER BY (l.kind = 'link') DESC, l.n DESC, d.path LIMIT ?");
+            result["linked_from"] = Side($"SELECT {cols} FROM doc_links l JOIN docs d ON d.id = l.src WHERE l.dst = ? ORDER BY (l.kind = 'link') DESC, l.n DESC, d.path LIMIT ?");
+            result["note"] = "strong: the page links to it; likely: the page uses a name that page documents. Neither says the pages agree: read them (docs_get).";
+            return Attributed(pack, result);
         }
         return null;
     }

@@ -41,6 +41,7 @@ the stack.
 | `docs_lookup` | Exact API name → the page that *defines* it |
 | `docs_find` | *"Which cmdlet writes objects to CSV?"* — by description |
 | `docs_search` · `docs_get` | Concepts, then the whole page |
+| `docs_related` | The pages a page links to and the pages that link to it, each marked strong or likely |
 | `docs_contracts` | Paste a file → header, library, DLL and IRQL of every API it calls |
 | `docs_verify` | Check a draft you already wrote; reports only contradictions |
 
@@ -72,7 +73,7 @@ tools ([README](README.md#issues-and-the-wiki)):
 | `scope_list` · `scope_current` | The scopes the person may use; the one this session is locked to, with its repositories and refs |
 | `scope_use` | Locks the session (with the stateless MCP revision: the key) to another scope (or none), only when the person asks |
 
-**42 tools in total**. The first twenty are contract-tested against a live
+**43 tools in total**. The first twenty are contract-tested against a live
 server — see [Checking it](#checking-it); the merge request tools against a
 fake GitLab in the tests, and against the test GitLab's seeded merge requests.
 

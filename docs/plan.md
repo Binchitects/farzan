@@ -1019,6 +1019,21 @@ Intel (packs, scopes, retrieval), what it costs to index and to query, and
 what we would measure it against (the check questions of the packs). Reading
 papers and repos is free; any download or index run needs a yes.
 
+**Review written (2026-12-18):** [graphrag-brightkb-review.md](design/graphrag-brightkb-review.md). Outcome:
+GraphRAG Zero is Microsoft's proprietary, no-LLM-at-index technique (skip the product, adapt the idea);
+BrightKB is a separate local fact-lookup product with unknown licence (skip; the name needs the user's
+confirmation, BRIGHT benchmark or LazyGraphRAG may have been meant). Measured on the grc pack: exact link
+tables recover 0.67 of curated related controls against 0.18 for vector top 10 and 0.25 for an embedding
+graph. Order: 1 benchmark harness, 2 `doc_links` per pack, 3 `docs_related`, 4 compiled kNN/cluster step,
+5 `docs_overview`, 6 optional local-LLM cluster summaries.
+
+**Built 2026-12-18 (items 1-3, uncommitted until reviewed):** `doc_links` table written on every pack build and by
+`core-intel pack links` on an existing pack (additive; pack format version unchanged), `docs_related` tool (43 tools now),
+`links` counts in `docs_get`, and the retrieval benchmark `tools/pack-links-bench.py`; measured in
+[pack-links.md](measurements/pack-links.md): linked-from pages recall 0.63 (grc) and 0.38 (security) of the expected pages
+against 0.20 and 0.05 for plain search, for +1% pack size. Still open: the model arms of the benchmark (need the embedder
+and local model), the weekly build with links on the 530 k-chunk packs, items 4-6.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,

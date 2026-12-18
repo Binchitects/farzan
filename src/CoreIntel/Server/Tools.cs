@@ -395,6 +395,9 @@ public sealed partial class Tools
     public JsonNode? DocsGet(string docPath, string? source, int maxChars = 60000) =>
         RunPacks(opened => (JsonNode?)PackStore.GetDoc(opened, docPath, source, maxChars));
 
+    public JsonNode? DocsRelated(string pathOrName, string? source, string? lang, int limit = 20) =>
+        RunPacks(opened => (JsonNode?)PackStore.Related(opened, pathOrName, lang, source, limit));
+
     public JsonNode DocsSearch(string query, string? lang, int limit = 10) => RunPacks(opened =>
     {
         var selected = PackStore.SelectPacks(opened, lang);
@@ -470,6 +473,7 @@ public sealed partial class Tools
             case "docs_contracts": return DocsContracts(a.Str("source"));
             case "docs_verify": return DocsVerify(a.Str("text"));
             case "docs_get": return DocsGet(a.Str("doc_path"), a.OptStr("source"));
+            case "docs_related": return DocsRelated(a.Str("doc_path"), a.OptStr("source"), a.OptStr("lang"));
             case "docs_lookup": return DocsLookup(a.Str("name"), a.OptStr("lang"));
             case "docs_search": return DocsSearch(a.Str("query"), a.OptStr("lang"));
         }

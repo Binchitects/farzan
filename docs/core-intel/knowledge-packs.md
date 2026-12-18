@@ -17,6 +17,7 @@ they cannot reach the private index even by mistake.
 | `docs` | one row per page: title, canonical URL, zstd-compressed body |
 | `chunks` | heading-aware slices, each carrying its heading trail |
 | `api_symbols` | exact name → page + anchor, from the upstream project's own index |
+| `doc_links` | the links a page's own text makes to other pages (see [Links between pages](#links-between-pages)); absent in a pack built before 8.11 |
 | `docs_fts` | FTS5 terms for lexical search |
 | `vec_bin` | 96 bytes/chunk — the coarse Hamming pass |
 | `vec_i8` | 768 bytes/chunk — read only to rescore the coarse pass's candidates |
@@ -24,6 +25,28 @@ they cannot reach the private index even by mistake.
 float32 vectors would be 3072 bytes per chunk. At a million chunks that is the
 difference between a ~96 MB scan and a ~3 GB one, which is what makes a pack a
 file you download rather than a service you host.
+
+## Links between pages
+
+A page says things about other pages: a Markdown link, or a name another page documents (`AC-2`, `CWE-79`, `CreateFileW`).
+Every build records them in `doc_links` (source page, target page, `link` or `ref`, how many times), with no model and
+no guessing: a `link` is a Markdown link to a page of the pack (a relative path or the page's own URL), which `docs_related`
+calls **strong**; a `ref` is a name the page uses that exactly one other page documents (case-sensitive, not an ordinary
+word, never a name two pages document), **likely**. A page keeps its 24 best outgoing links, links first, then the most
+often named, then the rarest target. The table is recomputed on every build, full or incremental (it depends on every
+page and symbol), adds about 1% to a pack, and takes about a second per 10 MB of text.
+
+`docs_related(doc_path or name)` answers both ways: the pages a page links to (`links_to`) and the pages that link to it
+(`linked_from`); `docs_get` says how many of each a page has. A pack built before links has none and says so; add them
+to a copy of a pack without rebuilding or embedding anything:
+
+```bash
+core-intel pack links packs/grc-1.0.kpack --out grc-with-links.kpack
+```
+
+What it is worth, measured on the NIST SP 800-53 pages: the pages that link to a control hold 63% of the controls it lists
+as related, against 20% for the ten nearest pages by meaning ([measured](../measurements/pack-links.md)).
+Related is not the same as agreeing: read the page before relying on it.
 
 ## Which operating system an API arrived in
 
