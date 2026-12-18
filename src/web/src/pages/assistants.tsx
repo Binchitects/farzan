@@ -84,7 +84,7 @@ export function AssistantsPage() {
 function AssistantCard({ a }: { a: AssistantSummary }) {
   const navigate = useNavigate()
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-lg bg-muted/60 p-4" aria-label={a.name}>
+    <li className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4" aria-label={a.name}>
       <div className="flex min-w-0 items-start gap-3">
         <AssistantIcon icon={a.icon} color={a.color} size="lg" />
         <div className="grid min-w-0 flex-1 gap-0.5">

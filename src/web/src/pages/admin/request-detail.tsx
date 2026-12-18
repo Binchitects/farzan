@@ -98,7 +98,7 @@ interface Run {
 function Fold({ label, icon, children, open = false }: { label: ReactNode; icon?: ReactNode; children: () => ReactNode; open?: boolean }) {
   const [shown, setShown] = useState(open)
   return (
-    <div className="rounded-lg bg-muted/60">
+    <div className="rounded-lg border bg-card">
       <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium" aria-expanded={shown} onClick={() => setShown(!shown)}>
         <ChevronRight className={`size-4 transition-transform ${shown ? 'rotate-90' : ''}`} aria-hidden="true" />
         {icon}
@@ -166,7 +166,7 @@ function Sent({ m, shown }: { m: StepMessage; shown: Set<string> }) {
       </Fold>
     )
   return (
-    <div className="grid gap-2 rounded-lg bg-muted/60 px-3 py-2">
+    <div className="grid gap-2 rounded-lg border bg-card px-3 py-2">
       <Badge variant="outline" className="w-fit">
         {m.role}
       </Badge>
@@ -238,7 +238,7 @@ function ChatAnswer({ d }: { d: ChatDetail }) {
             )}
           </Fold>
         ) : (
-          <div key={s.id} className="grid gap-2 rounded-lg bg-muted/60 px-3 py-2">
+          <div key={s.id} className="grid gap-2 rounded-lg border bg-card px-3 py-2">
             <p className="text-xs text-muted-foreground">
               {[s.model, when(s.at), s.completionTokens !== null ? `${s.completionTokens.toLocaleString()} out` : null].filter(Boolean).join(' · ')}
             </p>

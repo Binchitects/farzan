@@ -63,7 +63,7 @@ export function PluginRuntimePanel({ id, name, may }: { id: string; name: string
   if (!s) return null
   const own = mine.data?.find((p) => p.name === name)
   return (
-    <div className="grid gap-2 rounded-lg bg-muted/60 p-3 text-xs" data-plugin-state={s.state}>
+    <div className="grid gap-2 rounded-lg border bg-card p-3 text-xs" data-plugin-state={s.state}>
       <div className="flex flex-wrap items-center gap-2">
         {s.state === 'on' ? <Badge variant="success">On</Badge> : s.state === 'tripped' ? <Badge variant="destructive">Turned itself off</Badge> : <Badge variant="outline">Off</Badge>}
         {s.publisher ? <Badge variant="outline"><ShieldCheck className="size-3" aria-hidden /> Signed by {s.publisher}</Badge>

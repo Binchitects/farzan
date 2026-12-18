@@ -117,7 +117,7 @@ export function PushDevices() {
             {devices.length > 0 && (
               <ul className="grid gap-2" aria-label="Devices with push notifications">
                 {devices.map((d) => (
-                  <li key={d.id} className="flex items-center gap-3 rounded-lg bg-muted/60 p-3" aria-label={d.device ?? 'A device'}>
+                  <li key={d.id} className="flex items-center gap-3 rounded-lg border bg-card p-3" aria-label={d.device ?? 'A device'}>
                     <Smartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       <span className="flex flex-wrap items-center gap-2 text-sm font-medium">

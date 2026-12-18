@@ -15,6 +15,14 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.10.1 (2026-12-18)
+
+### :sparkles: New features & Enhancements
+- **A standard, clearer interface everywhere.** Pages sit on a light grey background and every card, tile and list is a white panel with a
+  visible border; the selected item in the sidebar is a light highlight with a marker (not a solid blue block); titles are
+  regular headings; secondary text and borders are darker for contrast (light and dark, all six colour themes; the
+  contrast tests still pass); the Home page's starting points are cards with an icon. No behaviour changed.
+
 ## v8.10.0 (2026-12-17)
 
 ### :rocket: Epics and highlights

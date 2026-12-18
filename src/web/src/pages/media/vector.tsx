@@ -163,7 +163,7 @@ const repeats = [
 function MotionRow({ m, kinds, parts, onChange, onRemove }: { m: Motion; kinds: VectorConfig['kinds']; parts: string[]; onChange: (m: Motion) => void; onRemove: () => void }) {
   const repeat = m.repeat ?? (['spin', 'orbit', 'float', 'bounce', 'sway', 'swing', 'wave', 'pulse', 'heartbeat', 'blink', 'color'].includes(m.kind) ? 'loop' : 'once')
   return (
-    <li className="grid gap-1.5 rounded-lg bg-muted/60 p-2">
+    <li className="grid gap-1.5 rounded-lg border bg-card p-2">
       <div className="flex items-center gap-1.5">
         <Select value={m.target} onValueChange={(target) => onChange({ ...m, target })}>
           <SelectTrigger className="h-8 min-w-0 flex-1" aria-label="What moves">

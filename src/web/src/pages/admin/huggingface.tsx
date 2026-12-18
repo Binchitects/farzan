@@ -495,7 +495,7 @@ export function DownloadsCard({ onAdd }: { onAdd: (source: ModelSource) => void 
           // A snapshot is added by its folder; a GGUF download by its model (not its vision projector).
           const model = d.kind === 'speech' ? undefined : d.snapshot ? { library: d.snapshot } : (d.files.find((f) => !/mmproj/i.test(f.path)) ?? d.files[0])
           return (
-            <div key={d.id} className="grid gap-1.5 rounded-lg bg-muted/60 p-3">
+            <div key={d.id} className="grid gap-1.5 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{d.repo}</span>
                 <Badge variant={d.state === 'done' ? 'success' : d.state === 'failed' ? 'destructive' : d.state === 'paused' ? 'outline' : 'secondary'}>

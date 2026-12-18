@@ -114,7 +114,7 @@ function Objectives({ checks, mayManage }: { checks: CheckResult[]; mayManage: b
   return (
     <div className="grid gap-3">
       {(data.data ?? []).length > 0 && (
-        <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
+        <ul className="divide-y divide-border rounded-lg border bg-card text-sm">
           {data.data!.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
               <span className="min-w-48 flex-1 font-medium">{o.title}</span>
@@ -200,7 +200,7 @@ function Reviews({ mayManage }: { mayManage: boolean }) {
         {mayManage && <Button onClick={() => setOpen('new')}>Draw up the inputs and record a review</Button>}
       </div>
       {(data.data ?? []).length > 0 && (
-        <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
+        <ul className="divide-y divide-border rounded-lg border bg-card text-sm">
           {data.data!.map((r) => (
             <li key={r.id}>
               <button type="button" onClick={() => setOpen(r)} className="flex w-full flex-wrap items-center gap-x-3 p-3 text-left hover:bg-muted/50">
@@ -220,7 +220,7 @@ function Reviews({ mayManage }: { mayManage: boolean }) {
               <DialogDescription>{open === 'new' ? 'Its inputs as the system stands now, then who took part, the minutes and the decisions.' : `Took part: ${open.attendees}`}</DialogDescription>
             </DialogHeader>
             <div className="grid max-h-[68vh] gap-4 overflow-y-auto pr-1 text-sm">
-              <div className="rounded-lg bg-muted/60 p-3">
+              <div className="rounded-lg border bg-card p-3">
                 {open === 'new' ? inputs.data ? <Markdown text={inputs.data.inputs} /> : <Skeleton className="h-40" /> : <Markdown text={open.inputs} />}
               </div>
               {open === 'new' ? (
@@ -286,7 +286,7 @@ function Requests({ mayManage }: { mayManage: boolean }) {
   return (
     <div className="grid gap-3">
       {(data.data ?? []).length > 0 && (
-        <ul className="divide-y-2 divide-background rounded-lg bg-muted/60 text-sm">
+        <ul className="divide-y divide-border rounded-lg border bg-card text-sm">
           {data.data!.map((r) => (
             <li key={r.id} className="grid gap-2 p-3">
               <div className="flex flex-wrap items-center gap-x-3">

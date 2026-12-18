@@ -175,7 +175,7 @@ export function DataRequestsSection({ mayAnswer }: { mayAnswer: boolean }) {
       </div>
       {requests.data?.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       {(requests.data?.length ?? 0) > 0 && (
-        <ul className="divide-y-2 divide-background rounded-lg bg-muted/60">
+        <ul className="divide-y divide-border rounded-lg border bg-card">
           {requests.data!.map((r) => (
             <RequestRow key={r.id} r={r} mayAnswer={mayAnswer} />
           ))}

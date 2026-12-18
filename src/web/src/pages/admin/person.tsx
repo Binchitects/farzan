@@ -404,7 +404,7 @@ function ApiKeyCard({ p, keys, onSecret, mayChange }: { p: Person; keys: PersonD
         <ul className="grid gap-2">
           {keys.length === 0 && <li className="text-sm text-muted-foreground">No API key.</li>}
           {keys.map((k) => (
-            <li key={k.alias + k.preview} className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+            <li key={k.alias + k.preview} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
               <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
               <code className="font-mono text-[0.8125rem]">{k.preview ?? k.alias}</code>
               {k.blocked && <Badge variant="destructive">Blocked</Badge>}

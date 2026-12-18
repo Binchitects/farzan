@@ -131,7 +131,7 @@ function SignedIn({ me }: { me: Me }) {
       </a>
       {/* The column stretches with the page (its background never ends); the panel inside stays in view. */}
       <aside
-        className={cn('hidden shrink-0 border-r-0 bg-[color-mix(in_oklch,var(--primary)_6%,var(--sidebar))] text-sidebar-foreground transition-[width] duration-200 md:block', collapsed ? 'w-14' : 'w-60')}
+        className={cn('hidden shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:block', collapsed ? 'w-14' : 'w-60')}
         aria-label="Sidebar"
       >
         <div className="sticky top-0 flex h-dvh flex-col">
@@ -337,7 +337,7 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       onClick={onNavigate}
       className={cn(
         'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium transition-[color,background-color,scale] duration-150 hover:bg-sidebar-accent active:scale-[0.98] [&>svg]:transition-transform hover:[&>svg]:scale-110',
-        active ? 'bg-primary font-semibold text-primary-foreground' : 'text-sidebar-foreground/85',
+        active ? 'relative bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary' : 'text-sidebar-foreground',
         collapsed && 'mx-auto size-9 justify-center px-0',
       )}
     >

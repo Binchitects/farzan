@@ -171,7 +171,7 @@ function Job({ job: j, onMove, moving }: { job: RecalculationJob; onMove?: (to: 
   const before = j.requestsBefore + j.answersBefore
   const after = j.requestsAfter + j.answersAfter
   return (
-    <article className="grid gap-2 rounded-lg bg-muted/60 px-4 py-3 text-sm" aria-label={`${j.apply ? 'Recalculation' : 'Dry run'}, ${s.label.toLowerCase()}`}>
+    <article className="grid gap-2 rounded-lg border bg-card px-4 py-3 text-sm" aria-label={`${j.apply ? 'Recalculation' : 'Dry run'}, ${s.label.toLowerCase()}`}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={s.variant}>{s.label}</Badge>
         <span className="font-medium">{j.apply ? 'Recalculation' : 'Dry run'}</span>

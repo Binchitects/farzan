@@ -165,7 +165,7 @@ function Live({ panelId, chatId, onClose }: { panelId: string; chatId: string; o
       <div className="grid max-h-[60vh] gap-2 overflow-y-auto pe-1">
         <ol className="grid gap-2" aria-label="What the panel said">
           {p.turns.map((t, i) => (
-            <li key={i} className="rounded-lg bg-muted/60 p-2 text-sm">
+            <li key={i} className="rounded-lg border bg-card p-2 text-sm">
               <span className="font-medium">{t.speaker}</span> <span className="text-xs text-muted-foreground">round {t.round}</span>
               <p className="mt-0.5 whitespace-pre-wrap">{t.text}</p>
             </li>
@@ -262,7 +262,7 @@ export function PanelBar({ chatId }: { chatId: string | undefined }) {
   if (!chatId || !working || shown) return null
   const { done, total, round } = progressOf(working)
   return (
-    <section aria-label="A panel at work" className="grid gap-1.5 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+    <section aria-label="A panel at work" className="grid gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm">
       <div className="flex items-center gap-2">
         <Users className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">

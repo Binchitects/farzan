@@ -163,7 +163,7 @@ function SupplierForm({ supplier, from, mayManage, onClose }: { supplier: Suppli
             <Textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} rows={2} maxLength={4000} />
           </Field>
           {supplier && mayManage && !supplier.retiredAt && (
-            <div className="grid gap-2 rounded-lg bg-muted/60 p-3">
+            <div className="grid gap-2 rounded-lg border bg-card p-3">
               <Field label="Review: what was found">
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
               </Field>
@@ -241,7 +241,7 @@ export function SuppliersSection({ mayManage }: { mayManage: boolean }) {
           {v.suppliers.length === 0 ? (
             <p className="text-sm text-muted-foreground">The register is empty.</p>
           ) : (
-            <ul className="divide-y-2 divide-background rounded-lg bg-muted/60">
+            <ul className="divide-y divide-border rounded-lg border bg-card">
               {v.suppliers.map((s) => (
                 <li key={s.id}>
                   <button type="button" onClick={() => setForm({ supplier: s, from: null })} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left text-sm hover:bg-muted/50">

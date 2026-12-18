@@ -92,7 +92,7 @@ function SpeakerRow({ s, onChange, me }: { s: MeetingSpeaker; onChange: (body: {
   const [find, setFind] = useState('')
   const people = useQuery(sharingPeopleQuery(find))
   return (
-    <li className="grid gap-1.5 rounded-lg bg-muted/60 p-2.5 text-sm" aria-label={s.name}>
+    <li className="grid gap-1.5 rounded-lg border bg-card p-2.5 text-sm" aria-label={s.name}>
       <div className="flex items-center gap-2">
         <UserRound className={cn('size-4 shrink-0', voice(s.speaker))} aria-hidden="true" />
         <Input
@@ -306,7 +306,7 @@ export function MeetingPage() {
               <CardContent className="grid gap-3">
                 <ul className="grid gap-2" aria-label="The action items">
                   {d.actions.map((a) => (
-                    <li key={a.id} className="grid gap-1.5 rounded-lg bg-muted/60 p-2.5 text-sm" aria-label={a.text}>
+                    <li key={a.id} className="grid gap-1.5 rounded-lg border bg-card p-2.5 text-sm" aria-label={a.text}>
                       <label className="flex items-start gap-2">
                         <input
                           type="checkbox"

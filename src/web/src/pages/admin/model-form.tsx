@@ -713,7 +713,7 @@ function GpuPicker({ gpus, value, onChange, error }: { gpus: { index: number; na
 
 export function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className="grid min-w-0 gap-4 rounded-lg bg-muted/60 p-4">
+    <fieldset className="grid min-w-0 gap-4 rounded-lg border bg-card p-4">
       <legend className="px-1 text-sm font-medium">{title}</legend>
       {description && <p className="-mt-2 text-xs text-muted-foreground">{description}</p>}
       {children}

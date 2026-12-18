@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Card({ className, ...props }: ComponentProps<'section'>) {
-  return <section className={cn('flex min-w-0 flex-col gap-3 rounded-lg bg-muted/60 py-3.5 text-card-foreground', className)} {...props} />
+  return <section className={cn('flex min-w-0 flex-col gap-3 rounded-lg border bg-card py-4 text-card-foreground shadow-xs', className)} {...props} />
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<'div'>) {

@@ -115,7 +115,7 @@ function Open({ taken, close, opened }: { taken: Account[]; close: () => void; o
   const choices = (kind === 'person' ? subjects.data?.people : subjects.data?.groups)?.filter((s) => !taken.some((a) => a.subjectId === s.id)) ?? []
   return (
     <form
-      className="flex flex-wrap items-end gap-3 rounded-lg bg-muted/60 p-3"
+      className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3"
       onSubmit={(e) => {
         e.preventDefault()
         open.mutate()
@@ -191,7 +191,7 @@ function Chosen({ account, mayWrite, refresh }: { account: Account; mayWrite: bo
     </Field>
   )
   return (
-    <section aria-label={account.name} className="grid gap-4 rounded-lg bg-muted/60 p-3">
+    <section aria-label={account.name} className="grid gap-4 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-medium">{account.name}</h3>
         {mayWrite && (

@@ -43,17 +43,17 @@ export function HomePage() {
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {greeting()}, {first}
         </h1>
         <p className="mt-1 text-muted-foreground">What would you like to do?</p>
       </div>
       <PluginPanels slot="home.card" />
       <section aria-labelledby="get-started" className="grid gap-3">
-        <h2 id="get-started" className="text-sm font-semibold text-muted-foreground">
+        <h2 id="get-started" className="text-base font-semibold">
           Get started
         </h2>
-        <div className="grid gap-x-8 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {startersFor(me).map(({ to, title, description, Icon }) => (
             <QuickAction key={to} to={to} icon={<Icon />} title={title} description={description} />
           ))}
@@ -124,9 +124,9 @@ function QuickAction({ to, icon, title, description }: { to: string; icon: React
   return (
     <Link
       to={to}
-      className="group flex items-start gap-3 rounded-md px-2 py-2.5 outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="group flex items-start gap-3 rounded-lg border bg-card p-4 shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
-      <div className="mt-0.5 shrink-0 text-muted-foreground group-hover:text-primary-ink [&_svg]:size-4">{icon}</div>
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary-ink [&_svg]:size-4.5">{icon}</div>
       <div className="min-w-0">
         <p className="font-medium">{title}</p>
         <p className="text-[0.8125rem] text-muted-foreground">{description}</p>

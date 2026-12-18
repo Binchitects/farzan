@@ -155,7 +155,7 @@ function CustomizeForm({ data, onDone }: { data: Customization; onDone: () => vo
         <legend className="mb-1 text-sm font-medium">Functions</legend>
         {data.functions.length === 0 && <p className="text-sm text-muted-foreground">No functions to show.</p>}
         {data.functions.map((f) => (
-          <div key={f.name} className="grid gap-2 rounded-lg bg-muted/60 p-3">
+          <div key={f.name} className="grid gap-2 rounded-lg border bg-card p-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono text-sm">{f.name}</span>
               <Tick checked={!off.includes(f.name)} onChange={(on) => setOff((x) => (on ? x.filter((n) => n !== f.name) : [...x, f.name]))} toggle>
@@ -564,7 +564,7 @@ export function ToolsetsDialog({ tools, onClose }: { tools: { id: string; title:
         ) : (
           <div className="grid gap-2">
             {(sets.data ?? []).map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-2.5 text-sm">
+              <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5 text-sm">
                 <span className="font-medium">{s.name}</span>
                 {s.plugin && <Badge variant="outline">from {s.plugin}</Badge>}
                 <span className="flex-1 text-xs text-muted-foreground">{s.tools.map((id) => tools.find((t) => t.id === id)?.title ?? id).join(', ')}</span>

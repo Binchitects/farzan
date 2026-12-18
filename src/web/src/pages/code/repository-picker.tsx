@@ -47,7 +47,7 @@ export function RepositoryPicker({ list, setList, all, setAll, most }: { list: s
           <Field label="Choose repositories" hint={`${chosen.size} chosen, 2 to ${most}. Only those you may read are listed.`}>
             <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name" />
           </Field>
-          <ul className="grid max-h-56 gap-1 overflow-auto rounded-lg bg-muted/60 p-2" aria-label="Your repositories">
+          <ul className="grid max-h-56 gap-1 overflow-auto rounded-lg border bg-card p-2" aria-label="Your repositories">
             {shown.map((r, i) => (
               <li key={r.path} className="flex items-center gap-2 text-sm">
                 <Checkbox id={`repo-${i}`} checked={chosen.has(r.path)} onCheckedChange={(v) => toggle(r.path, v === true)} />

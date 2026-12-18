@@ -134,7 +134,7 @@ export function BrowserBar({ chatId, active }: { chatId: string | null; active: 
   const s = status.data
   if (!chatId || !s?.open) return null
   return (
-    <section className="mb-2 flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm shadow-sm" aria-label="The chat's browser">
+    <section className="mb-2 flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm" aria-label="The chat's browser">
       <button type="button" className="shrink-0 rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring" onClick={() => setWatching(true)} aria-label="Watch the browser">
         <img src={thumb} alt="" className="h-10 w-16 rounded border bg-muted object-cover" />
       </button>

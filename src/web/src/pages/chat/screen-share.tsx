@@ -31,7 +31,7 @@ export function ScreenBar({ share, sees, seer, onSeer }: { share: ScreenShare; s
   }, [share.sharing, share.video])
   if (!share.sharing) return null
   return (
-    <section className="mb-2 flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm shadow-sm" aria-label="Sharing your screen">
+    <section className="mb-2 flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm" aria-label="Sharing your screen">
       <video ref={preview} muted playsInline className="h-10 w-16 shrink-0 rounded border bg-muted object-cover" aria-hidden="true" />
       <output className="min-w-0 flex-1" aria-live="polite">
         <span className="block truncate font-medium">Sharing {share.label}</span>

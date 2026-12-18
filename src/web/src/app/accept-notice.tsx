@@ -44,7 +44,7 @@ export function AcceptNotice({ me }: { me: Me }) {
           </p>
         </div>
         {accept.error && <Alert variant="warning">{errorMessage(accept.error)}</Alert>}
-        <div className="max-h-[60vh] overflow-y-auto rounded-lg bg-muted/60 p-5 text-sm">{n?.text ? <Markdown text={n.text} /> : <Skeleton className="h-40" />}</div>
+        <div className="max-h-[60vh] overflow-y-auto rounded-lg border bg-card p-5 text-sm">{n?.text ? <Markdown text={n.text} /> : <Skeleton className="h-40" />}</div>
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => n && accept.mutate(n.version)} loading={accept.isPending} disabled={!n}>
             I have read it and accept it

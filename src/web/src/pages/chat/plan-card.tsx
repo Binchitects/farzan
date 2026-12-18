@@ -39,7 +39,7 @@ export function PlanCard({ id, live, onAnswer }: { id: string; live: boolean; on
   if (!p) return null
   if ('moved' in p)
     return (
-      <p className="my-2 flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
+      <p className="my-2 flex items-center gap-2 rounded-lg border bg-card p-3 text-sm text-muted-foreground">
         <ListChecks className="size-4 shrink-0" aria-hidden="true" />
         <span>
           This plan is a goal of the project{' '}

@@ -19,7 +19,7 @@ export function MediaPlayer({ a, src = attachmentUrl(a.id), className }: { a: At
     )
   }
   return (
-    <figure className={className ?? 'grid gap-1 rounded-lg bg-muted/60 px-3 py-2'}>
+    <figure className={className ?? 'grid gap-1 rounded-lg border bg-card px-3 py-2'}>
       <figcaption className="truncate text-xs text-muted-foreground">{a.fileName}</figcaption>
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a voice message's transcript is what the model reads */}
       <audio controls preload="metadata" src={src} aria-label={a.fileName} className="h-9 w-64 max-w-full" />

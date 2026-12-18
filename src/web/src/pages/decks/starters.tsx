@@ -78,7 +78,7 @@ export function StartersForm({ templateId, look, onMade }: { templateId?: string
     ) : (
       <ul className="grid max-h-96 gap-2 overflow-y-auto sm:grid-cols-2" aria-label="Starters">
         {items.map((s) => (
-          <li key={s.id} className="flex flex-col gap-2 rounded-lg bg-muted/60 p-3">
+          <li key={s.id} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="truncate text-sm font-medium">{s.name}</p>

@@ -674,7 +674,7 @@ export function RisksSection({ mayManage, controls }: { mayManage: boolean; cont
       ) : data.isPending ? (
         <Skeleton className="h-64" />
       ) : all.length === 0 ? (
-        <p className="rounded-lg bg-muted/60 p-6 text-sm text-muted-foreground">
+        <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
           The register is empty. Start with the risks most installations share (the risk management policy lists them): an account taken over, an admin misusing their access, personal data reaching an outside model, data lost.
         </p>
       ) : (
@@ -703,7 +703,7 @@ export function RisksSection({ mayManage, controls }: { mayManage: boolean; cont
                 <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} /> Closed ones too
               </label>
             </div>
-            <ul className="divide-y-2 divide-background rounded-lg bg-muted/60">
+            <ul className="divide-y divide-border rounded-lg border bg-card">
               {shown.map((r) => (
                 <li key={r.id}>
                   <button type="button" onClick={() => setOpen(r.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left text-sm hover:bg-muted/50">
