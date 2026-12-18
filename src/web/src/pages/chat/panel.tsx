@@ -178,7 +178,7 @@ function Live({ panelId, chatId, onClose }: { panelId: string; chatId: string; o
         )}
         {p.error && <Alert variant="destructive">{p.error}</Alert>}
         {p.verdict && (
-          <section aria-label="The verdict" className="rounded-xl border bg-muted/40 p-3 text-sm">
+          <section aria-label="The verdict" className="rounded-lg border bg-muted/40 p-3 text-sm">
             <Markdown text={p.verdict} />
           </section>
         )}
@@ -262,7 +262,7 @@ export function PanelBar({ chatId }: { chatId: string | undefined }) {
   if (!chatId || !working || shown) return null
   const { done, total, round } = progressOf(working)
   return (
-    <section aria-label="A panel at work" className="grid gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm shadow-xs">
+    <section aria-label="A panel at work" className="grid gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm shadow-xs">
       <div className="flex items-center gap-2">
         <Users className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">

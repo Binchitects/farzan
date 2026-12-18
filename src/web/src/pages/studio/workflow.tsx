@@ -201,7 +201,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
         </TabsList>
         <TabsContent value="flow">
           <div className="grid gap-4 lg:grid-cols-[1fr_24rem]">
-            <div className="min-h-[32rem] overflow-auto rounded-xl border bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
+            <div className="min-h-[32rem] overflow-auto rounded-lg border bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
               <FlowCanvas
                 flow={flow}
                 selected={selected}
@@ -214,7 +214,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
                 }}
               />
             </div>
-            <aside className="rounded-xl border bg-card p-4" aria-label="Settings of what is chosen">
+            <aside className="rounded-lg border bg-card p-4" aria-label="Settings of what is chosen">
               {selected === 'trigger' ? (
                 <TriggerEditor
                   trigger={flow.trigger}
@@ -444,7 +444,7 @@ export function RunView({ runId, owner }: { runId: string; owner: boolean }) {
       </div>
       {r.error && <Alert variant={r.status === 'failed' ? 'destructive' : 'info'}>{r.error}</Alert>}
       {owner && waiting && r.status === 'waiting' && (
-        <section className="grid gap-2 rounded-xl border border-warning/50 bg-warning/10 p-3" aria-label="It asks you">
+        <section className="grid gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3" aria-label="It asks you">
           <p className="text-sm font-medium">It asks you</p>
           <p className="text-sm whitespace-pre-wrap">{waiting.input}</p>
           <div className="flex gap-2">
@@ -460,10 +460,10 @@ export function RunView({ runId, owner }: { runId: string; owner: boolean }) {
       {owner && r.flow && <Segmented label="Shown as" value={view} onChange={setView} options={[{ value: 'canvas', label: 'Replay' }, { value: 'list', label: 'Timeline' }]} />}
       {view === 'canvas' && owner && r.flow && steps.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[1fr_24rem]">
-          <div className="max-h-[36rem] overflow-auto rounded-xl border">
+          <div className="max-h-[36rem] overflow-auto rounded-lg border">
             <FlowCanvas flow={r.flow} selected={null} ran={lastByStep(steps.slice(0, index + 1))} current={shown?.stepId} />
           </div>
-          <div className="grid content-start gap-2 rounded-xl border bg-card p-3">
+          <div className="grid content-start gap-2 rounded-lg border bg-card p-3">
             <div className="flex items-center gap-1">
               <Button size="icon-sm" variant="outline" aria-label="The step before" disabled={index <= 0} onClick={() => setAt(Math.max(0, index - 1))}>
                 <ChevronLeft />

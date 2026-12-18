@@ -179,7 +179,7 @@ export function SharedChatPage() {
           </div>
         </div>
         <div className="mx-auto w-full max-w-(--thread-max) px-4 pb-4 sm:px-6">
-          <p className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-center text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-3 text-center text-sm text-muted-foreground">
             Read-only. Fork it to go on in a chat of your own.
             <Button variant="outline" size="sm" className="h-7" loading={fork.isPending} onClick={() => fork.mutate(undefined)}>
               <GitFork /> Fork into my chats

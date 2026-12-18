@@ -1065,7 +1065,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
   })
   const waiting =
     outbox.here.length > 0 ? (
-      <section aria-label="Waiting to be sent" className="mb-2 grid gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm shadow-sm">
+      <section aria-label="Waiting to be sent" className="mb-2 grid gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm">
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <CloudOff className="size-3.5 shrink-0" aria-hidden="true" />
           {online ? 'Sending what waited for the connection…' : 'No connection: what you send waits here, and goes when it is back.'}
@@ -1360,7 +1360,7 @@ function Thread({ id, config, onAdopt, onOpenList, startIn }: { id?: string; con
                       type="button"
                       disabled={streaming}
                       onClick={() => void send(s.text)}
-                      className="flex items-start gap-2 rounded-xl border bg-card p-3 text-left text-sm text-muted-foreground transition-[color,border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:text-foreground hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
+                      className="flex items-start gap-2 rounded-lg border bg-card p-3 text-left text-sm text-muted-foreground transition-[color,border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:text-foreground hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
                     >
                       <s.icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                       {s.text}

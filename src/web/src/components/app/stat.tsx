@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 /** A headline number: label, value, and a line of context. */
 export function Stat({ label, value, hint, icon: Icon, tone, className, text }: { label: string; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; tone?: 'warning' | 'destructive'; className?: string; text?: boolean }) {
   return (
-    <div className={cn('@container min-w-0 rounded-xl border bg-card p-4 shadow-xs', className)}>
+    <div className={cn('@container min-w-0 rounded-lg border bg-card p-4 shadow-xs', className)}>
       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         {Icon && <Icon className="size-3.5" aria-hidden="true" />}
         {label}

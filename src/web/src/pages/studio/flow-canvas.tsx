@@ -75,7 +75,7 @@ function Node({ step, loc, props }: { step: FlowStep; loc: Loc; props: CanvasPro
       onClick={() => props.onSelect?.(loc)}
       aria-pressed={chosen}
       className={cn(
-        'flex w-72 max-w-full items-start gap-3 rounded-xl border bg-card p-3 text-left shadow-xs transition outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
+        'flex w-72 max-w-full items-start gap-3 rounded-lg border bg-card p-3 text-left shadow-xs transition outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
         chosen && 'border-primary ring-2 ring-primary/30',
         props.current === step.id && 'border-primary ring-4 ring-primary/40',
         ran?.status === 'failed' && 'border-destructive/60',
@@ -119,7 +119,7 @@ function LaneView({ steps, lane, props }: { steps: FlowStep[]; lane: Lane; props
               </div>
             )}
             {s.kind === 'loop' && (
-              <div className="mt-2 rounded-xl border border-dashed px-4 pb-2">
+              <div className="mt-2 rounded-lg border border-dashed px-4 pb-2">
                 <span className="block pt-1 text-center text-[0.7rem] font-medium text-muted-foreground">For each item</span>
                 <LaneView steps={s.steps ?? []} lane={{ parent: loc, branch: 'steps' }} props={props} />
               </div>
@@ -142,7 +142,7 @@ export function FlowCanvas(props: CanvasProps) {
         onClick={() => props.onSelect?.('trigger')}
         aria-pressed={props.selected === 'trigger'}
         className={cn(
-          'flex w-72 max-w-full items-start gap-3 rounded-xl border-2 border-dashed bg-card p-3 text-left outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
+          'flex w-72 max-w-full items-start gap-3 rounded-lg border-2 border-dashed bg-card p-3 text-left outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring',
           props.selected === 'trigger' && 'border-primary',
         )}
       >

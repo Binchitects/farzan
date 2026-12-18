@@ -182,7 +182,7 @@ export function DecksPage() {
           {decks.data.map((d) => (
             <li key={d.id}>
               <Link to={`/decks/${d.id}`} className="group block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
-                <div className="overflow-hidden rounded-xl border shadow-xs transition-shadow group-hover:shadow-md" aria-hidden="true">
+                <div className="overflow-hidden rounded-lg border shadow-xs transition-shadow group-hover:shadow-md" aria-hidden="true">
                   {d.first ? <SlideView slide={d.first} theme={themeFor(config.data, d.templateId, d.look)} look={d.look} thumbnail /> : <div className="aspect-video bg-muted" />}
                 </div>
                 <p className="mt-2 truncate text-sm font-medium">{d.title}</p>
@@ -514,7 +514,7 @@ export function DeckPage() {
           ))}
         </ol>
         <div className="grid min-w-0 content-start gap-3">
-          <section aria-label={`Slide ${at + 1}`} className="overflow-hidden rounded-xl border shadow-sm">
+          <section aria-label={`Slide ${at + 1}`} className="overflow-hidden rounded-lg border shadow-sm">
             <SlideView slide={slide} theme={theme} look={d.look} number={at + 1} total={total} making={making === at} />
           </section>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -544,7 +544,7 @@ export function DeckPage() {
             </div>
           )}
           <form
-            className="grid gap-2 rounded-xl border p-3"
+            className="grid gap-2 rounded-lg border p-3"
             onSubmit={(e) => {
               e.preventDefault()
               if (change.trim()) ask.mutate()

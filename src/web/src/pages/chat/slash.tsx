@@ -15,7 +15,7 @@ export function SlashMenu({ id, items, active, onPick, onActive }: { id: string;
     list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [active])
   return (
-    <div className="absolute inset-x-0 bottom-full z-20 mb-2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg animate-enter">
+    <div className="absolute inset-x-0 bottom-full z-20 mb-2 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg animate-enter">
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-element-to-interactive-role -- the message box's popup list (a combobox's listbox); a <select> cannot be one */}
       <ul ref={list} id={id} role="listbox" aria-label="Skills" className="max-h-72 overflow-y-auto p-1">
         {items.map((item, i) => (

@@ -142,7 +142,7 @@ export function VectorStage({
 
   return (
     <div className={cn('grid gap-2', className)}>
-      <div className="relative min-h-64 overflow-hidden rounded-xl border bg-[repeating-conic-gradient(var(--color-muted)_0%_25%,transparent_0%_50%)] bg-[length:20px_20px]">
+      <div className="relative min-h-64 overflow-hidden rounded-lg border bg-[repeating-conic-gradient(var(--color-muted)_0%_25%,transparent_0%_50%)] bg-[length:20px_20px]">
         <iframe
           ref={frame}
           title="The drawing"

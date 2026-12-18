@@ -55,7 +55,7 @@ export function CompactedMark({ summary, compaction, onOpenFile }: { summary: st
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
       {open && (
-        <div className="animate-enter rounded-xl border bg-muted/30 px-4 py-3 text-sm">
+        <div className="animate-enter rounded-lg border bg-muted/30 px-4 py-3 text-sm">
           <Markdown text={summary} onOpenFile={onOpenFile} />
         </div>
       )}

@@ -90,7 +90,7 @@ export function LoginPage() {
       </aside>
       <main className="relative flex flex-1 items-center justify-center px-4 pt-6 pb-10 sm:p-10">
         <HelpButton open={helpOpen} onOpenChange={setHelpOpen} className="absolute top-4 right-4" />
-        <div data-keep-clear className="w-full max-w-sm rounded-xl border bg-card p-6 text-card-foreground shadow-xl sm:p-8">
+        <div data-keep-clear className="w-full max-w-sm rounded-lg border bg-card p-6 text-card-foreground shadow-xl sm:p-8">
           {step === 'password' ? (
             <PasswordStep redirect={redirect} company={company.data?.label ?? null} companyError={companyError} onTwoFactor={(r) => { setRemember(r); setStep('2fa') }} />
           ) : (

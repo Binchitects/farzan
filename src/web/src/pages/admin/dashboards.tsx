@@ -70,7 +70,7 @@ export function DashboardsPage() {
                       <Link
                         to={`/admin/dashboards/${d.uid}`}
                         className={cn(
-                          'group flex h-full items-start gap-4 rounded-xl border bg-card p-5 shadow-xs transition-[border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring',
+                          'group flex h-full items-start gap-4 rounded-lg border bg-card p-5 shadow-xs transition-[border-color,box-shadow,translate] duration-200 outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring',
                           d.main && 'border-primary/40',
                         )}
                       >

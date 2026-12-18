@@ -172,7 +172,7 @@ function MakeForm({ config }: { config: MediaConfig }) {
 /** A piece of work going on: where it is, in the gallery's place for what it makes. */
 function WorkingTile({ job }: { job: MediaJob }) {
   return (
-    <li className="relative aspect-square overflow-hidden rounded-xl border bg-muted/40" aria-label={`${working[job.action]}: ${job.prompt ?? ''}`}>
+    <li className="relative aspect-square overflow-hidden rounded-lg border bg-muted/40" aria-label={`${working[job.action]}: ${job.prompt ?? ''}`}>
       <Skeleton className="absolute inset-0 rounded-none" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
         <Spinner label={working[job.action]} />
@@ -190,7 +190,7 @@ function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
       <button
         type="button"
         onClick={onOpen}
-        className="group relative block aspect-square w-full overflow-hidden rounded-xl border bg-muted outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="group relative block aspect-square w-full overflow-hidden rounded-lg border bg-muted outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
         aria-label={`${actionNames[item.action]}: ${label}`}
       >
         {item.kind === 'video' && !item.thumb ? (
