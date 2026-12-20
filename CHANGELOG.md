@@ -15,6 +15,27 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.11.0 (2026-12-21)
+
+### :rocket: Epics and highlights
+- **Decision pipelines.** Admin → Pipelines reads huge, live streams of audit, sign-in, Windows and forensic logs (syslog, auditd, JSON, CSV, plain text), one line at a time. Rules you write catch what must never be missed; the decision model (Laya) answers your yes/no or choice questions, from its cache and a small classifier it teaches itself where it can; what it is unsure of waits for a person, whose answer teaches it. Counts by hour, host, user and line shape, and a written report that cites the events it names, by mail or webhook. Events come by upload (up to 2 GiB), or pushed to a token-guarded address. Measured here with the real model on generated logs (10,000 lines each): rules read 4,200 to 7,300 lines a second; the model about 3.6 new line shapes a second on 4 cores, then 5,300 to 6,300 a second for shapes it has seen. [The manual](docs/pipelines.md)
+- **Teach a pipeline.** A file of lines whose answers you know (past incidents, ordinary days) teaches the decision model. Measured on four generated logs: 10,000 labelled lines flagged all 80 attacks of known kinds, and flagged or marked unsure a kind never taught, with no false alarms; reviewing the events a pipeline keeps removed false alarms but found few attacks the model confidently passes.
+
+### :sparkles: New features & Enhancements
+- **Automations and pipelines remember and follow skills.** "Ask a model" and "Run an agent" steps take the skills they follow and are given your memories and the automation's own; a run that fails or is turned down proposes a lesson for that automation, and a better version of a skill that led it wrong, for you to keep or dismiss. Pipelines take skills too, and notes (what is normal here) that their reports and workflows are written knowing.
+- **A pipeline starts a workflow.** A new trigger, "A pipeline flags events", hands a workflow the events it flagged (at most six runs an hour by default).
+- **Pages that link to pages.** Every knowledge pack records the links its pages make (`doc_links`), and the new tool `docs_related` answers which pages a page links to and which link to it. On the NIST 800-53 pages the pages that link to a control hold 63% of the controls it lists as related, against 20% for the ten nearest by meaning; a pack grows about 1%. `core-intel pack links` adds them to a pack already built. [Measured](docs/measurements/pack-links.md)
+- **Known benchmarks.** `tools/public-benchmarks.py` turns HumanEval, MBPP, GSM8K and MMLU into benchmark bundles for Admin → Benchmarks (164, 427, 1,319 and 570 tasks); every reference solution passes its own tests. [Benchmarks](docs/benchmarks.md#known-public-benchmarks)
+- **A forensics pack.** Its fetcher, source class, guides and tests join the weekly pack build: artefact and event guides, D3FEND defensive techniques and OSSEM event dictionaries. The pack itself is built by the next weekly run.
+- **Reviewed.** Microsoft's GraphRAG Zero and BrightKB are reviewed for richer packs and bases: [the review](docs/design/graphrag-brightkb-review.md).
+- **What's new** has this release's tour.
+
+### :bug: Bugs fixed
+- The browser tests (CI) no longer fail on the accessibility scan's blocked font fetch, the plugin examples' Arena version, a gateway warning that no longer exists, and the folded tool calls of an answer.
+
+### What an upgrade does
+- Adds the tables `pipelines`, `pipeline_events`, `pipeline_counts` and `pipeline_reports` (one migration). Nothing else changes; pipelines are empty until an admin makes one. The decision model (Laya) is needed for questions; rules alone work without it.
+
 ## v8.10.1 (2026-12-18)
 
 ### :sparkles: New features & Enhancements

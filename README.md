@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-7.6.2-5b8cff">
+  <img alt="version" src="https://img.shields.io/badge/version-8.11.0-5b8cff">
   <img alt="self-hosted" src="https://img.shields.io/badge/self--hosted-on%20your%20GPUs-7c4dff">
   <img alt="offline" src="https://img.shields.io/badge/installs-air--gapped-2ea043">
   <img alt="licence" src="https://img.shields.io/badge/licence-AGPL--3.0%20%7C%20commercial-555">
@@ -62,9 +62,13 @@ Every Arena tool works as you, and every session is synced with the web chat.
 <td valign="top">
 
 ### 🔎 Core Intel, your code's index
-It mirrors your GitLab: symbols, references, issues, wikis and documentation
-packs. It answers over MCP, and each developer sees **exactly** what their own
-GitLab account can read, enforced in SQL.
+It mirrors your GitLab: symbols, references, issues, wikis and **19 documentation
+packs** (250,000 pages, 1.8 million searchable passages: ISO standards, the
+Common Criteria, the languages and their libraries, advisories, law and more),
+whose pages know which pages link to them. A chat can be locked to a scope, so
+it answers only from inside one product's code, documents and data. It answers
+over MCP, and each developer sees **exactly** what their own GitLab account can
+read, enforced in SQL.
 
 </td>
 <td valign="top">
@@ -89,7 +93,8 @@ same GPUs, with the same rights and budgets as the chat.
 <td valign="top">
 
 ### 🤖 Agents and apps
-Build agents in Agent Studio that react to GitLab and act on it, turn a chat
+Build automations in Agent Studio that run on a schedule, a webhook or GitLab,
+follow your skills and remember what they learned, turn a chat
 into an app, ask questions of your databases and files, search a wiki of
 everything the company knows, make a deck, let a browser agent do a task while
 you watch, and sketch a screen that becomes working code. For long work the chat proposes a plan you
@@ -138,6 +143,27 @@ AI systems, and how ready you are for each certification.
 </td>
 </tr>
 <tr>
+<td valign="top">
+
+### 📡 Decision pipelines
+Point a pipeline at a huge, live stream of audit, sign-in or forensic logs.
+Rules catch what must never be missed, a decision model answers your questions
+about every line, and only what it is unsure of waits for you. Teach it from
+lines you have labelled, and flagged events start a workflow. Counts and a
+written report that cites its events come with it.
+
+</td>
+<td valign="top">
+
+### 📈 Measured, and accounted for
+Score any model on tasks of your own or on HumanEval, MBPP, GSM8K and MMLU, and
+read one scorecard of how the company is doing, week by week. Accounts for
+people and groups take payments and refunds, keep a ledger, and refuse new
+requests when a prepaid balance runs out.
+
+</td>
+</tr>
+<tr>
 <td colspan="2" valign="top">
 
 ### 🛡️ Yours to run
@@ -146,9 +172,10 @@ and budget; groups decide models and tools, and a fair line keeps everyone
 moving when it is busy. An audit log nobody changes unseen, a request log
 behind its own permission, live checks of every control and the evidence in
 one download. A dashboard for each role, llama.cpp, vLLM or SGLang as the
-engine, an installer for offline hosts in one file that installs only the
-features you choose, and a Helm chart for Kubernetes that rolls without a gap
-and grows with its load.
+engine, plugins with their own pages and tools that cannot take the rest down,
+incremental backups with a maintenance mode, an installer for offline hosts in
+one file that installs only the features you choose, and a Helm chart for
+Kubernetes that rolls without a gap and grows with its load.
 
 </td>
 </tr>
@@ -172,6 +199,35 @@ next session carries a half-done plan on. Steps that wait for nothing run at
 once, and a short Python program can call its tools many times in one go.
 Windows users run `irm https://your-arena/api/downloads/code-arena/install.ps1 | iex`.
 [Everything Code Arena does →](docs/code-arena.md)
+
+## By the numbers
+
+Counted or measured on 2026-12-21, on the 8.11.0 tree. Nothing here is a target.
+
+| | |
+|---|---|
+| **Code** | 181,000 lines of C# (the app and Core Intel), 89,000 of TypeScript (the web app), 49,000 of Python tooling |
+| **Tests** | 2,054 server tests, 1,442 web tests and a browser suite on desktop and phone; 76,000 + 27,000 lines of test code |
+| **Compliance** | 14 frameworks, 41 controls, each checked live |
+| **Knowledge packs** | 19 packs: 250,680 pages, 1,828,081 searchable passages, 921,253 API symbols, 3.5 GB |
+| **Links between pages** | The pages that link to an NIST 800-53 control hold 63% of the controls it lists as related; the ten nearest pages by meaning hold 20% ([measured](docs/measurements/pack-links.md)) |
+| **Known benchmarks** | 2,480 tasks from HumanEval, MBPP, GSM8K and MMLU; the reference solutions of the 1,910 code and maths tasks pass their own graders |
+| **History** | 2,348 commits, 198 database migrations, 140 tagged releases, 109 pages of documentation |
+
+**Pipelines, with the real decision model on generated logs** (10,000 lines each, 50 planted attacks;
+[how it was measured](docs/pipelines.md#speed)):
+
+| Log | Rules | Model, new line shapes | Model, shapes it has seen | After teaching it 10,000 labelled lines |
+|---|---|---|---|---|
+| auditd | 4,200 lines/s | 675 lines/s | 6,200 lines/s | 80 of 80 attacks flagged, 0 false alarms |
+| SSH sign-in | 7,300 lines/s | 940 lines/s | 6,300 lines/s | 80 of 80, 0 false alarms |
+| Windows security | 7,200 lines/s | 3,500 lines/s | 6,200 lines/s | 80 of 80, 0 false alarms |
+| Forensic timeline | 7,200 lines/s | 40 lines/s | 5,300 lines/s | 80 of 80, 0 false alarms |
+
+An untrained model finds only some attacks (0 to 100 of every 100, by log), so write rules for what must never be
+missed and teach it. A reviewer's answers alone mostly remove false alarms: they never see the attacks the model passes
+with confidence. Truly new line shapes cost about 3.6 a second on 4 CPU cores; the logs are generated, each attack
+follows one template, and real logs will do worse.
 
 ## How it compares
 

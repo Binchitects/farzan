@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Bot, Calculator, ExternalLink, Gauge, Layers, Network, Palette, Plug, Repeat, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, Funnel, Gauge, Link2, Workflow, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api, infoQuery, meQuery } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { findNavItem, mayOpen } from './nav'
-import { coreIntelName, productName } from '@/lib/brand'
+import { productName } from '@/lib/brand'
 
 /** One page of a release's tour: what changed for people, in a few words, and where to try it. */
 interface Slide {
@@ -34,77 +34,39 @@ interface Tour {
 }
 
 const latestTour: Tour = {
-  release: '8.10',
+  release: '8.11',
   title: `What's new in ${productName}`,
   slides: [
     {
-      icon: Palette,
-      title: 'A bolder, quieter look',
-      text: 'Bold titles and big numbers, flat tinted surfaces instead of outlines, a menu grouped by task (Start, Find, Make, Code) with the rest under More, and fewer words on every page.',
-      to: '/',
-      action: 'Go to Home',
+      icon: Funnel,
+      title: 'Pipelines for huge, live logs',
+      text: 'Send audit, sign-in or forensic logs (a file, or a stream) and a pipeline reads every line: rules catch what must never be missed, the decision model answers your questions, and what is unsure waits for you. Counts and a written report come with it.',
+      to: '/admin/pipelines',
+      action: 'Open Pipelines',
+      permission: 'tools.manage',
     },
     {
-      icon: Layers,
-      title: 'Review all your repositories',
-      text: 'Code and Security review list the repositories you may read: tick some, or choose All my repositories for one report. You only ever see and review what your own access allows.',
-      to: '/code',
-      action: 'Open Code',
-      permission: 'review.run',
-      feature: 'code-studio',
+      icon: Workflow,
+      title: 'Teach a pipeline',
+      text: 'Give a pipeline log lines whose answers you know (past incidents, ordinary days) and it learns them. Flagged events can start a workflow, and pipelines and automations follow your skills and remember what they were told.',
+      to: '/studio',
+      action: 'Open Automations',
     },
     {
-      icon: Network,
-      title: `${coreIntelName}, one place for code, documents and data`,
-      text: `Lock a chat to a scope (/scope product-v3.5) and its code, documents and data answer only from inside it; a scope narrows what you read and never opens more.`,
+      icon: Link2,
+      title: 'Pages that link to pages',
+      text: 'Knowledge packs now record the links between their pages, and a new tool, docs_related, answers which pages point to a control, a weakness or an API, and which they point to.',
       to: '/chat',
       action: 'Start a chat',
       feature: 'core-intel',
     },
     {
-      icon: Repeat,
-      title: 'Answers that run until done',
-      text: 'An answer cut at its limit carries on by itself in the same message, and under every answer you see where the time went: the model’s, the tools’ and yours.',
-      to: '/chat',
-      action: 'Start a chat',
-    },
-    {
-      icon: Plug,
-      title: 'Plugins with pages and tools',
-      text: 'Plugins can add tools for models, pages in the menu, panels beside a chat and scheduled jobs; each runs on its own, so one that breaks takes only itself down.',
-      to: '/help/plugins',
-      action: 'Read about plugins',
-    },
-    {
-      icon: Bot,
-      title: 'Code Arena updates itself',
-      text: `${productName} now offers Code Arena's updates: it says when a new version is there and replaces itself after checking it.`,
-      to: '/setup',
-      action: 'Open Connect your tools',
-    },
-    {
       icon: Gauge,
-      title: 'Benchmarks and a scorecard',
-      text: 'Score any model on tasks you choose, and see five domains of how the company is doing, week by week.',
+      title: 'Known benchmarks',
+      text: 'HumanEval, MBPP, GSM8K and MMLU can be turned into benchmark bundles and run on any model you serve.',
       to: '/admin/benchmarks',
       action: 'Open Benchmarks',
       permission: 'models.manage',
-    },
-    {
-      icon: Calculator,
-      title: 'Accounts and payments',
-      text: 'Accounts for people and groups with payments, refunds and a ledger; a prepaid account that runs out refuses new requests, and Usage & cost shows what is left.',
-      to: '/admin/accounting',
-      action: 'Open Accounting',
-      permission: 'billing.read',
-    },
-    {
-      icon: ShieldCheck,
-      title: 'Security in one place',
-      text: 'Admin → Security gathers the posture, scanners, configuration review, exports and GRC, with daily advisories and the images checked before each release.',
-      to: '/admin/security/overview',
-      action: 'Open Security',
-      permission: 'security.read',
     },
   ],
 }
@@ -120,7 +82,7 @@ const before = (a: string, b: string) => {
 }
 
 /** Whether a person who has seen <seen> (null: none) should see the newest tour. */
-/** The release the tour is for (8.10): a release's tour is written before it ships, and a test holds this to VERSION. */
+/** The release the tour is for (8.11): a release's tour is written before it ships, and a test holds this to VERSION. */
 export const tourRelease = latestTour.release
 
 export const wantsTour = (seen: string | null | undefined) => !seen || before(seen, latestTour.release)
