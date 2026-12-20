@@ -145,6 +145,10 @@ python3 tools/public-benchmarks.py humaneval HumanEval.jsonl.gz --out bench/
 | `gsm8k` | grade-school math | 1,319 | `exact` number | MIT | github.com/openai/grade-school-math |
 | `mmlu` | knowledge, 57 subjects | 570 by default (10 a subject) | `exact` letter | MIT | github.com/hendrycks/test |
 
+Where each file is in its source: `data/HumanEval.jsonl.gz` (human-eval), `grade_school_math/data/test.jsonl`,
+`mbpp/sanitized-mbpp.json`, and MMLU's `data.tar` (about 170 MB, unpack `data/test/`;
+people.eecs.berkeley.edu/~hendrycks/data.tar).
+
 A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
 the sample are Arena's. Public tasks may be in a model's training data.
 

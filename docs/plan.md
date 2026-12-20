@@ -1037,9 +1037,10 @@ and local model), the weekly build with links on the 530 k-chunk packs, items 4-
 **Known benchmarks (asked 2026-12-20).** Admin → Benchmarks (v8.6) had only two small examples.
 
 - Done: `tools/public-benchmarks.py` turns downloaded HumanEval, MBPP, GSM8K and MMLU files into bundles
-  ([benchmarks.md](benchmarks.md#known-public-benchmarks)), tested on stand-ins in their shapes. Not yet run on the
-  real sets or on a model: the downloads need a yes (HumanEval, MBPP and GSM8K are each about 1 MB or less; MMLU's
-  archive about 170 MB).
+  ([benchmarks.md](benchmarks.md#known-public-benchmarks)). The real sets were downloaded on 2026-12-20 (with a
+  yes) into `.packwork/benchmarks/` of the main checkout and converted: 164, 427, 1,319 and 570 tasks, each bundle
+  under 140 KB. Checked: all 591 code tasks pass with the datasets' own reference solutions, GSM8K's 1,319 reference
+  answers pass the grader, Arena's loader reads all four. Not yet run on a model.
 - To do: **SWE-bench Verified** as a new kind of benchmark: per task a checkout at the base commit, the model working
   in it with Code Arena's agent loop, the diff graded by the task's tests in its own container, resolved / not
   resolved in the results. Needs: a grader service allowed to run containers (the sandbox has none and no Docker
