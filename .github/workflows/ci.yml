@@ -91,6 +91,10 @@ jobs:
       E2E_BASE_URL: https://llm.localhost:8443
       E2E_NO_ENGINE: "1"
       E2E_NO_OBSERVE: "1"
+      # Chromium as people run it (new headless), not the headless shell: the shell keeps a sandboxed frame in its page's
+      # process, so a plugin page that never returns freezes the page around it (measured: the test of that fails in the
+      # shell and passes in Chromium and Chrome).
+      E2E_CHANNEL: chromium
     steps:
       - uses: actions/checkout@v4
       - name: Build the images
