@@ -1027,7 +1027,7 @@ tables recover 0.67 of curated related controls against 0.18 for vector top 10 a
 graph. Order: 1 benchmark harness, 2 `doc_links` per pack, 3 `docs_related`, 4 compiled kNN/cluster step,
 5 `docs_overview`, 6 optional local-LLM cluster summaries.
 
-**Built 2026-12-18 (items 1-3), not yet released:** `doc_links` table written on every pack build and by
+**Built 2026-12-18 (items 1-3), released in 8.11.0 (2026-12-21) with decision pipelines, Teach, skills and memories in automations and the known benchmarks:** `doc_links` table written on every pack build and by
 `core-intel pack links` on an existing pack (additive; pack format version unchanged), `docs_related` tool (43 tools now),
 `links` counts in `docs_get`, and the retrieval benchmark `tools/pack-links-bench.py`; measured in
 [pack-links.md](measurements/pack-links.md): linked-from pages recall 0.63 (grc) and 0.38 (security) of the expected pages
