@@ -1,0 +1,18 @@
+name: WindowsPrefetchFiles
+doc: Windows prefetch files, one per executable that ran.
+sources:
+- type: FILE
+  attributes:
+    paths: ['%%environ_systemroot%%\Prefetch\*.pf']
+    separator: '\'
+supported_os: [Windows]
+urls: ['https://forensics.wiki/prefetch/']
+---
+name: WindowsEventLogSecurity
+doc: The Security event log.
+sources:
+- type: FILE
+  attributes:
+    paths: ['%%environ_systemroot%%\System32\winevt\Logs\Security.evtx']
+    separator: '\'
+supported_os: [Windows]
