@@ -73,6 +73,31 @@ own work): an upload queued about 50,000 to 60,000 events a second; rules, decis
 tools/dn test tests/Llm.Tests --filter Pipeline_load -e PIPELINE_LOAD=100000 --logger "console;verbosity=detailed"
 ```
 
+### On audit and forensic logs, with the real model
+
+Measured 2026-12-20: four generated logs of 10,000 events each with 50 planted attacks, the decision model (Laya, CPU,
+4 cores as in the stack) asked one yes/no question, nothing learnt beforehand. The machine was otherwise in use (load
+4 to 6 of 24 cores).
+
+| Log | Rules: events/s | Rules: found | Model: first pass events/s | Model: second pass events/s | Model: found (flagged) | Model: flagged in all | Model: unsure |
+|---|---|---|---|---|---|---|---|
+| auditd | 4,236 | 50/50 | 675 | 6,225 | 50/50 | 5,638 | 3,784 |
+| sshd | 7,269 | 50/50 | 944 | 6,334 | 26/50 (47 with unsure) | 26 | 3,646 |
+| Windows security | 7,182 | 50/50 | 3,547 | 6,227 | 25/50 | 1,694 | 4,992 |
+| forensic timeline | 7,199 | 50/50 | 40 | 5,331 | 0/50 (25 with unsure) | 33 | 3,893 |
+
+- Events the model has not seen the shape of go at **about 3.6 a second** (96 of them in 27 s). A log's speed depends
+  on how many distinct shapes it has (10 to 60 in the first three, over 1,000 in the timeline).
+- **Untrained, the model is not a detector for these logs**: it either flags far too much or misses whole kinds of
+  attack. Write rules for what must never be missed, and teach it from the unsure queue. How much teaching helps was
+  not measured.
+- "Rules: found" is what rules written for those attacks find. It shows they are applied, not that they would catch
+  an attack nobody wrote a rule for.
+
+```bash
+tools/dn test tests/Llm.Tests --filter PipelineBenchmarkTests -e PIPELINE_BENCH=10000 -e LAYA_URL=http://127.0.0.1:8000 --logger "console;verbosity=detailed"
+```
+
 ## Limits
 
 - Laya on a CPU reads about 3 events a second ([measured](triage.md#what-is-measured)). Logs that repeat are answered
