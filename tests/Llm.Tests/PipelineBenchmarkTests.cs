@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Llm.Api.Chat.Tools;
-using Llm.Api.Pipelines;
 using Llm.Core.Data;
 using Llm.Core.Pipelines;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -288,64 +287,66 @@ public sealed class PipelineBenchmarkTests(AppFixture app, ITestOutputHelper out
                 output.WriteLine($"    classifier: ready {w["fast_ready"]}, taught {w["fast_taught"]!["suspicious"]}, paused {w["fast_paused"]}, answered {w["answered"]!["fast"]}");
             }
 
-            // Arm 1: a person answers what the pipeline kept, newest first, as its page lists them.
-            output.WriteLine($"== {name}: reviews in the app");
-            var reviewed = await MakeAsync("reviews");
-            output.WriteLine($"  0 reviews: {await TryAsync(reviewed)}");
-            var done = 0;
-            var before = long.MaxValue;
-            var attacksSeen = 0;
-            var queue = new Queue<(long Id, bool Bad)>();
-            foreach (var level in new[] { 20, 100, 300, 1000 })
+            if (Environment.GetEnvironmentVariable("PIPELINE_BENCH_ARM") != "history")
             {
-                while (done < level)
+                // Arm 1: a person answers what the pipeline kept, newest first, as its page lists them.
+                output.WriteLine($"== {name}: reviews in the app");
+                var reviewed = await MakeAsync("reviews");
+                output.WriteLine($"  0 reviews: {await TryAsync(reviewed)}");
+                var done = 0;
+                var before = long.MaxValue;
+                var attacksSeen = 0;
+                var queue = new Queue<(long Id, bool Bad)>();
+                foreach (var level in new[] { 20, 100, 300, 1000 })
                 {
-                    if (queue.Count == 0)
+                    while (done < level)
                     {
-                        var page = await admin.JsonAsync(await admin.GetAsync($"/api/admin/pipelines/{reviewed}/events?before={before}"));
-                        foreach (var e in page.EnumerateArray())
+                        if (queue.Count == 0)
                         {
-                            before = e.GetProperty("id").GetInt64();
-                            var second = (int)Math.Round((e.GetProperty("at").GetDateTimeOffset() - Start).TotalSeconds);
-                            // Only the history: a person does not know the test's answers.
-                            if (second < History)
+                            var page = await admin.JsonAsync(await admin.GetAsync($"/api/admin/pipelines/{reviewed}/events?before={before}"));
+                            foreach (var e in page.EnumerateArray())
                             {
-                                queue.Enqueue((before, past[second].Bad));
+                                before = e.GetProperty("id").GetInt64();
+                                var second = (int)Math.Round((e.GetProperty("at").GetDateTimeOffset() - Start).TotalSeconds);
+                                // Only the history: a person does not know the test's answers.
+                                if (second < History)
+                                {
+                                    queue.Enqueue((before, past[second].Bad));
+                                }
                             }
+                            if (page.GetArrayLength() == 0)
+                            {
+                                break;
+                            }
+                            continue;
                         }
-                        if (page.GetArrayLength() == 0)
-                        {
-                            break;
-                        }
-                        continue;
+                        var (eventId, bad) = queue.Dequeue();
+                        var answered = await admin.JsonAsync(await admin.PostAsync($"/api/admin/pipelines/{reviewed}/events/{eventId}/review", new { flag = bad, answers = new { suspicious = bad } }));
+                        Assert.True(answered.GetProperty("warning").ValueKind == System.Text.Json.JsonValueKind.Null, answered.ToString());
+                        attacksSeen += bad ? 1 : 0;
+                        done++;
                     }
-                    var (eventId, bad) = queue.Dequeue();
-                    var answered = await admin.JsonAsync(await admin.PostAsync($"/api/admin/pipelines/{reviewed}/events/{eventId}/review", new { flag = bad, answers = new { suspicious = bad } }));
-                    Assert.True(answered.GetProperty("warning").ValueKind == System.Text.Json.JsonValueKind.Null, answered.ToString());
-                    attacksSeen += bad ? 1 : 0;
-                    done++;
+                    output.WriteLine($"  {done} reviews ({attacksSeen} of them attacks): {await TryAsync(reviewed)}");
+                    await StatsAsync(reviewed);
                 }
-                output.WriteLine($"  {done} reviews ({attacksSeen} of them attacks): {await TryAsync(reviewed)}");
-                await StatsAsync(reviewed);
             }
 
-            // Arm 2: labelled history given straight to the decision model (POST /v1/triage/feedback; no page does it).
-            output.WriteLine($"== {name}: labelled history through the API");
+            // Arm 2: labelled history given on the pipeline's page (Teach): a file of the attacks and one of the rest.
+            output.WriteLine($"== {name}: labelled history through Teach");
             var taught = await MakeAsync("history");
-            var labelled = past.Select(l => (Message: type == "text/csv" ? l.Text.Split(",\"", 2)[1].TrimEnd('"') : LogReader.Read(l.Text)!.Message, l.Bad)).ToList();
+
+            async Task TeachAsync(IEnumerable<Line> lines, bool bad)
+            {
+                var file = header + string.Join('\n', lines.Select(l => l.Text)) + "\n";
+                var query = $"?answers={Uri.EscapeDataString($"{{\"suspicious\":{(bad ? "true" : "false")}}}")}{(type == "text/csv" ? "&format=csv" : "")}";
+                await StatusAssert.Is(System.Net.HttpStatusCode.OK, await admin.Http.PostAsync(new Uri($"/api/admin/pipelines/{taught}/examples{query}", UriKind.Relative), new StringContent(file)));
+            }
+
             var given = 0;
             foreach (var level in new[] { 1000, History })
             {
-                foreach (var part in labelled[given..level].Chunk(1000))
-                {
-                    var feedback = new JsonObject
-                    {
-                        ["workflow"] = $"pipeline-{taught:N}",
-                        ["items"] = new JsonArray([.. part.Select(l => (JsonNode)new JsonObject { ["state"] = l.Message, ["answers"] = new JsonObject { ["suspicious"] = l.Bad } })]),
-                    };
-                    var (status, body) = await laya.ForwardAsync(HttpMethod.Post, "/v1/triage/feedback", System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(feedback), CancellationToken.None);
-                    Assert.True(status == 200, Encoding.UTF8.GetString(body));
-                }
+                await TeachAsync(past[given..level].Where(l => l.Bad), true);
+                await TeachAsync(past[given..level].Where(l => !l.Bad), false);
                 given = level;
                 output.WriteLine($"  {level} labelled lines ({past.Take(level).Count(l => l.Bad)} attacks): {await TryAsync(taught)}");
                 await StatsAsync(taught);

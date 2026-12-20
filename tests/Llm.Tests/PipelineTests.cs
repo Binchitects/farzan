@@ -3,6 +3,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Pipelines;
 using Llm.Core.Data;
@@ -229,6 +230,36 @@ public sealed class PipelineTests(AppFixture app, ITestOutputHelper output) : ID
             output.WriteLine($"{name}: {count} events queued in {queued.TotalSeconds:0.0} s ({count / queued.TotalSeconds:0} a second), all read after {watch.Elapsed.TotalSeconds:0.0} s ({count / watch.Elapsed.TotalSeconds:0} a second)");
         }
     }
+
+    [Fact]
+    public async Task Labelled_lines_teach_the_decision_model_as_their_events_will_be_read()
+    {
+        using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var id = (await admin.JsonAsync(await admin.PostAsync("/api/admin/pipelines", new
+        {
+            name = "Taught", spec = new { questions = new { bad = new { type = "noul", instructions = "Is it an attack?" } } },
+        }))).GetProperty("id").GetGuid();
+        async Task<HttpResponseMessage> TeachAsync(string text, string query) =>
+            await admin.Http.PostAsync(new Uri($"/api/admin/pipelines/{id}/examples{query}", UriKind.Relative), new StringContent(text));
+        var yes = "?answers=" + Uri.EscapeDataString("{\"bad\":true}");
+
+        var taught = await TeachAsync("Mar  1 00:00:01 web1 sshd[7]: Accepted password for root TAUGHTLINE\n\n", yes);
+        await StatusAssert.Is(HttpStatusCode.OK, taught);
+        Assert.Equal(1, (await admin.JsonAsync(taught)).GetProperty("taught").GetInt32());
+        var sent = _laya.TriageCalls.Where(c => c.Path == "/v1/triage/feedback" && c.Body!.Contains("TAUGHTLINE", StringComparison.Ordinal)).Select(c => JsonNode.Parse(c.Body!)!).Single();
+        // The message of the syslog line, without its time and host: what the pipeline asks about.
+        Assert.Equal("sshd[7]: Accepted password for root TAUGHTLINE", sent["items"]![0]!["state"]!.ToString());
+        Assert.True(sent["items"]![0]!["answers"]!["bad"]!.GetValue<bool>());
+        var workflow = "/v1/triage/workflows/" + sent["workflow"];
+        Assert.Contains(_laya.TriageCalls, c => c.Method == "PUT" && c.Path == workflow);
+
+        await StatusAssert.Is(HttpStatusCode.OK, await TeachAsync("{\"line\":\"ordinary OWNLINE\",\"answers\":{\"bad\":false}}\n", ""));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await TeachAsync("plain words\n", ""));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await TeachAsync("x\n", "?answers=" + Uri.EscapeDataString("{\"bad\":\"maybe\"}")));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await TeachAsync("\n", yes));
+    }
+
 }
 
 public sealed class PipelineLoadFactAttribute : FactAttribute

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, KeyRound, Settings, Trash2, Upload } from 'lucide-react'
+import { FileText, GraduationCap, KeyRound, Settings, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -15,8 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { when } from '@/lib/format'
-import { pipelinesKey, type Figures, type Note, type Pipeline, type PipelineEvent, type Report, type Row } from './pipeline-api'
+import { pipelinesKey, teachable, type Figures, type Note, type Pipeline, type PipelineEvent, type Report, type Row } from './pipeline-api'
 import { PipelineForm } from './pipeline-form'
+import { TeachDialog } from './pipeline-teach'
 
 const windows: [string, string][] = [['1', 'Last hour'], ['24', 'Last 24 hours'], ['168', 'Last 7 days'], ['0', 'Everything']]
 
@@ -57,6 +58,7 @@ export function PipelinePage() {
   const events = useQuery({ queryKey: [...key, 'events', status], queryFn: ({ signal }) => api<PipelineEvent[]>(`${base}/events?status=${status}`, { signal }), refetchInterval: 10_000 })
   const reports = useQuery({ queryKey: [...key, 'reports'], queryFn: ({ signal }) => api<Report[]>(`${base}/reports`, { signal }) })
   const refresh = () => cache.invalidateQueries({ queryKey: key })
+  const [teaching, setTeaching] = useState(false)
   const [note, setNote] = useState('')
   const [why, setWhy] = useState<Record<number, string>>({})
   const notes = useQuery({ queryKey: [...key, 'notes'], queryFn: ({ signal }) => api<Note[]>(`${base}/notes`, { signal }) })
@@ -126,6 +128,11 @@ export function PipelinePage() {
             <Button onClick={() => file.current?.click()} disabled={upload.isPending}>
               <Upload /> {upload.isPending ? 'Uploading…' : 'Upload'}
             </Button>
+            {teachable(p.spec).length > 0 && (
+              <Button variant="outline" onClick={() => setTeaching(true)}>
+                <GraduationCap /> Teach
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Settings /> Settings
             </Button>
@@ -265,6 +272,8 @@ export function PipelinePage() {
           ))}
         </ul>
       </section>
+
+      <TeachDialog base={base} questions={teachable(p.spec)} open={teaching} onClose={() => setTeaching(false)} />
 
       <section aria-labelledby="notes-title" className="mt-8 grid gap-2">
         <h2 id="notes-title" className="text-lg font-semibold">

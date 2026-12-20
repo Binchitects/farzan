@@ -44,6 +44,18 @@ every event it names is one it was given. Reports can be mailed, or posted to an
 A scheduled report covers events whose own time falls in the period. For an uploaded file of old logs, choose
 **Everything** before writing one.
 
+## Teaching from examples
+
+**Teach** on a pipeline's page takes a file of log lines whose answers you know (past incidents, ordinary days), and
+teaches the decision model from them: this is what raises detection (see [the figures](#how-much-teaching-helps)).
+
+- One file of attacks and one of routine is simplest: choose the answer that holds for every line. A CSV file (with its
+  column names on the first line) goes this way.
+- Or leave every question at **Not the same for all** and give each line its own:
+  `{"line":"…","answers":{"suspicious":true}}`.
+- At most 16 MiB and 50,000 lines a file. A line is read, and its secrets masked, as an event of the pipeline is.
+- A yes/no and a choice question are taught; a score is not. Changing the questions forgets what was taught.
+
 ## Skills and notes
 
 A pipeline's settings take **skills**: instructions for reading this kind of log, which its report is written with.
@@ -113,14 +125,14 @@ lines flagged.
 | Windows security | 40/80, 303 | 40/80, 0 | 40/80, 0 | **40/80**, 0 (4) | 20 → 20 of 20 |
 | forensic timeline | 0/80, 4 | 20/80, 4 | 40/80, 3 | **40/80**, 1 (7) | 0 → 0 of 20 |
 
-**Labelled history** given to Laya (`POST /v1/triage/feedback`; no page does this):
+**Labelled history** given to Laya ([Teach](#teaching-from-examples)):
 
 | Log | 1,000 lines (5 attacks) | 10,000 lines (50 attacks) |
 |---|---|---|
 | auditd | 80/80, 0 false | 80/80, 0 false |
-| sshd | 69/80 (80 with unsure), 0 false | 80/80, 0 false |
+| sshd | 68/80 (80 with unsure), 0 false | 80/80, 0 false |
 | Windows security | 80/80, 0 false | 80/80, 0 false |
-| forensic timeline | 80/80, 2 false | 80/80, 0 false |
+| forensic timeline | 80/80, 1 false | 80/80, 0 false |
 
 The fifth kind was flagged or unsure 20 of 20 on every log after labelled history.
 

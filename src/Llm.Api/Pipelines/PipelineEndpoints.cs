@@ -67,6 +67,7 @@ public static class PipelineEndpoints
         g.MapPost("/{id:guid}/upload", UploadAsync).DisableAntiforgery();
         g.MapGet("/{id:guid}/events", EventsAsync);
         g.MapPost("/{id:guid}/events/{eventId:long}/review", ReviewAsync);
+        g.MapPost("/{id:guid}/examples", TeachAsync);
         g.MapGet("/{id:guid}/notes", NotesAsync);
         g.MapPost("/{id:guid}/notes", AddNoteAsync);
         g.MapDelete("/{id:guid}/notes/{noteId:guid}", DeleteNoteAsync);
@@ -241,6 +242,75 @@ public static class PipelineEndpoints
         var added = await intake.AddAsync(id, request.Body, format == "csv", ct);
         await audit.WriteAsync("pipeline.upload", pipeline.Name, detail: $"{added} events");
         return Results.Ok(new { queued = added });
+    }
+
+    /// <summary>Teaches the decision model this pipeline's answers from a file of lines people have labelled.</summary>
+    private static async Task<IResult> TeachAsync(Guid id, string? format, string? answers, HttpRequest request, AppDbContext db, LayaClient laya, Audit audit, CancellationToken ct)
+    {
+        if (await db.Pipelines.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is not { } pipeline)
+        {
+            return Missing();
+        }
+        var questions = PipelineSpec.Read(pipeline.Spec).Questions;
+        if (questions.Count == 0)
+        {
+            return AuthEndpoints.Problem(400, "questions", "This pipeline asks the decision model nothing: give it a question first.");
+        }
+        if (request.ContentLength is null or > MostPushed)
+        {
+            return AuthEndpoints.Problem(413, "size", "A file of at most 16 MiB: split it.");
+        }
+        JsonObject? forAll = null;
+        if (!string.IsNullOrEmpty(answers))
+        {
+            try
+            {
+                forAll = JsonNode.Parse(answers) as JsonObject;
+            }
+            catch (JsonException)
+            {
+                forAll = null;
+            }
+            if (forAll is null)
+            {
+                return AuthEndpoints.Problem(400, "answers", "The answers are a JSON object.");
+            }
+        }
+        using var reader = new StreamReader(request.Body, Encoding.UTF8);
+        var (examples, problem) = PipelineExamples.Read(await reader.ReadToEndAsync(ct), format == "csv", forAll, questions);
+        if (problem is not null)
+        {
+            return AuthEndpoints.Problem(400, "examples", problem);
+        }
+        var workflow = PipelineWorker.WorkflowName(id);
+        try
+        {
+            // The decision model learns for a workflow it knows: one that has read no event yet is made known first.
+            var (status, _) = await laya.ForwardAsync(HttpMethod.Put, $"/v1/triage/workflows/{workflow}",
+                JsonSerializer.SerializeToUtf8Bytes(new JsonObject { ["questions"] = questions.DeepClone() }), ct);
+            var taught = 0;
+            foreach (var part in examples.Chunk(1000))
+            {
+                if (status != 200)
+                {
+                    break;
+                }
+                var body = new JsonObject
+                {
+                    ["workflow"] = workflow,
+                    ["items"] = new JsonArray([.. part.Select(e => (JsonNode)new JsonObject { ["state"] = e.State, ["answers"] = e.Answers.DeepClone() })]),
+                };
+                (status, _) = await laya.ForwardAsync(HttpMethod.Post, "/v1/triage/feedback", JsonSerializer.SerializeToUtf8Bytes(body), ct);
+                taught += status == 200 ? part.Length : 0;
+            }
+            await audit.WriteAsync("pipeline.teach", pipeline.Name, detail: $"{taught} examples");
+            return status == 200 ? Results.Ok(new { taught })
+                : AuthEndpoints.Problem(502, "laya", $"The decision model did not take the examples ({taught} of {examples.Count} taught).");
+        }
+        catch (LayaException ex)
+        {
+            return AuthEndpoints.Problem(503, "laya", ex.Message);
+        }
     }
 
     private static async Task<IResult> PushAsync(Guid id, HttpRequest request, AppDbContext db, PipelineIntake intake, PipelineGate gate, CancellationToken ct)

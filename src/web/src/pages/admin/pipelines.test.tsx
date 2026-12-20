@@ -47,4 +47,24 @@ describe('pipelines', () => {
     await userEvent.click(screen.getByRole('button', { name: 'severity: serious' }))
     await waitFor(() => expect(calls.find((c) => c.path === '/api/admin/pipelines/p1/events/7/review')?.body).toEqual({ flag: true, answers: { severity: 'serious' }, note: 'nightly job' }))
   })
+
+  it('is taught from a file whose lines all have one answer', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/pipelines/p1': () => ({ json: pipeline }),
+      'GET /api/admin/pipelines/p1/figures': () => ({ json: figures }),
+      'GET /api/admin/pipelines/p1/events': () => ({ json: [] }),
+      'GET /api/admin/pipelines/p1/reports': () => ({ json: [] }),
+      'GET /api/admin/pipelines/p1/notes': () => ({ json: [] }),
+      'POST /api/admin/pipelines/p1/examples': () => ({ json: { taught: 2 } }),
+    })
+    renderApp('/admin/pipelines/p1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Teach' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Teach from examples' })
+    await userEvent.upload(within(dialog).getByLabelText('Examples'), new File(['bad one\nbad two\n'], 'attacks.log'))
+    await userEvent.click(within(dialog).getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: 'serious' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Teach' }))
+    await waitFor(() => expect(calls.map((c) => c.path)).toContain(`/api/admin/pipelines/p1/examples?answers=${encodeURIComponent('{"severity":"serious"}')}`))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
 })

@@ -96,3 +96,6 @@ export interface Note {
 }
 
 export const pipelinesKey = ['admin', 'pipelines'] as const
+
+/** The questions the decision model can be taught: a score is not learnt. */
+export const teachable = (spec: Spec): [string, Question][] => Object.entries(spec.questions ?? {}).filter(([, q]) => q.type !== 'score')

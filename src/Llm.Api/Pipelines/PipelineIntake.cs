@@ -47,7 +47,7 @@ public sealed class PipelineIntake(AppDbContext db, TimeProvider clock)
         return added + await WriteAsync(pipeline, batch, ct);
     }
 
-    private static string AsJson(List<string> header, string line)
+    internal static string AsJson(List<string> header, string line)
     {
         if (line.Trim().Length == 0)
         {
