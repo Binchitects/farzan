@@ -215,6 +215,7 @@ export const notInTheManual = [
   'design/code-intel-rename.md',
   'design/code-index.md',
   'design/own-gateway.md',
+  'design/pipelines.md',
   'design/graphrag-brightkb-review.md',
   'design/v5.9-code-review-access.md',
   'design/v5.9-rooms.md',

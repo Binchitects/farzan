@@ -1048,6 +1048,10 @@ and local model), the weekly build with links on the 530 k-chunk packs, items 4-
   120 GB of Docker disk by the SWE-bench guide), and hours per model. Start with a 25-task sample.
 - To decide: IFEval (instruction following, needs its own checkers), BigCodeBench, LiveCodeBench, Aider polyglot.
 
+**Decision pipelines (asked 2026-12-20; 8.11.0 waits for them).** Huge and live streams of logs and tasks
+(audit, forensics) analyzed and reported, as pipelines and as part of automations.
+Design: [pipelines.md](design/pipelines.md). Not yet built.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
