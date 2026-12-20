@@ -129,6 +129,31 @@ they fit.
 
 Code from an answer runs only in the sandbox, which has no network.
 
+## Known public benchmarks
+
+Arena ships none of their tasks and downloads nothing. Download a set yourself, check its licence, and turn it into a
+bundle with `tools/public-benchmarks.py`, then **Load a benchmark**:
+
+```bash
+python3 tools/public-benchmarks.py humaneval HumanEval.jsonl.gz --out bench/
+```
+
+| Set | What it measures | Tasks | Graded by | Licence | From |
+|---|---|---|---|---|---|
+| `humaneval` | writing Python functions | 164 | `code` | MIT | github.com/openai/human-eval |
+| `mbpp` | short Python problems | 427 (sanitized) | `code` | CC-BY-4.0 | github.com/google-research/google-research (mbpp) |
+| `gsm8k` | grade-school math | 1,319 | `exact` number | MIT | github.com/openai/grade-school-math |
+| `mmlu` | knowledge, 57 subjects | 570 by default (10 a subject) | `exact` letter | MIT | github.com/hendrycks/test |
+
+A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
+the sample are Arena's. Public tasks may be in a model's training data.
+
+**SWE-bench is not supported yet.** It gives a model a real repository and an issue, and grades the patch by running
+that repository's tests in an image made for that task. It needs an agent that reads and edits the repository, and a
+grader that runs containers; none of the four scorers can do it. SWE-bench Verified is 500 such tasks, and its own
+[setup guide](https://swebench.com/SWE-bench/guides/docker_setup) advises at least 120 GB of Docker disk. It is planned
+in [plan.md](plan.md), v8.11.
+
 ## Where benchmarks come from
 
 - **With Arena:** two small examples, *Arena basics* and *Arena guardrails*.

@@ -1034,6 +1034,19 @@ graph. Order: 1 benchmark harness, 2 `doc_links` per pack, 3 `docs_related`, 4 c
 against 0.20 and 0.05 for plain search, for +1% pack size. Still open: the model arms of the benchmark (need the embedder
 and local model), the weekly build with links on the 530 k-chunk packs, items 4-6.
 
+**Known benchmarks (asked 2026-12-20).** Admin → Benchmarks (v8.6) had only two small examples.
+
+- Done: `tools/public-benchmarks.py` turns downloaded HumanEval, MBPP, GSM8K and MMLU files into bundles
+  ([benchmarks.md](benchmarks.md#known-public-benchmarks)), tested on stand-ins in their shapes. Not yet run on the
+  real sets or on a model: the downloads need a yes (HumanEval, MBPP and GSM8K are each about 1 MB or less; MMLU's
+  archive about 170 MB).
+- To do: **SWE-bench Verified** as a new kind of benchmark: per task a checkout at the base commit, the model working
+  in it with Code Arena's agent loop, the diff graded by the task's tests in its own container, resolved / not
+  resolved in the results. Needs: a grader service allowed to run containers (the sandbox has none and no Docker
+  socket is mounted today: a security decision), the images (30 GB prebuilt for the 500 tasks by Epoch AI's figure,
+  120 GB of Docker disk by the SWE-bench guide), and hours per model. Start with a 25-task sample.
+- To decide: IFEval (instruction following, needs its own checkers), BigCodeBench, LiveCodeBench, Aider polyglot.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,

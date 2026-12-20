@@ -2,7 +2,7 @@
 
 `doc_links` and `docs_related`, design in [graphrag-brightkb-review.md](../design/graphrag-brightkb-review.md).
 Measured 2026-12-18 on copies of the installed `grc-1.0` and `security-2026.12.17` packs with `core-intel pack links`;
-retrieval only, no answering model, no embedder, nothing downloaded.
+retrieval only, no answering model, nothing downloaded.
 
 ## Cost
 
@@ -31,11 +31,20 @@ held-out measure.
 Arm C (also the seed's own links) scored 0.86 on grc, which is the circular figure; it is lower on security (0.15)
 because interleaving the two lists crowds out the more useful one at a 10-page cap.
 
+## With the question embedded (2026-12-20)
+
+The same seeds, arm A's query now the embedded text "Which pages are related to: TITLE" (the stack's
+nomic-embed-text, `--embed-url`). Arm B still needs the seed page to be known, as `docs_lookup` of the name gives it.
+
+| set | A plain | B + linked_from |
+|---|---|---|
+| grc | **0.11** | **0.59** |
+| security | **0.07** | **0.37** |
+
 ## What this does not show
 
 - It does not show that an answer improves. The model arms (answer with plain search, with links, fixed vs broken on the
-  packs' check questions) need the local model and the embedder and are not run.
-- The question is "this page", not a user's phrasing; `--embed-url` embeds a question instead and was not run (the GPU
-  was full).
+  packs' check questions) need the chat model's key and are not run.
+- The embedded question is one template, not people's phrasing.
 - Two packs that cite themselves. A pack of loose prose (qa, forensics) may link little: its links are the Markdown links
   its pages make.

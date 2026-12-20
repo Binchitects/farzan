@@ -1,0 +1,1 @@
+{"task_id": "HumanEval/0", "prompt": "def double(x):\n    \"\"\"Return twice x.\"\"\"\n", "entry_point": "double", "test": "def check(candidate):\n    assert candidate(2) == 4\n"}
