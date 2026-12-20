@@ -40,7 +40,8 @@ and `code_contracts` work across every repository the caller is allowed to see.
 Windows SDK and WDK, MSVC C++, cppreference, Qt 4 to 6, .NET, Python, PowerShell and shell
 tooling, algorithms, system design. `docs_lookup` (you know the name),
 `docs_find` (you know only the behaviour), `docs_search` + `docs_get` (you need
-the page) and `docs_verify` (check a draft you already wrote).
+the page), `docs_related` (the pages a page links to and that link to it) and
+`docs_verify` (check a draft you already wrote).
 
 **Merge requests and code at any commit.** `mr_list`, `mr_get`, `mr_diff`,
 `mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `compare_refs`,

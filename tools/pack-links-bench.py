@@ -82,7 +82,7 @@ def seeds_security(docs, path2id):
             capec[m.group(1)] = i
     out = {}
     for i, (p, t) in docs.items():
-        if not re.match(r"cwe/(?:top25/)?CWE-\d+\.md$", p, re.I):
+        if not re.match(r"cwe/(?:[^/]+/)?CWE-\d+\.md$", p, re.I):
             continue
         gt = {capec[n] for n in re.findall(r"CAPEC-(\d+)", t) if n in capec}
         if gt:

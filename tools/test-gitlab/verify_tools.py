@@ -166,6 +166,8 @@ CONTRACTS: dict[str, dict] = {
                         "needs_packs": True},
     "docs_get":        {"args": lambda c: {"doc_path": "index.md"},
                         "kind": type(None), "needs_packs": True},
+    "docs_related":    {"args": lambda c: {"doc_path": "index.md"},
+                        "kind": type(None), "needs_packs": True},
     "docs_verify":     {"args": lambda c: {"text": "Call CreateFileW(file)."},
                         "kind": list, "needs_packs": True},
     "docs_contracts":  {"args": lambda c: {"source": c["path"]},      "kind": list,

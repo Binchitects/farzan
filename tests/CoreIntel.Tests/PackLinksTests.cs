@@ -29,6 +29,9 @@ public class PackLinksTests
             new("ac/ac-6.1.md", "AC-6(1) Authorize Access", "https://example.org/ac-6-1", "md", "# AC-6(1) Authorize Access\n\nLeast privilege.\n"),
             new("x/one.md", "One", "https://example.org/one", "md", "# One\n\nAMB-77 is defined here.\n"),
             new("x/two.md", "Two", "https://example.org/two", "md", "# Two\n\nAMB-77 is defined here too.\n"),
+            new("y/a.md", "A", "https://example.org/doi#a", "md", "# A\n\nOne clause.\n"),
+            new("y/b.md", "B", "https://example.org/doi#b", "md", "# B\n\nAnother clause.\n"),
+            new("y/c.md", "C", "https://example.org/c", "md", "# C\n\nSee [the publication](https://example.org/doi) and [clause b](https://example.org/doi#b).\n"),
         ];
         public IEnumerable<ApiSymbol> IterSymbols(string root) =>
         [
@@ -57,8 +60,10 @@ public class PackLinksTests
         var packs = PackStore.OpenPacks([Build(dir)]);
         try
         {
-            Assert.Equal("3", packs[0].Meta["linked_docs"]);   // the two AMB-77 pages are in no link
-            Assert.Equal("3", packs[0].Meta["link_count"]);
+            // The DOI two pages share links neither; its anchored form names one.
+            Assert.Equal([("y/b.md", "strong")], Rows(PackStore.Related(packs, "y/c.md")!["links_to"]));
+            Assert.Equal("5", packs[0].Meta["linked_docs"]);   // the two AMB-77 pages are in no link
+            Assert.Equal("4", packs[0].Meta["link_count"]);
             var ac2 = PackStore.Related(packs, "AC-2")!;                       // a name resolves to its page
             Assert.Equal("ac/ac-2.md", ac2["doc_path"]!.GetValue<string>());
             var to = Rows(ac2["links_to"]);
@@ -103,8 +108,8 @@ public class PackLinksTests
         var copy = Path.Combine(dir.Path, "new.kpack");
         File.Copy(old, copy);
         var (links, linked) = LinkBuilder.AddTo(copy);
-        Assert.Equal(3, links);
-        Assert.Equal(3, linked);
+        Assert.Equal(4, links);
+        Assert.Equal(5, linked);
         packs = PackStore.OpenPacks([copy]);
         try { Assert.NotEmpty(PackStore.Related(packs, "AC-2")!["links_to"]!.AsArray()); }
         finally { PackStore.ClosePacks(packs); }

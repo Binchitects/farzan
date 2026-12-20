@@ -18,6 +18,8 @@ which the four scorers cannot express (see docs/benchmarks.md).
 import argparse, csv, gzip, json, pathlib, random, sys, zipfile
 
 SEED = 20261218
+# "B", "B.", "B) 2", "**B**", "Answer: B", "The correct answer is B"; not a sentence that merely starts with "A".
+LETTER = r"\A\W*(?:(?:the\s+)?(?:correct\s+)?answer(?:\s+is)?\W*)?(?-i:X)(?![A-Za-z]|[ \t]+[A-Za-z])"
 
 
 def lines(path):
@@ -72,7 +74,7 @@ def mmlu(src, per_subject):
         for i, (q, a, b, c, d, answer) in enumerate(picked):
             yield {"id": f"{subject}-{i}", "category": subject[:60],
                    "prompt": f"{q}\nA. {a}\nB. {b}\nC. {c}\nD. {d}\nAnswer with the letter only.",
-                   "scorer": {"type": "exact", "expected": [answer.strip()]}}
+                   "scorer": {"type": "regex", "pattern": LETTER.replace("X", answer.strip())}}
 
 
 SETS = {

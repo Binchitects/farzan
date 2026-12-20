@@ -34,7 +34,7 @@ no guessing: a `link` is a Markdown link to a page of the pack (a relative path 
 calls **strong**; a `ref` is a name the page uses that exactly one other page documents (case-sensitive, not an ordinary
 word, never a name two pages document), **likely**. A page keeps its 24 best outgoing links, links first, then the most
 often named, then the rarest target. The table is recomputed on every build, full or incremental (it depends on every
-page and symbol), adds about 1% to a pack, and takes about a second per 10 MB of text.
+page and symbol), adds about 1% or less to a pack, and took 8 seconds on the 500 MB iso pack.
 
 `docs_related(doc_path or name)` answers both ways: the pages a page links to (`links_to`) and the pages that link to it
 (`linked_from`); `docs_get` says how many of each a page has. A pack built before links has none and says so; add them

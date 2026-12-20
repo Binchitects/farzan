@@ -31,7 +31,7 @@ public static class LinkBuilder
 
     // An identifier-like token: letters, digits and the joiners ids use, with an optional "(1)" enhancement suffix.
     static readonly Regex Token = new(@"[A-Za-z0-9_][A-Za-z0-9_.:+#/\-]*(?:\(\d+\))*", RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    static readonly Regex MdLink = new(@"\]\(\s*<?([^)\s>#]+)(?:#[^)\s>]*)?[^)]*\)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    static readonly Regex MdLink = new(@"\]\(\s*<?([^)\s>#]+)(#[^)\s>]*)?[^)]*\)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     static readonly string[] Suffixes = ["", ".md", ".html", ".mdx", ".rst", "/index.md", "/README.md"];
 
     /// <summary>A name distinctive enough to count as a mention: not an ordinary word.</summary>
@@ -93,8 +93,11 @@ public static class LinkBuilder
             var path = r.Str("path");
             pathToSlot[path] = slot;
             foreach (var s in Suffixes) if (s.Length > 0 && path.EndsWith(s, StringComparison.Ordinal)) pathToSlot.TryAdd(path[..^s.Length], slot);
-            var url = r.Str("url");
-            if (!string.IsNullOrEmpty(url)) urlToSlot.TryAdd(url.Split('#')[0], slot);
+            // A URL two pages share (a standard's DOI, one publication for every clause) says neither of them.
+            var url = r.StrOrNull("url");
+            if (string.IsNullOrEmpty(url)) continue;
+            foreach (var key in new[] { url, url.Split('#')[0] }.Distinct())
+                if (!urlToSlot.TryAdd(key, slot) && urlToSlot[key] != slot) urlToSlot[key] = -1;
         }
         // name -> the one page that documents it; a name two pages document is ambiguous and not a link.
         var owner = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -121,7 +124,11 @@ public static class LinkBuilder
             {
                 var target = m.Groups[1].Value;
                 int slot = -1;
-                if (target.Contains("://")) { if (!urlToSlot.TryGetValue(target.Split('#')[0], out slot)) slot = -1; }
+                if (target.Contains("://"))
+                {
+                    // With its anchor first; without it only when the link had none or the anchored URL is no page's.
+                    if (!urlToSlot.TryGetValue(target + m.Groups[2].Value, out slot) && !urlToSlot.TryGetValue(target, out slot)) slot = -1;
+                }
                 else
                 {
                     var norm = Normalize(dir, Uri.UnescapeDataString(target));

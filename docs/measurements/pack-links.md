@@ -8,11 +8,13 @@ retrieval only, no answering model, nothing downloaded.
 
 | pack | pages | links | linked pages | added size | time |
 |---|---|---|---|---|---|
-| grc | 1,437 | 3,651 | 865 | +123 KB (1.2%) | 0.3 s |
-| security | 2,676 | 8,664 | 2,531 | +299 KB (0.6%) | 1.1 s |
+| grc (10 MB) | 1,437 | 3,651 | 865 | +123 KB (1.2%) | 0.4 s |
+| security (50 MB) | 2,676 | 8,664 (1,954 `link`, 6,710 `ref`) | 2,531 | +299 KB (0.6%) | 1.2 s |
+| iso (500 MB) | 84,151 | 86,542 | 71,313 | +3.2 MB (0.6%) | 7.9 s |
+| web (487 MB) | | 85,635 | 22,152 | +2.1 MB (0.4%) | 7.2 s |
+| advisories (461 MB) | | 4,196 | 4,211 | +152 KB | 4.7 s |
 
-All grc links are `ref` (its pages hold no Markdown links); the cost grows with the text, not the page count (win32's
-137 MB of text is the case to watch in the weekly build: estimate under 1 minute, not measured).
+Debug build, on copies. win32 (the largest, 530 k chunks) is not installed here and is not measured.
 
 ## Does it find pages plain search leaves out?
 
@@ -26,10 +28,11 @@ held-out measure.
 | set | seeds | A plain (10 pages) | B + linked_from (about 16-20 pages) |
 |---|---|---|---|
 | grc, NIST 800-53 related controls | 60 of 287 | **0.20** | **0.63** |
-| security, CWE to CAPEC | 19 of 19 | **0.05** | **0.38** |
+| security, CWE to CAPEC | 60 of 335 | **0.02** | **0.86** |
 
-Arm C (also the seed's own links) scored 0.86 on grc, which is the circular figure; it is lower on security (0.15)
-because interleaving the two lists crowds out the more useful one at a 10-page cap.
+Arm C (also the seed's own links) scored 0.86 on grc and 0.80 on security; the seed's own links are the circular part.
+The security figure is high for a reason to keep in mind: CAPEC's "related weaknesses" mirror CWE's "related attack
+patterns", so the pages that link to a weakness carry the same curated relation from the other side.
 
 ## With the question embedded (2026-12-20)
 
@@ -39,7 +42,7 @@ nomic-embed-text, `--embed-url`). Arm B still needs the seed page to be known, a
 | set | A plain | B + linked_from |
 |---|---|---|
 | grc | **0.11** | **0.59** |
-| security | **0.07** | **0.37** |
+| security | **0.04** | **0.86** |
 
 ## What this does not show
 
