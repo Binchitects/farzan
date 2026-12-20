@@ -5,6 +5,7 @@ import admin from '@docs/admin.md?raw'
 import architecture from '@docs/architecture.md?raw'
 import benchmarks from '@docs/benchmarks.md?raw'
 import triage from '@docs/triage.md?raw'
+import pipelines from '@docs/pipelines.md?raw'
 import scorecard from '@docs/scorecard.md?raw'
 import coreIntelBackup from '@docs/core-intel/backup-and-restore.md?raw'
 import coreIntelBranches from '@docs/core-intel/branches.md?raw'
@@ -152,6 +153,7 @@ export const manualGroups: ManualGroup[] = [
       doc('plugins.md', 'Plugins and APIs', 'Installing plugins, each person\'s own account, the manifest, a catalog.', 'admins', plugins),
       doc('scorecard.md', 'The scorecard and skills', 'What is measured and from what, how it is scored, numbers of your own, and people\'s skills.', 'everyone', scorecard),
       doc('triage.md', 'Triage at scale', 'Tagging a large stream of events: the cascade in front of the decision model, its API, and how right it is.', 'admins', triage),
+      doc('pipelines.md', 'Pipelines', 'Streams of logs and tasks: reading, rules, the decision model, workflows and reports.', 'admins', pipelines),
       doc('benchmarks.md', 'Model benchmarks', 'Sets of tasks run on your models: loading and writing one, running, limits, comparing.', 'admins', benchmarks),
       doc('deployment.md', 'Deploying', 'The samples and secrets, addresses, a host with no network, switching the model, the traps.', 'admins', deployment),
       doc('scripts.md', 'Scripts and arenactl', 'The one command: checking a machine, installing from a checkout or the offline installer, Code Arena\'s packages, the checks.', 'admins', scripts),

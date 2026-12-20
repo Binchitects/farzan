@@ -163,6 +163,7 @@ export const navigation: NavSection[] = [
     items: [
       { title: 'Models', path: '/admin/models', icon: Boxes, keywords: ['switch', 'load', 'llama', 'library', 'gguf', 'permissions'], permission: 'models.read' },
       { title: 'Benchmarks', path: '/admin/benchmarks', icon: ListChecks, keywords: ['evaluate', 'evaluation', 'test models', 'compare models', 'score', 'guardrails', 'accuracy'], permission: 'models.manage' },
+      { title: 'Pipelines', path: '/admin/pipelines', icon: Workflow, keywords: ['logs', 'stream', 'audit logs', 'forensics', 'triage', 'events', 'alerts', 'siem', 'decisions'], permission: 'tools.manage' },
       { title: 'Tools', path: '/admin/tools', icon: Wrench, keywords: ['mcp', 'core-intel', 'image generation', 'calculator', 'permissions', 'openapi', 'api'], permission: 'tools.read' },
       { title: 'Code Arena', path: '/admin/code-arena', icon: SquareTerminal, keywords: ['update server', 'versions', 'releases', 'cli', 'agent', 'ide', 'download'], permission: 'settings.manage' },
       { title: 'Plugins', path: '/admin/plugins', icon: Blocks, keywords: ['catalog', 'install', 'jira', 'gitlab issues', 'oauth', 'integrations'], permission: 'plugins.read' },

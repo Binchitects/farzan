@@ -65,9 +65,15 @@ public sealed partial class PipelineSpec
         }
         foreach (var (name, node) in Questions)
         {
-            if (!QuestionName().IsMatch(name) || node is not JsonObject q || q["type"]?.ToString() is not ("choice" or "score" or "noul"))
+            if (!QuestionName().IsMatch(name) || node is not JsonObject q || q["type"]?.ToString() is not ("choice" or "score" or "noul")
+                || string.IsNullOrWhiteSpace(q["instructions"]?.ToString()))
             {
-                return $"Question \"{name}\": a short lowercase name, and a type of choice, score or noul.";
+                return $"Question \"{name}\": a short lowercase name, a type of choice, score or noul, and what to ask (instructions).";
+            }
+            var options = q["criteria"] switch { JsonArray a => a.Count, JsonObject o => o.Count, _ => 0 };
+            if (q["type"]!.ToString() != "noul" && options < 2)
+            {
+                return $"Question \"{name}\": at least two options to choose from (criteria).";
             }
         }
         if (Rules.Count > MostRules)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import {
-  Bell, Bot, ClipboardList, Clock, Database, FileText, GitBranch, GitMerge, GitPullRequest, Globe, Hand, Hourglass, Library, Mail, MessageSquare, MessageSquareCode, MessagesSquare, OctagonX, Play,
+  Bell, Bot, ClipboardList, Funnel, Clock, Database, FileText, GitBranch, GitMerge, GitPullRequest, Globe, Hand, Hourglass, Library, Mail, MessageSquare, MessageSquareCode, MessagesSquare, OctagonX, Play,
   Repeat, ScanSearch, Send, SquareTerminal, Type, Webhook, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { opLabels, reviewKinds, type FlowStep, type FlowTrigger, type StepKind, type TriggerKind } from './studio-api'
@@ -30,7 +30,7 @@ export const stepIcons: Record<StepKind, LucideIcon> = {
   webhook: Send,
 }
 
-export const triggerIcons: Record<TriggerKind, LucideIcon> = { manual: Play, schedule: Clock, webhook: Webhook, gitlab: GitMerge, room: MessagesSquare, form: ClipboardList }
+export const triggerIcons: Record<TriggerKind, LucideIcon> = { manual: Play, schedule: Clock, webhook: Webhook, gitlab: GitMerge, room: MessagesSquare, form: ClipboardList, pipeline: Funnel }
 
 export const groups: { label: string; kinds: StepKind[] }[] = [
   { label: 'Think', kinds: ['ask', 'agent', 'tool', 'code'] },
@@ -99,6 +99,8 @@ export function when(t: FlowTrigger): string {
       return `${t.fields?.length ?? 0} ${t.fields?.length === 1 ? 'field' : 'fields'}`
     case 'webhook':
       return 'Any JSON a system posts'
+    case 'pipeline':
+      return 'Chosen in the pipeline’s settings'
     default:
       return 'Run now, with words to start from'
   }

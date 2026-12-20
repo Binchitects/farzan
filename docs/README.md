@@ -37,6 +37,7 @@ developers', and Core Intel run alone); a test fails until it is. Only
 | [admin.md](admin.md) | the admin area: people, groups, models, tools, dashboards, logs, alerts, usage and cost |
 | [settings.md](settings.md) | the Settings page: what applies at once, after a restart, or on the host |
 | [chat.md](chat.md) | the chat: models, thinking, files, tools and their limits |
+| [pipelines.md](pipelines.md) | decision pipelines: streams of logs and tasks checked by rules and the decision model, counted and reported |
 | [triage.md](triage.md) | triage at scale: events tagged by a cache, a fast classifier and the Laya decision model; the API and what is measured |
 | [scorecard.md](scorecard.md) | the scorecard and people's skills: what is measured and from what, the scoring, the pulse |
 | [benchmarks.md](benchmarks.md) | model benchmarks: the bundles, writing one, running them, limits, comparing |

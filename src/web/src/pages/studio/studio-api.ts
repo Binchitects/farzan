@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { api } from '@/lib/api'
 
-export type TriggerKind = 'manual' | 'schedule' | 'webhook' | 'gitlab' | 'room' | 'form'
+export type TriggerKind = 'manual' | 'schedule' | 'webhook' | 'gitlab' | 'room' | 'form' | 'pipeline'
 export type StepKind =
   | 'ask' | 'agent' | 'tool' | 'code' | 'data' | 'knowledge' | 'http' | 'condition' | 'loop' | 'approval' | 'wait' | 'stop' | 'text' | 'room' | 'email' | 'notify' | 'comment' | 'gitlab' | 'file' | 'review' | 'webhook'
 
@@ -309,6 +309,7 @@ export const triggerLabels: Record<TriggerKind, string> = {
   gitlab: 'On GitLab events',
   room: "On a room's message",
   form: 'From a form',
+  pipeline: 'A pipeline flags events',
 }
 
 export const opLabels: Record<string, string> = {

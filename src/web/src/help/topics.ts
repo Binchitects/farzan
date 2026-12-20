@@ -959,6 +959,20 @@ export const topics = {
     manual: { doc: 'benchmarks', section: 'running' },
   },
 
+  pipelines: {
+    title: 'Pipelines',
+    about: 'Streams of log lines or tasks, each one checked by rules and a decision model, counted, and reported.',
+    admin: true,
+    parts: [
+      { name: 'A pipeline', text: 'Its questions (asked of every event), its rules (read first), what flags an event, the workflow flagged events start, and when its report is written and to whom.' },
+      { name: 'Sending events', text: 'Upload a file (one event a line: JSON, CSV, syslog, audit records or text), or have a system push lines with the pipeline\'s token.' },
+      { name: 'Events', text: 'Only flagged, unsure and a sample of the other events keep their text; the rest are counted. Answering an unsure one teaches the pipeline.' },
+      { name: 'Reports', text: 'The code counts; the model writes findings, each naming the events it rests on.' },
+    ],
+    tasks: [{ title: 'Check a log file', steps: ['Press **New pipeline**, say what to ask of each line and what flags it.', 'Open it and **Upload** the file.', 'When nothing is waiting, choose **Everything** and press **Write a report**.'] }],
+    manual: { doc: 'pipelines', section: 'what-a-pipeline-does' },
+  },
+
   'data-sources': {
     title: 'Data sources',
     about: 'The databases people may ask in words (PostgreSQL, MySQL or MariaDB, SQL Server, and data files uploaded: CSV, Excel, JSON), which of their tables, and who; and what was asked of them. Every query runs read only.',
