@@ -76,7 +76,7 @@ tools/dn test tests/Llm.Tests --filter Pipeline_load -e PIPELINE_LOAD=100000 --l
 ### On audit and forensic logs, with the real model
 
 Measured 2026-12-20: four generated logs of 10,000 events each with 50 planted attacks, the decision model (Laya, CPU,
-4 cores as in the stack) asked one yes/no question, nothing learnt beforehand. The machine was otherwise in use (load
+4 cores as in the stack) asked one yes/no question, nothing learnt beforehand (teaching is measured below). The machine was otherwise in use (load
 4 to 6 of 24 cores).
 
 | Log | Rules: events/s | Rules: found | Model: first pass events/s | Model: second pass events/s | Model: found (flagged) | Model: flagged in all | Model: unsure |
@@ -89,13 +89,49 @@ Measured 2026-12-20: four generated logs of 10,000 events each with 50 planted a
 - Events the model has not seen the shape of go at **about 3.6 a second** (96 of them in 27 s). A log's speed depends
   on how many distinct shapes it has (10 to 60 in the first three, over 1,000 in the timeline).
 - **Untrained, the model is not a detector for these logs**: it either flags far too much or misses whole kinds of
-  attack. Write rules for what must never be missed, and teach it from the unsure queue. How much teaching helps was
-  not measured.
+  attack. Write rules for what must never be missed, and teach it (below).
 - "Rules: found" is what rules written for those attacks find. It shows they are applied, not that they would catch
   an attack nobody wrote a rule for.
 
 ```bash
 tools/dn test tests/Llm.Tests --filter PipelineBenchmarkTests -e PIPELINE_BENCH=10000 -e LAYA_URL=http://127.0.0.1:8000 --logger "console;verbosity=detailed"
+```
+
+### How much teaching helps
+
+Same four logs. Each pipeline first read 10,000 events (0.5% planted), then was taught, then was scored on 2,000 new
+events it had not read: 80 attacks of the four known kinds, 20 of a fifth kind never taught, 1,900 routine lines. The
+reviewer always answered correctly.
+
+**Reviews in the app**, answering kept events newest first. "Flagged" is known attacks flagged; "false" is routine
+lines flagged.
+
+| Log | 0 reviews: flagged / false | 100 reviews | 300 reviews | 1,000 reviews (attacks among them) | New kind, 0 → 1,000 (flagged or unsure) |
+|---|---|---|---|---|---|
+| auditd | 80/80, 963 | 80/80, 126 | 80/80, 53 | 80/80, **0** (5) | 20 → 20 of 20 |
+| sshd | 40/80, 0 | 40/80, 0 | 63/80, 0 | **63/80**, 0 (12) | 16 → 15 of 20 |
+| Windows security | 40/80, 303 | 40/80, 0 | 40/80, 0 | **40/80**, 0 (4) | 20 → 20 of 20 |
+| forensic timeline | 0/80, 4 | 20/80, 4 | 40/80, 3 | **40/80**, 1 (7) | 0 → 0 of 20 |
+
+**Labelled history** given to Laya (`POST /v1/triage/feedback`; no page does this):
+
+| Log | 1,000 lines (5 attacks) | 10,000 lines (50 attacks) |
+|---|---|---|
+| auditd | 80/80, 0 false | 80/80, 0 false |
+| sshd | 69/80 (80 with unsure), 0 false | 80/80, 0 false |
+| Windows security | 80/80, 0 false | 80/80, 0 false |
+| forensic timeline | 80/80, 2 false | 80/80, 0 false |
+
+The fifth kind was flagged or unsure 20 of 20 on every log after labelled history.
+
+- **Reviews quickly remove false alarms**, and do little for attacks Laya confidently passes: those are never kept, so
+  nobody is asked about them. A 1,000-review session held only 4 to 12 attacks.
+- **Labelled examples of attacks** are what raise detection.
+- These figures are generous: each planted attack is one template, so its variants look alike, and the reviewer never
+  errs. Real logs will do worse. A larger share of kept passed events (**sample**, 0.1% by default) was not tried.
+
+```bash
+tools/dn test tests/Llm.Tests --filter Teaching_laya -e PIPELINE_BENCH=1 -e LAYA_URL=http://127.0.0.1:8000 --logger "console;verbosity=detailed"
 ```
 
 ## Limits
