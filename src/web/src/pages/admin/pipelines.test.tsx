@@ -38,11 +38,13 @@ describe('pipelines', () => {
       'GET /api/admin/pipelines/p1/figures': () => ({ json: figures }),
       'GET /api/admin/pipelines/p1/events': () => ({ json: [event] }),
       'GET /api/admin/pipelines/p1/reports': () => ({ json: [] }),
+      'GET /api/admin/pipelines/p1/notes': () => ({ json: [] }),
       'POST /api/admin/pipelines/p1/events/7/review': () => ({ json: { warning: null } }),
     })
     renderApp('/admin/pipelines/p1')
     expect(await screen.findByRole('heading', { name: 'Sign-ins' })).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: 'severity: serious' }))
-    await waitFor(() => expect(calls.find((c) => c.path === '/api/admin/pipelines/p1/events/7/review')?.body).toEqual({ flag: true, answers: { severity: 'serious' } }))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Why, for e7' }), 'nightly job')
+    await userEvent.click(screen.getByRole('button', { name: 'severity: serious' }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/admin/pipelines/p1/events/7/review')?.body).toEqual({ flag: true, answers: { severity: 'serious' }, note: 'nightly job' }))
   })
 })

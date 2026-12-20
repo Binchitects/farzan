@@ -42,6 +42,8 @@ export interface FlowStep {
   sameChat?: boolean | null
   /** agent: the tools it may call; null: those on in a new chat. */
   tools?: string[] | null
+  skills?: string[] | null
+  memory?: boolean | null
   tool?: string | null
   function?: string | null
   arguments?: Record<string, string> | null

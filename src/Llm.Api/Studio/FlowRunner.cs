@@ -31,7 +31,7 @@ public sealed class FlowEndException(string message, bool stopped = false, bool 
 /// Runs a workflow's steps as its owner, keeping each as it goes. A run is replayed from its start each time it goes on (after
 /// an approval): a step already done gives what it gave then and is not run again, so a run goes on where it waited.
 /// </summary>
-public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs, ToolRegistry registry, AccessService access, Mailer mailer, GitLabBot gitlab,
+public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs, ToolRegistry registry, AccessService access, Memories memories, Mailer mailer, GitLabBot gitlab,
     QueuedMessages queue, StudioRuns runs, Audit audit, TimeProvider clock, Insights.DataQuestions questions, Knowledge.KnowledgeSearch knowledge, SandboxClient sandbox,
     WebFetcher web, IHttpClientFactory http, Code.ReviewLauncher reviews, Webhooks webhooks, FlowRules rules)
 {
@@ -102,6 +102,59 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
             });
         }
         await db.SaveChangesAsync(CancellationToken.None);
+        if (_run.Status is WorkflowRun.Failed or WorkflowRun.Stopped && error != "Stopped." && _owner is not null)
+        {
+            await LearnAsync(error ?? "", CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// A lesson from a run that went wrong, proposed (never kept by itself: its words may come from what the run read),
+    /// and a better version of a skill that led it wrong, offered on the Skills page. A model that does not answer, no lesson.
+    /// </summary>
+    private async Task LearnAsync(string error, CancellationToken ct)
+    {
+        if (!memories.On(_owner))
+        {
+            return;
+        }
+        var steps = await db.WorkflowRunSteps.AsNoTracking().Where(s => s.RunId == _run.Id).OrderBy(s => s.Order).ToListAsync(ct);
+        var used = FlowModel.All(FlowModel.Read(_run.Flow).Steps).SelectMany(s => s.Skills ?? []).Distinct(StringComparer.Ordinal).ToList();
+        var skills = new List<Skill>();
+        foreach (var name in used)
+        {
+            if (await SkillEndpoints.FindAsync(_owner, name, access, db, ct) is { } skill)
+            {
+                skills.Add(skill);
+            }
+        }
+        static string Short(string? t) => t is null ? "" : t.Length > 800 ? t[..800] : t;
+        var given = new StringBuilder($"Automation: {_workflow.Name}\nWhat went wrong: {Short(error)}\nSteps:\n");
+        foreach (var s in steps.TakeLast(12))
+        {
+            given.Append(CultureInfo.InvariantCulture, $"- {s.Name ?? s.StepId} ({s.Kind}, {s.Status}): in: {Short(s.Input)} out: {Short(s.Output)}\n");
+        }
+        foreach (var skill in skills)
+        {
+            given.Append(CultureInfo.InvariantCulture, $"Skill {skill.Name}: {Short(skill.Instructions)}\n");
+        }
+        var asked = await one.AskAsync(_owner, given.ToString(), AutomationMemory.Instructions, "small", 1500, "memory", ct);
+        if (asked.Text is null || FlowModel.JsonIn(asked.Text) is not JsonObject answer)
+        {
+            return;
+        }
+        if (answer["lesson"] is JsonValue lesson && lesson.TryGetValue(out string? words) && Memories.Check(words) is (var text, null))
+        {
+            await memories.KeepAsync(_owner.Id, text, new MemoryFacts(Memory.Project, Memory.Lesson, AutomationMemory.Workflow(_workflow.Id), Memory.Reflected, _run.Id, Proposed: true), ct);
+        }
+        foreach (var improved in answer["improve"] as JsonArray ?? [])
+        {
+            if (skills.FirstOrDefault(s => s.Name == improved?["skill"]?.ToString() && s.UserId == _owner.Id) is { } skill
+                && improved!["instructions"]?.ToString() is { Length: > 0 } instructions)
+            {
+                await SkillLearning.ImproveAsync(db, _owner.Id, skill, instructions, improved["why"]?.ToString() ?? "A run went wrong", null, keep: false, ct);
+            }
+        }
     }
 
     /// <summary>Runs steps in order; true when one waits (an approval), and the run with it.</summary>
@@ -315,7 +368,17 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
                 {
                     system = (system + "\nAnswer with JSON only, no other words.").Trim();
                 }
-                var asked = await one.AskAsync(_owner, input, system.Length > 0 ? system : null, step.Model, 3000, "studio", ct);
+                var question = input;
+                if (await SkillsAsync(step, input, ct) is { Count: > 0 } skills)
+                {
+                    question = SkillLibrary.ForModel(skills, input);
+                }
+                if (step.Memory != false)
+                {
+                    (var remembered, question) = await AutomationMemory.GiveAsync(memories, _owner, question, AutomationMemory.Workflow(_workflow.Id), ct);
+                    system = (system + "\n\n" + remembered).Trim();
+                }
+                var asked = await one.AskAsync(_owner, question, system.Length > 0 ? system : null, step.Model, 3000, "studio", ct);
                 if (asked.Problem is not null)
                 {
                     throw new FlowEndException(await ProblemText(asked.Problem));
@@ -429,8 +492,16 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
     }
 
     /// <summary>The model with its tools, as a chat of the owner's (to open from the run): the answer's last words.</summary>
+    /// <summary>The step's skills, each filled in with the step's words; one its owner may not use fails the run.</summary>
+    private async Task<List<SkillCall>> SkillsAsync(FlowStep step, string words, CancellationToken ct)
+    {
+        var (calls, problem) = await SkillEndpoints.UsedAsync(_owner, [.. (step.Skills ?? []).Select(n => new SkillUse(n))], words, access, db, ct);
+        return problem is null ? calls : throw new FlowEndException(problem);
+    }
+
     private async Task<(string, JsonNode?, string?)> AgentAsync(FlowStep step, string prompt, CancellationToken ct)
     {
+        var skills = await SkillsAsync(step, prompt, ct);
         // Carried on: the chat this step had in the workflow's last run that had one.
         Conversation? c = null;
         if (step.SameChat == true)
@@ -461,7 +532,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         c.ArchivedAt = null;
         c.UpdatedAt = clock.GetUtcNow();
         var sequence = (await db.ChatMessages.Where(m => m.ConversationId == c.Id).MaxAsync(m => (int?)m.Sequence, ct) ?? 0) + 1;
-        var question = new ChatMessage { ConversationId = c.Id, ParentId = c.CurrentLeafId, Role = "user", Sequence = sequence, Content = prompt };
+        var question = new ChatMessage { ConversationId = c.Id, ParentId = c.CurrentLeafId, Role = "user", Sequence = sequence, Content = prompt, Skill = SkillLibrary.Keep(skills) };
         db.ChatMessages.Add(question);
         c.CurrentLeafId = question.Id;
         await db.SaveChangesAsync(ct);
@@ -471,7 +542,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         }
         job.Emit(new { type = "question", id = question.Id, parentId = question.ParentId });
         job.Notify = false;
-        jobs.Start(job, question.Id, new AnswerOverrides(Unattended: true));
+        jobs.Start(job, question.Id, new AnswerOverrides(Unattended: true, NoMemory: step.Memory == false, MemoryProject: AutomationMemory.Workflow(_workflow.Id)));
         await job.Running.WaitAsync(ct);
         var messages = await db.ChatMessages.AsNoTracking().Where(m => m.ConversationId == c.Id).ToDictionaryAsync(m => m.Id, ct);
         var leaf = await db.Conversations.AsNoTracking().Where(x => x.Id == c.Id).Select(x => x.CurrentLeafId).SingleAsync(ct);

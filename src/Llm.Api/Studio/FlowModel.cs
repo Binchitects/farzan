@@ -64,6 +64,10 @@ public sealed class FlowStep
     public bool? SameChat { get; set; }
     /// <summary>agent: the tools it may call; null: those on in a new chat (what its owner may use still applies).</summary>
     public List<string>? Tools { get; set; }
+    /// <summary>ask and agent: the skills it follows, by name (its owner's, their groups' or the company's).</summary>
+    public List<string>? Skills { get; set; }
+    /// <summary>ask and agent: given its owner's memories and the automation's own (default on).</summary>
+    public bool? Memory { get; set; }
     public string? Tool { get; set; }
     public string? Function { get; set; }
     public Dictionary<string, string>? Arguments { get; set; }

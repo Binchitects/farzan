@@ -10,11 +10,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useConfirm } from '@/components/ui/confirm'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { when } from '@/lib/format'
-import { pipelinesKey, type Figures, type Pipeline, type PipelineEvent, type Report, type Row } from './pipeline-api'
+import { pipelinesKey, type Figures, type Note, type Pipeline, type PipelineEvent, type Report, type Row } from './pipeline-api'
 import { PipelineForm } from './pipeline-form'
 
 const windows: [string, string][] = [['1', 'Last hour'], ['24', 'Last 24 hours'], ['168', 'Last 7 days'], ['0', 'Everything']]
@@ -56,6 +57,9 @@ export function PipelinePage() {
   const events = useQuery({ queryKey: [...key, 'events', status], queryFn: ({ signal }) => api<PipelineEvent[]>(`${base}/events?status=${status}`, { signal }), refetchInterval: 10_000 })
   const reports = useQuery({ queryKey: [...key, 'reports'], queryFn: ({ signal }) => api<Report[]>(`${base}/reports`, { signal }) })
   const refresh = () => cache.invalidateQueries({ queryKey: key })
+  const [note, setNote] = useState('')
+  const [why, setWhy] = useState<Record<number, string>>({})
+  const notes = useQuery({ queryKey: [...key, 'notes'], queryFn: ({ signal }) => api<Note[]>(`${base}/notes`, { signal }) })
   const failed = (e: unknown) => toast.error(errorMessage(e))
 
   const upload = useMutation({
@@ -68,9 +72,18 @@ export function PipelinePage() {
   })
   const newToken = useMutation({ mutationFn: () => api<{ token: string }>(`${base}/token`, { method: 'POST' }), onSuccess: (r) => setToken(r.token), onError: failed })
   const write = useMutation({ mutationFn: () => api<Report>(`${base}/report`, { body: { hours: Number(hours) } }), onSuccess: () => void refresh(), onError: failed })
+  const addNote = useMutation({
+    mutationFn: () => api(`${base}/notes`, { body: { text: note } }),
+    onSuccess: () => {
+      setNote('')
+      void refresh()
+    },
+    onError: failed,
+  })
+  const dropNote = useMutation({ mutationFn: (noteId: string) => api(`${base}/notes/${noteId}`, { method: 'DELETE' }), onSuccess: () => void refresh(), onError: failed })
   const review = useMutation({
     mutationFn: ({ event, flag, answers }: { event: number; flag: boolean; answers?: Record<string, string | boolean> }) =>
-      api<{ warning: string | null }>(`${base}/events/${event}/review`, { body: { flag, answers } }),
+      api<{ warning: string | null }>(`${base}/events/${event}/review`, { body: { flag, answers, ...(why[event]?.trim() ? { note: why[event] } : {}) } }),
     onSuccess: (r) => {
       if (r.warning) toast.error(r.warning)
       void refresh()
@@ -227,6 +240,7 @@ export function PipelinePage() {
               <pre className="whitespace-pre-wrap break-all text-xs">{e.text}</pre>
               {e.status === 'unsure' && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Input aria-label={`Why, for e${e.id}`} className="h-8 basis-full text-xs" placeholder="Why (optional): kept as a note" value={why[e.id] ?? ''} onChange={(x) => setWhy((all) => ({ ...all, [e.id]: x.target.value }))} />
                   {Object.entries(p.spec.questions).flatMap(([name, q]) =>
                     (q.type === 'noul' ? ['yes', 'no'] : Array.isArray(q.criteria) ? q.criteria : Object.keys(q.criteria ?? {})).map((option, index) => (
                       <Button
@@ -250,6 +264,35 @@ export function PipelinePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="notes-title" className="mt-8 grid gap-2">
+        <h2 id="notes-title" className="text-lg font-semibold">
+          Notes it remembers
+        </h2>
+        <p className="text-sm text-muted-foreground">What is normal here, what to watch for. Reports and the workflow it starts are given these.</p>
+        <ul className="grid gap-1">
+          {notes.data?.map((n) => (
+            <li key={n.id} className="flex items-start gap-2 rounded-lg border p-2 text-sm">
+              <span className="flex-1">{n.text}</span>
+              <Button size="icon-sm" variant="ghost" aria-label={`Remove note: ${n.text}`} onClick={() => dropNote.mutate(n.id)}>
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="flex gap-2"
+          onSubmit={(x) => {
+            x.preventDefault()
+            addNote.mutate()
+          }}
+        >
+          <Input aria-label="New note" value={note} maxLength={500} placeholder="web1’s nightly backup runs as root: expected" onChange={(x) => setNote(x.target.value)} />
+          <Button type="submit" variant="outline" disabled={!note.trim() || addNote.isPending}>
+            Add
+          </Button>
+        </form>
       </section>
 
       <section aria-labelledby="reports-title" className="mt-8 grid gap-3">

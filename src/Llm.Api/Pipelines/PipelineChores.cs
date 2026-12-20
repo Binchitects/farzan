@@ -92,9 +92,13 @@ public sealed partial class PipelineChores(IServiceScopeFactory scopes, StudioRu
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        // What people wrote about the pipeline goes with its events: the workflow judges them knowing it.
+        var known = await db.Memories.AsNoTracking().Where(m => m.ProjectKey == AutomationMemory.Pipeline(pipeline.Id) && !m.Proposed && m.ReplacedBy == null)
+            .OrderByDescending(m => m.UpdatedAt).Take(20).Select(m => m.Text).ToListAsync(ct);
         var input = new JsonObject
         {
-            ["text"] = $"{waiting.Count} flagged events of the pipeline {pipeline.Name}:\n" + string.Join('\n', waiting.Select(e => $"e{e.Id} {e.At:u} {e.Text}")),
+            ["text"] = $"{waiting.Count} flagged events of the pipeline {pipeline.Name}:\n" + string.Join('\n', waiting.Select(e => $"e{e.Id} {e.At:u} {e.Text}"))
+                + (known.Count == 0 ? "" : "\n\nWhat people wrote about this pipeline:\n- " + string.Join("\n- ", known)),
             ["pipeline"] = pipeline.Name,
             ["events"] = new JsonArray([.. waiting.Select(e => (JsonNode)new JsonObject
             {

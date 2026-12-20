@@ -30,6 +30,7 @@ beside the canvas. Press **+** between two steps to add one there.
 - **On a schedule**: chosen in words (every day, weekdays, once a week or a
   month, every few hours or minutes, at a time) or written as cron (five
   fields, `0 8 * * 1-5` is weekdays at 8), in a time zone. More below.
+- **A pipeline flags events**: a [decision pipeline](pipelines.md) starts it with the events it flagged.
 - **On a webhook**: any system posts JSON to its address, with its secret in
   the `X-Hook-Secret` header. The secret is shown once; **A new secret**
   replaces it.
@@ -101,6 +102,19 @@ cursor is:
   `.author` and `.labels` are a GitLab event's facts, and `{{input.event.…}}`
   its whole payload;
 - `{{now}}` is the date and time.
+
+## Skills and memory
+
+**Ask a model** and **Run an agent** steps take **Skills it follows** (yours, your groups' or the company's): each
+step is read with their instructions, and a skill that is gone or not yours fails the run.
+
+**Use your memories and this automation's** is on for each such step: it is given your memories, the company's, and
+what the automation itself remembers. Turn it off for a step that should judge with nothing but what you give it.
+
+A run that fails or is turned down at an approval **proposes a lesson** for that automation, and a better version of a
+skill of yours that led it wrong. Nothing is kept by itself, because a run may have read text someone else wrote: keep
+or dismiss the lesson on the **Memory** page, and the skill on the **Skills** page. A kept lesson is given to that
+automation's next runs only. Memory off (for you or for everyone) means no lessons.
 
 ## On a schedule
 

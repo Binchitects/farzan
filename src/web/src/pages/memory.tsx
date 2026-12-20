@@ -24,6 +24,10 @@ import { changeLabel, changeMemory, forgetMemory, importMemories, keepMemory, ke
 const kinds = Object.keys(kindLabel) as MemoryKind[]
 
 /** Where a memory came from, in a few words (a chat's, a link to it). */
+/** A project memory's home, in words: an automation's or a pipeline's own, else the repository's last two parts. */
+const projectName = (key: string | null | undefined) =>
+  key?.startsWith('automation:') ? 'An automation' : key?.startsWith('pipeline:') ? 'A pipeline' : key?.split('/').slice(-2).join('/')
+
 function Source({ m }: { m: MemoryItem }) {
   if (m.source === 'chat' && m.sourceId)
     return (
@@ -81,7 +85,7 @@ function MemoryRow({ m, maxChars, onChange, onForget }: { m: MemoryItem; maxChar
         {m.scope === 'company' && <Badge variant="outline">The company&apos;s</Badge>}
         {m.scope === 'project' && (
           <Badge variant="outline" className="max-w-56 truncate" title={m.project ?? undefined}>
-            <FolderGit2 aria-hidden="true" /> {m.project?.split('/').slice(-2).join('/')}
+            <FolderGit2 aria-hidden="true" /> {projectName(m.project)}
           </Badge>
         )}
         <Source m={m} />

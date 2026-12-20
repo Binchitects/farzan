@@ -28,6 +28,7 @@ export interface Spec {
   reportEveryHours: number
   reportEmails: string[]
   reportWebhook?: string | null
+  skills?: string[]
   model?: string | null
 }
 
@@ -86,6 +87,12 @@ export interface Report {
   figures: Figures
   text: string | null
   note: string | null
+}
+
+export interface Note {
+  id: string
+  text: string
+  createdAt: string
 }
 
 export const pipelinesKey = ['admin', 'pipelines'] as const

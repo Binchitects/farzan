@@ -44,6 +44,15 @@ every event it names is one it was given. Reports can be mailed, or posted to an
 A scheduled report covers events whose own time falls in the period. For an uploaded file of old logs, choose
 **Everything** before writing one.
 
+## Skills and notes
+
+A pipeline's settings take **skills**: instructions for reading this kind of log, which its report is written with.
+
+**Notes** are what the pipeline remembers: what is normal here, what to watch for. Write them on its page, or as the
+"why" when you answer an unsure event. They are shared by those who manage pipelines, and its reports are written
+knowing them, along with its maker's memories. A log line never becomes a note by itself. The decision model (Laya)
+reads neither: it learns from your answers, and the rules are how you tell it what must never be missed.
+
 ## Example: checking a server's sign-in log
 
 1. **New pipeline** with the question `severity` (one of `routine, suspicious, serious`: "How serious is this for

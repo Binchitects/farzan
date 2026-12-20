@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { SkillPicks } from '@/components/app/skill-picks'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
@@ -56,6 +57,7 @@ export function PipelineForm({ pipeline, open, onClose, onSaved }: { pipeline?: 
   const [webhook, setWebhook] = useState(spec?.reportWebhook ?? '')
   const [retain, setRetain] = useState(String(spec?.retainDays ?? 30))
   const [workflow, setWorkflow] = useState(spec?.workflowId ?? 'none')
+  const [skills, setSkills] = useState(spec?.skills ?? [])
 
   const workflows = useQuery({
     queryKey: ['studio', 'for-pipelines'],
@@ -80,6 +82,7 @@ export function PipelineForm({ pipeline, open, onClose, onSaved }: { pipeline?: 
           reportWebhook: webhook.trim() || null,
           retainDays: Number(retain),
           workflowId: workflow === 'none' ? null : workflow,
+          skills,
         },
       }
       return api<Pipeline>(pipeline ? `/api/admin/pipelines/${pipeline.id}` : '/api/admin/pipelines', { method: pipeline ? 'PUT' : 'POST', body })
@@ -168,6 +171,7 @@ export function PipelineForm({ pipeline, open, onClose, onSaved }: { pipeline?: 
             </Button>
           </fieldset>
 
+          <SkillPicks value={skills} onChange={setSkills} />
           <Field label="Flagged events start" hint="One of your workflows with the trigger “A pipeline flags events”.">
             {pick('Workflow', workflow, setWorkflow, [['none', 'Nothing'], ...(workflows.data ?? []).filter((w) => w.mine && w.trigger === 'pipeline').map((w): [string, string] => [w.id, w.name])])}
           </Field>

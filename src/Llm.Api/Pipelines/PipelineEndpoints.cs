@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Llm.Api.Access;
+using Llm.Api.Chat;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Endpoints;
 using Llm.Api.Identity;
@@ -48,7 +49,9 @@ public static class PipelineEndpoints
 
     public sealed record SaveRequest(string? Name, JsonObject? Spec, bool? Enabled);
 
-    public sealed record ReviewRequest(Dictionary<string, JsonElement>? Answers, bool Flag);
+    public sealed record ReviewRequest(Dictionary<string, JsonElement>? Answers, bool Flag, string? Note = null);
+
+    public sealed record NoteRequest(string? Text);
 
     public sealed record ReportRequest(int Hours);
 
@@ -64,6 +67,9 @@ public static class PipelineEndpoints
         g.MapPost("/{id:guid}/upload", UploadAsync).DisableAntiforgery();
         g.MapGet("/{id:guid}/events", EventsAsync);
         g.MapPost("/{id:guid}/events/{eventId:long}/review", ReviewAsync);
+        g.MapGet("/{id:guid}/notes", NotesAsync);
+        g.MapPost("/{id:guid}/notes", AddNoteAsync);
+        g.MapDelete("/{id:guid}/notes/{noteId:guid}", DeleteNoteAsync);
         g.MapGet("/{id:guid}/figures", FiguresAsync);
         g.MapGet("/{id:guid}/reports", ReportsAsync);
         g.MapPost("/{id:guid}/report", ReportAsync);
@@ -195,6 +201,7 @@ public static class PipelineEndpoints
         }
         db.Pipelines.Remove(pipeline);
         await db.SaveChangesAsync(ct);
+        await db.Memories.Where(m => m.ProjectKey == AutomationMemory.Pipeline(id)).ExecuteDeleteAsync(ct);
         await audit.WriteAsync("pipeline.delete", pipeline.Name);
         return Results.NoContent();
     }
@@ -275,7 +282,8 @@ public static class PipelineEndpoints
     }
 
     /// <summary>A person's answer to a kept event: it teaches the cascade, and the event is flagged or done with.</summary>
-    private static async Task<IResult> ReviewAsync(Guid id, long eventId, ReviewRequest body, AppDbContext db, LayaClient laya, Audit audit, CancellationToken ct)
+    private static async Task<IResult> ReviewAsync(Guid id, long eventId, ReviewRequest body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, LayaClient laya,
+        Memories memories, Audit audit, CancellationToken ct)
     {
         if (await db.PipelineEvents.SingleOrDefaultAsync(e => e.Id == eventId && e.PipelineId == id && e.Status != PipelineEvent.Queued, ct) is not { } row
             || await db.Pipelines.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is not { } pipeline)
@@ -314,11 +322,58 @@ public static class PipelineEndpoints
             }
             row.Decision = decision.Write();
         }
+        if (!string.IsNullOrWhiteSpace(body.Note))
+        {
+            var (text, refused) = Memories.Check(body.Note);
+            if (refused is not null)
+            {
+                return AuthEndpoints.Problem(400, "note", refused);
+            }
+            await RememberAsync(memories, (await users.GetUserAsync(p))!, id, text, ct);
+        }
         row.Status = body.Flag ? PipelineEvent.Flagged : PipelineEvent.Sampled;
         row.Waiting = false;
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("pipeline.review", pipeline.Name, detail: $"e{eventId}");
         return Results.Ok(new { @event = EventView(row), warning });
+    }
+
+    private static Task<Core.Chat.Memory?> RememberAsync(Memories memories, AppUser me, Guid pipeline, string text, CancellationToken ct) =>
+        memories.KeepAsync(me.Id, text, new MemoryFacts(Core.Chat.Memory.Project, Core.Chat.Memory.Fact, AutomationMemory.Pipeline(pipeline), Core.Chat.Memory.Typed), ct);
+
+    /// <summary>What people wrote about a pipeline: its reports are written knowing it. Shared by those who manage pipelines.</summary>
+    private static async Task<IResult> NotesAsync(Guid id, AppDbContext db, CancellationToken ct) =>
+        Results.Ok(await db.Memories.AsNoTracking().Where(m => m.ProjectKey == AutomationMemory.Pipeline(id) && !m.Proposed && m.ReplacedBy == null)
+            .OrderByDescending(m => m.UpdatedAt).Select(m => new { m.Id, m.Text, m.CreatedAt }).ToListAsync(ct));
+
+    private static async Task<IResult> AddNoteAsync(Guid id, NoteRequest body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, Memories memories, Audit audit, CancellationToken ct)
+    {
+        if (await db.Pipelines.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) is not { } pipeline)
+        {
+            return Missing();
+        }
+        var (text, refused) = Memories.Check(body.Text);
+        if (refused is not null)
+        {
+            return AuthEndpoints.Problem(400, "note", refused);
+        }
+        if (await RememberAsync(memories, (await users.GetUserAsync(p))!, id, text, ct) is not { } kept)
+        {
+            return AuthEndpoints.Problem(409, "note", "Your memory is full: remove some on the Memory page.");
+        }
+        await audit.WriteAsync("pipeline.note", pipeline.Name);
+        return Results.Ok(new { kept.Id, kept.Text, kept.CreatedAt });
+    }
+
+    private static async Task<IResult> DeleteNoteAsync(Guid id, Guid noteId, AppDbContext db, Audit audit, CancellationToken ct)
+    {
+        var gone = await db.Memories.Where(m => m.Id == noteId && m.ProjectKey == AutomationMemory.Pipeline(id)).ExecuteDeleteAsync(ct);
+        if (gone == 0)
+        {
+            return Results.NotFound(new { error = "no such note" });
+        }
+        await audit.WriteAsync("pipeline.note.delete", id.ToString());
+        return Results.NoContent();
     }
 
     private static async Task<IResult> FiguresAsync(Guid id, int? hours, PipelineReports reports, TimeProvider clock, CancellationToken ct)

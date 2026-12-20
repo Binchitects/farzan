@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Braces, Plus, Trash2, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
+import { SkillPicks } from '@/components/app/skill-picks'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -120,6 +121,11 @@ export function StepEditor({ step, values, onChange, onRemove }: { step: FlowSte
       {(step.kind === 'ask' || step.kind === 'agent') && (
         <>
           <Template label="Prompt" value={step.prompt ?? ''} onChange={(v) => set({ prompt: v })} values={values} rows={5} />
+          <SkillPicks value={step.skills ?? []} onChange={(v) => set({ skills: v.length > 0 ? v : null })} />
+          <div className="flex items-center gap-2 text-sm">
+            <Switch id={`${uid}-memory`} checked={step.memory !== false} onCheckedChange={(on) => set({ memory: on ? null : false })} />
+            <label htmlFor={`${uid}-memory`}>Use your memories and this automation’s</label>
+          </div>
           {step.kind === 'ask' && (
             <>
               <Template label="Instructions (optional)" value={step.system ?? ''} onChange={(v) => set({ system: v })} values={values} rows={2} />

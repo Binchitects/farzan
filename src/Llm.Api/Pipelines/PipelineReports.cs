@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Llm.Api.Chat;
 using Llm.Api.Schedules;
+using Llm.Api.Studio;
 using Llm.Core.Data;
 using Llm.Core.Pipelines;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,7 @@ namespace Llm.Api.Pipelines;
 /// A pipeline's report: the code counts, the model writes. The model gets the figures and some flagged events, with no tools
 /// (a log line is text an attacker can write), and a finding stays only when every event it names is one it was given.
 /// </summary>
-public sealed partial class PipelineReports(AppDbContext db, OneQuestion one, Mailer mailer, Webhooks webhooks, TimeProvider clock)
+public sealed partial class PipelineReports(AppDbContext db, OneQuestion one, Memories memories, Access.AccessService access, Mailer mailer, Webhooks webhooks, TimeProvider clock)
 {
     public const int MostEvents = 50;
     private const int Top = 10;
@@ -87,7 +88,25 @@ public sealed partial class PipelineReports(AppDbContext db, OneQuestion one, Ma
             {
                 question.AppendLine(CultureInfo.InvariantCulture, $"e{e.Id} {e.At:u} host={e.Host ?? "-"} user={e.User ?? "-"} {(e.Text.Length > 300 ? e.Text[..300] : e.Text)}");
             }
-            var asked = await one.AskAsync(me, question.ToString(), Instructions, spec.Model, 2000, "pipeline", ct);
+            // What people wrote about this pipeline, what its maker's memory holds, and the skills it is read with: trusted words,
+            // unlike the events.
+            var known = await db.Memories.AsNoTracking()
+                .Where(m => m.ProjectKey == AutomationMemory.Pipeline(pipeline.Id) && !m.Proposed && m.ReplacedBy == null)
+                .OrderByDescending(m => m.UpdatedAt).Take(40).Select(m => m.Text).ToListAsync(ct);
+            var asking = question.ToString();
+            var (calls, unusable) = await SkillEndpoints.UsedAsync(me, [.. spec.Skills.Select(n => new SkillUse(n))], asking, access, db, ct);
+            if (unusable is not null)
+            {
+                notes.Add($"Written without its skills: {unusable}");
+            }
+            else if (calls.Count > 0)
+            {
+                asking = SkillLibrary.ForModel(calls, asking);
+            }
+            var (remembered, withMemory) = await AutomationMemory.GiveAsync(memories, me, asking, AutomationMemory.Pipeline(pipeline.Id), ct);
+            var system = Instructions + (remembered is null ? "" : "\n\n" + remembered)
+                + (known.Count == 0 ? "" : "\n\nWhat people wrote about this pipeline:\n- " + string.Join("\n- ", known));
+            var asked = await one.AskAsync(me, withMemory, system, spec.Model, 2000, "pipeline", ct);
             if (asked.Text is not { Length: > 0 } text)
             {
                 notes.Add("No model wrote the findings: none answered, or a rule refused the question.");

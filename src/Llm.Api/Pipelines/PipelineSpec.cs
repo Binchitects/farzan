@@ -46,6 +46,8 @@ public sealed partial class PipelineSpec
     public List<string> ReportEmails { get; set; } = [];
     /// <summary>A chat or incident webhook the report is posted to (an allowed host's).</summary>
     public string? ReportWebhook { get; set; }
+    /// <summary>The skills the report is written with, by name (how this log is to be read).</summary>
+    public List<string> Skills { get; set; } = [];
     /// <summary>The model that writes the report; empty: the owner's default.</summary>
     public string? Model { get; set; }
 
@@ -107,6 +109,10 @@ public sealed partial class PipelineSpec
             || MostRunsPerHour is < 0 or > 60 || ReportEveryHours is < 0 or > 744)
         {
             return "A number is out of range: route at 0.5–1, sample 0–1, keep 1–3650 days, queue 1,000–5,000,000, 0–60 runs an hour, report every 0–744 hours.";
+        }
+        if (Skills.Count > Chat.SkillLibrary.MostPerMessage)
+        {
+            return $"At most {Chat.SkillLibrary.MostPerMessage} skills.";
         }
         return ReportEmails.Count > 20 ? "At most 20 report addresses." : null;
     }

@@ -24,9 +24,11 @@ namespace Llm.Api.Chat;
 /// <param name="Titled">The chat's first question: the model for small steps writes its title beside the answer (ChatTitles).</param>
 /// <param name="Unattended">Nobody watches the answer (a bot's thread, a scheduled task): deep research is not offered while it asks first (nobody would press Allow).</param>
 /// <param name="Compare">One of Compare's two answers: the model starts no deep research (that is one model's report).</param>
+/// <param name="NoMemory">Given no memories and no past chats (a workflow's step that asks for none).</param>
+/// <param name="MemoryProject">The project whose memories go with the person's (a workflow's own).</param>
 /// <param name="Line">Waits for a place in the line of the model that answers (AnswerGate), saying so meanwhile; null: no line (AnswerJobs gives one).</param>
 public sealed record AnswerOverrides(string? Model = null, string? Thinking = null, Hurry? Hurry = null, bool Research = false, string? Again = null, bool Titled = false,
-    bool Unattended = false, bool Compare = false, Func<string, CancellationToken, Task<IDisposable>>? Line = null);
+    bool Unattended = false, bool Compare = false, Func<string, CancellationToken, Task<IDisposable>>? Line = null, bool NoMemory = false, string? MemoryProject = null);
 
 /// <summary>
 /// "Answer now" (as in ChatGPT and Gemini): the person asked the answer to stop thinking.
@@ -411,7 +413,7 @@ public sealed partial class ChatService(
         var compactAt = user.CompactAt ?? chat.CurrentValue.CompactAt;
         var offersTools = tools.Count > 0 && chat.CurrentValue.MaxToolRounds > 0;
         var lengthNote = AnswerLengths.Note(user.AnswerLength);
-        var (memory, inNote) = conversation.IsRoom ? (null, []) : await memories.NoteAsync(user, ct);
+        var (memory, inNote) = conversation.IsRoom || overrides.NoMemory ? (null, []) : await memories.NoteAsync(user, ct, overrides.MemoryProject);
         var (messages, imagesDropped, systemParts, budget) = await BuildHistoryAsync(conversation, question, model, modelName, helper, email, demand.NoteParts(), runs.ContainsKey("read_file"),
             lengthNote, memory, new HistoryFit(compactAt, offersTools ? demand.Request().ToJsonString().Length : 0), emit, ct);
         // Said on the person's turn (models follow it more closely there), at the prompt's end (the
@@ -430,7 +432,7 @@ public sealed partial class ChatService(
         }
         // The memories that matter to this question, beyond the prompt's block, go with it (the cache keeps the rest); the
         // answer says which it read.
-        List<Recalled> recalled = conversation.IsRoom ? [] : await memories.RecallAsync(user, question.Content, ct, besides: inNote);
+        List<Recalled> recalled = conversation.IsRoom || overrides.NoMemory ? [] : await memories.RecallAsync(user, question.Content, ct, overrides.MemoryProject, inNote);
         var recalledChars = 0;
         if (recalled.Count > 0)
         {
@@ -442,7 +444,7 @@ public sealed partial class ChatService(
         }
         // Past chats about what is asked (their digests, by meaning): named with the question, so earlier work is found without
         // asking for it; open_chat reads one.
-        if (!conversation.IsRoom && memories.On(user) && await pastChats.RelatedAsync(user, question.Content, conversation.Id, ct) is { Count: > 0 } related)
+        if (!conversation.IsRoom && !overrides.NoMemory && memories.On(user) && await pastChats.RelatedAsync(user, question.Content, conversation.Id, ct) is { Count: > 0 } related)
         {
             var note = "\n\n" + PastChats.Note(related);
             ToQuestion(messages, note);
