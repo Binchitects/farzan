@@ -63,7 +63,9 @@ export async function expectAccessible(page: Page, info: TestInfo, label: string
       new Promise((resolve) => setTimeout(resolve, 2000)),
     ]),
   )
-  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+  // No preload: for it axe fetches a sheet it cannot read, which the preview's sandbox refuses (connect-src 'none') and
+  // the console then reports. Before withTags: options() replaces what was set.
+  const axe = new AxeBuilder({ page }).options({ preload: false }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
   for (const frame of scriptless) axe.exclude(frame)
   const result = await axe.analyze()
   const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')

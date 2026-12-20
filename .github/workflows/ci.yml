@@ -94,9 +94,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the images
+        # The tree's version with build metadata, not a pre-release: the plugin examples say which Arena they need.
         run: |
-          docker build -t llm-app:ci --build-arg APP_VERSION=0.0.0-ci.${{ github.run_number }} -f src/Llm.Api/Dockerfile .
-          docker build -t llm-web:ci --build-arg APP_VERSION=0.0.0-ci.${{ github.run_number }} -f src/web/Dockerfile .
+          docker build -t llm-app:ci --build-arg APP_VERSION="$(cat VERSION)+ci.${{ github.run_number }}" -f src/Llm.Api/Dockerfile .
+          docker build -t llm-web:ci --build-arg APP_VERSION="$(cat VERSION)+ci.${{ github.run_number }}" -f src/web/Dockerfile .
       - name: Start Postgres, the app, the web and Traefik
         run: |
           echo "127.0.0.1 llm.localhost" | sudo tee -a /etc/hosts
@@ -108,8 +109,16 @@ jobs:
           docker run -d --name postgres --network e2e -e POSTGRES_USER=app -e POSTGRES_PASSWORD=ci \
             --health-cmd "pg_isready -U app" --health-interval 2s pgvector/pgvector:0.8.7-pg16-bookworm
           until [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ]; do sleep 1; done
+          # The plugin runtime, as compose runs it (no network; the app reaches it by a socket on a shared volume): the
+          # plugin pages' tests need it.
+          docker build -t llm-plugins:ci deploy/services/plugins
+          docker volume create plugin-runtime
+          docker run -d --name plugins --network none --init --cap-drop ALL --cap-add SETUID --cap-add SETGID \
+            --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add KILL --security-opt no-new-privileges:true \
+            --read-only --tmpfs /work:size=512m,mode=0711 --tmpfs /tmp:size=16m,mode=1777 -e PLUGINS_SOCKET_GID=1000 \
+            -v plugin-runtime:/plugin-runtime llm-plugins:ci
           docker run -d --name app --network e2e --read-only --tmpfs /tmp --tmpfs /audit:uid=1000,gid=1000 \
-            -e Database__Host=postgres -e Database__Username=app -e Database__Password=ci \
+            -v plugin-runtime:/plugin-runtime -e Database__Host=postgres -e Database__Username=app -e Database__Password=ci \
             -e Auth__Domain=llm.localhost -e Auth__HttpsPort=8443 -e "Auth__AdminPassword=$E2E_PASSWORD" \
             -e Auth__DataKey=ci-data-key llm-app:ci
           docker run -d --name web --network e2e --read-only --tmpfs /tmp --cap-drop ALL \

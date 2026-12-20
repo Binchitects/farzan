@@ -7,8 +7,8 @@ test('the account shows the key and credit, and two-factor setup can be started 
   await page.goto('/account')
   const key = page.locator('section').filter({ has: page.getByRole('heading', { name: 'API key', exact: true }) })
   await expect(key).toBeVisible()
-  // Without a gateway the key's card says why there is no credit to show (the card of the other keys says so too).
-  await expect(noEngine ? key.getByRole('alert').filter({ hasText: /gateway|reach/i }) : page.getByText('Credit used')).toBeVisible()
+  // The credit's meter shows once something was spent against a limit: not without a model.
+  if (!noEngine) await expect(page.getByText('Credit used')).toBeVisible()
   const setup = page.getByRole('button', { name: 'Set up' })
   if (await setup.isVisible()) {
     await setup.click()

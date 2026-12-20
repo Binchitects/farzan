@@ -22,6 +22,17 @@ async function install(request: APIRequestContext, name: string) {
   expect([201, 409]).toContain(res.status())
 }
 
+/**
+ * Chaos's hook fails on purpose, and Arena's breaker switches a plugin off after five failures in a row, for everyone: any
+ * chat message of the other specs may run it. A test that needs its pages turns it back on first.
+ */
+async function chaosOn(request: APIRequestContext) {
+  const list = await (await request.get('/api/admin/plugins')).json()
+  const chaos = (list.installed as { id: string; plugin: string }[]).find((p) => p.plugin === 'chaos')
+  expect(chaos, 'the chaos plugin is installed').toBeDefined()
+  expect((await request.put(`/api/admin/plugins/${chaos!.id}/state`, { headers, data: { on: true } })).ok()).toBe(true)
+}
+
 const frame = (page: Page, plugin: string) => page.locator(`iframe[data-plugin="${plugin}"]`)
 
 /** The Hello plugin's page from the menu: on a phone the menu is a drawer, opened first. */
@@ -45,6 +56,8 @@ test.describe.configure({ mode: 'serial' })
 test.beforeAll(async ({ request }) => {
   for (const name of ['hello', 'chaos', 'ticket-desk']) await install(request, name)
 })
+
+test.beforeEach(async ({ request }) => chaosOn(request))
 
 test('a plugin page is in the menu, sandboxed, and reaches Arena only through the bridge', async ({ page, isMobile }) => {
   await page.goto('/')

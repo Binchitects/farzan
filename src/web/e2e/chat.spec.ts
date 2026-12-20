@@ -145,10 +145,12 @@ test.describe("Core Intel's answers and images", () => {
       await serveCoreIntelChat(page)
       await page.goto(`/chat/${coreIntelChat.id}`)
       const answer = page.getByRole('region', { name: 'Answer' })
+      // The finished calls are one line until it is opened.
+      await answer.getByRole('button', { name: /^3 tool calls/ }).click()
       await answer.getByRole('button', { name: /Find symbol.*2 results/ }).click()
       const link = answer.getByRole('link', { name: /platform\/codec › src\/frame\/decode\.c:118–164/ })
       await expect(link).toHaveAttribute('href', 'https://gitlab.example.com/platform/codec/-/blob/HEAD/src/frame/decode.c#L118-164')
-      await answer.getByRole('button', { name: /Search code/ }).click()
+      await answer.getByRole('button', { name: /^Search code/ }).click()
       await expect(answer.locator('mark', { hasText: 'DecodeFrame' })).toBeVisible()
       await expectAccessible(page, info, `core-intel-${theme}`)
       await screenshot(page, info, `chat-core-intel-${theme}${isMobile ? '-phone' : ''}`)
