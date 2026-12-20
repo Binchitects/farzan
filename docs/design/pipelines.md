@@ -39,7 +39,13 @@ A table per pipeline would not survive the volume, so:
 Measured for triage (8.9, [triage.md](../triage.md#what-is-measured)): 43,000 to 57,000 events a second from the cache
 over HTTP, about 39,000 from the classifier, and about **3 a second** from Laya on the CPU. Logs that repeat are fast;
 a stream of all-different events is as slow as Laya until the classifier has learnt it. The whole pipeline, with the
-queue and the counters, is not measured: its load test is part of the work, and no rate is promised before it.
+queue and the counters, is measured with the model stubbed: see [pipelines.md](../pipelines.md#speed).
+
+## Status
+
+Built 2026-12-20, not yet released; how it works as built: [pipelines.md](../pipelines.md). Differences from the
+design: reports are mailed or posted to a webhook (a chat room through the workflow trigger), and a file's end starts no
+report by itself. Counts are kept as long as the pipeline is.
 
 ## Order
 

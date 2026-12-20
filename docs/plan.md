@@ -1050,7 +1050,8 @@ and local model), the weekly build with links on the 530 k-chunk packs, items 4-
 
 **Decision pipelines (asked 2026-12-20; 8.11.0 waits for them).** Huge and live streams of logs and tasks
 (audit, forensics) analyzed and reported, as pipelines and as part of automations.
-Design: [pipelines.md](design/pipelines.md). Not yet built.
+Design: [pipelines.md](design/pipelines.md). Built the same day, not yet released: [pipelines.md](pipelines.md).
+Not yet seen in a real browser or run with the real Laya.
 
 ## Next
 

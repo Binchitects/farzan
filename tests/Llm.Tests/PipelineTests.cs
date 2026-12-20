@@ -5,14 +5,17 @@ using System.Text;
 using System.Text.Json;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Pipelines;
+using Llm.Core.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit.Abstractions;
 
 namespace Llm.Tests;
 
 /// <summary>Decision pipelines: lines read, queued, decided by rules and the triage cascade, counted, kept and reported.</summary>
 [Collection(nameof(AppCollection))]
-public sealed class PipelineTests(AppFixture app) : IDisposable
+public sealed class PipelineTests(AppFixture app, ITestOutputHelper output) : IDisposable
 {
     private readonly FakeLaya _laya = new();
 
@@ -25,7 +28,7 @@ public sealed class PipelineTests(AppFixture app) : IDisposable
 
     private static object Spec(object? extra = null, Guid? workflow = null) => new
     {
-        questions = new { severity = new { type = "choice", options = new[] { "low", "high" } } },
+        questions = new { severity = new { type = "choice", instructions = "How severe is it?", criteria = new[] { "low", "high" } } },
         rules = new object[]
         {
             new { name = "shadow file", action = "flag", pattern = "/etc/shadow" },
@@ -167,5 +170,74 @@ public sealed class PipelineTests(AppFixture app) : IDisposable
         await f.Services.GetRequiredService<PipelineChores>().OnceAsync(CancellationToken.None);
         var runs = (await admin.JsonAsync(await admin.GetAsync($"/api/studio/{workflow}/runs"))).EnumerateArray().ToList();
         Assert.Equal("pipeline", Assert.Single(runs).GetProperty("trigger").GetString());
+    }
+
+    [Fact]
+    public async Task A_report_due_is_written_once_and_events_past_their_time_are_removed()
+    {
+        using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var id = (await admin.JsonAsync(await admin.PostAsync("/api/admin/pipelines", new { name = "Daily", spec = Spec() }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.OK, await UploadAsync(admin, $"/api/admin/pipelines/{id}/upload", "cat /etc/shadow\n", "text/plain"));
+        await SettledAsync(admin, id);
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Pipelines.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.NextReportAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        }
+        var chores = f.Services.GetRequiredService<PipelineChores>();
+        await chores.OnceAsync(CancellationToken.None);
+        await chores.OnceAsync(CancellationToken.None);
+        var report = Assert.Single((await admin.JsonAsync(await admin.GetAsync($"/api/admin/pipelines/{id}/reports"))).EnumerateArray().ToList());
+        Assert.Equal(1, report.GetProperty("figures").GetProperty("flagged").GetInt64());
+
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.PipelineEvents.Where(e => e.PipelineId == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.ReceivedAt, DateTimeOffset.UtcNow.AddDays(-31)));
+        }
+        await chores.OnceAsync(CancellationToken.None);
+        Assert.Empty((await admin.JsonAsync(await admin.GetAsync($"/api/admin/pipelines/{id}/events"))).EnumerateArray());
+    }
+
+    /// <summary>
+    /// What the queue, the reading and the counting carry on this machine, the decision model stubbed: run by
+    /// <c>tools/dn test tests/Llm.Tests --filter Pipeline_load -e PIPELINE_LOAD=100000</c>.
+    /// </summary>
+    [PipelineLoadFact]
+    public async Task Pipeline_load()
+    {
+        var count = int.Parse(Environment.GetEnvironmentVariable("PIPELINE_LOAD")!, System.Globalization.CultureInfo.InvariantCulture);
+        using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        foreach (var (name, spec) in new (string, object)[] { ("rules only", new { rules = new[] { new { name = "shadow", pattern = "/etc/shadow" } } }), ("questions, the model stubbed", Spec()) })
+        {
+            var id = (await admin.JsonAsync(await admin.PostAsync("/api/admin/pipelines", new { name, spec }))).GetProperty("id").GetGuid();
+            var text = new StringBuilder();
+            for (var i = 0; i < count; i++)
+            {
+                text.Append(System.Globalization.CultureInfo.InvariantCulture, $"Mar  1 10:{i / 60 % 60:00}:{i % 60:00} web{i % 20} sshd[{i}]: Accepted password for user{i % 500} from 10.0.{i % 250}.{i % 200}\n");
+            }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await StatusAssert.Is(HttpStatusCode.OK, await UploadAsync(admin, $"/api/admin/pipelines/{id}/upload", text.ToString(), "text/plain"));
+            var queued = watch.Elapsed;
+            while ((await admin.JsonAsync(await admin.GetAsync($"/api/admin/pipelines/{id}"))).GetProperty("queued").GetInt64() > 0)
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromMinutes(10), "Not read in ten minutes.");
+                await Task.Delay(100);
+            }
+            output.WriteLine($"{name}: {count} events queued in {queued.TotalSeconds:0.0} s ({count / queued.TotalSeconds:0} a second), all read after {watch.Elapsed.TotalSeconds:0.0} s ({count / watch.Elapsed.TotalSeconds:0} a second)");
+        }
+    }
+}
+
+public sealed class PipelineLoadFactAttribute : FactAttribute
+{
+    public PipelineLoadFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("PIPELINE_LOAD") is null)
+        {
+            Skip = "The pipelines' load test: set PIPELINE_LOAD to a number of events.";
+        }
     }
 }

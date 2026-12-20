@@ -44,6 +44,26 @@ every event it names is one it was given. Reports can be mailed, or posted to an
 A scheduled report covers events whose own time falls in the period. For an uploaded file of old logs, choose
 **Everything** before writing one.
 
+## Example: checking a server's sign-in log
+
+1. **New pipeline** with the question `severity` (one of `routine, suspicious, serious`: "How serious is this for
+   security?"), flagging on `serious`.
+2. Add rules for what must never be missed, whatever the model says: flag the pattern `/etc/shadow`, flag the pattern
+   `useradd|usermod .*sudo`, flag `Accepted .* for root`; only count lines containing `CRON`.
+3. Open it and **Upload** `auth.log`.
+4. When nothing is waiting, choose **Everything** and **Write a report**: what was flagged, by host and user, and the
+   model's findings with the event ids behind each.
+
+## Speed
+
+Measured on this stack's host (2026-12-20, 100,000 syslog lines, the decision model stubbed, so this is the pipeline's
+own work): an upload queued about 50,000 to 60,000 events a second; rules, decision and counting read them at about
+14,000 to 21,000 a second. The model's rate comes on top: see [triage](triage.md#what-is-measured). To measure:
+
+```bash
+tools/dn test tests/Llm.Tests --filter Pipeline_load -e PIPELINE_LOAD=100000 --logger "console;verbosity=detailed"
+```
+
 ## Limits
 
 - Laya on a CPU reads about 3 events a second ([measured](triage.md#what-is-measured)). Logs that repeat are answered
