@@ -120,7 +120,7 @@ public sealed class Flow
 /// <summary>Flows read, checked and written; templates filled ({{input.text}}, {{s1.text}}, {{s1.json.items.0.name}}, {{item}}).</summary>
 public static partial class FlowModel
 {
-    public static readonly string[] Triggers = ["manual", "schedule", "webhook", "gitlab", "room", "form"];
+    public static readonly string[] Triggers = ["manual", "schedule", "webhook", "gitlab", "room", "form", "pipeline"];
     public static readonly string[] Kinds =
         ["ask", "agent", "tool", "code", "data", "knowledge", "http", "condition", "loop", "approval", "wait", "stop", "text", "room", "email", "notify", "comment", "gitlab", "file", "review", "webhook"];
     public static readonly string[] GitLabActions = ["comment", "label", "issue"];

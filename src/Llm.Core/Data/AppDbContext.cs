@@ -108,6 +108,10 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Studio.Workflow> Workflows => Set<Studio.Workflow>();
     public DbSet<Studio.WorkflowRun> WorkflowRuns => Set<Studio.WorkflowRun>();
     public DbSet<Studio.WorkflowRunStep> WorkflowRunSteps => Set<Studio.WorkflowRunStep>();
+    public DbSet<Pipelines.Pipeline> Pipelines => Set<Pipelines.Pipeline>();
+    public DbSet<Pipelines.PipelineEvent> PipelineEvents => Set<Pipelines.PipelineEvent>();
+    public DbSet<Pipelines.PipelineCount> PipelineCounts => Set<Pipelines.PipelineCount>();
+    public DbSet<Pipelines.PipelineReport> PipelineReports => Set<Pipelines.PipelineReport>();
     public DbSet<Code.CodeFix> CodeFixes => Set<Code.CodeFix>();
     public DbSet<Gateway.GatewayRequest> GatewayRequests => Set<Gateway.GatewayRequest>();
     public DbSet<Gateway.ApiKey> ApiKeys => Set<Gateway.ApiKey>();
@@ -969,6 +973,39 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("deck_templates");
             e.Property(x => x.Name).HasMaxLength(100);
             e.HasIndex(x => x.Name).IsUnique();
+        });
+        builder.Entity<Pipelines.Pipeline>(e =>
+        {
+            e.ToTable("pipelines");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.Problem).HasMaxLength(500);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<Pipelines.PipelineEvent>(e =>
+        {
+            e.ToTable("pipeline_events");
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.Host).HasMaxLength(200);
+            e.Property(x => x.User).HasMaxLength(200);
+            e.HasIndex(x => new { x.PipelineId, x.Status, x.Id });
+            e.HasIndex(x => new { x.PipelineId, x.ReceivedAt });
+            e.HasOne<Pipelines.Pipeline>().WithMany().HasForeignKey(x => x.PipelineId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Pipelines.PipelineCount>(e =>
+        {
+            e.ToTable("pipeline_counts");
+            e.Property(x => x.Dim).HasMaxLength(80);
+            e.Property(x => x.Value).HasMaxLength(200);
+            e.HasKey(x => new { x.PipelineId, x.Hour, x.Dim, x.Value });
+            e.HasOne<Pipelines.Pipeline>().WithMany().HasForeignKey(x => x.PipelineId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Pipelines.PipelineReport>(e =>
+        {
+            e.ToTable("pipeline_reports");
+            e.HasIndex(x => new { x.PipelineId, x.CreatedAt });
+            e.HasOne<Pipelines.Pipeline>().WithMany().HasForeignKey(x => x.PipelineId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Studio.Workflow>(e =>
         {

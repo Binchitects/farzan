@@ -369,6 +369,14 @@ public static class IdentityWiring
             services.AddHostedService(sp => sp.GetRequiredService<Studio.StudioRuns>());
         }
         services.AddScoped<Studio.FlowRunner>();
+        // Decision pipelines: events queued, read by the triage cascade, reported.
+        services.AddScoped<Pipelines.PipelineIntake>();
+        services.AddScoped<Pipelines.PipelineReports>();
+        services.AddSingleton<Pipelines.PipelineGate>();
+        services.AddSingleton<Pipelines.PipelineWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<Pipelines.PipelineWorker>());
+        services.AddSingleton<Pipelines.PipelineChores>();
+        services.AddHostedService(sp => sp.GetRequiredService<Pipelines.PipelineChores>());
         // Fix it: GitLab as the person (their own token), the agent on the branch's files, its runs in the background.
         services.AddScoped<Code.Fixes.GitLabAsPerson>();
         services.AddScoped<Code.Fixes.FixAgent>();
@@ -641,12 +649,12 @@ public static class IdentityWiring
         {
             var m = ctx.Request.Method;
             // A forwarded port's host is its program's, not Arena's API (Arena's session cookie is Lax: no other site posts with it).
-            // Events for tasks (/api/hooks) and workflows (/api/studio/hooks), the chat bots' platforms and inbound mail come from other systems, with no
+            // Events for tasks (/api/hooks) and workflows (/api/studio/hooks), the chat bots' platforms inbound mail and pipelines' pushed events (/api/pipelines) come from other systems, with no
             // session: their secrets are the guard.
             // A SAML identity provider's answer is a form the browser posts from the provider's page: its signature is the guard.
             // A plugin's webhook (/api/p/{plugin}/webhooks/...) comes from an outside system: its signature with the install's secret is the guard.
             if (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/api/authz") && !ctx.Request.Path.StartsWithSegments("/api/hooks") && !ctx.Request.Path.StartsWithSegments("/api/studio/hooks") &&
-                !ctx.Request.Path.StartsWithSegments("/api/bots") && !ctx.Request.Path.StartsWithSegments("/api/mail/inbound") &&
+                !ctx.Request.Path.StartsWithSegments("/api/bots") && !ctx.Request.Path.StartsWithSegments("/api/mail/inbound") && !ctx.Request.Path.StartsWithSegments("/api/pipelines") &&
                 !ctx.Request.Path.StartsWithSegments("/api/auth/company/saml/acs") && !PluginWebhookPath(ctx.Request.Path) &&
                 !(HttpMethods.IsGet(m) || HttpMethods.IsHead(m) || HttpMethods.IsOptions(m)) &&
                 !ctx.Request.Headers.ContainsKey("X-Requested-With"))
@@ -728,6 +736,7 @@ public static class IdentityWiring
         Chat.SkillEndpoints.MapSkills(app);
         Quality.QualityEndpoints.MapQuality(app);
         Chat.Tools.TriageEndpoints.MapTriage(app);
+        Pipelines.PipelineEndpoints.MapPipelines(app);
         Quality.ProductFeedbackEndpoints.MapProductFeedback(app);
         Notifications.BroadcastEndpoints.MapBroadcasts(app);
         Quality.RequestLogEndpoints.MapRequestLog(app);

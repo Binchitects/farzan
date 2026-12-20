@@ -28,6 +28,36 @@ public sealed class FakeLaya : HttpMessageHandler
     /// <summary>Each decide request's Content-Length (null: sent in chunks).</summary>
     public List<long?> Lengths { get; } = [];
 
+    private readonly HashSet<string> _later = [];
+
+    /// <summary>A pipeline's events: "fail" is severe, "odd" unsure, "later" not read the first time, the rest fine.</summary>
+    private JsonObject PipelineAnswers(JsonObject asked)
+    {
+        var results = new JsonArray();
+        foreach (var item in asked["items"]!.AsArray())
+        {
+            var (id, state) = (item!["id"]!.ToString(), item["state"]!.ToString());
+            bool pending;
+            lock (_later)
+            {
+                pending = state.Contains("later", StringComparison.Ordinal) && _later.Add(id);
+            }
+            results.Add(new JsonObject
+            {
+                ["id"] = id, ["source"] = pending ? "pending" : "model", ["route"] = "auto",
+                ["answers"] = pending ? new JsonObject() : new JsonObject
+                {
+                    ["severity"] = new JsonObject
+                    {
+                        ["answer"] = state.Contains("fail", StringComparison.Ordinal) ? "high" : "low",
+                        ["p"] = state.Contains("odd", StringComparison.Ordinal) ? 0.55 : 0.99,
+                    },
+                },
+            });
+        }
+        return new JsonObject { ["workflow"] = asked["workflow"]!.DeepClone(), ["results"] = results };
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (Down)
@@ -50,6 +80,10 @@ public sealed class FakeLaya : HttpMessageHandler
             lock (Requests)
             {
                 TriageCalls.Add((request.Method.Method, path, sent));
+            }
+            if (path == "/v1/triage" && sent is not null && JsonNode.Parse(sent) is JsonObject asked && asked["workflow"]?.ToString().StartsWith("pipeline-", StringComparison.Ordinal) == true)
+            {
+                return Json(PipelineAnswers(asked));
             }
             return path == "/v1/triage" && sent?.Contains("\"workflow\":\"missing\"", StringComparison.Ordinal) == true
                 ? Json(new JsonObject { ["error"] = "no workflow missing" }, HttpStatusCode.NotFound)
