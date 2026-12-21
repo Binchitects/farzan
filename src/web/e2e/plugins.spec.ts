@@ -68,7 +68,11 @@ test('a plugin page is in the menu, sandboxed, and reaches Arena only through th
   const inside = f.contentFrame()
   await expect(inside.locator('#who')).toContainText('Signed in as')
   await painted(page, 'hello')
-  await inside.getByRole('button', { name: 'Say hello' }).click()
+  // Asked of the button in its own frame: on a phone's emulated screen Chrome does not route a click into an out-of-process
+  // frame reliably (measured: Chrome and Chromium in CI drop it), and the test is of the bridge, not of Chrome's input.
+  const say = inside.getByRole('button', { name: 'Say hello' })
+  if (isMobile) await say.dispatchEvent('click')
+  else await say.click()
   // The first call starts the plugin's worker.
   await expect(inside.locator('#answer')).toContainText(/^Hello, .+! \(\d+\)$/, { timeout: 20_000 })
   // The page's own toast, asked for by the frame.
