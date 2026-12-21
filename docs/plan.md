@@ -1073,7 +1073,9 @@ Done as asked, with these decisions: its own table `models_3d` (not `media_model
 server's control files and loading do not apply to it); the engine list is what the studio's image
 has code for (`triposr`, `triposg`; `direct3d-v3` joins with step 2); a model is an engine plus a
 folder under `studio/`; the test runs through the same GPU turn as a job. Jobs name a model by
-`model`, not `style`.
+`model`, not `style`. Section 4's registry by kind starts here: `models_3d` is the first kind, and the
+next kind makes it one table with a `Kind` column (one small migration; its form, test, switch and
+price code is the same), instead of a second table.
 
 Today TripoSR and TripoSG are fixed paths in `MediaModels.cs`; Admin → Models has
 no 3D form. Add **Add a 3D model** (as the picture form): name, engine
