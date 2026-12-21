@@ -1062,6 +1062,77 @@ archive failed its SHA-256 check three times through the proxy and once direct, 
 Design: [pipelines.md](design/pipelines.md). Built the same day, not yet released: [pipelines.md](pipelines.md).
 Not yet seen in a real browser or run with the real Laya.
 
+## v8.12 (asked 2026-12-21)
+
+Asked: a place to load 3D models; Direct3D-V3 1.1 on the host now; ComfyUI's
+functions in Farzan's studio (ComfyUI is GPL-3.0, so not taken: we build our own).
+
+### 1. 3D models are a library like pictures and video
+
+Today TripoSR and TripoSG are fixed paths in `MediaModels.cs`; Admin → Models has
+no 3D form. Add **Add a 3D model** (as the picture form): name, engine
+(`triposr`, `triposg`, `direct3d-v3`), files in the library, what it needs (GPU
+memory, time), a test that makes a small model, and a switch for which one the
+chat tool, the studio and `/v1/3d/generations` use. Listed in `/v1/models` with
+its price. The studio server loads the chosen one and gives the GPU back after.
+
+### 2. Direct3D-V3 1.1 (DreamTech, MIT code and weights)
+
+Latent-free voxel diffusion, 512 → 1024 → 1536 stages, up to 4 M faces.
+- **Own service** `shape3d` with its own image: it needs PyTorch 2.14, CUDA 13,
+  FlashAttention and two small CUDA extensions, which must not touch the studio's
+  image. The studio server calls it; one job at a time; the chat model leaves
+  the GPU for the job (as for pictures).
+- **Weights** (library `studio/direct3d-v3`): `wushuang98/Direct3D-V3-1.1`, three
+  stages 6.1 GB each in FP32 (18.2 GB, run as BF16); `wushuang98/VecShape`
+  (coarse mesh, 17.4 GB); the image encoder
+  `facebook/dinov3-vith16plus-pretrain-lvd1689m` (**gated: the person accepts
+  Meta's DINOv3 licence on Hugging Face and gives a token**; size to read first).
+- **Left out:** Qwen-Image-2.1-Turbo (its normal-map step) has a
+  research-only licence, so no commercial use: not taken. The model runs with
+  the original picture (`--no-enhance`), or with a normal map made by a model
+  with a clean licence if one measures as good (decide by test).
+- **Fit on one RTX 3090 (24 GB):** one stage in GPU memory at a time (BF16, about
+  3 GB each); 512 and 1024 expected to fit, 1536 only on bigger cards. Measure
+  and write the real numbers in the docs and the form.
+- **Proof:** the same ten pictures through TripoSR, TripoSG and Direct3D-V3:
+  time, GPU memory, a watertight check, and the pictures side by side.
+
+### 3. Our own node-graph studio
+
+ComfyUI's code is not read for copying or shipped. We build a graph of our own
+over what the studio already does.
+- **Graph model:** typed nodes and links (picture, mask, text, video, sound,
+  mesh), a saved JSON graph with a version, cycles refused, each node with a
+  cost estimate and GPU need.
+- **Nodes:** picture (make, edit, enlarge, cut out, paint-edit), video (make,
+  storyboard), voice, music, 3D (make, simplify, to STL), text (chat model,
+  prompt), inputs (upload, gallery), outputs (gallery, download, API).
+- **Run:** as a media job with progress per node, caching by node inputs,
+  GPU queueing through the existing share, stop and resume; a run is logged in
+  the request log like any media call.
+- **Editor:** a canvas page in Studio: add, link, group, pan and zoom, copy,
+  undo, a node's side panel, run one node or all, preview on each node.
+- **Reach:** saved graphs as templates (shared by team), run from the API
+  (`/v1/studio/graphs/{id}/runs`), as an automation step and a plugin host call.
+- **Checklist** from ComfyUI's feature list, to test against: queue, caching of
+  unchanged nodes, batch and seed sweeps, grouping into reusable subgraphs, image
+  and video previews. Importing ComfyUI workflow files: decide after a legal look.
+
+### Order
+
+1 (the 3D form and library), 2 (Direct3D-V3, after the downloads are approved),
+3 in steps: model and runner, nodes for pictures, editor, other kinds, API and
+automations. Each step is released as soon as it is ready; the What's new tour
+and the compliance controls are updated with it.
+
+### Needs a yes before it is done
+
+Direct3D-V3-1.1 weights (18.2 GB), VecShape (17.4 GB), the DINOv3 encoder (size
+to read, gated), and the build of the `shape3d` image (PyTorch cu130 wheels,
+FlashAttention source build; sizes to list first). About 40 GB in all; 162 GB is
+free on this host.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
