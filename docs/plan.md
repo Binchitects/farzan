@@ -1119,9 +1119,45 @@ over what the studio already does.
   unchanged nodes, batch and seed sweeps, grouping into reusable subgraphs, image
   and video previews. Importing ComfyUI workflow files: decide after a legal look.
 
+### 4. Every kind of model has a place (added 2026-12-21)
+
+Checked in the code: Admin → Models adds only four media kinds (picture, video,
+speech, transcription). Cut-outs, voice cloning, music, enlarging, segmentation
+and 3D are fixed paths in `MediaModels.cs`, with no form, switch or test. Embeddings
+and Laya are fixed too; there is no reranker service and no OCR.
+
+- **One registry by kind** instead of constants: each kind has its form, files,
+  needs (GPU memory, time), a test, a switch for the one in use, a price, a line
+  in `/v1/models` and a place in the request log. Kinds: 3D, cut-out, segmentation,
+  enlarge, voice clone, music, document reading (OCR), reranking, embeddings,
+  guard (safety judging), time series, decision models (Laya and later ones).
+- **New endpoints** (kept off until a model is set): `/v1/rerank`, `/v1/embeddings`
+  for keys, `/v1/moderations`, `/v1/documents/parse` (OCR to Markdown).
+- **Models to offer, licence read on the model card** (each download needs a yes):
+
+| Kind | Model | Licence |
+|---|---|---|
+| 3D | Direct3D-V3 1.1, TRELLIS.2-4B | MIT |
+| Document reading | GLM-OCR (its layout part PP-DocLayoutV3 is Apache), LightOnOCR-2-1B, PaddleOCR-VL | MIT + Apache, Apache, Apache |
+| Transcription | Qwen3-ASR-1.7B (lists Persian), Omnilingual ASR | Apache-2.0 |
+| Reranking, embeddings | Qwen3-Reranker-0.6B, Qwen3-Embedding-0.6B | Apache-2.0 |
+| Segmentation | SAM 2.1 | Apache-2.0 |
+| Guard | gpt-oss-safeguard-20b (needs the harmony format) | Apache-2.0 |
+| Time series | Chronos-2, TimesFM 2.5 200M | Apache-2.0 |
+| Structure of molecules | Boltz-2 (later, with the science lab) | MIT |
+
+- **Not taken:** SAM 3 (gated, terms unread), Hunyuan3D 2.1 (custom community
+  licence), jina-embeddings-v4 and ColQwen (research licence), Llama Guard
+  (user cap), Qwen-Image-2.1-Turbo (research only), and anything whose licence
+  was not read on its card. Chronos-3 and newer OCR versions: read the card first.
+- **Proof:** for each added kind, a test set with a measured result (OCR on
+  sample pages, reranker on the pack check questions, Persian transcription
+  error rate), with the number written in the docs.
+
 ### Order
 
-1 (the 3D form and library), 2 (Direct3D-V3, after the downloads are approved),
+1 (the 3D form and library, built as the registry for every kind, then the other
+kinds in section 4), 2 (Direct3D-V3, after the downloads are approved),
 3 in steps: model and runner, nodes for pictures, editor, other kinds, API and
 automations. Each step is released as soon as it is ready; the What's new tour
 and the compliance controls are updated with it.
