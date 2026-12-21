@@ -15,6 +15,15 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## Unreleased
+
+### :rocket: Epics and highlights
+- **Data feeds for pipelines.** Admin → Feeds lets you define the stream a pipeline runs on, instead of pushing files by hand: read an address (a SIEM or log API, secret in a header, only hosts an admin listed), query a data source on a timer, take events pushed with a token, or hear syslog (UDP and TCP) from listed devices. Only what is new is handed on (a cursor, or the lines after the last one seen), to each pipeline the feed names.
+- **Pipelines inside automations.** The new steps **Run a pipeline on data** (events from earlier steps in, count and flagged events out) and **Send to a data feed** let a schedule, a data step and a pipeline check a table every morning.
+
+### :sparkles: New features & Enhancements
+- New settings: **Hosts feeds may read** (`Feeds:Hosts`) and **Syslog port for feeds** (`Feeds:SyslogPort`, 0 = off; the port must be published on the host).
+
 ## v8.11.0 (2026-12-21)
 
 ### :rocket: Epics and highlights

@@ -28,6 +28,33 @@ curl -H "X-Pipeline-Token: $TOKEN" --data-binary @events.log https://DOMAIN/api/
 A call is at most 16 MiB; send `Content-Type: text/csv` for rows under a header line. `202` says how many were queued;
 `429` says the queue is full (200,000 events by default): send again after `Retry-After`.
 
+## Feeds: your own data streams
+
+A pipeline checks events; a **feed** (Admin → Feeds) brings them from your own systems, so nothing has to run `curl` for you. A
+feed names the pipelines that run on it (up to 20), and only what is new is handed on. Four kinds:
+
+| Kind | Where the events come from | New events found by |
+|---|---|---|
+| **Read an address** | A SIEM, log API or file served over HTTP(S), every 10 seconds to a day. The secret goes in a header (`Authorization: Bearer …`), kept encrypted, never shown again. | The field to follow (a time or id; `{cursor}` in the address stands for the last value), or the lines after the last one seen. |
+| **Query a database** | A data source you may ask (Workspace → Data), as you: one `SELECT … WHERE id > {cursor} ORDER BY id`, run read only with that source's row and time limits. | The column to follow; its last value is put in the query as a number or a quoted text, never anything else. |
+| **Pushed to Arena** | Your system posts to `/api/feeds/ID/events` with the header `X-Feed-Token` (16 MiB a call; `text/csv` for rows under a header), or an automation sends with the step **Send to a data feed**. | Every call is new. |
+| **Syslog** | Devices send UDP or TCP syslog to Arena's port (`Feeds:SyslogPort`, off by default; you publish the port on the host). | Only messages from the addresses or networks the feed lists are kept; others are dropped. |
+
+An address feed may read only the hosts an admin listed in Settings → **Hosts feeds may read** (`Feeds:Hosts`, such as
+`siem.corp.example.com, *.logs.example.com`), inside your network too; this machine's own address and the link-local
+(cloud metadata) addresses never. Redirects are not followed. **Test** shows the first events a read would bring without
+sending or moving anything; **Read now** reads at once. A feed that cannot be read says why on its card and is tried again
+at its next time. A pipeline that is off or whose queue is full is skipped, and the feed says so.
+
+## In an automation
+
+The step **Run a pipeline on data** takes events (a list from an earlier step, such as the rows of a data step, or one event
+a line; at most 5,000), queues them in the pipeline with a batch of their own, waits (5 to 900 seconds, default 120) for the
+pipeline to read them, and gives back `{{id.json.events}}`, `{{id.json.flagged}}` and `{{id.json.unsure}}` (each with the
+event's text, host, user and the decision), and `{{id.json.waiting}}`, the events the model had not got to yet. A schedule,
+a data step and this step make a check that runs on a table every morning. The step **Send to a data feed** hands events to a
+feed that is pushed to, so its pipelines and their reports run on them. Both need the permission to manage tools.
+
 ## Flagged events start a workflow
 
 Make a workflow with the trigger **A pipeline flags events**, then choose it in the pipeline's settings. It runs with up

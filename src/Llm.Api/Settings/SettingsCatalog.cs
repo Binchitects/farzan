@@ -189,6 +189,8 @@ public static class SettingsCatalog
             { Default = "" },
         new("Feeds:Hosts", Tools, "Hosts feeds may read", "Host names, comma separated, as for the Web tool: siem.example.com, *.corp.example.com. A data feed (Admin → Feeds) that reads an address may read only these, inside your network too (this machine's own address and cloud metadata addresses never). Empty: no feed reads an address; feeds that are pushed to, or read a data source, are not affected.", SettingType.Text, SettingScope.Live)
             { Default = "" },
+        new("Feeds:SyslogPort", Tools, "Syslog port for feeds", "The port (UDP and TCP) Arena hears syslog on for the feeds of kind syslog (Admin → Feeds); 0 turns it off. Only the addresses a feed lists are heard; the port must also be published by you on the host (the compose file's ports for the app, or a Kubernetes Service); the installer does not open it. Takes effect after the app restarts.", SettingType.WholeNumber, SettingScope.AppRestart)
+            { Default = "0" },
         new("Browser:Sites", Tools, "Sites the browser agent may open", "Host names, comma separated, as for the Web tool (* for any public site). Empty: the Web tool's sites. Addresses inside your network are never opened, whatever this says.", SettingType.Text, SettingScope.Live)
             { Default = "" },
         new("Browser:BlockedSites", Tools, "Sites the browser agent never opens", "Host names, comma separated (*.example.com for a domain and its subdomains): refused even when the sites above allow them.", SettingType.Text, SettingScope.Live)

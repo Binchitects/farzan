@@ -22,9 +22,9 @@ public sealed class FeedTests(AppFixture app, ITestOutputHelper output) : IDispo
 
     public void Dispose() => _laya.Dispose();
 
-    private WebApplicationFactory<Program> NewApp(string? hosts = null) =>
+    private WebApplicationFactory<Program> NewApp(string? hosts = null, int syslog = 0) =>
         app.Create(app.ConnectionStringFor("feeds_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
-            new Dictionary<string, string?> { ["Auth:DataKey"] = "a-data-key-for-feed-tests", ["Modules:laya"] = "true", ["Feeds:Hosts"] = hosts },
+            new Dictionary<string, string?> { ["Auth:DataKey"] = "a-data-key-for-feed-tests", ["Modules:laya"] = "true", ["Feeds:Hosts"] = hosts, ["Feeds:SyslogPort"] = syslog.ToString(System.Globalization.CultureInfo.InvariantCulture) },
             s => s.AddHttpClient(LayaClient.Client).ConfigurePrimaryHttpMessageHandler(() => _laya));
 
     private static object Rules() => new
@@ -185,5 +185,39 @@ public sealed class FeedTests(AppFixture app, ITestOutputHelper output) : IDispo
         // A step that names no pipeline is refused when saved.
         var bad = new { trigger = new { kind = "manual" }, steps = new object[] { new { id = "check", kind = "pipeline", text = "x" } } };
         await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/studio", new { name = "Bad", flow = bad }));
+    }
+
+    [Fact]
+    public async Task Syslog_from_a_listed_sender_reaches_the_pipelines_and_from_others_is_dropped()
+    {
+        int port;
+        using (var probe = new System.Net.Sockets.UdpClient(0))
+        {
+            port = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
+        }
+        using var f = NewApp(syslog: port);
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var pipeline = (await admin.JsonAsync(await admin.PostAsync("/api/admin/pipelines", new { name = "Syslog", spec = Rules() }))).GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/feeds", new { name = "Switches", kind = "syslog", spec = new { from = new[] { "127.0.0.0/8", "::1" } }, targets = new[] { pipeline } }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/feeds", new { name = "Elsewhere", kind = "syslog", spec = new { from = new[] { "203.0.113.0/24" } }, targets = new[] { pipeline } }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/feeds", new { name = "Nobody", kind = "syslog", spec = new { }, targets = new[] { pipeline } }));
+
+        using var udp = new System.Net.Sockets.UdpClient();
+        var message = Encoding.UTF8.GetBytes("<34>Mar  1 10:00:00 sw1 sudo: cat /etc/shadow\n");
+        for (var i = 0; ; i++)
+        {
+            await udp.SendAsync(message, new IPEndPoint(IPAddress.Loopback, port));
+            await Task.Delay(300);
+            var kept = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/pipelines/{pipeline}/events"))).EnumerateArray().ToList();
+            if (kept.Count > 0)
+            {
+                Assert.Contains("/etc/shadow", kept[0].GetProperty("text").GetString(), StringComparison.Ordinal);
+                break;
+            }
+            Assert.True(i < 40, "Nothing was heard on the syslog port.");
+        }
+        var feeds = (await admin.JsonAsync(await admin.GetAsync("/api/admin/feeds"))).EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString()!);
+        Assert.True(feeds["Switches"].GetProperty("totalLines").GetInt64() > 0);
+        Assert.Equal(0, feeds["Elsewhere"].GetProperty("totalLines").GetInt64());
     }
 }

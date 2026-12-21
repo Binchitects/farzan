@@ -76,6 +76,8 @@ beside the canvas. Press **+** between two steps to add one there.
 | **Search company knowledge** | The company's documents you may read, nearest the words first: titles, links and passages, and `{{id.json}}` a list of them. |
 | **Ask a data source** | A data source you may ask (Ask your data), with a question in words (the model writes the SQL) or with SQL run as it is. Its rows are a table, and `{{id.json.rows}}` each row by its columns' names (`{{id.json.rows.0.Total}}`). |
 | **Call a web address** | GET, POST, PUT, PATCH or DELETE to a public address (never the stack's or the office network's, whatever a name points to; the chat's allowed sites apply), with headers and a body made of values; 30 seconds. What comes back is its answer, and its JSON when it is. Each call is in the audit log (`workflow.http`). Headers are kept in the workflow as written: whoever may change it reads them. |
+| **Run a pipeline on data** | Events (a list from an earlier step, or one a line; at most 5,000) run through a [decision pipeline](pipelines.md#in-an-automation): rules and the decision model read them, and you get the count and the flagged and unsure ones. |
+| **Send to a data feed** | Events handed to a [feed](pipelines.md#feeds-your-own-data-streams) that is pushed to, so every pipeline it feeds runs on them. |
 | **If** | A test (contains, is, is more than, is empty…), then its **Yes** steps or its **No** steps. |
 | **For each** | Its steps for each item of a list: a step's JSON list, or one item a line; at most 50. `{{item}}` is the item, `{{index}}` its number from 0. |
 | **Ask me first** | The run waits for your answer, and a notification tells you. **Yes, go on** carries on from there; **No, stop it** ends the run. |

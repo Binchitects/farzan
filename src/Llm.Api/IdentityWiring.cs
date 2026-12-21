@@ -378,6 +378,8 @@ public static class IdentityWiring
         services.Configure<Pipelines.FeedOptions>(config.GetSection("Feeds"));
         services.AddHttpClient(Pipelines.FeedPuller.Client, c => c.Timeout = TimeSpan.FromSeconds(70))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(15) });
+        services.Configure<Pipelines.SyslogOptions>(o => o.Port = config.GetValue<int>("Feeds:SyslogPort"));
+        services.AddHostedService<Pipelines.SyslogListener>();
         services.AddScoped<Pipelines.FeedPuller>();
         services.AddScoped<Pipelines.FeedFanout>();
         services.AddSingleton<Pipelines.FeedWorker>();
