@@ -1038,7 +1038,8 @@ and local model), the weekly build with links on the 530 k-chunk packs, items 4-
 `max_connections` (100): the CI browser run on two cores logged one "too many clients" error, so CI's Postgres has 200. Set
 `Maximum Pool Size` in `DatabaseSettings` below the server's limit (and find what held that many at once) before relying on
 the default under load. The offline `.run` bundle was not made for 8.11.0 (the disk had 91 GB free; `arenactl bundle` needs 120);
-the images were built and published, and the live host upgraded from them. The Ollama image was not rebuilt (its pinned 1.7 GB
+the images were built here, the live host was upgraded from them, and `arenactl publish --release` sends them to ghcr.io (started 2026-12-21;
+the big ones take hours; its list is `dist/arena-8.11.0-images.txt`). DeepInfer's image is built by name only and is not in this release's list. The Ollama image was not rebuilt (its pinned 1.7 GB
 archive failed its SHA-256 check three times through the proxy and once direct, though GitHub lists the pinned digest): the
 8.10.1 image, built from the same unchanged Dockerfile, carries the 8.11.0 tag.
 
