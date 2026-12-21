@@ -187,6 +187,8 @@ public static class SettingsCatalog
             { Default = "true", Optional = false },
         new("Web:AllowedSites", Tools, "Sites the chat may open", "Host names, comma separated: docs.python.org, *.microsoft.com (a domain and its subdomains), or * for any public site. Empty: the Web tool stays off. Addresses inside your network are never opened.", SettingType.Text, SettingScope.Live)
             { Default = "" },
+        new("Feeds:Hosts", Tools, "Hosts feeds may read", "Host names, comma separated, as for the Web tool: siem.example.com, *.corp.example.com. A data feed (Admin → Feeds) that reads an address may read only these, inside your network too (this machine's own address and cloud metadata addresses never). Empty: no feed reads an address; feeds that are pushed to, or read a data source, are not affected.", SettingType.Text, SettingScope.Live)
+            { Default = "" },
         new("Browser:Sites", Tools, "Sites the browser agent may open", "Host names, comma separated, as for the Web tool (* for any public site). Empty: the Web tool's sites. Addresses inside your network are never opened, whatever this says.", SettingType.Text, SettingScope.Live)
             { Default = "" },
         new("Browser:BlockedSites", Tools, "Sites the browser agent never opens", "Host names, comma separated (*.example.com for a domain and its subdomains): refused even when the sites above allow them.", SettingType.Text, SettingScope.Live)

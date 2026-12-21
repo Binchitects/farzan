@@ -45,7 +45,8 @@ public sealed class FlowTrigger
 /// the sandbox; data: a question (or SQL) to a data source; knowledge: the company's documents searched; http: a request to
 /// a public address; condition: then or else; loop: its steps for each item; approval: waits for its owner; wait: waits a
 /// while; stop: ends the run; text: words made of the others (JSON too); room, email, notify, comment, gitlab, file, webhook
-/// (a post to Slack, Teams, Mattermost or Discord): what it gives out.
+/// (a post to Slack, Teams, Mattermost or Discord): what it gives out; pipeline: events run through a decision pipeline, its
+/// flagged ones given back; feed: events sent to a data feed.
 /// </summary>
 public sealed class FlowStep
 {
@@ -111,6 +112,12 @@ public sealed class FlowStep
     public string? Secret { get; set; }
     /// <summary>wait: how many minutes.</summary>
     public int? Minutes { get; set; }
+    /// <summary>pipeline: the pipeline the events in <see cref="Text"/> are run through.</summary>
+    public Guid? PipelineId { get; set; }
+    /// <summary>feed: the feed the events in <see cref="Text"/> are sent to (one that is pushed to).</summary>
+    public Guid? FeedId { get; set; }
+    /// <summary>pipeline: how many seconds to wait for the answers (5 to 900; default 120).</summary>
+    public int? Seconds { get; set; }
     /// <summary>stop: done (the run ends well) or failed.</summary>
     public string? Outcome { get; set; }
 }
@@ -126,7 +133,7 @@ public static partial class FlowModel
 {
     public static readonly string[] Triggers = ["manual", "schedule", "webhook", "gitlab", "room", "form", "pipeline"];
     public static readonly string[] Kinds =
-        ["ask", "agent", "tool", "code", "data", "knowledge", "http", "condition", "loop", "approval", "wait", "stop", "text", "room", "email", "notify", "comment", "gitlab", "file", "review", "webhook"];
+        ["ask", "agent", "tool", "code", "data", "knowledge", "http", "condition", "loop", "approval", "wait", "stop", "text", "room", "email", "notify", "comment", "gitlab", "file", "review", "webhook", "pipeline", "feed"];
     public static readonly string[] GitLabActions = ["comment", "label", "issue"];
     /// <summary>What a webhook step's sealed address is shown as: it is set, and stays as it is when saved so.</summary>
     public const string Sealed = "sealed";
@@ -232,6 +239,9 @@ public static partial class FlowModel
                 "knowledge" when string.IsNullOrWhiteSpace(s.Prompt) => "it needs what to look for",
                 "data" when s.SourceId is null || (string.IsNullOrWhiteSpace(s.Prompt) && string.IsNullOrWhiteSpace(s.Sql)) => "it needs a data source, and a question or SQL",
                 "http" when string.IsNullOrWhiteSpace(s.Url) || !Methods.Contains(s.Method ?? "GET") => $"it needs an address, and a method of: {string.Join(", ", Methods)}",
+                "pipeline" when s.PipelineId is null || string.IsNullOrWhiteSpace(s.Text) => "it needs a pipeline, and the events to run (a list from an earlier step, or a line each)",
+                "pipeline" when s.Seconds is not (null or (>= 5 and <= 900)) => "it waits 5 to 900 seconds for the answers",
+                "feed" when s.FeedId is null || string.IsNullOrWhiteSpace(s.Text) => "it needs a feed, and the events to send (a list from an earlier step, or a line each)",
                 "wait" when s.Minutes is not (>= 1 and <= MostMinutes) => $"it waits 1 to {MostMinutes} minutes",
                 "stop" when s.Outcome is not (null or "done" or "failed") => "it ends the run done or failed",
                 "review" when !Code.ReviewLauncher.Kinds.Contains(s.Review) => $"it reviews one of: {string.Join(", ", Code.ReviewLauncher.Kinds)}",

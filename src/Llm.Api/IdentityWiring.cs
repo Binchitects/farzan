@@ -375,6 +375,13 @@ public static class IdentityWiring
         services.AddSingleton<Pipelines.PipelineGate>();
         services.AddSingleton<Pipelines.PipelineWorker>();
         services.AddHostedService(sp => sp.GetRequiredService<Pipelines.PipelineWorker>());
+        services.Configure<Pipelines.FeedOptions>(config.GetSection("Feeds"));
+        services.AddHttpClient(Pipelines.FeedPuller.Client, c => c.Timeout = TimeSpan.FromSeconds(70))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(15) });
+        services.AddScoped<Pipelines.FeedPuller>();
+        services.AddScoped<Pipelines.FeedFanout>();
+        services.AddSingleton<Pipelines.FeedWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<Pipelines.FeedWorker>());
         services.AddSingleton<Pipelines.PipelineChores>();
         services.AddHostedService(sp => sp.GetRequiredService<Pipelines.PipelineChores>());
         // Fix it: GitLab as the person (their own token), the agent on the branch's files, its runs in the background.
@@ -649,12 +656,12 @@ public static class IdentityWiring
         {
             var m = ctx.Request.Method;
             // A forwarded port's host is its program's, not Arena's API (Arena's session cookie is Lax: no other site posts with it).
-            // Events for tasks (/api/hooks) and workflows (/api/studio/hooks), the chat bots' platforms inbound mail and pipelines' pushed events (/api/pipelines) come from other systems, with no
+            // Events for tasks (/api/hooks) and workflows (/api/studio/hooks), the chat bots' platforms inbound mail and pipelines' and feeds' pushed events (/api/pipelines, /api/feeds) come from other systems, with no
             // session: their secrets are the guard.
             // A SAML identity provider's answer is a form the browser posts from the provider's page: its signature is the guard.
             // A plugin's webhook (/api/p/{plugin}/webhooks/...) comes from an outside system: its signature with the install's secret is the guard.
             if (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/api/authz") && !ctx.Request.Path.StartsWithSegments("/api/hooks") && !ctx.Request.Path.StartsWithSegments("/api/studio/hooks") &&
-                !ctx.Request.Path.StartsWithSegments("/api/bots") && !ctx.Request.Path.StartsWithSegments("/api/mail/inbound") && !ctx.Request.Path.StartsWithSegments("/api/pipelines") &&
+                !ctx.Request.Path.StartsWithSegments("/api/bots") && !ctx.Request.Path.StartsWithSegments("/api/mail/inbound") && !ctx.Request.Path.StartsWithSegments("/api/pipelines") && !ctx.Request.Path.StartsWithSegments("/api/feeds") &&
                 !ctx.Request.Path.StartsWithSegments("/api/auth/company/saml/acs") && !PluginWebhookPath(ctx.Request.Path) &&
                 !(HttpMethods.IsGet(m) || HttpMethods.IsHead(m) || HttpMethods.IsOptions(m)) &&
                 !ctx.Request.Headers.ContainsKey("X-Requested-With"))
@@ -737,6 +744,7 @@ public static class IdentityWiring
         Quality.QualityEndpoints.MapQuality(app);
         Chat.Tools.TriageEndpoints.MapTriage(app);
         Pipelines.PipelineEndpoints.MapPipelines(app);
+        Pipelines.FeedEndpoints.MapFeeds(app);
         Quality.ProductFeedbackEndpoints.MapProductFeedback(app);
         Notifications.BroadcastEndpoints.MapBroadcasts(app);
         Quality.RequestLogEndpoints.MapRequestLog(app);

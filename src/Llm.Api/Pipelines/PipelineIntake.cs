@@ -18,7 +18,7 @@ public sealed class PipelineIntake(AppDbContext db, TimeProvider clock)
     private const int MostRead = 4 * LogReader.MostLine;
 
     /// <summary>The events queued. <paramref name="csv"/>: the first line names the columns.</summary>
-    public async Task<long> AddAsync(Guid pipeline, Stream body, bool csv, CancellationToken ct)
+    public async Task<long> AddAsync(Guid pipeline, Stream body, bool csv, CancellationToken ct, Guid? batchId = null)
     {
         using var reader = new StreamReader(body, Encoding.UTF8);
         var batch = new List<(LogEvent Event, DateTimeOffset At)>(Batch);
@@ -41,10 +41,10 @@ public sealed class PipelineIntake(AppDbContext db, TimeProvider clock)
             batch.Add((e, e.At ?? now));
             if (batch.Count == Batch)
             {
-                added += await WriteAsync(pipeline, batch, ct);
+                added += await WriteAsync(pipeline, batch, batchId, ct);
             }
         }
-        return added + await WriteAsync(pipeline, batch, ct);
+        return added + await WriteAsync(pipeline, batch, batchId, ct);
     }
 
     internal static string AsJson(List<string> header, string line)
@@ -88,7 +88,7 @@ public sealed class PipelineIntake(AppDbContext db, TimeProvider clock)
         }
     }
 
-    private async Task<long> WriteAsync(Guid pipeline, List<(LogEvent Event, DateTimeOffset At)> batch, CancellationToken ct)
+    private async Task<long> WriteAsync(Guid pipeline, List<(LogEvent Event, DateTimeOffset At)> batch, Guid? batchId, CancellationToken ct)
     {
         if (batch.Count == 0)
         {
@@ -100,7 +100,7 @@ public sealed class PipelineIntake(AppDbContext db, TimeProvider clock)
         {
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             await using var copy = await connection.BeginBinaryImportAsync(
-                """COPY pipeline_events ("PipelineId", "Status", "At", "ReceivedAt", "Host", "User", "Text", "Waiting") FROM STDIN (FORMAT BINARY)""", ct);
+                """COPY pipeline_events ("PipelineId", "Status", "At", "ReceivedAt", "Host", "User", "Text", "Waiting", "Batch") FROM STDIN (FORMAT BINARY)""", ct);
             foreach (var (e, at) in batch)
             {
                 await copy.StartRowAsync(ct);
@@ -112,6 +112,14 @@ public sealed class PipelineIntake(AppDbContext db, TimeProvider clock)
                 await WriteTextAsync(copy, e.User, ct);
                 await copy.WriteAsync(e.Text, NpgsqlDbType.Text, ct);
                 await copy.WriteAsync(false, NpgsqlDbType.Boolean, ct);
+                if (batchId is { } id)
+                {
+                    await copy.WriteAsync(id, NpgsqlDbType.Uuid, ct);
+                }
+                else
+                {
+                    await copy.WriteNullAsync(ct);
+                }
             }
             await copy.CompleteAsync(ct);
         }

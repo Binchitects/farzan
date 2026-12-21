@@ -33,7 +33,7 @@ public sealed class FlowEndException(string message, bool stopped = false, bool 
 /// </summary>
 public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs, ToolRegistry registry, AccessService access, Memories memories, Mailer mailer, GitLabBot gitlab,
     QueuedMessages queue, StudioRuns runs, Audit audit, TimeProvider clock, Insights.DataQuestions questions, Knowledge.KnowledgeSearch knowledge, SandboxClient sandbox,
-    WebFetcher web, IHttpClientFactory http, Code.ReviewLauncher reviews, Webhooks webhooks, FlowRules rules)
+    WebFetcher web, IHttpClientFactory http, Code.ReviewLauncher reviews, Webhooks webhooks, FlowRules rules, Pipelines.PipelineIntake intake, Pipelines.FeedFanout feeds)
 {
     /// <summary>The longest a review step waits for its review.</summary>
     public static readonly TimeSpan LongestReview = TimeSpan.FromHours(6);
@@ -304,6 +304,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
     {
         "ask" or "agent" or "knowledge" => FlowModel.Fill(step.Prompt, values),
         "data" => string.IsNullOrWhiteSpace(step.Sql) ? FlowModel.Fill(step.Prompt, values) : FlowModel.Fill(step.Sql, values),
+        "pipeline" or "feed" => FlowModel.Fill(step.Text, values),
         "http" => $"{step.Method ?? "GET"} {FlowModel.Fill(step.Url, values)}\n\n{FlowModel.Fill(step.Text, values)}".Trim(),
         "gitlab" => step.Action switch
         {
@@ -411,6 +412,10 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
                 return await DataAsync(step, input, ct);
             case "http":
                 return await HttpAsync(step, values, ct);
+            case "pipeline":
+                return await PipelineAsync(step, input, ct);
+            case "feed":
+                return await FeedAsync(step, input, ct);
             case "webhook":
             {
                 if (rules.Address(step) is not { } address)
@@ -682,6 +687,96 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
             table.Append(CultureInfo.InvariantCulture, $"\n({result.Rows.Count}{(result.Truncated ? "+" : "")} rows; the first 50 here)\n");
         }
         return (table.ToString(), new JsonObject { ["sql"] = sql, ["columns"] = new JsonArray([.. names.Select(n => (JsonNode)n)]), ["rows"] = rows }, null);
+    }
+
+    /// <summary>The most events one step sends.</summary>
+    public const int MostEvents = 5_000;
+
+    /// <summary>
+    /// Events run through a decision pipeline, as they would be if pushed: the rules and the decision model read them, and
+    /// the step waits (up to its seconds) for that. It gives back how many there were and which were flagged or left unsure.
+    /// </summary>
+    private async Task<(string, JsonNode?, string?)> PipelineAsync(FlowStep step, string input, CancellationToken ct)
+    {
+        if (!await access.MayAsync(_owner, Core.Access.Permissions.ToolsManage, ct))
+        {
+            throw new FlowEndException("Its owner may not use pipelines (Admin → Pipelines).");
+        }
+        if (await db.Pipelines.AsNoTracking().SingleOrDefaultAsync(p => p.Id == step.PipelineId, ct) is not { } pipeline)
+        {
+            throw new FlowEndException("The pipeline is gone.");
+        }
+        if (!pipeline.Enabled)
+        {
+            throw new FlowEndException($"The pipeline {pipeline.Name} is off.");
+        }
+        var lines = Pipelines.FeedReader.Lines(input);
+        if (lines.Count > MostEvents)
+        {
+            throw new FlowEndException($"A step runs at most {MostEvents} events through a pipeline; send more to a feed.");
+        }
+        if (lines.Count == 0)
+        {
+            return ("No events were given.", new JsonObject { ["events"] = 0, ["flagged"] = new JsonArray(), ["unsure"] = new JsonArray(), ["waiting"] = 0, ["timedOut"] = false }, null);
+        }
+        var batch = Guid.NewGuid();
+        await using (var body = new MemoryStream(Encoding.UTF8.GetBytes(string.Join('\n', lines.Select(l => l.Replace('\n', ' '))) + "\n")))
+        {
+            await intake.AddAsync(pipeline.Id, body, csv: false, ct, batch);
+        }
+        var deadline = clock.GetUtcNow() + TimeSpan.FromSeconds(step.Seconds ?? 120);
+        long waiting;
+        while ((waiting = await db.PipelineEvents.LongCountAsync(e => e.Batch == batch && e.Status == Core.Pipelines.PipelineEvent.Queued, ct)) > 0 && clock.GetUtcNow() < deadline)
+        {
+            await Task.Delay(500, ct);
+        }
+        var kept = await db.PipelineEvents.AsNoTracking().Where(e => e.Batch == batch && e.Status != Core.Pipelines.PipelineEvent.Queued).OrderBy(e => e.Id).Take(200).ToListAsync(ct);
+        JsonArray Pick(string status) => new([.. kept.Where(e => e.Status == status).Select(e => (JsonNode)new JsonObject
+        {
+            ["text"] = e.Text, ["host"] = e.Host, ["user"] = e.User, ["at"] = e.At, ["decision"] = e.Decision is null ? null : JsonNode.Parse(e.Decision),
+        })]);
+        var flagged = Pick(Core.Pipelines.PipelineEvent.Flagged);
+        var unsure = Pick(Core.Pipelines.PipelineEvent.Unsure);
+        var summary = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{lines.Count} events through {pipeline.Name}: {flagged.Count} flagged, {unsure.Count} unsure");
+        if (waiting > 0)
+        {
+            summary.Append(CultureInfo.InvariantCulture, $", {waiting} not read yet (the model had not got to them in {step.Seconds ?? 120} seconds)");
+        }
+        summary.Append('.');
+        foreach (var e in kept.Where(e => e.Status == Core.Pipelines.PipelineEvent.Flagged).Take(20))
+        {
+            summary.Append("\n- ").Append(e.Text.Length > 300 ? e.Text[..300] + "…" : e.Text);
+        }
+        return (summary.ToString(), new JsonObject
+        {
+            ["events"] = lines.Count, ["flagged"] = flagged, ["unsure"] = unsure, ["waiting"] = waiting, ["timedOut"] = waiting > 0,
+        }, null);
+    }
+
+    /// <summary>Events sent to a feed that is pushed to, so every pipeline it feeds runs on them.</summary>
+    private async Task<(string, JsonNode?, string?)> FeedAsync(FlowStep step, string input, CancellationToken ct)
+    {
+        if (!await access.MayAsync(_owner, Core.Access.Permissions.ToolsManage, ct))
+        {
+            throw new FlowEndException("Its owner may not use feeds (Admin → Feeds).");
+        }
+        if (await db.Feeds.AsNoTracking().SingleOrDefaultAsync(f => f.Id == step.FeedId, ct) is not { } feed)
+        {
+            throw new FlowEndException("The feed is gone.");
+        }
+        if (feed.Kind != Core.Pipelines.Feed.Push || !feed.Enabled)
+        {
+            throw new FlowEndException($"The feed {feed.Name} is " + (feed.Enabled ? "read from its source: only a feed that is pushed to takes events from a step." : "off."));
+        }
+        var lines = Pipelines.FeedReader.Lines(input);
+        if (lines.Count > MostEvents * 20)
+        {
+            throw new FlowEndException($"A step sends at most {MostEvents * 20} events to a feed.");
+        }
+        var (sent, note) = await feeds.SendAsync(feed, lines, ct);
+        await db.Feeds.Where(f => f.Id == feed.Id).ExecuteUpdateAsync(s => s.SetProperty(f => f.LastRunAt, clock.GetUtcNow())
+            .SetProperty(f => f.LastLines, sent).SetProperty(f => f.TotalLines, f => f.TotalLines + sent).SetProperty(f => f.LastError, note), ct);
+        return ($"{sent} events sent to {feed.Name}" + (note is null ? "." : $" ({note})."), new JsonObject { ["sent"] = sent, ["note"] = note }, null);
     }
 
     private static readonly string[] Unsent = ["host", "content-length", "transfer-encoding", "connection", "cookie"];

@@ -112,6 +112,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Pipelines.PipelineEvent> PipelineEvents => Set<Pipelines.PipelineEvent>();
     public DbSet<Pipelines.PipelineCount> PipelineCounts => Set<Pipelines.PipelineCount>();
     public DbSet<Pipelines.PipelineReport> PipelineReports => Set<Pipelines.PipelineReport>();
+    public DbSet<Pipelines.Feed> Feeds => Set<Pipelines.Feed>();
     public DbSet<Code.CodeFix> CodeFixes => Set<Code.CodeFix>();
     public DbSet<Gateway.GatewayRequest> GatewayRequests => Set<Gateway.GatewayRequest>();
     public DbSet<Gateway.ApiKey> ApiKeys => Set<Gateway.ApiKey>();
@@ -991,7 +992,20 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.User).HasMaxLength(200);
             e.HasIndex(x => new { x.PipelineId, x.Status, x.Id });
             e.HasIndex(x => new { x.PipelineId, x.ReceivedAt });
+            e.HasIndex(x => x.Batch).HasFilter("\"Batch\" IS NOT NULL");
             e.HasOne<Pipelines.Pipeline>().WithMany().HasForeignKey(x => x.PipelineId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Pipelines.Feed>(e =>
+        {
+            e.ToTable("pipeline_feeds");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Targets).HasDefaultValueSql("'[]'");
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.LastError).HasMaxLength(500);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => new { x.Enabled, x.NextRunAt });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<Pipelines.PipelineCount>(e =>
         {

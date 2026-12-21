@@ -44,6 +44,42 @@ public sealed class PipelineEvent
     public string? Decision { get; set; }
     /// <summary>A flagged event the pipeline's workflow has not been given yet.</summary>
     public bool Waiting { get; set; }
+    /// <summary>The automation step run that sent it (and waits for its answer), or null.</summary>
+    public Guid? Batch { get; set; }
+}
+
+/// <summary>
+/// A data feed: a stream a person defines (pulled from an address, read from a database, pushed to, or heard on a port)
+/// that one or more pipelines run on. The data is the person's own, not Arena's.
+/// </summary>
+public sealed class Feed
+{
+    public const string Http = "http";
+    public const string Database = "db";
+    public const string Push = "push";
+    public const string Syslog = "syslog";
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public required string Name { get; set; }
+    public Guid? OwnerId { get; set; }
+    public required string Kind { get; set; }
+    /// <summary>Where and how it reads (address, query, format, interval), as JSON.</summary>
+    public string Spec { get; set; } = "{}";
+    /// <summary>A header value or password it reads with, protected; never shown.</summary>
+    public string? SecretProtected { get; set; }
+    public bool Enabled { get; set; } = true;
+    /// <summary>The pipelines it feeds, as a JSON array of ids.</summary>
+    public string Targets { get; set; } = "[]";
+    /// <summary>Where the last read stopped (a time, an id, the last line), so the next read takes only what is new.</summary>
+    public string? Cursor { get; set; }
+    public DateTimeOffset? NextRunAt { get; set; }
+    public DateTimeOffset? LastRunAt { get; set; }
+    public string? LastError { get; set; }
+    public long LastLines { get; set; }
+    public long TotalLines { get; set; }
+    /// <summary>SHA-256 of the token a push feed is sent with.</summary>
+    public string? TokenHash { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>How many events of an hour had a value: the total, a host, a user, a tag, a rule, a message's shape.</summary>
