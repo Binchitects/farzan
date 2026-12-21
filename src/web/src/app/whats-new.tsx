@@ -40,7 +40,7 @@ const latestTour: Tour = {
     {
       icon: Funnel,
       title: 'Pipelines for huge, live logs',
-      text: 'Send audit, sign-in or forensic logs (a file, or a stream) and a pipeline reads every line: rules catch what must never be missed, the decision model answers your questions, and what is unsure waits for you. Counts and a written report come with it.',
+      text: 'Define a data feed (a SIEM or Elasticsearch, Prometheus, a database, syslog, a push) and a pipeline or an always-on automation runs on it. Send audit, sign-in or forensic logs (a file, or a stream) and a pipeline reads every line: rules catch what must never be missed, the decision model answers your questions, and what is unsure waits for you. Counts and a written report come with it.',
       to: '/admin/pipelines',
       action: 'Open Pipelines',
       permission: 'tools.manage',
