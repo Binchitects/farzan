@@ -14,7 +14,8 @@ namespace Llm.Api.Chat.Tools;
 /// A 3D model from the chat, from words or one of the person's pictures, by the studio server: the same job the Media
 /// page starts (its drawing, turn on the GPU, safeguards, price, request log and gallery), waited for here.
 /// </summary>
-public sealed class Model3dTool(Operations.Modules modules, AppDbContext db, StudioServer studio, MediaJobs jobs, Gateway.PriceBook prices, TimeProvider clock) : IChatTool
+public sealed class Model3dTool(Operations.Modules modules, AppDbContext db, StudioServer studio, MediaJobs jobs, Gateway.PriceBook prices, TimeProvider clock,
+    Microsoft.Extensions.Options.IOptions<Llm.Api.Models.EngineOptions> engine) : IChatTool
 {
     public const string ToolId = "model3d";
 
@@ -25,16 +26,22 @@ public sealed class Model3dTool(Operations.Modules modules, AppDbContext db, Stu
 
     public async Task<string?> UnavailableAsync(CancellationToken ct) =>
         !await modules.HasAsync("studio", ct) ? "The studio server does not run here (the studio module)."
-        : await studio.HealthAsync(ct) is not { } has || !(has.Triposg || has.Triposr) ? "The studio has no 3D model files yet." : null;
+        : await studio.HealthAsync(ct) is null ? "The studio server does not answer."
+        : (await Llm.Api.Models.Models3d.ReadyAsync(db, engine.Value.LibraryDir, ct)).Count == 0 ? "The studio has no 3D model files yet." : null;
 
-    public Task<IToolRun> StartAsync(ToolContext context, CancellationToken ct) => Task.FromResult<IToolRun>(new LocalRun(
+    public async Task<IToolRun> StartAsync(ToolContext context, CancellationToken ct)
+    {
+        var ready = await Llm.Api.Models.Models3d.ReadyAsync(db, engine.Value.LibraryDir, ct);
+        var names = new JsonArray([.. ready.Select(m => (JsonNode)m.Name)]);
+        var kinds = string.Join("; ", ready.Select(m => $"{m.Name}: {Llm.Api.Models.Models3d.Engine(m.Engine)?.Title}{(m.IsDefault ? " (default)" : "")}"));
+        return new LocalRun(
         [Schema.Function("make_3d_model", "Makes a 3D model of one object and shows it to the person, turnable, to download or print. " +
             "Give 'prompt' (in English: the one object, its shape, parts and colours) or 'picture' (the file name of a picture of theirs).",
             new JsonObject
             {
                 ["prompt"] = Schema.Text("The object to make, in detail; left out when a picture is given"),
                 ["picture"] = Schema.Text("The file name of the person's picture to make the model from"),
-                ["quality"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("fine", "quick"), ["description"] = "fine: detailed shape, no colour (default); quick: coarser, in colour" },
+                ["model"] = new JsonObject { ["type"] = "string", ["enum"] = names, ["description"] = $"The 3D model to make it with; left out: the default. {kinds}" },
             })],
         "When the person asks for a 3D model or something to 3D print from an idea or a picture, call make_3d_model. It takes a few " +
         "minutes; the model is shown to them under your answer: do not repeat it or link it; say in a sentence what you made.",
@@ -70,7 +77,7 @@ public sealed class Model3dTool(Operations.Modules modules, AppDbContext db, Stu
             var job = new MediaJob
             {
                 OwnerId = context.User.Id, Action = MediaJob.Model3d, Prompt = prompt.Length > 0 && source is null ? prompt : null, SourceId = source, Phase = "Starting",
-                Model = Schema.Str(args, "quality") == "quick" ? StudioServer.Quick3dModel : StudioServer.Fine3dModel,
+                Model = Schema.Str(args, "model") is { Length: > 0 } named && ready.Any(m => m.Name == named) ? named : null,
             };
             db.MediaJobs.Add(job);
             await db.SaveChangesAsync(token);
@@ -91,6 +98,7 @@ public sealed class Model3dTool(Operations.Modules modules, AppDbContext db, Stu
             return new ToolResult(new JsonObject
             {
                 ["shown_to_the_person"] = true, ["file"] = attachment.FileName, ["model"] = seen.Model,
-            }.ToJsonString(Mcp.Plain), Files: [attachment]) { Cost = prices.Defaults.Per3dModel + (JsonNode.Parse(seen.Options)?["drawnCost"]?.GetValue<decimal>() ?? 0m) };
-        }));
+            }.ToJsonString(Mcp.Plain), Files: [attachment]) { Cost = (ready.FirstOrDefault(m => m.Name == seen.Model) is { } used ? Llm.Api.Models.Models3d.PriceOf(used, prices.Defaults) : prices.Defaults.Per3dModel) + (JsonNode.Parse(seen.Options)?["drawnCost"]?.GetValue<decimal>() ?? 0m) };
+        });
+    }
 }

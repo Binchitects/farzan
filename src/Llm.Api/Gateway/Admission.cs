@@ -107,7 +107,7 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
                     $"Budget has been exceeded! Current cost: {spent.ToString("0.####", CultureInfo.InvariantCulture)}, Max budget: {budget.ToString("0.####", CultureInfo.InvariantCulture)}", "budget"));
             }
         }
-        if (await credit.RefusalAsync(user, CreditKinds.OfModel(model, media), ct) is { } short_)
+        if (await credit.RefusalAsync(user, CreditKinds.OfModel(model, media, media.Find(model) is null && await db.Models3d.AnyAsync(m => m.Name == model, ct)), ct) is { } short_)
         {
             return (null, new(400, "credit", short_, "credit"));
         }

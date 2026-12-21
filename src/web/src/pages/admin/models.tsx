@@ -29,6 +29,7 @@ import { ModelBenchDialog } from './model-bench'
 import { testable } from './model-bench-kinds'
 import { EngineActions } from './runtimes'
 import { OnDiskCard } from './model-disk'
+import { Models3dCard } from './models-3d'
 import { type SavedModel } from './model-form'
 import { WorkingHours } from './model-hours'
 import { DefaultModelsCard } from './default-models'
@@ -228,6 +229,7 @@ export function ModelsPage() {
           chatModels={[...new Set(models.data.models.filter((m) => (m.mode ?? 'chat') === 'chat').map((m) => m.name))]}
         />
       )}
+      <Models3dCard />
       <ServersSection onChanged={() => queryClient.invalidateQueries({ queryKey: ['admin', 'models'] })} />
       <div className="stagger grid gap-4 xl:grid-cols-2 min-[2200px]:grid-cols-3">
         {models.data.models.map((m) => (

@@ -122,18 +122,43 @@ With the **studio** module and the **Make 3D models** permission (an admin can t
 **3D** makes a model
 of one thing (in a chat too, with the **3D models** tool): from a few words
 (the picture model draws it first, on its own), or from a picture (open it and
-choose **3D**; its background is taken away first). Two ways:
+choose **3D**; its background is taken away first).
 
-- **Fine shape** (TripoSG, 8 GB to download): the shape in detail, without colour.
-  About 6 GB of GPU memory, and about three minutes on an RTX 3090.
-- **Quick, in colour** (TripoSR, 1.7 GB): coarser, with the picture's colours.
-  About 3 GB, and about 12 seconds.
+The models are a **library** (Admin → Models → 3D models), not fixed: each is an
+engine of the studio server and a folder of its files in the model library. Two
+come with the stack, and more can be added:
 
+- **TripoSG** (`triposg`, 8 GB to download), the default: the shape in detail,
+  without colour. About 6.5 GB of GPU memory, and about three minutes on an RTX 3090.
+- **TripoSR** (`triposr`, 1.7 GB): coarser, with the picture's colours. About
+  3.5 GB, and about 12 seconds.
+
+Where several are ready, the 3D tab shows each with its colour and its time, and
+the chat's tool takes a `model` (its name); left out, the default one makes it.
 The model turns on the page; **GLB** downloads it, and **STL 50, 100 or 200 mm**
 gives a file to 3D print, its longest side that long, standing on the plate. A
 picture of one object, seen whole and a little from the side, works best; what the
-picture does not show is guessed. Priced per model (Admin → Settings → Prices),
-and offered to API keys at `/v1/3d/generations`.
+picture does not show is guessed.
+
+### Adding and testing a model (Admin → Models → 3D models)
+
+**Add a 3D model** takes a name (what the chat, the studio and `/v1/models` call
+it), the **engine** (what the studio's image has code for: `triposr`, `triposg`),
+its **folder** in the model library (under `studio/`; the engine's files must be
+in it, and the list says which are not), and, if wanted, the GPU memory and time
+(else its engine's usual), its **price a model** (else Settings → Prices) and a
+note. **Test** makes a small model (5,000 faces) from a test picture with the
+real files, the studio server and the GPU turn a real job has: the chat model
+leaves the GPU for it, and the card then says how long it took and how many faces
+came out, or why not. **Make default** says which one is used when none is named
+(the studio's page, the chat's tool and `/v1/3d/generations`). Removing a model
+leaves its files in the library; models already made keep their name.
+
+The studio server loads the model asked for (one at a time; another is unloaded
+first), and gives the GPU back when it is unused for a while or a chat model needs
+the room. Priced per model: its own price, else Settings → Prices. Each is listed
+in `/v1/models` with its price, and offered to API keys at `/v1/3d/generations`
+(`model` names one; left out, the default).
 
 ## What it needs
 

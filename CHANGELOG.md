@@ -15,6 +15,22 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.12.0 (2026-12-21)
+
+### :rocket: Epics and highlights
+- **3D models are a library.** Admin → Models → **3D models** lists the models the studio, the chat's 3D tool and `/v1/3d/generations` make 3D models with: add one by its engine (`triposr`, `triposg`) and its folder in the model library, give it a price, GPU memory and time, **test** it with one click (a small model made with the real files and the GPU turn a job has), and choose which is the **default**. TripoSG and TripoSR are there from the start. [The manual](docs/media.md#3d-models)
+
+### :sparkles: New features & Enhancements
+- The studio's 3D tab and the chat's 3D tool take the library's model by name (`model`); `/v1/3d/generations` does too, and `/v1/models` lists each 3D model with its own price (else Settings → Prices); a model made is booked at that price. The studio server loads the model's folder, gives the GPU back as before.
+- 3D models are named in the risk register's assets.
+- **What's new** has this release's tour.
+
+### :boom: Breaking changes & Deprecations
+- The job field `style` (`fine` or `quick`) of a 3D model is gone: send `model` with the model's name (`TripoSG`, `TripoSR`, or one you added). The chat tool's `quality` is `model` too. The studio server's `/v1/3d` takes `engine`, `folder` and `gpu_mb`, not `model`.
+
+### What an upgrade does
+- Adds the table `models_3d` with two rows, **TripoSG** (the default) and **TripoSR**, under the names jobs, the gallery, the request log and API clients already know them by. Nothing else changes; the studio server's image carries the new `/v1/3d`.
+
 ## v8.11.0 (2026-12-21)
 
 ### :rocket: Epics and highlights

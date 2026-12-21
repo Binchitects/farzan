@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, ExternalLink, Funnel, Gauge, Link2, Workflow, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, Boxes, ExternalLink, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -34,39 +34,24 @@ interface Tour {
 }
 
 const latestTour: Tour = {
-  release: '8.11',
+  release: '8.12',
   title: `What's new in ${productName}`,
   slides: [
     {
-      icon: Funnel,
-      title: 'Pipelines for huge, live logs',
-      text: 'Define a data feed (a SIEM or Elasticsearch, Prometheus, a database, syslog, a push) and a pipeline or an always-on automation runs on it. Send audit, sign-in or forensic logs (a file, or a stream) and a pipeline reads every line: rules catch what must never be missed, the decision model answers your questions, and what is unsure waits for you. Counts and a written report come with it.',
-      to: '/admin/pipelines',
-      action: 'Open Pipelines',
-      permission: 'tools.manage',
-    },
-    {
-      icon: Workflow,
-      title: 'Teach a pipeline',
-      text: 'Give a pipeline log lines whose answers you know (past incidents, ordinary days) and it learns them. Flagged events can start a workflow, and pipelines and automations follow your skills and remember what they were told.',
-      to: '/studio',
-      action: 'Open Automations',
-    },
-    {
-      icon: Link2,
-      title: 'Pages that link to pages',
-      text: 'Knowledge packs now record the links between their pages, and a new tool, docs_related, answers which pages point to a control, a weakness or an API, and which they point to.',
-      to: '/chat',
-      action: 'Start a chat',
-      feature: 'core-intel',
-    },
-    {
-      icon: Gauge,
-      title: 'Known benchmarks',
-      text: 'HumanEval, MBPP, GSM8K and MMLU can be turned into benchmark bundles and run on any model you serve.',
-      to: '/admin/benchmarks',
-      action: 'Open Benchmarks',
+      icon: Box,
+      title: 'Your own 3D models',
+      text: 'Admin → Models has a 3D models list: add a model by its engine and its folder in the model library, set its price and GPU memory, test it with one click, and choose which one is the default. TripoSG and TripoSR are there from the start.',
+      to: '/admin/models',
+      action: 'Open Models',
       permission: 'models.manage',
+    },
+    {
+      icon: Boxes,
+      title: 'Choose which model makes it',
+      text: 'The studio’s 3D tab and the chat’s 3D tool use the default model, or the one you pick when there are several. API keys name one in the request (model), and /v1/models lists each with its price.',
+      to: '/media',
+      action: 'Open Media',
+      feature: 'media',
     },
   ],
 }
@@ -82,7 +67,7 @@ const before = (a: string, b: string) => {
 }
 
 /** Whether a person who has seen <seen> (null: none) should see the newest tour. */
-/** The release the tour is for (8.11): a release's tour is written before it ships, and a test holds this to VERSION. */
+/** The release the tour is for (8.12): a release's tour is written before it ships, and a test holds this to VERSION. */
 export const tourRelease = latestTour.release
 
 export const wantsTour = (seen: string | null | undefined) => !seen || before(seen, latestTour.release)

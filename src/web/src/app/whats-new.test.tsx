@@ -29,35 +29,33 @@ describe("what's new", () => {
       },
     })
     renderApp('/')
-    // A member has no admin pages to see: the pipelines and benchmarks pages are for those who manage them.
-    const tour = await screen.findByRole('dialog', { name: 'Teach a pipeline' })
+    // A member has no admin pages to see: the models page is for those who manage them.
+    const tour = await screen.findByRole('dialog', { name: 'Choose which model makes it' })
     expect(within(tour).getByText("What's new in Farzan Arena")).toBeInTheDocument()
-    await userEvent.click(within(tour).getByRole('button', { name: /Next/ }))
-    const last = await screen.findByRole('dialog', { name: 'Pages that link to pages' })
-    await userEvent.click(within(last).getByRole('button', { name: 'Done' }))
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.11' }))
+    await userEvent.click(within(tour).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.12' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // Again from the account menu, as often as they like.
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: "What's new" }))
-    expect(await screen.findByRole('dialog', { name: 'Teach a pipeline' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).toBeInTheDocument()
   })
 
   it('shows the pages of the admin pages to those who may open them', async () => {
-    fakeApi({ ...member, permissions: ['tools.manage', 'models.manage'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.10' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.11' } }) })
+    fakeApi({ ...member, permissions: ['models.manage'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.11' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
     renderApp('/')
-    await screen.findByRole('dialog', { name: 'Pipelines for huge, live logs' })
-    await userEvent.click(screen.getByRole('button', { name: 'Known benchmarks (4 of 4)' }))
-    const page = await screen.findByRole('dialog', { name: 'Known benchmarks' })
-    expect(within(page).getByRole('button', { name: 'Open Benchmarks' })).toBeInTheDocument()
+    const first = await screen.findByRole('dialog', { name: 'Your own 3D models' })
+    expect(within(first).getByRole('button', { name: 'Open Models' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Choose which model makes it (2 of 2)' }))
+    expect(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).toBeInTheDocument()
   })
 
   it('leaves out the pages about a feature that is off here', async () => {
-    fakeApi({ ...member, featuresOff: ['core-intel'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.11' } }) })
+    fakeApi({ ...member, permissions: ['models.manage'], featuresOff: ['media'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
     renderApp('/')
-    expect(await screen.findByRole('dialog', { name: 'Teach a pipeline' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Pages that link to pages/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Your own 3D models' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Choose which model makes it/ })).not.toBeInTheDocument()
   })
 
   it('does not open for someone who has seen it, or a later one', async () => {
@@ -71,15 +69,13 @@ describe("what's new", () => {
   it('takes them where to try it', async () => {
     const calls = fakeApi(member, {
       'GET /api/account/whats-new': () => ({ json: { seen: null } }),
-      'PUT /api/account/whats-new': () => ({ json: { seen: '8.11' } }),
+      'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }),
     })
     renderApp('/')
-    const tour = await screen.findByRole('dialog', { name: 'Teach a pipeline' })
-    await userEvent.click(within(tour).getByRole('button', { name: /Next/ }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Pages that link to pages' })).getByRole('button', { name: 'Start a chat' }))
+    const tour = await screen.findByRole('dialog', { name: 'Choose which model makes it' })
+    await userEvent.click(within(tour).getByRole('button', { name: 'Open Media' }))
     // The tour closes and is kept as seen.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')).toBe(true)
   })
-
 })

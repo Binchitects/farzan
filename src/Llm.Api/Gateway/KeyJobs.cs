@@ -161,8 +161,15 @@ public static class KeyJobs
         var prompt = fields.GetValueOrDefault("prompt")?.Trim() ?? "";
         var model = fields.GetValueOrDefault("model") is { Length: > 0 } named ? named : action switch
         {
-            MediaJob.Music => StudioServer.MusicModel, MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Model3d => StudioServer.Fine3dModel, _ => null,
+            MediaJob.Music => StudioServer.MusicModel, MediaJob.Cutout => StudioServer.CutoutModel,
+            // 3D: the library's default model.
+            MediaJob.Model3d => (await Llm.Api.Models.Models3d.FindAsync(services.GetRequiredService<AppDbContext>(), null, ct))?.Name, _ => null,
         };
+        if (model is null)
+        {
+            await ErrorAsync(http, 400, "invalid_request_error", "There is no 3D model in the library (Admin → Models → 3D models).");
+            return;
+        }
         var picture = files.TryGetValue("image", out var sent) || files.TryGetValue("input_reference", out sent) ? sent.Data : null;
         var mask = files.TryGetValue("mask", out var m) ? m.Data : null;
         if (prompt.Length > 4000)

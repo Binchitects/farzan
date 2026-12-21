@@ -125,3 +125,36 @@ class Models(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Library3d(unittest.TestCase):
+    """The 3D models are the app's: each says its engine, folder and memory, and is kept under its folder."""
+
+    def test_a_3d_model_is_there_when_its_folder_holds_its_engines_files_and_is_loaded_by_its_engine(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(server._specs, {}, clear=True), mock.patch.dict(server._loaded, {}, clear=True):
+            folder = Path(d) / "my-triposr"
+            folder.mkdir()
+            kind = "3d:studio/my-triposr"
+            server._specs[kind] = ("triposr", str(folder), 3500)
+            self.assertFalse(server._present(kind))
+            for f in server.ENGINES_3D["triposr"]:
+                (folder / f).parent.mkdir(parents=True, exist_ok=True)
+                (folder / f).write_text("")
+            self.assertTrue(server._present(kind))
+            loaded = []
+            with mock.patch.object(server.three_d, "load", lambda engine, path, device: loaded.append((engine, path)) or object(), create=True), \
+                    mock.patch.object(server, "_free_mb", return_value=20000):
+                server._load(kind)
+            self.assertEqual(loaded, [("triposr", str(folder))])
+            self.assertIn(kind, server._loaded)
+
+    def test_a_3d_model_asks_for_the_memory_the_app_says_and_is_refused_with_the_free_memory(self):
+        with mock.patch.dict(server._specs, {"3d:studio/big": ("triposg", "/nowhere", 9000)}, clear=True), mock.patch.dict(server._loaded, {}, clear=True), \
+                mock.patch.object(server, "_present", return_value=True), mock.patch.object(server, "_free_mb", return_value=8000):
+            with self.assertRaises(server.Refused) as refused:
+                server._load("3d:studio/big")
+            self.assertIn("8,000 MB free", str(refused.exception))
+            self.assertIn("9,000 MB", str(refused.exception))
+
+    def test_the_engines_the_image_has_code_for_are_told_in_health(self):
+        self.assertEqual(set(server.ENGINES_3D), {"triposr", "triposg"})

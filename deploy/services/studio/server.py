@@ -53,13 +53,20 @@ MODELS = {
     "voice": ("chatterbox", ["t3_cfg.safetensors", "s3gen.safetensors", "ve.safetensors", "tokenizer.json", "conds.pt"], 4500),
     "music": ("ace-step", ["ace_step_transformer/diffusion_pytorch_model.safetensors", "music_dcae_f8c8/diffusion_pytorch_model.safetensors",
                            "music_vocoder/diffusion_pytorch_model.safetensors", "umt5-base/model.safetensors"], 10000),
-    # 3D from a picture: quick with colours, or finer in shape (three_d.py).
-    "triposr": ("triposr", ["config.yaml", "model.ckpt", "dino/config.json"], 3500),
-    "triposg": ("triposg", ["model_index.json", "transformer/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
-                            "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"], 6500),
     # On the CPU, loaded apart from the others (not one of the GPU's turns).
     "segment": ("clipseg", ["model.safetensors", "config.json", "preprocessor_config.json", "vocab.json", "merges.txt", "tokenizer_config.json"], 0),
 }
+
+# 3D from a picture (three_d.py): the engines this image has code for, and the files each needs in a model's folder. The models are the
+# app's (Admin → Models → 3D models): each names its engine and its folder in the library, which is loaded under "3d:" and the folder.
+ENGINES_3D = {
+    "triposr": ["config.yaml", "model.ckpt", "dino/config.json"],
+    "triposg": ["model_index.json", "transformer/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
+                "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"],
+}
+LIBRARY_DIR = os.path.dirname(STUDIO_DIR.rstrip("/"))
+# Each 3D model's (engine, folder path, GPU memory MB), by its loaded name; set as it is asked for.
+_specs: dict[str, tuple[str, str, int]] = {}
 
 MAX_PICTURE = 30 * 1024 * 1024
 MAX_SIDE = 6000
@@ -81,11 +88,15 @@ class Refused(Exception):
 
 
 def _dir(kind: str) -> str:
-    return os.path.join(STUDIO_DIR, MODELS[kind][0])
+    return _specs[kind][1] if kind in _specs else os.path.join(STUDIO_DIR, MODELS[kind][0])
+
+
+def _files(kind: str) -> list[str]:
+    return ENGINES_3D[_specs[kind][0]] if kind in _specs else MODELS[kind][1]
 
 
 def _present(kind: str) -> bool:
-    return all(os.path.isfile(os.path.join(_dir(kind), f)) for f in MODELS[kind][1])
+    return all(os.path.isfile(os.path.join(_dir(kind), f)) for f in _files(kind))
 
 
 def _free_mb() -> int | None:
@@ -113,10 +124,10 @@ def _load(kind: str):
     if kind in _loaded:
         return _loaded[kind]
     if not _present(kind):
-        raise Refused(503, f"The {kind} model is not in the library yet (Admin → Models → default models downloads it).")
+        raise Refused(503, f"The {kind.removeprefix('3d:')} model is not in the library yet (Admin → Models → default models downloads it).")
     for other in list(_loaded):
         _unload(other)
-    need = MODELS[kind][2]
+    need = _specs[kind][2] if kind in _specs else MODELS[kind][2]
     _least_busy()
     free = _free_mb()
     if free is not None and free < need:
@@ -127,8 +138,8 @@ def _load(kind: str):
         model = AutoModelForImageSegmentation.from_pretrained(path, trust_remote_code=True).to(DEVICE).eval()
         if DEVICE == "cuda":
             model.half()
-    elif kind in ("triposr", "triposg"):
-        model = three_d.load(kind, path, DEVICE)
+    elif kind in _specs:
+        model = three_d.load(_specs[kind][0], path, DEVICE)
     elif kind == "voice":
         from chatterbox.tts import ChatterboxTTS
         model = ChatterboxTTS.from_local(path, DEVICE)
@@ -173,6 +184,15 @@ def _work(kind: str, run):
             _used = time.monotonic()
 
 
+def _work3d(kind: str, spec: tuple[str, str, int], run):
+    """A 3D model's turn: what the app says it is (engine, folder, memory) kept for loading it, and unloaded if its engine changed."""
+    with _lock:
+        if kind in _loaded and _specs.get(kind, (None,))[0] != spec[0]:
+            _unload(kind)
+        _specs[kind] = spec
+    return _work(kind, run)
+
+
 def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
@@ -190,6 +210,7 @@ def health():
         "device": DEVICE,
         "free_mb": _free_mb(),
         "models": {k: _present(k) for k in MODELS},
+        "engines3d": list(ENGINES_3D),
         "loaded": list(_loaded),
     }
 
@@ -249,13 +270,20 @@ async def model3d(request: Request):
     try:
         body = await request.json()
         raw = base64.b64decode(body.get("image") or "", validate=False)
-        kind = body.get("model") or "triposg"
+        engine = body.get("engine") or "triposg"
+        folder = os.path.normpath(str(body.get("folder") or "studio/" + engine))
+        need = int(body.get("gpu_mb") or 6500)
         faces = min(max(int(body.get("faces") or 200_000), 1_000), 1_000_000)
         seed = int(body.get("seed") or 42)
     except Exception:
-        return _error(400, "Send JSON: image (base64), model (triposr or triposg) and, if wanted, faces.")
-    if kind not in ("triposr", "triposg"):
-        return _error(400, "The model is triposr or triposg.")
+        return _error(400, "Send JSON: image (base64), engine (triposr or triposg), folder (in the model library, under studio/) and, if wanted, faces.")
+    if engine not in ENGINES_3D:
+        return _error(400, f"The engine is one of: {', '.join(ENGINES_3D)}.")
+    path = os.path.realpath(os.path.join(LIBRARY_DIR, folder))
+    if not folder.startswith("studio" + os.sep) or not path.startswith(os.path.realpath(STUDIO_DIR) + os.sep):
+        return _error(400, "The folder is in the model library, under studio/.")
+    kind = "3d:" + folder
+    kind_spec = (engine, path, need)
     if not raw or len(raw) > MAX_PICTURE:
         return _error(400, "Send a picture of at most 30 MB.")
     try:
@@ -271,7 +299,7 @@ async def model3d(request: Request):
         # A picture with its background already taken away is used as it is.
         if np.asarray(picture)[:, :, 3].min() > 250:
             picture.putalpha(await run_in_threadpool(_alpha, picture.convert("RGB")))
-        glb, count = await run_in_threadpool(_work, kind, lambda model: three_d.make(kind, model, picture, DEVICE, faces, seed))
+        glb, count = await run_in_threadpool(_work3d, kind, kind_spec, lambda model: three_d.make(engine, model, picture, DEVICE, faces, seed))
     except ValueError as e:
         return _error(422, str(e))
     return Response(glb, media_type="model/gltf-binary", headers={"X-Faces": str(count)})

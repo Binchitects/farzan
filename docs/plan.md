@@ -1067,7 +1067,13 @@ Not yet seen in a real browser or run with the real Laya.
 Asked: a place to load 3D models; Direct3D-V3 1.1 on the host now; ComfyUI's
 functions in Farzan's studio (ComfyUI is GPL-3.0, so not taken: we build our own).
 
-### 1. 3D models are a library like pictures and video
+### 1. 3D models are a library like pictures and video (released in 8.12.0)
+
+Done as asked, with these decisions: its own table `models_3d` (not `media_models`: the picture
+server's control files and loading do not apply to it); the engine list is what the studio's image
+has code for (`triposr`, `triposg`; `direct3d-v3` joins with step 2); a model is an engine plus a
+folder under `studio/`; the test runs through the same GPU turn as a job. Jobs name a model by
+`model`, not `style`.
 
 Today TripoSR and TripoSG are fixed paths in `MediaModels.cs`; Admin → Models has
 no 3D form. Add **Add a 3D model** (as the picture form): name, engine

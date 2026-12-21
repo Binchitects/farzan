@@ -291,6 +291,20 @@ public sealed class MediaStudioTests(AppFixture app)
         }
     }
 
+    /// <summary>The files of the studio's two 3D models (TripoSG, TripoSR) in the library, as the migration seeds them.</summary>
+    internal static void Make3dFiles(DirectoryInfo library, params string[] engines)
+    {
+        foreach (var engine in engines.Length == 0 ? ["triposg", "triposr"] : engines)
+        {
+            foreach (var file in Models3d.Engine(engine)!.Files)
+            {
+                var path = Path.Combine(library.FullName, "studio", engine, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, "x");
+            }
+        }
+    }
+
     /// <summary>The studio server: a cut-out half see-through, speech and music as a few bytes of "MP3" with their length.</summary>
     internal sealed class FakeStudio : HttpMessageHandler
     {
@@ -301,7 +315,7 @@ public sealed class MediaStudioTests(AppFixture app)
             var path = request.RequestUri!.AbsolutePath;
             if (path == "/health")
             {
-                return Json(new JsonObject { ["models"] = new JsonObject { ["cutout"] = true, ["voice"] = true, ["music"] = true, ["triposg"] = true, ["triposr"] = true } });
+                return Json(new JsonObject { ["models"] = new JsonObject { ["cutout"] = true, ["voice"] = true, ["music"] = true, } , ["engines3d"] = new JsonArray("triposr", "triposg") });
             }
             if (path == "/v1/cutout")
             {
@@ -320,7 +334,9 @@ public sealed class MediaStudioTests(AppFixture app)
             }
             if (path is "/v1/3d" or "/v1/3d/print")
             {
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(path == "/v1/3d" ? "glTF-fake"u8.ToArray() : "solid fake"u8.ToArray()) };
+                var made = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(path == "/v1/3d" ? "glTF-fake"u8.ToArray() : "solid fake"u8.ToArray()) };
+                made.Headers.Add("X-Faces", "4980");
+                return made;
             }
             var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xF3, 0x44, 0xC4]) };
             res.Headers.Add("X-Seconds", path == "/v1/music" ? "20.00" : "2.50");
@@ -371,6 +387,7 @@ public sealed class MediaStudioTests(AppFixture app)
     public async Task The_studio_server_takes_a_background_away_speaks_in_a_voice_the_person_may_use_and_makes_music()
     {
         var library = Directory.CreateTempSubdirectory("media-studio-");
+        Make3dFiles(library);
         var server = new FakeSd();
         var studio = new FakeStudio();
         await using var f = app.Create(app.ConnectionStringFor("studio_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
@@ -442,6 +459,7 @@ public sealed class MediaStudioTests(AppFixture app)
     public async Task A_key_makes_clips_and_music_as_jobs_and_changes_pictures_billed_to_it_logged_and_kept_out_of_the_gallery()
     {
         var library = Directory.CreateTempSubdirectory("media-api-");
+        Make3dFiles(library);
         var server = new FakeSd();
         var studio = new FakeStudio();
         await using var f = app.Create(app.ConnectionStringFor("keyjobs_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
@@ -535,7 +553,7 @@ public sealed class MediaStudioTests(AppFixture app)
             await StatusAssert.Is(HttpStatusCode.BadRequest, await Send(HttpMethod.Post, "/v1/videos", Body($$"""{"model":"{{MediaModels.ImageModel}}","prompt":"x"}""")));
 
             // A 3D model: from words (drawn first), and from a picture, quick and in colour.
-            Assert.Equal("/v1/3d/generations", models[StudioServer.Fine3dModel].GetProperty("endpoints")[0].GetString());
+            Assert.Equal("/v1/3d/generations", models["TripoSG"].GetProperty("endpoints")[0].GetString());
             async Task<string> ModelOf(HttpContent body)
             {
                 var made = (await Read(await Send(HttpMethod.Post, "/v1/3d/generations", body))).GetProperty("id").GetString()!;
@@ -547,9 +565,10 @@ public sealed class MediaStudioTests(AppFixture app)
                 Assert.Equal("model/stl", (await Send(HttpMethod.Get, $"/v1/3d/generations/{made}/content?format=stl&millimetres=50")).Content.Headers.ContentType!.MediaType);
                 return (await Read(await Send(HttpMethod.Get, $"/v1/3d/generations/{made}"))).GetProperty("model").GetString()!;
             }
-            Assert.Equal(StudioServer.Fine3dModel, await ModelOf(Body("""{"prompt":"a mug"}""")));
-            Assert.Equal(StudioServer.Quick3dModel, await ModelOf(Form(picture, null, ("model", StudioServer.Quick3dModel))));
-            Assert.Equal(["triposg", "triposr"], studio.Asked.Where(a => a.Path == "/v1/3d").Select(a => a.Body!["model"]!.ToString()));
+            Assert.Equal("TripoSG", await ModelOf(Body("""{"prompt":"a mug"}""")));
+            Assert.Equal("TripoSR", await ModelOf(Form(picture, null, ("model", "TripoSR"))));
+            Assert.Equal(["triposg", "triposr"], studio.Asked.Where(a => a.Path == "/v1/3d").Select(a => a.Body!["engine"]!.ToString()));
+            Assert.Equal(["studio/triposg", "studio/triposr"], studio.Asked.Where(a => a.Path == "/v1/3d").Select(a => a.Body!["folder"]!.ToString()));
 
             // Each booked to the key, its line in the request log the ledger's own; nothing of it in the gallery or the studio's jobs.
             await f.Services.GetRequiredService<RequestLogWriter>().FlushAsync();
@@ -581,6 +600,7 @@ public sealed class MediaStudioTests(AppFixture app)
     public async Task A_3D_model_from_a_picture_is_kept_with_its_picture_prints_as_STL_and_is_booked()
     {
         var library = Directory.CreateTempSubdirectory("media-3d-");
+        Make3dFiles(library);
         var server = new FakeSd();
         var studio = new FakeStudio();
         await using var f = app.Create(app.ConnectionStringFor("model3d_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
@@ -605,7 +625,8 @@ public sealed class MediaStudioTests(AppFixture app)
             var attachment = (await b.JsonAsync(await b.Http.PostAsync(new Uri("/api/chat/attachments", UriKind.Relative), form))).GetProperty("id").GetGuid();
             var source = (await b.JsonAsync(await b.PostAsync("/api/media/items", new { attachmentId = attachment }))).GetProperty("id").GetGuid();
             await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "model3d" }));
-            await StatusAssert.Is(HttpStatusCode.Accepted, await b.PostAsync("/api/media/jobs", new { action = "model3d", sourceId = source, style = "quick" }));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "model3d", sourceId = source, model = "No-Such-Model" }));
+            await StatusAssert.Is(HttpStatusCode.Accepted, await b.PostAsync("/api/media/jobs", new { action = "model3d", sourceId = source, model = "TripoSR" }));
             JsonElement made = default;
             for (var i = 0; i < 200 && made.ValueKind == JsonValueKind.Undefined; i++)
             {
@@ -638,7 +659,7 @@ public sealed class MediaStudioTests(AppFixture app)
 
             // In a chat, the tool makes one from a picture of theirs by its name, waits for it and shows it.
             var chat = (await b.JsonAsync(await b.PostAsync("/api/chat/conversations", new { tools = new[] { "model3d" } }))).GetProperty("id").GetGuid();
-            var script = JsonSerializer.Serialize(new object[][] { [new { name = "make_3d_model", arguments = new { picture = "mug.png", quality = "quick" } }] });
+            var script = JsonSerializer.Serialize(new object[][] { [new { name = "make_3d_model", arguments = new { picture = "mug.png", model = "TripoSR" } }] });
             var sent = await (await b.PostAsync($"/api/chat/conversations/{chat}/messages", new { content = $"Make it 3D [script {script}]" })).Content.ReadAsStringAsync();
             var result = sent.Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Where(l => l.StartsWith("data: ", StringComparison.Ordinal))
                 .Select(l => JsonDocument.Parse(l[6..]).RootElement).Single(e => e.GetProperty("type").GetString() == "tool_result");

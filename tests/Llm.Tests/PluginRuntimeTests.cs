@@ -396,6 +396,7 @@ public sealed class PluginRuntimeTests(AppFixture app, PluginRuntimeFixture runt
     public async Task A_plugin_makes_a_picture_for_the_person_hears_of_it_and_streams_a_caption()
     {
         var library = Directory.CreateTempSubdirectory("plugin-media-");
+        MediaStudioTests.Make3dFiles(library);
         var server = new MediaStudioTests.FakeSd();
         var studioServer = new MediaStudioTests.FakeStudio();
         await using var f = NewApp(new() { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName }, s =>

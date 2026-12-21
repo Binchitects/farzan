@@ -241,7 +241,7 @@ public static partial class MediaModelEndpoints
             return Bad("mode", $"What it does: {string.Join(", ", MediaModes.All)}.");
         }
         var taken = (await gatewayModels.AllAsync(ct)).Select(m => m.Name)
-            .Concat(await db.LocalModels.Select(m => m.Name).ToListAsync(ct)).Concat(await db.MediaModels.Select(m => m.Name).ToListAsync(ct));
+            .Concat(await db.LocalModels.Select(m => m.Name).ToListAsync(ct)).Concat(await db.MediaModels.Select(m => m.Name).ToListAsync(ct)).Concat(await db.Models3d.Select(m => m.Name).ToListAsync(ct));
         if (taken.Contains(name, StringComparer.OrdinalIgnoreCase))
         {
             return AuthEndpoints.Problem(409, "exists", $"There is already a model named {name}.");

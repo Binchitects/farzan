@@ -20,18 +20,16 @@ public sealed class StudioServer(IHttpClientFactory http)
     public const string CutoutModel = "BiRefNet-lite";
     public const string VoiceModel = "Chatterbox";
     public const string MusicModel = "ACE-Step-v1-3.5B";
-    /// <summary>3D from a picture: finer in shape, or quick with the picture's colours.</summary>
-    public const string Fine3dModel = "TripoSG", Quick3dModel = "TripoSR";
-
     /// <param name="FreeMb">The GPU's free memory, as the server sees it.</param>
-    /// <param name="Loaded">Its models loaded now (cutout, voice, music).</param>
-    public sealed record Health(bool Cutout, bool Voice, bool Music, bool Segment, long? FreeMb, IReadOnlyList<string> Loaded, bool Triposg = false, bool Triposr = false);
+    /// <param name="Loaded">Its models loaded now (cutout, voice, music, and a 3D model's "3d:" and its folder).</param>
+    /// <param name="Engines3d">The 3D engines its image has code for.</param>
+    public sealed record Health(bool Cutout, bool Voice, bool Music, bool Segment, long? FreeMb, IReadOnlyList<string> Loaded, IReadOnlyList<string>? Engines3d = null);
 
     /// <summary>The server's name for the model a piece of work needs.</summary>
-    public static string KindOf(string action) => action switch { Core.Media.MediaJob.Cutout => "cutout", Core.Media.MediaJob.Speak => "voice", Core.Media.MediaJob.Model3d => "triposg", _ => "music" };
+    public static string KindOf(string action) => action switch { Core.Media.MediaJob.Cutout => "cutout", Core.Media.MediaJob.Speak => "voice", _ => "music" };
 
     /// <summary>The GPU memory each of its models takes as it works, in MB (as the server reckons).</summary>
-    public static int NeedMb(string kind) => kind switch { "cutout" => 1800, "voice" => 4500, "triposr" => 3500, "triposg" => 6500, _ => 10000 };
+    public static int NeedMb(string kind) => kind switch { "cutout" => 1800, "voice" => 4500, _ => 10000 };
 
     /// <summary>Which of its models the studio server has; null when it does not answer.</summary>
     public async Task<Health?> HealthAsync(CancellationToken ct)
@@ -41,7 +39,7 @@ public sealed class StudioServer(IHttpClientFactory http)
             var h = await http.CreateClient(Client).GetFromJsonAsync<JsonObject>(MediaModels.StudioUrl + "/health", ct);
             bool Has(string kind) => h?["models"]?[kind]?.GetValue<bool>() == true;
             return new Health(Has("cutout"), Has("voice"), Has("music"), Has("segment"), h?["free_mb"] is JsonValue f && f.TryGetValue<long>(out var mb) ? mb : null,
-                [.. (h?["loaded"] as JsonArray ?? []).Select(x => x?.GetValue<string>()).OfType<string>()], Has("triposg"), Has("triposr"));
+                [.. (h?["loaded"] as JsonArray ?? []).Select(x => x?.GetValue<string>()).OfType<string>()], [.. (h?["engines3d"] as JsonArray ?? []).Select(x => x?.GetValue<string>()).OfType<string>()]);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -62,17 +60,21 @@ public sealed class StudioServer(IHttpClientFactory http)
         }
     }
 
-    /// <summary>The object in a picture as a 3D model (GLB), its faces at most this many.</summary>
-    public async Task<byte[]> Model3dAsync(byte[] picture, string model, int faces, CancellationToken ct)
+    /// <summary>The object in a picture as a 3D model (GLB) by a model of the library, its faces at most this many; and how many it has.</summary>
+    public async Task<(byte[] Glb, int Faces)> Model3dAsync(byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct)
     {
         using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/3d",
-            new JsonObject { ["image"] = Convert.ToBase64String(picture), ["model"] = model == Quick3dModel ? "triposr" : "triposg", ["faces"] = faces }, ct);
+            new JsonObject
+            {
+                ["image"] = Convert.ToBase64String(picture), ["engine"] = model.Engine, ["folder"] = model.Folder, ["gpu_mb"] = Models.Models3d.NeedMb(model), ["faces"] = faces,
+            }, ct);
         if (!res.IsSuccessStatusCode)
         {
             throw new SdServer.SdException((await res.Content.ReadAsStringAsync(ct)) is { Length: > 0 } said
                 && JsonNode.Parse(said)?["error"]?.ToString() is { } why ? why : $"The studio server answered {(int)res.StatusCode}.");
         }
-        return await res.Content.ReadAsByteArrayAsync(ct);
+        var count = res.Headers.TryGetValues("X-Faces", out var f) && int.TryParse(f.FirstOrDefault(), out var n) ? n : 0;
+        return (await res.Content.ReadAsByteArrayAsync(ct), count);
     }
 
     /// <summary>A 3D model as an STL to print: its longest side this long (mm), standing on the plate.</summary>

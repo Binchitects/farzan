@@ -1374,6 +1374,23 @@ and removed there.
   name another picture model the person asks for.
 
 
+#### 3D models
+
+**3D models** (a card above the model list, with the studio module) is the library
+the studio's 3D tab, the chat's 3D tool and `/v1/3d/generations` make models
+with. A 3D model is an **engine** of the studio server (`triposr`, `triposg`)
+and a **folder** of its files in the model library (under `studio/`). **Add a 3D
+model** takes its name, engine and folder, and optionally its GPU memory (MB),
+usual time (seconds) and **price a model** (else Settings → Prices). A model
+whose files are not in its folder says **Files missing** and cannot run.
+**Test** makes a small model from a test picture with the real files and the
+GPU turn a job has (the chat model leaves the GPU for it, as for any studio
+work) and keeps how long it took and how many faces came out, or why not.
+**Make default** chooses the model used when none is named. Removing a model
+leaves its files in the library. Changes are in the audit log (`model.add`,
+`model.edit`, `model.remove`, `model.test`, with `3d`). They need the models
+permissions (add, edit, delete). [The studio's manual](media.md#3d-models).
+
 #### On disk
 
 **On disk**, under the models, lists what the model library holds: GGUF

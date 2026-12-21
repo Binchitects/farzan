@@ -76,6 +76,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PersonCredential> PersonCredentials => Set<PersonCredential>();
     public DbSet<LocalModel> LocalModels => Set<LocalModel>();
     public DbSet<MediaModel> MediaModels => Set<MediaModel>();
+    public DbSet<Model3d> Models3d => Set<Model3d>();
     public DbSet<ModelBenchRun> ModelBenchRuns => Set<ModelBenchRun>();
     public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
     public DbSet<BenchmarkRun> BenchmarkRuns => Set<BenchmarkRun>();
@@ -843,6 +844,18 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.FlashAttention).HasDefaultValue(true);
             e.Property(m => m.ExtraArgs).HasMaxLength(4000);
             e.Ignore(m => m.Server);
+        });
+        builder.Entity<Model3d>(e =>
+        {
+            e.ToTable("models_3d");
+            e.HasKey(m => m.Name);
+            e.Property(m => m.Name).HasMaxLength(100);
+            e.Property(m => m.Engine).HasMaxLength(30);
+            e.Property(m => m.Folder).HasMaxLength(300);
+            e.Property(m => m.Note).HasMaxLength(500);
+            e.Property(m => m.TestError).HasMaxLength(500);
+            // At most one is the default.
+            e.HasIndex(m => m.IsDefault).IsUnique().HasFilter("\"IsDefault\"");
         });
         builder.Entity<RemoteServer>(e =>
         {

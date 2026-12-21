@@ -11,9 +11,9 @@ export interface MediaConfig {
   enlarge: boolean
   /** The studio server's: a picture's background taken away, speech in a voice from a sample, music. */
   cutout: boolean
-  /** 3D models: fine in shape, and quick with the picture's colours. */
+  /** 3D models: whether this person may make one and one is ready, and the library's models that can run (the default first). */
   model3d?: boolean
-  quick3d?: boolean
+  models3d?: { name: string; isDefault: boolean; colour: boolean; seconds: number }[]
   voice: boolean
   music: boolean
   going: number
@@ -58,6 +58,8 @@ export interface MediaJob {
 export interface MediaJobRequest {
   action: MediaJob['action']
   prompt?: string
+  /** 3D: the library model to make it with (the default one when left out). */
+  model?: string
   sourceId?: string
   count?: number
   width?: number

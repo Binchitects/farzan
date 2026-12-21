@@ -11,13 +11,15 @@ import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { mediaJobsQuery, startJob, type MediaConfig } from './media-api'
 
-/** Fine in shape (TripoSG), or quick and in the picture's colours (TripoSR): what the studio server has. */
-function useQuality(config: MediaConfig) {
-  const options = [...(config.model3d ? [{ value: 'fine', label: 'Fine shape' }] : []), ...(config.quick3d ? [{ value: 'quick', label: 'Quick, in colour' }] : [])]
-  const [quality, setQuality] = useState(options[0]?.value ?? 'fine')
+/** Which of the library's 3D models makes it (the default first): each says if it comes in colour and about how long it takes. */
+function useModel(config: MediaConfig) {
+  const models = config.models3d ?? []
+  const [chosen, setChosen] = useState('')
+  const name = models.some((m) => m.name === chosen) ? chosen : (models[0]?.name ?? '')
+  const options = models.map((m) => ({ value: m.name, label: `${m.name}${m.colour ? ' · colour' : ''}${m.seconds ? ` · ~${m.seconds < 90 ? `${m.seconds} s` : `${Math.round(m.seconds / 60)} min`}` : ''}` }))
   return {
-    style: quality,
-    pick: options.length > 1 ? <Segmented label="Which way" value={quality} onChange={setQuality} options={options} /> : null,
+    model: name,
+    pick: options.length > 1 ? <Segmented label="Which model" value={name} onChange={setChosen} options={options} /> : null,
   }
 }
 
@@ -36,14 +38,14 @@ function useMake(onStarted?: () => void) {
 /** Words to a 3D model: the thing is drawn first, then shaped. */
 export function Model3dForm({ config }: { config: MediaConfig }) {
   const [prompt, setPrompt] = useState('')
-  const { style, pick } = useQuality(config)
+  const { model, pick } = useModel(config)
   const start = useMake(() => setPrompt(''))
   return (
     <form
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault()
-        start.mutate({ action: 'model3d', prompt: prompt.trim(), style })
+        start.mutate({ action: 'model3d', prompt: prompt.trim(), model })
       }}
     >
       <Field label="Describe one thing" hint="It is drawn on its own first, then made into a model: a few minutes. To start from a picture you have, open it below and choose 3D.">
@@ -62,13 +64,13 @@ export function Model3dForm({ config }: { config: MediaConfig }) {
 
 /** A picture's object as a 3D model. */
 export function Model3dFromPicture({ config, sourceId }: { config: MediaConfig; sourceId: string }) {
-  const { style, pick } = useQuality(config)
+  const { model, pick } = useModel(config)
   const start = useMake()
   return (
     <>
       <p className="text-sm text-muted-foreground">The thing in the picture, cut from its background and made into a 3D model (a GLB, and an STL to print). It works best with one object, seen whole.</p>
       {pick}
-      <Button loading={start.isPending} onClick={() => start.mutate({ action: 'model3d', sourceId, style })}>
+      <Button loading={start.isPending} onClick={() => start.mutate({ action: 'model3d', sourceId, model })}>
         <Box /> Make it 3D
       </Button>
     </>

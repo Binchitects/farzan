@@ -551,13 +551,23 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         }
         // Its turn on the GPU (with pictures and videos), and room made when the server has less free than its model needs.
         await PhaseAsync(db, job, "Waiting for its turn on the GPU");
-        var kind = job.Action == MediaJob.Model3d && job.Model == StudioServer.Quick3dModel ? "triposr" : StudioServer.KindOf(job.Action);
+        // A 3D model of the library: the one the job names, else the default; its files must be there.
+        Llm.Core.Models.Model3d? shaper = null;
+        if (job.Action == MediaJob.Model3d)
+        {
+            shaper = await Llm.Api.Models.Models3d.FindAsync(db, job.Model, ct)
+                ?? throw new Refused(job.Model is null ? "There is no 3D model in the library (Admin → Models)." : $"There is no 3D model named {job.Model} in the library.");
+            if (Llm.Api.Models.Models3d.Missing(shaper, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Llm.Api.Models.EngineOptions>>().Value.LibraryDir) is { Count: > 0 } absent)
+            {
+                throw new Refused($"{shaper.Name}'s files are not in the library yet: {string.Join(", ", absent)}.");
+            }
+        }
+        var kind = shaper is null ? StudioServer.KindOf(job.Action) : Llm.Api.Models.Models3d.KindOf(shaper);
         var health = await server.HealthAsync(ct);
-        var need = health?.Loaded.Contains(kind) == true ? 0 : StudioServer.NeedMb(kind);
+        var need = health?.Loaded.Contains(kind) == true ? 0 : shaper is null ? StudioServer.NeedMb(kind) : Llm.Api.Models.Models3d.NeedMb(shaper);
         await using var hold = await sp.GetRequiredService<GpuShare>().HoldStudioAsync(job.Action switch
         {
-            MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Speak => StudioServer.VoiceModel,
-            MediaJob.Model3d => job.Model == StudioServer.Quick3dModel ? StudioServer.Quick3dModel : StudioServer.Fine3dModel, _ => StudioServer.MusicModel,
+            MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Speak => StudioServer.VoiceModel, MediaJob.Model3d => shaper!.Name, _ => StudioServer.MusicModel,
         }, need, async c => (await server.HealthAsync(c))?.FreeMb, server.UnloadAsync, ct);
         byte[] data;
         string type, model, call;
@@ -577,9 +587,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                     break;
                 case MediaJob.Model3d:
                     await PhaseAsync(db, job, "Shaping it in 3D (a few minutes)");
-                    var shaper = job.Model == StudioServer.Quick3dModel ? StudioServer.Quick3dModel : StudioServer.Fine3dModel;
-                    data = await server.Model3dAsync(file?.Data ?? drawn!, shaper, (int)Math.Clamp(Number(options, "faces") ?? 200_000, 1_000, 1_000_000), ct);
-                    (type, model, call) = ("model/gltf-binary", shaper, Gateway.SpendLog.ModelCall);
+                    (data, _) = await server.Model3dAsync(file?.Data ?? drawn!, shaper!, (int)Math.Clamp(Number(options, "faces") ?? 200_000, 1_000, 1_000_000), ct);
+                    (type, model, call) = ("model/gltf-binary", shaper!.Name, Gateway.SpendLog.ModelCall);
                     data = AiMark.Mark(data, type);
                     break;
                 case MediaJob.Speak:
@@ -638,7 +647,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, ct, BookerOf(job));
                 break;
             case MediaJob.Model3d:
-                await spendLog.Book3dAsync(me.Email ?? "", model, prices.Defaults.Per3dModel, began, now, ct, BookerOf(job));
+                await spendLog.Book3dAsync(me.Email ?? "", model, shaper is null ? prices.Defaults.Per3dModel : Llm.Api.Models.Models3d.PriceOf(shaper, prices.Defaults), began, now, ct, BookerOf(job));
                 break;
             case MediaJob.Speak:
                 await spendLog.BookSoundAsync(call, me.Email ?? "", model, prompt.Length, prices.Speech(prompt.Length), began, now, ct, BookerOf(job));

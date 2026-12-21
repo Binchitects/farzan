@@ -72,7 +72,7 @@ function CreateCard({ config, onStory }: { config: MediaConfig; onStory: (id: st
     ...(config.video && config.picture ? [{ value: 'video', label: 'Video' }] : []),
     ...(config.voice ? [{ value: 'speech', label: 'Speech' }] : []),
     ...(config.music ? [{ value: 'music', label: 'Music' }] : []),
-    ...(config.model3d || config.quick3d ? [{ value: 'model', label: '3D' }] : []),
+    ...(config.model3d ? [{ value: 'model', label: '3D' }] : []),
   ]
   return (
     <Card>
@@ -328,7 +328,7 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
               {config.enlarge && <TabsTrigger value="enlarge">Enlarge</TabsTrigger>}
               {config.cutout && <TabsTrigger value="cutout">Cut out</TabsTrigger>}
               {config.video && <TabsTrigger value="move">Move</TabsTrigger>}
-              {(config.model3d || config.quick3d) && <TabsTrigger value="model3d">3D</TabsTrigger>}
+              {(config.model3d) && <TabsTrigger value="model3d">3D</TabsTrigger>}
               {vector.data?.tracesPictures && <TabsTrigger value="trace">Vector</TabsTrigger>}
             </TabsList>
             <TabsContent value="edit" className="grid gap-3 pt-2">
@@ -413,7 +413,7 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
                 </Button>
               </TabsContent>
             )}
-            {(config.model3d || config.quick3d) && (
+            {(config.model3d) && (
               <TabsContent value="model3d" className="grid gap-3 pt-2">
                 <Model3dFromPicture config={config} sourceId={item.id} />
               </TabsContent>

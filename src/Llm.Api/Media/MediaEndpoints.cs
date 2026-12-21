@@ -19,11 +19,12 @@ namespace Llm.Api.Media;
 /// <param name="Style">Draw: the drawing's style (flat, line, isometric...).</param>
 /// <param name="Trace">Trace: how the picture is traced (illustration, detailed, icon, logo).</param>
 /// <param name="Format">Export: png, gif, mp4, webm or sprite; with <paramref name="Side"/> (the longer side, pixels), <paramref name="Fps"/> and <paramref name="Background"/> (an MP4's).</param>
+/// <param name="Model">3D: the model of the library to make it with (Admin → Models → 3D models); the default one when left out.</param>
 /// <param name="Animate">Draw and trace: a new drawing moves as its words say, gently alive when they say not ("always", the default), only when they say ("auto"), or not ("never").</param>
 public sealed record MediaJobRequest(string? Action, string? Prompt, Guid? SourceId, int? Count, int? Width, int? Height, double? Strength, int? Seconds,
     string? Picture, string? Mask, string? Lyrics = null, Guid? VoiceId = null, bool Consent = false, double? Exaggeration = null,
     string? Style = null, string? Trace = null, string? Format = null, int? Side = null, int? Fps = null, string? Background = null, double? Length = null,
-    string? Animate = null);
+    string? Animate = null, string? Model = null);
 
 public sealed record MediaUpload(Guid AttachmentId);
 
@@ -57,7 +58,7 @@ public static class MediaEndpoints
 
     /// <summary>What the studio can do here, for this person: the picture and video models they may use, and whether pictures can be enlarged.</summary>
     private static async Task<IResult> ConfigAsync(ClaimsPrincipal p, UserManager<AppUser> users, MediaControl media, ModelPolicy policy, Operations.Modules modules,
-        AppDbContext db, Access.AccessService access, StudioServer studio, TimeProvider clock, CancellationToken ct)
+        AppDbContext db, Access.AccessService access, StudioServer studio, Microsoft.Extensions.Options.IOptions<Llm.Api.Models.EngineOptions> engine, TimeProvider clock, CancellationToken ct)
     {
         var me = await Me(p, users);
         async Task<string?> PickAsync(string mode, string module)
@@ -74,13 +75,14 @@ public static class MediaEndpoints
         var has = await modules.HasAsync("studio", ct) ? await studio.HealthAsync(ct) : null;
         var sound = await access.MayAsync(me, Core.Access.Permissions.Speech, ct);
         var three = await access.MayAsync(me, Core.Access.Permissions.ThreeD, ct);
+        IReadOnlyList<Core.Models.Model3d> models3d = three && has is not null ? await Llm.Api.Models.Models3d.ReadyAsync(db, engine.Value.LibraryDir, ct) : [];
         return Results.Ok(new
         {
             picture,
             cutout = has?.Cutout == true,
-            // 3D from a picture or words: fine (TripoSG) and quick (TripoSR, in colour).
-            model3d = three && has?.Triposg == true,
-            quick3d = three && has?.Triposr == true,
+            // 3D from a picture or words: the library's models whose files are there, the default first.
+            model3d = models3d.Count > 0,
+            models3d = models3d.Select(m => new { m.Name, m.IsDefault, colour = Llm.Api.Models.Models3d.Engine(m.Engine)?.Colour ?? false, seconds = m.Seconds ?? Llm.Api.Models.Models3d.Engine(m.Engine)?.Seconds ?? 0 }),
             voice = sound && has?.Voice == true,
             music = sound && has?.Music == true,
             video = await access.MayAsync(me, Core.Access.Permissions.Video, ct) ? await PickAsync(Core.Models.MediaModes.Video, "videogen") : null,
@@ -284,6 +286,10 @@ public static class MediaEndpoints
         {
             return No(400, "prompt", "Choose a picture to make a model of, or describe the thing.");
         }
+        if (action == MediaJob.Model3d && body.Model is { } named && !await db.Models3d.AnyAsync(m => m.Name == named, ct))
+        {
+            return No(400, "model", $"There is no 3D model named {named} (Admin → Models → 3D models).");
+        }
         if (action == MediaJob.Trace && body.SourceId is null && string.IsNullOrEmpty(prompt))
         {
             return No(400, "prompt", "Choose a picture to trace, or describe one to draw and trace.");
@@ -426,7 +432,7 @@ public static class MediaEndpoints
         {
             OwnerId = me.Id, Action = action, Prompt = string.IsNullOrEmpty(prompt) ? null : prompt, SourceId = source?.Id, Count = Math.Clamp(body.Count ?? 1, 1, 4),
             Options = JsonSerializer.Serialize(options), Phase = "Starting",
-            Model = action == MediaJob.Model3d ? body.Style == "quick" ? StudioServer.Quick3dModel : StudioServer.Fine3dModel : null,
+            Model = action == MediaJob.Model3d ? body.Model : null,
         };
         job.Plugin = plugin;
         db.MediaJobs.Add(job);

@@ -205,6 +205,7 @@ public sealed class Risks(AppDbContext db, Identity.Audit audit, TimeProvider cl
             .. Stores.Select(s => new RiskAsset("Arena", s)),
             .. (await db.LocalModels.AsNoTracking().Select(m => m.Name).ToListAsync(ct)).Order(StringComparer.Ordinal).Select(n => new RiskAsset("Models", n)),
             .. (await db.MediaModels.AsNoTracking().Select(m => m.Name).ToListAsync(ct)).Order(StringComparer.Ordinal).Select(n => new RiskAsset("Models", n)),
+            .. (await db.Models3d.AsNoTracking().Select(m => m.Name).ToListAsync(ct)).Order(StringComparer.Ordinal).Select(n => new RiskAsset("Models", n)),
             .. (await db.KnowledgeSources.AsNoTracking().Select(k => k.Name).ToListAsync(ct)).Order(StringComparer.Ordinal).Select(n => new RiskAsset("Knowledge", n)),
             .. (await db.DataSources.AsNoTracking().Select(d => d.Name).ToListAsync(ct)).Order(StringComparer.Ordinal).Select(n => new RiskAsset("Data sources", n)),
             .. (await db.McpServers.AsNoTracking().Select(m => m.Name).ToListAsync(ct)).Order(StringComparer.Ordinal).Select(n => new RiskAsset("Tools", n)),

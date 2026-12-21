@@ -54,6 +54,11 @@ public static class ModelEndpoints
             ["POST /api/admin/models"] = Llm.Core.Access.Permissions.ModelsAdd,
             ["PATCH /api/admin/models/{name}"] = Llm.Core.Access.Permissions.ModelsEdit,
             ["DELETE /api/admin/models/{name}"] = Llm.Core.Access.Permissions.ModelsDelete,
+            ["POST /api/admin/models/3d"] = Llm.Core.Access.Permissions.ModelsAdd,
+            ["PATCH /api/admin/models/3d/{name}"] = Llm.Core.Access.Permissions.ModelsEdit,
+            ["DELETE /api/admin/models/3d/{name}"] = Llm.Core.Access.Permissions.ModelsDelete,
+            ["POST /api/admin/models/3d/{name}/default"] = Llm.Core.Access.Permissions.ModelsEdit,
+            ["POST /api/admin/models/3d/{name}/test"] = Llm.Core.Access.Permissions.ModelsEdit,
             ["DELETE /api/admin/models/library/disk"] = Llm.Core.Access.Permissions.ModelsDelete,
             ["PUT /api/admin/models/{name}/keep"] = Llm.Core.Access.Permissions.ModelsEdit,
             ["DELETE /api/admin/models/{name}/move"] = Llm.Core.Access.Permissions.ModelsEdit,
@@ -63,6 +68,7 @@ public static class ModelEndpoints
         });
         g.MapGet("", ListAsync);
         MediaModelEndpoints.Map(g);
+        Models3dEndpoints.Map(g);
         g.MapGet("/library", LibraryAsync);
         ModelDiskEndpoints.Map(g);
         g.MapGet("/library/snapshots", SnapshotsAsync);
@@ -352,7 +358,7 @@ public static class ModelEndpoints
             return AuthEndpoints.Problem(400, "name", bad);
         }
         var taken = (await gatewayModels.AllAsync(ct)).Select(m => m.Name)
-            .Concat(await db.LocalModels.Select(m => m.Name).ToListAsync(ct));
+            .Concat(await db.LocalModels.Select(m => m.Name).ToListAsync(ct)).Concat(await db.Models3d.Select(m => m.Name).ToListAsync(ct));
         if (taken.Contains(name, StringComparer.OrdinalIgnoreCase))
         {
             return AuthEndpoints.Problem(409, "exists", $"There is already a model named {name}.");

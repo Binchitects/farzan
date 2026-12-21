@@ -272,9 +272,10 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
                 new JsonObject { ["mode"] = "music_generation" }, null);
             Add(Llm.Api.Media.StudioServer.CutoutModel, Deployment.Image, Llm.Api.Media.StudioServer.CutoutModel, MediaModels.StudioUrl,
                 new JsonObject { ["mode"] = "image_cutout" }, null);
-            foreach (var name in new[] { Llm.Api.Media.StudioServer.Fine3dModel, Llm.Api.Media.StudioServer.Quick3dModel })
+            // The 3D models of the library, each with its own price (else Settings → Prices); the default one first.
+            foreach (var m in await db.Models3d.AsNoTracking().OrderByDescending(m => m.IsDefault).ThenBy(m => m.Name).ToListAsync(ct))
             {
-                Add(name, Deployment.Image, name, MediaModels.StudioUrl, new JsonObject { ["mode"] = "3d_generation" }, null);
+                Add(m.Name, Deployment.Image, m.Name, MediaModels.StudioUrl, new JsonObject { ["mode"] = "3d_generation" }, m.UnitPrice);
             }
         }
     }
