@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { api } from '@/lib/api'
 
-export type TriggerKind = 'manual' | 'schedule' | 'webhook' | 'gitlab' | 'room' | 'form' | 'pipeline'
+export type TriggerKind = 'manual' | 'schedule' | 'webhook' | 'gitlab' | 'room' | 'form' | 'pipeline' | 'feed'
 export type StepKind =
   | 'ask' | 'agent' | 'tool' | 'code' | 'data' | 'knowledge' | 'http' | 'condition' | 'loop' | 'approval' | 'wait' | 'stop' | 'text' | 'room' | 'email' | 'notify' | 'comment' | 'gitlab' | 'file' | 'review' | 'webhook' | 'pipeline' | 'feed'
 
@@ -26,6 +26,10 @@ export interface FlowTrigger {
   roomId?: string | null
   keyword?: string | null
   fields?: FlowField[] | null
+  /** feed: the data feed it runs on, how many events a run gets, and the most runs an hour. */
+  feedId?: string | null
+  perRun?: number | null
+  mostRunsPerHour?: number | null
 }
 
 export interface FlowStep {
@@ -319,6 +323,7 @@ export const triggerLabels: Record<TriggerKind, string> = {
   room: "On a room's message",
   form: 'From a form',
   pipeline: 'A pipeline flags events',
+  feed: 'Always, on a data feed',
 }
 
 export const opLabels: Record<string, string> = {

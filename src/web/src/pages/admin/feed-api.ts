@@ -10,6 +10,9 @@ export interface FeedSpec {
   cursorField?: string | null
   startAt?: string | null
   url?: string | null
+  method?: 'GET' | 'POST' | null
+  body?: string | null
+  fresh?: boolean
   secretHeader?: string | null
   secretPrefix?: string | null
   sourceId?: string | null

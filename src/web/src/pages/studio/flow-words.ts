@@ -32,7 +32,7 @@ export const stepIcons: Record<StepKind, LucideIcon> = {
   feed: Waypoints,
 }
 
-export const triggerIcons: Record<TriggerKind, LucideIcon> = { manual: Play, schedule: Clock, webhook: Webhook, gitlab: GitMerge, room: MessagesSquare, form: ClipboardList, pipeline: Funnel }
+export const triggerIcons: Record<TriggerKind, LucideIcon> = { manual: Play, schedule: Clock, webhook: Webhook, gitlab: GitMerge, room: MessagesSquare, form: ClipboardList, pipeline: Funnel, feed: Waypoints }
 
 export const groups: { label: string; kinds: StepKind[] }[] = [
   { label: 'Think', kinds: ['ask', 'agent', 'tool', 'code'] },
@@ -107,6 +107,8 @@ export function when(t: FlowTrigger): string {
       return 'Any JSON a system posts'
     case 'pipeline':
       return 'Chosen in the pipeline’s settings'
+    case 'feed':
+      return `Every batch of new events, ${t.perRun ?? 100} to a run`
     default:
       return 'Run now, with words to start from'
   }

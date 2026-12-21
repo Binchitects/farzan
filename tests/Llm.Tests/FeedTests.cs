@@ -220,4 +220,66 @@ public sealed class FeedTests(AppFixture app, ITestOutputHelper output) : IDispo
         Assert.True(feeds["Switches"].GetProperty("totalLines").GetInt64() > 0);
         Assert.Equal(0, feeds["Elsewhere"].GetProperty("totalLines").GetInt64());
     }
+
+    [Fact]
+    public void Elasticsearch_hits_follow_a_nested_field_and_a_prometheus_answer_is_new_every_read()
+    {
+        var elastic = new FeedSpec { Url = "https://es.example.com/logs/_search", Format = "json", Path = "hits.hits", CursorField = "_source.@timestamp", Method = "POST", Body = """{"query":{"range":{"@timestamp":{"gt":"{cursor}"}}}}""" };
+        Assert.Null(elastic.Problem("http"));
+        var body = """{"hits":{"hits":[{"_id":"1","_source":{"@timestamp":"2026-03-01T10:00:00Z","message":"a"}},{"_id":"2","_source":{"@timestamp":"2026-03-01T10:00:09Z","message":"b"}}]}}""";
+        var first = FeedReader.Parse(body, elastic, null);
+        Assert.Equal((2, "2026-03-01T10:00:09Z"), (first.Lines.Count, first.Cursor));
+        Assert.Empty(FeedReader.Parse(body, elastic, first.Cursor).Lines);
+        Assert.Throws<FeedException>(() => FeedPuller.BodyValue("a\"b"));
+        Assert.Equal("2026-03-01T10:00:09Z", FeedPuller.BodyValue("2026-03-01T10:00:09Z"));
+
+        var prom = new FeedSpec { Format = "json", Path = "data.result", Fresh = true };
+        var answer = """{"status":"success","data":{"resultType":"vector","result":[{"metric":{"job":"api"},"value":[1767261600,"1"]},{"metric":{"job":"db"},"value":[1767261600,"0"]}]}}""";
+        Assert.Equal(2, FeedReader.Parse(answer, prom, null).Lines.Count);
+        Assert.Equal(2, FeedReader.Parse(answer, prom, "anything").Lines.Count);
+        Assert.NotNull(new FeedSpec { Url = "https://p.example.com/", Fresh = true, CursorField = "x" }.Problem("http"));
+        Assert.NotNull(new FeedSpec { Url = "https://p.example.com/", Body = "{}" }.Problem("http"));
+    }
+
+    [Fact]
+    public async Task A_workflow_whose_trigger_is_a_feed_runs_on_every_batch_it_brings_and_only_as_often_as_it_may()
+    {
+        using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var feed = (await admin.JsonAsync(await admin.PostAsync("/api/admin/feeds", new { name = "Metrics", kind = "push", spec = new { }, targets = Array.Empty<Guid>() }))).GetProperty("id").GetGuid();
+        var token = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/feeds/{feed}/token"))).GetProperty("token").GetString()!;
+        var flow = new
+        {
+            trigger = new { kind = "feed", feedId = feed, perRun = 2, mostRunsPerHour = 2 },
+            steps = new object[] { new { id = "say", kind = "text", text = "{{input.count}} from {{input.feed}}: {{input.text}}" } },
+        };
+        var made = await admin.PostAsync("/api/studio", new { name = "Always on", flow });
+        await StatusAssert.Is(HttpStatusCode.Created, made);
+        var workflow = (await admin.JsonAsync(made)).GetProperty("workflow").GetProperty("id").GetGuid();
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/studio", new { name = "No feed", flow = new { trigger = new { kind = "feed" }, steps = new object[] { new { id = "say", kind = "text", text = "x" } } } }));
+
+        var http = f.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"https://{AppFixture.Domain}"), HandleCookies = false });
+        async Task<HttpResponseMessage> Send(string text)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/feeds/{feed}/events") { Content = new StringContent(text, Encoding.UTF8, "text/plain") };
+            request.Headers.Add("X-Feed-Token", token);
+            _ = request.Content.Headers.ContentLength;
+            return await http.SendAsync(request);
+        }
+        // Five events, two to a run, two runs an hour: two runs, and the rest is said not to be run.
+        var sent = await Send("a\nb\nc\nd\ne\n");
+        await StatusAssert.Is(HttpStatusCode.Accepted, sent);
+        Assert.Contains("ran as often as it may", (await admin.JsonAsync(sent)).GetProperty("note").GetString(), StringComparison.Ordinal);
+        List<JsonElement> runs = [];
+        for (var i = 0; i < 100 && runs.Count < 2; i++)
+        {
+            runs = [.. (await admin.JsonAsync(await admin.GetAsync($"/api/studio/{workflow}/runs"))).EnumerateArray()];
+            await Task.Delay(100);
+        }
+        Assert.Equal(2, runs.Count);
+        Assert.All(runs, r => Assert.Equal("feed", r.GetProperty("trigger").GetString()));
+        await StatusAssert.Is(HttpStatusCode.Accepted, await Send("f\n"));
+        await Task.Delay(500);
+        Assert.Equal(2, (await admin.JsonAsync(await admin.GetAsync($"/api/studio/{workflow}/runs"))).GetArrayLength());
+    }
 }

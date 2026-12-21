@@ -13,6 +13,22 @@ import { sourcesQuery } from '../data/data-api'
 import { kindNames, type FeedKind, type FeedRow, type FeedSpec } from './feed-api'
 import { pipelinesKey, type PipelineRow } from './pipeline-api'
 
+interface Preset {
+  name: string
+  url: string
+  method: 'GET' | 'POST'
+  body: string
+  path: string
+  cursor: string
+  fresh: boolean
+}
+
+/** Starting points: the address, query and fields of systems people feed from. Their hosts are still theirs to fill in. */
+const presets: Preset[] = [
+  { name: 'Elasticsearch', url: 'https://elastic.example.com:9200/logs-*/_search', method: 'POST', body: '{"size":500,"sort":[{"@timestamp":"asc"}],"query":{"range":{"@timestamp":{"gt":"{cursor}"}}}}', path: 'hits.hits', cursor: '_source.@timestamp', fresh: false },
+  { name: 'Prometheus', url: 'https://prometheus.example.com/api/v1/query?query=up', method: 'GET', body: '', path: 'data.result', cursor: '', fresh: true },
+]
+
 const lines = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
 
 /** A data feed's name, where it comes from, how it is read, and the pipelines that run on it. */
@@ -27,6 +43,9 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
   const [cursorField, setCursorField] = useState(spec.cursorField ?? '')
   const [startAt, setStartAt] = useState(spec.startAt ?? '')
   const [url, setUrl] = useState(spec.url ?? 'https://')
+  const [method, setMethod] = useState<'GET' | 'POST'>(spec.method === 'POST' ? 'POST' : 'GET')
+  const [body, setBody] = useState(spec.body ?? '')
+  const [fresh, setFresh] = useState(spec.fresh ?? false)
   const [header, setHeader] = useState(spec.secretHeader ?? '')
   const [prefix, setPrefix] = useState(spec.secretPrefix ?? '')
   const [secret, setSecret] = useState('')
@@ -49,7 +68,7 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
           ...(kind === 'push' || kind === 'http' ? { format } : {}),
           ...(format === 'json' && kind !== 'syslog' ? { path: path.trim() || null } : {}),
           ...(kind === 'http' || kind === 'db' ? { everySeconds: Number(every), cursorField: cursorField.trim() || null, startAt: startAt.trim() || null } : {}),
-          ...(kind === 'http' ? { url, secretHeader: header.trim() || null, secretPrefix: prefix || null } : {}),
+          ...(kind === 'http' ? { url, method, body: method === 'POST' ? body : null, fresh, secretHeader: header.trim() || null, secretPrefix: prefix || null } : {}),
           ...(kind === 'db' ? { sourceId, query } : {}),
           ...(kind === 'syslog' ? { from: lines(from) } : {}),
         },
@@ -61,6 +80,16 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
     onSuccess: onSaved,
   })
 
+  const preset = (p: Preset) => {
+    setUrl(p.url)
+    setMethod(p.method)
+    setBody(p.body)
+    setFormat('json')
+    setPath(p.path)
+    setCursorField(p.cursor)
+    setFresh(p.fresh)
+    if (!name) setName(p.name)
+  }
   const toggle = (id: string, on: boolean) => setTargets((all) => (on ? [...all, id] : all.filter((x) => x !== id)))
 
   return (
@@ -96,9 +125,39 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
 
           {kind === 'http' && (
             <>
+              <div className="flex flex-wrap gap-1 text-xs">
+                <span className="self-center text-muted-foreground">Start from:</span>
+                {presets.map((p) => (
+                  <Button key={p.name} type="button" size="sm" variant="outline" onClick={() => preset(p)}>
+                    {p.name}
+                  </Button>
+                ))}
+              </div>
               <Field label="Address" hint="Put {cursor} where the last value read goes (…?after={cursor}). Only hosts listed in Settings → Feeds: hosts.">
                 <Input aria-label="Address" value={url} required onChange={(e) => setUrl(e.target.value)} />
               </Field>
+              <div className="grid gap-2 sm:grid-cols-[8rem_1fr]">
+                <Field label="Method">
+                  <Select value={method} onValueChange={(v) => setMethod(v as 'GET' | 'POST')}>
+                    <SelectTrigger aria-label="Method">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="GET">GET</SelectItem>
+                      <SelectItem value="POST">POST</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                {method === 'POST' && (
+                  <Field label="Body (JSON)" hint="{cursor} stands for the last value read.">
+                    <Textarea aria-label="Body" rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+                  </Field>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <Checkbox id={`${uid}-fresh`} checked={fresh} onCheckedChange={(on) => setFresh(on === true)} />
+                <label htmlFor={`${uid}-fresh`}>Every read is new (metrics: a Prometheus query answers the same series each time)</label>
+              </div>
               <div className="grid gap-2 sm:grid-cols-3">
                 <Field label="Secret’s header" hint="Authorization, X-Api-Key">
                   <Input value={header} onChange={(e) => setHeader(e.target.value)} />

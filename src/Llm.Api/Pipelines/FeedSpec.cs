@@ -28,6 +28,12 @@ public sealed partial class FeedSpec
 
     // http
     public string? Url { get; set; }
+    /// <summary>GET (default) or POST.</summary>
+    public string? Method { get; set; }
+    /// <summary>POST: the JSON body, with {cursor} where the last value goes (an Elasticsearch search, a Loki query).</summary>
+    public string? Body { get; set; }
+    /// <summary>Every read's events are new, with nothing followed (a Prometheus query answers the same series each time).</summary>
+    public bool Fresh { get; set; }
     /// <summary>The header the secret is sent in (Authorization, X-Api-Key).</summary>
     public string? SecretHeader { get; set; }
     /// <summary>The secret's start, such as "Bearer ": put before the secret when sent.</summary>
@@ -42,7 +48,7 @@ public sealed partial class FeedSpec
     /// <summary>Addresses or networks (10.0.0.0/8) whose messages are this feed's.</summary>
     public List<string> From { get; set; } = [];
 
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_.-]{0,63}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[A-Za-z@_][A-Za-z0-9_.@-]{0,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex Field();
 
     [GeneratedRegex("^[A-Za-z0-9-]{1,40}$", RegexOptions.CultureInvariant)]
@@ -81,6 +87,14 @@ public sealed partial class FeedSpec
                 if (!Uri.TryCreate(Url, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https") || url.UserInfo.Length > 0)
                 {
                     return "The address is an http:// or https:// URL, without a user name or password (the secret goes in a header).";
+                }
+                if (Method is not (null or "GET" or "POST") || Body is { Length: > 4000 } || (Method != "POST" && Body is { Length: > 0 }))
+                {
+                    return "An address is read with GET, or POST with a JSON body of at most 4,000 characters.";
+                }
+                if (Fresh && CursorField is { Length: > 0 })
+                {
+                    return "Either every read is new, or a field is followed.";
                 }
                 if (SecretHeader is { Length: > 0 } h && !HeaderName().IsMatch(h) || SecretPrefix is { Length: > 40 })
                 {

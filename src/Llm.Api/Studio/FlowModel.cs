@@ -38,6 +38,12 @@ public sealed class FlowTrigger
     public string? Keyword { get; set; }
     /// <summary>A form (or a run by hand): its fields.</summary>
     public List<FlowField>? Fields { get; set; }
+    /// <summary>feed: the data feed this workflow runs on, always: each batch of new events starts a run.</summary>
+    public Guid? FeedId { get; set; }
+    /// <summary>feed: most events handed to one run (1 to 500; default 100).</summary>
+    public int? PerRun { get; set; }
+    /// <summary>feed: most runs an hour (1 to 600; default 60); events beyond it are not run.</summary>
+    public int? MostRunsPerHour { get; set; }
 }
 
 /// <summary>
@@ -131,7 +137,7 @@ public sealed class Flow
 /// <summary>Flows read, checked and written; templates filled ({{input.text}}, {{s1.text}}, {{s1.json.items.0.name}}, {{item}}).</summary>
 public static partial class FlowModel
 {
-    public static readonly string[] Triggers = ["manual", "schedule", "webhook", "gitlab", "room", "form", "pipeline"];
+    public static readonly string[] Triggers = ["manual", "schedule", "webhook", "gitlab", "room", "form", "pipeline", "feed"];
     public static readonly string[] Kinds =
         ["ask", "agent", "tool", "code", "data", "knowledge", "http", "condition", "loop", "approval", "wait", "stop", "text", "room", "email", "notify", "comment", "gitlab", "file", "review", "webhook", "pipeline", "feed"];
     public static readonly string[] GitLabActions = ["comment", "label", "issue"];
@@ -193,6 +199,14 @@ public static partial class FlowModel
         if (t.Kind == "room" && (t.RoomId is null || string.IsNullOrWhiteSpace(t.Keyword)))
         {
             return "A room trigger names its room and the word a message starts with to run it.";
+        }
+        if (t.Kind == "feed" && t.FeedId is null)
+        {
+            return "A feed trigger names the data feed it runs on.";
+        }
+        if (t.PerRun is not (null or (>= 1 and <= 500)) || t.MostRunsPerHour is not (null or (>= 1 and <= 600)))
+        {
+            return "A feed trigger hands a run 1 to 500 events, and runs at most 1 to 600 times an hour.";
         }
         if (t.Kind == "gitlab" && (t.Events is not { Count: > 0 } || t.Events.Any(e => !Schedules.Triggers.GitLabEvents.Contains(e))))
         {

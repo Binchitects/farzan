@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Llm.Api.Pipelines;
 
 /// <summary>Puts a feed's events in the queue of each pipeline it feeds.</summary>
-public sealed class FeedFanout(AppDbContext db, PipelineIntake intake, PipelineGate gate)
+public sealed class FeedFanout(AppDbContext db, PipelineIntake intake, PipelineGate gate, Studio.StudioRuns runs, Access.AccessService access, TimeProvider clock)
 {
     public static List<Guid> TargetsOf(Feed feed)
     {
@@ -23,6 +23,51 @@ public sealed class FeedFanout(AppDbContext db, PipelineIntake intake, PipelineG
         }
     }
 
+    /// <summary>
+    /// Starts a run of each enabled workflow whose trigger is this feed (its owner must manage tools, as for feeds), giving it
+    /// the events, at most its per-run number a run and its runs an hour; events beyond that are not run, and it is said.
+    /// </summary>
+    private async Task<string?> RunWorkflowsAsync(Feed feed, IReadOnlyList<string> lines, CancellationToken ct)
+    {
+        var needle = feed.Id.ToString();
+        var candidates = await db.Workflows.AsNoTracking().Where(w => w.Enabled && w.Flow.Contains(needle)).ToListAsync(ct);
+        string? held = null;
+        foreach (var w in candidates)
+        {
+            var trigger = Studio.FlowModel.Read(w.Flow).Trigger;
+            if (trigger.Kind != "feed" || trigger.FeedId != feed.Id)
+            {
+                continue;
+            }
+            if (await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == w.OwnerId, ct) is not { } owner
+                || !await access.MayAsync(owner, Core.Access.Permissions.ToolsManage, ct))
+            {
+                held = $"{w.Name} is not run: its owner may not manage tools";
+                continue;
+            }
+            var per = trigger.PerRun ?? FeedRuns.DefaultPerRun;
+            var allowed = (trigger.MostRunsPerHour ?? FeedRuns.DefaultPerHour)
+                - await db.WorkflowRuns.CountAsync(r => r.WorkflowId == w.Id && r.Trigger == "feed" && r.StartedAt > clock.GetUtcNow() - TimeSpan.FromHours(1), ct);
+            var chunks = lines.Chunk(per).ToList();
+            foreach (var chunk in chunks.Take(Math.Max(0, allowed)))
+            {
+                var input = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["text"] = string.Join('\n', chunk),
+                    ["feed"] = feed.Name,
+                    ["count"] = chunk.Length,
+                    ["events"] = new System.Text.Json.Nodes.JsonArray([.. chunk.Select(l => (System.Text.Json.Nodes.JsonNode?)l)]),
+                };
+                await runs.StartAsync(w, "feed", input, null, null, ct);
+            }
+            if (chunks.Count > Math.Max(0, allowed))
+            {
+                held = $"{w.Name} ran as often as it may an hour; {lines.Count - Math.Max(0, allowed) * per} events were not run";
+            }
+        }
+        return held;
+    }
+
     /// <summary>The lines queued for each pipeline the feed feeds (one that is off or full is skipped, and said); returns the lines and a note, or null.</summary>
     public async Task<(long Lines, string? Note)> SendAsync(Feed feed, IReadOnlyList<string> lines, CancellationToken ct)
     {
@@ -32,6 +77,10 @@ public sealed class FeedFanout(AppDbContext db, PipelineIntake intake, PipelineG
         }
         var bytes = Encoding.UTF8.GetBytes(string.Join('\n', lines.Select(l => l.Replace('\n', ' '))) + "\n");
         var skipped = new List<string>();
+        if (await RunWorkflowsAsync(feed, lines, ct) is { } held)
+        {
+            skipped.Add(held);
+        }
         foreach (var id in TargetsOf(feed))
         {
             if (await db.Pipelines.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct) is not { } pipeline)
@@ -53,6 +102,13 @@ public sealed class FeedFanout(AppDbContext db, PipelineIntake intake, PipelineG
         }
         return (lines.Count, skipped.Count == 0 ? null : string.Join("; ", skipped));
     }
+}
+
+/// <summary>The workflows that run on a feed, always: every batch of new events starts a run of each.</summary>
+public static class FeedRuns
+{
+    public const int DefaultPerRun = 100;
+    public const int DefaultPerHour = 60;
 }
 
 /// <summary>Reads the feeds that are due: each address and query on its own interval, the new events handed on, the cursor kept.</summary>

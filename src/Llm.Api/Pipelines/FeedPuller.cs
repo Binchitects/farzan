@@ -84,7 +84,12 @@ public sealed partial class FeedPuller(IHttpClientFactory http, IOptionsMonitor<
         {
             throw new FeedException(refused);
         }
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var request = new HttpRequestMessage(spec.Method == "POST" ? HttpMethod.Post : HttpMethod.Get, url);
+        if (spec.Method == "POST")
+        {
+            var at = feed.Cursor is { } last && !last.StartsWith("h:", StringComparison.Ordinal) ? last : spec.StartAt ?? "";
+            request.Content = new StringContent((spec.Body ?? "{}").Replace("{cursor}", BodyValue(at), StringComparison.Ordinal), Encoding.UTF8, "application/json");
+        }
         if (spec.SecretHeader is { Length: > 0 } header && feed.SecretProtected is { } protectedSecret)
         {
             string secret;
@@ -130,6 +135,12 @@ public sealed partial class FeedPuller(IHttpClientFactory http, IOptionsMonitor<
             throw new FeedException($"{url.Host} did not answer within 60 seconds.");
         }
     }
+
+    /// <summary>A cursor value put in a JSON body: only characters that cannot end its string.</summary>
+    public static string BodyValue(string value) =>
+        value.Length > 64 || value.Any(ch => char.IsControl(ch) || ch is '"' or '\\')
+            ? throw new FeedException("The last value read cannot be put in the request's body safely; start again from a later value.")
+            : value;
 
     /// <summary>A cursor value as SQL: a number as it is, anything else a quoted text (no quote, backslash or control character).</summary>
     public static string Literal(string value)

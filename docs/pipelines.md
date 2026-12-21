@@ -46,6 +46,20 @@ An address feed may read only the hosts an admin listed in Settings → **Hosts 
 sending or moving anything; **Read now** reads at once. A feed that cannot be read says why on its card and is tried again
 at its next time. A pipeline that is off or whose queue is full is skipped, and the feed says so.
 
+**Elasticsearch, Prometheus and other APIs.** An address feed may POST a JSON body (`{cursor}` stands for the last value
+read), reach into the answer (`hits.hits`, `data.result`) and follow a nested field (`_source.@timestamp`). **Every read
+is new** is for metrics, where a query answers the same series each time. The form's **Start from** buttons fill in an
+Elasticsearch search and a Prometheus instant query.
+
+## Always on: a workflow on a feed
+
+Make a workflow with the trigger **Always, on a data feed** and choose the feed. It then runs for as long as it is on:
+each batch of new events starts a run (`{{input.text}}` the events one a line, `{{input.events}}` a list,
+`{{input.feed}}` and `{{input.count}}`), up to **Events a run** (default 100) and **Runs an hour at most** (default 60).
+Events beyond that are not run, and the feed's card says so. It runs as its owner, who must be allowed to manage tools.
+Use it for work the pipeline's yes-or-no questions do not cover: summarise a hundred metrics lines, open an issue when a
+series stays at 0, ask an agent what changed.
+
 ## In an automation
 
 The step **Run a pipeline on data** takes events (a list from an earlier step, such as the rows of a data step, or one event

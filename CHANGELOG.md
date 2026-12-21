@@ -15,15 +15,6 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## Unreleased
-
-### :rocket: Epics and highlights
-- **Data feeds for pipelines.** Admin → Feeds lets you define the stream a pipeline runs on, instead of pushing files by hand: read an address (a SIEM or log API, secret in a header, only hosts an admin listed), query a data source on a timer, take events pushed with a token, or hear syslog (UDP and TCP) from listed devices. Only what is new is handed on (a cursor, or the lines after the last one seen), to each pipeline the feed names.
-- **Pipelines inside automations.** The new steps **Run a pipeline on data** (events from earlier steps in, count and flagged events out) and **Send to a data feed** let a schedule, a data step and a pipeline check a table every morning.
-
-### :sparkles: New features & Enhancements
-- New settings: **Hosts feeds may read** (`Feeds:Hosts`) and **Syslog port for feeds** (`Feeds:SyslogPort`, 0 = off; the port must be published on the host).
-
 ## v8.11.0 (2026-12-21)
 
 ### :rocket: Epics and highlights
@@ -31,6 +22,10 @@ Sections used:
 - **Teach a pipeline.** A file of lines whose answers you know (past incidents, ordinary days) teaches the decision model. Measured on four generated logs: 10,000 labelled lines flagged all 80 attacks of known kinds, and flagged or marked unsure a kind never taught, with no false alarms; reviewing the events a pipeline keeps removed false alarms but found few attacks the model confidently passes.
 
 ### :sparkles: New features & Enhancements
+- **Data feeds for pipelines.** Admin → Feeds lets you define the stream a pipeline runs on, instead of pushing files by hand: read an address (a SIEM or log API, secret in a header, only hosts an admin listed), query a data source on a timer, take events pushed with a token, or hear syslog (UDP and TCP) from listed devices. Only what is new is handed on (a cursor, or the lines after the last one seen), to each pipeline the feed names.
+- **Workflows that always run.** The trigger **Always, on a data feed** runs a workflow on each batch of new events a feed brings (syslog, Elasticsearch, Prometheus, a database, pushed), as long as it is on, with limits on events a run and runs an hour. Address feeds can POST a JSON body, follow nested fields and take every read as new.
+- **Pipelines inside automations.** The new steps **Run a pipeline on data** (events from earlier steps in, count and flagged events out) and **Send to a data feed** let a schedule, a data step and a pipeline check a table every morning.
+- New settings: **Hosts feeds may read** (`Feeds:Hosts`) and **Syslog port for feeds** (`Feeds:SyslogPort`, 0 = off; the port must be published on the host).
 - **Automations and pipelines remember and follow skills.** "Ask a model" and "Run an agent" steps take the skills they follow and are given your memories and the automation's own; a run that fails or is turned down proposes a lesson for that automation, and a better version of a skill that led it wrong, for you to keep or dismiss. Pipelines take skills too, and notes (what is normal here) that their reports and workflows are written knowing.
 - **A pipeline starts a workflow.** A new trigger, "A pipeline flags events", hands a workflow the events it flagged (at most six runs an hour by default).
 - **Pages that link to pages.** Every knowledge pack records the links its pages make (`doc_links`), and the new tool `docs_related` answers which pages a page links to and which link to it. On the NIST 800-53 pages the pages that link to a control hold 63% of the controls it lists as related, against 20% for the ten nearest by meaning; a pack grows about 1%. `core-intel pack links` adds them to a pack already built. [Measured](docs/measurements/pack-links.md)

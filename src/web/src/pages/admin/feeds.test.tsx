@@ -46,4 +46,20 @@ describe('feeds', () => {
       name: 'SIEM', kind: 'http', targets: ['p1'], spec: { url: 'https://siem.example.com/events', everySeconds: 60 },
     }))
   })
+
+  it('a Prometheus start fills the address and makes every read new', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/feeds': () => ({ json: [] }),
+      'GET /api/admin/pipelines': () => ({ json: pipelines }),
+      'POST /api/admin/feeds': () => ({ json: feed }),
+    })
+    renderApp('/admin/feeds')
+    await userEvent.click(await screen.findByRole('button', { name: 'New feed' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New feed' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Prometheus' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/admin/feeds')?.body).toMatchObject({
+      name: 'Prometheus', kind: 'http', spec: { method: 'GET', fresh: true, path: 'data.result', format: 'json' },
+    }))
+  })
 })

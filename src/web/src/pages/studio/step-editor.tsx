@@ -570,6 +570,7 @@ export function TriggerEditor({ trigger, onChange, hook, onSecret }: { trigger: 
   const uid = useId()
   const set = (change: Partial<FlowTrigger>) => onChange({ ...trigger, ...change })
   const fields = trigger.fields ?? []
+  const feeds = useQuery({ queryKey: feedsKey, retry: false, enabled: trigger.kind === 'feed', queryFn: ({ signal }) => api<FeedRow[]>('/api/admin/feeds', { signal }) })
   const setField = (i: number, change: Partial<FlowField>) => set({ fields: fields.map((f, j) => (j === i ? { ...f, ...change } : f)) })
   return (
     <div className="grid gap-3">
@@ -644,6 +645,32 @@ export function TriggerEditor({ trigger, onChange, hook, onSecret }: { trigger: 
             </Button>
           )}
         </div>
+      )}
+      {trigger.kind === 'feed' && (
+        <>
+          <Field label="Data feed" hint={feeds.data?.length === 0 ? 'No feed yet (Admin → Feeds).' : 'The workflow runs for as long as it is on: each batch of new events from the feed starts a run, {{input.text}} the events one a line, {{input.events}} a list.'}>
+            <Select value={trigger.feedId ?? ''} onValueChange={(v) => set({ feedId: v })}>
+              <SelectTrigger aria-label="Data feed">
+                <SelectValue placeholder="Choose a feed" />
+              </SelectTrigger>
+              <SelectContent>
+                {(feeds.data ?? []).map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field label="Events a run" hint="1 to 500">
+              <Input type="number" min={1} max={500} value={trigger.perRun ?? 100} onChange={(e) => set({ perRun: Math.max(1, Math.min(500, Number(e.target.value) || 100)) })} />
+            </Field>
+            <Field label="Runs an hour at most" hint="1 to 600; events beyond it are not run">
+              <Input type="number" min={1} max={600} value={trigger.mostRunsPerHour ?? 60} onChange={(e) => set({ mostRunsPerHour: Math.max(1, Math.min(600, Number(e.target.value) || 60)) })} />
+            </Field>
+          </div>
+        </>
       )}
       {trigger.kind === 'room' && (
         <>

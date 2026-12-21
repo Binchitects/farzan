@@ -30,6 +30,7 @@ beside the canvas. Press **+** between two steps to add one there.
 - **On a schedule**: chosen in words (every day, weekdays, once a week or a
   month, every few hours or minutes, at a time) or written as cron (five
   fields, `0 8 * * 1-5` is weekdays at 8), in a time zone. More below.
+- **Always, on a data feed**: it runs for as long as it is on; each batch of new events from a [feed](pipelines.md#always-on-a-workflow-on-a-feed) (syslog, Elasticsearch, Prometheus, a database, pushed) starts a run.
 - **A pipeline flags events**: a [decision pipeline](pipelines.md) starts it with the events it flagged.
 - **On a webhook**: any system posts JSON to its address, with its secret in
   the `X-Hook-Secret` header. The secret is shown once; **A new secret**

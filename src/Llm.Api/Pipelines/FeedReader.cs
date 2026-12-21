@@ -42,7 +42,9 @@ public static class FeedReader
                 return After(records, spec, cursor);
             }
             case "json":
-                return After(Records(body, spec.Path), spec, cursor);
+                return spec.Fresh
+                    ? new FeedBatch([.. Records(body, spec.Path).Select(r => r.ToJsonString())], null)
+                    : After(Records(body, spec.Path), spec, cursor);
             default:
             {
                 var lines = body.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0).ToList();
@@ -110,6 +112,21 @@ public static class FeedReader
         };
     }
 
+    /// <summary>A field of an event, a dotted path reaching into objects (_source.@timestamp); a name with a dot of its own is tried first.</summary>
+    private static JsonNode? Dig(JsonObject o, string path)
+    {
+        if (o.TryGetPropertyValue(path, out var whole))
+        {
+            return whole;
+        }
+        JsonNode? node = o;
+        foreach (var part in path.Split('.'))
+        {
+            node = node is JsonObject n && n.TryGetPropertyValue(part, out var next) ? next : null;
+        }
+        return node;
+    }
+
     private static JsonObject Wrap(JsonNode? node) => node is JsonObject o ? (JsonObject)o.DeepClone() : new JsonObject { ["value"] = node?.DeepClone() };
 
     private static FeedBatch After(List<JsonObject> records, FeedSpec spec, string? cursor, bool filter = true)
@@ -122,7 +139,7 @@ public static class FeedReader
         var largest = cursor;
         foreach (var r in records)
         {
-            var value = Text(r[field]);
+            var value = Text(Dig(r, field));
             if (value is null)
             {
                 fresh.Add(r);
