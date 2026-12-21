@@ -1034,6 +1034,14 @@ graph. Order: 1 benchmark harness, 2 `doc_links` per pack, 3 `docs_related`, 4 c
 against 0.20 and 0.05 for plain search, for +1% pack size. Still open: the model arms of the benchmark (need the embedder
 and local model), the weekly build with links on the 530 k-chunk packs, items 4-6.
 
+**Left over from 8.11.0 (2026-12-21).** The app's connection pool (Npgsql's default of 100) is as large as Postgres's default
+`max_connections` (100): the CI browser run on two cores logged one "too many clients" error, so CI's Postgres has 200. Set
+`Maximum Pool Size` in `DatabaseSettings` below the server's limit (and find what held that many at once) before relying on
+the default under load. The offline `.run` bundle was not made for 8.11.0 (the disk had 91 GB free; `arenactl bundle` needs 120);
+the images were built and published, and the live host upgraded from them. The Ollama image was not rebuilt (its pinned 1.7 GB
+archive failed its SHA-256 check three times through the proxy and once direct, though GitHub lists the pinned digest): the
+8.10.1 image, built from the same unchanged Dockerfile, carries the 8.11.0 tag.
+
 **Known benchmarks (asked 2026-12-20).** Admin → Benchmarks (v8.6) had only two small examples.
 
 - Done: `tools/public-benchmarks.py` turns downloaded HumanEval, MBPP, GSM8K and MMLU files into bundles
