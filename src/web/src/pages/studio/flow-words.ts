@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import {
   Bell, Bot, ClipboardList, Funnel, Clock, Database, FileText, GitBranch, GitMerge, GitPullRequest, Globe, Hand, Hourglass, Library, Mail, MessageSquare, MessageSquareCode, MessagesSquare, OctagonX, Play,
-  Repeat, ScanSearch, Send, SquareTerminal, Type, Webhook, Wrench, type LucideIcon,
+  Repeat, ScanSearch, Send, SquareTerminal, Type, Waypoints, Webhook, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { opLabels, reviewKinds, type FlowStep, type FlowTrigger, type StepKind, type TriggerKind } from './studio-api'
 
@@ -28,15 +28,17 @@ export const stepIcons: Record<StepKind, LucideIcon> = {
   file: FileText,
   review: ScanSearch,
   webhook: Send,
+  pipeline: Funnel,
+  feed: Waypoints,
 }
 
 export const triggerIcons: Record<TriggerKind, LucideIcon> = { manual: Play, schedule: Clock, webhook: Webhook, gitlab: GitMerge, room: MessagesSquare, form: ClipboardList, pipeline: Funnel }
 
 export const groups: { label: string; kinds: StepKind[] }[] = [
   { label: 'Think', kinds: ['ask', 'agent', 'tool', 'code'] },
-  { label: 'Find', kinds: ['knowledge', 'data', 'http', 'review'] },
+  { label: 'Find', kinds: ['knowledge', 'data', 'http', 'review', 'pipeline'] },
   { label: 'Decide', kinds: ['condition', 'loop', 'approval', 'wait', 'stop'] },
-  { label: 'Give out', kinds: ['text', 'room', 'email', 'notify', 'webhook', 'comment', 'gitlab', 'file'] },
+  { label: 'Give out', kinds: ['text', 'room', 'email', 'notify', 'webhook', 'comment', 'gitlab', 'file', 'feed'] },
 ]
 
 const cut = (s: string | null | undefined, n = 70) => {
@@ -79,6 +81,10 @@ export function summary(s: FlowStep): string {
       return cut(s.subject || s.text)
     case 'file':
       return s.fileName ?? 'result.md'
+    case 'pipeline':
+      return `Run on ${cut(s.text, 50) || 'events'}`
+    case 'feed':
+      return `Send ${cut(s.text, 50) || 'events'}`
     case 'webhook':
       return s.url ? cut(s.url.replace(/^https:\/\//, ''), 50) : s.secret ? 'To the channel set' : 'Choose where to post'
     default:

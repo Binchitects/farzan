@@ -965,6 +965,8 @@ export const topics = {
     admin: true,
     parts: [
       { name: 'A pipeline', text: 'Its questions (asked of every event), its rules (read first), what flags an event, the workflow flagged events start, and when its report is written and to whom.' },
+      { name: 'Feeds', text: 'Admin → **Feeds**: your own data streams. Read an address (a SIEM or log API) or query a data source on a timer, take events pushed to a feed\'s token, or hear syslog from listed devices. Each feed names the pipelines that run on its events, and only what is new is handed on.' },
+      { name: 'In automations', text: 'The step **Run a pipeline on data** takes events from earlier steps (rows of a data step, lines of a feed) and gives back how many were flagged and which; **Send to a data feed** hands events to a feed.' },
       { name: 'Sending events', text: 'Upload a file (one event a line: JSON, CSV, syslog, audit records or text), or have a system push lines with the pipeline\'s token.' },
       { name: 'Events', text: 'Only flagged, unsure and a sample of the other events keep their text; the rest are counted. Answering an unsure one teaches the pipeline.' },
       { name: 'Reports', text: 'The code counts; the model writes findings, each naming the events it rests on.' },

@@ -105,6 +105,7 @@ export const routes: RouteObject[] = [
               { path: 'code-arena', ...lazy(() => import('@/pages/admin/code-arena').then((m) => ({ Component: m.CodeArenaPage }))) },
               { path: 'benchmarks', ...lazy(() => import('@/pages/admin/benchmarks').then((m) => ({ Component: m.BenchmarksPage }))) },
               { path: 'pipelines', ...lazy(() => import('@/pages/admin/pipelines').then((m) => ({ Component: m.PipelinesPage }))) },
+              { path: 'feeds', ...lazy(() => import('@/pages/admin/feeds').then((m) => ({ Component: m.FeedsPage }))) },
               { path: 'pipelines/:id', ...lazy(() => import('@/pages/admin/pipeline').then((m) => ({ Component: m.PipelinePage }))) },
               { path: 'settings', ...lazy(() => import('@/pages/admin/settings').then((m) => ({ Component: m.SettingsPage }))) },
               { path: 'audit', ...lazy(() => import('@/pages/admin/audit').then((m) => ({ Component: m.AuditPage }))) },

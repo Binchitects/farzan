@@ -4,7 +4,7 @@ import { api } from '@/lib/api'
 
 export type TriggerKind = 'manual' | 'schedule' | 'webhook' | 'gitlab' | 'room' | 'form' | 'pipeline'
 export type StepKind =
-  | 'ask' | 'agent' | 'tool' | 'code' | 'data' | 'knowledge' | 'http' | 'condition' | 'loop' | 'approval' | 'wait' | 'stop' | 'text' | 'room' | 'email' | 'notify' | 'comment' | 'gitlab' | 'file' | 'review' | 'webhook'
+  | 'ask' | 'agent' | 'tool' | 'code' | 'data' | 'knowledge' | 'http' | 'condition' | 'loop' | 'approval' | 'wait' | 'stop' | 'text' | 'room' | 'email' | 'notify' | 'comment' | 'gitlab' | 'file' | 'review' | 'webhook' | 'pipeline' | 'feed'
 
 export interface FlowField {
   name: string
@@ -80,6 +80,11 @@ export interface FlowStep {
   sourceId?: string | null
   sql?: string | null
   minutes?: number | null
+  /** pipeline: the pipeline the events in text run through; feed: the feed they are sent to. */
+  pipelineId?: string | null
+  feedId?: string | null
+  /** pipeline: seconds to wait for the answers. */
+  seconds?: number | null
   outcome?: 'done' | 'failed' | null
 }
 
@@ -272,6 +277,8 @@ export const stepLabels: Record<StepKind, string> = {
   file: 'Save a file',
   review: 'Review code',
   webhook: 'Post to a chat channel',
+  pipeline: 'Run a pipeline on data',
+  feed: 'Send to a data feed',
 }
 
 export type ReviewKind = 'merge-request' | 'review-repository' | 'review-repositories' | 'security' | 'security-several'

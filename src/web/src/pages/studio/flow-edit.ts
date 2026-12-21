@@ -101,6 +101,10 @@ export function newStep(kind: StepKind, steps: FlowStep[]): FlowStep {
       return { id, kind, fileName: 'result.md', text: '' }
     case 'webhook':
       return { id, kind, url: 'https://', text: '' }
+    case 'pipeline':
+      return { id, kind, pipelineId: null, text: '{{input.text}}', seconds: 120 }
+    case 'feed':
+      return { id, kind, feedId: null, text: '{{input.text}}' }
     case 'knowledge':
       return { id, kind, prompt: '{{input.text}}' }
     case 'data':

@@ -12,6 +12,9 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { listQuery } from '../chat/api'
+import { api } from '@/lib/api'
+import { feedsKey, type FeedRow } from '../admin/feed-api'
+import { pipelinesKey, type PipelineRow } from '../admin/pipeline-api'
 import { sourcesQuery } from '../data/data-api'
 import { blankSchedule, cronOf, describe, scheduleOf, weekdays, type Repeat, type Schedule } from '@/lib/schedule'
 import { functionsQuery, gitlabEvents, opLabels, reviewKinds, stepLabels, toolsQuery, triggerLabels, type FlowField, type FlowStep, type FlowTrigger, type ReviewKind, type TriggerKind } from './studio-api'
@@ -104,6 +107,13 @@ export function StepEditor({ step, values, onChange, onRemove }: { step: FlowSte
   const tools = useQuery(toolsQuery)
   const functions = useQuery({ ...functionsQuery(step.tool ?? ''), enabled: step.kind === 'tool' && !!step.tool })
   const sources = useQuery({ ...sourcesQuery, enabled: step.kind === 'data' })
+  const pipelines = useQuery({ queryKey: pipelinesKey, retry: false, enabled: step.kind === 'pipeline', queryFn: ({ signal }) => api<PipelineRow[]>('/api/admin/pipelines', { signal }) })
+  const feeds = useQuery({
+    queryKey: feedsKey,
+    retry: false,
+    enabled: step.kind === 'feed',
+    queryFn: ({ signal }) => api<FeedRow[]>('/api/admin/feeds', { signal }).then((all) => all.filter((f) => f.kind === 'push')),
+  })
   const set = (change: Partial<FlowStep>) => onChange({ ...step, ...change })
   const chosen = functions.data?.find((f) => f.name === step.function)
   return (
@@ -353,6 +363,47 @@ export function StepEditor({ step, values, onChange, onRemove }: { step: FlowSte
             </Select>
           </Field>
           <Template label="Why (optional)" value={step.text ?? ''} onChange={(v) => set({ text: v })} values={values} rows={2} />
+        </>
+      )}
+      {step.kind === 'pipeline' && (
+        <>
+          <Field label="Pipeline" hint={pipelines.data?.length === 0 ? 'No pipeline yet (Admin → Pipelines).' : 'Rules and the decision model read each event.'}>
+            <Select value={step.pipelineId ?? ''} onValueChange={(v) => set({ pipelineId: v })}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a pipeline" />
+              </SelectTrigger>
+              <SelectContent>
+                {(pipelines.data ?? []).map((p) => (
+                  <SelectItem key={p.pipeline.id} value={p.pipeline.id}>
+                    {p.pipeline.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Template label="Events" value={step.text ?? ''} onChange={(v) => set({ text: v })} values={values} rows={3} hint="A list from an earlier step (rows of a data step, a feed’s lines) or one event a line, at most 5,000. You get back how many there were and the flagged ones: {{id.json.flagged}}." />
+          <Field label="Wait for the answers (seconds)" hint="The run goes on with what is read by then.">
+            <Input type="number" min={5} max={900} value={step.seconds ?? 120} onChange={(e) => set({ seconds: Math.max(5, Math.min(900, Number(e.target.value) || 120)) })} />
+          </Field>
+        </>
+      )}
+      {step.kind === 'feed' && (
+        <>
+          <Field label="Feed" hint={feeds.data?.length === 0 ? 'No feed that is pushed to yet (Admin → Feeds).' : 'Every pipeline it feeds runs on these events.'}>
+            <Select value={step.feedId ?? ''} onValueChange={(v) => set({ feedId: v })}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a feed" />
+              </SelectTrigger>
+              <SelectContent>
+                {(feeds.data ?? []).map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Template label="Events" value={step.text ?? ''} onChange={(v) => set({ text: v })} values={values} rows={3} hint="A list from an earlier step or one event a line." />
         </>
       )}
       {step.kind === 'webhook' && (
