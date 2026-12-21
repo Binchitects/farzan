@@ -62,4 +62,20 @@ describe('feeds', () => {
       name: 'Prometheus', kind: 'http', spec: { method: 'GET', fresh: true, path: 'data.result', format: 'json' },
     }))
   })
+
+  it('an Elasticsearch start sends its search as the body of a POST', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/feeds': () => ({ json: [] }),
+      'GET /api/admin/pipelines': () => ({ json: pipelines }),
+      'POST /api/admin/feeds': () => ({ json: feed }),
+    })
+    renderApp('/admin/feeds')
+    await userEvent.click(await screen.findByRole('button', { name: 'New feed' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New feed' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Elasticsearch' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/admin/feeds')?.body).toMatchObject({
+      spec: { method: 'POST', cursorField: '_source.@timestamp', body: expect.stringContaining('{cursor}') },
+    }))
+  })
 })

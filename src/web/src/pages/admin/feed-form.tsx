@@ -44,7 +44,7 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
   const [startAt, setStartAt] = useState(spec.startAt ?? '')
   const [url, setUrl] = useState(spec.url ?? 'https://')
   const [method, setMethod] = useState<'GET' | 'POST'>(spec.method === 'POST' ? 'POST' : 'GET')
-  const [body, setBody] = useState(spec.body ?? '')
+  const [requestBody, setRequestBody] = useState(spec.body ?? '')
   const [fresh, setFresh] = useState(spec.fresh ?? false)
   const [header, setHeader] = useState(spec.secretHeader ?? '')
   const [prefix, setPrefix] = useState(spec.secretPrefix ?? '')
@@ -68,7 +68,7 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
           ...(kind === 'push' || kind === 'http' ? { format } : {}),
           ...(format === 'json' && kind !== 'syslog' ? { path: path.trim() || null } : {}),
           ...(kind === 'http' || kind === 'db' ? { everySeconds: Number(every), cursorField: cursorField.trim() || null, startAt: startAt.trim() || null } : {}),
-          ...(kind === 'http' ? { url, method, body: method === 'POST' ? body : null, fresh, secretHeader: header.trim() || null, secretPrefix: prefix || null } : {}),
+          ...(kind === 'http' ? { url, method, body: method === 'POST' ? requestBody : null, fresh, secretHeader: header.trim() || null, secretPrefix: prefix || null } : {}),
           ...(kind === 'db' ? { sourceId, query } : {}),
           ...(kind === 'syslog' ? { from: lines(from) } : {}),
         },
@@ -83,7 +83,7 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
   const preset = (p: Preset) => {
     setUrl(p.url)
     setMethod(p.method)
-    setBody(p.body)
+    setRequestBody(p.body)
     setFormat('json')
     setPath(p.path)
     setCursorField(p.cursor)
@@ -150,7 +150,7 @@ export function FeedForm({ feed, open, onClose, onSaved }: { feed?: FeedRow; ope
                 </Field>
                 {method === 'POST' && (
                   <Field label="Body (JSON)" hint="{cursor} stands for the last value read.">
-                    <Textarea aria-label="Body" rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+                    <Textarea aria-label="Body" rows={3} value={requestBody} onChange={(e) => setRequestBody(e.target.value)} />
                   </Field>
                 )}
               </div>
