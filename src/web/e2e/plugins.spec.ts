@@ -137,7 +137,7 @@ test('IDE panels show on the Code page; one that throws shows its card while the
   await expect(page.locator('[data-plugin-error]')).toContainText('Chaos is not working', { timeout: 15_000 })
 })
 
-test('a composer action puts its text in the message being written', async ({ page, request }) => {
+test('a composer action puts its text in the message being written', async ({ page, request, isMobile }) => {
   expect((await request.post('/api/p/ticket-desk/tickets', { headers: { ...headers, 'X-Arena-Bridge': '1' }, data: { title: 'The VPN drops' } })).status()).toBe(201)
   await page.goto('/chat')
   const box = page.getByRole('textbox', { name: 'Message' })
@@ -148,7 +148,9 @@ test('a composer action puts its text in the message being written', async ({ pa
   // The first open ticket it lists (the desktop and phone runs open theirs at once).
   const pick = sheet.locator('iframe[data-slot="composer-action"]').contentFrame().getByRole('button', { name: /^T-\d+$/ }).first()
   const ticket = await pick.textContent()
-  await pick.click()
+  // In its own frame, as above: a phone's emulated screen does not route a click into it.
+  if (isMobile) await pick.dispatchEvent('click')
+  else await pick.click()
   await expect(box).toHaveValue(`About ${ticket} `)
 })
 
