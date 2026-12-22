@@ -38,6 +38,8 @@ export const routeHelp: Record<string, TopicId> = {
   '/decks': 'decks',
   '/decks/:id': 'deck',
   '/media': 'media',
+  '/media/graphs': 'media',
+  '/media/graphs/:id': 'media',
   '/studio': 'studio',
   '/studio/:id': 'workflow',
   '/rooms/join/:token': 'room-join',

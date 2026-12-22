@@ -29,33 +29,35 @@ describe("what's new", () => {
       },
     })
     renderApp('/')
-    // A member has no admin pages to see: the models page is for those who manage them.
-    const tour = await screen.findByRole('dialog', { name: 'Choose which model makes it' })
+    const tour = await screen.findByRole('dialog', { name: 'The node studio' })
     expect(within(tour).getByText("What's new in Farzan Arena")).toBeInTheDocument()
-    await userEvent.click(within(tour).getByRole('button', { name: 'Done' }))
+    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Run it, and keep what did not change' })).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.12' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // Again from the account menu, as often as they like.
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: "What's new" }))
-    expect(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'The node studio' })).toBeInTheDocument()
   })
 
-  it('shows the pages of the admin pages to those who may open them', async () => {
-    fakeApi({ ...member, permissions: ['models.manage'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.11' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
+  it('shows the pages in order', async () => {
+    fakeApi(member, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.11' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
     renderApp('/')
-    const first = await screen.findByRole('dialog', { name: 'Your own 3D models' })
-    expect(within(first).getByRole('button', { name: 'Open Models' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Choose which model makes it (2 of 2)' }))
-    expect(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).toBeInTheDocument()
+    const first = await screen.findByRole('dialog', { name: 'The node studio' })
+    expect(within(first).getByRole('button', { name: 'Open the node studio' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Run it, and keep what did not change (2 of 3)' }))
+    expect(await screen.findByRole('dialog', { name: 'Run it, and keep what did not change' })).toBeInTheDocument()
   })
 
   it('leaves out the pages about a feature that is off here', async () => {
-    fakeApi({ ...member, permissions: ['models.manage'], featuresOff: ['media'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
+    fakeApi({ ...member, featuresOff: ['media'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
     renderApp('/')
-    expect(await screen.findByRole('dialog', { name: 'Your own 3D models' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Choose which model makes it/ })).not.toBeInTheDocument()
+    await screen.findByRole('button', { name: /Account menu/ })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByRole('dialog', { name: 'The node studio' })).not.toBeInTheDocument()
   })
 
   it('does not open for someone who has seen it, or a later one', async () => {
@@ -72,8 +74,8 @@ describe("what's new", () => {
       'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }),
     })
     renderApp('/')
-    const tour = await screen.findByRole('dialog', { name: 'Choose which model makes it' })
-    await userEvent.click(within(tour).getByRole('button', { name: 'Open Media' }))
+    const tour = await screen.findByRole('dialog', { name: 'The node studio' })
+    await userEvent.click(within(tour).getByRole('button', { name: 'Open the node studio' }))
     // The tour closes and is kept as seen.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')).toBe(true)

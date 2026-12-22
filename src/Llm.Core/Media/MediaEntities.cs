@@ -187,3 +187,45 @@ public sealed class MediaVectorVersion
     public string Motions { get; set; } = "[]";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// A graph of the node studio: typed nodes (words, pictures, clips, sounds, 3D models) joined by links, kept as one JSON
+/// document with a version. Its <see cref="Cache"/> holds what each node made last, with a hash of what it was made from, so
+/// a run makes again only the nodes whose inputs changed.
+/// </summary>
+public sealed class MediaGraph
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid OwnerId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>The graph, JSON: <c>{ version, nodes: [{ id, type, x, y, params }], links: [{ from, out, to, in }] }</c>.</summary>
+    public string Doc { get; set; } = "{\"version\":1,\"nodes\":[],\"links\":[]}";
+    /// <summary>Each node's last result, JSON: <c>{ nodeId: { hash, items, text } }</c>.</summary>
+    public string Cache { get; set; } = "{}";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>One run of a graph (all of it, or up to one node): where each node is, in the background.</summary>
+public sealed class MediaGraphRun
+{
+    public const string Working = "working";
+    public const string Done = "done";
+    public const string Failed = "failed";
+    public const string Stopped = "stopped";
+
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid GraphId { get; set; }
+    public Guid OwnerId { get; set; }
+    public string Status { get; set; } = Working;
+    /// <summary>The node it runs up to (with what it needs); null: every node.</summary>
+    public string? Target { get; set; }
+    /// <summary>Make every node again, caches ignored.</summary>
+    public bool Fresh { get; set; }
+    /// <summary>Each node's state, JSON: <c>{ nodeId: { state, job, items, text, error, seconds } }</c>.</summary>
+    public string Nodes { get; set; } = "{}";
+    public string? Error { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? FinishedAt { get; set; }
+}

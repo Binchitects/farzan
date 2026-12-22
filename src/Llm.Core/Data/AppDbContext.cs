@@ -138,6 +138,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Gateway.LiveSession> LiveSessions => Set<Gateway.LiveSession>();
     public DbSet<Gateway.LiveItem> LiveItems => Set<Gateway.LiveItem>();
     public DbSet<Media.MediaStory> MediaStories => Set<Media.MediaStory>();
+    public DbSet<Media.MediaGraph> MediaGraphs => Set<Media.MediaGraph>();
+    public DbSet<Media.MediaGraphRun> MediaGraphRuns => Set<Media.MediaGraphRun>();
     public DbSet<Media.MediaVector> MediaVectors => Set<Media.MediaVector>();
     public DbSet<Media.MediaVectorVersion> MediaVectorVersions => Set<Media.MediaVectorVersion>();
     public DbSet<MessageTranslation> MessageTranslations => Set<MessageTranslation>();
@@ -1486,6 +1488,23 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.OwnerId, x.UpdatedAt });
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Media.MediaItem>().WithMany().HasForeignKey(x => x.VideoItemId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<Media.MediaGraph>(e =>
+        {
+            e.ToTable("media_graphs");
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.HasIndex(x => new { x.OwnerId, x.UpdatedAt });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Media.MediaGraphRun>(e =>
+        {
+            e.ToTable("media_graph_runs");
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.Target).HasMaxLength(64);
+            e.Property(x => x.Error).HasMaxLength(2000);
+            e.HasIndex(x => new { x.GraphId, x.CreatedAt });
+            e.HasOne<Media.MediaGraph>().WithMany().HasForeignKey(x => x.GraphId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<AutomationTemplate>(e =>
         {

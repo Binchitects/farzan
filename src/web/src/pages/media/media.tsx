@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, Box, Brush, Download, Eraser, Expand, Film, ImagePlus, Images, Music, Palette, PenTool, Play, Scissors, Sparkles, Trash2, Undo2, Upload, Wand2, X } from 'lucide-react'
+import { AudioLines, Box, Brush, Download, Eraser, Expand, Film, ImagePlus, Images, Music, Palette, PenTool, Play, Scissors, Sparkles, Trash2, Undo2, Upload, Wand2, Workflow, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
 import { Segmented } from '@/components/app/segmented'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useConfirm } from '@/components/ui/confirm'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -499,6 +500,11 @@ export function MediaPage() {
       <PageHeader
         title="Media"
         description="Pictures and vector drawings from a few words; change one by saying how (all of it, or only the part you paint over), trace it into an SVG, animate it, or make it move."
+        actions={
+          <Link to="/media/graphs" className={buttonVariants({ variant: 'outline' })}>
+            <Workflow /> Node studio
+          </Link>
+        }
       />
       <div className="grid gap-4">
         {config.data ? <CreateCard config={config.data} onStory={setStory} /> : <Skeleton className="h-40 rounded-xl" />}

@@ -394,6 +394,7 @@ public static class IdentityWiring
         services.AddSingleton<Panels.PanelRuns>();
         services.AddSingleton<Media.MediaJobs>();
         services.AddSingleton<Media.StoryRuns>();
+        services.AddSingleton<Media.GraphRuns>();
         services.AddScoped<Chat.Tools.DataTool>();
         services.AddSingleton<Insights.BoardRefresher>();
         if (Operations.Features.On(config, "data"))
@@ -708,6 +709,7 @@ public static class IdentityWiring
         Panels.PanelEndpoints.MapPanels(app);
         Media.MediaEndpoints.MapMedia(app);
         Media.StoryEndpoints.MapStories(app);
+        Media.GraphEndpoints.MapGraphs(app);
         Vector.VectorEndpoints.MapVectors(app);
         Apps.AppEndpoints.MapApps(app);
         Plans.PlanEndpoints.MapPlans(app);

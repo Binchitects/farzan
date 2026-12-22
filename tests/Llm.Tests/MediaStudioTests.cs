@@ -177,7 +177,7 @@ public sealed class MediaStudioTests(AppFixture app)
         return (await new TestBrowser(f).SignedInAsync(name, made.GetProperty("password").GetString()!), made.GetProperty("id").GetGuid(), $"{name}@example.test");
     }
 
-    private static async Task<JsonElement> DoneAsync(WebApplicationFactory<Program> f, TestBrowser b, object request)
+    internal static async Task<JsonElement> DoneAsync(WebApplicationFactory<Program> f, TestBrowser b, object request)
     {
         var res = await b.PostAsync("/api/media/jobs", request);
         Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
@@ -188,7 +188,7 @@ public sealed class MediaStudioTests(AppFixture app)
         return job;
     }
 
-    private static async Task<JsonElement> ItemAsync(TestBrowser b, Guid id) =>
+    internal static async Task<JsonElement> ItemAsync(TestBrowser b, Guid id) =>
         (await b.JsonAsync(await b.GetAsync("/api/media/items"))).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == id);
 
     private static async Task<Png.Image> PictureAsync(TestBrowser b, JsonElement item) =>

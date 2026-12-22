@@ -15,6 +15,17 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.12.1 (2026-12-22)
+
+### :rocket: Epics and highlights
+- **The node studio.** Media → Node studio is a canvas of nodes for work with many steps: words, gallery items, make / edit / vary / enlarge / cut out a picture, set it moving, speak, make music, make a 3D model, a result. Drag a line from what one makes into the next (types must fit, circles are refused), run all or up to one node, and watch each node's state, progress and preview. A node whose settings and inputs did not change keeps what it made. [The manual](docs/media.md#node-studio)
+
+### :sparkles: New features & Enhancements
+- A run is a background job that makes each node as one ordinary media job (limits, safeguards, credit, GPU turn, request log); it can be stopped and run again to go on, and fails naming the node that could not run.
+- The canvas: pan, zoom, drag, link, select, copy, remove, undo and redo, autosave, a side panel with each node's settings and what it made (picture, clip, sound, 3D model), and an estimate of a run's time and GPU memory.
+- API: `/api/media/graphs` (graphs, their runs, the node kinds). Tables `media_graphs`, `media_graph_runs`.
+- **What's new** has this release's tour.
+
 ## v8.12.0 (2026-12-21)
 
 ### :rocket: Epics and highlights

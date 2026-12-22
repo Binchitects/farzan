@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+// Copyright (C) 2026 Binchitects
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Llm.Api.Access;
+using Llm.Core.Data;
+using Llm.Core.Identity;
+using Llm.Core.Media;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Llm.Api.Media;
+
+/// <summary>What a node holds after it ran: the items it made (the person's gallery's) or its words.</summary>
+public sealed record GraphValue(IReadOnlyList<Guid> Items, string? Text, string Hash);
+
+/// <summary>Where a node is in a run.</summary>
+public sealed record GraphNodeState(string State, Guid? Job = null, IReadOnlyList<Guid>? Items = null, string? Text = null, string? Error = null, double? Seconds = null);
+
+/// <summary>What a node made last, kept with the hash of what it was made from.</summary>
+public sealed record GraphCached(string Hash, IReadOnlyList<Guid> Items, string? Text);
+
+/// <summary>
+/// Graphs run in the background, node by node in their order. A node that makes media is one ordinary media job (the person's
+/// limits, safeguards, credit, GPU turn and log line apply as in the studio's pages); a node whose settings and inputs are as
+/// they were when it last ran, and whose files are still there, is not made again. A run stopped, or one that failed, goes on
+/// from where it was when it is run again: what was made is kept.
+/// </summary>
+public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider clock, ILogger<GraphRuns> logger)
+{
+    public const string Waiting = "waiting";
+    public const string Running = "running";
+    public const string Made = "done";
+    public const string Kept = "cached";
+    public const string Broke = "failed";
+    public const string Left = "skipped";
+
+    /// <summary>A run still going after this was lost (its app stopped): shown as failed.</summary>
+    public static readonly TimeSpan Lost = TimeSpan.FromHours(3);
+
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(30);
+
+    private readonly ConcurrentDictionary<Guid, Task> _running = new();
+
+    public Task Finished(Guid run) => _running.TryGetValue(run, out var t) ? t : Task.CompletedTask;
+
+    public void Go(Guid run)
+    {
+        _running[run] = Task.Run(async () =>
+        {
+            try
+            {
+                await RunAsync(run);
+            }
+            catch (Exception ex)
+            {
+                RunFailed(logger, run, ex);
+                await EndAsync(run, MediaGraphRun.Failed, "It stopped unexpectedly. Run it again: what was made is kept.");
+            }
+            finally
+            {
+                _running.TryRemove(run, out _);
+            }
+        });
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Graph run {Run} failed")]
+    private static partial void RunFailed(ILogger logger, Guid run, Exception ex);
+
+    private sealed class Refused(string message) : Exception(message);
+
+    private async Task EndAsync(Guid id, string status, string? why)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.MediaGraphRuns.SingleOrDefaultAsync(r => r.Id == id && r.Status == MediaGraphRun.Working) is { } run)
+        {
+            (run.Status, run.Error, run.UpdatedAt, run.FinishedAt) = (status, why, clock.GetUtcNow(), clock.GetUtcNow());
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private static string ProblemText(IResult problem)
+    {
+        try
+        {
+            var text = problem is IValueHttpResult { Value: { } v } ? JsonSerializer.Serialize(v) : "";
+            return JsonNode.Parse(text)?["error"]?.GetValue<string>() ?? "It could not be started.";
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return "It could not be started.";
+        }
+    }
+
+    private async Task RunAsync(Guid id)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var db = sp.GetRequiredService<AppDbContext>();
+        var run = await db.MediaGraphRuns.SingleAsync(r => r.Id == id);
+        var graph = await db.MediaGraphs.SingleAsync(g => g.Id == run.GraphId);
+        var me = await db.Users.AsNoTracking().SingleAsync(u => u.Id == run.OwnerId);
+        var states = new Dictionary<string, GraphNodeState>();
+        string status;
+        string? why = null;
+        try
+        {
+            var doc = GraphModel.Parse(graph.Doc);
+            var order = GraphModel.Order(doc);
+            var need = run.Target is { } target ? GraphModel.Needed(doc, target) : null;
+            order = [.. order.Where(n => need is null || need.Contains(n.Id))];
+            foreach (var n in order)
+            {
+                states[n.Id] = new GraphNodeState(Waiting);
+            }
+            await SaveAsync(db, run, states);
+            await MakeAsync(sp, db, run, graph, me, doc, order, states);
+            status = await StoppedAsync(db, run.Id) ? MediaGraphRun.Stopped : MediaGraphRun.Done;
+        }
+        catch (Exception ex) when (ex is Refused or GraphException)
+        {
+            (status, why) = (MediaGraphRun.Failed, ex.Message);
+        }
+        if (status == MediaGraphRun.Failed && await StoppedAsync(db, run.Id))
+        {
+            (status, why) = (MediaGraphRun.Stopped, null);
+        }
+        await db.Entry(run).ReloadAsync();
+        run.Nodes = JsonSerializer.Serialize(states, GraphModel.Json);
+        run.Status = status;
+        run.Error = why is { Length: > 2000 } ? why[..2000] : why;
+        (run.UpdatedAt, run.FinishedAt) = (clock.GetUtcNow(), clock.GetUtcNow());
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    private static async Task<bool> StoppedAsync(AppDbContext db, Guid run) =>
+        await db.MediaGraphRuns.AsNoTracking().Where(r => r.Id == run).Select(r => r.Status).SingleAsync() == MediaGraphRun.Stopped;
+
+    private async Task SaveAsync(AppDbContext db, MediaGraphRun run, Dictionary<string, GraphNodeState> states)
+    {
+        var json = JsonSerializer.Serialize(states, GraphModel.Json);
+        var at = clock.GetUtcNow();
+        await db.MediaGraphRuns.Where(r => r.Id == run.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Nodes, json).SetProperty(r => r.UpdatedAt, at));
+    }
+
+    private async Task MakeAsync(IServiceProvider sp, AppDbContext db, MediaGraphRun run, MediaGraph graph, AppUser me, GraphDoc doc, List<GraphNode> order,
+        Dictionary<string, GraphNodeState> states)
+    {
+        var cache = JsonSerializer.Deserialize<Dictionary<string, GraphCached>>(graph.Cache, GraphModel.Json) ?? [];
+        var values = new Dictionary<string, GraphValue>();
+        var jobs = sp.GetRequiredService<MediaJobs>();
+        foreach (var node in order)
+        {
+            if (await StoppedAsync(db, run.Id))
+            {
+                return;
+            }
+            try
+            {
+                await MakeNodeAsync(sp, db, run, graph, me, doc, node, states, cache, values, jobs);
+            }
+            catch (Refused ex)
+            {
+                states[node.Id] = new GraphNodeState(Broke, null, null, null, ex.Message);
+                foreach (var left in states.Where(x => x.Value.State == Waiting).Select(x => x.Key).ToList())
+                {
+                    states[left] = new GraphNodeState(Left);
+                }
+                await SaveAsync(db, run, states);
+                throw;
+            }
+        }
+    }
+
+    private async Task MakeNodeAsync(IServiceProvider sp, AppDbContext db, MediaGraphRun run, MediaGraph graph, AppUser me, GraphDoc doc, GraphNode node,
+        Dictionary<string, GraphNodeState> states, Dictionary<string, GraphCached> cache, Dictionary<string, GraphValue> values, MediaJobs jobs)
+    {
+        {
+            var kind = GraphModel.Kind(node.Type)!;
+            var label = $"{kind.Label} ({node.Id})";
+            var inputs = new Dictionary<string, GraphValue>();
+            foreach (var port in kind.In)
+            {
+                if (doc.Links.FirstOrDefault(l => l.To == node.Id && l.In == port.Name) is { } link && values.TryGetValue(link.From, out var from))
+                {
+                    inputs[port.Name] = from;
+                }
+                else if (port.Required && !(GraphModel.SettingStands(kind, port) && node.Params.GetValueOrDefault("prompt", "").Trim().Length > 0))
+                {
+                    throw new Refused($"{label} needs something linked to {port.Name}.");
+                }
+            }
+            var hash = GraphModel.Hash(node, inputs.Select(i => (i.Key, i.Value.Hash)));
+            var started = clock.GetUtcNow();
+            if (!run.Fresh && cache.TryGetValue(node.Id, out var had) && had.Hash == hash && await StillThereAsync(db, me, had.Items))
+            {
+                values[node.Id] = new GraphValue(had.Items, had.Text, hash);
+                states[node.Id] = new GraphNodeState(Kept, null, had.Items, had.Text);
+                await SaveAsync(db, run, states);
+                return;
+            }
+            states[node.Id] = new GraphNodeState(Running);
+            await SaveAsync(db, run, states);
+            GraphValue value;
+            Guid? jobId = null;
+            if (kind.Action is null)
+            {
+                value = await HeldAsync(db, me, node, kind, inputs, hash);
+            }
+            else
+            {
+                var (job, made) = await JobAsync(sp, db, me, run, node, kind, inputs, hash, label, states, jobs);
+                (jobId, value) = (job, made);
+            }
+            values[node.Id] = value;
+            cache[node.Id] = new GraphCached(hash, value.Items, value.Text);
+            states[node.Id] = new GraphNodeState(Made, jobId, value.Items, value.Text, null, Math.Round((clock.GetUtcNow() - started).TotalSeconds, 1));
+            var keep = JsonSerializer.Serialize(cache, GraphModel.Json);
+            await db.MediaGraphs.Where(g => g.Id == graph.Id).ExecuteUpdateAsync(s => s.SetProperty(g => g.Cache, keep));
+            await SaveAsync(db, run, states);
+        }
+    }
+
+    private static async Task<bool> StillThereAsync(AppDbContext db, AppUser me, IReadOnlyList<Guid> items) =>
+        items.Count == 0 || await db.MediaItems.AsNoTracking().CountAsync(i => i.OwnerId == me.Id && items.Contains(i.Id)) == items.Count;
+
+    /// <summary>A node that makes nothing: its words, the item picked from the gallery, or what flows through a result.</summary>
+    private static async Task<GraphValue> HeldAsync(AppDbContext db, AppUser me, GraphNode node, GraphNodeKind kind, Dictionary<string, GraphValue> inputs, string hash)
+    {
+        if (node.Type == "text")
+        {
+            return new GraphValue([], node.Params.GetValueOrDefault("text", ""), hash);
+        }
+        if (kind.Item is { } type)
+        {
+            if (!Guid.TryParse(node.Params.GetValueOrDefault("item", ""), out var id))
+            {
+                throw new Refused($"{kind.Label} ({node.Id}): choose what from the gallery.");
+            }
+            var want = GraphModel.ItemKind(type);
+            if (!await db.MediaItems.AsNoTracking().AnyAsync(i => i.Id == id && i.OwnerId == me.Id && i.Kind == want))
+            {
+                throw new Refused($"{kind.Label} ({node.Id}): what was chosen is not in your gallery any more.");
+            }
+            return new GraphValue([id], null, hash);
+        }
+        var from = inputs.GetValueOrDefault("in");
+        return new GraphValue(from?.Items ?? [], from?.Text, hash);
+    }
+
+    private async Task<(Guid Job, GraphValue Value)> JobAsync(IServiceProvider sp, AppDbContext db, AppUser me, MediaGraphRun run, GraphNode node, GraphNodeKind kind,
+        Dictionary<string, GraphValue> inputs, string hash, string label, Dictionary<string, GraphNodeState> states, MediaJobs jobs)
+    {
+        string Setting(string key) => node.Params.GetValueOrDefault(key, "").Trim();
+        double? Number(string key) => double.TryParse(Setting(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : null;
+        var words = inputs.GetValueOrDefault("prompt")?.Text is { Length: > 0 } linked ? linked : Setting("prompt");
+        var picture = inputs.GetValueOrDefault("in")?.Items is { Count: > 0 } firsts ? firsts[0] : Guid.Empty;
+        var request = new MediaJobRequest(kind.Action, words.Length > 0 ? words : null, picture == Guid.Empty ? null : picture, Number("count") is { } c ? (int)c : null,
+            Number("width") is { } w ? (int)w : null, Number("height") is { } h ? (int)h : null, Number("strength"),
+            Number("seconds") is { } s ? (int)Math.Round(s) : null, null, null, Setting("lyrics") is { Length: > 0 } lyrics ? lyrics : null,
+            Model: Setting("model") is { Length: > 0 } model ? model : null);
+        var modules = sp.GetRequiredService<Operations.Modules>();
+        var access = sp.GetRequiredService<AccessService>();
+        MediaJob? job = null;
+        var until = clock.GetUtcNow() + Patience;
+        while (job is null)
+        {
+            var (made, problem) = await MediaEndpoints.BeginAsync(me, request, null, db, jobs, modules, access, clock, CancellationToken.None);
+            if (made is not null)
+            {
+                job = made;
+            }
+            else if (problem is IStatusCodeHttpResult { StatusCode: 429 } && clock.GetUtcNow() < until)
+            {
+                // Other work of the person's holds the limit: this waits its turn.
+                states[node.Id] = new GraphNodeState(Running, null, null, "Waiting for your other work to finish");
+                await SaveAsync(db, run, states);
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                if (await StoppedAsync(db, run.Id))
+                {
+                    throw new Refused("Stopped.");
+                }
+            }
+            else
+            {
+                throw new Refused($"{label}: {ProblemText(problem!)}");
+            }
+        }
+        states[node.Id] = new GraphNodeState(Running, job.Id);
+        await SaveAsync(db, run, states);
+        await jobs.Finished(job.Id);
+        var done = await db.MediaJobs.AsNoTracking().SingleAsync(j => j.Id == job.Id);
+        if (done.Status != MediaJob.Done)
+        {
+            throw new Refused($"{label}: {done.Error ?? "it could not be made."}");
+        }
+        var items = JsonSerializer.Deserialize<List<Guid>>(done.Items) ?? [];
+        return (job.Id, new GraphValue(items, null, hash));
+    }
+}

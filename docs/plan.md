@@ -1106,7 +1106,16 @@ Latent-free voxel diffusion, 512 → 1024 → 1536 stages, up to 4 M faces.
 - **Proof:** the same ten pictures through TripoSR, TripoSG and Direct3D-V3:
   time, GPU memory, a watertight check, and the pictures side by side.
 
-### 3. Our own node-graph studio
+### 3. Our own node-graph studio (first part released in 8.12.1)
+
+Released 2026-12-22 (8.12.1): graph model and runner (typed ports, saved JSON with a version, cycles refused,
+run as one media job per node with progress, caching by a hash of settings and inputs, stop and run again,
+the request log through the jobs), the nodes for words, gallery, pictures, clip, sound and 3D, the canvas
+(pan, zoom, link, copy, undo, panel, previews, cost estimate), the API under `/api/media/graphs`.
+Still to do from the list below: groups and reusable subgraphs, batches and seed sweeps, storyboard and
+video-making nodes, text from the chat model, templates shared by team, runs from keys
+(`/v1/studio/graphs/{id}/runs`), as an automation step and as a plugin host call, and the ComfyUI import decision.
+The canvas was driven in a real browser against a mock API (pan, zoom, node drag, link drag, undo, autosave); a run on a real GPU stack is not yet seen.
 
 ComfyUI's code is not read for copying or shipped. We build a graph of our own
 over what the studio already does.

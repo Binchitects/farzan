@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Box, Boxes, ExternalLink, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, Boxes, ExternalLink, Workflow, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,22 @@ const latestTour: Tour = {
   release: '8.12',
   title: `What's new in ${productName}`,
   slides: [
+    {
+      icon: Workflow,
+      title: 'The node studio',
+      text: 'Media → Node studio is a canvas where words, pictures, clips, sounds and 3D models are nodes: make a picture, edit it, cut it out, set it moving, give it a 3D shape, and drag a line from what one makes into the next. Add, link, copy, undo, zoom; each node shows what it made.',
+      to: '/media/graphs',
+      action: 'Open the node studio',
+      feature: 'media',
+    },
+    {
+      icon: Workflow,
+      title: 'Run it, and keep what did not change',
+      text: 'Run all of a graph, or only up to one node. A node whose settings and inputs are as they were keeps what it made, so changing the last words makes only what follows them again. Stop a run and run it again to go on; everything made comes into your gallery.',
+      to: '/media',
+      action: 'Open Media',
+      feature: 'media',
+    },
     {
       icon: Box,
       title: 'Your own 3D models',

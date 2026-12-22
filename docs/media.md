@@ -116,6 +116,48 @@ With the **studio** module, the card at the top also makes:
 
 Each comes as an MP3 in the gallery, under **Sound**.
 
+## Node studio
+
+**Media → Node studio** is a canvas for work with more than one step. A graph is made of
+**nodes**, each with dots to join: what a node makes leaves by a dot on its right and goes into a
+dot on the left of the next. A dot has a type (colours on the canvas): **words**, **picture**,
+**video**, **sound** or **3D model**; only the same type joins (a result takes any), one line goes
+into a dot, and lines that go round in a circle are refused.
+
+Nodes:
+
+- **Inputs**: **Words** (a text), and one item of your gallery (picture, clip, sound or 3D model).
+- **Picture**: make a picture, edit one, make it different, enlarge, cut out.
+- **Video**: set a picture moving. **Sound**: speak words, make music. **3D**: make a 3D model
+  (from a picture, from words, or both), with a model of the library.
+- **Result**: marks what you want from a run.
+
+Pan by dragging the background, zoom with the wheel, drag a node by its title, drag from the dot on
+the right of one to the dot on the left of another, click a line and press Delete to remove it.
+**Ctrl+Z** undoes (Shift+Ctrl+Z or Ctrl+Y redoes), **Ctrl+C** or **Ctrl+D** copies the selected
+nodes with the lines among them. A node's settings are in the panel on the right; the graph is saved
+a moment after each change.
+
+**Run** makes the nodes one after another, in the order their lines give. Each node that makes media
+is one ordinary media job: your limits, safeguards, credit, the GPU's turn and the request log apply
+as in the other pages (when you have other work going at the limit, the run waits its turn). **Run up
+to here** runs a node with the nodes it takes from. A node whose settings and inputs are as they were
+when it last made something **keeps** what it made (shown as *kept*), as long as the item is still in
+your gallery; change the words of the first node and only what follows is made again. **Run all again**
+ignores what was kept. **Stop** stops after the node being made; run again to go on from there. A node
+that cannot run (nothing joined to a dot it needs, a model you may not use) fails the run and is named;
+the nodes after it are not run. Everything made comes into your gallery. A run costs what its jobs cost;
+the panel says about how long it takes and how much GPU memory the biggest node holds (one node at a time).
+
+A graph is checked when it is saved (kinds, dots, types, circles; at most 80 nodes and 240 lines).
+API: `GET/POST /api/media/graphs`, `GET/PUT/DELETE /api/media/graphs/{id}`,
+`POST /api/media/graphs/{id}/runs` (`node`, `fresh`), `GET .../runs/{run}` and `POST .../runs/{run}/stop`,
+`GET /api/media/graphs/nodes` (the kinds, with their dots, settings, time and GPU memory).
+
+Not yet: grouping nodes into one reusable node, several pictures or seeds in one run, a clip from a
+storyboard, shared templates, runs from API keys, as an automation step or from a plugin, and
+importing other tools' workflow files.
+
 ## 3D models
 
 With the **studio** module and the **Make 3D models** permission (an admin can take it away under Access),
