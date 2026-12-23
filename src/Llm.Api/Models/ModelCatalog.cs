@@ -1173,7 +1173,19 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
         "--gpu-memory-utilization", (m.GpuMemoryUtilization ?? VllmAdvisor.DefaultUtilization).ToString("0.###", CultureInfo.InvariantCulture),
     ];
 
-    /// <summary>A model's server's arguments, by its kind (vLLM's, SGLang's, LMDeploy's, Strata's, FreeToken's or Ollama's); its parsers by its family.
+    /// <summary>
+    /// Basalt's arguments for a `.basalt` pack (a split one's part 1): its context and answers at once. Its token cache type is
+    /// the pack's own default (the types each model takes differ: int8 for one, fp8 for another). Its launcher
+    /// (services/basalt/serve.py) names the model, its one GPU, host, port and key. Basalt reads tool calls and thinking by the
+    /// pack's own template.
+    /// </summary>
+    public static IReadOnlyList<string> BasaltArgs(LocalModel m, string library) =>
+    [
+        library.TrimEnd('/') + "/" + m.File, "--max-context", m.Context.ToString(CultureInfo.InvariantCulture),
+        "--max-running", Math.Clamp(m.Parallel, 1, 64).ToString(CultureInfo.InvariantCulture),
+    ];
+
+    /// <summary>A model's server's arguments, by its kind (vLLM's, SGLang's, LMDeploy's, Strata's, FreeToken's, Ollama's, DeepInfer's or Basalt's); its parsers by its family.
     /// <paramref name="trained"/>: the context it was trained for, when YaRN stretches it past that (<see cref="Stretch"/>).</summary>
     public static IReadOnlyList<string> ServerArgs(LocalModel m, string library, int tp, ParserFamily? family = null, int? trained = null, string? architecture = null)
     {
@@ -1185,6 +1197,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
             EngineKinds.FreeToken => FreeTokenArgs(m, library, trained),
             EngineKinds.Ollama => OllamaArgs(m, library),
             EngineKinds.DeepInfer => DeepInferArgs(m, library),
+            EngineKinds.Basalt => BasaltArgs(m, library),
             _ => VllmArgs(m, library, tp, family, trained, architecture),
         };
         // The admin's own options (Advanced): each engine's flags as its help names them, after the app's own (which they cannot set).

@@ -261,7 +261,7 @@ public static class ModelAdvisor
     /// llama.cpp's placement by layers, experts in RAM, prompt step, YaRN, extra preset lines or projector file, and SGLang
     /// none of LMCache's tiers. LMDeploy and Strata have no speculative decoding, tiers beyond the GPU or sleep
     /// the app sets, and read the quantisation their checkpoint or file has; Strata answers 1 to 8 at once. FreeToken
-    /// and Ollama have none of those either, and FreeToken runs a model on one GPU.
+    /// and Ollama have none of those either, and FreeToken runs a model on one GPU. DeepInfer and Basalt have none either (Basalt answers 1 to 64 at once).
     /// </summary>
     public static IReadOnlyList<ModelProblem> KindProblems(LocalModel m)
     {
@@ -318,6 +318,10 @@ public static class ModelAdvisor
                 if (kind.Kind == EngineKinds.Strata && m.Parallel is < 1 or > 8)
                 {
                     problems.Add(new("parallel", "Strata answers 1 to 8 at once (its batch).", true));
+                }
+                else if (kind.Kind == EngineKinds.Basalt && m.Parallel is < 1 or > 64)
+                {
+                    problems.Add(new("parallel", "Basalt answers 1 to 64 at once (its --max-running).", true));
                 }
                 else if (m.Parallel is < 1 or > 1024)
                 {

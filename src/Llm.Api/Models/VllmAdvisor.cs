@@ -146,7 +146,7 @@ public static class VllmAdvisor
 
     /// <summary>A vLLM or SGLang model's weights in bytes: its snapshot's, or its GGUF file's; 0 when it is neither.</summary>
     public static long WeightsOf(ModelLibrary library, string file) =>
-        library.Snapshot(file) is { } snapshot ? WeightBytes(library.FullPath(snapshot.Path)) : library.Find(file)?.Profile.WeightBytes ?? 0;
+        library.Pack(file) is { } pack ? pack.Size : library.Snapshot(file) is { } snapshot ? WeightBytes(library.FullPath(snapshot.Path)) : library.Find(file)?.Profile.WeightBytes ?? 0;
 
     /// <summary>The weights' bytes: what the safetensors index says, else the safetensors files' sizes.</summary>
     public static long WeightBytes(string dir)

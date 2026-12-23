@@ -63,6 +63,7 @@ public static partial class EngineParsers
         [EngineKinds.FreeToken] = [],
         [EngineKinds.Ollama] = [],
         [EngineKinds.DeepInfer] = [],
+        [EngineKinds.Basalt] = [],
     };
 
     /// <summary>Each engine's reasoning parsers, as its image lists them (LMDeploy's legacy qwen-qwq, intern-s1 and deepseek-r1 are its default).</summary>
@@ -88,6 +89,7 @@ public static partial class EngineParsers
         [EngineKinds.FreeToken] = [],
         [EngineKinds.Ollama] = [],
         [EngineKinds.DeepInfer] = [],
+        [EngineKinds.Basalt] = [],
     };
 
     private static ParserFamily F(string id, string label, EngineParserPair vllm, EngineParserPair sglang, EngineParserPair lmdeploy) =>
@@ -96,7 +98,7 @@ public static partial class EngineParsers
             [EngineKinds.Vllm] = vllm, [EngineKinds.Sglang] = sglang, [EngineKinds.Lmdeploy] = lmdeploy,
             [EngineKinds.Strata] = new(null, null, BuiltIn: true),
             [EngineKinds.FreeToken] = new(null, null, BuiltIn: true), [EngineKinds.Ollama] = new(null, null, BuiltIn: true),
-            [EngineKinds.DeepInfer] = new(null, null, BuiltIn: true),
+            [EngineKinds.DeepInfer] = new(null, null, BuiltIn: true), [EngineKinds.Basalt] = new(null, null, BuiltIn: true),
         });
 
     private static EngineParserPair P(string? tool, string? reasoning) => new(tool, reasoning);
@@ -147,9 +149,9 @@ public static partial class EngineParsers
 
     /// <summary>
     /// The kinds that read tool calls and thinking themselves, with no parser named: Strata (its own, for the families it runs),
-    /// FreeToken (by the model's family), Ollama (by the model's template) and DeepInfer (DeepSeek's recipe).
+    /// FreeToken (by the model's family), Ollama (by the model's template), DeepInfer (DeepSeek's recipe) and Basalt (by the pack's own template).
     /// </summary>
-    public static bool BuiltIn(string? kind) => kind is EngineKinds.Strata or EngineKinds.FreeToken or EngineKinds.Ollama or EngineKinds.DeepInfer;
+    public static bool BuiltIn(string? kind) => kind is EngineKinds.Strata or EngineKinds.FreeToken or EngineKinds.Ollama or EngineKinds.DeepInfer or EngineKinds.Basalt;
 
     /// <summary>
     /// A model's family, from its name and file (hf/ORG/REPO@REVISION, a GGUF file's name) and its config's architecture and model

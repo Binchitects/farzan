@@ -389,10 +389,11 @@ public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine
             string text;
             try
             {
-                // Strata answers its metrics in Prometheus' text (with vLLM's names) when asked for it, and only with the key.
-                using var ask = new HttpRequestMessage(HttpMethod.Get, new Uri($"http://{Host}:{e.Port}/metrics"));
+                // Strata answers its metrics in Prometheus' text (with vLLM's names) when asked for it, and only with the key;
+                // Basalt's are its own basalt_* names, the same way.
+                using var ask = new HttpRequestMessage(HttpMethod.Get, new Uri($"http://{Host}:{e.Port}/metrics" + (Kind == EngineKinds.Basalt ? "?format=prometheus" : "")));
                 ask.Headers.Accept.ParseAdd("text/plain");
-                if (Kind == EngineKinds.Strata && engine.ApiKey is { Length: > 0 } key)
+                if (Kind is EngineKinds.Strata or EngineKinds.Basalt && engine.ApiKey is { Length: > 0 } key)
                 {
                     ask.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
                 }
@@ -443,6 +444,20 @@ public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine
                     var prompt = Math.Max(1, m.GetValueOrDefault("lmdeploy:prompt_tokens_total"));
                     queries += prompt;
                     hits += rate * prompt;
+                }
+                continue;
+            }
+            if (Kind == EngineKinds.Basalt)
+            {
+                // Basalt's basalt_* names (docs/metrics.md there): requests running and waiting, and the KV cache's use where the model says
+                // its capacity (an elastic KV); no prefix cache figures, so no hit rate.
+                var b = Metrics(text);
+                running += (int)b.GetValueOrDefault("basalt_requests_running");
+                waiting += (int)b.GetValueOrDefault("basalt_requests_waiting");
+                load[copy] += (int)(b.GetValueOrDefault("basalt_requests_running") + b.GetValueOrDefault("basalt_requests_waiting"));
+                if (b.GetValueOrDefault("basalt_kv_cache_capacity_tokens") is > 0 and var capacity)
+                {
+                    usage = Math.Max(usage ?? 0, Math.Min(1, b.GetValueOrDefault("basalt_kv_cache_used_tokens") / capacity));
                 }
                 continue;
             }
