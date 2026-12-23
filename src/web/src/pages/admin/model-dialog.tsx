@@ -11,7 +11,7 @@ import { api } from '@/lib/api'
 import { formatValue } from '@/lib/format'
 import { MediaModelSection, type LibraryRow, type SavedMediaModel, type SpeechRow } from './media-model-form'
 import { roleLabel, type MediaMode } from './media-modes'
-import { engineLabel, serverKinds, serverPerModel, useSnapshots, type EngineInstance, type EngineModel, type ModelMove } from './engine-api'
+import { engineLabel, serverKinds, serverPerModel, usePacks, useSnapshots, type EngineInstance, type EngineModel, type ModelMove } from './engine-api'
 import { engineChoices, engineName, homeOf, matchGguf, matchSnapshot, type EngineChoice, type FormMatch } from './engine-choice'
 import { MovesAlert, VllmModelSection } from './engine-fields'
 import { ChatModelSection, type ChatModelSlot, type SavedModel } from './model-form'
@@ -49,7 +49,7 @@ interface Choice {
   value: string
   label: string
   /** A chat model's file by its form: a GGUF file (llama.cpp's, vLLM's and SGLang's) or a Hugging Face snapshot (vLLM's and SGLang's). */
-  group: 'gguf' | 'snapshots' | 'pictures' | 'parts' | 'speech' | 'other'
+  group: 'gguf' | 'snapshots' | 'packs' | 'pictures' | 'parts' | 'speech' | 'other'
   /** The kind of model it is; null: no model is added from it (an embedding model, a projector…). */
   kind: ModelDialogKind | null
   /** What it is, said plainly, when it is not simply a model of its kind. */
@@ -62,6 +62,7 @@ interface Choice {
 const groupLabel: Record<Choice['group'], string> = {
   gguf: 'Chat models: GGUF files, for llama.cpp, vLLM and SGLang',
   snapshots: 'Chat models: Hugging Face snapshots, for vLLM and SGLang',
+  packs: 'Chat models: Basalt packs (.basalt), for Basalt',
   pictures: 'Picture and video models',
   parts: "A picture or video model's other files",
   speech: 'Models the speech server has',
@@ -129,15 +130,16 @@ function choices(library: LibraryFile[], mediaFiles: LibraryRow[], speech: Speec
 }
 
 /** A chat model's file by its form: a GGUF file, which every engine runs, or a Hugging Face snapshot, which vLLM and SGLang run. */
-type FileForm = 'gguf' | 'snapshot'
+type FileForm = 'gguf' | 'snapshot' | 'pack'
 
-const formName: Record<FileForm, string> = { gguf: 'GGUF file', snapshot: 'snapshot' }
+const formName: Record<FileForm, string> = { gguf: 'GGUF file', snapshot: 'snapshot', pack: 'Basalt pack' }
 
 /** The form of file an engine of this kind runs best, listed first: a snapshot for vLLM, SGLang and LMDeploy, a GGUF file for llama.cpp and Strata. */
-const formFor = (kind: string | undefined): FileForm => (serverPerModel(kind) && serverKinds[kind].snapshot ? 'snapshot' : 'gguf')
+const formFor = (kind: string | undefined): FileForm =>
+  serverPerModel(kind) && serverKinds[kind].pack ? 'pack' : serverPerModel(kind) && serverKinds[kind].snapshot ? 'snapshot' : 'gguf'
 
 /** Whether an engine of this kind runs a file of this form: llama.cpp and Strata a GGUF file only, LMDeploy a snapshot only, vLLM and SGLang either. */
-const runsForm = (kind: string | undefined, form: FileForm) => (serverPerModel(kind) ? serverKinds[kind][form] : form === 'gguf')
+const runsForm = (kind: string | undefined, form: FileForm) => (serverPerModel(kind) ? (form === 'snapshot' ? serverKinds[kind].snapshot : serverKinds[kind][form]) : form === 'gguf')
 
 /** A file's model for people: its name without its folder, split part, extension or revision. */
 const fileName = (path: string) => (path.split('/').pop() ?? path).replace(/(-\d{5}-of-\d{5})?\.gguf$/i, '').replace(/@.*$/, '')
@@ -238,6 +240,21 @@ const command = (text: string) => <code className="my-1 block text-xs [overflow-
  * a host with no network, hf download on a machine that has one, into the folder the library reads, carried over.
  */
 function HowToGet({ form, others }: { form: FileForm; others: boolean }) {
+  if (form === 'pack') {
+    return (
+      <div>
+        <p>
+          Basalt runs its own <code>.basalt</code> packs on an NVIDIA Blackwell GPU, not a GGUF file or a snapshot. Each pack is a file (or parts, NAME-01.basalt, NAME-02.basalt...) of
+          a model's page on Basalt's list. Download it on a machine that has a network, with a licence read first (the pack's model has its own), and carry it into the library
+          (LLAMACPP_LIBRARY_DIR):
+        </p>
+        {command('hf download <owner>/<repository> <file>.basalt --local-dir <library>/basalt')}
+        <p>
+          File or model lists it once it is there.{others ? ' The other packs it lists may be this model under another name.' : ''}
+        </p>
+      </div>
+    )
+  }
   return form === 'snapshot' ? (
     <div>
       <p>
@@ -322,8 +339,10 @@ export function ModelDialog({
   const mediaFiles = useQuery({ queryKey: ['admin', 'models', 'media', 'files'], queryFn: ({ signal }) => api<LibraryRow[]>('/api/admin/models/media/files', { signal }) })
   const speech = useQuery({ queryKey: ['admin', 'models', 'media', 'speech'], queryFn: ({ signal }) => api<SpeechRow[]>('/api/admin/models/media/speech', { signal }), retry: false })
   const snapshots = useSnapshots()
+  const packs = usePacks()
   const libraryFiles = library.data ?? []
   const snapshotList = snapshots.data ?? []
+  const packList = packs.data ?? []
 
   // Every engine a chat model may run on, the saved model's own selected; one that cannot take it is listed disabled, with why.
   const own = saved ? homeOf(saved, instances) : null
@@ -342,11 +361,17 @@ export function ModelDialog({
   // Snapshots are chat models while an engine that runs them (vLLM, SGLang, LMDeploy) runs here (or the model is on one).
   const servers = engines.filter((c) => serverPerModel(c.kind) && serverKinds[c.kind].snapshot && runs(c))
   const serverNames = [...new Set(servers.map((c) => engineLabel(c.kind)))].join(' or ') || engineLabel(own?.kind)
+  // Basalt packs are chat models while a Basalt engine runs here (or the model is on one).
+  const packServers = engines.filter((c) => serverPerModel(c.kind) && serverKinds[c.kind].pack && runs(c))
   const all = [
     ...choices(libraryFiles, mediaFiles.data ?? [], speech.data ?? []),
     ...(servers.length > 0 || serverPerModel(own?.kind) ? snapshotList : []).map((s) => ({
       value: fileValue(s.path), label: `${s.path} · ${formatValue(s.size, 'bytes')} · ${serverNames}${s.complete ? '' : ` · ${s.why}`}`, group: 'snapshots' as const, kind: 'chat' as const,
       why: null, role: '', title: `${serverNames} snapshot`,
+    })),
+    ...(packServers.length > 0 || formFor(own?.kind) === 'pack' ? packList : []).map((p) => ({
+      value: fileValue(p.path), label: `${p.path} · ${formatValue(p.size, 'bytes')}${p.parts > 1 ? ` in ${p.parts} parts` : ''} · Basalt`, group: 'packs' as const, kind: 'chat' as const,
+      why: null, role: '', title: 'Basalt pack',
     })),
   ]
   const value = sourceValue(source)
@@ -355,7 +380,9 @@ export function ModelDialog({
   const formOf = (path: string | undefined): FileForm | null =>
     !path
       ? null
-      : snapshotList.some((s) => s.path === path)
+      : packList.some((p) => p.path === path)
+        ? 'pack'
+        : snapshotList.some((s) => s.path === path)
         ? 'snapshot'
         : libraryFiles.some((f) => f.path === path && f.profile.kind === 'language')
           ? 'gguf'
@@ -391,7 +418,7 @@ export function ModelDialog({
         ? 'Chat models only: picture, video and speech models have servers of their own.'
         : null
   // Another engine's form is taken from the library: it is not chosen before the library and its snapshots are read.
-  const reading = library.isPending || snapshots.isPending
+  const reading = library.isPending || snapshots.isPending || packs.isPending
   // A file the engine does not run takes an engine that does with it: a snapshot vLLM or SGLang (the model's own first), when
   // that engine runs here; else the field stays, and File or model says why. A GGUF file stays on vLLM or SGLang, which run it too.
   const needs = kind === 'chat' && !held && fileForm && !runsForm(chosen.kind, fileForm) ? firstFor(fileForm) : null
@@ -400,7 +427,7 @@ export function ModelDialog({
   // The file last chosen in each form, brought back when the engine goes to that form again; the library's matches, shown.
   const [kept, setKept] = useState<Partial<Record<FileForm, string>>>({})
   const [matched, setMatched] = useState<Partial<Record<FileForm, FormMatch>>>({})
-  const otherForm = (form: FileForm): FileForm => (form === 'snapshot' ? 'gguf' : 'snapshot')
+  const otherForm = (form: FileForm): FileForm => (form === 'snapshot' ? 'gguf' : form === 'gguf' ? 'snapshot' : 'pack')
   // The file being left (for another one, or for nothing): kept for its form.
   const keep = () => {
     const last = file && fileForm ? { ...kept, [fileForm]: file } : kept
@@ -423,17 +450,20 @@ export function ModelDialog({
       return
     }
     const base = file || last[otherForm(form)] || saved?.file || ''
+    // A Basalt pack has no other form of the same model to match: it is chosen by hand.
     const match =
-      form === 'snapshot'
-        ? matchSnapshot(base, libraryFiles.find((f) => f.path === base)?.profile, snapshotList)
-        : matchGguf(base, snapshotList.find((s) => s.path === base), libraryFiles)
+      form === 'pack'
+        ? null
+        : form === 'snapshot'
+          ? matchSnapshot(base, libraryFiles.find((f) => f.path === base)?.profile, snapshotList)
+          : matchGguf(base, snapshotList.find((s) => s.path === base), libraryFiles)
     if (match) setMatched((m) => ({ ...m, [form]: match }))
     setSource(match ? { file: match.path } : null)
   }
 
   const pending = library.isPending || mediaFiles.isPending
   // A chat model's files of its engine's form first, the other form's after (choosing one moves the engine with it).
-  const chatGroups: Choice['group'][] = engineForm === 'snapshot' ? ['snapshots', 'gguf'] : ['gguf', 'snapshots']
+  const chatGroups: Choice['group'][] = engineForm === 'pack' ? ['packs'] : engineForm === 'snapshot' ? ['snapshots', 'gguf'] : ['gguf', 'snapshots']
   // A saved model is offered what its kind reads: a chat model's files, a picture or video model's, or the speech server's models.
   const offered: Choice['group'][] = !edit
     ? [...chatGroups, 'pictures', 'parts', 'speech', 'other']
@@ -452,7 +482,7 @@ export function ModelDialog({
   // A file the chosen engine runs (the saved model's own is its engine's).
   const ready = !!fileForm && runsForm(chosen.kind, fileForm)
   const moves = !!saved && kind === 'chat' && !held && !!ownChoice && chosen.value !== ownChoice.value && runs(chosen)
-  const others = all.some((c) => c.group === 'gguf' || (engineForm === 'snapshot' && c.group === 'snapshots'))
+  const others = engineForm === 'pack' ? all.some((c) => c.group === 'packs') : all.some((c) => c.group === 'gguf' || (engineForm === 'snapshot' && c.group === 'snapshots'))
   // A GGUF file on vLLM or SGLang: how it runs there, and the library's snapshot of the same model, faster there, when it has one.
   const server = engineLabel(chosen.kind)
   const faster =
@@ -473,10 +503,14 @@ export function ModelDialog({
   const noFile = (form: FileForm) =>
     !saved && !lastFile && others ? (
       <Held variant="info" title={`Choose its ${form === 'snapshot' ? 'snapshot or GGUF file' : formName[form]} under File or model`} saved={false} onClose={onClose}>
-        {form === 'snapshot' ? 'vLLM and SGLang run a Hugging Face snapshot (safetensors), or a GGUF file more slowly.' : 'llama.cpp runs a GGUF file, not a Hugging Face snapshot.'}
+        {form === 'pack'
+          ? 'Basalt runs its own .basalt packs, on an NVIDIA Blackwell GPU.'
+          : form === 'snapshot'
+            ? 'vLLM and SGLang run a Hugging Face snapshot (safetensors), or a GGUF file more slowly.'
+            : 'llama.cpp runs a GGUF file, not a Hugging Face snapshot.'}
       </Held>
     ) : (
-      <Held title={`No ${form === 'snapshot' ? 'Hugging Face snapshot or GGUF file' : 'GGUF file'}${named ? ` of ${named}` : ''} in the library`} saved={!!saved} onClose={onClose}>
+      <Held title={`No ${form === 'pack' ? 'Basalt pack' : form === 'snapshot' ? 'Hugging Face snapshot or GGUF file' : 'GGUF file'}${named ? ` of ${named}` : ''} in the library`} saved={!!saved} onClose={onClose}>
         <HowToGet form={form} others={others} />
       </Held>
     )
@@ -509,7 +543,7 @@ export function ModelDialog({
             pending
               ? 'Reading the library…'
               : stranded
-                ? `A ${formName[fileForm!]} needs ${stranded.label}: choose ${engineForm === 'snapshot' ? 'a snapshot' : 'a GGUF file'} for ${chosen.label}. ${stranded.detail ?? ''}`.trim()
+                ? `A ${formName[fileForm!]} needs ${stranded.label}: choose ${engineForm === 'pack' ? 'a Basalt pack' : engineForm === 'snapshot' ? 'a snapshot' : 'a GGUF file'} for ${chosen.label}. ${stranded.detail ?? ''}`.trim()
                 : note && kind === 'chat'
                   ? note
                   : ggufNote

@@ -78,7 +78,7 @@ export interface EngineInstance {
 }
 
 /** The kinds of engine a chat model runs on (Llm.Core EngineKinds). */
-export type ChatEngineKind = 'llamacpp' | 'vllm' | 'sglang' | 'lmdeploy' | 'strata' | 'freetoken' | 'ollama' | 'deepinfer'
+export type ChatEngineKind = 'llamacpp' | 'vllm' | 'sglang' | 'lmdeploy' | 'strata' | 'freetoken' | 'ollama' | 'deepinfer' | 'basalt'
 
 /** The kinds that run one server a model, run by the supervisor. */
 export type ServerKind = Exclude<ChatEngineKind, 'llamacpp'>
@@ -90,6 +90,8 @@ export type ServerKind = Exclude<ChatEngineKind, 'llamacpp'>
 export const serverKinds: Record<ServerKind, {
   label: string
   snapshot: boolean
+  /** A Basalt pack (`.basalt`) of the library: Basalt's own form. */
+  pack: boolean
   gguf: boolean
   speculative: boolean
   tiers: boolean
@@ -106,13 +108,14 @@ export const serverKinds: Record<ServerKind, {
   parallel: string
   maxParallel: number
 }> = {
-  vllm: { label: 'vLLM', snapshot: true, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, stretch: true, share: '--gpu-memory-utilization', parallel: '--max-num-seqs', maxParallel: 1024 },
-  sglang: { label: 'SGLang', snapshot: true, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, stretch: true, share: '--mem-fraction-static', parallel: '--max-running-requests', maxParallel: 1024 },
-  lmdeploy: { label: 'LMDeploy', snapshot: true, gguf: false, speculative: false, tiers: false, sleep: false, replicas: true, quantization: false, parsers: true, stretch: true, share: '--cache-max-entry-count, of what is free once its weights are in', parallel: '--max-batch-size', maxParallel: 1024 },
-  strata: { label: 'Strata', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the experts beyond it stay in RAM', parallel: '--parallel', maxParallel: 8 },
-  freetoken: { label: 'FreeToken', snapshot: true, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: true, share: '--memory-ratio, of its one GPU; the experts beyond it stay in RAM', parallel: '--max-running-requests', maxParallel: 1024 },
-  ollama: { label: 'Ollama', snapshot: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the layers beyond it stay in RAM', parallel: 'OLLAMA_NUM_PARALLEL', maxParallel: 1024 },
-  deepinfer: { label: 'DeepInfer (experimental)', snapshot: true, gguf: false, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: '--gpu-memory-utilization, of each of its GPUs', parallel: '--max-num-seqs', maxParallel: 1024 },
+  vllm: { label: 'vLLM', snapshot: true, pack: false, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, stretch: true, share: '--gpu-memory-utilization', parallel: '--max-num-seqs', maxParallel: 1024 },
+  sglang: { label: 'SGLang', snapshot: true, pack: false, gguf: true, speculative: true, tiers: true, sleep: true, replicas: true, quantization: true, parsers: true, stretch: true, share: '--mem-fraction-static', parallel: '--max-running-requests', maxParallel: 1024 },
+  lmdeploy: { label: 'LMDeploy', snapshot: true, pack: false, gguf: false, speculative: false, tiers: false, sleep: false, replicas: true, quantization: false, parsers: true, stretch: true, share: '--cache-max-entry-count, of what is free once its weights are in', parallel: '--max-batch-size', maxParallel: 1024 },
+  strata: { label: 'Strata', snapshot: false, pack: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the experts beyond it stay in RAM', parallel: '--parallel', maxParallel: 8 },
+  freetoken: { label: 'FreeToken', snapshot: true, pack: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: true, share: '--memory-ratio, of its one GPU; the experts beyond it stay in RAM', parallel: '--max-running-requests', maxParallel: 1024 },
+  ollama: { label: 'Ollama', snapshot: false, pack: false, gguf: true, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of the GPUs it fills; the layers beyond it stay in RAM', parallel: 'OLLAMA_NUM_PARALLEL', maxParallel: 1024 },
+  deepinfer: { label: 'DeepInfer (experimental)', snapshot: true, pack: false, gguf: false, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: '--gpu-memory-utilization, of each of its GPUs', parallel: '--max-num-seqs', maxParallel: 1024 },
+  basalt: { label: 'Basalt (experimental)', snapshot: false, pack: true, gguf: false, speculative: false, tiers: false, sleep: false, replicas: false, quantization: false, parsers: false, stretch: false, share: 'what of its one Blackwell GPU it fills; the experts beyond it stay in RAM', parallel: '--max-running', maxParallel: 64 },
 }
 
 /** The kinds that run one server a model. */
@@ -126,6 +129,23 @@ export function useSnapshots() {
   return useQuery({
     queryKey: ['admin', 'models', 'library', 'snapshots'],
     queryFn: ({ signal }) => api<Snapshot[]>('/api/admin/models/library/snapshots', { signal }),
+    retry: false,
+  })
+}
+
+/** A Basalt pack in the library: its first part's path, the size of all its parts, and the models using it. */
+export interface Pack {
+  path: string
+  size: number
+  parts: number
+  usedBy: string[]
+}
+
+/** The Basalt packs in the library (`.basalt` files). */
+export function usePacks() {
+  return useQuery({
+    queryKey: ['admin', 'models', 'library', 'packs'],
+    queryFn: ({ signal }) => api<Pack[]>('/api/admin/models/library/packs', { signal }),
     retry: false,
   })
 }

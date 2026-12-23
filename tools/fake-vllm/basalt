@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+"""`basalt serve ARGS` for a stack without Basalt (or without a Blackwell GPU): the fake server (fake_vllm.py --basalt), with the
+arguments services/basalt/serve.py runs it with (the key from the file --api-key-file names)."""
+import os
+import sys
+
+if sys.argv[1:2] != ["serve"]:
+    print("fake basalt: only `basalt serve` is here", file=sys.stderr)
+    sys.exit(2)
+fake = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_vllm.py")
+os.execv(sys.executable, [sys.executable, fake, "serve", "--basalt", *sys.argv[2:]])

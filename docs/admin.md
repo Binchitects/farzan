@@ -730,6 +730,24 @@ full the models kept loaded would make it.
   ships no server, so Arena's own runs it: chat completions with thinking and
   tool calls (read by DeepSeek's deepseek-recipe), text only, no prefix cache,
   and a response format's schema is asked for in the prompt but not enforced.
+- **Basalt models** (`engineKind: basalt`, the `basalt` feature):
+  **experimental, never run by this project** (it has no Blackwell GPU). Basalt
+  (github.com/jesdga95/basalt, MIT) runs its own `.basalt` packs (a file, or
+  parts NAME-01.basalt, NAME-02.basalt...; the library lists them under
+  **Basalt packs**) on **one NVIDIA Blackwell GPU of compute capability 12.x**
+  (RTX 50, RTX PRO 6000 Blackwell, DGX Spark), the experts that do not fit
+  there in RAM. The form refuses any other GPU (Hopper, Ada, Ampere and the
+  data centre Blackwell 10.x too) and says which GPU it found; with no GPU
+  named, it proposes the first it runs on. It has no tensor parallelism,
+  sleep, copies or tiers the app sets, answers 1 to 64 at once
+  (`--max-running`), and reads tool calls and thinking by the pack's own
+  template. Its token cache type is the pack's default. The form does not work out
+  whether a pack fits the GPU: Basalt says so as it loads. Its load is read from
+  its `basalt_*` metrics (requests running and waiting; the cache's use when the
+  model says its capacity); it reports no prefix cache hits. Its API key is a
+  file of mode 0600 that goes with the server, never an argument. A pack
+  carries the licence of its model (Hugging Face's cards): read it before
+  downloading, which needs a yes.
 - **FreeToken models** (`engineKind: freetoken`, the `freetoken` feature): a
   GGUF file of one of FreeToken's families (Qwen, Llama, Gemma 4, GLM,
   DeepSeek-V4, MiniMax, gpt-oss and others) or a snapshot, on one GPU (more is

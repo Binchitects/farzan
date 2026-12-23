@@ -11,6 +11,9 @@
 {{- if .Values.ollama.enabled }}
 {{- $claims = append $claims (list "arena-ollama-data" $p.ollamaData.size) }}
 {{- end }}
+{{- if .Values.basalt.enabled }}
+{{- $claims = append $claims (list "arena-basalt-data" $p.basaltData.size) }}
+{{- end }}
 {{- if not $p.models.existingClaim }}
 {{- $claims = prepend $claims (list "arena-models" $p.models.size) }}
 {{- end }}

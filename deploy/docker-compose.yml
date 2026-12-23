@@ -445,6 +445,43 @@ services:
     healthcheck:
       disable: true
 
+  # Basalt (Admin -> Models, engine Basalt; github.com/jesdga95/basalt, MIT), experimental and never run by this project: its own
+  # `.basalt` packs of the model library, on one NVIDIA Blackwell GPU (compute capability 12.x: RTX 50, RTX PRO 6000 Blackwell, DGX
+  # Spark), the experts that do not fit there in RAM. One `basalt serve` per model the app wants, run by the same supervisor
+  # (ENGINE_SERVER=basalt; services/basalt/serve.py) in arena-basalt, Basalt's release (BASALT_VERSION) on CUDA 13, built only when
+  # asked for (basalt-build.yml). Its own files (its engine log) are kept in basalt-data. Off until asked for: COMPOSE_PROFILES=basalt.
+  basalt:
+    <<: [*service, *gpu]
+    image: arena-basalt
+    container_name: basalt
+    profiles: [basalt]
+    entrypoint: [/bin/sh, /vllm/supervisor.sh]
+    environment:
+      ENGINE_KEY: ${ENGINE_KEY}
+      ENGINE_SERVER: basalt
+      CUDA_DEVICE_ORDER: PCI_BUS_ID
+      VLLM_PRESETS: /presets/basalt
+      VLLM_STATUS: /status/basalt
+      # The server to run (fake-gpu.yml: tools/fake-vllm's, as Basalt).
+      VLLM_BIN: ${BASALT_BIN:-python3 /basalt/serve.py}
+      BASALT_CLI: ${BASALT_CLI:-/opt/basalt/bin/basalt}
+      HOME: /data
+    volumes:
+      - ./services/vllm:/vllm:ro
+      - ./services/basalt:/basalt:ro
+      - ./services/gpu-probe.py:/gpu-probe.py:ro
+      - ../tools/fake-vllm:/fake-vllm:ro
+      - ${MODELS_DIR:-./models}:/library:ro
+      - engine:/presets:ro
+      - vllm-status:/status
+      - basalt-data:/data
+    ulimits: { memlock: -1 }
+    shm_size: ${BASALT_SHM:-2gb}
+    stop_grace_period: 2m
+    # The image has no check of its own: the supervisor is the engine.
+    healthcheck:
+      disable: true
+
   # Ollama (Admin -> Models, engine Ollama; github.com/ollama/ollama, MIT): a GGUF file of the library made into its
   # model (nothing pulled, nothing from ollama.com), the layers that do not fit its GPUs in RAM. One `ollama serve` per
   # model the app wants, on its GPUs, behind a front that asks the engine key (Ollama's own server asks none), run by
@@ -957,6 +994,8 @@ volumes:
   # Ollama's models, each its copy of a GGUF file of the library: kept, so a model starts again without copying.
   ollama-data:
     driver_opts: { type: none, o: bind, device: "${DATA_DIR:?set DATA_DIR in .env: an absolute folder for the stack's data}/ollama-data" }
+  basalt-data:
+    driver_opts: { type: none, o: bind, device: "${DATA_DIR:?set DATA_DIR in .env: an absolute folder for the stack's data}/basalt-data" }
   # What the picture and video servers say they do (services/sd-serve.sh), every 2 s: kept in memory, theirs to write.
   media-status:
     driver_opts: { type: tmpfs, device: tmpfs, o: "uid=65534,gid=65534,mode=0755,size=64m" }

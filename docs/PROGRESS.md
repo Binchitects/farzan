@@ -144,3 +144,64 @@ permissions, and you can ask why a document does not show up."
 **Needs the user.** Live checks against real GitHub/Gitea/Jira/Notion need a read
 token each, entered in Admin → Knowledge (never in chat). Unverified live: Jira's
 `user/permission/search` parameters on Cloud, Notion's `/users` email capability.
+
+## Session I (Basalt engine)
+
+### I. Basalt engine (experimental): pushed
+
+Tour line: **Basalt, an engine for NVIDIA Blackwell GPUs (experimental).** Admin → Models can run a model on Basalt
+(github.com/jesdga95/basalt, MIT): its own `.basalt` packs on one RTX 50, RTX PRO 6000 Blackwell or DGX Spark GPU, the experts that
+do not fit in RAM. The form refuses every other GPU and says which one it found. Never run by Arena's makers: their hosts have no
+Blackwell GPU.
+
+CHANGELOG, Added:
+- Basalt (`basalt` feature, `engineKind: basalt`), experimental: one `basalt serve` a model, run by the shared supervisor through
+  Arena's launcher (`services/basalt/serve.py`), in `arena-basalt` (built only by name from Basalt's pinned release 0.11.0,
+  archive checked against its SHA-256: `./arenactl build --with basalt --services basalt`; left out of builds and bundles
+  otherwise). Capabilities: managed, no tensor parallelism, no sleep, no copies, experts spill to RAM, cuda backend gated on compute
+  capability 12.x, format `basalt` (the library lists `.basalt` packs, a pack in parts by its first). Docker, Podman and Helm
+  (`basalt.enabled`, `basalt.fake`); the fake engine answers on any GPU for the parity tests.
+- The model API: `GET /api/admin/models/library/packs`.
+- The advice and the save refuse a GPU that is not an NVIDIA GPU of compute capability 12.x (Hopper, Ada, Ampere and the data
+  centre Blackwell 10.x included), a model on more than one GPU, a file that is not a pack of the library, and more than 64 answers
+  at once. No memory estimate for a pack: Basalt's header is not read here.
+- `arenactl`: the experimental engines' images are one list (`BY_NAME`: DeepInfer, Basalt).
+
+Weakened controls: none. The engine key reaches Basalt as a file of mode 0600 (`--api-key-file`; Basalt takes its key on its
+command line only), in a folder of mode 0700 removed with the server.
+
+### What is proven, and what is not
+
+Proven here (a host with an RTX 3090, compute capability 8.6, which Basalt cannot run on):
+- xUnit `BasaltTests`: the kind and its capabilities, its arguments, the packs of the library, the gate (RTX 3090, Ada, Hopper,
+  B200 and an unknown GPU are refused; RTX 5090, RTX PRO 6000 Blackwell and GB10 pass; a machine with no Blackwell names every GPU it
+  has), one GPU, 1 to 64 answers, and the metrics' names.
+- `tests/deploy/test_basalt_launcher.py`: the launcher's arguments, and the real launcher in front of a fake `basalt serve`
+  (`tools/fake-vllm/basalt`): the key's file (mode 0600, gone with the server), /health without the key, /v1/* with it, the
+  `basalt_*` metrics, no key on any command line. The image's pins. `check-chart.py` and the supervisor, arenactl and runtime
+  parity tests.
+- Vitest `engine-api.test.ts`: the kind in the form.
+
+Not run: Basalt itself, its image build (nothing was downloaded: the release archive is 111,094,181 bytes for linux-x64, and
+needs a yes), a `.basalt` pack (sizes are on each model's page at Basalt, not measured), the model dialog against a live
+library (the other web tests could not run here: this checkout's node_modules is out of step with package.json).
+
+Read in Basalt's README, docs (api, metrics, running, configuration, model-file) and release.json at v0.11.0, not run:
+- `/health` answers 200 (with `"loaded": false` while loading) or, with `--health-loading 503`, 503; the launcher sets 503.
+- `/metrics?format=prometheus` (or `Accept: text/plain`) gives `basalt_requests_running`, `basalt_requests_waiting`,
+  `basalt_request_slots`, `basalt_kv_cache_used_tokens` and, for models with an elastic KV, `basalt_kv_cache_capacity_tokens`. The
+  docs say `--api-key` guards `/v1/*`; whether `/metrics` asks for the key is not said: the app sends it.
+- Tool calls: yes (grammar-held, OpenAI and Anthropic styles, `--no-grammar` to turn it off).
+- Embeddings: **no `/v1/embeddings` in its route list**; not needed (Arena's own embedder serves them).
+- Prompt cache reporting: **not verified**. The docs describe a conversation cache and checkpoints, and its totals count
+  cache hits for pricing, but no `cached_tokens` in usage and no prefix-cache hit figure in `/metrics` were found; the app shows
+  none for Basalt (`PrefixCache: false`).
+- `.basalt` pack licences: **not verified**. Basalt's code is MIT (with Strata MIT, ggml MIT, Infernix and NInfer Apache-2.0 inside
+  it: its `THIRD_PARTY_LICENSES`); each pack is a conversion of a model that has its own licence on its card (Qwen, DeepSeek,
+  Tencent, Google, Mistral, Meta and others), and `.basalt` packs of other makers (community STQ packs) have none stated that
+  was read. Read the card before each download. The Python packages of the image (its `uv.lock`) are not in
+  THIRD-PARTY-NOTICES: their licences were not read.
+- Unverified build assumptions: uv 0.14.0 on PyPI; `nvcr.io/nvidia/cuda:13.4.3-runtime-ubuntu24.04` (the tag Basalt's own
+  Dockerfile uses; its archive is built on CUDA 13.0.2); `uv sync --frozen` in the archive's folder; the archive's top folder
+  (`--strip-components=1`); `--gpu` taking nvidia-smi's number; `--alias`, `--totals-file none`, `--api-key-file` and
+  `--health-loading` as the configuration page names them.

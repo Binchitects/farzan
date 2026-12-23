@@ -43,6 +43,8 @@ STRATA_SHM           | Models        | size    | 2gb           | Strata's shared
 FREETOKEN_SHM        | Models        | size    | 8gb           | FreeToken's shared memory
 DEEPINFER_BASE_IMAGE | Models        | text    | nvidia/cuda:13.2.0-devel-ubuntu24.04 | The CUDA image arena-deepinfer is built on
 DEEPINFER_SHM        | Models        | size    | 16gb          | DeepInfer's shared memory
+BASALT_VERSION       | Models        | text    | 0.11.0        | The Basalt release arena-basalt is built from (the basalt feature; its archive is checked against the SHA-256 in services/basalt.Dockerfile)
+BASALT_SHM           | Models        | size    | 2gb           | Basalt's shared memory
 OLLAMA_VERSION       | Models        | text    | 0.40.23       | The Ollama release arena-ollama is built from (the ollama feature; its archive is checked against the SHA-256 in services/ollama.Dockerfile)
 OLLAMA_SHM           | Models        | size    | 1gb           | Ollama's shared memory
 KVCACHE_DIR          | Models        | path    | ./kvcache     | LMCache's disk tier for vLLM models: fast NVMe

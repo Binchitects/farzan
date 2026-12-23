@@ -38,6 +38,9 @@ services:
   deepinfer:
     <<: *gpu
     ulimits: !reset {}
+  basalt:
+    <<: *gpu
+    ulimits: !reset {}
   ollama: *gpu
   imagegen: *gpu
   videogen: *gpu
