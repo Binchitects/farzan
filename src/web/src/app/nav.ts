@@ -230,6 +230,8 @@ export const mayOpen = (me: { denied?: string[] }, item: NavItem) => !item.may |
 
 /** Pages inside a menu entry that need a permission of their own: opened by their link, never listed. */
 export const innerPages: NavItem[] = [
+  { title: 'Media gallery', path: '/media/gallery', icon: Palette, feature: 'media', may: ['feature.pictures'] },
+  { title: 'Media Builder Graph', path: '/media/graphs', icon: Workflow, feature: 'media', may: ['feature.pictures'] },
   { title: 'Fix it', path: '/code/fixes', icon: Wrench, feature: 'code-studio', may: ['feature.fixit'] },
 ]
 

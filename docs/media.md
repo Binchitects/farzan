@@ -7,16 +7,28 @@ speech in a voice from a sample, and music. **Workspace → Media** (`/media`).
 
 ## Media
 
-**Describe a picture**, choose its **Shape** (square, wide, photo, tall) and **How
-many** (one, two or four), and press **Make it**. **Upload a picture** brings one of
-yours in to work on.
+The front page has a card for each module, and every Media page has the same bar at its top:
+**Picture, Vector, Video, Speech, Music, 3D, Media Builder Graph**, and apart from them the
+**Gallery**. A module's page has its controls on the left and what it made on the right. Choices
+used now and then are under **Fine-tune**.
 
-Each piece of work runs in the background, in its turn on the GPU: the gallery
-shows it where it will be, with what it is doing (waiting for the GPU, loading the
+| Module | What you can set |
+|---|---|
+| Picture | Style, shape (six), how many; light, view, detail (draft, normal, fine), seed, what to leave out (with a picture model that takes it) |
+| Vector | Illustration, diagram or drawn SVG; style or tracing, shape, moving or still; colours, kind of motion |
+| Video | A narrated story (shots, tone, narration language), or a clip from one of your pictures: camera, length, detail, seed, what to leave out |
+| Speech | Its own voice or one from a sample, how lively; pace, how much takes differ |
+| Music | Style words, length up to four minutes, lyrics with their sections; tempo, quality, seed |
+| 3D | Look, which model; how many faces, seed |
+
+**Describe a picture** and press **Make it**. **Upload a picture** brings one of yours in to work on.
+
+Each piece of work runs in the background, in its turn on the GPU: the results
+show it where it will be, with what it is doing (waiting for the GPU, loading the
 model, drawing). You may have three going at once. Work that takes more than a
 minute says in the bell when it is done, so you can leave the page.
 
-Open a picture to work on it:
+Open a picture, from a module's results or the gallery, to work on it:
 
 - **Change**: say what changes ("give the fox a blue knitted hat"). It changes the
   whole picture as you say, keeping the rest of it. **Paint the part** to change
@@ -116,10 +128,14 @@ With the **studio** module, the card at the top also makes:
 
 Each comes as an MP3 in the gallery, under **Sound**.
 
-## Node studio
+<a id="node-studio"></a>
 
-**Media → Node studio** is a canvas for work with more than one step. Start an empty graph, or
-from a **template** (better prompts, product shot, poster, four to choose from, picture to clip,
+## Media Builder Graph
+
+**Media → Media Builder Graph** is a canvas for work with more than one step. Start an empty graph, or
+have the **graph maker** build one from a sentence (your chat model picks the nodes and
+links them; only a graph that passes the same checks as a hand-made one is kept), or start from a
+**template** (better prompts, product shot, poster, four to choose from, picture to clip,
 song, 3D from words). A graph is made of **nodes**, each with dots to join: what a node makes leaves
 by a dot on its right and goes into a dot on the left of the next. A dot has a type (colours on the
 canvas): **words**, **picture**, **video**, **sound**, **drawing** or **3D model**; only the same type
@@ -147,7 +163,7 @@ rest. Nodes fold to their title and take a colour. A file dropped on the canvas 
 node. **Export** and **import** carry a graph as a JSON file. The graph is saved a moment after each
 change, and at once when you leave the page or press **Ctrl+S**.
 
-In the gallery, open an item and choose **Open in node studio** to start a graph from it.
+In the gallery, open an item and choose **Open in Media Builder Graph** to start a graph from it.
 
 **Run** makes the nodes one after another, in the order their lines give. Each node that makes media
 is one ordinary media job: your limits, safeguards, credit, the GPU's turn and the request log apply
@@ -161,7 +177,7 @@ the nodes after it are not run. Everything made comes into your gallery. A run c
 the panel says about how long it takes and how much GPU memory the biggest node holds (one node at a time).
 
 A graph is checked when it is saved (kinds, dots, types, circles; at most 150 nodes and 400 lines).
-API: `GET/POST /api/media/graphs`, `GET/PUT/DELETE /api/media/graphs/{id}`,
+API: `GET/POST /api/media/graphs`, `POST /api/media/graphs/make` (`words`), `GET/PUT/DELETE /api/media/graphs/{id}`,
 `POST /api/media/graphs/{id}/runs` (`node`, `fresh`), `GET .../runs/{run}` and `POST .../runs/{run}/stop`,
 `GET /api/media/graphs/nodes` (the kinds, with their dots, settings, time and GPU memory).
 

@@ -46,11 +46,9 @@ describe('vector drawings', () => {
       'POST /api/media/jobs': (body) => ({ status: 202, json: job({ action: (body as MediaJob).action }) }),
       'POST /api/media/vectors': () => ({ json: { id: 'v9', changed: ['a script taken out'] } }),
     })
-    renderApp('/media')
-    // What to make (the gallery has a Vector of its own, to show only drawings).
-    await userEvent.click(await within(await screen.findByRole('radiogroup', { name: 'Make' })).findByRole('radio', { name: 'Vector' }))
+    renderApp('/media/vector')
     // An illustration first: the picture model draws it, and it is traced.
-    await userEvent.type(screen.getByLabelText('Describe it, and how it moves'), 'A fox logo')
+    await userEvent.type(await screen.findByLabelText('Describe it, and how it moves'), 'A fox logo')
     await userEvent.click(screen.getByRole('radio', { name: 'Logo' }))
     await userEvent.click(screen.getByRole('button', { name: /Make it/ }))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/media/jobs')?.body).toEqual({ action: 'trace', prompt: 'A fox logo', trace: 'logo', animate: 'always' }))
@@ -83,7 +81,7 @@ describe('vector drawings', () => {
       'GET /api/media/vectors/v1/versions': () => ({ json: [{ version: 3, change: 'animated: the sun rises', createdAt: '' }, { version: 2, change: 'drawn', createdAt: '' }] }),
       'POST /api/media/vectors/v1/versions/2/restore': () => ({ status: 204 }),
     })
-    renderApp('/media')
+    renderApp('/media/gallery')
     const gallery = await screen.findByRole('list', { name: 'Your pictures, drawings and clips' })
     expect(within(gallery).getByRole('button', { name: 'Drawn as SVG: A boat on the sea at sunset' })).toHaveTextContent('3 s')
     await userEvent.click(within(gallery).getByRole('button', { name: 'Drawn as SVG: A boat on the sea at sunset' }))

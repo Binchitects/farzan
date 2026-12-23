@@ -15,6 +15,9 @@ namespace Llm.Api.Media;
 /// <param name="Doc">The graph: <c>{ version, nodes, links }</c>; left out when only the name changes.</param>
 public sealed record GraphChange(string? Name, JsonElement? Doc);
 
+/// <summary>What a graph should make, in the person's words.</summary>
+public sealed record GraphWords(string? Words);
+
 /// <param name="Node">Run up to this node (with what it needs); left out: every node.</param>
 /// <param name="Fresh">Make every node again, not keeping what was made.</param>
 public sealed record GraphRunRequest(string? Node, bool Fresh = false);
@@ -33,6 +36,7 @@ public static class GraphEndpoints
         g.MapGet("/nodes", () => Results.Ok(GraphModel.Catalog()));
         g.MapGet("", ListAsync);
         g.MapPost("", AddAsync);
+        g.MapPost("/make", MakeAsync);
         g.MapGet("/{id:guid}", GetAsync);
         g.MapPut("/{id:guid}", ChangeAsync);
         g.MapDelete("/{id:guid}", RemoveAsync);
@@ -81,6 +85,38 @@ public static class GraphEndpoints
             }
         }
         var graph = new MediaGraph { OwnerId = me.Id, Name = name, Doc = doc };
+        db.MediaGraphs.Add(graph);
+        await db.SaveChangesAsync(ct);
+        return Results.Created($"/api/media/graphs/{graph.Id}", View(graph, true));
+    }
+
+    /// <summary>A graph made from the person's words by their chat model, saved and ready to open.</summary>
+    private static async Task<IResult> MakeAsync(GraphWords body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, Chat.OneQuestion one,
+        Operations.Modules modules, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        if (body.Words?.Trim() is not { Length: > 0 and <= GraphMaker.MostWords } words)
+        {
+            return AuthEndpoints.Problem(400, "words", $"Say what the graph should make, in at most {GraphMaker.MostWords:N0} characters.");
+        }
+        if (await db.MediaGraphs.CountAsync(g => g.OwnerId == me.Id, ct) >= MostGraphs)
+        {
+            return AuthEndpoints.Problem(400, "words", $"You have {MostGraphs} graphs: remove one first.");
+        }
+        var here = new HashSet<string>();
+        foreach (var module in GraphModel.Kinds.Select(k => k.Module).OfType<string>().Distinct())
+        {
+            if (await modules.HasAsync(module, ct))
+            {
+                here.Add(module);
+            }
+        }
+        var (made, problem) = await GraphMaker.MakeAsync(one, me, words, GraphMaker.Offered(here.Contains), ct);
+        if (made is null)
+        {
+            return problem!;
+        }
+        var graph = new MediaGraph { OwnerId = me.Id, Name = made.Name, Doc = GraphModel.Write(made.Doc) };
         db.MediaGraphs.Add(graph);
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/media/graphs/{graph.Id}", View(graph, true));

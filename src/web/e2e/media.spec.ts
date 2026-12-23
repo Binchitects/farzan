@@ -18,12 +18,12 @@ test('a picture is made from words, then changed only where painted', async ({ p
   for (const i of await list()) before.add(i.id)
   const words = `A small red kite in a clear blue sky over green hills (${isMobile ? 'phone' : 'desk'})`
   try {
-    await page.goto('/media')
+    await page.goto('/media/picture')
     await page.getByLabel('Describe a picture').fill(words)
-    await page.getByRole('radio', { name: 'Wide' }).click()
+    await page.getByRole('radio', { name: 'Wide 16:9' }).click()
     await page.getByRole('button', { name: /Make it/ }).click()
-    const gallery = page.getByRole('list', { name: 'Your pictures, drawings and clips' })
-    // Its place in the gallery says what it does, then it is there.
+    const gallery = page.getByRole('list', { name: 'What you made' })
+    // Its place in the results says what it does, then it is there.
     await expect(gallery.getByRole('listitem', { name: new RegExp(`^Drawing: ${words.slice(0, 20)}`) })).toBeVisible()
     const made = gallery.getByRole('button', { name: `Made from words: ${words}` })
     await expect(made).toBeVisible({ timeout: 300_000 })
@@ -63,8 +63,7 @@ test('a storyboard is written from a few words and opens to be changed', async (
   const errors = watchConsole(page)
   let story: string | null = null
   try {
-    await page.goto('/media')
-    await page.getByRole('radio', { name: 'Video' }).click()
+    await page.goto('/media/video')
     await page.getByLabel('What the video is about').fill(`A short welcome to our book club (${isMobile ? 'phone' : 'desk'}): we meet on the first Monday, read one novel a month.`)
     await page.getByRole('radio', { name: '3 shots' }).click()
     const written = page.waitForResponse((r) => r.url().endsWith('/api/media/stories') && r.request().method() === 'POST', { timeout: 180_000 })

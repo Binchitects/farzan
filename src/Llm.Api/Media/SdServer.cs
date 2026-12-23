@@ -25,21 +25,34 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
     /// <summary>A picture as the server takes it: a data URL.</summary>
     public static string DataUrl(byte[] image, string type = "image/png") => $"data:{type};base64,{Convert.ToBase64String(image)}";
 
+    /// <summary>What a person may add to the model's own settings: words to leave out, and how much detail ("draft": half the steps; "fine": half as many again).</summary>
+    public sealed record Extra(string? Negative = null, string? Detail = null)
+    {
+        public int? Steps(int? own) => own is not { } n ? null : Detail switch { "draft" => Math.Max(1, n / 2), "fine" => Math.Min(100, n + Math.Max(1, n / 2)), _ => n };
+
+        public string? NegativeWith(string? own) => (own, Negative) switch
+        {
+            ({ Length: > 0 }, { Length: > 0 }) => $"{own}, {Negative}",
+            _ => Negative is { Length: > 0 } ? Negative : own,
+        };
+    }
+
     /// <summary>
     /// Pictures from the picture model: from words; from <paramref name="start"/> a little different (<paramref name="strength"/>,
     /// 0 to 1: how far from it); or <paramref name="references"/> changed as the words say.
     /// </summary>
     public async Task<IReadOnlyList<byte[]>> PicturesAsync(MediaControl.Model model, string prompt, int width, int height, int count, CancellationToken ct,
-        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null, long? seed = null)
+        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null, long? seed = null, Extra? extra = null)
     {
         var m = model.Row;
+        extra ??= new Extra();
         var body = new JsonObject
         {
             ["prompt"] = prompt, ["width"] = width, ["height"] = height, ["seed"] = seed ?? -1, ["batch_count"] = Math.Clamp(count, 1, 4), ["output_format"] = "png",
             // The model's own settings, else the server's (its arguments say them).
-            ["sample_params"] = SampleParams(m, m.Steps, m.CfgScale, m.FlowShift, m.Sampler),
+            ["sample_params"] = SampleParams(m, extra.Steps(m.Steps), m.CfgScale, m.FlowShift, m.Sampler),
         };
-        if (m.NegativePrompt is { Length: > 0 } negative)
+        if (extra.NegativeWith(m.NegativePrompt) is { Length: > 0 } negative)
         {
             body["negative_prompt"] = negative;
         }
@@ -64,18 +77,19 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
 
     /// <summary>A clip of <paramref name="seconds"/> from the video model; from <paramref name="start"/> (its first frame) when given.</summary>
     public async Task<(byte[] Video, string Type)> VideoAsync(MediaControl.Model model, string prompt, int seconds, CancellationToken ct, string? start = null,
-        (int Width, int Height)? size = null, Func<int, int, Task>? steps = null, long? seed = null)
+        (int Width, int Height)? size = null, Func<int, int, Task>? steps = null, long? seed = null, Extra? extra = null)
     {
         var m = model.Row;
+        extra ??= new Extra();
         var fps = m.Fps ?? 16;
         // Wan takes 4n + 1 frames.
         var frames = seconds * fps / 4 * 4 + 1;
         var (width, height) = size ?? (m.Width ?? 640, m.Height ?? 352);
         var body = new JsonObject
         {
-            ["prompt"] = prompt, ["negative_prompt"] = m.NegativePrompt ?? "blurry, distorted, low quality, watermark, text", ["width"] = width,
+            ["prompt"] = prompt, ["negative_prompt"] = extra.NegativeWith(m.NegativePrompt ?? "blurry, distorted, low quality, watermark, text"), ["width"] = width,
             ["height"] = height, ["seed"] = seed ?? -1, ["video_frames"] = frames, ["fps"] = fps, ["output_format"] = "webm",
-            ["sample_params"] = SampleParams(m, m.Steps ?? 20, m.CfgScale ?? 5.0, m.FlowShift ?? 5.0, m.Sampler ?? "euler"),
+            ["sample_params"] = SampleParams(m, extra.Steps(m.Steps ?? 20), m.CfgScale ?? 5.0, m.FlowShift ?? 5.0, m.Sampler ?? "euler"),
         };
         if (start is not null)
         {

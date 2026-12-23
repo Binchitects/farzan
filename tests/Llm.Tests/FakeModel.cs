@@ -461,6 +461,21 @@ public sealed class FakeModel : HttpMessageHandler
             chunks = [Delta(new JsonObject { ["content"] = new JsonObject { ["messages"] = new JsonArray([.. given]) }.ToJsonString() }), Finish("stop"), Usage(100, 0, 40)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
+        // The graph maker: a picture and its cut-out, shown; "[wrong first]" answers with a node type there is not, once.
+        if (system0.StartsWith("You build a graph of media steps", StringComparison.Ordinal))
+        {
+            var about = messages.AsArray().First(m => m!["role"]?.GetValue<string>() == "user")!["content"]!.GetValue<string>();
+            var graph = about.Contains("[wrong first]", StringComparison.Ordinal) && !lastUser.StartsWith("That graph is not right", StringComparison.Ordinal)
+                || about.Contains("[always wrong]", StringComparison.Ordinal)
+                ? """{"name": "No", "nodes": [{"id": "a", "type": "teleport"}], "links": []}"""
+                : """
+                  Here it is: {"name": "A fox sticker", "nodes": [{"id": "m", "type": "make", "params": {"prompt": "A red fox", "nonsense": "1"}},
+                    {"id": "c", "type": "cutout"}, {"id": "r", "type": "result"},],
+                    "links": [{"from": "m", "to": "c", "in": "in"}, {"from": "c", "to": "r", "in": "in"}]}
+                  """;
+            chunks = [Delta(new JsonObject { ["content"] = graph }), Finish("stop"), Usage(200, 0, 90)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
         // Stories: as many shots as asked ("Write N shots"), each a fox in the snow, with a line to say over it.
         if (system0.StartsWith("You write storyboards", StringComparison.Ordinal))
         {

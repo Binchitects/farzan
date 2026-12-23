@@ -102,7 +102,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
   const pointer = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
-    document.title = `${name} · Node studio`
+    document.title = `${name} · Media Builder Graph`
   }, [name])
 
   const run = useQuery({ ...graphRunQuery(id, runId ?? ''), enabled: !!runId, initialData: firstRun && firstRun.id === runId ? firstRun : undefined })

@@ -51,6 +51,46 @@ public sealed class GraphTests(AppFixture app)
         Assert.NotEqual(GraphModel.Hash(doc.Nodes.Single(n => n.Id == "c"), [("in", a)]), GraphModel.Hash(doc.Nodes.Single(n => n.Id == "c"), [("in", b)]));
     }
 
+    [Fact]
+    public void A_models_graph_is_kept_only_when_it_is_one_that_runs_and_is_laid_out_in_the_order_it_runs()
+    {
+        var kinds = GraphMaker.Offered(m => m == "imagegen");
+        Assert.DoesNotContain(kinds, k => k.Item is not null || k.Module is "studio" or "videogen");
+        Assert.Contains("- make: A picture from words.", GraphMaker.System(kinds));
+        string Why(string answer) => Assert.Throws<GraphException>(() => GraphMaker.Read(answer, kinds)).Message;
+        Assert.Contains("not a JSON object", Why("I would love to."));
+        Assert.Contains("There are no nodes", Why("{}"));
+        Assert.Contains("no node type \"cutout\"", Why("""{"nodes": [{"id": "c", "type": "cutout"}]}"""));
+        Assert.Contains("has no words", Why("""{"nodes": [{"id": "m", "type": "make"}]}"""));
+        Assert.Contains("nothing linked", Why("""{"nodes": [{"id": "v", "type": "vary"}]}"""));
+        var made = GraphMaker.Read("""
+            ```json
+            {"name": "Tea", "nodes": [{"id": "r", "type": "result"}, {"id": "m", "type": "make", "params": {"prompt": "tea", "width": 512, "speed": "9"}}],
+             "links": [{"from": "m", "to": "r", "in": "in"},]}
+            ```
+            """, kinds);
+        var make = made.Doc.Nodes.Single(n => n.Id == "m");
+        Assert.Equal(("Tea", "prompt,width"), (made.Name, string.Join(",", make.Params.Keys)));
+        Assert.True(make.X < made.Doc.Nodes.Single(n => n.Id == "r").X);
+    }
+
+    [Fact]
+    public async Task A_graph_is_made_from_words_by_the_persons_model_asked_again_when_wrong_and_refused_when_it_stays_wrong()
+    {
+        await using var f = app.Create(app.ConnectionStringFor("maker_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true" });
+        var b = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/graphs/make", new { words = " " }));
+        var res = await b.PostAsync("/api/media/graphs/make", new { words = "[wrong first] a fox sticker" });
+        await StatusAssert.Is(HttpStatusCode.Created, res);
+        var graph = await b.JsonAsync(res);
+        Assert.Equal("A fox sticker", graph.GetProperty("name").GetString());
+        Assert.Equal(3, graph.GetProperty("doc").GetProperty("nodes").GetArrayLength());
+        Assert.Equal(1, (await b.JsonAsync(await b.GetAsync("/api/media/graphs"))).GetArrayLength());
+        await StatusAssert.Is(HttpStatusCode.BadGateway, await b.PostAsync("/api/media/graphs/make", new { words = "[always wrong]" }));
+        Assert.Equal(1, (await b.JsonAsync(await b.GetAsync("/api/media/graphs"))).GetArrayLength());
+    }
+
     private static async Task<JsonElement> RunAsync(WebApplicationFactory<Program> f, TestBrowser b, Guid graph, object? body = null)
     {
         var res = await b.PostAsync($"/api/media/graphs/{graph}/runs", body ?? new { });

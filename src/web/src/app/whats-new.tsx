@@ -39,16 +39,16 @@ const latestTour: Tour = {
   slides: [
     {
       icon: Workflow,
-      title: 'The node studio',
-      text: 'Media → Node studio is a canvas where words, pictures, clips, sounds and 3D models are nodes: make a picture, edit it, cut it out, set it moving, give it a 3D shape, and drag a line from what one makes into the next. Add, link, copy, undo, zoom; each node shows what it made.',
+      title: 'Media Builder Graph',
+      text: 'Say what you want and the graph maker builds it: your chat model picks the steps and links them. Or draw it yourself on a canvas where words, pictures, clips, sounds and 3D models are nodes, and drag a line from what one makes into the next.',
       to: '/media/graphs',
-      action: 'Open the node studio',
+      action: 'Open the graph',
       feature: 'media',
     },
     {
       icon: Images,
-      title: 'Media is a studio now',
-      text: 'What you make sits in a gallery under day headings, with search, a size slider, and choosing several to download or delete. Open one large, move with the arrows, and take it into the node studio. The studio has many more nodes, templates to start from, and its settings on the nodes themselves.',
+      title: 'Media, one module at a time',
+      text: 'Picture, Vector, Video, Speech, Music and 3D each have a page of their own, with styles, shapes and fine-tuning beside your results. The gallery is a page apart: day headings, search, choosing several, and Open in Media Builder Graph.',
       to: '/media',
       action: 'Open Media',
       feature: 'media',

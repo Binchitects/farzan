@@ -306,6 +306,18 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             }
             prompt = verdict.Text ?? words;
         }
+        // What to leave out is the person's words as well: the same rules read it.
+        var negative = options?["negative"]?.GetValue<string>();
+        if (negative is not null)
+        {
+            var verdict = await safeguards.CheckMessageAsync(me, negative, 0, false, model.Name, ct);
+            if (!verdict.Allowed)
+            {
+                throw new Refused(verdict.Reason ?? "A rule here stopped these words.");
+            }
+            negative = verdict.Text ?? negative;
+        }
+        var extra = new SdServer.Extra(negative, options?["detail"]?.GetValue<string>());
 
         // Its turn on the GPU (one picture or video at a time, room made for it when short), then the model loaded.
         await PhaseAsync(db, job, "Waiting for its turn on the GPU");
@@ -331,12 +343,12 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 {
                     case MediaJob.Make:
                         await PhaseAsync(db, job, count == 1 ? "Drawing" : $"Drawing {count} pictures");
-                        results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, steps: Steps(db, job), seed: Seed(options))).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
+                        results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, steps: Steps(db, job), seed: Seed(options), extra: extra)).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         break;
                     case MediaJob.Vary:
                         await PhaseAsync(db, job, count == 1 ? "Drawing a variation" : $"Drawing {count} variations");
                         results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, start: SdServer.DataUrl(file!.Data!, file.ContentType),
-                            strength: Math.Clamp(Number(options, "strength") ?? 0.55, 0.2, 0.9), steps: Steps(db, job), seed: Seed(options))).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
+                            strength: Math.Clamp(Number(options, "strength") ?? 0.55, 0.2, 0.9), steps: Steps(db, job), seed: Seed(options), extra: extra)).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         break;
                     case MediaJob.Edit:
                         await PhaseAsync(db, job, "Changing it");
@@ -349,14 +361,14 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                             var area = Png.AreaAround(mask, MinArea) ?? throw new Refused("Paint over the part to change first.");
                             var part = Png.Crop(original, area);
                             var (tw, th) = DrawSize(area.Width, area.Height);
-                            var drawn = (await server.PicturesAsync(model, prompt, tw, th, 1, ct, references: [SdServer.DataUrl(Png.Encode(part))], steps: Steps(db, job), seed: Seed(options)))[0];
+                            var drawn = (await server.PicturesAsync(model, prompt, tw, th, 1, ct, references: [SdServer.DataUrl(Png.Encode(part))], steps: Steps(db, job), seed: Seed(options), extra: extra))[0];
                             var changed = Png.Paste(original, Png.Resize(Png.Decode(drawn), area.Width, area.Height), area.X, area.Y);
                             var blended = Png.Blend(original, changed, mask);
                             results.Add((Png.Encode(blended), "image/png", blended.Width, blended.Height, null));
                         }
                         else
                         {
-                            results.AddRange((await server.PicturesAsync(model, prompt, w, h, 1, ct, references: [SdServer.DataUrl(file!.Data!, file.ContentType)], steps: Steps(db, job), seed: Seed(options)))
+                            results.AddRange((await server.PicturesAsync(model, prompt, w, h, 1, ct, references: [SdServer.DataUrl(file!.Data!, file.ContentType)], steps: Steps(db, job), seed: Seed(options), extra: extra))
                                 .Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         }
                         break;
@@ -369,7 +381,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                         var seconds = (int)Math.Clamp(Number(options, "seconds") ?? 3, 1, Math.Max(1, model.Row.MaxSeconds ?? 5));
                         await PhaseAsync(db, job, $"Making a {seconds}-second clip (a few minutes)");
                         var (clip, type) = await server.VideoAsync(model, prompt.Length > 0 ? prompt : "gentle natural motion, the camera still", seconds, ct,
-                            start: file is null ? null : SdServer.DataUrl(file.Data!, file.ContentType), size: SdServer.VideoSize(model, size?.Width ?? w, size?.Height ?? h), steps: Steps(db, job), seed: Seed(options));
+                            start: file is null ? null : SdServer.DataUrl(file.Data!, file.ContentType), size: SdServer.VideoSize(model, size?.Width ?? w, size?.Height ?? h), steps: Steps(db, job), seed: Seed(options), extra: extra);
                         results.Add((clip, type, null, null, seconds));
                         break;
                     default:
@@ -590,13 +602,13 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                     break;
                 case MediaJob.Model3d:
                     await PhaseAsync(db, job, "Shaping it in 3D (a few minutes)");
-                    (data, _) = await server.Model3dAsync(file?.Data ?? drawn!, shaper!, (int)Math.Clamp(Number(options, "faces") ?? 200_000, 1_000, 1_000_000), ct);
+                    (data, _) = await server.Model3dAsync(file?.Data ?? drawn!, shaper!, (int)Math.Clamp(Number(options, "faces") ?? 200_000, 1_000, 1_000_000), ct, Seed(options));
                     (type, model, call) = ("model/gltf-binary", shaper!.Name, Gateway.SpendLog.ModelCall);
                     data = AiMark.Mark(data, type);
                     break;
                 case MediaJob.Speak:
                     await PhaseAsync(db, job, voice is null ? "Speaking" : "Speaking in the voice of the sample");
-                    (data, var said) = await server.SpeakAsync(prompt, voice, Math.Clamp(Number(options, "exaggeration") ?? 0.5, 0.25, 1.5), ct);
+                    (data, var said) = await server.SpeakAsync(prompt, voice, Math.Clamp(Number(options, "exaggeration") ?? 0.5, 0.25, 1.5), ct, Number(options, "pace"), Number(options, "variation"));
                     (type, model, call, seconds) = ("audio/mpeg", StudioServer.VoiceModel, Gateway.SpendLog.SpeechCall, said);
                     // Marked as made by a model, in its own metadata (AI Act Art. 50(2)).
                     data = AiMark.Mark(data, type);
@@ -604,7 +616,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 default:
                     var length = Math.Clamp(Number(options, "seconds") ?? 30, 5, 240);
                     await PhaseAsync(db, job, $"Making {length:0} seconds of music (about a minute)");
-                    (data, var made) = await server.MusicAsync(prompt, lyrics, length, ct);
+                    (data, var made) = await server.MusicAsync(prompt, lyrics, length, ct,
+                        options?["detail"]?.GetValue<string>() switch { "draft" => 40, "fine" => 90, _ => null }, Seed(options));
                     (type, model, call, seconds) = ("audio/mpeg", StudioServer.MusicModel, Gateway.SpendLog.MusicCall, made);
                     data = AiMark.Mark(data, type);
                     break;

@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Copy, Plus, Trash2, Workflow } from 'lucide-react'
+import { Copy, Plus, Sparkles, Trash2, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Input } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
-import { addGraph, graphsQuery, nodeKindsQuery, removeGraph, type GraphDoc, type GraphSummary, type NodeKind } from './graph-api'
+import { addGraph, graphsQuery, makeGraph, nodeKindsQuery, removeGraph, type GraphDoc, type GraphSummary, type NodeKind } from './graph-api'
 import { NODE_W, kindOf } from './graph-model'
 import { groupColour } from './graph-node'
 import { templates } from './graph-templates'
+import { MediaNav } from './modules'
 
 /** A graph's shape, small: its nodes where they stand, coloured by what they are, and their links. */
 function Shape({ doc, kinds }: { doc: GraphDoc | null | undefined; kinds: NodeKind[] }) {
@@ -47,11 +48,20 @@ export function GraphsPage() {
   const graphs = useQuery(graphsQuery)
   const kinds = useQuery(nodeKindsQuery)
   const [name, setName] = useState('')
+  const [words, setWords] = useState('')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const add = useMutation({
     mutationFn: ({ name, doc }: { name: string; doc?: GraphDoc }) => addGraph(name, doc),
+    onSuccess: (g) => {
+      void queryClient.invalidateQueries({ queryKey: graphsQuery.queryKey })
+      void navigate(`/media/graphs/${g.id}`)
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const make = useMutation({
+    mutationFn: () => makeGraph(words.trim()),
     onSuccess: (g) => {
       void queryClient.invalidateQueries({ queryKey: graphsQuery.queryKey })
       void navigate(`/media/graphs/${g.id}`)
@@ -75,15 +85,36 @@ export function GraphsPage() {
   return (
     <>
       <PageHeader
-        title="Node studio"
-        description="Join pictures, clips, sounds, drawings, 3D models and words as nodes: what one makes goes into the next. What did not change is kept."
-        actions={
-          <Link to="/media" className={buttonVariants({ variant: 'outline' })}>
-            <ArrowLeft /> Media
-          </Link>
-        }
+        title="Media Builder Graph"
+        description="Chain the modules: what one makes goes into the next. Say what you want and have it built, start from a template, or draw it yourself."
       />
+      <MediaNav />
       <div className="grid gap-8">
+        <section aria-label="Graph maker" className="grid gap-3 rounded-2xl border bg-gradient-to-br from-fuchsia-500/10 to-indigo-500/10 p-5">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Sparkles className="size-5 text-primary" aria-hidden="true" /> Graph maker
+          </h2>
+          <p className="max-w-3xl text-sm text-muted-foreground">Say what you want to end up with. Your chat model chooses the steps and links them; you look it over, change what you like and run it.</p>
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              make.mutate()
+            }}
+          >
+            <Textarea aria-label="What the graph should make" rows={3} maxLength={2000} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Product shots of a red coffee mug on three different backgrounds, and a short clip of the best one" />
+            <div className="flex flex-wrap items-center gap-2">
+              {['A logo, traced into a vector and gently animated', 'A poster with a title written on the picture', 'A short song about our team, with lyrics written for me'].map((example) => (
+                <button key={example} type="button" onClick={() => setWords(example)} className="min-h-8 rounded-full border bg-card px-3 text-xs text-muted-foreground transition outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring">
+                  {example}
+                </button>
+              ))}
+              <Button type="submit" className="ml-auto" loading={make.isPending} disabled={!words.trim()}>
+                <Workflow /> Build the graph
+              </Button>
+            </div>
+          </form>
+        </section>
         <section aria-label="Start a graph" className="grid gap-3">
           <form
             className="flex flex-wrap gap-2"

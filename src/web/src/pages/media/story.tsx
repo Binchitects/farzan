@@ -16,15 +16,22 @@ import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { againShot, changeStory, makeStory, removeStory, storiesQuery, storyQuery, writeStory, type MediaConfig, type Story, type StoryShot } from './media-api'
+import { Chips } from './controls'
 import { VoiceSample } from './sound'
 
 /** What the video is about, to a storyboard the model writes: it opens to be read and changed. */
 export function StoryForm({ onWritten }: { onWritten: (id: string) => void }) {
   const [brief, setBrief] = useState('')
   const [shots, setShots] = useState('5')
+  const [tone, setTone] = useState('any')
+  const [language, setLanguage] = useState('any')
   const queryClient = useQueryClient()
   const write = useMutation({
-    mutationFn: () => writeStory(brief.trim(), Number(shots)),
+    mutationFn: () =>
+      writeStory(
+        [brief.trim(), tone === 'any' ? '' : `The tone is ${tone}.`, language === 'any' ? '' : `The narration and title are in ${language}.`].filter(Boolean).join('\n'),
+        Number(shots),
+      ),
     onSuccess: (s) => {
       void queryClient.invalidateQueries({ queryKey: storiesQuery.queryKey })
       setBrief('')
@@ -43,6 +50,8 @@ export function StoryForm({ onWritten }: { onWritten: (id: string) => void }) {
       <Field label="What the video is about" hint="The model writes a storyboard: shots, each what is seen and what the narrator says. You change it before it is made.">
         <Textarea rows={3} maxLength={8000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="A one-minute welcome to our lunch club for new colleagues: where we meet, the food, the people, how to join." />
       </Field>
+      <Chips label="Tone" value={tone} onChange={setTone} options={[{ value: 'any', label: 'As written' }, { value: 'warm and friendly', label: 'Warm' }, { value: 'clear and professional', label: 'Professional' }, { value: 'playful', label: 'Playful' }, { value: 'dramatic, like a film trailer', label: 'Dramatic' }, { value: 'calm, like a documentary', label: 'Documentary' }]} />
+      <Chips label="Narration language" value={language} onChange={setLanguage} options={[{ value: 'any', label: "The brief's" }, { value: 'English', label: 'English' }, { value: 'German', label: 'German' }, { value: 'French', label: 'French' }, { value: 'Spanish', label: 'Spanish' }, { value: 'Persian', label: 'Persian' }]} />
       <div className="flex flex-wrap items-center gap-2">
         <Segmented label="Shots" value={shots} onChange={setShots} options={[{ value: '3', label: '3 shots' }, { value: '5', label: '5 shots' }, { value: '8', label: '8 shots' }]} />
         <Button type="submit" className="ml-auto" loading={write.isPending} disabled={!brief.trim()}>

@@ -15,6 +15,14 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.12.4 (2026-12-23)
+
+### :rocket: Epics and highlights
+- **Media, one module at a time.** Picture, Vector, Video, Speech, Music and 3D each have their own page, with their controls beside their results, and a front page with a card for each. The **Gallery** is a page of its own.
+- **More than a prompt.** Styles, shapes, light and view for pictures; colours and motion for drawings; a clip from your own picture with its camera and length; tone and language for stories; pace for speech; style words, tempo and quality for music; look and face count for 3D; a seed and draft-or-fine detail where the model takes them. [The manual](docs/media.md#media)
+- **Media Builder Graph.** The node studio's new name, and a module like the others.
+- **Graph maker.** Say what you want and your chat model builds the graph, ready to look over and run.
+
 ## v8.12.3 (2026-12-23)
 
 ### :bug: Bugs fixed

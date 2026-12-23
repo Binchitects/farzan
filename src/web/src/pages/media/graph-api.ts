@@ -128,3 +128,6 @@ export const graphRunQuery = (id: string, run: string) =>
     refetchInterval: (q) => (q.state.data?.status === 'working' ? 1500 : false),
   })
 export const stopGraphRun = (id: string, run: string) => api<void>(`/api/media/graphs/${id}/runs/${run}/stop`, { method: 'POST' })
+
+/** A graph the chat model builds from what should be made, saved and ready to open. */
+export const makeGraph = (words: string) => api<GraphSummary>('/api/media/graphs/make', { body: { words } })

@@ -24,7 +24,8 @@ namespace Llm.Api.Media;
 public sealed record MediaJobRequest(string? Action, string? Prompt, Guid? SourceId, int? Count, int? Width, int? Height, double? Strength, int? Seconds,
     string? Picture, string? Mask, string? Lyrics = null, Guid? VoiceId = null, bool Consent = false, double? Exaggeration = null,
     string? Style = null, string? Trace = null, string? Format = null, int? Side = null, int? Fps = null, string? Background = null, double? Length = null,
-    string? Animate = null, string? Model = null, long? Seed = null);
+    string? Animate = null, string? Model = null, long? Seed = null, string? Negative = null, string? Detail = null, int? Faces = null,
+    double? Pace = null, double? Variation = null);
 
 public sealed record MediaUpload(Guid AttachmentId);
 
@@ -38,6 +39,8 @@ public static class MediaEndpoints
     public const int MostPromptChars = 2000;
     public const int MostSpeechChars = 3000;
     public const int MostLyricsChars = 6000;
+    /// <summary>What to leave out of a picture or a clip, at most.</summary>
+    public const int MostNegativeChars = 1000;
     /// <summary>A painted edit's picture or mask, at most.</summary>
     public const int MostPaintedBytes = 16 * 1024 * 1024;
 
@@ -71,6 +74,7 @@ public static class MediaEndpoints
             return media.Pick(mode, null, await policy.AllowedAsync(me, ours, ct))?.Name;
         }
         var picture = await PickAsync(Core.Models.MediaModes.Image, "imagegen");
+        bool Guided(string? name) => name is not null && media.All.FirstOrDefault(m => m.Name == name)?.Row.CfgScale > 1;
         var since = clock.GetUtcNow() - MediaJobs.Lost;
         var has = await modules.HasAsync("studio", ct) ? await studio.HealthAsync(ct) : null;
         var sound = await access.MayAsync(me, Core.Access.Permissions.Speech, ct);
@@ -79,6 +83,8 @@ public static class MediaEndpoints
         return Results.Ok(new
         {
             picture,
+            // Whether words to leave out change anything: a model guided by no more than the words themselves ignores them.
+            avoidPicture = Guided(picture),
             cutout = has?.Cutout == true,
             // 3D from a picture or words: the library's models whose files are there, the default first.
             model3d = models3d.Count > 0,
@@ -310,6 +316,14 @@ public static class MediaEndpoints
         {
             return No(400, "prompt", $"Say at most {MostSpeechChars:N0} characters at once.");
         }
+        if (body.Negative is { Length: > MostNegativeChars })
+        {
+            return No(400, "negative", $"What to leave out, in at most {MostNegativeChars:N0} characters.");
+        }
+        if (body.Detail is not (null or "draft" or "normal" or "fine"))
+        {
+            return No(400, "detail", "The detail is draft, normal or fine.");
+        }
         if (body.Lyrics is { Length: > MostLyricsChars })
         {
             return No(400, "lyrics", $"Lyrics of at most {MostLyricsChars:N0} characters.");
@@ -424,9 +438,23 @@ public static class MediaEndpoints
                 (options["width"], options["height"]) = (Math.Clamp(dw, 16, 4096), Math.Clamp(dh, 16, 4096));
             }
         }
+        if (body.Negative?.Trim() is { Length: > 0 } leaveOut)
+        {
+            options["negative"] = leaveOut;
+        }
+        if (body.Detail is "draft" or "fine")
+        {
+            options["detail"] = body.Detail;
+        }
+        if (action == MediaJob.Model3d && body.Faces is { } faces)
+        {
+            options["faces"] = Math.Clamp(faces, 1_000, 1_000_000);
+        }
         if (action == MediaJob.Speak)
         {
             options["exaggeration"] = Math.Clamp(body.Exaggeration ?? 0.5, 0.25, 1.5);
+            options["pace"] = body.Pace is { } pace ? Math.Clamp(pace, 0.2, 1.0) : null;
+            options["variation"] = body.Variation is { } variation ? Math.Clamp(variation, 0.3, 1.3) : null;
             if (body.VoiceId is { } v)
             {
                 options["voice"] = v.ToString();

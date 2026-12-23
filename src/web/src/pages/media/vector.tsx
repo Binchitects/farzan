@@ -20,6 +20,7 @@ import {
   type MediaJobRequest, type MediaItem, type Motion, type VectorConfig,
 } from './media-api'
 import { VectorStage, type StageHandle } from './vector-stage'
+import { Chips, FineTune, withWords } from './controls'
 
 const shapes = [
   { value: 'square', label: 'Square', width: 512, height: 512 },
@@ -51,6 +52,8 @@ export function VectorForm({ config }: { config: VectorConfig }) {
   const [trace, setTrace] = useState('illustration')
   const [shape, setShape] = useState<(typeof shapes)[number]['value']>('square')
   const [moving, setMoving] = useState<'always' | 'never'>('always')
+  const [palette, setPalette] = useState('any')
+  const [motion, setMotion] = useState('any')
   const file = useRef<HTMLInputElement | null>(null)
   const start = useStart(() => setPrompt(''))
   const size = shapes.find((s) => s.value === shape)!
@@ -64,12 +67,13 @@ export function VectorForm({ config }: { config: VectorConfig }) {
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault()
+        const said = withWords(prompt, palette === 'any' ? '' : `colours: ${palette}`, moving === 'never' || motion === 'any' ? '' : `moving ${motion}`)
         start.mutate(
           how === 'trace'
-            ? { action: 'trace', prompt: prompt.trim(), trace, animate: moving }
+            ? { action: 'trace', prompt: said, trace, animate: moving }
             : how === 'diagram'
-              ? { action: 'draw', prompt: prompt.trim(), style: 'diagram', width: size.width * 1.5, height: size.height * 1.5, animate: moving }
-              : { action: 'draw', prompt: prompt.trim(), style, width: size.width, height: size.height, animate: moving },
+              ? { action: 'draw', prompt: said, style: 'diagram', width: size.width * 1.5, height: size.height * 1.5, animate: moving }
+              : { action: 'draw', prompt: said, style, width: size.width, height: size.height, animate: moving },
         )
       }}
     >
@@ -113,6 +117,14 @@ export function VectorForm({ config }: { config: VectorConfig }) {
           </>
         )}
         <Segmented label="Moving or still" value={moving} onChange={setMoving} options={[{ value: 'always', label: 'Moving' }, { value: 'never', label: 'Still' }]} />
+      </div>
+      <FineTune>
+        <Chips label="Colours" value={palette} onChange={setPalette} options={[{ value: 'any', label: 'As described' }, { value: 'warm', label: 'Warm' }, { value: 'cool blues and teals', label: 'Cool' }, { value: 'soft pastels', label: 'Pastel' }, { value: 'black, white and one accent', label: 'Mono' }, { value: 'bold and saturated', label: 'Bold' }]} />
+        {moving === 'always' && (
+          <Chips label="Motion" value={motion} onChange={setMotion} options={[{ value: 'any', label: 'As described' }, { value: 'gently', label: 'Gentle' }, { value: 'with lively, bouncy motion', label: 'Lively' }, { value: 'in a seamless loop', label: 'Looping' }]} />
+        )}
+      </FineTune>
+      <div className="flex flex-wrap items-center gap-2">
         <div className="ml-auto flex gap-2">
           <input
             ref={file}

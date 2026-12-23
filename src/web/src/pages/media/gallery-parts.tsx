@@ -1,0 +1,466 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+// Copyright (C) 2026 Binchitects
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AudioLines, Box, Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, Expand, Film, Images, Music, PenTool, Play, Scissors, Trash2, Undo2, Wand2, Workflow, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useNavigate } from 'react-router'
+import { Segmented } from '@/components/app/segmented'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/components/ui/confirm'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
+import { Textarea } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { toast } from '@/components/ui/toaster'
+import { errorMessage } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { useStart } from './controls'
+import { addGraph } from './graph-api'
+import {
+  actionNames, contentUrl, fit, mediaConfigQuery, mediaJobsQuery, removeItem, svgUrl, thumbUrl, vectorConfigQuery, working,
+  type MediaConfig, type MediaItem, type MediaJob, type MediaJobRequest, type Shown,
+} from './media-api'
+import { PaintLayer, type PaintHandle } from './paint'
+import { Model3dFromPicture } from './model3d'
+import { VectorEditor } from './vector'
+const ModelViewer = lazy(() => import('../chat/model-viewer'))
+
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** What a job makes, as the gallery shows it. */
+const kindOf = (action: MediaJob['action']): Shown =>
+  action === 'move' ? 'video' : action === 'model3d' ? 'model' : action === 'speak' || action === 'music' ? 'sound' : ['draw', 'trace', 'reshape', 'animate', 'export'].includes(action) ? 'vector' : 'picture'
+
+/** How wide a tile is for its height: its own shape, held within reason; sounds and models square. */
+const shapeOf = (item: Pick<MediaItem, 'width' | 'height' | 'kind'>) =>
+  item.width && item.height ? Math.min(2.4, Math.max(0.6, item.width / item.height)) : item.kind === 'video' ? 16 / 9 : 1
+
+/** A tile's room in a justified row of this height. */
+const room = (ratio: number, row: number): CSSProperties => ({ flex: `${ratio} 1 ${Math.round(ratio * row)}px`, maxWidth: `${Math.round(ratio * row * 1.6)}px`, aspectRatio: `${ratio}` })
+
+/** A piece of work going on: where it is, in the gallery's place for what it makes. */
+export function WorkingTile({ job, row }: { job: MediaJob; row: number }) {
+  return (
+    <li className="relative overflow-hidden rounded-xl border bg-muted/40" style={{ flex: `0 0 ${row}px`, height: row }} aria-label={`${working[job.action]}: ${job.prompt ?? ''}`}>
+      <Skeleton className="absolute inset-0 rounded-none" />
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
+        <Spinner label={working[job.action]} />
+        <p className="text-xs font-medium">{job.phase ?? working[job.action]}…</p>
+        {job.prompt && <p className="line-clamp-2 text-xs text-muted-foreground">{job.prompt}</p>}
+      </div>
+    </li>
+  )
+}
+
+export function Tile({ item, row, selecting, selected, onOpen }: { item: MediaItem; row: number; selecting: boolean; selected: boolean; onOpen: () => void }) {
+  const label = item.prompt ?? item.fileName
+  return (
+    <li style={room(shapeOf(item), row)}>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-pressed={selecting ? selected : undefined}
+        className={cn(
+          'group relative block size-full overflow-hidden rounded-xl bg-muted outline-none transition duration-200 hover:shadow-xl focus-visible:ring-[3px] focus-visible:ring-ring',
+          selected && 'ring-[3px] ring-primary',
+        )}
+        aria-label={`${actionNames[item.action]}: ${label}`}
+      >
+        {item.kind === 'video' && !item.thumb ? (
+          <video src={contentUrl(item)} muted playsInline preload="metadata" className="size-full object-cover" aria-hidden="true" />
+        ) : item.kind === 'vector' ? (
+          // The drawing itself, playing its motions (an image runs nothing; the file is served sandboxed besides).
+          <img src={`${svgUrl(item.id)}?v=${item.size}`} alt="" loading="lazy" decoding="async" className="size-full bg-[repeating-conic-gradient(var(--color-background)_0%_25%,transparent_0%_50%)] bg-[length:16px_16px] object-contain" />
+        ) : item.kind === 'sound' ? (
+          <span className={cn('flex size-full flex-col items-center justify-center gap-2 p-4 text-center', item.action === 'music' ? 'bg-gradient-to-br from-violet-500/25 to-sky-500/20' : 'bg-gradient-to-br from-emerald-500/20 to-teal-500/15')}>
+            {item.action === 'music' ? <Music className="size-8 text-violet-700 dark:text-violet-300" aria-hidden="true" /> : <AudioLines className="size-8 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />}
+            <span className="line-clamp-3 text-xs text-foreground/80">{label}</span>
+          </span>
+        ) : item.kind === 'model' && !item.thumb ? (
+          <Box className="m-auto size-10 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <img src={item.kind === 'picture' ? contentUrl(item) : thumbUrl(item)} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
+        )}
+        <span className="absolute inset-x-0 bottom-0 flex items-end gap-1.5 bg-gradient-to-t from-black/75 to-transparent p-2.5 pt-10 text-left text-xs text-white opacity-90 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+          {item.kind === 'video' && <Film className="size-3.5 shrink-0" aria-hidden="true" />}
+          {item.kind === 'model' && <Box className="size-3.5 shrink-0" aria-hidden="true" />}
+          {item.kind === 'vector' && <PenTool className="size-3.5 shrink-0" aria-hidden="true" />}
+          <span className="line-clamp-2">{label}</span>
+        </span>
+        {item.kind === 'video' && item.thumb && (
+          <span className="absolute inset-0 m-auto flex size-10 items-center justify-center rounded-full bg-black/55 text-white" aria-hidden="true">
+            <Play className="ml-0.5 size-5 fill-current" />
+          </span>
+        )}
+        {item.kind !== 'picture' && item.seconds != null && (
+          <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">{Math.round(item.seconds)} s</span>
+        )}
+        {selecting && (
+          <span className={cn('absolute top-2 left-2 grid size-6 place-items-center rounded-full border-2 border-white shadow', selected ? 'bg-primary text-primary-foreground' : 'bg-black/30')} aria-hidden="true">
+            {selected && <Check className="size-3.5" />}
+          </span>
+        )}
+      </button>
+    </li>
+  )
+}
+
+/** The heading a day's work goes under. */
+export function dayOf(at: string): string {
+  const d = new Date(at)
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000)
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: days < 7 ? 'long' : undefined, day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+}
+
+/** A new builder graph that starts from this item. */
+function ToStudio({ item }: { item: MediaItem }) {
+  const navigate = useNavigate()
+  const type = item.kind === 'model' ? 'mesh' : item.kind
+  const open = useMutation({
+    mutationFn: () =>
+      addGraph((item.prompt ?? item.fileName).slice(0, 60), { version: 1, links: [], nodes: [{ id: `${type}1`, type, x: 0, y: 0, params: { item: item.id } }] }),
+    onSuccess: (g) => void navigate(`/media/graphs/${g.id}`),
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <Button variant="outline" size="sm" loading={open.isPending} onClick={() => open.mutate()}>
+      <Workflow /> Open in Media Builder Graph
+    </Button>
+  )
+}
+
+/** One picture or clip, large, and what can be done with it. */
+function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; items: MediaItem[]; config: MediaConfig; onOpen: (id: string) => void; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const start = useStart(() => {
+    toast.success('Started: it shows in the gallery when done.')
+    onClose()
+  })
+  const vector = useQuery(vectorConfigQuery)
+  const picture = useRef<HTMLImageElement | null>(null)
+  const [loaded, setLoaded] = useState<HTMLImageElement | null>(null)
+  const paint = useRef<PaintHandle | null>(null)
+  const [tab, setTab] = useState('edit')
+  const [change, setChange] = useState('')
+  const [painting, setPainting] = useState(false)
+  const [painted, setPainted] = useState(false)
+  const [brush, setBrush] = useState(48)
+  const [erase, setErase] = useState(false)
+  const [count, setCount] = useState('2')
+  const [strength, setStrength] = useState('0.55')
+  const [motion, setMotion] = useState('')
+  const [seconds, setSeconds] = useState('3')
+  const [traceAs, setTraceAs] = useState('illustration')
+  const [traceMotion, setTraceMotion] = useState('')
+  const parent = item.parentId ? items.find((i) => i.id === item.parentId) : undefined
+  const natural = { width: loaded?.naturalWidth ?? item.width ?? 1024, height: loaded?.naturalHeight ?? item.height ?? 1024 }
+  const work = fit(natural.width, natural.height)
+  const tooLarge = Math.max(natural.width, natural.height) * 4 > 8192
+  const remove = useMutation({
+    mutationFn: () => removeItem(item.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['media', 'items'] })
+      onClose()
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const send = (body: MediaJobRequest) => start.mutate({ sourceId: item.id, width: natural.width, height: natural.height, ...body })
+  const title = item.prompt ?? item.fileName
+  return (
+    <div className="grid gap-4 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_22rem]">
+      <figure className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl bg-neutral-950 md:min-h-0">
+        {item.kind === 'video' ? (
+          <video src={contentUrl(item)} controls autoPlay loop muted playsInline className="max-h-[78vh] w-full object-contain" aria-label={title} />
+        ) : item.kind === 'model' ? (
+          <div className="w-full p-3">
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
+              <ModelViewer url={contentUrl(item)} fileName={item.fileName} />
+            </Suspense>
+          </div>
+        ) : item.kind === 'sound' ? (
+          <div className="grid w-full gap-4 p-6 text-center">
+            {item.action === 'music' ? <Music className="mx-auto size-12 text-violet-600" aria-hidden="true" /> : <AudioLines className="mx-auto size-12 text-emerald-600" aria-hidden="true" />}
+            {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- made from the words shown beside it */}
+            <audio src={contentUrl(item)} controls autoPlay className="w-full" aria-label={title} />
+          </div>
+        ) : (
+          <div className="relative inline-block max-h-[78vh]">
+            <img
+              ref={picture}
+              src={contentUrl(item)}
+              alt={title}
+              onLoad={(e) => setLoaded(e.currentTarget)}
+              className="block max-h-[78vh] w-auto max-w-full object-contain select-none"
+              draggable={false}
+            />
+            {painting && loaded && <PaintLayer ref={paint} image={loaded} width={work.width} height={work.height} brush={(brush * Math.max(work.width, work.height)) / 1024} erase={erase} onChange={setPainted} />}
+          </div>
+        )}
+      </figure>
+      <div className="grid content-start gap-4 md:min-h-0 md:overflow-y-auto md:pr-1">
+        <DialogHeader className="pr-6">
+          <DialogTitle className="line-clamp-3 text-base leading-snug">{title}</DialogTitle>
+          <DialogDescription>
+            {actionNames[item.action]}
+            {item.width && item.height ? ` · ${item.width} × ${item.height}` : ''}
+            {item.seconds ? ` · ${item.seconds} s` : ''}
+            {item.model ? ` · ${item.model}` : ''} · {day.format(new Date(item.createdAt))}
+          </DialogDescription>
+        </DialogHeader>
+        {parent && (
+          <button
+            type="button"
+            className="flex items-center gap-2 rounded-lg border p-1.5 text-left text-xs hover:bg-muted"
+            aria-label={`Made from: ${parent.prompt ?? parent.fileName}`}
+            onClick={() => onOpen(parent.id)}
+          >
+            <img src={thumbUrl(parent)} alt="" className="size-10 shrink-0 rounded object-cover" />
+            <span className="min-w-0">
+              <span className="block text-muted-foreground">Made from</span>
+              <span className="line-clamp-1">{parent.prompt ?? parent.fileName}</span>
+            </span>
+          </button>
+        )}
+        {item.kind === 'picture' && config.picture && (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="w-full">
+              <TabsTrigger value="edit">Change</TabsTrigger>
+              <TabsTrigger value="vary">Variations</TabsTrigger>
+              {config.enlarge && <TabsTrigger value="enlarge">Enlarge</TabsTrigger>}
+              {config.cutout && <TabsTrigger value="cutout">Cut out</TabsTrigger>}
+              {config.video && <TabsTrigger value="move">Move</TabsTrigger>}
+              {(config.model3d) && <TabsTrigger value="model3d">3D</TabsTrigger>}
+              {vector.data?.tracesPictures && <TabsTrigger value="trace">Vector</TabsTrigger>}
+            </TabsList>
+            <TabsContent value="edit" className="grid gap-3 pt-2">
+              <Field label="What to change" hint={painting ? 'Paint over the part to change: the rest stays as it is.' : 'All of it changes as you say; or paint over the part to change.'}>
+                <Textarea rows={3} maxLength={2000} value={change} onChange={(e) => setChange(e.target.value)} placeholder="Give the fox a blue knitted hat" />
+              </Field>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button type="button" size="sm" variant={painting ? 'secondary' : 'outline'} aria-pressed={painting} onClick={() => setPainting(!painting)}>
+                  <Brush /> {painting ? 'Painting' : 'Paint the part'}
+                </Button>
+                {painting && (
+                  <>
+                    <Button type="button" size="icon-sm" variant={erase ? 'secondary' : 'ghost'} aria-pressed={erase} aria-label="Erase" onClick={() => setErase(!erase)}>
+                      <Eraser />
+                    </Button>
+                    <Button type="button" size="icon-sm" variant="ghost" aria-label="Undo" onClick={() => paint.current?.undo()}>
+                      <Undo2 />
+                    </Button>
+                    <Button type="button" size="icon-sm" variant="ghost" aria-label="Clear the painting" onClick={() => paint.current?.clear()}>
+                      <X />
+                    </Button>
+                  </>
+                )}
+              </div>
+              {painting && (
+                <label className="grid gap-1 text-xs text-muted-foreground">
+                  Brush
+                  <input type="range" min={12} max={160} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="accent-primary" />
+                </label>
+              )}
+              <Button
+                loading={start.isPending}
+                disabled={!change.trim() || (painting && !painted)}
+                onClick={() => {
+                  const p = painting ? paint.current?.export() : null
+                  if (painting && !p) return
+                  send({ action: 'edit', prompt: change.trim(), ...(p ?? {}) })
+                }}
+              >
+                <Wand2 /> {painting ? 'Change the painted part' : 'Change it'}
+              </Button>
+            </TabsContent>
+            <TabsContent value="vary" className="grid gap-3 pt-2">
+              <Segmented label="How many" value={count} onChange={setCount} options={[{ value: '1', label: 'One' }, { value: '2', label: 'Two' }, { value: '4', label: 'Four' }]} />
+              <Segmented label="How different" value={strength} onChange={setStrength} options={[{ value: '0.35', label: 'A little' }, { value: '0.55', label: 'Some' }, { value: '0.75', label: 'A lot' }]} />
+              <Button loading={start.isPending} onClick={() => send({ action: 'vary', count: Number(count), strength: Number(strength) })}>
+                <Images /> Make variations
+              </Button>
+            </TabsContent>
+            {config.cutout && (
+              <TabsContent value="cutout" className="grid gap-3 pt-2">
+                <p className="text-sm text-muted-foreground">The background taken away: what is in front stays, the rest becomes see-through (a PNG to put on slides, pages or other pictures).</p>
+                <Button loading={start.isPending} onClick={() => send({ action: 'cutout' })}>
+                  <Scissors /> Take the background away
+                </Button>
+              </TabsContent>
+            )}
+            {config.enlarge && (
+              <TabsContent value="enlarge" className="grid gap-3 pt-2">
+                <p className="text-sm text-muted-foreground">
+                  {tooLarge
+                    ? 'This picture is large already: enlarging makes it four times as large, at most 8,192 pixels a side.'
+                    : `Four times as large, its details drawn in: ${natural.width} × ${natural.height} becomes ${natural.width * 4} × ${natural.height * 4}.`}
+                </p>
+                <Button loading={start.isPending} disabled={tooLarge} onClick={() => send({ action: 'enlarge' })}>
+                  <Expand /> Enlarge it
+                </Button>
+              </TabsContent>
+            )}
+            {vector.data?.tracesPictures && (
+              <TabsContent value="trace" className="grid gap-3 pt-2">
+                <p className="text-sm text-muted-foreground">Traced into clean vector shapes: an SVG as sharp at any size, small, and its parts ready to animate. Flat pictures with few colours trace best.</p>
+                <Segmented label="Traced as" value={traceAs} onChange={setTraceAs} options={vector.data.traces.map((t) => ({ value: t.name, label: t.name[0].toUpperCase() + t.name.slice(1) }))} />
+                <Field label="How it moves" hint="Optional: say it, and the drawing is animated as it is traced.">
+                  <Textarea rows={2} maxLength={2000} value={traceMotion} onChange={(e) => setTraceMotion(e.target.value)} placeholder="The fox's tail sways, the stars twinkle" />
+                </Field>
+                <Button
+                  loading={start.isPending}
+                  onClick={() => send({ action: 'trace', trace: traceAs, ...(traceMotion.trim() ? { prompt: traceMotion.trim(), animate: 'auto' as const } : { animate: 'never' as const }) })}
+                >
+                  <PenTool /> Trace it
+                </Button>
+              </TabsContent>
+            )}
+            {(config.model3d) && (
+              <TabsContent value="model3d" className="grid gap-3 pt-2">
+                <Model3dFromPicture config={config} sourceId={item.id} />
+              </TabsContent>
+            )}
+            {config.video && (
+              <TabsContent value="move" className="grid gap-3 pt-2">
+                <Field label="What happens" hint={`A short clip from ${config.video} that starts from this picture; it takes a few minutes.`}>
+                  <Textarea rows={2} maxLength={2000} value={motion} onChange={(e) => setMotion(e.target.value)} placeholder="The fox turns its head and the snow starts to fall" />
+                </Field>
+                <Segmented label="How long" value={seconds} onChange={setSeconds} options={[{ value: '2', label: '2 s' }, { value: '3', label: '3 s' }, { value: '5', label: '5 s' }]} />
+                <Button loading={start.isPending} onClick={() => send({ action: 'move', prompt: motion.trim() || undefined, seconds: Number(seconds) })}>
+                  <Film /> Make the clip
+                </Button>
+              </TabsContent>
+            )}
+          </Tabs>
+        )}
+        <div className="flex flex-wrap gap-2 border-t pt-3">
+          <Button variant="outline" size="sm" asChild>
+            <a href={`${contentUrl(item)}?download`} download={item.fileName}>
+              <Download /> {item.kind === 'model' ? 'GLB' : 'Download'}
+            </a>
+          </Button>
+          <ToStudio item={item} />
+          {item.kind === 'model' &&
+            [50, 100, 200].map((mm) => (
+              <Button key={mm} variant="outline" size="sm" asChild>
+                <a href={`/api/media/items/${item.id}/print?millimetres=${mm}`} download>
+                  <Download /> STL {mm} mm
+                </a>
+              </Button>
+            ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto text-destructive-ink"
+            loading={remove.isPending}
+            onClick={async () => {
+              if (await confirm({ title: 'Delete it?', description: item.action === 'upload' ? 'It leaves the studio; your upload stays in your files.' : 'It goes, with its file.', confirm: 'Delete', destructive: true })) remove.mutate()
+            }}
+          >
+            <Trash2 /> Delete
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
+/** One item large, over the page it was opened from, with the others beside it to go on to. */
+export function ItemDialog({ open, items, listed, config, onOpen }: { open: string | null; items: MediaItem[]; listed: MediaItem[]; config: MediaConfig | undefined; onOpen: (id: string | null) => void }) {
+  const chosen = items.find((i) => i.id === open)
+  const at = listed.findIndex((i) => i.id === open)
+  const step = (by: number) => {
+    const next = listed[at + by]
+    if (next) onOpen(next.id)
+  }
+  return (
+      <Dialog open={!!chosen} onOpenChange={(o) => !o && onOpen(null)}>
+        <DialogContent
+          className={cn('overflow-y-auto', chosen?.kind === 'vector' ? 'max-h-[94vh] sm:max-w-6xl' : 'max-h-[96vh] sm:max-w-[96vw] md:h-[92vh] md:grid-rows-[minmax(0,1fr)_auto] md:overflow-hidden')}
+          onKeyDown={(e) => {
+            // The arrows go to the next and the one before, unless something there takes them itself.
+            if ((e.target as HTMLElement).closest('input, textarea, select, video, audio, canvas, [role="radio"], [role="tab"], [role="slider"]')) return
+            if (e.key === 'ArrowLeft') step(-1)
+            else if (e.key === 'ArrowRight') step(1)
+          }}
+        >
+          {chosen?.kind === 'vector' ? (
+            <VectorEditor key={chosen.id} item={chosen} items={items} onClose={() => onOpen(null)} />
+          ) : (
+            chosen && config && (
+              <>
+                <Editor key={chosen.id} item={chosen} items={items} config={config} onOpen={onOpen} onClose={() => onOpen(null)} />
+                {listed.length > 1 && at >= 0 && (
+                  <nav aria-label="Other work" className="flex items-center justify-center gap-2">
+                    <Button variant="outline" size="icon-sm" aria-label="The one before" disabled={at === 0} onClick={() => step(-1)}>
+                      <ChevronLeft />
+                    </Button>
+                    <div className="flex max-w-[60vw] gap-1 overflow-x-auto py-1">
+                      {listed.slice(Math.max(0, at - 5), at + 6).map((i) => (
+                        <button
+                          key={i.id}
+                          type="button"
+                          aria-label={`Show ${i.prompt ?? i.fileName}`}
+                          aria-current={i.id === chosen.id}
+                          className={cn('size-11 shrink-0 overflow-hidden rounded-md border bg-muted opacity-60 transition hover:opacity-100', i.id === chosen.id && 'opacity-100 ring-2 ring-primary')}
+                          onClick={() => onOpen(i.id)}
+                        >
+                          {i.kind === 'picture' || i.thumb ? <img src={thumbUrl(i)} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-[10px]">{i.kind}</span>}
+                        </button>
+                      ))}
+                    </div>
+                    <Button variant="outline" size="icon-sm" aria-label="The one after" disabled={at === listed.length - 1} onClick={() => step(1)}>
+                      <ChevronRight />
+                    </Button>
+                  </nav>
+                )}
+              </>
+            )
+          )}
+        </DialogContent>
+      </Dialog>
+  )
+}
+
+/** What a list of jobs still going or failed is for one kind of result. */
+export function useMediaJobs() {
+  const queryClient = useQueryClient()
+  const jobs = useQuery(mediaJobsQuery)
+  const seen = useRef(new Map<string, MediaJob['status']>())
+  const [hidden, setHidden] = useState<string[]>([])
+  // Work that finishes: what it made comes into the results and the gallery.
+  useEffect(() => {
+    let done = false
+    for (const j of jobs.data ?? []) {
+      const was = seen.current.get(j.id)
+      if (was === 'working' && j.status !== 'working') done = true
+      seen.current.set(j.id, j.status)
+    }
+    if (done) {
+      void queryClient.invalidateQueries({ queryKey: ['media', 'items'] })
+      void queryClient.invalidateQueries({ queryKey: ['media', 'vector'] })
+      void queryClient.invalidateQueries({ queryKey: mediaConfigQuery.queryKey })
+    }
+  }, [jobs.data, queryClient])
+  return {
+    going: (kind: Shown) => (jobs.data ?? []).filter((j) => j.status === 'working' && (kind === 'all' || kind === kindOf(j.action))),
+    failures: (jobs.data ?? [])
+      .filter((j) => j.status === 'failed' && !hidden.includes(j.id))
+      .map((j) => (
+        <Alert key={j.id} variant="destructive" className="flex items-start gap-2">
+          <span className="min-w-0 flex-1">{j.error}</span>
+          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setHidden([...hidden, j.id])}>
+            <X />
+          </Button>
+        </Alert>
+      )),
+  }
+}
+
+/** The places the work going on will take: one for each thing it makes. */
+export const workingTiles = (going: MediaJob[], row: number) =>
+  going.flatMap((j) => Array.from({ length: j.action === 'make' || j.action === 'vary' ? j.count : 1 }, (_, i) => <WorkingTile key={`${j.id}-${i}`} job={j} row={row} />))

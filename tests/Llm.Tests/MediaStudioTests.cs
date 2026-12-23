@@ -389,6 +389,43 @@ public sealed class MediaStudioTests(AppFixture app)
     }
 
     [Fact]
+    public async Task What_a_person_adds_beyond_the_words_reaches_the_servers_within_their_bounds()
+    {
+        var library = Directory.CreateTempSubdirectory("media-extra-");
+        Make3dFiles(library);
+        var server = new FakeSd();
+        var studio = new FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("extra_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var (b, _, _) = await PersonAsync(f);
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "make", prompt = "x", detail = "huge" }));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "make", prompt = "x", negative = new string('n', 1001) }));
+
+            await DoneAsync(f, b, new { action = "make", prompt = "A cup of tea", width = 64, height = 64, negative = "people", detail = "fine", seed = 7 });
+            var drawn = server.Asked.Last(a => a.Path == "/sdcpp/v1/img_gen").Body;
+            Assert.Equal(7, drawn["seed"]!.GetValue<long>());
+            Assert.EndsWith("people", drawn["negative_prompt"]!.GetValue<string>());
+
+            await DoneAsync(f, b, new { action = "speak", prompt = "Hello.", pace = 5.0, variation = 0.0 });
+            var said = studio.Asked.Last(a => a.Path == "/v1/speak").Body!;
+            Assert.Equal((1.0, 0.3), (said["cfg_weight"]!.GetValue<double>(), said["temperature"]!.GetValue<double>()));
+
+            await DoneAsync(f, b, new { action = "music", prompt = "folk", detail = "draft", seed = 9 });
+            var tune = studio.Asked.Last(a => a.Path == "/v1/music").Body!;
+            Assert.Equal((40, 9L), (tune["steps"]!.GetValue<int>(), tune["seed"]!.GetValue<long>()));
+        }
+        finally
+        {
+            library.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task The_studio_server_takes_a_background_away_speaks_in_a_voice_the_person_may_use_and_makes_music()
     {
         var library = Directory.CreateTempSubdirectory("media-studio-");

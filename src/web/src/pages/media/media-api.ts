@@ -7,6 +7,8 @@ export interface MediaConfig {
   /** The picture model this person may use here; null: none (the studio cannot make pictures). */
   picture: string | null
   video: string | null
+  /** Whether the picture model takes words to leave out (one guided only by the words ignores them). */
+  avoidPicture?: boolean
   /** Whether pictures can be enlarged (the picture server has its upscaler). */
   enlarge: boolean
   /** The studio server's: a picture's background taken away, speech in a voice from a sample, music. */
@@ -70,6 +72,16 @@ export interface MediaJobRequest {
   picture?: string
   mask?: string
   lyrics?: string
+  /** Words for what to leave out of a picture or a clip. */
+  negative?: string
+  /** How much work goes into it; normal when left out. */
+  detail?: 'draft' | 'fine'
+  seed?: number
+  /** 3D: at most this many faces. */
+  faces?: number
+  /** Speech: how fast it keeps to the pace (0.2 to 1), and how much each take differs (0.3 to 1.3). */
+  pace?: number
+  variation?: number
   /** Speak in the voice of this sound file of the person's, with their word that they may (consent). */
   voiceId?: string
   consent?: boolean
@@ -134,7 +146,7 @@ export const actionNames: Record<MediaAction, string> = {
   speak: 'Spoken',
   music: 'Music',
   model3d: 'A 3D model',
-  process: 'Made in the node studio',
+  process: 'Made in a builder graph',
   story: 'A video',
   draw: 'Drawn as SVG',
   trace: 'Traced into SVG',

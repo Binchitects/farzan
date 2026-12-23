@@ -75,12 +75,12 @@ public sealed class StudioServer(IHttpClientFactory http)
     }
 
     /// <summary>The object in a picture as a 3D model (GLB) by a model of the library, its faces at most this many; and how many it has.</summary>
-    public async Task<(byte[] Glb, int Faces)> Model3dAsync(byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct)
+    public async Task<(byte[] Glb, int Faces)> Model3dAsync(byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct, long? seed = null)
     {
         using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/3d",
             new JsonObject
             {
-                ["image"] = Convert.ToBase64String(picture), ["engine"] = model.Engine, ["folder"] = model.Folder, ["gpu_mb"] = Models.Models3d.NeedMb(model), ["faces"] = faces,
+                ["image"] = Convert.ToBase64String(picture), ["engine"] = model.Engine, ["folder"] = model.Folder, ["gpu_mb"] = Models.Models3d.NeedMb(model), ["faces"] = faces, ["seed"] = seed,
             }, ct);
         if (!res.IsSuccessStatusCode)
         {
@@ -108,9 +108,9 @@ public sealed class StudioServer(IHttpClientFactory http)
     }
 
     /// <summary>The text spoken, as an MP3, in the voice of <paramref name="sample"/> (an MP3 or WAV of the voice), or the model's own; and its length.</summary>
-    public async Task<(byte[] Mp3, double Seconds)> SpeakAsync(string text, byte[]? sample, double exaggeration, CancellationToken ct)
+    public async Task<(byte[] Mp3, double Seconds)> SpeakAsync(string text, byte[]? sample, double exaggeration, CancellationToken ct, double? pace = null, double? variation = null)
     {
-        var body = new JsonObject { ["text"] = text, ["exaggeration"] = exaggeration };
+        var body = new JsonObject { ["text"] = text, ["exaggeration"] = exaggeration, ["cfg_weight"] = pace, ["temperature"] = variation };
         if (sample is not null)
         {
             body["voice"] = Convert.ToBase64String(sample);
@@ -120,9 +120,9 @@ public sealed class StudioServer(IHttpClientFactory http)
     }
 
     /// <summary>Music from a description and lyrics ("[instrumental]" when none), as an MP3, and its length.</summary>
-    public async Task<(byte[] Mp3, double Seconds)> MusicAsync(string prompt, string? lyrics, double seconds, CancellationToken ct)
+    public async Task<(byte[] Mp3, double Seconds)> MusicAsync(string prompt, string? lyrics, double seconds, CancellationToken ct, int? steps = null, long? seed = null)
     {
-        var body = new JsonObject { ["prompt"] = prompt, ["lyrics"] = lyrics ?? "", ["seconds"] = seconds };
+        var body = new JsonObject { ["prompt"] = prompt, ["lyrics"] = lyrics ?? "", ["seconds"] = seconds, ["steps"] = steps, ["seed"] = seed };
         using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/music", body, ct);
         return (await BytesAsync(res, ct), SecondsOf(res));
     }

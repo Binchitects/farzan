@@ -26,12 +26,11 @@ test('an SVG of one’s own is made safe, its part picked on the stage and given
   for (const i of await list()) before.add(i.id)
   const name = `harbour-${Date.now() % 100000}`
   try {
-    await page.goto('/media')
-    await page.getByRole('radiogroup', { name: 'Make' }).getByRole('radio', { name: 'Vector' }).click()
+    await page.goto('/media/vector')
     await page.getByLabel('An SVG file').setInputFiles({ name: `${name}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(scene) })
     await expect(page.getByText(`${name}.svg is in the studio, made safe`, { exact: false })).toBeVisible()
 
-    const gallery = page.getByRole('list', { name: 'Your pictures, drawings and clips' })
+    const gallery = page.getByRole('list', { name: 'What you made' })
     await gallery.getByRole('button', { name: `Uploaded: ${name}` }).click()
     const dialog = page.getByRole('dialog')
     const stage = dialog.frameLocator('iframe[title="The drawing"]')
@@ -72,11 +71,10 @@ test('an illustration from words comes in named parts that move as asked, and is
   for (const i of await list()) before.add(i.id)
   const words = `a red fox sitting under a crescent moon, stars around (e2e ${Date.now() % 100000})`
   try {
-    await page.goto('/media')
-    await page.getByRole('radiogroup', { name: 'Make' }).getByRole('radio', { name: 'Vector' }).click()
+    await page.goto('/media/vector')
     await page.getByLabel('Describe it, and how it moves').fill(words)
     await page.getByRole('button', { name: /Make it/ }).click()
-    const gallery = page.getByRole('list', { name: 'Your pictures, drawings and clips' })
+    const gallery = page.getByRole('list', { name: 'What you made' })
     const drawing = gallery.getByRole('button', { name: `Traced into SVG: ${words}` })
     await expect(drawing).toBeVisible({ timeout: 300_000 })
     await drawing.click()

@@ -39,23 +39,24 @@ describe('media studio', () => {
         return { status: 202, json: jobs[0] }
       },
     })
-    renderApp('/media')
-    const gallery = await screen.findByRole('list', { name: 'Your pictures, drawings and clips' })
+    renderApp('/media/picture')
+    const gallery = await screen.findByRole('list', { name: 'What you made' })
     expect(within(gallery).getAllByRole('button')).toHaveLength(3)
-    expect(within(gallery).getByRole('button', { name: 'Set moving: The fox looks up' })).toHaveTextContent('3 s')
     expect(screen.getByText('You have had 50 pictures drawn today.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText('You have had 50 pictures drawn today.')).toBeNull()
 
     await userEvent.type(screen.getByLabelText('Describe a picture'), 'A lighthouse at dusk')
-    await userEvent.click(screen.getByRole('radio', { name: 'Wide' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Wide 16:9' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Two' }))
     await userEvent.click(screen.getByRole('button', { name: /Make it/ }))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/media/jobs')?.body).toEqual({ action: 'make', prompt: 'A lighthouse at dusk', count: 2, width: 1024, height: 576 }))
     // Two places in the gallery, saying what it does.
     expect(await within(gallery).findAllByText('Waiting for its turn on the GPU…')).toHaveLength(2)
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Clips' }))
+    // The gallery is its own page.
+    await userEvent.click(screen.getByRole('link', { name: 'Gallery' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Clips' }))
     await waitFor(() => expect(calls.some((c) => c.path === '/api/media/items?kind=video')).toBe(true))
   })
 
@@ -68,7 +69,7 @@ describe('media studio', () => {
       'DELETE /api/media/items/i2': () => ({ status: 204 }),
       'POST /api/media/graphs': () => ({ status: 201, json: { id: 'g1' } }),
     })
-    renderApp('/media')
+    renderApp('/media/gallery')
     const gallery = await screen.findByRole('list', { name: 'Your pictures, drawings and clips' })
     const search = screen.getByRole('searchbox', { name: 'Search your work' })
     await userEvent.type(search, 'blue hat')
@@ -86,7 +87,7 @@ describe('media studio', () => {
     await userEvent.click(within(gallery).getByRole('button', { name: 'Changed: Give it a blue hat' }))
     await userEvent.click(await screen.findByRole('button', { name: 'The one after' }))
     expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'A red fox in the snow' })).toBeInTheDocument()
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open in node studio' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open in Media Builder Graph' }))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST' && c.path === '/api/media/graphs')?.body).toMatchObject({ doc: { nodes: [{ type: 'picture', params: { item: 'i1' } }] } }),
     )
@@ -100,7 +101,7 @@ describe('media studio', () => {
       'POST /api/media/jobs': (body) => ({ status: 202, json: job({ action: (body as MediaJob).action }) }),
       'DELETE /api/media/items/i2': () => ({ status: 204 }),
     })
-    renderApp('/media')
+    renderApp('/media/gallery')
     await userEvent.click(await screen.findByRole('button', { name: 'Changed: Give it a blue hat' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Give it a blue hat' })).toBeInTheDocument()
@@ -134,7 +135,7 @@ describe('media studio', () => {
       'GET /api/media/items': () => ({ json: { items: [fox], more: false } }),
       'GET /api/media/jobs': () => ({ json: [] }),
     })
-    renderApp('/media')
+    renderApp('/media/gallery')
     await userEvent.click(await screen.findByRole('button', { name: 'Made from words: A red fox in the snow' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByRole('tab', { name: 'Move' })).toBeNull()
@@ -150,9 +151,8 @@ describe('media studio', () => {
       'GET /api/media/jobs': () => ({ json: [] }),
       'POST /api/media/jobs': (body) => ({ status: 202, json: job({ action: (body as MediaJob).action }) }),
     })
-    renderApp('/media')
-    await userEvent.click(await screen.findByRole('radio', { name: 'Speech' }))
-    await userEvent.type(screen.getByLabelText('What to say'), 'Welcome to the lunch club.')
+    renderApp('/media/speech')
+    await userEvent.type(await screen.findByLabelText('What to say'), 'Welcome to the lunch club.')
     await userEvent.click(screen.getByRole('radio', { name: 'A voice from a sample' }))
     const speak = screen.getByRole('button', { name: /Speak it/ })
     expect(speak).toBeDisabled()
@@ -165,13 +165,14 @@ describe('media studio', () => {
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'speak', prompt: 'Welcome to the lunch club.', exaggeration: 0.5, voiceId: 'att-me.mp3', consent: true }),
     )
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Music' }))
-    await userEvent.type(screen.getByLabelText('Describe the music'), 'lo-fi piano, rain')
+    await userEvent.click(screen.getByRole('link', { name: 'Music' }))
+    await userEvent.type(await screen.findByLabelText('Describe the music'), 'lo-fi piano, rain')
     await userEvent.click(screen.getByRole('radio', { name: '1 min' }))
     await userEvent.click(screen.getByRole('button', { name: /Make the music/ }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({ action: 'music', prompt: 'lo-fi piano, rain', seconds: 60 }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Made from words: A red fox in the snow' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Gallery' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Made from words: A red fox in the snow' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('tab', { name: 'Cut out' }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Take the background away/ }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({ action: 'cutout', sourceId: 'i1', width: 1024, height: 768 }))
@@ -202,9 +203,8 @@ describe('media studio', () => {
         return { status: 202, json: story }
       },
     })
-    renderApp('/media')
-    await userEvent.click(await screen.findByRole('radio', { name: 'Video' }))
-    await userEvent.type(screen.getByLabelText('What the video is about'), 'A fox in winter')
+    renderApp('/media/video')
+    await userEvent.type(await screen.findByLabelText('What the video is about'), 'A fox in winter')
     await userEvent.click(screen.getByRole('radio', { name: '3 shots' }))
     await userEvent.click(screen.getByRole('button', { name: /Write the storyboard/ }))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/media/stories')?.body).toEqual({ brief: 'A fox in winter', shots: 3 }))
@@ -222,5 +222,64 @@ describe('media studio', () => {
     })
     expect(await within(dialog).findByText(/Drawing shot 1 of 2/)).toBeInTheDocument()
     expect(within(dialog).getAllByLabelText('What the narrator says')[0]).toBeDisabled()
+  })
+
+  it('has a card for each module on its front page, and each page takes its own controls', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/media': () => ({ json: { ...config, avoidPicture: true, model3d: true, voice: false } }),
+      'GET /api/media/items': () => ({ json: { items: [fox], more: false } }),
+      'GET /api/media/jobs': () => ({ json: [] }),
+      'POST /api/media/jobs': (body) => ({ status: 202, json: job({ action: (body as MediaJob).action }) }),
+    })
+    renderApp('/media')
+    const cards = await screen.findByRole('list', { name: 'What to make' })
+    expect(within(cards).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/media/picture', '/media/video', '/media/music', '/media/3d', '/media/graphs'])
+
+    await userEvent.click(within(cards).getByRole('link', { name: /Picture/ }))
+    await userEvent.type(await screen.findByLabelText('Describe a picture'), 'A kettle')
+    await userEvent.click(screen.getByRole('radio', { name: 'Watercolour' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fine-tune' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Golden hour' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Fine, slower' }))
+    await userEvent.type(screen.getByLabelText('Seed'), '7')
+    await userEvent.type(screen.getByLabelText('Leave out'), 'people')
+    await userEvent.click(screen.getByRole('button', { name: /Make it/ }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'make', prompt: 'A kettle, watercolour, golden hour', count: 1, width: 1024, height: 1024, detail: 'fine', seed: 7, negative: 'people' }),
+    )
+
+    await userEvent.click(screen.getByRole('link', { name: 'Music' }))
+    await userEvent.type(await screen.findByLabelText('Describe the music'), 'folk')
+    await userEvent.click(screen.getByRole('button', { name: 'calm' }))
+    await userEvent.click(screen.getByRole('button', { name: 'chorus' }))
+    await userEvent.click(screen.getByRole('button', { name: /Make the music/ }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({ action: 'music', prompt: 'folk, calm', lyrics: '[chorus]', seconds: 30 }))
+
+    await userEvent.click(screen.getByRole('link', { name: '3D' }))
+    await userEvent.type(await screen.findByLabelText('Describe one thing'), 'A mug')
+    await userEvent.click(screen.getByRole('button', { name: 'Fine-tune' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Dense, 500k' }))
+    await userEvent.click(screen.getByRole('button', { name: /Make the model/ }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({ action: 'model3d', prompt: 'A mug', model: '', faces: 500000 }))
+
+    await userEvent.click(screen.getByRole('link', { name: 'Video' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Clip from a picture' }))
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Start from a picture' })).getByRole('radio', { name: 'A red fox in the snow' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Push in' }))
+    await userEvent.click(screen.getByRole('button', { name: /Make the clip/ }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({ action: 'move', sourceId: 'i1', width: 1024, height: 768, prompt: 'slow push in', seconds: 3 }))
+  })
+
+  it('builds a graph from a sentence and opens it', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/media': () => ({ json: config }),
+      'GET /api/media/graphs': () => ({ json: [] }),
+      'GET /api/media/graphs/nodes': () => ({ json: [] }),
+      'POST /api/media/graphs/make': () => ({ status: 201, json: { id: 'g9', name: 'Mug shots' } }),
+    })
+    renderApp('/media/graphs')
+    await userEvent.type(await screen.findByLabelText('What the graph should make'), 'Three mug shots')
+    await userEvent.click(screen.getByRole('button', { name: /Build the graph/ }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/media/graphs/make')?.body).toEqual({ words: 'Three mug shots' }))
   })
 })

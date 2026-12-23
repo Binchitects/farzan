@@ -308,7 +308,7 @@ async def model3d(request: Request):
         folder = os.path.normpath(str(body.get("folder") or "studio/" + engine))
         need = int(body.get("gpu_mb") or 6500)
         faces = min(max(int(body.get("faces") or 200_000), 1_000), 1_000_000)
-        seed = int(body.get("seed") or 42)
+        seed = int(body["seed"]) if body.get("seed") is not None else 42
     except Exception:
         return _error(400, "Send JSON: image (base64), engine (triposr or triposg), folder (in the model library, under studio/) and, if wanted, faces.")
     if engine not in ENGINES_3D:
@@ -545,6 +545,9 @@ async def speak(request: Request):
     if not text or len(text) > MAX_TEXT:
         return _error(400, f"Say what to speak, in at most {MAX_TEXT:,} characters.")
     exaggeration = min(1.5, max(0.25, float(body.get("exaggeration") or 0.5)))
+    # How closely it keeps to the voice's pace (lower: slower), and how much each take differs.
+    cfg_weight = min(1.0, max(0.2, float(body.get("cfg_weight") or 0.5)))
+    temperature = min(1.3, max(0.3, float(body.get("temperature") or 0.8)))
     sample = None
     if body.get("voice"):
         try:
@@ -577,7 +580,7 @@ async def speak(request: Request):
             parts = []
             gap = np.zeros(int(model.sr * 0.18), dtype=np.float32)
             for piece in _pieces(text):
-                wav = model.generate(piece, exaggeration=exaggeration, cfg_weight=0.5)
+                wav = model.generate(piece, exaggeration=exaggeration, cfg_weight=cfg_weight, temperature=temperature)
                 parts.extend([wav.squeeze(0).float().cpu().numpy(), gap])
             return np.concatenate(parts[:-1]) if parts else gap, model.sr
         finally:
@@ -603,7 +606,7 @@ async def music(request: Request):
         return _error(400, f"The lyrics are longer than {MAX_LYRICS:,} characters.")
     seconds = min(MAX_SECONDS, max(5.0, float(body.get("seconds") or 30)))
     steps = min(100, max(20, int(body.get("steps") or 60)))
-    seed = int(body.get("seed") or int.from_bytes(os.urandom(4), "little"))
+    seed = int(body["seed"]) if body.get("seed") is not None else int.from_bytes(os.urandom(4), "little")
 
     def run(model):
         out = tempfile.mkdtemp()
