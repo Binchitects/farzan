@@ -60,6 +60,20 @@ public sealed class StudioServer(IHttpClientFactory http)
         }
     }
 
+    /// <summary>A picture worked on without a model (sizes, colour, filters, two into one): a PNG.</summary>
+    public async Task<byte[]> PixelsAsync(string op, IReadOnlyList<(byte[] Data, string Type)> pictures, JsonObject settings, CancellationToken ct)
+    {
+        using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/pixels",
+            new JsonObject { ["op"] = op, ["pictures"] = new JsonArray([.. pictures.Select(p => (JsonNode)Convert.ToBase64String(p.Data))]), ["params"] = settings }, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            var said = await res.Content.ReadAsStringAsync(ct);
+            throw new SdServer.SdException(said.StartsWith('{') && JsonNode.Parse(said)?["error"]?.ToString() is { } why ? why
+                : res.StatusCode == System.Net.HttpStatusCode.NotFound ? "the studio server is from an older release: update it." : $"The studio server answered {(int)res.StatusCode}.");
+        }
+        return await res.Content.ReadAsByteArrayAsync(ct);
+    }
+
     /// <summary>The object in a picture as a 3D model (GLB) by a model of the library, its faces at most this many; and how many it has.</summary>
     public async Task<(byte[] Glb, int Faces)> Model3dAsync(byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct)
     {

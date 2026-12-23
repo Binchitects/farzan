@@ -24,7 +24,7 @@ namespace Llm.Api.Media;
 public sealed record MediaJobRequest(string? Action, string? Prompt, Guid? SourceId, int? Count, int? Width, int? Height, double? Strength, int? Seconds,
     string? Picture, string? Mask, string? Lyrics = null, Guid? VoiceId = null, bool Consent = false, double? Exaggeration = null,
     string? Style = null, string? Trace = null, string? Format = null, int? Side = null, int? Fps = null, string? Background = null, double? Length = null,
-    string? Animate = null, string? Model = null);
+    string? Animate = null, string? Model = null, long? Seed = null);
 
 public sealed record MediaUpload(Guid AttachmentId);
 
@@ -385,6 +385,10 @@ public static class MediaEndpoints
             return No(429, "action", $"You have {MediaJobs.MostGoing} pieces of work going: wait for one to finish.");
         }
         var options = new Dictionary<string, object?>();
+        if (body.Seed is { } seed and >= 0 and <= uint.MaxValue)
+        {
+            options["seed"] = seed;
+        }
         if (body.Width is { } w && body.Height is { } h)
         {
             options["width"] = Math.Clamp(w, 64, 4096);

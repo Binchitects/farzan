@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Llm.Api.Access;
+using Llm.Core.Chat;
 using Llm.Core.Data;
 using Llm.Core.Identity;
 using Llm.Core.Media;
@@ -189,13 +190,25 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
                 {
                     inputs[port.Name] = from;
                 }
-                else if (port.Required && !(GraphModel.SettingStands(kind, port) && node.Params.GetValueOrDefault("prompt", "").Trim().Length > 0))
+                else if (port.Required && node.Params.GetValueOrDefault(GraphModel.Off) != "1" && !(GraphModel.SettingStands(kind, port) && node.Params.GetValueOrDefault(port.Name, "").Trim().Length > 0))
                 {
                     throw new Refused($"{label} needs something linked to {port.Name}.");
                 }
             }
             var hash = GraphModel.Hash(node, inputs.Select(i => (i.Key, i.Value.Hash)));
             var started = clock.GetUtcNow();
+            // Switched off: passed by. What it takes of the type it gives goes on unchanged.
+            if (node.Params.GetValueOrDefault(GraphModel.Off) == "1")
+            {
+                var through = kind.In.Where(p => kind.Out.Any(o => o.Type == p.Type)).Select(p => inputs.GetValueOrDefault(p.Name)).FirstOrDefault(v => v is not null);
+                if (through is not null)
+                {
+                    values[node.Id] = through;
+                }
+                states[node.Id] = new GraphNodeState(Left, null, through?.Items, through?.Text);
+                await SaveAsync(db, run, states);
+                return;
+            }
             if (!run.Fresh && cache.TryGetValue(node.Id, out var had) && had.Hash == hash && await StillThereAsync(db, me, had.Items))
             {
                 values[node.Id] = new GraphValue(had.Items, had.Text, hash);
@@ -207,7 +220,15 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             await SaveAsync(db, run, states);
             GraphValue value;
             Guid? jobId = null;
-            if (kind.Action is null)
+            if (kind.Op is not null)
+            {
+                value = await ToolAsync(sp, db, me, node, kind, inputs, hash, label);
+            }
+            else if (node.Type == "write")
+            {
+                value = await WrittenAsync(sp, me, node, inputs, hash, label);
+            }
+            else if (kind.Action is null)
             {
                 value = await HeldAsync(db, me, node, kind, inputs, hash);
             }
@@ -228,16 +249,18 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
     private static async Task<bool> StillThereAsync(AppDbContext db, AppUser me, IReadOnlyList<Guid> items) =>
         items.Count == 0 || await db.MediaItems.AsNoTracking().CountAsync(i => i.OwnerId == me.Id && items.Contains(i.Id)) == items.Count;
 
-    /// <summary>A node that makes nothing: its words, the item picked from the gallery, or what flows through a result.</summary>
+    /// <summary>A node no model works for: its words, the item picked from the gallery, words worked on, or what flows through.</summary>
     private static async Task<GraphValue> HeldAsync(AppDbContext db, AppUser me, GraphNode node, GraphNodeKind kind, Dictionary<string, GraphValue> inputs, string hash)
     {
-        if (node.Type == "text")
-        {
-            return new GraphValue([], node.Params.GetValueOrDefault("text", ""), hash);
-        }
+        string Setting(string key) => node.Params.GetValueOrDefault(key, "");
+        string Linked(string port) => inputs.GetValueOrDefault(port)?.Text ?? "";
+        GraphValue Words(string text) => text.Length > GraphModel.MostParam * 2
+            ? throw new Refused($"{kind.Label} ({node.Id}): the words are longer than {GraphModel.MostParam * 2:N0} characters.")
+            : new GraphValue([], text, hash);
+
         if (kind.Item is { } type)
         {
-            if (!Guid.TryParse(node.Params.GetValueOrDefault("item", ""), out var id))
+            if (!Guid.TryParse(Setting("item"), out var id))
             {
                 throw new Refused($"{kind.Label} ({node.Id}): choose what from the gallery.");
             }
@@ -248,8 +271,142 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             }
             return new GraphValue([id], null, hash);
         }
-        var from = inputs.GetValueOrDefault("in");
-        return new GraphValue(from?.Items ?? [], from?.Text, hash);
+        switch (node.Type)
+        {
+            case "text":
+                return Words(Setting("text"));
+            case "join":
+                var between = Setting("between");
+                return Words(string.Join(between.Length > 0 ? between : ", ", new[] { Linked("a"), Linked("b"), Linked("c") }.Where(x => x.Length > 0)));
+            case "template":
+                return Words(Setting("template").Replace("{a}", Linked("a"), StringComparison.Ordinal).Replace("{b}", Linked("b"), StringComparison.Ordinal));
+            case "replace":
+                return Words(Setting("find") is { Length: > 0 } find ? Linked("in").Replace(find, Setting("with"), StringComparison.OrdinalIgnoreCase) : Linked("in"));
+            case "choose":
+                var lines = (Linked("in") is { Length: > 0 } given ? given : Setting("lines")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (lines.Length == 0)
+                {
+                    throw new Refused($"{kind.Label} ({node.Id}): write the choices, one on each line.");
+                }
+                var number = int.TryParse(Setting("number"), out var n) ? Math.Clamp(n, 1, lines.Length) - 1 : Random.Shared.Next(lines.Length);
+                return Words(lines[number]);
+            case "style":
+                var said = Linked("prompt") is { Length: > 0 } linked ? linked : Setting("prompt");
+                var extra = new[] { Setting("medium"), Setting("light"), Setting("shot") }.Where(x => x.Length > 0 && x != "any");
+                return Words(string.Join(", ", new[] { said.Trim() }.Concat(extra).Where(x => x.Length > 0)));
+            case "pick":
+                var items = inputs.GetValueOrDefault("in")?.Items ?? [];
+                var at = int.TryParse(Setting("number"), out var pick) ? pick : 1;
+                return at >= 1 && at <= items.Count ? new GraphValue([items[at - 1]], null, hash)
+                    : throw new Refused($"{kind.Label} ({node.Id}): there is no number {at}; {items.Count} came in.");
+            case "note":
+                return new GraphValue([], null, hash);
+            default:
+                var from = inputs.GetValueOrDefault("in");
+                return new GraphValue(from?.Items ?? [], from?.Text, hash);
+        }
+    }
+
+    private static readonly Dictionary<string, string> Tasks = new(StringComparer.Ordinal)
+    {
+        ["improve a picture prompt"] = "Rewrite the words as one vivid prompt for a picture model: the subject, the setting, the light, the style. At most 80 words.",
+        ["translate to English"] = "Translate the words into plain English.",
+        ["describe a scene for a clip"] = "Describe, in at most 50 words, what moves in a short clip of this scene.",
+        ["write song lyrics"] = "Write short song lyrics about this, with [verse] and [chorus] lines.",
+        ["write narration"] = "Write a short narration to be read aloud over this, at most 80 words.",
+        ["my own instruction"] = "",
+    };
+
+    /// <summary>Words the person's chat model writes, as any question of theirs: their safeguards, credit and policy apply.</summary>
+    private static async Task<GraphValue> WrittenAsync(IServiceProvider sp, AppUser me, GraphNode node, Dictionary<string, GraphValue> inputs, string hash, string label)
+    {
+        var words = inputs.GetValueOrDefault("in")?.Text is { Length: > 0 } linked ? linked : node.Params.GetValueOrDefault("text", "");
+        var task = node.Params.GetValueOrDefault("task", "") is { Length: > 0 } chosen ? chosen : "improve a picture prompt";
+        var instruction = $"{Tasks.GetValueOrDefault(task, "")} {node.Params.GetValueOrDefault("instruction", "")}".Trim();
+        if (words.Trim().Length == 0 || instruction.Length == 0)
+        {
+            throw new Refused($"{label} needs words to work on{(instruction.Length == 0 ? " and an instruction" : "")}.");
+        }
+        var asked = await sp.GetRequiredService<Chat.OneQuestion>()
+            .AskAsync(me, words, instruction + " Answer with the result only, nothing before or after it.", null, 800, "graph", CancellationToken.None);
+        return asked.Text?.Trim() is { Length: > 0 } text
+            ? new GraphValue([], text.Trim('"'), hash)
+            : throw new Refused($"{label}: {(asked.Problem is { } problem ? ProblemText(problem) : "the model answered nothing.")}");
+    }
+
+    /// <summary>A picture worked on by the studio server without a model, kept in the gallery: the person's room and safeguards apply.</summary>
+    private static async Task<GraphValue> ToolAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, GraphNodeKind kind, Dictionary<string, GraphValue> inputs,
+        string hash, string label)
+    {
+        if (!await sp.GetRequiredService<Operations.Modules>().HasAsync(kind.Module!))
+        {
+            throw new Refused($"{label} needs the studio server, which this install does not run.");
+        }
+        var pictures = new List<(byte[] Data, string Type)>();
+        var sources = new List<MediaItem>();
+        foreach (var port in kind.In.Where(p => p.Type == GraphModel.Picture))
+        {
+            if (inputs.GetValueOrDefault(port.Name)?.Items is not { Count: > 0 } items)
+            {
+                continue;
+            }
+            var source = await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == items[0] && i.OwnerId == me.Id)
+                ?? throw new Refused($"{label}: a picture it works on is gone.");
+            var file = await db.ChatAttachments.AsNoTracking().Where(a => a.Id == source.AttachmentId).Select(a => new { a.Data, a.ContentType }).SingleOrDefaultAsync();
+            pictures.Add((file?.Data ?? throw new Refused($"{label}: a picture it works on is gone."), file.ContentType));
+            sources.Add(source);
+        }
+        var settings = new JsonObject();
+        foreach (var setting in kind.Settings)
+        {
+            settings[setting.Key] = node.Params.GetValueOrDefault(setting.Key, "") is { Length: > 0 } given ? given : setting.Default ?? "";
+        }
+        if (inputs.GetValueOrDefault("words")?.Text is { Length: > 0 } linked)
+        {
+            settings["words"] = linked;
+        }
+        if (settings["words"]?.GetValue<string>() is { Length: > 0 } words)
+        {
+            var verdict = await sp.GetRequiredService<Safeguards.Safeguards>().CheckMessageAsync(me, words, 0, false, null, CancellationToken.None);
+            if (!verdict.Allowed)
+            {
+                throw new Refused(verdict.Reason ?? "A rule here stopped these words.");
+            }
+            settings["words"] = verdict.Text ?? words;
+        }
+        byte[] data;
+        try
+        {
+            data = await sp.GetRequiredService<StudioServer>().PixelsAsync(kind.Op!, pictures, settings, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is SdServer.SdException or HttpRequestException)
+        {
+            throw new Refused($"{label}: {(ex is HttpRequestException ? "the studio server does not answer." : ex.Message)}");
+        }
+        if (await sp.GetRequiredService<Storage.StorageQuotas>().RefusalAsync(me.Id, data.Length, CancellationToken.None) is { } noRoom)
+        {
+            throw new Refused(noRoom);
+        }
+        // Worked on what a model made: it stays marked as such (AI Act Art. 50(2)).
+        if (sources.Any(s => s.Action != "upload"))
+        {
+            data = AiMark.Mark(data, "image/png", composite: true);
+        }
+        var size = Png.SizeOf(data);
+        var attachment = new ChatAttachment
+        {
+            UserId = me.Id, FileName = $"{kind.Op}.png", ContentType = "image/png", Size = data.Length, Kind = "image", Data = data, Text = "", Origin = "picture",
+        };
+        var item = new MediaItem
+        {
+            OwnerId = me.Id, AttachmentId = attachment.Id, Kind = MediaItem.Picture, Action = "process", Prompt = sources.FirstOrDefault()?.Prompt,
+            ParentId = sources.FirstOrDefault()?.Id, Width = size?.Width, Height = size?.Height, Thumb = MediaJobs.Thumb(data),
+        };
+        db.ChatAttachments.Add(attachment);
+        db.MediaItems.Add(item);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Entries<ChatAttachment>().Where(e => e.Entity.Id == attachment.Id).ToList().ForEach(e => e.State = EntityState.Detached);
+        return new GraphValue([item.Id], null, hash);
     }
 
     private async Task<(Guid Job, GraphValue Value)> JobAsync(IServiceProvider sp, AppDbContext db, AppUser me, MediaGraphRun run, GraphNode node, GraphNodeKind kind,
@@ -258,11 +415,13 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         string Setting(string key) => node.Params.GetValueOrDefault(key, "").Trim();
         double? Number(string key) => double.TryParse(Setting(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : null;
         var words = inputs.GetValueOrDefault("prompt")?.Text is { Length: > 0 } linked ? linked : Setting("prompt");
+        var sung = inputs.GetValueOrDefault("lyrics")?.Text is { Length: > 0 } verses ? verses : Setting("lyrics");
         var picture = inputs.GetValueOrDefault("in")?.Items is { Count: > 0 } firsts ? firsts[0] : Guid.Empty;
         var request = new MediaJobRequest(kind.Action, words.Length > 0 ? words : null, picture == Guid.Empty ? null : picture, Number("count") is { } c ? (int)c : null,
             Number("width") is { } w ? (int)w : null, Number("height") is { } h ? (int)h : null, Number("strength"),
-            Number("seconds") is { } s ? (int)Math.Round(s) : null, null, null, Setting("lyrics") is { Length: > 0 } lyrics ? lyrics : null,
-            Model: Setting("model") is { Length: > 0 } model ? model : null);
+            Number("seconds") is { } s ? (int)Math.Round(s) : null, null, null, sung.Length > 0 ? sung : null,
+            Trace: Setting("trace") is { Length: > 0 } trace ? trace : null, Animate: kind.Action == MediaJob.Trace ? "never" : null,
+            Model: Setting("model") is { Length: > 0 } model ? model : null, Seed: Number("seed") is { } seed and >= 0 ? (long)seed : null);
         var modules = sp.GetRequiredService<Operations.Modules>();
         var access = sp.GetRequiredService<AccessService>();
         MediaJob? job = null;

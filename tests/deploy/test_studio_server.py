@@ -37,7 +37,7 @@ def _stubs() -> dict[str, types.ModuleType]:
     pil = types.ModuleType("PIL")
     pil.Image = types.ModuleType("PIL.Image")
     return {
-        "torch": torch, "fastapi": fastapi, "fastapi.responses": responses, "fastapi.concurrency": concurrency, "three_d": types.ModuleType("three_d"), "numpy": types.ModuleType("numpy"),
+        "torch": torch, "fastapi": fastapi, "fastapi.responses": responses, "fastapi.concurrency": concurrency, "three_d": types.ModuleType("three_d"), "pixels": types.ModuleType("pixels"), "numpy": types.ModuleType("numpy"),
         "soundfile": types.ModuleType("soundfile"), "PIL": pil, "PIL.Image": pil.Image,
     }
 

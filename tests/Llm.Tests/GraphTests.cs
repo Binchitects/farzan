@@ -159,4 +159,62 @@ public sealed class GraphTests(AppFixture app)
             library.Delete(true);
         }
     }
+
+    [Fact]
+    public async Task Words_are_worked_on_written_by_the_chat_model_pictures_worked_on_without_a_model_one_taken_of_many_and_a_node_switched_off_is_passed_by()
+    {
+        var library = Directory.CreateTempSubdirectory("graph-");
+        var server = new MediaStudioTests.FakeSd();
+        var studio = new MediaStudioTests.FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var (b, _, _) = await MediaStudioTests.PersonAsync(f);
+            var doc = JsonDocument.Parse(Doc(
+                [
+                    Node("t", "text", new { text = "a red fox", _title = "Subject" }), Node("o", "choose", new { lines = "in snow\nin grass", number = "2" }),
+                    Node("j", "join"), Node("s", "style", new { medium = "watercolour", light = "any" }), Node("p", "template", new { template = "Poster: {a}" }),
+                    Node("x", "replace", new { find = "poster", with = "Card" }), Node("w", "write"),
+                    Node("m", "make", new { width = "64", height = "64", count = "2", seed = "7" }), Node("k", "pick", new { number = "2" }),
+                    Node("g", "filter", new { filter = "sepia" }), Node("e", "enlarge", new { _off = "1" }), Node("c", "caption"), Node("n", "note", new { text = "why" }),
+                    Node("r", "result"),
+                ],
+                [
+                    Link("t", "j", "out", "a"), Link("o", "j", "out", "b"), Link("j", "s", "out", "prompt"), Link("s", "p", "out", "a"), Link("p", "x"), Link("x", "w"),
+                    Link("s", "m", "out", "prompt"), Link("m", "k"), Link("k", "g"), Link("g", "e"), Link("e", "c"), Link("t", "c", "out", "words"), Link("c", "r"),
+                ])).RootElement;
+            var id = (await b.JsonAsync(await b.PostAsync("/api/media/graphs", new { name = "Fox", doc }))).GetProperty("id").GetGuid();
+
+            var run = await RunAsync(f, b, id);
+            Assert.True(run.GetProperty("status").GetString() == "done", run.GetRawText());
+            var nodes = run.GetProperty("nodes");
+            string Words(string n) => nodes.GetProperty(n).GetProperty("text").GetString()!;
+            Guid Item(string n, int at = 0) => nodes.GetProperty(n).GetProperty("items")[at].GetGuid();
+            Assert.Equal("a red fox, in grass, watercolour", Words("s"));
+            Assert.Equal("Card: a red fox, in grass, watercolour", Words("x"));
+            Assert.NotEmpty(Words("w"));
+            Assert.Contains(server.Asked, a => a.Body["seed"]?.ToString() == "7");
+            Assert.Equal(Item("m", 1), Item("k"));
+            // The switched-off node passes the sepia picture on; the caption takes the linked words.
+            Assert.Equal("skipped", nodes.GetProperty("e").GetProperty("state").GetString());
+            Assert.Equal(Item("g"), Item("e"));
+            var worked = studio.Asked.Where(a => a.Path == "/v1/pixels").Select(a => a.Body!).ToList();
+            Assert.Equal(["filter", "caption"], worked.Select(a => a["op"]!.GetValue<string>()));
+            Assert.Equal("sepia", worked[0]["params"]!["filter"]!.GetValue<string>());
+            Assert.Equal("a red fox", worked[1]["params"]!["words"]!.GetValue<string>());
+            var made = await MediaStudioTests.ItemAsync(b, Item("c"));
+            Assert.Equal("process", made.GetProperty("action").GetString());
+
+            var again = await RunAsync(f, b, id);
+            Assert.Equal("cached", again.GetProperty("nodes").GetProperty("c").GetProperty("state").GetString());
+        }
+        finally
+        {
+            library.Delete(true);
+        }
+    }
 }

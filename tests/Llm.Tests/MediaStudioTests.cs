@@ -328,6 +328,11 @@ public sealed class MediaStudioTests(AppFixture app)
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(RgbaPng(picture)) };
             }
             Asked.Enqueue((path, JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)) as JsonObject));
+            if (path == "/v1/pixels")
+            {
+                // The first picture back, as the work's result.
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Convert.FromBase64String(Asked.Last().Body!["pictures"]![0]!.GetValue<string>())) };
+            }
             if (Asked.Last().Body?["prompt"]?.ToString() == "break")
             {
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("broken") };

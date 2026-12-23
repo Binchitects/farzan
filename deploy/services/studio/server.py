@@ -11,6 +11,7 @@ encoder) and where the things named are in a picture (CLIPSeg).
     POST /v1/cutout   a picture's bytes   -> image/png, its background transparent
     POST /v1/speak    {"text", "voice", "exaggeration"}                  -> audio/mpeg
     POST /v1/music    {"prompt", "lyrics", "seconds", "steps", "seed"}    -> audio/mpeg
+    POST /v1/pixels   {"op", "pictures": [base64...], "params": {...}}    -> image/png: a picture worked on, no model (pixels.py)
     POST /v1/3d       {"image", "model", "faces", "seed"}                 -> model/gltf-binary: the object in the picture
     POST /v1/speakers {"audio", "segments": [[start, end]...], "speakers"} -> {"speakers": [n...], "count"}: who spoke each
     POST /v1/segment  {"picture", "labels": [...]}  -> {"masks": [png...], "strength": [...]}: where each thing is in a picture (scores, -10 to 6)
@@ -41,6 +42,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from PIL import Image
 
+import pixels
 import three_d
 
 STUDIO_DIR = os.environ.get("STUDIO_DIR", "/models/studio")
@@ -263,6 +265,38 @@ async def cutout(request: Request):
     png = io.BytesIO()
     out.save(png, "PNG", optimize=False, compress_level=6)
     return Response(png.getvalue(), media_type="image/png")
+
+
+@app.post("/v1/pixels")
+async def pictures_work(request: Request):
+    """The node studio's picture work: no model and no GPU, so it waits for nobody's turn."""
+    try:
+        body = await request.json()
+        op, params = str(body["op"]), dict(body.get("params") or {})
+        raw = [base64.b64decode(p, validate=False) for p in body["pictures"]]
+        assert 1 <= len(raw) <= 4 and all(0 < len(r) <= MAX_PICTURE for r in raw)
+    except Exception:
+        return _error(400, "Send JSON: op, pictures (1 to 4, base64, each at most 30 MB) and params.")
+    opened = []
+    for r in raw:
+        try:
+            picture = Image.open(io.BytesIO(r))
+            if max(picture.size) > pixels.MAX_OUT:
+                return _error(400, f"A picture is larger than {pixels.MAX_OUT} pixels a side.")
+            picture.load()
+        except Exception:
+            return _error(400, "This is not a picture this reads (PNG, JPEG, WebP).")
+        opened.append(picture)
+
+    def work() -> bytes:
+        out = io.BytesIO()
+        pixels.apply(op, opened, params).save(out, "PNG", compress_level=6)
+        return out.getvalue()
+
+    try:
+        return Response(await run_in_threadpool(work), media_type="image/png")
+    except pixels.Bad as e:
+        return _error(400, str(e))
 
 
 @app.post("/v1/3d")

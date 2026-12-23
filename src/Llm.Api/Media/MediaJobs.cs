@@ -223,6 +223,9 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     }
 
     /// <summary>How far the server's drawing is, after what it is doing: the studio and the job's events show it.</summary>
+    /// <summary>The seed the job was asked to draw with; null: a new one.</summary>
+    private static long? Seed(JsonNode? options) => options?["seed"] is JsonValue v && v.TryGetValue<long>(out var seed) ? seed : null;
+
     private static Func<int, int, Task> Steps(AppDbContext db, MediaJob job)
     {
         var doing = job.Phase;
@@ -328,12 +331,12 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 {
                     case MediaJob.Make:
                         await PhaseAsync(db, job, count == 1 ? "Drawing" : $"Drawing {count} pictures");
-                        results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, steps: Steps(db, job))).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
+                        results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, steps: Steps(db, job), seed: Seed(options))).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         break;
                     case MediaJob.Vary:
                         await PhaseAsync(db, job, count == 1 ? "Drawing a variation" : $"Drawing {count} variations");
                         results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, start: SdServer.DataUrl(file!.Data!, file.ContentType),
-                            strength: Math.Clamp(Number(options, "strength") ?? 0.55, 0.2, 0.9), steps: Steps(db, job))).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
+                            strength: Math.Clamp(Number(options, "strength") ?? 0.55, 0.2, 0.9), steps: Steps(db, job), seed: Seed(options))).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         break;
                     case MediaJob.Edit:
                         await PhaseAsync(db, job, "Changing it");
@@ -346,14 +349,14 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                             var area = Png.AreaAround(mask, MinArea) ?? throw new Refused("Paint over the part to change first.");
                             var part = Png.Crop(original, area);
                             var (tw, th) = DrawSize(area.Width, area.Height);
-                            var drawn = (await server.PicturesAsync(model, prompt, tw, th, 1, ct, references: [SdServer.DataUrl(Png.Encode(part))], steps: Steps(db, job)))[0];
+                            var drawn = (await server.PicturesAsync(model, prompt, tw, th, 1, ct, references: [SdServer.DataUrl(Png.Encode(part))], steps: Steps(db, job), seed: Seed(options)))[0];
                             var changed = Png.Paste(original, Png.Resize(Png.Decode(drawn), area.Width, area.Height), area.X, area.Y);
                             var blended = Png.Blend(original, changed, mask);
                             results.Add((Png.Encode(blended), "image/png", blended.Width, blended.Height, null));
                         }
                         else
                         {
-                            results.AddRange((await server.PicturesAsync(model, prompt, w, h, 1, ct, references: [SdServer.DataUrl(file!.Data!, file.ContentType)], steps: Steps(db, job)))
+                            results.AddRange((await server.PicturesAsync(model, prompt, w, h, 1, ct, references: [SdServer.DataUrl(file!.Data!, file.ContentType)], steps: Steps(db, job), seed: Seed(options)))
                                 .Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         }
                         break;
@@ -366,7 +369,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                         var seconds = (int)Math.Clamp(Number(options, "seconds") ?? 3, 1, Math.Max(1, model.Row.MaxSeconds ?? 5));
                         await PhaseAsync(db, job, $"Making a {seconds}-second clip (a few minutes)");
                         var (clip, type) = await server.VideoAsync(model, prompt.Length > 0 ? prompt : "gentle natural motion, the camera still", seconds, ct,
-                            start: file is null ? null : SdServer.DataUrl(file.Data!, file.ContentType), size: SdServer.VideoSize(model, size?.Width ?? w, size?.Height ?? h), steps: Steps(db, job));
+                            start: file is null ? null : SdServer.DataUrl(file.Data!, file.ContentType), size: SdServer.VideoSize(model, size?.Width ?? w, size?.Height ?? h), steps: Steps(db, job), seed: Seed(options));
                         results.Add((clip, type, null, null, seconds));
                         break;
                     default:

@@ -30,12 +30,12 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
     /// 0 to 1: how far from it); or <paramref name="references"/> changed as the words say.
     /// </summary>
     public async Task<IReadOnlyList<byte[]>> PicturesAsync(MediaControl.Model model, string prompt, int width, int height, int count, CancellationToken ct,
-        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null)
+        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null, long? seed = null)
     {
         var m = model.Row;
         var body = new JsonObject
         {
-            ["prompt"] = prompt, ["width"] = width, ["height"] = height, ["seed"] = -1, ["batch_count"] = Math.Clamp(count, 1, 4), ["output_format"] = "png",
+            ["prompt"] = prompt, ["width"] = width, ["height"] = height, ["seed"] = seed ?? -1, ["batch_count"] = Math.Clamp(count, 1, 4), ["output_format"] = "png",
             // The model's own settings, else the server's (its arguments say them).
             ["sample_params"] = SampleParams(m, m.Steps, m.CfgScale, m.FlowShift, m.Sampler),
         };
@@ -64,7 +64,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
 
     /// <summary>A clip of <paramref name="seconds"/> from the video model; from <paramref name="start"/> (its first frame) when given.</summary>
     public async Task<(byte[] Video, string Type)> VideoAsync(MediaControl.Model model, string prompt, int seconds, CancellationToken ct, string? start = null,
-        (int Width, int Height)? size = null, Func<int, int, Task>? steps = null)
+        (int Width, int Height)? size = null, Func<int, int, Task>? steps = null, long? seed = null)
     {
         var m = model.Row;
         var fps = m.Fps ?? 16;
@@ -74,7 +74,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         var body = new JsonObject
         {
             ["prompt"] = prompt, ["negative_prompt"] = m.NegativePrompt ?? "blurry, distorted, low quality, watermark, text", ["width"] = width,
-            ["height"] = height, ["seed"] = -1, ["video_frames"] = frames, ["fps"] = fps, ["output_format"] = "webm",
+            ["height"] = height, ["seed"] = seed ?? -1, ["video_frames"] = frames, ["fps"] = fps, ["output_format"] = "webm",
             ["sample_params"] = SampleParams(m, m.Steps ?? 20, m.CfgScale ?? 5.0, m.FlowShift ?? 5.0, m.Sampler ?? "euler"),
         };
         if (start is not null)
