@@ -4,8 +4,10 @@ namespace Llm.Api.Models;
 
 /// <summary>A type of model to look for on Hugging Face: what it is called, what it is, words to try, and how it is asked for.</summary>
 /// <param name="Filter">Hugging Face's own filter for it (a pipeline or a tag); null: no filter is reliable, or none is wanted.</param>
+/// <param name="Among">Hugging Face's filters the first ones are taken from, where the filter alone holds much else (language models have LoRAs too).</param>
 /// <param name="Names">Words its repositories are named with, where no filter finds them: each is looked for, with the person's words or alone.</param>
-public sealed record HfKind(string Id, string Group, string Label, string About, string Examples, string? Filter = null, IReadOnlyList<string>? Names = null);
+public sealed record HfKind(string Id, string Group, string Label, string About, string Examples, string? Filter = null, IReadOnlyList<string>? Names = null,
+    IReadOnlyList<string>? Among = null);
 
 /// <summary>Every type of model the search offers. "any" is all of Hugging Face; the others narrow it.</summary>
 public static class HfKinds
@@ -21,7 +23,8 @@ public static class HfKinds
 
         new("image", "Pictures", "Make pictures", "Text to image models. Open one to pick its files: its diffusion model, text encoders and decoder.", "flux, sdxl, z-image", "pipeline_tag=text-to-image"),
         new("image_edit", "Pictures", "Edit pictures", "Image to image models: they change a picture as words say.", "qwen image edit, kontext", "pipeline_tag=image-to-image"),
-        new("lora", "Pictures", "LoRAs", "Small additions to a picture or video model: a style, a character, fewer steps.", "flux lora, lightning", "filter=lora"),
+        new("lora", "Pictures", "LoRAs", "Small additions to a picture or video model: a style, a character, fewer steps.", "flux lora, lightning", "filter=lora",
+            Among: ["pipeline_tag=text-to-image", "pipeline_tag=image-to-image", "pipeline_tag=text-to-video", "pipeline_tag=image-to-video"]),
         new("controlnet", "Pictures", "ControlNets", "They make a picture follow a pose, edges or depth.", "canny, openpose, depth", "filter=controlnet"),
         new("upscaler", "Pictures", "Upscalers", "Models that enlarge a picture, sharp.", "real-esrgan, x4", Names: ["esrgan", "upscaler", "ultrasharp"]),
         new("encoder", "Pictures", "Text encoders", "The part of a picture or video model that reads the words. Often in a repository of its own.", "umt5, t5xxl, clip", Names: ["text-encoder", "umt5", "t5xxl"]),

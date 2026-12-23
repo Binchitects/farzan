@@ -261,6 +261,9 @@ public sealed class HuggingFaceTests(AppFixture app) : IDisposable
         Assert.Contains(refine, x => x.Contains("search=mesh detailgen3d", StringComparison.Ordinal));
         Assert.Contains(refine, x => x.EndsWith("search=mesh", StringComparison.Ordinal));
         Assert.DoesNotContain(await Asked("kind=refine3d"), x => !x.Contains("search=", StringComparison.Ordinal));
+        // LoRAs: language models have them too, so the first ones are the picture and video models'; with words, one its maker gave no pipeline as well.
+        Assert.All(await Asked("kind=lora"), x => Assert.Contains("filter=lora&pipeline_tag=", x, StringComparison.Ordinal));
+        Assert.Contains(await Asked("q=klein&kind=lora"), x => x.EndsWith("search=klein&filter=lora", StringComparison.Ordinal));
         foreach (var kind in kinds)
         {
             Assert.NotEmpty(await Asked("kind=" + kind));

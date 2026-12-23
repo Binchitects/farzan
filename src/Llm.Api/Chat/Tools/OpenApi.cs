@@ -44,7 +44,7 @@ public static partial class OpenApi
             }
             var yaml = new YamlStream();
             yaml.Load(new StringReader(text));
-            return (yaml.Documents.Count > 0 ? FromYaml(yaml.Documents[0].RootNode) : null) as JsonObject ?? throw new SpecException("The document is not a YAML mapping.");
+            return (yaml.Documents.Count > 0 ? FromYaml(yaml.Documents[0].RootNode, new YamlRoom()) : null) as JsonObject ?? throw new SpecException("The document is not a YAML mapping.");
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or YamlException or ArgumentException or InvalidCastException)
         {
@@ -241,10 +241,25 @@ public static partial class OpenApi
         }
     }
 
-    private static JsonNode? FromYaml(YamlNode node) => node switch
+    /// <summary>How much a YAML document may hold once its aliases are written out, and how deep.</summary>
+    private const int MostYamlNodes = 500_000;
+    private const int MostYamlDepth = 100;
+
+    private sealed class YamlRoom
     {
-        YamlMappingNode map => new JsonObject(map.Children.Select(kv => KeyValuePair.Create(((YamlScalarNode)kv.Key).Value ?? "", FromYaml(kv.Value)))),
-        YamlSequenceNode seq => new JsonArray([.. seq.Children.Select(FromYaml)]),
+        public int Nodes;
+    }
+
+    /// <summary>
+    /// YAML as JSON. An alias may lead back to what holds it (a document without an end) or be repeated until a few lines
+    /// are gigabytes: both are refused by the depth and the count.
+    /// </summary>
+    private static JsonNode? FromYaml(YamlNode node, YamlRoom room, int depth = 0) => depth > MostYamlDepth || ++room.Nodes > MostYamlNodes
+        ? throw new SpecException("The OpenAPI document does not parse: it is nested too deeply, or repeats itself through its aliases.")
+        : node switch
+    {
+        YamlMappingNode map => new JsonObject(map.Children.Select(kv => KeyValuePair.Create(((YamlScalarNode)kv.Key).Value ?? "", FromYaml(kv.Value, room, depth + 1)))),
+        YamlSequenceNode seq => new JsonArray([.. seq.Children.Select(x => FromYaml(x, room, depth + 1))]),
         YamlScalarNode { Style: ScalarStyle.Plain } s => s.Value switch
         {
             null or "" or "~" or "null" or "Null" or "NULL" => null,

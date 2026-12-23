@@ -496,7 +496,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `System.IdentityModel.Tokens.Jwt` | 8.16.0 | MIT |
 | `System.Security.Cryptography.Pkcs` | 10.0.16 | MIT |
 | `System.Security.Cryptography.ProtectedData` | 9.0.21 | MIT |
-| `YamlDotNet` | 18.1.1 | MIT |
+| `YamlDotNet` | 18.1.2 | MIT |
 | `ZstdSharp.Port` | 0.9.1 | MIT |
 | `zxcvbn-core` | 7.0.92 | MIT |
 

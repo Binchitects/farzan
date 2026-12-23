@@ -114,11 +114,11 @@ public sealed partial class HuggingFace(HttpClient http, IOptionsMonitor<Hugging
                 m["id"]?.GetValue<string>() ?? "", Long(m["downloads"]), Long(m["likes"]), m["lastModified"]?.GetValue<string>() ?? m["createdAt"]?.GetValue<string>(),
                 IsGated(m), m["pipeline_tag"]?.GetValue<string>(), TagsOf(m, 12)))];
         }
-        if (kind.Names is not { } names)
+        if (kind.Names is null && kind.Among is null)
         {
             return await Ask(words, kind.Filter);
         }
-        var found = await Task.WhenAll(names.Select(n => Ask($"{words} {n}".Trim(), null)));
+        var found = await Task.WhenAll(kind.Names is { } names ? names.Select(n => Ask($"{words} {n}".Trim(), null)) : kind.Among!.Select(a => Ask(words, $"{kind.Filter}&{a}")));
         var named = found.SelectMany(x => x).DistinctBy(m => m.Id).ToList();
         IEnumerable<HfModel> ordered = order switch
         {
@@ -126,7 +126,8 @@ public sealed partial class HuggingFace(HttpClient http, IOptionsMonitor<Hugging
             "lastModified" => named.OrderByDescending(m => m.LastModified, StringComparer.Ordinal),
             _ => named.OrderByDescending(m => m.Downloads),
         };
-        var alone = words.Length > 0 ? await Ask(words, null) : [];
+        // What its maker gave no pipeline is found by the words.
+        var alone = words.Length > 0 ? await Ask(words, kind.Filter) : [];
         return [.. ordered.Concat(alone).DistinctBy(m => m.Id).Take(limit)];
     }
 

@@ -34,6 +34,7 @@ Sections used:
 
 ### :lock: Security
 - A 3D model's settings may only name TripoSR's own classes: one that names other code is not loaded.
+- An API description added as a tool that contains itself, or grows without end through its aliases, is refused; it could stop the app. YamlDotNet 18.1.2 (GHSA-r5w3-c3gf-w53h).
 
 ### :arrow_up: **Upgrading**
 - No database changes. New images of the app, the web app and the studio server.

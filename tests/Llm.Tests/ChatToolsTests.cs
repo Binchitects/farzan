@@ -365,6 +365,17 @@ public sealed class ChatToolsTests(AppFixture app)
         Assert.Throws<OpenApi.SpecException>(() => OpenApi.Parse("{ not json"));
     }
 
+    [Theory]
+    // A sequence that holds itself, used as a key (YamlDotNet before 18.1.2 overflowed the stack on it, which ends the app).
+    [InlineData("? &a [*a]\n: 1\n")]
+    // A mapping and a sequence that hold themselves.
+    [InlineData("openapi: 3.1.0\npaths: &p\n  again: *p\n")]
+    [InlineData("openapi: 3.1.0\ntags: &t [*t]\n")]
+    // A few lines that are ten thousand million values once written out.
+    [InlineData("a: &a [1,1,1,1,1,1,1,1,1,1]\nb: &b [*a,*a,*a,*a,*a,*a,*a,*a,*a,*a]\nc: &c [*b,*b,*b,*b,*b,*b,*b,*b,*b,*b]\nd: &d [*c,*c,*c,*c,*c,*c,*c,*c,*c,*c]\ne: &e [*d,*d,*d,*d,*d,*d,*d,*d,*d,*d]\nf: &f [*e,*e,*e,*e,*e,*e,*e,*e,*e,*e]\ng: [*f,*f,*f,*f,*f,*f,*f,*f,*f,*f]\n")]
+    public void A_document_that_holds_itself_or_grows_without_end_is_refused(string yaml) =>
+        Assert.Throws<OpenApi.SpecException>(() => OpenApi.Parse(yaml));
+
     [Fact]
     public async Task An_api_added_by_its_document_is_called_from_the_chat_and_its_writes_ask_first()
     {
