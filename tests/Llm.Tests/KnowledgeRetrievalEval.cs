@@ -52,12 +52,21 @@ public sealed class KnowledgeRetrievalEval
         var questions = JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(Env("KNOWLEDGE_EVAL_QUESTIONS") ?? Path.Combine(repo, "evals", "knowledge-questions.json")))
             .EnumerateArray().Select(q => new Question(q.GetProperty("id").GetString()!, q.GetProperty("kind").GetString()!, q.GetProperty("split").GetString()!,
                 q.GetProperty("question").GetString()!, q.GetProperty("file").GetString()!, q.GetProperty("line").GetInt32(), q.GetProperty("endLine").GetInt32())).ToList();
+        if (int.TryParse(Env("KNOWLEDGE_EVAL_EVERY"), out var every) && every > 1)
+        {
+            questions = [.. questions.Where((_, i) => i % every == 0)];
+        }
         var ways = (Env("KNOWLEDGE_EVAL_WAYS") ?? "vector").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         var options = new KnowledgeOptions { EmbedUrl = embedUrl, EmbedModel = Env("KNOWLEDGE_EVAL_EMBED_MODEL") ?? "nomic-embed-text" };
         var opts = new Opts(options);
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
         var embedder = new Embedder(new Http(client), opts, null!);
+        if (Env("KNOWLEDGE_EVAL_RERANK_URL") is { } rerankUrl)
+        {
+            options.RerankUrl = rerankUrl;
+        }
+        var reranker = new Reranker(new Http(client), opts, NullLogger<Reranker>.Instance);
 
         var database = "knowledge_eval_" + Guid.NewGuid().ToString("N")[..8];
         var builder = new Npgsql.NpgsqlConnectionStringBuilder(server) { Database = "postgres", Pooling = false };
@@ -107,7 +116,7 @@ public sealed class KnowledgeRetrievalEval
                 foreach (var q in questions)
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();
-                    var found = await SearchAsync(way, store, embedder, q.Text);
+                    var found = await SearchAsync(way, store, embedder, reranker, q.Text);
                     var best = KnowledgeSearch.Best(found, 12);
                     var ms = watch.Elapsed.TotalMilliseconds;
                     var doc = best.FindIndex(p => ids.TryGetValue(p.DocumentId, out var f) && f == q.File);
@@ -132,13 +141,24 @@ public sealed class KnowledgeRetrievalEval
         }
     }
 
-    private static async Task<List<Passage>> SearchAsync(string way, KnowledgeStore store, Embedder embedder, string question)
+    private static async Task<List<Passage>> SearchAsync(string way, KnowledgeStore store, Embedder embedder, Reranker reranker, string question)
     {
+        if (way.EndsWith("+rerank", StringComparison.Ordinal))
+        {
+            // The first way's passages, read again by the reranker: hybrid+rerank, vector+rerank.
+            return await reranker.RankAsync(question, await SearchAsync(way[..^7], store, embedder, reranker, question), default);
+        }
         List<string> readers = [Readers.Everyone];
         switch (way)
         {
             case "vector":
                 return await store.SearchAsync(await embedder.QueryAsync(question, default), readers, 24, default);
+            case "words":
+                return await store.SearchWordsAsync(question, readers, 24, default);
+            case var w when w.StartsWith("hybrid", StringComparison.Ordinal):
+                // hybrid or hybrid:2 (the words' weight)
+                return await store.SearchHybridAsync(await embedder.QueryAsync(question, default), question, readers, 24, default,
+                    wordsWeight: w.Contains(':', StringComparison.Ordinal) ? double.Parse(w[(w.IndexOf(':', StringComparison.Ordinal) + 1)..], System.Globalization.CultureInfo.InvariantCulture) : 1);
             default:
                 throw new ArgumentException("no way called " + way);
         }

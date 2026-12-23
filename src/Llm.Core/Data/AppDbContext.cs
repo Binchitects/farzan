@@ -187,6 +187,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<KnowledgeDocument> KnowledgeDocuments => Set<KnowledgeDocument>();
     public DbSet<KnowledgeFile> KnowledgeFiles => Set<KnowledgeFile>();
     public DbSet<KnowledgeChunk> KnowledgeChunks => Set<KnowledgeChunk>();
+    public DbSet<KnowledgeLink> KnowledgeLinks => Set<KnowledgeLink>();
     public DbSet<KnowledgeReaders> KnowledgeReaders => Set<KnowledgeReaders>();
     public DbSet<AnswerFeedback> AnswerFeedback => Set<AnswerFeedback>();
     public DbSet<ArenaMatch> ArenaMatches => Set<ArenaMatch>();

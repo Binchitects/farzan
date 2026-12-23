@@ -20,7 +20,7 @@ namespace Llm.Api.Knowledge;
 /// directory groups in SharePoint, and what a source's admin chose for them where its permissions
 /// cannot tell.
 /// </summary>
-public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embedder embedder, KnowledgeStore store, TimeProvider clock,
+public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embedder embedder, KnowledgeStore store, Reranker reranker, TimeProvider clock,
     IOptionsMonitor<KnowledgeOptions> options)
 {
     private static readonly TimeSpan MembersGrace = TimeSpan.FromDays(1);
@@ -71,9 +71,16 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
     public async Task<List<Passage>> SearchAsync(AppUser user, string query, int limit, CancellationToken ct, string[]? scope = null)
     {
         var readers = await ReadersAsync(user, ct);
-        var found = await store.SearchAsync(await embedder.QueryAsync(query, ct), readers, limit * 4, ct, scope);
-        return Best(found, limit);
+        var vector = await embedder.QueryAsync(query, ct);
+        var found = options.CurrentValue.Hybrid
+            ? await store.SearchHybridAsync(vector, query, readers, limit * 4, ct, scope, options.CurrentValue.WordsWeight)
+            : await store.SearchAsync(vector, readers, limit * 4, ct, scope);
+        return Best(await reranker.RankAsync(query, found, ct), limit);
     }
+
+    /// <summary>The documents linked with the first few of these passages' documents (what they link to, what links to them) that the person may read.</summary>
+    public async Task<List<RelatedDocument>> RelatedAsync(AppUser user, IReadOnlyList<Passage> found, CancellationToken ct, string[]? scope = null) =>
+        await store.RelatedAsync([.. found.Select(p => p.DocumentId).Distinct().Take(3)], await ReadersAsync(user, ct), 2, ct, scope);
 
     /// <summary>The best passages, at most two of one document, best first.</summary>
     public static List<Passage> Best(IEnumerable<Passage> found, int limit) =>
@@ -145,12 +152,18 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             {
                 return new ToolResult($"Company knowledge cannot be searched right now: {ex.Message}.", IsError: true);
             }
+            var related = found.Count == 0 ? [] : await search.RelatedAsync(context.User, found, token, scope?.DocumentKeys);
+            var titles = found.GroupBy(p => p.DocumentId).ToDictionary(g => g.Key, g => g.First().Title);
             return new ToolResult(new JsonObject
             {
                 ["query"] = query,
                 ["results"] = new JsonArray([.. found.Select(p => (JsonNode)new JsonObject
                 {
                     ["title"] = p.Title, ["link"] = p.Url, ["source"] = p.Source, ["section"] = p.Heading, ["passage"] = p.Text, ["score"] = Math.Round(p.Score, 2),
+                })]),
+                ["related"] = related.Count == 0 ? null : new JsonArray([.. related.Select(r => (JsonNode)new JsonObject
+                {
+                    ["title"] = r.Title, ["link"] = r.Url, ["source"] = r.Source, ["how"] = $"{r.How} \"{titles.GetValueOrDefault(r.Seed)}\"",
                 })]),
                 ["note"] = found.Count == 0
                     ? scope is null ? "Nothing the person may read matches. Say so; do not guess."

@@ -3,6 +3,8 @@
 # Copyright (C) 2026 Binchitects
 # The company-knowledge retrieval eval (docs/measurements/knowledge-retrieval.md): tests/Llm.Tests/KnowledgeRetrievalEval.cs
 # against a pgvector Postgres of its own (a throwaway container) and the stack's embed module.
+#   KNOWLEDGE_EVAL_EVERY=10 asks every 10th question only; KNOWLEDGE_EVAL_EMBED_IP an embedder of your own;
+#   KNOWLEDGE_EVAL_RERANK_IP a reranker (llama-server --reranking) for the ways ending in +rerank.
 #   evals/run_knowledge_retrieval.sh [ways, comma separated: vector,hybrid,...] [output json]
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,6 +23,8 @@ cat >"$envfile" <<ENV
 KNOWLEDGE_EVAL_EMBED_URL=http://$embed_ip:8080
 KNOWLEDGE_EVAL_POSTGRES=Host=127.0.0.1;Port=$port;Username=postgres;Password=eval
 KNOWLEDGE_EVAL_WAYS=$ways
+KNOWLEDGE_EVAL_EVERY=${KNOWLEDGE_EVAL_EVERY:-1}
+${KNOWLEDGE_EVAL_RERANK_IP:+KNOWLEDGE_EVAL_RERANK_URL=http://$KNOWLEDGE_EVAL_RERANK_IP:8080}
 KNOWLEDGE_EVAL_OUT=/repo/${out#"$here"/}
 ENV
 DN_ENV_FILE="$envfile" "$here/tools/dn" test tests/Llm.Tests --filter "FullyQualifiedName~KnowledgeRetrievalEval" --logger "console;verbosity=detailed"

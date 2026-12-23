@@ -1,0 +1,143 @@
+{
+  "documents": 86,
+  "passages": 2952,
+  "questions": 740,
+  "ways": {
+    "hybrid\u002Brerank": {
+      "dev": {
+        "n": 451,
+        "section_recall_at_3": 0.942,
+        "section_recall_at_6": 0.969,
+        "section_recall_at_12": 0.969,
+        "section_mrr": 0.892,
+        "document_recall_at_3": 0.956,
+        "document_recall_at_6": 0.98,
+        "document_recall_at_12": 0.98,
+        "median_ms": 919.2
+      },
+      "dev/sentence": {
+        "n": 220,
+        "section_recall_at_3": 0.959,
+        "section_recall_at_6": 0.991,
+        "section_recall_at_12": 0.991,
+        "section_mrr": 0.911,
+        "document_recall_at_3": 0.968,
+        "document_recall_at_6": 1,
+        "document_recall_at_12": 1,
+        "median_ms": 984.5
+      },
+      "dev/heading": {
+        "n": 231,
+        "section_recall_at_3": 0.926,
+        "section_recall_at_6": 0.948,
+        "section_recall_at_12": 0.948,
+        "section_mrr": 0.875,
+        "document_recall_at_3": 0.944,
+        "document_recall_at_6": 0.961,
+        "document_recall_at_12": 0.961,
+        "median_ms": 852.2
+      },
+      "test": {
+        "n": 289,
+        "section_recall_at_3": 0.958,
+        "section_recall_at_6": 0.983,
+        "section_recall_at_12": 0.983,
+        "section_mrr": 0.906,
+        "document_recall_at_3": 0.965,
+        "document_recall_at_6": 0.993,
+        "document_recall_at_12": 0.993,
+        "median_ms": 902.6
+      },
+      "test/sentence": {
+        "n": 123,
+        "section_recall_at_3": 0.959,
+        "section_recall_at_6": 0.992,
+        "section_recall_at_12": 0.992,
+        "section_mrr": 0.904,
+        "document_recall_at_3": 0.959,
+        "document_recall_at_6": 1,
+        "document_recall_at_12": 1,
+        "median_ms": 989.9
+      },
+      "test/heading": {
+        "n": 166,
+        "section_recall_at_3": 0.958,
+        "section_recall_at_6": 0.976,
+        "section_recall_at_12": 0.976,
+        "section_mrr": 0.908,
+        "document_recall_at_3": 0.97,
+        "document_recall_at_6": 0.988,
+        "document_recall_at_12": 0.988,
+        "median_ms": 841.1
+      }
+    },
+    "vector\u002Brerank": {
+      "dev": {
+        "n": 451,
+        "section_recall_at_3": 0.863,
+        "section_recall_at_6": 0.88,
+        "section_recall_at_12": 0.887,
+        "section_mrr": 0.828,
+        "document_recall_at_3": 0.882,
+        "document_recall_at_6": 0.907,
+        "document_recall_at_12": 0.914,
+        "median_ms": 845
+      },
+      "dev/sentence": {
+        "n": 220,
+        "section_recall_at_3": 0.886,
+        "section_recall_at_6": 0.905,
+        "section_recall_at_12": 0.914,
+        "section_mrr": 0.848,
+        "document_recall_at_3": 0.891,
+        "document_recall_at_6": 0.927,
+        "document_recall_at_12": 0.936,
+        "median_ms": 875.3
+      },
+      "dev/heading": {
+        "n": 231,
+        "section_recall_at_3": 0.84,
+        "section_recall_at_6": 0.857,
+        "section_recall_at_12": 0.861,
+        "section_mrr": 0.809,
+        "document_recall_at_3": 0.874,
+        "document_recall_at_6": 0.887,
+        "document_recall_at_12": 0.892,
+        "median_ms": 823.5
+      },
+      "test": {
+        "n": 289,
+        "section_recall_at_3": 0.92,
+        "section_recall_at_6": 0.934,
+        "section_recall_at_12": 0.938,
+        "section_mrr": 0.878,
+        "document_recall_at_3": 0.938,
+        "document_recall_at_6": 0.955,
+        "document_recall_at_12": 0.962,
+        "median_ms": 835.8
+      },
+      "test/sentence": {
+        "n": 123,
+        "section_recall_at_3": 0.919,
+        "section_recall_at_6": 0.943,
+        "section_recall_at_12": 0.951,
+        "section_mrr": 0.874,
+        "document_recall_at_3": 0.927,
+        "document_recall_at_6": 0.959,
+        "document_recall_at_12": 0.976,
+        "median_ms": 878.5
+      },
+      "test/heading": {
+        "n": 166,
+        "section_recall_at_3": 0.922,
+        "section_recall_at_6": 0.928,
+        "section_recall_at_12": 0.928,
+        "section_mrr": 0.881,
+        "document_recall_at_3": 0.946,
+        "document_recall_at_6": 0.952,
+        "document_recall_at_12": 0.952,
+        "median_ms": 804
+      }
+    }
+  }
+}

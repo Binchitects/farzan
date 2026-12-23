@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -1612,6 +1613,11 @@ namespace Llm.Core.Data.Migrations
                     b.Property<int>("Ordinal")
                         .HasColumnType("integer");
 
+                    b.Property<NpgsqlTsVector>("Search")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasComputedColumnSql("to_tsvector('simple', coalesce(\"Heading\", '') || ' ' || \"Text\")", true);
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1619,6 +1625,10 @@ namespace Llm.Core.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DocumentId");
+
+                    b.HasIndex("Search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Search"), "gin");
 
                     b.ToTable("knowledge_chunks", (string)null);
                 });
@@ -1664,6 +1674,11 @@ namespace Llm.Core.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<NpgsqlTsVector>("TitleSearch")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasComputedColumnSql("to_tsvector('simple', \"Title\")", true);
+
                     b.Property<string>("Url")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -1679,6 +1694,10 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("Readers");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Readers"), "gin");
+
+                    b.HasIndex("TitleSearch");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TitleSearch"), "gin");
 
                     b.HasIndex("SourceId", "Key")
                         .IsUnique();
@@ -1728,6 +1747,28 @@ namespace Llm.Core.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("knowledge_files", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeLink", b =>
+                {
+                    b.Property<Guid>("SrcId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DstId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("N")
+                        .HasColumnType("integer");
+
+                    b.HasKey("SrcId", "DstId", "Kind");
+
+                    b.HasIndex("DstId");
+
+                    b.ToTable("knowledge_links", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Chat.KnowledgeReaders", b =>
@@ -10808,6 +10849,21 @@ namespace Llm.Core.Data.Migrations
                     b.HasOne("Llm.Core.Chat.KnowledgeSource", null)
                         .WithMany()
                         .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeLink", b =>
+                {
+                    b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DstId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("SrcId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

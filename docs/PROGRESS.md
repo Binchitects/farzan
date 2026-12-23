@@ -205,3 +205,24 @@ Read in Basalt's README, docs (api, metrics, running, configuration, model-file)
   Dockerfile uses; its archive is built on CUDA 13.0.2); `uv sync --frozen` in the archive's folder; the archive's top folder
   (`--strip-components=1`); `--gpu` taking nvidia-smi's number; `--alias`, `--totals-file none`, `--api-key-file` and
   `--health-loading` as the configuration page names them.
+
+## Session D, A, B, E (trusted answers)
+
+### D. Retrieval quality: pushed
+
+- **What.** Company knowledge (`search_knowledge`, plugins, flows) is searched by meaning and by words together: BM25 over
+  Postgres full-text (generated `Search`/`TitleSearch` columns, migration `KnowledgeFullText`), fused by rank. Optional
+  reranker (`Knowledge:RerankUrl`, any /v1/rerank; off by default). Links between a source's documents
+  (`knowledge_links`, rebuilt after a sync that changed documents) come back as `related` in the search result, readers-checked.
+  Six settings under Knowledge (Hybrid, WordsWeight, Rerank*).
+- **Measured.** `docs/measurements/knowledge-retrieval.md`: section recall@6 0.893 (vector) to 0.965 (hybrid) to 0.983 (+ reranker),
+  with the caveat that the questions quote the docs.
+- **Upgrade.** The migration adds stored generated columns to `knowledge_documents` and `knowledge_chunks`: Postgres rewrites those
+  tables on upgrade (time grows with the number of passages). Test: `KnowledgeHybridTests` (old rows found after upgrade).
+- **Reranker weights.** No download: `bge-reranker-v2-m3-Q8_0.gguf` (636 MB) is already in `~/llm-models/rerank`. Serving it as a
+  module (compose service) is not done; it needs a yes.
+- **Pre-existing failure.** `SettingsCoverageTests.Every_option_the_app_binds...`: `Engine:AskMilliseconds` has no setting (from the base commit).
+- **Tour text.** "Search finds names and codes, not only meaning: company knowledge is searched by meaning and by words, and
+  answers come with the documents linked to them."
+- **Changelog lines.** Added: hybrid (BM25 + vector) company knowledge search, optional reranker, links between company documents,
+  `related` in `search_knowledge`, Knowledge settings, retrieval eval (`evals/run_knowledge_retrieval.sh`).

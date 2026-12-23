@@ -85,6 +85,17 @@ public sealed class KnowledgeDocument
     public DateTimeOffset SyncedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>A link one company document makes to another of its source (a Markdown link or an address in its text): what it leans on.</summary>
+public sealed class KnowledgeLink
+{
+    public Guid SrcId { get; set; }
+    public Guid DstId { get; set; }
+    /// <summary>What the link is: "link" (the document's text links to the other).</summary>
+    public required string Kind { get; set; }
+    /// <summary>How many times the text links to it.</summary>
+    public int N { get; set; }
+}
+
 /// <summary>
 /// A file uploaded into a source of kind "upload" (Admin → Knowledge): kept here whole, read like a folder's files (an
 /// archive's files each on its own), with text read from pictures and scans.

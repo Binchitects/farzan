@@ -16,7 +16,7 @@ public sealed class KnowledgeException(string message) : Exception(message);
 /// title or the embedding model) is cut into passages and embedded again; one unchanged keeps its passages
 /// (its readers brought up to date); one gone is removed, unless part of the source could not be read.
 /// </summary>
-public sealed partial class KnowledgeSyncer(AppDbContext db, IEnumerable<IKnowledgeConnector> connectors, Embedder embedder, KnowledgeStore store, TimeProvider clock,
+public sealed partial class KnowledgeSyncer(AppDbContext db, IEnumerable<IKnowledgeConnector> connectors, Embedder embedder, KnowledgeStore store, KnowledgeLinks links, TimeProvider clock,
     ILogger<KnowledgeSyncer> logger)
 {
     /// <summary>The longest key a document may have (a path, an address).</summary>
@@ -49,10 +49,14 @@ public sealed partial class KnowledgeSyncer(AppDbContext db, IEnumerable<IKnowle
             var known = await db.KnowledgeDocuments.AsNoTracking().Where(d => d.SourceId == id)
                 .Select(d => new { d.Id, d.Key, d.Title, d.Url, d.Version, d.Model, d.Readers, d.Requires }).ToDictionaryAsync(d => d.Key, StringComparer.Ordinal, ct);
             var seen = new HashSet<string>(StringComparer.Ordinal);
+<<<<<<< HEAD
             // The expert finder's: documents whose authors are kept already, and the names of people who asked not to be found.
             var knownIds = known.Values.Select(d => d.Id).ToList();
             var withPeople = (await db.ExpertSignals.AsNoTracking().Where(s => knownIds.Contains(s.DocumentId)).Select(s => s.DocumentId).Distinct().ToListAsync(ct)).ToHashSet();
             var optedOut = await Experts.ExpertPeople.OptedOutKeysAsync(db, ct);
+=======
+            var changed = false;
+>>>>>>> 72f024cc (knowledge: search by meaning and words (BM25 fused by rank), optional reranker, links between company documents, settings, tests)
             await foreach (var found in connector.ReadAsync(source, pass, ct))
             {
                 if (!seen.Add(found.Key))
@@ -89,7 +93,11 @@ public sealed partial class KnowledgeSyncer(AppDbContext db, IEnumerable<IKnowle
                 }
                 var chunks = Chunker.Split(text);
                 var vectors = chunks.Count == 0 ? [] : await embedder.DocumentsAsync([.. chunks.Select(c => Chunker.ForEmbedding(found.Title, c))], ct);
+<<<<<<< HEAD
                 var docId = had?.Id ?? Guid.CreateVersion7();
+=======
+                changed = true;
+>>>>>>> 72f024cc (knowledge: search by meaning and words (BM25 fused by rank), optional reranker, links between company documents, settings, tests)
                 await store.SaveAsync(new KnowledgeDocument
                 {
                     Id = docId, SourceId = id, Key = found.Key, Title = Cut(found.Title, 500)!, Url = Cut(found.Url, 2000), Version = found.Version,
@@ -108,6 +116,11 @@ public sealed partial class KnowledgeSyncer(AppDbContext db, IEnumerable<IKnowle
             foreach (var batch in gone.Chunk(500))
             {
                 await db.KnowledgeDocuments.Where(d => batch.Contains(d.Id)).ExecuteDeleteAsync(ct);
+            }
+            // What the documents link to is read again only when a document came, changed or went (a source read again and found as it was keeps its links).
+            if (changed || gone.Count > 0)
+            {
+                await links.RebuildAsync(id, ct);
             }
             error = pass.Problems.Count > 0 ? Cut(string.Join("; ", pass.Problems), 2000) : null;
             if (pass.Mirror.Count > 0)

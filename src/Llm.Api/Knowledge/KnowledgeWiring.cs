@@ -10,8 +10,11 @@ public static class KnowledgeWiring
         services.Configure<KnowledgeOptions>(config.GetSection("Knowledge"));
         services.AddHttpClient(Embedder.Client, c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddScoped<Embedder>();
+        services.AddHttpClient(Reranker.Client, c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<Reranker>();
         services.AddSingleton<VectorSupport>();
         services.AddScoped<KnowledgeStore>();
+        services.AddScoped<KnowledgeLinks>();
         services.AddScoped<GitLabConnector>();
         services.AddScoped<IKnowledgeConnector>(sp => sp.GetRequiredService<GitLabConnector>());
         services.AddScoped<IKnowledgeConnector, FolderConnector>();
