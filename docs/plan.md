@@ -1190,6 +1190,60 @@ to read, gated), and the build of the `shape3d` image (PyTorch cu130 wheels,
 FlashAttention source build; sizes to list first). About 40 GB in all; 162 GB is
 free on this host.
 
+## v8.13 (asked 2026-12-23)
+
+Asked: "what can be done for 8.13", include the Basalt engine beside the other engines, research what teams need from an intelligence and knowledge management system. Research: 5 team lenses, repo inventory, Basalt identity check, verified in a second pass. Rankings are judgement from vendor material (only need 1 has independent surveys: Atlassian DX 2025, Stack Overflow 2024).
+
+**Headline: "Trusted answers"** (A, B, D, E) plus the Basalt engine.
+
+### What teams need (ranked)
+1. Permission-aware, cited answers across scattered sources.
+2. Freshness, owners, review dates; stale or conflicting content flagged.
+3. Audit trail of retrieval and answers, retention, legal hold.
+4. Incident and postmortem memory, runbooks, alert context.
+5. Expert finder ("who knows X").
+6. Decision log (ADR, RFC, meeting decisions) linked to sources.
+7. Questionnaire, RFP and DDQ answers from an approved answer bank.
+8. Scheduled briefs and roll-ups.
+
+### Gaps in Arena today (from docs; re-check against code when each item starts)
+No per-document owner/last-verified/review-by. No claim-vs-passage check, no "no source, no answer". No expert finder (PeopleSkills is usage only). No decision register. Chat retrieval is vector-only (no BM25, no reranker), no company-knowledge eval set, `doc_links` only for packs. GitHub, Gitea, Jira, Notion, WebDAV, S3, folder, website and feeds use admin-chosen groups, not source ACLs. No Slack/Teams/email/Drive/ticket connectors. No knowledge-gap loop. No incident type, no questionnaire workbench.
+
+### Items
+- **D Retrieval quality (first).** Hybrid BM25 (Postgres FTS) + vector, reranker, `doc_links` for company documents, eval set; baseline recall@k first, measured in `docs/measurements/`. Reranker weights not chosen: Apache/MIT only, needs a yes with size.
+- **A Trust layer.** Owner, last-verified, review-by per document; age and status in citations; setting "answer only from verified/recent"; nightly stale and duplicate report; GRC control and test.
+- **B Grounded answers.** Claim-to-passage check (reuse the v7.4 grounded review), "no source, no answer" mode, sources panel with the document version. Measure unsupported-claim rate before and after (needs D).
+- **C Expert finder and decision log.** `find_expert` tool, Wiki People tab (authors, code owners, assignees, opt-out, GDPR control). Decisions page, `log_decision`/`find_decisions`, drafted from meetings and rooms, human confirms.
+- **E Knowledge-gap report.** Unanswered questions, low-rated answers by source, never-retrieved documents, "ask the owner" route, triage with Laya.
+- **I Basalt engine (experimental).** See below.
+- **G Source ACL mirroring** for GitHub/Gitea, Jira, Notion, plus "why can/can't I see this". Tests against fakes; live checks only with access from the user.
+- **F Incident memory.** Postmortem type, similar-incident lookup, drafted postmortem for sign-off.
+- **H Questionnaire workbench (stretch).** CAIQ/SIG/custom sheets answered from `controls.yaml` and policies, evidence links, human approval.
+
+Order: disk step, D, A, B, C, E, I (anywhere once confirmed), G, F, H, then tour, CHANGELOG, GRC controls, licence check, live upgrade, all images published and listed. One item at a time, commit and push each. Slips from 8.12 allowed: Core Intel graph leftovers, node studio, flaky tests, SBOM debt, connection-pool setting.
+
+### Basalt
+Read as jesdga95/basalt (verified by GitHub API): MIT, C++/CUDA, local LLM engine, OpenAI- and Anthropic-style API, created 2026-10-06, v0.11.0 on 2026-12-23, a release every few days: pin a version. Other "Basalt" projects (goodmai Swift/MLX Apple only, BlueBrain LGPL graph lib unmaintained, getbasalt.ai SaaS) do not fit. Not in the repo today.
+Limits: Blackwell only (CC 12.x), driver R580+, CUDA 13, glibc 2.38, own `.basalt` model format. This host (RTX 3090, CC 8.6) and a Hopper H200 host cannot run it. Ship as experimental like DeepInfer: capabilities Managed true, TensorParallel false, Sleep false, SpillToRam true, Replicas false, backend cuda gated on CC 12.x, new format `basalt`. Touch points copy the DeepInfer commits: `EngineKinds.cs`, backend class and advisor, `deploy/services/basalt/serve.py` + Dockerfile, shared `supervisor.sh` and Helm copy, features/.env.example/compose/podman/fake-gpu, Helm + `check-chart.py`, arenactl build and bundle lists, web `engine-choice.ts`, `engine-api.ts`, `engine-fields.tsx`, docs, CHANGELOG, THIRD-PARTY-NOTICES, `licence-policy.yaml`, tour.
+Proof: fake-engine parity and a capability-gate test that refuses a non-Blackwell GPU. Real run only on Blackwell hardware. Unchecked: licences of `.basalt` packs and base models, `/metrics`, embeddings, tool calls, prompt-cache reporting.
+
+### Not taken (licence)
+Sourcegraph code search, FalkorDB (SSPL/AGPL), Onyx `ee/` directories (MIT core is reference only). Decide on purpose before taking: Docmost, Elasticsearch, MinIO (AGPL). Typesense, Outline, Neo4j Community: licences from memory, read them first.
+
+### Needs a yes
+- Basalt release or image and any `.basalt` pack (size not measured).
+- Reranker weights (not chosen).
+- Slack/Teams/Drive/ticket connectors and live ACL checks need credentials from the user.
+- Disk deletions (below).
+
+### Disk (235 GB free, 87% used; the 8.13 bundle needs about 120 GB)
+Nothing deleted. Candidates, sizes from the audit, not all re-measured:
+- `~/code-arena/.claude/worktrees/v15-chat/target` 60 GB (worktree was active an hour before the audit: only when idle).
+- Docker cache volumes `mer-target` 59 GB and `mer-release-target`, `ngpms-dev_target`, `trivy-cache`, `arenactl-nuget`, `mer-musl-target` (about 78 GB together); rebuildable.
+- Stale worktree `target` 4.7 GB, podman storage up to 15 GB, caches 2.6 GB.
+After the 8.13 live upgrade only: build cache 42 GB, old `arena-rollback` studio images (8.11.0, 8.12.1), old `arena-freetoken` images (8.10.1, 8.11.0).
+Never: `docker volume prune`, image prune before a live upgrade, the locked `wf_70b3237d-5ad-1` worktree, volumes `bktime_*`, `llmservice_argus-data`, `wf-strata-data`, `*postgres-data`, `test-gitlab_*`.
+
 ## Next
 
 1. **Core Intel's code graphs.** Who calls a method, what implements an interface,
