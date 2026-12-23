@@ -45,7 +45,7 @@ export interface KnowledgeSource {
   tenant: string | null
   /** A token or client secret is saved (it is never sent back). */
   secretSet: boolean
-  /** Confluence and SharePoint: what the last sync could mirror of who may read it, a line each. */
+  /** Confluence, SharePoint, GitHub, Jira and Notion: what the last sync could mirror of who may read it, a line each. */
   mirror: string | null
   state: 'new' | 'syncing' | 'synced' | 'failed'
   error: string | null
@@ -93,7 +93,19 @@ const kinds: Record<Kind, { label: string; icon: typeof Globe }> = {
 }
 
 /** Confluence and SharePoint: who may read is their own permissions; the admin chooses only for what those cannot tell. */
-const mirrors = (kind: Kind) => kind === 'confluence' || kind === 'sharepoint'
+const mirrors = (kind: Kind) => ['confluence', 'sharepoint', 'github', 'jira', 'notion'].includes(kind)
+
+/** What a source that mirrors reads as who may read it, in words. */
+const mirrorWords = (kind: Kind) =>
+  kind === 'confluence'
+    ? 'whoever may view each space and page in Confluence, by their email (Cloud) or username (Data Center).'
+    : kind === 'github'
+      ? "a public repository, everyone; a private one, its collaborators, by the GitHub or Gitea login they linked (Account → Code hosts) or by their email."
+      : kind === 'jira'
+        ? 'whoever may browse each project in Jira, by their email (Cloud) or username (Data Center); an issue under a security level is read by the people you chose.'
+        : kind === 'notion'
+          ? "Notion does not tell who may open a page: the people you chose read it if they are also in the Notion workspace (by email)."
+          : "each file's permissions in SharePoint, people by their email and Microsoft Entra groups by name."
 
 /** The kinds whose connection the form can test before saving. */
 const testable = (kind: Kind) => mirrors(kind) || ['github', 'jira', 'notion', 'feed', 'webdav', 's3'].includes(kind)
@@ -258,7 +270,7 @@ function SourceCard({ source, may, onDocuments, onEdit, onFiles }: { source: Kno
         ) : mirrors(source.kind) ? (
           <div className="grid gap-2 text-sm">
             <p className="text-muted-foreground">
-              Who may read it: {source.kind === 'confluence' ? 'whoever may view each space and page in Confluence, by their email (Cloud) or username (Data Center).' : "each file's permissions in SharePoint, people by their email and Microsoft Entra groups by name."}
+              Who may read it: {mirrorWords(source.kind)}
             </p>
             {(source.viewers ?? []).length > 0 && (
               <ul className="grid gap-0.5 text-xs" aria-label="Spaces">
@@ -634,7 +646,9 @@ function SourceDialog({ open, source, folderRoot, onClose }: { open: boolean; so
               <p className="text-xs text-muted-foreground">
                 {draft.kind === 'confluence'
                   ? 'Each page is read by whoever may view it in Confluence. Where Confluence does not tell (a space whose permissions the account cannot see, someone whose email is hidden), these people read it.'
-                  : "Each file is read by whoever its permissions name. Where Graph cannot tell (SharePoint groups such as a site's Members, and site pages), these people read it."}
+                  : draft.kind === 'sharepoint'
+                    ? "Each file is read by whoever its permissions name. Where Graph cannot tell (SharePoint groups such as a site's Members, and site pages), these people read it."
+                    : `Reads ${mirrorWords(draft.kind)} Where ${kinds[draft.kind].label} does not tell (a token that cannot list who may read, an internal repository, a Gitea organisation's teams, an issue under a security level), these people read it.`}
               </p>
             </div>
           )}

@@ -11,6 +11,8 @@ using System.Xml.Linq;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Identity;
 using Llm.Core.Chat;
+using Llm.Core.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Llm.Api.Knowledge;
@@ -96,7 +98,7 @@ public abstract class ServiceConnector(IHttpClientFactory http, IOptions<AuthOpt
 /// Account: the API's address (empty: GitHub's; Gitea's is https://gitea.example.com/api/v1). Secret: a token (read only),
 /// optional for public repositories.
 /// </summary>
-public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOptions> auth, DocumentReader reader) : ServiceConnector(http, auth)
+public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOptions> auth, DocumentReader reader, AppDbContext db, TimeProvider clock) : ServiceConnector(http, auth)
 {
     public override string Kind => "github";
     protected override string Name => "The code host";
@@ -131,7 +133,11 @@ public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOption
         return $"It reaches {repos.Count} {(repos.Count == 1 ? "repository" : "repositories")}: {string.Join(", ", repos.Take(5).Select(r => r.Full))}{(repos.Count > 5 ? ", ..." : "")}.";
     }
 
-    private sealed record Repo(string Full, string Branch, string? Html);
+    /// <param name="Open">Anyone may read it: the host says it is public (not private, not internal).</param>
+    private sealed record Repo(string Full, string Branch, string? Html, bool Open);
+
+    private static Repo RepoOf(JsonNode? r) => new(Str(r?["full_name"]), Str(r?["default_branch"]), Str(r?["html_url"]),
+        r?["private"]?.GetValue<bool>() == false && r["internal"]?.GetValue<bool>() != true && Str(r["visibility"]) is "" or "public");
 
     private async Task<List<Repo>> ReposAsync(KnowledgeSource s, CancellationToken ct)
     {
@@ -140,8 +146,7 @@ public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOption
         {
             if (line.Contains('/'))
             {
-                var r = await JsonAsync(Get(s, $"/repos/{line}"), ct);
-                repos.Add(new Repo(Str(r?["full_name"]), Str(r?["default_branch"]), Str(r?["html_url"])));
+                repos.Add(RepoOf(await JsonAsync(Get(s, $"/repos/{line}"), ct)));
                 continue;
             }
             // An organisation's, else a person's, a page of 100 at a time.
@@ -157,7 +162,7 @@ public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOption
                     list = await JsonAsync(Get(s, $"/users/{line}/repos?per_page=100&page={page}"), ct);
                 }
                 var rows = (list as JsonArray ?? []).OfType<JsonObject>().Where(r => r["archived"]?.GetValue<bool>() != true).ToList();
-                repos.AddRange(rows.Select(r => new Repo(Str(r["full_name"]), Str(r["default_branch"]), Str(r["html_url"]))));
+                repos.AddRange(rows.Select(RepoOf));
                 if (rows.Count < 100)
                 {
                     break;
@@ -167,12 +172,138 @@ public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOption
         return repos;
     }
 
+    /// <summary>The kind of host a person's linked login is of (Account → Code hosts): GitHub, or a Gitea (or GitHub Enterprise) at its own address.</summary>
+    public static string HostKind(KnowledgeSource s) => string.IsNullOrWhiteSpace(s.Account) ? "github" : "gitea";
+
+    /// <summary>How readers name a person by their login at a host: what Account → Code hosts proved by their own token.</summary>
+    public static string Login(string hostKind, string login) => $"codehost:{hostKind}:{login.Trim().ToLowerInvariant()}";
+
+    /// <summary>What one sync learnt of the host's people, kept for every repository it reads.</summary>
+    private sealed class Learnt
+    {
+        public Dictionary<string, string?> Emails { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, bool> Organisations { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> People { get; } = new(StringComparer.Ordinal);
+        public int Mirrored { get; set; }
+        public int Public { get; set; }
+        public List<string> Unknown { get; } = [];
+    }
+
+    /// <summary>
+    /// Who may read a repository, as its documents name them: a public repository, everyone; a private one, its collaborators (every
+    /// person with access, teams of a GitHub organisation too), each by their linked login and by their email when the host shows
+    /// it. Where the host does not say (no right to list them, an internal repository, a Gitea organisation's teams), the people
+    /// the admin chose read it: never fewer than today, and no more than the host proves.
+    /// </summary>
+    private async Task<string[]> RepoReadersAsync(KnowledgeSource source, Repo repo, MirrorRows rows, Learnt learnt, CancellationToken ct)
+    {
+        var chosen = Readers.Chosen(source.Id);
+        if (repo.Open)
+        {
+            learnt.Public++;
+            return [Readers.Everyone];
+        }
+        var kind = HostKind(source);
+        List<JsonObject> collaborators = [];
+        try
+        {
+            for (var page = 1; page <= 30; page++)
+            {
+                var list = (await JsonAsync(Get(source, $"/repos/{repo.Full}/collaborators?affiliation=all&per_page=100&page={page}"), ct) as JsonArray ?? []).OfType<JsonObject>().ToList();
+                collaborators.AddRange(list);
+                if (list.Count < 100)
+                {
+                    break;
+                }
+                if (page == 30)
+                {
+                    throw new KnowledgeException("more collaborators than are read");
+                }
+            }
+        }
+        catch (KnowledgeException)
+        {
+            learnt.Unknown.Add(repo.Full);
+            return [chosen];
+        }
+        // A Gitea organisation's teams are not listed with a repository's collaborators: where the host is not GitHub itself, an organisation's repository is also read by the people chosen.
+        var partial = kind == "gitea" && await IsOrganisationAsync(source, repo.Full.Split('/')[0], learnt, ct);
+        var people = new List<string>();
+        foreach (var c in collaborators)
+        {
+            var login = Str(c["login"]).Trim();
+            if (login.Length == 0)
+            {
+                continue;
+            }
+            people.Add(Login(kind, login));
+            if (await EmailAsync(source, c, login, learnt, ct) is { } email)
+            {
+                people.Add(email);
+            }
+        }
+        learnt.People.UnionWith(people.Where(p => p.StartsWith("codehost:", StringComparison.Ordinal)));
+        learnt.Mirrored++;
+        if (partial)
+        {
+            learnt.Unknown.Add($"{repo.Full} (the organisation's teams)");
+        }
+        var key = rows.Put(rows.Key("github", repo.Full), repo.Full, people);
+        return partial ? [key, chosen] : [key];
+    }
+
+    private async Task<bool> IsOrganisationAsync(KnowledgeSource source, string owner, Learnt learnt, CancellationToken ct)
+    {
+        if (learnt.Organisations.TryGetValue(owner, out var known))
+        {
+            return known;
+        }
+        try
+        {
+            await JsonAsync(Get(source, $"/orgs/{Uri.EscapeDataString(owner)}"), ct);
+            return learnt.Organisations[owner] = true;
+        }
+        catch (KnowledgeException)
+        {
+            return learnt.Organisations[owner] = false;
+        }
+    }
+
+    /// <summary>A collaborator's email as the host shows it (the list's, else their profile's); null when it hides it.</summary>
+    private async Task<string?> EmailAsync(KnowledgeSource source, JsonObject listed, string login, Learnt learnt, CancellationToken ct)
+    {
+        if (!learnt.Emails.TryGetValue(login, out var email))
+        {
+            email = Usable(Str(listed["email"]));
+            if (email is null && learnt.Emails.Count < 2000)
+            {
+                try
+                {
+                    email = Usable(Str((await JsonAsync(Get(source, $"/users/{Uri.EscapeDataString(login)}"), ct))?["email"]));
+                }
+                catch (KnowledgeException)
+                {
+                    // Their profile cannot be read: the login still matches.
+                }
+            }
+            learnt.Emails[login] = email;
+        }
+        return email;
+    }
+
+    /// <summary>An email people here can be matched by: not empty, not a host's "no-reply" placeholder.</summary>
+    private static string? Usable(string email) =>
+        email.Trim().ToLowerInvariant() is { Length: > 0 } e && e.Contains('@', StringComparison.Ordinal) && !e.Contains("noreply", StringComparison.Ordinal) ? e : null;
+
     public override async IAsyncEnumerable<FoundDocument> ReadAsync(KnowledgeSource source, SyncPass pass, [EnumeratorCancellation] CancellationToken ct)
     {
-        var readers = ReadersOf(source);
         var count = 0;
+        var rows = await MirrorRows.LoadAsync(db, clock, source.Id, ct);
+        var learnt = new Learnt();
         foreach (var repo in await ReposAsync(source, ct))
         {
+            var readers = await RepoReadersAsync(source, repo, rows, learnt, ct);
+            await rows.SaveAsync(ct);
             // The default branch's files, all at once.
             var tree = await JsonAsync(Get(source, $"/repos/{repo.Full}/git/trees/{Uri.EscapeDataString(repo.Branch)}?recursive=1"), ct);
             if (tree?["truncated"]?.GetValue<bool>() == true)
@@ -235,7 +366,22 @@ public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOption
                 }
             }
         }
+        // The whole host was read: repositories it no longer lists lose their readers.
+        await rows.DropUnusedAsync(ct);
+        var host = HostKind(source) == "github" ? "GitHub" : "the Gitea";
+        var mirrored = learnt.Mirrored == 0 ? null
+            : $"{Count(learnt.Mirrored, "private repository", "private repositories")} mirrored from {host}: its collaborators read it, by the login they linked under Account → Code hosts or by their email when {host} shows it ({Count(learnt.People.Count, "login", "logins")}).";
+        pass.Mirror.AddRange(new[]
+        {
+            mirrored,
+            learnt.Public > 0 ? $"{Count(learnt.Public, "public repository", "public repositories")}: everyone reads {(learnt.Public == 1 ? "it" : "them")}." : null,
+            learnt.Unknown.Count > 0
+                ? $"{host} does not say who may read {string.Join(", ", learnt.Unknown.Take(5))}{(learnt.Unknown.Count > 5 ? $" and {learnt.Unknown.Count - 5} more" : "")} (the token needs push access to list collaborators), so the people you chose read {(learnt.Unknown.Count == 1 ? "it" : "them")}."
+                : null,
+        }.OfType<string>());
     }
+
+    private static string Count(int n, string one, string many) => $"{n:N0} {(n == 1 ? one : many)}";
 }
 
 /// <summary>
@@ -243,7 +389,7 @@ public sealed class GitHubConnector(IHttpClientFactory http, IOptions<AuthOption
 /// Account: the email (Cloud, with an API token), or empty (Data Center, a personal access token). Spaces: the project
 /// keys to read, comma separated (empty: every project the account may browse).
 /// </summary>
-public sealed class JiraConnector(IHttpClientFactory http, IOptions<AuthOptions> auth) : ServiceConnector(http, auth)
+public sealed class JiraConnector(IHttpClientFactory http, IOptions<AuthOptions> auth, AppDbContext db, TimeProvider clock) : ServiceConnector(http, auth)
 {
     public override string Kind => "jira";
     protected override string Name => "Jira";
@@ -274,18 +420,105 @@ public sealed class JiraConnector(IHttpClientFactory http, IOptions<AuthOptions>
         return $"Signed in as {Str(me?["displayName"])}: {found?["total"]} issues to read.";
     }
 
+    /// <summary>What one sync learnt: the readers of each project, and what could not be told.</summary>
+    private sealed class Learnt
+    {
+        public Dictionary<string, string[]> Projects { get; } = new(StringComparer.Ordinal);
+        public SortedSet<string> Mirrored { get; } = new(StringComparer.Ordinal);
+        public SortedSet<string> Unknown { get; } = new(StringComparer.Ordinal);
+        public SortedSet<string> Partly { get; } = new(StringComparer.Ordinal);
+        public int Secured { get; set; }
+    }
+
+    /// <summary>
+    /// Who may browse a project, as its issues name them: the people Jira says have the "Browse projects" permission in it, by their
+    /// email (Cloud shows it when a profile lets it) and their username (Data Center). People Jira names without either, and a
+    /// project whose permissions the account cannot read, are read by the people the admin chose.
+    /// </summary>
+    private async Task<string[]> ProjectReadersAsync(KnowledgeSource source, string project, MirrorRows rows, Learnt learnt, CancellationToken ct)
+    {
+        if (learnt.Projects.TryGetValue(project, out var known))
+        {
+            return known;
+        }
+        var chosen = Readers.Chosen(source.Id);
+        var cloud = source.Account is { Length: > 0 };
+        var people = new List<string>();
+        var hidden = 0;
+        try
+        {
+            for (var at = 0; ; at += 1000)
+            {
+                if (at >= 10_000)
+                {
+                    throw new KnowledgeException("too many people");
+                }
+                var users = (await JsonAsync(Get(source, $"/rest/api/2/user/permission/search?permissions=BROWSE_PROJECTS&projectKey={Uri.EscapeDataString(project)}&startAt={at}&maxResults=1000"), ct) as JsonArray ?? [])
+                    .OfType<JsonObject>().ToList();
+                foreach (var user in users.Where(u => u["active"]?.GetValue<bool>() != false))
+                {
+                    var who = new List<string>();
+                    if (Str(user["emailAddress"]).Trim().ToLowerInvariant() is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal))
+                    {
+                        who.Add(email);
+                    }
+                    if (!cloud && Str(user["name"]).Trim().ToLowerInvariant() is { Length: > 0 } name)
+                    {
+                        who.Add(name);
+                    }
+                    if (who.Count == 0)
+                    {
+                        hidden++;
+                    }
+                    people.AddRange(who);
+                }
+                if (users.Count < 1000)
+                {
+                    break;
+                }
+            }
+        }
+        catch (KnowledgeException)
+        {
+            learnt.Unknown.Add(project);
+            return learnt.Projects[project] = [chosen];
+        }
+        var key = rows.Put(rows.Key("jira", project), project, people);
+        await rows.SaveAsync(ct);
+        learnt.Mirrored.Add(project);
+        if (hidden > 0)
+        {
+            learnt.Partly.Add($"{project} ({Count(hidden, "person", "people")} with no email or username shown)");
+            return learnt.Projects[project] = [key, chosen];
+        }
+        return learnt.Projects[project] = [key];
+    }
+
     public override async IAsyncEnumerable<FoundDocument> ReadAsync(KnowledgeSource source, SyncPass pass, [EnumeratorCancellation] CancellationToken ct)
     {
-        var readers = ReadersOf(source);
         var site = source.Location.Trim().TrimEnd('/');
+        var rows = await MirrorRows.LoadAsync(db, clock, source.Id, ct);
+        var learnt = new Learnt();
         for (var at = 0; at < MaxDocuments; at += 100)
         {
-            var page = await JsonAsync(Get(source, $"/rest/api/2/search?jql={Uri.EscapeDataString(Jql(source))}&startAt={at}&maxResults=100&fields=summary,description,comment,status,updated,issuetype,reporter,assignee"), ct);
+            var page = await JsonAsync(Get(source, $"/rest/api/2/search?jql={Uri.EscapeDataString(Jql(source))}&startAt={at}&maxResults=100&fields=summary,description,comment,status,updated,issuetype,reporter,assignee,project,security"), ct);
             var issues = (page?["issues"] as JsonArray ?? []).OfType<JsonObject>().ToList();
             foreach (var issue in issues)
             {
                 var key = Str(issue["key"]);
                 var f = issue["fields"];
+                // An issue under a security level is read by fewer people than its project's: Jira's answer for the project would let others in.
+                string[] readers;
+                if (f?["security"] is JsonObject)
+                {
+                    learnt.Secured++;
+                    readers = ReadersOf(source).ToArray();
+                }
+                else
+                {
+                    var project = Str(f?["project"]?["key"]) is { Length: > 0 } p ? p : key.Contains('-', StringComparison.Ordinal) ? key[..key.LastIndexOf('-')] : key;
+                    readers = await ProjectReadersAsync(source, project, rows, learnt, ct);
+                }
                 var text = new StringBuilder($"# {key}: {Str(f?["summary"])}\n\n{Str(f?["issuetype"]?["name"])}, {Str(f?["status"]?["name"])}; reported by {Str(f?["reporter"]?["displayName"])}")
                     .Append(f?["assignee"] is JsonObject a ? $", assigned to {Str(a["displayName"])}" : "").Append("\n\n").Append(Str(f?["description"])).Append('\n');
                 foreach (var c in (f?["comment"]?["comments"] as JsonArray ?? []).OfType<JsonObject>())
@@ -297,18 +530,28 @@ public sealed class JiraConnector(IHttpClientFactory http, IOptions<AuthOptions>
             }
             if (issues.Count < 100)
             {
+                await rows.DropUnusedAsync(ct);
+                pass.Mirror.AddRange(new[]
+                {
+                    learnt.Mirrored.Count > 0 ? $"{string.Join(", ", learnt.Mirrored.Take(8))}{(learnt.Mirrored.Count > 8 ? "…" : "")}: mirrored from Jira, whoever may browse the project, by their email{(source.Account is { Length: > 0 } ? "" : " or username")}." : null,
+                    learnt.Partly.Count > 0 ? $"{string.Join("; ", learnt.Partly.Take(5))}: the people you chose read the project too." : null,
+                    learnt.Unknown.Count > 0 ? $"{string.Join(", ", learnt.Unknown.Take(8))}: Jira does not show the account who may browse the project, so the people you chose read it." : null,
+                    learnt.Secured > 0 ? $"{Count(learnt.Secured, "issue is", "issues are")} under a security level, which Jira does not list people for, so the people you chose read {(learnt.Secured == 1 ? "it" : "them")}." : null,
+                }.OfType<string>());
                 yield break;
             }
         }
         pass.Incomplete = true;
     }
+
+    private static string Count(int n, string one, string many) => $"{n:N0} {(n == 1 ? one : many)}";
 }
 
 /// <summary>
 /// Notion's pages shared with an integration (Settings → Connections → the integration), each with its blocks' text, nested
 /// blocks two levels deep. Secret: the integration's secret.
 /// </summary>
-public sealed class NotionConnector(IHttpClientFactory http, IOptions<AuthOptions> auth) : ServiceConnector(http, auth)
+public sealed class NotionConnector(IHttpClientFactory http, IOptions<AuthOptions> auth, AppDbContext db, TimeProvider clock) : ServiceConnector(http, auth)
 {
     public const string Api = "https://api.notion.com/v1";
 
@@ -334,9 +577,51 @@ public sealed class NotionConnector(IHttpClientFactory http, IOptions<AuthOption
         return found?["results"] is JsonArray { Count: > 0 } ? "The integration reaches pages." : "The integration reaches no page yet: share pages with it (… → Connections).";
     }
 
+    /// <summary>
+    /// The workspace's members by their email, as the key every page requires. Notion's API does not say who may open a page, so
+    /// this narrows (the people the admin chose, and in the workspace) and never mirrors. Null when Notion does not list them with
+    /// emails (the integration lacks "Read user information including email addresses"): then nothing is required.
+    /// </summary>
+    private async Task<(string? Key, int People, int Hidden)> MembersAsync(KnowledgeSource source, MirrorRows rows, CancellationToken ct)
+    {
+        var people = new List<string>();
+        var hidden = 0;
+        string? cursor = null;
+        try
+        {
+            do
+            {
+                var page = await JsonAsync(Request(source, HttpMethod.Get, $"/users?page_size=100{(cursor is null ? "" : "&start_cursor=" + Uri.EscapeDataString(cursor))}"), ct);
+                foreach (var user in (page?["results"] as JsonArray ?? []).OfType<JsonObject>().Where(u => Str(u["type"]) == "person"))
+                {
+                    if (Str(user["person"]?["email"]).Trim().ToLowerInvariant() is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal))
+                    {
+                        people.Add(email);
+                    }
+                    else
+                    {
+                        hidden++;
+                    }
+                }
+                cursor = page?["has_more"]?.GetValue<bool>() == true ? Str(page["next_cursor"]) : null;
+            }
+            while (cursor is not null && people.Count + hidden < 50_000);
+        }
+        catch (KnowledgeException)
+        {
+            return (null, 0, 0);
+        }
+        // Everyone without an email shown: not a list to require.
+        return people.Count == 0 ? (null, 0, hidden) : (rows.Put(rows.Key("notion", "workspace"), "Notion workspace", people), people.Count, hidden);
+    }
+
     public override async IAsyncEnumerable<FoundDocument> ReadAsync(KnowledgeSource source, SyncPass pass, [EnumeratorCancellation] CancellationToken ct)
     {
         var readers = ReadersOf(source);
+        var rows = await MirrorRows.LoadAsync(db, clock, source.Id, ct);
+        var (member, members, hidden) = await MembersAsync(source, rows, ct);
+        await rows.SaveAsync(ct);
+        IReadOnlyList<string>? requires = member is null ? null : [member];
         string? cursor = null;
         var count = 0;
         do
@@ -361,11 +646,15 @@ public sealed class NotionConnector(IHttpClientFactory http, IOptions<AuthOption
                     var sb = new StringBuilder($"# {title}\n\n");
                     await BlocksAsync(source, id, sb, 0, token);
                     return sb.ToString();
-                });
+                }, requires);
             }
             cursor = page?["has_more"]?.GetValue<bool>() == true ? Str(page["next_cursor"]) : null;
         }
         while (cursor is not null);
+        await rows.DropUnusedAsync(ct);
+        pass.Mirror.Add(member is null
+            ? "Notion's API does not say who may open a page, and it did not list the workspace's members with their emails (give the integration \"Read user information including email addresses\"): the people you chose read every page it shares."
+            : $"Notion's API does not say who may open a page: the people you chose read the pages shared with the integration, if they are also in the Notion workspace ({members:N0} members by email{(hidden > 0 ? $"; {hidden:N0} without an email shown cannot be matched" : "")}). A private page is still read by all of them.");
     }
 
     private static string TitleOf(JsonObject page) =>

@@ -31,7 +31,7 @@ public static class KnowledgeEndpoints
     public const int FilesAtOnce = 200;
 
     /// <summary>The kinds whose readers are their own permissions, mirrored; the admin's choice is for what those cannot tell.</summary>
-    public static bool Mirrors(string kind) => kind is "confluence" or "sharepoint";
+    public static bool Mirrors(string kind) => kind is "confluence" or "sharepoint" or "github" or "jira" or "notion";
 
     public static void MapKnowledge(this IEndpointRouteBuilder app)
     {
@@ -190,8 +190,8 @@ public static class KnowledgeEndpoints
                     ? readers.Where(r => r.SourceId == s.Id).Select(r => new { name = r.Name, people = r.People.Count, r.FetchedAt })
                     : null,
                 // A Confluence source's spaces, with how many people may view each (its restricted pages' readers are not listed).
-                viewers = s.Kind == "confluence"
-                    ? readers.Where(r => r.SourceId == s.Id && !r.Key.Contains('/', StringComparison.Ordinal)).Select(r => new { name = r.Name, people = r.People.Count, r.FetchedAt })
+                viewers = s.Kind is "confluence" or "github" or "jira" or "notion"
+                    ? readers.Where(r => r.SourceId == s.Id && (s.Kind != "confluence" || !r.Key.Contains('/', StringComparison.Ordinal))).Select(r => new { name = r.Name, people = r.People.Count, r.FetchedAt })
                     : null,
             }),
         });

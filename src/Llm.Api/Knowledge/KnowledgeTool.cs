@@ -44,6 +44,12 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
                     : ((name.Length > 0 && r.People.Contains(name)) || (email.Length > 0 && r.People.Contains(email))) && r.FetchedAt > synced)
                 .Select(r => r.Key).Distinct().ToListAsync(ct));
             readers.AddRange(new[] { name, email }.Where(n => n.Contains('@', StringComparison.Ordinal)).Select(Readers.Person));
+            // A repository's or project's people by the code host login they proved (Account → Code hosts): their own token said whose it is.
+            foreach (var login in await KnowledgeAccess.LinkedLoginsAsync(db, user.Id, ct))
+            {
+                readers.AddRange(await db.KnowledgeReaders.AsNoTracking().Where(r => !r.Key.StartsWith("gitlab:") && r.People.Contains(login) && r.FetchedAt > synced)
+                    .Select(r => r.Key).Distinct().ToListAsync(ct));
+            }
         }
         // Their directory groups, as SharePoint names Microsoft Entra groups: by the group's name or ID, as the company sign-in's groups claim
         // does; and the app's groups that stand for one (linked to a directory group, or provisioned by SCIM under the group's name).
@@ -75,9 +81,9 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
 /// wikis and issues, Confluence, SharePoint, shared folders, websites) that the person may read, each with its title and link to cite.
 /// There when an admin has added a source and the embedder runs.
 /// </summary>
-public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeSearch search, CoreIntel.ScopeService scopes) : IChatTool
+public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeSearch search, KnowledgeAccess access, CoreIntel.ScopeService scopes) : IChatTool
 {
-    public const string Function = "search_knowledge";
+    public const string Function = "search_knowledge", ExplainFunction = "explain_knowledge_access";
     private const int Most = 12;
 
     public string Id => "knowledge";
@@ -101,12 +107,25 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             {
                 ["query"] = Schema.Text("What to find, as a question or the words the document would use"),
                 ["limit"] = new JsonObject { ["type"] = "integer", ["description"] = $"How many passages (default 6, at most {Most})" },
-            }, "query")],
+            }, "query"),
+         Schema.Function(ExplainFunction, "Says why the person can or cannot read one company document: who its source lets read it and whether they are among them. " +
+            "Use it when they ask why a document does not show up or why they may not open it. It names no other person.",
+            new JsonObject { ["document"] = Schema.Text("The document's link as cited, or its key in its source") }, "document")],
         "search_knowledge searches the company's own documents (wikis, issues, Confluence, SharePoint, shared folders, websites) that the person may read. " +
         "Use it for questions about the company's projects, processes, decisions and documents. Answer from the passages, and cite each one you use " +
         "as [its title](its link), or by its title when it has no link. When it finds nothing, say so: do not guess.",
-        async (_, args, token) =>
+        async (function, args, token) =>
         {
+            if (function == ExplainFunction)
+            {
+                var verdict = await access.ExplainAsync(context.User, Schema.Str(args, "document") ?? "", token);
+                return new ToolResult(new JsonObject
+                {
+                    ["found"] = verdict.Found, ["mayRead"] = verdict.CanRead, ["title"] = verdict.Title, ["source"] = verdict.Source,
+                    ["reasons"] = new JsonArray([.. verdict.Reasons.Select(r => (JsonNode)JsonValue.Create(r)!)]),
+                    ["note"] = "Tell the person this in plain words. Name no one else who may read the document.",
+                }.ToJsonString(Mcp.Plain));
+            }
             var query = (Schema.Str(args, "query") ?? "").Trim();
             if (query.Length == 0)
             {

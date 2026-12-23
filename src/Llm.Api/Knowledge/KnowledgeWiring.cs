@@ -36,6 +36,7 @@ public static class KnowledgeWiring
         services.AddHostedService(sp => sp.GetRequiredService<FileIndex>());
         services.AddScoped<Retrieval>();
         services.AddScoped<KnowledgeSearch>();
+        services.AddScoped<KnowledgeAccess>();
         services.AddScoped<KnowledgeTool>();
     }
 }
