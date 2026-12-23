@@ -1943,6 +1943,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         KnowledgeModel(builder);
         ExpertModel(builder);
         IncidentModel(builder);
+        QuestionnaireModel(builder);
         CoreIntelModel(builder);
         SamlModel(builder);
         StorageModel(builder);

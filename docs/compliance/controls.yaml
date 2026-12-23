@@ -1429,6 +1429,32 @@ controls:
       year with the leadership, set objectives that matter, and answer the
       auditors' requests in time.
 
+  - id: GOV-13
+    title: A questionnaire's answers come from the controls and approved policies, and leave only when a person approved them
+    meets: >-
+      The questionnaire workbench (Admin → Security → GRC → Questionnaires) reads
+      a customer's CAIQ, SIG or own sheet and drafts each answer only from the
+      controls in controls.yaml and the policies in force: a model words it from
+      the passages found and nothing else, with the evidence kept beside it, and
+      a question no passage covers is left empty for a person, never made up.
+      A drafted answer is a suggestion: the file made at the end holds only the
+      answers a person approved (each says who and when); every other row says
+      it needs a person. Uploading, approving, taking an approval back,
+      exporting and deleting are audited, and reading needs compliance.read and
+      answering compliance.attest.
+    frameworks:
+      iso27001: [A.5.31, A.5.36, A.8.15]
+      soc2: [CC2.3, CC3.2, CC5.3]
+      csaccm: [GRC]
+      nist80053: [CA-2, PM-9]
+      euaiact: [Art.14]
+    docs: [compliance/README.md#questionnaires]
+    tests:
+      - Llm.Tests/QuestionnaireTests.A_questionnaire_is_answered_from_the_controls_and_only_what_a_person_approved_leaves_in_the_file
+    operator: >-
+      Read each answer before approving it: the controls describe what Arena
+      provides, and what the company does around it is yours to state.
+
   - id: VUL-01
     title: Repositories are reviewed for vulnerabilities, fixed or accepted in time
     meets: >-

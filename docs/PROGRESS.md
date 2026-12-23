@@ -73,6 +73,34 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Changelog lines.** Added: Incidents page; `find_similar_incidents`, `log_incident`, `draft_postmortem`; postmortems drafted
   for sign-off and shared with the company only when signed; control DAT-11.
 
+### H. Questionnaire workbench: pushed
+
+- **What.** Admin → Security → GRC → **Questionnaires** tab and `/api/admin/compliance/questionnaires`. Upload a customer's CAIQ, SIG
+  or own sheet (.xlsx/.csv, 10 MB, 2,000 questions); the question column is found by its header (else the longest text); each
+  question is looked up among passages (every control of controls.yaml: what it meets, clauses served, the company's part; every
+  section of every policy **in force**, never a template or draft) by stems with rarity weights, a title bonus and a few aliases; a
+  model words the answer from those passages only (JSON `covered` yes/partial/no); no passage, or `no`, leaves the answer **empty**
+  and marked "nothing covers it". Drafting runs in the background as the person who asked (their model and credit; restart leaves the
+  rest pending, ask again). A person edits and **approves** (one by one, or the shown ones after a confirmation); the export
+  (Excel/CSV, through the marked-export path) holds **only approved answers**, in the sheet's own Answer column when it has one,
+  with evidence and "Approved by …" and every other row "Needs a person". Upload, approve, take back, export, delete are audited.
+  Read = `compliance.read`, write = `compliance.attest`.
+- **openpyxl.** Not needed and not added: the app already reads (`TabularFiles`) and writes (`ReportXlsx`) .xlsx without a library, so
+  no download and no new dependency (openpyxl 3.1.5 is MIT and is already in the sandbox image, unused here). Limit: the export is
+  the sheet's cells, not its formatting.
+- **Data.** New tables only (`questionnaires`, `questionnaire_items`), so no upgrade test. New control **GOV-13** with its test.
+  Docs: docs/compliance/README.md "Questionnaires".
+- **Measured.** `docs/measurements/questionnaires.md`: on controls only, words only, 18/20 first on questions I tuned on, **8/8 on 8
+  questions written afterwards**, 0/4 false finds on questions nothing covers. Small hand-labelled sets I wrote; the wording of the
+  model's answer is not measured.
+- **Open.** (1) By words only: the embedder could join the lookup. (2) The export does not keep the customer's formatting or
+  merged cells. (3) Policies are read only when the company has approved a version (a fresh install answers from controls only).
+  (4) A "Yes/No" style column is not filled apart from the answer column. (5) No retention for questionnaires (kept until deleted).
+- **Tour text.** "Questionnaires: upload a customer's security sheet, get every answer drafted from your controls and policies with
+  its evidence, approve what is right, and download the file with only what you approved."
+- **Changelog lines.** Added: questionnaire workbench (Admin → Security → GRC → Questionnaires); control GOV-13; answers only from
+  controls and policies in force, empty where nothing covers, approved by a person before they leave.
+
 ## Session G (source permissions)
 
 ### G. Source ACL mirroring (GitHub and Gitea, Jira, Notion) and "why can't I see this"

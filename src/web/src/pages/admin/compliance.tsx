@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { attestedNow, complianceQuery, FRAMEWORK_GROUPS, FRAMEWORKS, manualLink, readinessQuery, type ComplianceFix, type FrameworkReadiness, reviewsQuery, reviewState, tally, type Attestation, type CheckResult, type Control, type Framework, type State } from './compliance-api'
 import { DataRequestsSection } from './data-requests'
 import { IncidentsSection } from './incidents'
+import { QuestionnairesSection } from './questionnaires'
 import { ManagementSection } from './management'
 import { AiSystemsSection } from './ai-systems'
 import { AuditsSection } from './audits'
@@ -374,6 +375,7 @@ export function CompliancePage() {
           <TabsTrigger value="reviews">Access reviews</TabsTrigger>
           <TabsTrigger value="requests">Data requests</TabsTrigger>
           <TabsTrigger value="incidents">Incidents</TabsTrigger>
+          <TabsTrigger value="questionnaires">Questionnaires</TabsTrigger>
         </TabsList>
         <TabsContent value="frameworks">
       {view.error ? (
@@ -549,6 +551,9 @@ export function CompliancePage() {
         </TabsContent>
         <TabsContent value="incidents">
           <IncidentsSection mayManage={mayAttest} />
+        </TabsContent>
+        <TabsContent value="questionnaires">
+          <QuestionnairesSection mayAnswer={mayAttest || !!me.permissions?.includes('compliance.attest')} />
         </TabsContent>
       </Tabs>
       {attesting && <AttestDialog control={attesting} onClose={() => setAttesting(null)} />}
