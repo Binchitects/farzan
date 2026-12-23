@@ -27,6 +27,9 @@ Sections used:
 - 20 templates, by category.
 - A LoRA found on Hugging Face is downloaded to where the picture server looks for it.
 
+### :bug: Bugs fixed
+- The directory (LDAP) check could answer with a bare error when the server hung up, as a plain connection to its ldaps port may: it says what to change now, every time.
+
 ### :arrow_up: **Upgrading**
 - One new nullable column (`media_graph_runs`), added at the start. New images of the app, the web app and the studio server.
 - The picture and video servers start with `--lora-model-dir`; they start again once.

@@ -258,6 +258,11 @@ public static class LdapCheck
             try
             {
                 var root = await conn.ReadAsync("", ["namingContexts", "defaultNamingContext", "configContext", "supportedCapabilities", "supportedExtension", "vendorName", "objectClass"], ct);
+                if (root is null)
+                {
+                    // Nothing came: the server hung up (a plain connection to its ldaps port), which the sign-in then says.
+                    return;
+                }
                 var attrs = root.GetAttributeSet();
                 _configContext = attrs.TryGetValue("configContext", out var config) && config.StringValue is { Length: > 0 } c ? c : null;
                 var activeDirectory = attrs.TryGetValue("supportedCapabilities", out var caps) && caps.StringValueArray.Contains(ActiveDirectoryCapability);
@@ -657,7 +662,7 @@ public static class LdapCheck
             try
             {
                 var entry = await conn.ReadAsync(member, ["memberOf"], ct);
-                return entry.GetAttributeSet().TryGetValue("memberOf", out var of) && of.StringValueArray.Any(g => LdapDirectory.SameDn(g, group.Dn));
+                return entry is null || entry.GetAttributeSet().TryGetValue("memberOf", out var of) && of.StringValueArray.Any(g => LdapDirectory.SameDn(g, group.Dn));
             }
             catch (LdapException)
             {

@@ -472,7 +472,8 @@ public sealed class EngineMoveTests(AppFixture app) : IDisposable
             s.Vllm.Busy.Clear();
             await UntilAsync(s, async () => await PhaseAsync(s, "flash") is null, "the move over");
             Assert.DoesNotContain("flash", s.Desired("vllm"));
-            Assert.DoesNotContain(s.Backend("vllm").Presets(), e => e.Model == "flash");
+            // The move is over in the database first, then the engines' lists are written from it.
+            await UntilAsync(s, () => Task.FromResult(!s.Backend("vllm").Has("flash")), "flash off vLLM's list");
             Assert.Equal("loaded", s.State.StatusOf("flash"));
 
             // Back to vLLM on GPU 1, where SGLang has it: SGLang lets it go first, then vLLM loads it.

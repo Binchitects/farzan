@@ -304,7 +304,8 @@ public sealed class LdapDirectory(IOptionsMonitor<LdapOptions> options) : ILdapD
     {
         try
         {
-            return Contexts((await conn.ReadAsync("", ["namingContexts", "defaultNamingContext"], ct)).GetAttributeSet());
+            // Nothing at all when the server hung up meanwhile: what is asked next says so.
+            return await conn.ReadAsync("", ["namingContexts", "defaultNamingContext"], ct) is { } root ? Contexts(root.GetAttributeSet()) : [];
         }
         catch (LdapException ex) when (!LdapErrors.IsConnectionFailure(ex))
         {
