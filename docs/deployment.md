@@ -593,7 +593,7 @@ how). **no**: missing, with the reason.
   from the app's desired state in the `engine` volume; it says what each does
   in `vllm-status`. The key goes by `VLLM_API_KEY`, never a command line.
   Models come from the library: its Hugging Face snapshots (Admin → Models →
-  Find on Hugging Face → **Snapshots**, a repository's **Snapshot for vLLM and
+  Find on Hugging Face → **Chat (snapshots)**, a repository's **Snapshot for vLLM and
   SGLang**), or its GGUF files, which llama.cpp runs too
   ([admin.md](admin.md#models): which architectures, and why a snapshot runs
   faster). On a host with no network,

@@ -15,6 +15,30 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.12.5 (2026-12-24)
+
+### :rocket: Epics and highlights
+- **Find any type of model.** Find on Hugging Face searches everything, or one of 20 types: chat, embeddings, rerankers, picture makers and editors, LoRAs, ControlNets, upscalers, text encoders, decoders, video, 3D makers, 3D refiners, speech and music. Look through the popular ones without typing, or paste an address. Each says what can be done with it here. [The manual](docs/admin.md#models)
+- **3D models in one download.** A repository in TripoSG's or TripoSR's format comes with every file its engine needs and is added with its form filled in.
+
+### :sparkles: New features & Enhancements
+- A picture or clip waits for a busy chat model to finish, its new requests held meanwhile, instead of running short of GPU memory.
+- The Media Builder Graph shows a 3D model's picture on its node, and the model itself, to turn, in its result.
+- A repository can be kept whole in the model library (its weights and settings, never its code); an upscaler goes with the picture server's others.
+
+### :bug: Bugs fixed
+- 3D models had no preview, and a graph's result gave an empty file: a 3D model or a drawing opened by its own address came back empty.
+- Enlarge failed with the December picture server.
+- Music, and other GPU work, could fail for want of memory while a chat model was still loading or being unloaded.
+- The search showed only GGUF repositories under Chat, and had no way to find 3D models, picture editors, encoders or refiners.
+
+### :lock: Security
+- A 3D model's settings may only name TripoSR's own classes: one that names other code is not loaded.
+
+### :arrow_up: **Upgrading**
+- No database changes. New images of the app, the web app and the studio server.
+- `GET /api/admin/models/hf/search` without `kind` searches everything; it was GGUF only (`kind=chat`).
+
 ## v8.12.4 (2026-12-23)
 
 ### :rocket: Epics and highlights

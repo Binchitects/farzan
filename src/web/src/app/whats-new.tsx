@@ -63,8 +63,8 @@ const latestTour: Tour = {
     },
     {
       icon: Box,
-      title: 'Your own 3D models',
-      text: 'Admin → Models has a 3D models list: add a model by its engine and its folder in the model library, set its price and GPU memory, test it with one click, and choose which one is the default. TripoSG and TripoSR are there from the start.',
+      title: 'Find any type of model',
+      text: 'Find on Hugging Face searches every type: chat, pictures, LoRAs, upscalers, video, 3D makers and refiners, speech, music. It says what can be done with each here, and a 3D model of an engine the studio has comes with every file it needs, ready to add, test and make the default.',
       to: '/admin/models',
       action: 'Open Models',
       permission: 'models.manage',

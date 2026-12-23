@@ -214,6 +214,12 @@ picture does not show is guessed.
 
 ### Adding and testing a model (Admin → Models → 3D models)
 
+**Find on Hugging Face** → **Make 3D** searches the models that make 3D from a
+picture, says which the studio has an engine for, and downloads one with every
+file it needs into its own folder; **Add as a 3D model** under Downloads fills the
+form below in. No engine here refines or paints a 3D model yet: those are found
+under **Refine and texture 3D**, and can only be kept in the library.
+
 **Add a 3D model** takes a name (what the chat, the studio and `/v1/models` call
 it), the **engine** (what the studio's image has code for: `triposr`, `triposg`),
 its **folder** in the model library (under `studio/`; the engine's files must be

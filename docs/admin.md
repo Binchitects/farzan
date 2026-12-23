@@ -614,12 +614,32 @@ full the models kept loaded would make it.
   choice does once at the first start (`DEFAULT_MODELS=download`); or copy their
   files into the library. `MODEL` is added and kept loaded once its files are
   there, however they came.
-- **Find on Hugging Face** searches GGUF models for llama.cpp under **Chat**
-  (most downloaded first), opens one to list its files grouped as models (a
-  split model's parts together, by quantisation, vision projectors apart) with
-  their sizes, whether each fits this machine (the GPUs, GPUs and RAM, or too
-  big) and whether it is in the library already, and downloads the ones ticked
-  into the library (`<library>/<owner>/<repository>/`). **Downloads** shows each
+- **Find on Hugging Face** searches every type of model: **Any type** (all of
+  Hugging Face), chat models (GGUF for llama.cpp, or snapshots), embeddings,
+  rerankers, models that make or edit pictures, LoRAs, ControlNets, upscalers,
+  text encoders, decoders, cut out and segment, video from words or from a
+  picture, 3D from a picture or from words, 3D refiners and texture painters,
+  speech and music. Without words it shows the first ones of a type (most
+  downloaded, trending, most liked or newest); a pasted `owner/name` or
+  huggingface.co address opens that repository. Refiners, upscalers, encoders
+  and decoders have no reliable filter on Hugging Face: they are found by the
+  names their repositories have, so one with an unusual name is under Any type.
+  An opened repository says what can be done with it here. A chat model lists its
+  files grouped as models (a split model's parts together, by quantisation,
+  vision projectors apart) with their sizes, whether each fits this machine (the
+  GPUs, GPUs and RAM, or too big) and whether it is in the library already; a
+  picture or video model lists its files to pick. The ones ticked go into the
+  library (`<library>/<owner>/<repository>/`), an upscaler into `image/upscale/`.
+  - **As a 3D model**: a repository in the format of an engine the studio has
+    (TripoSG or TripoSR, known by its settings file, whoever published it) is
+    downloaded with every file that engine needs, from other repositories too,
+    into a folder of its own under `studio/`. **Add as a 3D model** under
+    Downloads then opens the 3D form filled in. A 3D model of another kind
+    (TRELLIS, Hunyuan3D…), and every refiner, says the studio has no engine for it.
+  - **Keep all of it in the library** downloads a repository's weights and
+    settings, never its code, for what nothing here runs yet.
+
+  **Downloads** shows each
   one's progress, speed and time left; one runs at a time, a paused or cut off
   one goes on from where it got to (HTTP range), every file is checked against
   Hugging Face's SHA-256 and only then renamed into place, so the library never
@@ -628,8 +648,10 @@ full the models kept loaded would make it.
   model), taken as what it is. The app needs the library writable by its user
   (`LLM_UID`) and, for gated repositories, `HF_TOKEN` of an account that
   accepted their terms. A download is refused when the disk would keep less than
-  2 GB free.
-- **Snapshots for vLLM and SGLang.** Under **Snapshots**, Find on Hugging Face
+  2 GB free. The API: `GET /api/admin/models/hf/kinds` lists the types, `search`
+  takes `kind`, `q`, `order` and `limit`, and `POST …/downloads` takes `as`:
+  `3d`, `whole` or `upscaler`.
+- **Snapshots for vLLM and SGLang.** Under **Chat (snapshots)**, Find on Hugging Face
   searches the repositories with safetensors weights (`kind=snapshot`, not only
   the GGUF ones). A repository with safetensors weights and a `config.json`
   offers its **Snapshot for vLLM and SGLang** (`snapshot` in
@@ -1367,12 +1389,11 @@ and removed there.
 - **Remove** takes the model away (from the gateway and the chat's tools too);
   its files stay in the library unless **Also delete its files from disk** is
   ticked ([On disk](#on-disk)).
-- **Find on Hugging Face** has tabs: Chat (GGUF, for llama.cpp), Snapshots
-  (safetensors, for vLLM and SGLang), Pictures and Video (the
-  text-to-image and text-to-video repositories, any format stable-diffusion.cpp
-  reads; pick the files a model needs) and Speech (the speech server's
-  registry: Download asks the speech server to fetch a model, listed under
-  Downloads like the others).
+- **Find on Hugging Face** finds picture and video models, their text encoders,
+  decoders, LoRAs and upscalers by type ([above](#models)), in any format
+  stable-diffusion.cpp reads: pick the files a model needs. **Speech server** is
+  the speech server's own list: Download asks it to fetch a model, listed under
+  Downloads like the others.
 - **Settings → Model** names the picture, video and speech to text models the
   chat uses (empty: the first). The picture and video tools pick among those a
   person may use (each model's **Who may use it**), and the chat's model may
@@ -1384,7 +1405,8 @@ and removed there.
 **3D models** (a card above the model list, with the studio module) is the library
 the studio's 3D tab, the chat's 3D tool and `/v1/3d/generations` make models
 with. A 3D model is an **engine** of the studio server (`triposr`, `triposg`)
-and a **folder** of its files in the model library (under `studio/`). **Add a 3D
+and a **folder** of its files in the model library (under `studio/`). **Find on
+Hugging Face** (type **Make 3D**) downloads one with all its files. **Add a 3D
 model** takes its name, engine and folder, and optionally its GPU memory (MB),
 usual time (seconds) and **price a model** (else Settings → Prices). A model
 whose files are not in its folder says **Files missing** and cannot run.
