@@ -20,13 +20,16 @@ public sealed class Passage
     public int Line { get; init; }
     public int EndLine { get; init; }
     public string? Heading { get; init; }
+    /// <summary>What the document was when read (its source's version or a hash), and when it was read.</summary>
+    public string? Version { get; init; }
+    public DateTimeOffset SyncedAt { get; init; }
     public required string Text { get; init; }
     /// <summary>How well it matches: cosine similarity to the question, -1 to 1, for a search by meaning; 0 to 1 for a fused search.</summary>
     public double Score { get; init; }
 
     public Passage WithScore(double score) => new()
     {
-        DocumentId = DocumentId, Title = Title, Url = Url, Source = Source, AttachmentId = AttachmentId, Line = Line, EndLine = EndLine, Heading = Heading, Text = Text, Score = score,
+        DocumentId = DocumentId, Title = Title, Url = Url, Source = Source, AttachmentId = AttachmentId, Line = Line, EndLine = EndLine, Heading = Heading, Version = Version, SyncedAt = SyncedAt, Text = Text, Score = score,
     };
 }
 
@@ -148,7 +151,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             "LATERAL unnest(c.\"Search\") AS u(lexeme, positions, weights) JOIN terms ON terms.term = u.lexeme, ",
             "LATERAL (SELECT coalesce(array_length(u.positions, 1), 1)::double precision AS tf) AS f ",
             "WHERE d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers", InScope(scope), Trusted(trusted), " AND c.\"Search\" @@ q.v GROUP BY c.\"Id\") ",
-            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
+            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", d.\"Version\", d.\"SyncedAt\", c.\"Text\", ",
             "(hits.bm25 + CASE WHEN d.\"TitleSearch\" @@ (SELECT v FROM q) THEN 1.0 ELSE 0 END)::double precision AS \"Score\" ",
             "FROM hits JOIN knowledge_chunks c ON c.\"Id\" = hits.\"Id\" JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
             "ORDER BY \"Score\" DESC, c.\"Id\" LIMIT @limit");
@@ -241,7 +244,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             ? "(c.\"Embedding\"::vector <=> @q::real[]::vector)"
             : "(1 - (SELECT sum(a * b) FROM unnest(c.\"Embedding\", @q) AS t(a, b)))";
         var sql = string.Concat(
-            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
+            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", d.\"Version\", d.\"SyncedAt\", c.\"Text\", ",
             "(1 - ", distance, ")::double precision AS \"Score\" ",
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
             "WHERE ", filter, " AND cardinality(c.\"Embedding\") = @dims ",
@@ -282,7 +285,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             return [];
         }
         var sql = string.Concat(
-            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
+            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", d.\"Version\", d.\"SyncedAt\", c.\"Text\", ",
             "(CASE WHEN d.\"Title\" ILIKE ALL(@terms) THEN 1.0 ELSE 0.5 END)::double precision AS \"Score\" ",
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
             "WHERE ", Readable, InScope(scope), " AND d.\"SourceId\" IS NOT NULL AND (c.\"Text\" ILIKE ALL(@terms) OR d.\"Title\" ILIKE ALL(@terms)) ",

@@ -80,6 +80,9 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
         return Best(await reranker.RankAsync(query, found, ct), limit);
     }
 
+    /// <summary>"No source, no answer": the model is told to say only what the passages say, and to say it has no source when none is found.</summary>
+    public bool RequireSource => options.CurrentValue.RequireSource;
+
     /// <summary>Set when answers come only from verified, recent documents (Knowledge:TrustedOnly).</summary>
     public TrustWindow? Window() => options.CurrentValue.TrustedOnly
         ? new TrustWindow(clock.GetUtcNow() - TimeSpan.FromDays(options.CurrentValue.VerifiedWithinDays), DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)) : null;
@@ -184,6 +187,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
                 return new ToolResult($"Company knowledge cannot be searched right now: {ex.Message}.", IsError: true);
             }
             var trust = await search.TrustAsync(found.Select(p => p.DocumentId), token);
+            var requireSource = search.RequireSource;
             var related = found.Count == 0 ? [] : await search.RelatedAsync(context.User, found, token, scope?.DocumentKeys);
             var titles = found.GroupBy(p => p.DocumentId).ToDictionary(g => g.Key, g => g.First().Title);
             return new ToolResult(new JsonObject
@@ -191,6 +195,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
                 ["query"] = query,
                 ["results"] = new JsonArray([.. found.Select(p => (JsonNode)new JsonObject
                 {
+                    ["document_id"] = p.DocumentId, ["version"] = p.Version, ["synced_at"] = p.SyncedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                     ["title"] = p.Title, ["link"] = p.Url, ["source"] = p.Source, ["section"] = p.Heading, ["passage"] = p.Text, ["score"] = Math.Round(p.Score, 2),
                     ["status"] = trust[p.DocumentId].Status, ["owner"] = trust[p.DocumentId].Owner,
                     ["last_verified"] = trust[p.DocumentId].VerifiedAt?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), ["age_days"] = trust[p.DocumentId].AgeDays,
@@ -201,9 +206,11 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
                     ["title"] = r.Title, ["link"] = r.Url, ["source"] = r.Source, ["how"] = $"{r.How} \"{titles.GetValueOrDefault(r.Seed)}\"",
                 })]),
                 ["note"] = found.Count == 0
-                    ? scope is null ? "Nothing the person may read matches. Say so; do not guess."
+                    ? requireSource ? "No source: nothing the person may read matches. Tell them you have no source for this and do not answer from memory."
+                    : scope is null ? "Nothing the person may read matches. Say so; do not guess."
                         : $"Nothing the person may read in the scope {scope.Name} matches. Say so; do not guess, and do not look outside the scope."
-                    : "Cite each passage you use as [title](link), or by its title when it has no link.",
+                    : "Cite each passage you use as [title](link), or by its title when it has no link." +
+                      (requireSource ? " Say only what these passages say: a claim no passage supports is left out." : ""),
                 ["scope"] = scope?.Key,
             }.ToJsonString(Mcp.Plain));
         });

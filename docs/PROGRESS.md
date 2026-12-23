@@ -241,3 +241,20 @@ Read in Basalt's README, docs (api, metrics, running, configuration, model-file)
   and it answers from nothing else."
 - **Changelog lines.** Added: document owner, last-verified and review-by; status and age in answers; "answer only from verified
   documents" setting; nightly stale/duplicate report; control GOV-14.
+
+### B. Grounded answers: pushed (without the measurement and the panel)
+
+- **What.** `AnswerSources`/`ClaimCheck` (`src/Llm.Api/Knowledge/ClaimCheck.cs`): `GET /api/chat/conversations/{id}/messages/{message}/sources`
+  (sources of an answer with document id, version, read-on day, status, owner) and `POST .../check` (the answer's own model lists claims
+  and quotes the supporting line; the app accepts a claim only when the quote is found word for word in that source). Search results
+  now carry `document_id`, `version`, `synced_at`. `Knowledge:RequireSource` ("no source, no answer"): instruction to the model, a
+  stronger "no source" note when nothing is found. This is an instruction plus an after-the-fact check, not a block: a model may still
+  answer from memory.
+- **The "v7.4 grounded review" is code-specific**, not reusable as is; what is reused is its idea (a finding counts only on a quote
+  that is verifiably in the file).
+- **Not done.** (1) The unsupported-claim rate before/after is **not measured**: it needs a chat model answering the question set
+  with and without the mode (a throwaway person with credit, as `run_tool_modes.py` does); the check is ready to count it. (2) No sources
+  panel in the web UI yet (API only). (3) The check is not run automatically on each answer.
+- **Tour text.** "Ask 'which sources?': every answer from company documents lists them with the version of each, and a check
+  shows which claims the sources really say."
+- **Changelog lines.** Added: answer sources with document version, claim-to-passage check, "No source, no answer" setting.

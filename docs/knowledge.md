@@ -535,3 +535,10 @@ documents not past their review day.
 **What needs a look.** `GET /api/admin/knowledge/report` lists documents unverified, stale, past their review day, without an
 owner, and the same text twice (identical text only); each night one is kept (`?day=2026-12-24`) and its counts audited.
 Control GOV-14.
+
+**Grounded answers.** Each `search_knowledge` result carries its document's id, version (what the source said it was when read) and
+the day it was read. `GET /api/chat/conversations/{id}/messages/{message}/sources` lists the sources an answer was given from,
+and `POST .../check` has the answer's own model split the answer into claims and quote, for each, the line of a source that
+says it; a claim counts as supported only when that quote is found word for word in the source (a quote that is not there, or no
+quote, is an unsupported claim), the same grounding the security review uses for its findings. `Knowledge:RequireSource` ("no
+source, no answer") tells the model to say only what the passages say and to say it has no source when none is found.
