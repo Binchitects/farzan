@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, Box, Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, Expand, Film, Images, Music, PenTool, Play, Scissors, Trash2, Undo2, Wand2, Workflow, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router'
@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { useStart } from './controls'
 import { addGraph } from './graph-api'
 import {
+  mediaItemsQuery,
   actionNames, contentUrl, fit, mediaConfigQuery, mediaJobsQuery, removeItem, svgUrl, thumbUrl, vectorConfigQuery, working,
   type MediaConfig, type MediaItem, type MediaJob, type MediaJobRequest, type Shown,
 } from './media-api'
@@ -371,7 +372,10 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
 
 /** One item large, over the page it was opened from, with the others beside it to go on to. */
 export function ItemDialog({ open, items, listed, config, onOpen }: { open: string | null; items: MediaItem[]; listed: MediaItem[]; config: MediaConfig | undefined; onOpen: (id: string | null) => void }) {
-  const chosen = items.find((i) => i.id === open)
+  // A page lists its own kind of work only; what an item was made from, or into, may be of another (a clip's picture, a drawing's GIF).
+  const every = useInfiniteQuery({ ...mediaItemsQuery('all'), enabled: !!open })
+  const known = [...items, ...(every.data?.pages.flatMap((p) => p.items) ?? []).filter((e) => !items.some((i) => i.id === e.id))]
+  const chosen = known.find((i) => i.id === open)
   const at = listed.findIndex((i) => i.id === open)
   const step = (by: number) => {
     const next = listed[at + by]
@@ -389,11 +393,11 @@ export function ItemDialog({ open, items, listed, config, onOpen }: { open: stri
           }}
         >
           {chosen?.kind === 'vector' ? (
-            <VectorEditor key={chosen.id} item={chosen} items={items} onClose={() => onOpen(null)} />
+            <VectorEditor key={chosen.id} item={chosen} items={known} onClose={() => onOpen(null)} />
           ) : (
             chosen && config && (
               <>
-                <Editor key={chosen.id} item={chosen} items={items} config={config} onOpen={onOpen} onClose={() => onOpen(null)} />
+                <Editor key={chosen.id} item={chosen} items={known} config={config} onOpen={onOpen} onClose={() => onOpen(null)} />
                 {listed.length > 1 && at >= 0 && (
                   <nav aria-label="Other work" className="flex items-center justify-center gap-2">
                     <Button variant="outline" size="icon-sm" aria-label="The one before" disabled={at === 0} onClick={() => step(-1)}>

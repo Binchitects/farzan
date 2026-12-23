@@ -70,7 +70,8 @@ describe('vector drawings', () => {
     const calls = fakeApi(member, {
       'GET /api/media': () => ({ json: config }),
       'GET /api/media/vectors/config': () => ({ json: vectors }),
-      'GET /api/media/items': () => ({ json: { items: [gif, boat], more: false } }),
+      // The vector page asks for drawings only; the GIF made from one is a picture, so it is among all the work only.
+      'GET /api/media/items': () => ({ json: { items: calls.at(-1)!.path.includes('kind=') ? [boat] : [gif, boat], more: false } }),
       'GET /api/media/jobs': () => ({ json: jobs }),
       'POST /api/media/jobs': (body) => {
         jobs = [job({ action: (body as MediaJob).action, sourceId: 'v1', phase: 'Planning its motions' }), ...jobs]
@@ -81,8 +82,8 @@ describe('vector drawings', () => {
       'GET /api/media/vectors/v1/versions': () => ({ json: [{ version: 3, change: 'animated: the sun rises', createdAt: '' }, { version: 2, change: 'drawn', createdAt: '' }] }),
       'POST /api/media/vectors/v1/versions/2/restore': () => ({ status: 204 }),
     })
-    renderApp('/media/gallery')
-    const gallery = await screen.findByRole('list', { name: 'Your pictures, drawings and clips' })
+    renderApp('/media/vector')
+    const gallery = await screen.findByRole('list', { name: 'What you made' })
     expect(within(gallery).getByRole('button', { name: 'Drawn as SVG: A boat on the sea at sunset' })).toHaveTextContent('3 s')
     await userEvent.click(within(gallery).getByRole('button', { name: 'Drawn as SVG: A boat on the sea at sunset' }))
     const dialog = await screen.findByRole('dialog')
@@ -106,7 +107,7 @@ describe('vector drawings', () => {
 
     // Exported: each format at its own sizes; what was made from it is there to download.
     await userEvent.click(within(dialog).getByRole('tab', { name: 'Export' }))
-    expect(within(dialog).getByRole('link', { name: 'Download a-boat-on-the-sea.gif' })).toBeInTheDocument()
+    expect(await within(dialog).findByRole('link', { name: 'Download a-boat-on-the-sea.gif' })).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('radio', { name: 'MP4' }))
     await userEvent.click(within(dialog).getByRole('radio', { name: '1920 px' }))
     await userEvent.click(within(dialog).getByRole('button', { name: /Make the MP4/ }))
