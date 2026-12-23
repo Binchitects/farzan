@@ -36,6 +36,9 @@ public sealed class KnowledgeOptions
     /// <summary>How much the search by words counts against the search by meaning when they are fused (1: as much).</summary>
     public double WordsWeight { get; set; } = 1;
     /// <summary>A reranker's address (an OpenAI/Jina-style /v1/rerank, without /v1) that reads each of the best passages with the question; empty: none.</summary>
+    /// <summary>Answer only from documents a person verified within <see cref="VerifiedWithinDays"/> and not past their review day.</summary>
+    public bool TrustedOnly { get; set; }
+    public int VerifiedWithinDays { get; set; } = 365;
     public string? RerankUrl { get; set; }
     public string RerankModel { get; set; } = "bge-reranker-v2-m3";
     /// <summary>A bearer key for a reranker outside the stack; empty: none.</summary>

@@ -30,6 +30,9 @@ public sealed class Passage
     };
 }
 
+/// <summary>Only documents verified since <see cref="Since"/> and not past their review day (<see cref="Today"/>).</summary>
+public sealed record TrustWindow(DateTimeOffset Since, DateOnly Today);
+
 /// <summary>
 /// Whether Postgres compares vectors with pgvector. The stack's Postgres image has it: the extension is
 /// made once, if it can be. Without it (another Postgres) the comparison is plain SQL, slower but the same.
@@ -119,15 +122,15 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
 
     /// <summary>The passages nearest the question among the documents these readers may read: one of its readers, and all it requires.</summary>
     /// <param name="scope">A scope's documents (<see cref="CoreIntel.ResolvedScope.DocumentKeys"/>): only those; null: no scope.</param>
-    public Task<List<Passage>> SearchAsync(float[] query, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null) =>
-        NearestAsync("d.\"Readers\" && @filter AND d.\"Requires\" <@ @filter" + InScope(scope), new NpgsqlParameter("filter", readers.ToArray()), query, limit, ct, ScopeArg(scope));
+    public Task<List<Passage>> SearchAsync(float[] query, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null, TrustWindow? trusted = null) =>
+        NearestAsync("d.\"Readers\" && @filter AND d.\"Requires\" <@ @filter" + InScope(scope) + Trusted(trusted), new NpgsqlParameter("filter", readers.ToArray()), query, limit, ct, ScopeArg(scope), trusted);
 
     /// <summary>
     /// The passages that hold the question's words (any of them: a question is not a list of words all in one place), best first,
     /// among the documents these readers may read: BM25 over each passage's heading and text (the words
     /// kept by Postgres's full-text index), a document's title that holds a word counting too. Words that carry no meaning (a short word, "the", "what") are left out.
     /// </summary>
-    public async Task<List<Passage>> SearchWordsAsync(string question, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null)
+    public async Task<List<Passage>> SearchWordsAsync(string question, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null, TrustWindow? trusted = null)
     {
         var terms = Words(question);
         if (terms.Length == 0)
@@ -144,7 +147,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\", q, total, ",
             "LATERAL unnest(c.\"Search\") AS u(lexeme, positions, weights) JOIN terms ON terms.term = u.lexeme, ",
             "LATERAL (SELECT coalesce(array_length(u.positions, 1), 1)::double precision AS tf) AS f ",
-            "WHERE d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers", InScope(scope), " AND c.\"Search\" @@ q.v GROUP BY c.\"Id\") ",
+            "WHERE d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers", InScope(scope), Trusted(trusted), " AND c.\"Search\" @@ q.v GROUP BY c.\"Id\") ",
             "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
             "(hits.bm25 + CASE WHEN d.\"TitleSearch\" @@ (SELECT v FROM q) THEN 1.0 ELSE 0 END)::double precision AS \"Score\" ",
             "FROM hits JOIN knowledge_chunks c ON c.\"Id\" = hits.\"Id\" JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
@@ -154,6 +157,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
         {
             args.Add(sa);
         }
+        args.AddRange(TrustArgs(trusted));
         return await db.Database.SqlQueryRaw<Passage>(sql, [.. args]).ToListAsync(ct);
     }
 
@@ -163,10 +167,10 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
     /// a question's words that mean anything it is the search by meaning alone.
     /// </summary>
     public async Task<List<Passage>> SearchHybridAsync(float[] query, string question, IReadOnlyCollection<string> readers, int limit, CancellationToken ct,
-        string[]? scope = null, double wordsWeight = 1)
+        string[]? scope = null, double wordsWeight = 1, TrustWindow? trusted = null)
     {
-        var meaning = await SearchAsync(query, readers, limit, ct, scope);
-        var words = await SearchWordsAsync(question, readers, limit, ct, scope);
+        var meaning = await SearchAsync(query, readers, limit, ct, scope, trusted);
+        var words = await SearchWordsAsync(question, readers, limit, ct, scope, trusted);
         return Fuse(meaning, words, wordsWeight);
     }
 
@@ -230,7 +234,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
     public Task<List<Passage>> SearchFilesAsync(float[] query, IReadOnlyCollection<Guid> attachments, int limit, CancellationToken ct) =>
         NearestAsync("d.\"AttachmentId\" = ANY(@filter)", new NpgsqlParameter("filter", attachments.ToArray()), query, limit, ct);
 
-    private async Task<List<Passage>> NearestAsync(string filter, NpgsqlParameter filterValue, float[] query, int limit, CancellationToken ct, NpgsqlParameter? scope = null)
+    private async Task<List<Passage>> NearestAsync(string filter, NpgsqlParameter filterValue, float[] query, int limit, CancellationToken ct, NpgsqlParameter? scope = null, TrustWindow? trusted = null)
     {
         // The vectors are of unit length: cosine is their dot product. Vectors of another size (another model's) are left out.
         var distance = await vectors.HasAsync(db, ct)
@@ -247,8 +251,15 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
         {
             args.Add(scope);
         }
+        args.AddRange(TrustArgs(trusted));
         return await db.Database.SqlQueryRaw<Passage>(sql, [.. args]).ToListAsync(ct);
     }
+
+    /// <summary>Only verified, recent documents not past their review day.</summary>
+    private static string Trusted(TrustWindow? w) => w is null ? "" :
+        " AND EXISTS (SELECT 1 FROM knowledge_trust t WHERE t.\"DocumentId\" = d.\"Id\" AND t.\"VerifiedAt\" >= @trustSince AND (t.\"ReviewBy\" IS NULL OR t.\"ReviewBy\" >= @trustToday))";
+
+    private static NpgsqlParameter[] TrustArgs(TrustWindow? w) => w is null ? [] : [new("trustSince", w.Since), new("trustToday", w.Today)];
 
     private const string Readable = "d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers";
 

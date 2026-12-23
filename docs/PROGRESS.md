@@ -226,3 +226,18 @@ Read in Basalt's README, docs (api, metrics, running, configuration, model-file)
   answers come with the documents linked to them."
 - **Changelog lines.** Added: hybrid (BM25 + vector) company knowledge search, optional reranker, links between company documents,
   `related` in `search_knowledge`, Knowledge settings, retrieval eval (`evals/run_knowledge_retrieval.sh`).
+
+### A. Trust layer: pushed
+
+- **What.** `knowledge_trust` (owner, verified at/by, review by; own table so a re-sync never loses it) and `knowledge_reports`
+  (one nightly report a day). `PUT /api/admin/knowledge/documents/{id}/trust` (knowledge.edit, audited), `GET /api/admin/knowledge/report[?day=]`,
+  documents list carries owner/verified/review. `search_knowledge` results carry `status` (verified / stale / review overdue /
+  unverified), `owner`, `last_verified`, `age_days`, `review_by`; the tool text tells the model to name age when not verified.
+  Settings: `Knowledge:TrustedOnly` (default off), `Knowledge:VerifiedWithinDays` (365).
+- **Control.** GOV-14 with test `KnowledgeTrustTests` (release session: renumber if another session also took GOV-14).
+- **Open.** No admin UI yet for setting owner/review (API only; the Admin → Knowledge document list in `src/web` does not show the
+  new fields). Duplicates are identical text only. Only new tables, so no upgrade test needed.
+- **Tour text.** "Every answer from company documents says who owns the source and when it was last checked; set 'verified only'
+  and it answers from nothing else."
+- **Changelog lines.** Added: document owner, last-verified and review-by; status and age in answers; "answer only from verified
+  documents" setting; nightly stale/duplicate report; control GOV-14.

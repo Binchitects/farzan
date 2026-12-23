@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Llm.Api.Access;
 using Llm.Api.Chat;
 using Llm.Api.Chat.Tools;
+using Llm.Core.Chat;
 using Llm.Core.Data;
 using Llm.Core.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -72,10 +73,25 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
     {
         var readers = await ReadersAsync(user, ct);
         var vector = await embedder.QueryAsync(query, ct);
+        var trusted = Window();
         var found = options.CurrentValue.Hybrid
-            ? await store.SearchHybridAsync(vector, query, readers, limit * 4, ct, scope, options.CurrentValue.WordsWeight)
-            : await store.SearchAsync(vector, readers, limit * 4, ct, scope);
+            ? await store.SearchHybridAsync(vector, query, readers, limit * 4, ct, scope, options.CurrentValue.WordsWeight, trusted)
+            : await store.SearchAsync(vector, readers, limit * 4, ct, scope, trusted);
         return Best(await reranker.RankAsync(query, found, ct), limit);
+    }
+
+    /// <summary>Set when answers come only from verified, recent documents (Knowledge:TrustedOnly).</summary>
+    public TrustWindow? Window() => options.CurrentValue.TrustedOnly
+        ? new TrustWindow(clock.GetUtcNow() - TimeSpan.FromDays(options.CurrentValue.VerifiedWithinDays), DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)) : null;
+
+    /// <summary>What is known of who answers for these documents and when they were last checked.</summary>
+    public async Task<Dictionary<Guid, TrustView>> TrustAsync(IEnumerable<Guid> documents, CancellationToken ct)
+    {
+        var ids = documents.Distinct().ToList();
+        var rows = await db.KnowledgeTrust.AsNoTracking().Where(t => ids.Contains(t.DocumentId)).ToListAsync(ct);
+        var now = clock.GetUtcNow();
+        var days = options.CurrentValue.VerifiedWithinDays;
+        return ids.ToDictionary(id => id, id => TrustView.Of(rows.FirstOrDefault(t => t.DocumentId == id), now, days));
     }
 
     /// <summary>The documents linked with the first few of these passages' documents (what they link to, what links to them) that the person may read.</summary>
@@ -85,6 +101,20 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
     /// <summary>The best passages, at most two of one document, best first.</summary>
     public static List<Passage> Best(IEnumerable<Passage> found, int limit) =>
         [.. found.GroupBy(p => p.DocumentId).SelectMany(g => g.Take(2)).OrderByDescending(p => p.Score).Take(limit)];
+}
+
+/// <summary>A document's trust as an answer shows it: its owner, when it was last verified, its review day and what that makes it.</summary>
+public sealed record TrustView(string? Owner, DateTimeOffset? VerifiedAt, DateOnly? ReviewBy, string Status, int? AgeDays)
+{
+    /// <summary>"verified" (checked recently, not past its review day), "review overdue", "stale" (checked longer ago than the window), "unverified".</summary>
+    public static TrustView Of(KnowledgeTrust? t, DateTimeOffset now, int withinDays)
+    {
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var status = t?.VerifiedAt is not { } v ? "unverified"
+            : t.ReviewBy is { } r && r < today ? "review overdue"
+            : now - v > TimeSpan.FromDays(withinDays) ? "stale" : "verified";
+        return new(t?.Owner, t?.VerifiedAt, t?.ReviewBy, status, t?.VerifiedAt is { } at ? (int)(now - at).TotalDays : null);
+    }
 }
 
 /// <summary>
@@ -124,7 +154,8 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             new JsonObject { ["document"] = Schema.Text("The document's link as cited, or its key in its source") }, "document")],
         "search_knowledge searches the company's own documents (wikis, issues, Confluence, SharePoint, shared folders, websites) that the person may read. " +
         "Use it for questions about the company's projects, processes, decisions and documents. Answer from the passages, and cite each one you use " +
-        "as [its title](its link), or by its title when it has no link. When it finds nothing, say so: do not guess.",
+        "as [its title](its link), or by its title when it has no link, and say how old a source is when its status is not 'verified' " +
+        "(unverified, stale, review overdue: its owner is named). When it finds nothing, say so: do not guess.",
         async (function, args, token) =>
         {
             if (function == ExplainFunction)
@@ -152,6 +183,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             {
                 return new ToolResult($"Company knowledge cannot be searched right now: {ex.Message}.", IsError: true);
             }
+            var trust = await search.TrustAsync(found.Select(p => p.DocumentId), token);
             var related = found.Count == 0 ? [] : await search.RelatedAsync(context.User, found, token, scope?.DocumentKeys);
             var titles = found.GroupBy(p => p.DocumentId).ToDictionary(g => g.Key, g => g.First().Title);
             return new ToolResult(new JsonObject
@@ -160,6 +192,9 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
                 ["results"] = new JsonArray([.. found.Select(p => (JsonNode)new JsonObject
                 {
                     ["title"] = p.Title, ["link"] = p.Url, ["source"] = p.Source, ["section"] = p.Heading, ["passage"] = p.Text, ["score"] = Math.Round(p.Score, 2),
+                    ["status"] = trust[p.DocumentId].Status, ["owner"] = trust[p.DocumentId].Owner,
+                    ["last_verified"] = trust[p.DocumentId].VerifiedAt?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), ["age_days"] = trust[p.DocumentId].AgeDays,
+                    ["review_by"] = trust[p.DocumentId].ReviewBy?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                 })]),
                 ["related"] = related.Count == 0 ? null : new JsonArray([.. related.Select(r => (JsonNode)new JsonObject
                 {

@@ -85,6 +85,29 @@ public sealed class KnowledgeDocument
     public DateTimeOffset SyncedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>
+/// Who answers for a company document and when it was last checked: its owner, when a person last verified it (and who), and the day
+/// it is to be looked at again. Kept apart from the document, so reading its source again never loses it.
+/// </summary>
+public sealed class KnowledgeTrust
+{
+    public Guid DocumentId { get; set; }
+    /// <summary>Who owns it: a sign-in name or an email.</summary>
+    public string? Owner { get; set; }
+    public DateTimeOffset? VerifiedAt { get; set; }
+    public string? VerifiedBy { get; set; }
+    public DateOnly? ReviewBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>The night's report of what in company knowledge needs a person's look (Admin → Knowledge), one a day.</summary>
+public sealed class KnowledgeReport
+{
+    public DateOnly Day { get; set; }
+    public required string Json { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>A link one company document makes to another of its source (a Markdown link or an address in its text): what it leans on.</summary>
 public sealed class KnowledgeLink
 {

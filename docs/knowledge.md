@@ -517,3 +517,21 @@ back in is audited. The finder is on by default; admins cannot opt anyone out
 or in.
 
 Measured: the ranking names the hand-labelled expert first in docs/measurements/experts.md.
+
+## Trusted answers
+
+**Search.** Company knowledge is searched by meaning (the embedder) and by words (BM25 over Postgres full-text) together,
+the two lists fused by rank; a reranker (`Knowledge:RerankUrl`, any `/v1/rerank`) may read the best twenty again. Measured in
+[measurements/knowledge-retrieval.md](measurements/knowledge-retrieval.md). Documents that link to a result, or that it links
+to (Markdown links and addresses in its text, within a source), come back as `related`, only those the person may read.
+
+**Owner, last verified, review by.** Each document may have an owner, the day a person last verified it and the day to look
+at it again (`PUT /api/admin/knowledge/documents/{id}/trust`, the permission to edit knowledge; audited). Kept apart from the
+document, so reading its source again never loses it. Every answer carries each source's `status`: *verified*, *stale*
+(verified longer ago than `Knowledge:VerifiedWithinDays`), *review overdue* or *unverified*, with its owner and the age of the
+check; the model is told to say so when a source is not verified. `Knowledge:TrustedOnly` limits answers to verified, recent
+documents not past their review day.
+
+**What needs a look.** `GET /api/admin/knowledge/report` lists documents unverified, stale, past their review day, without an
+owner, and the same text twice (identical text only); each night one is kept (`?day=2026-12-24`) and its counts audited.
+Control GOV-14.

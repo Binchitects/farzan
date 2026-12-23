@@ -443,6 +443,10 @@ public static class SettingsCatalog
         new("Knowledge:RerankKey", Knowledge, "Reranker's key", "A bearer key, for a reranker outside the stack that asks for one. Empty: none.", SettingType.Secret, SettingScope.Live),
         new("Knowledge:RerankDepth", Knowledge, "Passages the reranker reads", "How many of a search's best passages go to the reranker: more finds more, and takes longer.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "20", Min = 2, Max = 100, Optional = false },
+        new("Knowledge:TrustedOnly", Knowledge, "Answer only from verified documents", "Company knowledge answers only from documents a person has verified (Admin → Knowledge → a document's owner and review day) within the days below and not past their review day. Off: every document the person may read, each marked with its status.", SettingType.Boolean, SettingScope.Live)
+            { Default = "false", Impact = "Documents nobody has verified are not found until someone does." },
+        new("Knowledge:VerifiedWithinDays", Knowledge, "A verification counts for", "How many days after a person verified a document it counts as recent; after that it is stale.", SettingType.WholeNumber, SettingScope.Live)
+            { Default = "365", Unit = "days", Min = 1, Max = 3650, Optional = false },
         new("Mail:Host", Mail, "SMTP server", "The mail server the app sends email through (workflows' email steps). Empty: no email.", SettingType.Text, SettingScope.Live),
         new("Mail:Port", Mail, "SMTP port", "587 for STARTTLS, 25 for plain SMTP inside the network.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "587", Min = 1, Max = 65535, Optional = false },

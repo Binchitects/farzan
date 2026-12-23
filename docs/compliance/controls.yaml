@@ -1499,3 +1499,26 @@ controls:
       Load the advisories pack and renew it each day, review each repository
       at least monthly and before each release, and fix or accept what it
       finds within its time.
+
+  - id: GOV-14
+    title: Company answers say who answers for their sources and how old their check is
+    meets: >-
+      Each company document may have an owner, a day a person last verified it
+      and a day it is to be looked at again (Admin → Knowledge, audited). Every
+      answer from company knowledge carries each source's status (verified,
+      stale, review overdue or unverified), its owner and the age of its check,
+      so a reader can weigh it. Admins may limit answers to documents verified
+      within a set number of days and not past their review day. Each night a
+      report names what is unverified, stale, past its review day, without an
+      owner or the same text twice.
+    frameworks:
+      iso27001: [A.5.9, A.5.37]
+      soc2: [CC2.1]
+      nist80053: [SI-12, CM-8]
+    docs: [knowledge.md#trusted-answers]
+    tests:
+      - Llm.Tests/KnowledgeTrustTests.An_answer_says_who_owns_a_source_and_how_old_its_check_is_and_can_use_only_verified_ones
+    operator: >-
+      Set owners and review days for the documents that matter; turn on "Answer
+      only from verified documents" (Admin → Settings → Knowledge) where wrong
+      answers cost more than missing ones.

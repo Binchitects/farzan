@@ -1809,6 +1809,23 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("knowledge_readers", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeReport", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("knowledge_reports", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Chat.KnowledgeSource", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1895,6 +1912,35 @@ namespace Llm.Core.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("knowledge_sources", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeTrust", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateOnly?>("ReviewBy")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("VerifiedBy")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.HasKey("DocumentId");
+
+                    b.HasIndex("ReviewBy");
+
+                    b.ToTable("knowledge_trust", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Chat.McpServer", b =>
@@ -10873,6 +10919,15 @@ namespace Llm.Core.Data.Migrations
                     b.HasOne("Llm.Core.Chat.KnowledgeSource", null)
                         .WithMany()
                         .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeTrust", b =>
+                {
+                    b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

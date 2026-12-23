@@ -37,6 +37,8 @@ public static class KnowledgeWiring
         services.AddHostedService(sp => sp.GetRequiredService<KnowledgeSync>());
         services.AddSingleton<FileIndex>();
         services.AddHostedService(sp => sp.GetRequiredService<FileIndex>());
+        services.AddSingleton<KnowledgeTrustNightly>();
+        services.AddHostedService(sp => sp.GetRequiredService<KnowledgeTrustNightly>());
         services.AddScoped<Retrieval>();
         services.AddScoped<KnowledgeSearch>();
         services.AddScoped<KnowledgeAccess>();
