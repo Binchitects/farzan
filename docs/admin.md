@@ -629,7 +629,9 @@ full the models kept loaded would make it.
   vision projectors apart) with their sizes, whether each fits this machine (the
   GPUs, GPUs and RAM, or too big) and whether it is in the library already; a
   picture or video model lists its files to pick. The ones ticked go into the
-  library (`<library>/<owner>/<repository>/`), an upscaler into `image/upscale/`.
+  library (`<library>/<owner>/<repository>/`), an upscaler into
+  `image/upscale/` and a LoRA into `image/loras/`, where the picture server and the
+  Media Builder Graph find them.
   - **As a 3D model**: a repository in the format of an engine the studio has
     (TripoSG or TripoSR, known by its settings file, whoever published it) is
     downloaded with every file that engine needs, from other repositories too,
@@ -650,7 +652,7 @@ full the models kept loaded would make it.
   accepted their terms. A download is refused when the disk would keep less than
   2 GB free. The API: `GET /api/admin/models/hf/kinds` lists the types, `search`
   takes `kind`, `q`, `order` and `limit`, and `POST …/downloads` takes `as`:
-  `3d`, `whole` or `upscaler`.
+  `3d`, `whole`, `upscaler` or `lora`.
 - **Snapshots for vLLM and SGLang.** Under **Chat (snapshots)**, Find on Hugging Face
   searches the repositories with safetensors weights (`kind=snapshot`, not only
   the GGUF ones). A repository with safetensors weights and a `config.json`

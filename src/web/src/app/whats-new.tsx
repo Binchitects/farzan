@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Box, Boxes, ExternalLink, Images, Workflow, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, Boxes, Brush, ExternalLink, Images, Workflow, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -51,6 +51,14 @@ const latestTour: Tour = {
       text: 'Picture, Vector, Video, Speech, Music and 3D each have a page of their own, with styles, shapes and fine-tuning beside your results. The gallery is a page apart: day headings, search, choosing several, and Open in Media Builder Graph.',
       to: '/media',
       action: 'Open Media',
+      feature: 'media',
+    },
+    {
+      icon: Brush,
+      title: 'Change a part, extend, add a LoRA',
+      text: 'Paint over the part of a picture to change, or find it by words, and only that is drawn again. Go beyond a picture’s edges, add LoRAs, and set steps, guidance and sampler yourself. 20 templates show how.',
+      to: '/media/graphs',
+      action: 'Open the graph',
       feature: 'media',
     },
     {

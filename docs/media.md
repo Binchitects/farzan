@@ -134,12 +134,11 @@ Each comes as an MP3 in the gallery, under **Sound**.
 
 **Media → Media Builder Graph** is a canvas for work with more than one step. Start an empty graph, or
 have the **graph maker** build one from a sentence (your chat model picks the nodes and
-links them; only a graph that passes the same checks as a hand-made one is kept), or start from a
-**template** (better prompts, product shot, poster, four to choose from, picture to clip,
-song, 3D from words). A graph is made of **nodes**, each with dots to join: what a node makes leaves
+links them; only a graph that passes the same checks as a hand-made one is kept), or start from one of
+20 **templates** (pictures, changing a picture, design, video and sound, 3D). A graph is made of **nodes**, each with dots to join: what a node makes leaves
 by a dot on its right and goes into a dot on the left of the next. A dot has a type (colours on the
-canvas): **words**, **picture**, **video**, **sound**, **drawing** or **3D model**; only the same type
-joins (a result takes any), one line goes into a dot, and lines that go round in a circle are refused.
+canvas): **words**, **picture**, **video**, **sound**, **drawing**, **3D model** or **LoRA**; only the
+same type joins (a result and a join point take any), one line goes into a dot, and lines that go round in a circle are refused.
 
 Where the graph maker's model leaves something out, it is filled only where one thing can go: a step
 without words takes what you typed, and an input left unlinked takes the one node that can feed it.
@@ -147,26 +146,49 @@ without words takes what you typed, and an input left unlinked takes the one nod
 | Group | Nodes |
 |---|---|
 | Inputs | Words; a picture, clip, sound, drawing or 3D model from your gallery |
-| Words | Join, fill a template, find and replace, pick one line, add a style, ask the chat model |
-| Picture | Make, edit, make it different, enlarge, cut out |
-| Picture tools | Resize, crop, rotate, mirror, adjust, filter, blend, lay one on another, grid, put on a background, add a border, write on it |
+| Words | Join, fill a template, find and replace, pick one line, add a style, ask the chat model, describe a picture (needs a chat model that sees) |
+| Picture | Make, edit (up to three pictures), make it different, change a part, extend, add a LoRA, enlarge, cut out |
+| Picture tools | Resize, crop, rotate, mirror, adjust, filter, blend, lay one on another, grid, put on a background, add a border, write on it, match colours, mix by a mask |
+| Masks | Paint by hand, find by words, a shape, from what is clear, from what is bright; grow, soften or turn round; join two; cut out by a mask |
 | Drawing | Draw, trace a picture, animate |
 | Video, sound, 3D | Set a picture moving; speak words, make music (with lyrics); make a 3D model |
-| Flow | Take one of several, note, result |
+| Flow | Take one of several, join point, compare two (a slider), group, note, result |
 
 Picture tools are worked by the studio server without a model (the **studio** module). Make, edit,
 make it different and set moving take a **seed**: the same seed and words make the same again.
+
+**More settings**, folded in the panel, are the ones a picture maker's other tools show: which
+**model**, what to **leave out**, **steps**, **guidance (CFG)**, **sampler**, **scheduler**, and a
+**second, larger pass** (draw, make larger, draw over for finer detail) with its strength. Left empty,
+each is the model's own. Enlarge can use another **upscaler** of the library.
+
+**LoRAs** are small additions to a picture or video model: a style, a character. An administrator
+downloads them (Admin → Models → Find on Hugging Face → LoRAs) or puts them in `image/loras/`; then
+**Add a LoRA** chooses one and how strongly, several one after another. A LoRA fits only the model it
+was made for.
+
+**Masks.** White is the part to change. **Change a part** draws again only what the mask marks, as your
+words say; **Extend a picture** draws what is beyond its edges. Both give the picture model the picture
+as its reference and keep every pixel outside the mask as it was: they need a model that edits (such as
+FLUX.2-klein), and where the new part meets the old depends on the model: try another seed.
 
 **Editing.** Drag from the list, or **double-click** the canvas (or **Space**) and type a node's name;
 let go of a line on the empty canvas to add a node that takes it. A node's settings are on the node
 and in the panel on the right, where it can be renamed. **Shift+drag** selects a box; **Ctrl+C** and
 **Ctrl+V** copy and paste, **Ctrl+D** duplicates, **Ctrl+B** switches a node off (what it takes goes
 straight on), **Ctrl+Z** and **Ctrl+Y** undo and redo, **F** shows everything; a right click has the
-rest. Nodes fold to their title and take a colour. A file dropped on the canvas becomes a gallery
+rest. **Move a link** by dragging its input end; drag back from an input to find a node that feeds it;
+**drop a node on a link** to put it in between, or take it out of its lines from its menu. Nodes snap
+into line with each other. **Ctrl+G** puts a named, coloured **group** around the selected nodes, moved
+as one. Nodes fold to their title and take a colour. A file dropped on the canvas becomes a gallery
 node. **Export** and **import** carry a graph as a JSON file. The graph is saved a moment after each
 change, and at once when you leave the page or press **Ctrl+S**.
 
 In the gallery, open an item and choose **Open in Media Builder Graph** to start a graph from it.
+
+**Several in a row.** *How many times* (up to 20) runs the graph again and again, each with new seeds but
+for those you set. **Earlier runs** shows what the last runs made, and **Bring its graph back** returns
+the graph as it was for one.
 
 **Run** makes the nodes one after another, in the order their lines give. Each node that makes media
 is one ordinary media job: your limits, safeguards, credit, the GPU's turn and the request log apply

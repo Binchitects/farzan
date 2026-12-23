@@ -1115,7 +1115,12 @@ the request log through the jobs), the nodes for words, gallery, pictures, clip,
 Released 2026-12-23 (8.12.2): 25 more node types (words, writing by the chat model, picture tools on the
 studio server, drawings, take one, note), seeds, settings on the nodes, templates, quick add, box select,
 copy and paste, switching off, folding, minimap, export and import; the gallery and create panel of Media.
-Still to do from the list below: groups and reusable subgraphs, batches and seed sweeps, storyboard and
+Built 2026-12-24 (8.12.6): masks (painted, by words, shapes), change a part, extend, LoRAs, the model's own
+settings (steps, guidance, sampler, scheduler, second pass, model, upscaler), describe a picture, compare,
+groups, moving and splitting links, several runs in a row, earlier runs, 20 templates.
+Still behind ComfyUI: ControlNet (pose, depth, edges; the picture server needs it at its start), reusable
+subgraphs, a graph kept inside its picture, regional prompts, video frame tools, and add-on nodes.
+Still to do from the list below: reusable subgraphs, sweeps over other settings than the seed, storyboard and
 video-making nodes, templates shared by team, runs from keys (`/v1/studio/graphs/{id}/runs`), as an
 automation step and as a plugin host call, and the ComfyUI import decision.
 The canvas was driven in a real browser against the API of a throwaway server; a run on a real GPU stack is

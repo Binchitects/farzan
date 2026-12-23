@@ -15,6 +15,22 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.12.6 (2026-12-24)
+
+### :rocket: Epics and highlights
+- **Change a part of a picture, or go beyond its edges.** Paint a mask over the picture, or find it by words, and have only that part drawn again; or extend the picture on any side. [The manual](docs/media.md#media-builder-graph)
+- **The model's own settings, and LoRAs.** Steps, guidance, sampler, scheduler, what to leave out, a second larger pass for finer detail, which model, which upscaler, and LoRAs one after another.
+- **A canvas that works like the ones you know.** Pick a link up by its end, drop a node into a link, groups, nodes that snap into line, a before-and-after slider, several runs in a row, and earlier runs to look at and bring back.
+
+### :sparkles: New features & Enhancements
+- 18 more kinds of node, among them masks (painted, by words, a shape, by brightness), describe a picture, match colours, mix by a mask, compare and join point; edit takes up to three pictures.
+- 20 templates, by category.
+- A LoRA found on Hugging Face is downloaded to where the picture server looks for it.
+
+### :arrow_up: **Upgrading**
+- One new nullable column (`media_graph_runs`), added at the start. New images of the app, the web app and the studio server.
+- The picture and video servers start with `--lora-model-dir`; they start again once.
+
 ## v8.12.5 (2026-12-24)
 
 ### :rocket: Epics and highlights
