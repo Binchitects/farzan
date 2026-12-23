@@ -97,8 +97,9 @@ class SdServeTests(unittest.TestCase):
         self.run_script()
         self.until(lambda: self.status().get("phase") == "running" and (self.dir / "args").exists(), "it runs")
         args = (self.dir / "args").read_text().splitlines()
-        self.assertEqual(args[:4], ["--listen-ip", "0.0.0.0", "--listen-port", "1234"])
-        self.assertEqual(args[4:], ["--diffusion-model", "image/a.gguf", "--negative-prompt", "blurry, $(touch pwned) `id`", "--steps", "4"])
+        # Its own name is an allowed origin: the app calls it by that name, which sd-server refuses (403) otherwise.
+        self.assertEqual(args[:6], ["--listen-ip", "0.0.0.0", "--listen-port", "1234", "--cors-origins", "http://imagegen:1234"])
+        self.assertEqual(args[6:], ["--diffusion-model", "image/a.gguf", "--negative-prompt", "blurry, $(touch pwned) `id`", "--steps", "4"])
         self.assertFalse((self.dir / "pwned").exists())
         self.assertEqual((self.dir / "gpu").read_text().strip(), "1")
         self.assertEqual((self.dir / "cwd").read_text().strip(), str(self.dir / "models"))
@@ -146,14 +147,14 @@ class SdServeTests(unittest.TestCase):
         self.run_script()
         self.until(lambda: self.status().get("phase") == "running" and (self.dir / "args").exists(), "it runs")
         self.assertEqual(self.status()["vae"], "cpu")
-        self.assertEqual((self.dir / "args").read_text().splitlines()[4:], ["--max-vram", "3", "--vae-on-cpu"])
+        self.assertEqual((self.dir / "args").read_text().splitlines()[6:], ["--max-vram", "3", "--vae-on-cpu"])
         # Room now: the next generation decodes on the GPU, with its budget then.
         (self.dir / "free").write_text("20000\n")
         (self.dir / "args").unlink()
         self.conf("gen=2", *lines)
         self.until(lambda: self.status().get("gen") == "2" and (self.dir / "args").exists(), "the new generation runs")
         self.assertEqual(self.status()["vae"], "gpu")
-        self.assertEqual((self.dir / "args").read_text().splitlines()[4:], ["--max-vram", "3", "--max-vram", "12", "--offload-to-cpu"])
+        self.assertEqual((self.dir / "args").read_text().splitlines()[6:], ["--max-vram", "3", "--max-vram", "12", "--offload-to-cpu"])
         # The GPU cannot be read: on the CPU, which always fits.
         (self.dir / "free").unlink()
         (self.dir / "args").unlink()
@@ -177,7 +178,7 @@ class SdServeTests(unittest.TestCase):
         self.conf("gen=2", *lines)
         self.until(lambda: self.status().get("gen") == "2" and (self.dir / "args").exists(), "the new generation runs")
         self.assertEqual(self.status()["vae"], "gpu")
-        self.assertEqual((self.dir / "args").read_text().splitlines()[4:], ["--max-vram", "12", "--offload-to-cpu"])
+        self.assertEqual((self.dir / "args").read_text().splitlines()[6:], ["--max-vram", "12", "--offload-to-cpu"])
 
     def test_It_stops_its_server_when_it_is_stopped(self):
         self.model("image/a.gguf")

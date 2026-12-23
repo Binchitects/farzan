@@ -57,7 +57,9 @@ start() {
     [ "$phase" = waiting ] || to waiting
     return
   fi
-  set -- --listen-ip 0.0.0.0 --listen-port 1234
+  # The app calls it by its service's name: without that origin allowed, sd-server answers only localhost and IP
+  # addresses, and refuses every other name with 403 (the app then waits five minutes and gives up).
+  set -- --listen-ip 0.0.0.0 --listen-port 1234 --cors-origins "http://$NAME:1234"
   while IFS= read -r l; do case $l in arg=*) set -- "$@" "${l#arg=}" ;; esac; done < "$conf"
   # Where it decodes: on the GPU when it has room now, else on the CPU. Read again here: a server started again (the
   # app made room for it) has just stopped and given its own memory back, and the chat models theirs.

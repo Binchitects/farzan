@@ -15,6 +15,11 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## Unreleased
+
+### :bug: Bugs fixed
+- Pictures and clips could not be made: the picture and video servers (stable-diffusion.cpp, updated in December) refused the app's calls by their service names, and every load ended after five minutes with "did not load within five minutes".
+
 ## v8.12.2 (2026-12-23)
 
 ### :rocket: Epics and highlights
