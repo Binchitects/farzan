@@ -19,13 +19,19 @@ namespace Llm.Api.Media;
 /// <param name="Style">Draw: the drawing's style (flat, line, isometric...).</param>
 /// <param name="Trace">Trace: how the picture is traced (illustration, detailed, icon, logo).</param>
 /// <param name="Format">Export: png, gif, mp4, webm or sprite; with <paramref name="Side"/> (the longer side, pixels), <paramref name="Fps"/> and <paramref name="Background"/> (an MP4's).</param>
-/// <param name="Model">3D: the model of the library to make it with (Admin → Models → 3D models); the default one when left out.</param>
+/// <param name="Model">The model to make it with: 3D, one of the library (Admin → Models → 3D models); pictures and video, one this person may use; the default one when left out.</param>
+/// <param name="Steps">Pictures and video: the model's steps, with <paramref name="Cfg"/> (how closely it keeps to the words), <paramref name="Sampler"/> and <paramref name="Scheduler"/>, instead of its own.</param>
+/// <param name="Loras">Pictures and video: LoRAs of the library (by file name) and how strongly each is applied.</param>
+/// <param name="Refine">Pictures: drawn over again this many times as large (1.25 to 2), with <paramref name="RefineStrength"/> and <paramref name="Upscaler"/>.</param>
+/// <param name="Upscaler">Enlarge and refine: the upscaler of the library, by file name.</param>
+/// <param name="More">Edit: more pictures of the gallery to work from (at most three), beside <paramref name="SourceId"/>.</param>
 /// <param name="Animate">Draw and trace: a new drawing moves as its words say, gently alive when they say not ("always", the default), only when they say ("auto"), or not ("never").</param>
 public sealed record MediaJobRequest(string? Action, string? Prompt, Guid? SourceId, int? Count, int? Width, int? Height, double? Strength, int? Seconds,
     string? Picture, string? Mask, string? Lyrics = null, Guid? VoiceId = null, bool Consent = false, double? Exaggeration = null,
     string? Style = null, string? Trace = null, string? Format = null, int? Side = null, int? Fps = null, string? Background = null, double? Length = null,
     string? Animate = null, string? Model = null, long? Seed = null, string? Negative = null, string? Detail = null, int? Faces = null,
-    double? Pace = null, double? Variation = null);
+    double? Pace = null, double? Variation = null, int? Steps = null, double? Cfg = null, string? Sampler = null, string? Scheduler = null,
+    IReadOnlyList<SdServer.Lora>? Loras = null, double? Refine = null, double? RefineStrength = null, string? Upscaler = null, IReadOnlyList<Guid>? More = null);
 
 public sealed record MediaUpload(Guid AttachmentId);
 
@@ -41,6 +47,7 @@ public static class MediaEndpoints
     public const int MostLyricsChars = 6000;
     /// <summary>What to leave out of a picture or a clip, at most.</summary>
     public const int MostNegativeChars = 1000;
+    public const int MostLoras = 5;
     /// <summary>A painted edit's picture or mask, at most.</summary>
     public const int MostPaintedBytes = 16 * 1024 * 1024;
 
@@ -73,6 +80,12 @@ public static class MediaEndpoints
             var ours = media.All.Where(m => m.Mode == mode).Select(m => m.Name).ToList();
             return media.Pick(mode, null, await policy.AllowedAsync(me, ours, ct))?.Name;
         }
+        async Task<IReadOnlyList<string>> NamesAsync(string mode)
+        {
+            var ours = media.All.Where(m => m.Mode == mode).Select(m => m.Name).ToList();
+            var allowed = await policy.AllowedAsync(me, ours, ct);
+            return [.. ours.Where(allowed.Contains)];
+        }
         var picture = await PickAsync(Core.Models.MediaModes.Image, "imagegen");
         var video = await access.MayAsync(me, Core.Access.Permissions.Video, ct) ? await PickAsync(Core.Models.MediaModes.Video, "videogen") : null;
         Core.Models.MediaModel? Row(string? name) => name is null ? null : media.All.FirstOrDefault(m => m.Name == name)?.Row;
@@ -95,6 +108,11 @@ public static class MediaEndpoints
             models3d = models3d.Select(m => new { m.Name, m.IsDefault, colour = Llm.Api.Models.Models3d.Engine(m.Engine)?.Colour ?? false, seconds = m.Seconds ?? Llm.Api.Models.Models3d.Engine(m.Engine)?.Seconds ?? 0 }),
             voice = sound && has?.Voice == true,
             music = sound && has?.Music == true,
+            // What a person may choose instead of the defaults, for the graph's nodes.
+            pictures = picture is null ? [] : await NamesAsync(Core.Models.MediaModes.Image),
+            videos = video is null ? [] : await NamesAsync(Core.Models.MediaModes.Video),
+            upscalers = media.Upscalers,
+            loras = media.Loras,
             video,
             videoSeconds = video is null ? 0 : Math.Max(1, Row(video)?.MaxSeconds ?? 5),
             enlarge = picture is not null && media.CanEnlarge,
@@ -301,6 +319,22 @@ public static class MediaEndpoints
         {
             return No(400, "model", $"There is no 3D model named {named} (Admin → Models → 3D models).");
         }
+        if (body.Sampler is { } sampler && !SdServer.Samplers.Contains(sampler))
+        {
+            return No(400, "sampler", $"A sampler is one of {string.Join(", ", SdServer.Samplers)}.");
+        }
+        if (body.Scheduler is { } scheduler && !SdServer.Schedulers.Contains(scheduler))
+        {
+            return No(400, "scheduler", $"A scheduler is one of {string.Join(", ", SdServer.Schedulers)}.");
+        }
+        if (body.Loras is { Count: > MostLoras })
+        {
+            return No(400, "loras", $"At most {MostLoras} LoRAs at once.");
+        }
+        if (body.Loras?.Any(l => string.IsNullOrEmpty(l?.Name)) == true)
+        {
+            return No(400, "loras", "Name each LoRA.");
+        }
         if (action == MediaJob.Trace && body.SourceId is null && string.IsNullOrEmpty(prompt))
         {
             return No(400, "prompt", "Choose a picture to trace, or describe one to draw and trace.");
@@ -398,6 +432,15 @@ public static class MediaEndpoints
             }
             painted = new Painted(picture, mask);
         }
+        var more = body.More?.Distinct().ToList() ?? [];
+        if (more.Count > 3 || more.Count > 0 && (action != MediaJob.Edit || painted is not null))
+        {
+            return No(400, "more", "Only a change to a whole picture takes more pictures, at most three.");
+        }
+        if (more.Count > 0 && await db.MediaItems.CountAsync(i => more.Contains(i.Id) && i.OwnerId == me.Id && i.Kind == MediaItem.Picture, ct) != more.Count)
+        {
+            return No(400, "more", "One of the other pictures is not in your gallery.");
+        }
         var since = clock.GetUtcNow() - MediaJobs.Lost;
         if (await db.MediaJobs.CountAsync(j => j.OwnerId == me.Id && j.Status == MediaJob.Working && j.CreatedAt > since, ct) >= MediaJobs.MostGoing)
         {
@@ -451,6 +494,30 @@ public static class MediaEndpoints
         {
             options["detail"] = body.Detail;
         }
+        if (action is MediaJob.Make or MediaJob.Edit or MediaJob.Vary or MediaJob.Move)
+        {
+            options["steps"] = body.Steps is { } steps ? Math.Clamp(steps, 1, 100) : null;
+            options["cfg"] = body.Cfg is { } cfg && double.IsFinite(cfg) ? Math.Clamp(cfg, 0, 30) : null;
+            options["sampler"] = body.Sampler;
+            options["scheduler"] = body.Scheduler;
+            if (body.Loras is { Count: > 0 } loras)
+            {
+                options["loras"] = loras.Select(l => new { name = l.Name, weight = double.IsFinite(l.Weight) ? Math.Clamp(l.Weight, -2, 2) : 1 });
+            }
+        }
+        if (action == MediaJob.Make && body.Refine is { } refine and > 1)
+        {
+            options["refine"] = Math.Clamp(refine, 1.25, 2);
+            options["refineStrength"] = Math.Clamp(body.RefineStrength ?? 0.4, 0.05, 0.95);
+        }
+        if (action is MediaJob.Make or MediaJob.Enlarge && body.Upscaler is { Length: > 0 } upscaler)
+        {
+            options["upscaler"] = upscaler;
+        }
+        if (more.Count > 0)
+        {
+            options["more"] = more;
+        }
         if (action == MediaJob.Model3d && body.Faces is { } faces)
         {
             options["faces"] = Math.Clamp(faces, 1_000, 1_000_000);
@@ -469,7 +536,7 @@ public static class MediaEndpoints
         {
             OwnerId = me.Id, Action = action, Prompt = string.IsNullOrEmpty(prompt) ? null : prompt, SourceId = source?.Id, Count = Math.Clamp(body.Count ?? 1, 1, 4),
             Options = JsonSerializer.Serialize(options), Phase = "Starting",
-            Model = action == MediaJob.Model3d ? body.Model : null,
+            Model = action is MediaJob.Model3d or MediaJob.Make or MediaJob.Edit or MediaJob.Vary or MediaJob.Move && body.Model is { Length: > 0 } ? body.Model : null,
         };
         job.Plugin = plugin;
         db.MediaJobs.Add(job);

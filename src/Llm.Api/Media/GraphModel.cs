@@ -13,10 +13,11 @@ public sealed record GraphPort(string Name, string Type, bool Required = true);
 
 /// <summary>
 /// One setting of a node, as the editor shows it. <c>Field</c>: words (a text area), line, number, choice, colour, item (from
-/// the gallery) or model3d. An empty value is the default.
+/// the gallery), strokes (painted over a picture), or one of the install's own (model3d, picturemodel, videomodel, upscaler,
+/// lora). An empty value is the default. <c>More</c>: for who wants it, shown in the panel only.
 /// </summary>
 public sealed record GraphSetting(string Key, string Label, string Field, IReadOnlyList<string>? Choices = null, string? Default = null,
-    double? Min = null, double? Max = null, double? Step = null, string? Hint = null);
+    double? Min = null, double? Max = null, double? Step = null, string? Hint = null, bool More = false);
 
 /// <summary>
 /// A kind of node: its ports, its settings, the media job it makes (none: it only passes on what it holds, works on words, or
@@ -50,6 +51,8 @@ public static class GraphModel
     public const int MostNodes = 150;
     public const int MostLinks = 400;
     public const int MostParam = 4000;
+    /// <summary>A mask painted by hand, at most this many characters.</summary>
+    public const int MostStrokes = 40_000;
     public const int MostDocBytes = 512 * 1024;
 
     public const string Text = "text";
@@ -58,8 +61,12 @@ public static class GraphModel
     public const string Sound = "sound";
     public const string Mesh = "mesh";
     public const string Vector = "vector";
+    /// <summary>LoRAs and how strongly each is applied: one a line, "0.8 name.safetensors".</summary>
+    public const string Lora = "lora";
+    /// <summary>Whatever comes: an input that takes all, and the output of a node that passes on what it takes.</summary>
+    public const string Any = "any";
 
-    public static readonly IReadOnlyList<string> Types = [Text, Picture, Video, Sound, Mesh, Vector];
+    public static readonly IReadOnlyList<string> Types = [Text, Picture, Video, Sound, Mesh, Vector, Lora];
 
     /// <summary>The media item kind each flowing type is.</summary>
     public static string? ItemKind(string type) => type switch
@@ -68,7 +75,7 @@ public static class GraphModel
     };
 
     /// <summary>Settings any node may have, which change nothing it makes: its own name, colour, and folded away; and switched off (passed by).</summary>
-    public static readonly IReadOnlyList<string> Looks = ["_title", "_color", "_closed"];
+    public static readonly IReadOnlyList<string> Looks = ["_title", "_color", "_closed", "_w", "_h"];
 
     public const string Off = "_off";
 
@@ -86,6 +93,19 @@ public static class GraphModel
     private static readonly GraphSetting Seed = Num("seed", "Seed", 0, 4294967295, hint: "Empty: a new one each time it is made. The same seed and words make the same again.");
     private static readonly GraphSetting Prompt = Area("prompt", "Words", "Used when nothing is linked to the words input.");
 
+    private static GraphPort Loras => new("lora", Lora, false);
+
+    private static GraphSetting Extra(GraphSetting s) => s with { More = true };
+    private static GraphSetting Own(string key, string label, string field, string? hint = "Empty: the default.") => new(key, label, field, Hint: hint, More: true);
+
+    /// <summary>How a picture or video model draws, for who knows it: each empty is the model's own.</summary>
+    private static IReadOnlyList<GraphSetting> Drawing(string model) =>
+    [
+        Own("model", "Model", model), Extra(Area("negative", "Leave out", "What should not be in it. A model guided only by the words ignores this.")),
+        Extra(Num("steps", "Steps", 1, 100, hint: "Empty: the model's own. More takes longer.")), Extra(Num("cfg", "Guidance (CFG)", 0, 30, 0.1, hint: "How closely it keeps to the words. Empty: the model's own.")),
+        new("sampler", "Sampler", "choice", ["", .. SdServer.Samplers], "", More: true), new("scheduler", "Scheduler", "choice", ["", .. SdServer.Schedulers], "", More: true),
+    ];
+
     private static GraphNodeKind Gallery(string type, string label) => new(type, label, "Inputs", [], Out(type), [new("item", "From the gallery", "item")],
         null, null, 0, 0, Item: type, About: "A file of yours, to work from.");
 
@@ -95,6 +115,9 @@ public static class GraphModel
     /// <summary>A picture worked on by the studio server without a model.</summary>
     private static GraphNodeKind Tool(string op, string label, IReadOnlyList<GraphSetting> settings, string about, IReadOnlyList<GraphPort>? ins = null) =>
         new(op, label, "Picture tools", ins ?? [In(Picture)], Out(Picture), settings, null, "studio", 2, 0, Op: op, About: about);
+
+    private static GraphNodeKind Mask(string op, string label, IReadOnlyList<GraphSetting> settings, string about, IReadOnlyList<GraphPort>? ins = null) =>
+        Tool(op, label, settings, about, ins) with { Group = "Masks" };
 
     private static readonly IReadOnlyList<GraphPort> Pair = [In(Picture, "a"), In(Picture, "b")];
 
@@ -121,15 +144,28 @@ public static class GraphModel
             [Choice("task", "Task", "improve a picture prompt", "translate to English", "describe a scene for a clip", "write song lyrics", "write narration", "my own instruction"),
              Area("instruction", "Instruction", "For your own instruction; or added to the task."), Area("text", "Words", "Used when nothing is linked.")],
             "Your chat model writes: better prompts, translations, lyrics, narration."),
+        new("describe", "Describe a picture", "Words", [In(Picture)], Out(Text), [Choice("task", "As", "a prompt that would make it", "a caption", "the words written in it", "my own question"), Area("instruction", "Question", "For your own question; or added to it.")],
+            null, null, 10, 0, About: "Your chat model looks at a picture and writes: a prompt, a caption, its words. It needs a model that sees pictures."),
 
-        new("make", "Make a picture", "Picture", [Words()], Out(Picture),
-            [Prompt, Num("width", "Width", 64, 2048, 16, hint: "Empty: 1024."), Num("height", "Height", 64, 2048, 16), Num("count", "How many", 1, 4, hint: "Use Take one to choose among them."), Seed],
+        new("make", "Make a picture", "Picture", [Words(), Loras], Out(Picture),
+            [Prompt, Num("width", "Width", 64, 2048, 16, hint: "Empty: 1024."), Num("height", "Height", 64, 2048, 16), Num("count", "How many", 1, 4, hint: "Use Take one to choose among them."), Seed,
+             .. Drawing("picturemodel"), Extra(Num("refine", "Draw again larger", 1, 2, 0.25, hint: "A second pass: the picture made this many times as large and drawn over, for finer detail. Empty or 1: none.")),
+             Extra(Num("refineStrength", "How much is drawn again", 0.05, 0.95, 0.05, "0.4")), Own("upscaler", "Enlarged for it by", "upscaler", "Empty: plainly.")],
             MediaJob.Make, "imagegen", 25, 12000, About: "A picture from words."),
-        new("edit", "Edit a picture", "Picture", [In(Picture), Words()], Out(Picture), [Prompt, Num("strength", "How much to change", 0.2, 0.9, 0.05), Seed],
-            MediaJob.Edit, "imagegen", 25, 12000, About: "Changes a picture as your words say."),
-        new("vary", "Make it different", "Picture", [In(Picture)], Out(Picture), [Num("count", "How many", 1, 4), Num("strength", "How different", 0.2, 0.9, 0.05), Seed],
+        new("edit", "Edit a picture", "Picture", [In(Picture), Words(), In(Picture, "also", false), In(Picture, "third", false), Loras], Out(Picture),
+            [Prompt, Num("strength", "How much to change", 0.2, 0.9, 0.05), Seed, .. Drawing("picturemodel")],
+            MediaJob.Edit, "imagegen", 25, 12000, About: "Changes a picture as your words say, or puts up to three pictures together."),
+        new("vary", "Make it different", "Picture", [In(Picture), Words(), Loras], Out(Picture),
+            [Num("count", "How many", 1, 4), Num("strength", "How different", 0.2, 0.9, 0.05), Seed, Extra(Prompt with { Hint = "Empty: the words the picture was made from." }), .. Drawing("picturemodel")],
             MediaJob.Vary, "imagegen", 25, 12000, About: "Variations of a picture."),
-        new("enlarge", "Enlarge", "Picture", [In(Picture)], Out(Picture), [], MediaJob.Enlarge, "imagegen", 40, 8000, About: "Four times as large."),
+        new("inpaint", "Change a part", "Picture", [In(Picture), In(Picture, "mask"), Words(), Loras], Out(Picture), [Prompt, Seed, .. Drawing("picturemodel")],
+            MediaJob.Edit, "imagegen", 25, 12000, About: "Draws again only where a mask is white, as your words say (inpainting)."),
+        new("extend", "Extend a picture", "Picture", [In(Picture), Words(), Loras], Out(Picture),
+            [Prompt, Num("left", "Left", 0, 1, 0.05, "0"), Num("right", "Right", 0, 1, 0.05, "0"), Num("top", "Above", 0, 1, 0.05, "0"), Num("bottom", "Below", 0, 1, 0.05, "0"), Seed, .. Drawing("picturemodel")],
+            MediaJob.Edit, "imagegen", 25, 12000, About: "Draws what is beyond the picture's edges (outpainting). A side's share of the picture: 0.5 is half as much again."),
+        new("lora", "Add a LoRA", "Picture", [In(Lora, required: false)], Out(Lora), [new("lora", "LoRA", "lora"), Num("weight", "How strongly", -2, 2, 0.05, "1")], null, null, 0, 0,
+            About: "A style or a character added to the model that makes a picture or clip. Link several one after another."),
+        new("enlarge", "Enlarge", "Picture", [In(Picture)], Out(Picture), [Own("upscaler", "Upscaler", "upscaler")], MediaJob.Enlarge, "imagegen", 40, 8000, About: "Four times as large."),
         new("cutout", "Cut out", "Picture", [In(Picture)], Out(Picture), [], MediaJob.Cutout, "studio", 5, 2000, About: "Takes the background away."),
 
         Tool("resize", "Resize", [Num("width", "Width", 1, 8192), Num("height", "Height", 1, 8192), Choice("fit", "With both", "stretch", "cover", "contain"),
@@ -155,22 +191,40 @@ public static class GraphModel
             Num("size", "Size", 0.02, 0.3, 0.01, "0.06"), Colour("colour", "Colour")], "Words on a picture: a poster, a card, a title.",
             [In(Picture), In(Text, "words", false)]),
 
+        Tool("match", "Match colours", [Num("amount", "Amount", 0, 1, 0.05, "1")], "The first picture in the second's colours.", Pair),
+        Tool("merge", "Put together by a mask", [], "The second picture over the first, only where the mask is white.", [In(Picture, "under"), In(Picture, "over"), In(Picture, "mask")]),
+
+        Mask("mask_paint", "Paint a mask", [new("strokes", "Painted", "strokes", Hint: "Run up to the picture first, then paint over it here."), Num("soft", "Soft edge", 0, 1, 0.05, "0.05")],
+            "White where you painted: the part to change."),
+        new("mask_words", "Find by words", "Masks", [In(Picture), In(Text, "words", false)], Out(Picture), [Line("words", "What to find", "One thing, in English: the sky, a hat."), Num("sure", "How sure", 0, 1, 0.05, "0.5")],
+            null, "studio", 5, 0, About: "White where the thing you name is in the picture."),
+        Mask("mask_shape", "Shape", [Choice("shape", "Shape", "ellipse", "rectangle", "fade down", "fade up", "fade left", "fade right"), Num("across", "Across", 0, 1, 0.01, "0.5"), Num("down", "Down", 0, 1, 0.01, "0.5"),
+            Num("width", "Width", 0.01, 2, 0.01, "0.5"), Num("height", "Height", 0.01, 2, 0.01, "0.5"), Num("soft", "Soft edge", 0, 1, 0.05, "0.05")], "An ellipse, a rectangle or a fade, the size of the picture."),
+        Mask("mask_clear", "From a cut-out", [Choice("which", "White is", "the object", "the background")], "White where a cut-out holds its object, or all around it."),
+        Mask("mask_bright", "By brightness", [Num("least", "From", 0, 1, 0.05, "0.5"), Num("most", "To", 0, 1, 0.05, "1"), Num("soft", "Soft edge", 0, 1, 0.05, "0")], "White where the picture is this bright."),
+        Mask("mask_change", "Change a mask", [Num("grow", "Grow (or shrink)", -0.2, 0.2, 0.01, "0"), Num("soft", "Soften", 0, 1, 0.05, "0"), Choice("turn", "Turn", "as it is", "inside out")], "Grown, shrunk, softened or turned inside out."),
+        Mask("mask_join", "Two masks", [Choice("way", "White is", "both", "where they meet", "the first without the second")], "Two masks as one.", Pair),
+        Mask("mask_cut", "Cut out by a mask", [], "The picture where the mask is white, see-through elsewhere.", [In(Picture), In(Picture, "mask")]),
+
         new("draw", "Draw a vector", "Vector", [Words()], Out(Vector), [Prompt], MediaJob.Draw, null, 60, 0, About: "An SVG drawing from words, by your chat model."),
         new("trace", "Trace into vector", "Vector", [In(Picture)], Out(Vector), [Choice("trace", "Traced as", "illustration", "logo", "lineart", "photo")],
             MediaJob.Trace, null, 30, 0, About: "A picture turned into clean shapes."),
         new("animate", "Animate a drawing", "Vector", [In(Vector), Words()], Out(Vector), [Prompt], MediaJob.Animate, null, 60, 0, About: "The drawing's parts set moving as you say."),
 
-        new("move", "Set it moving", "Video", [In(Picture), Words()], Out(Video), [Prompt, Num("seconds", "Seconds", 1, 10), Seed],
+        new("move", "Set it moving", "Video", [In(Picture), Words(), Loras], Out(Video), [Prompt, Num("seconds", "Seconds", 1, 10), Seed, .. Drawing("videomodel")],
             MediaJob.Move, "videogen", 240, 22000, About: "A short clip from a picture."),
         new("speak", "Speak", "Sound", [Words()], Out(Sound), [Prompt], MediaJob.Speak, "studio", 20, 6000, About: "Words spoken aloud."),
         new("music", "Make music", "Sound", [Words(), In(Text, "lyrics", false)], Out(Sound),
-            [Area("prompt", "Style", "The genre, the instruments, the mood."), Area("lyrics", "Lyrics"), Num("seconds", "Seconds", 5, 240)],
+            [Area("prompt", "Style", "The genre, the instruments, the mood."), Area("lyrics", "Lyrics"), Num("seconds", "Seconds", 5, 240), Extra(Choice("detail", "Work", "normal", "draft", "fine")), Extra(Seed)],
             MediaJob.Music, "studio", 120, 12000, About: "A piece of music, with lyrics if you like."),
-        new("model3d", "Make a 3D model", "3D", [In(Picture, required: false), Words()], Out(Mesh), [Prompt, new("model", "3D model", "model3d", Hint: "Empty: the default.")],
+        new("model3d", "Make a 3D model", "3D", [In(Picture, required: false), Words()], Out(Mesh), [Prompt, new("model", "3D model", "model3d", Hint: "Empty: the default."), Extra(Num("faces", "Faces at most", 1000, 1000000, 1000, "200000")), Extra(Seed)],
             MediaJob.Model3d, "studio", 60, 8000, About: "A 3D model from a picture or words."),
 
         new("pick", "Take one", "Flow", [In(Picture)], Out(Picture), [Num("number", "Which one", 1, 4, def: "1")], null, null, 0, 0,
             About: "One of the pictures a node made."),
+        new("pass", "Join point", "Flow", [In(Any)], Out(Any), [], null, null, 0, 0, About: "Passes on what comes, to lead a line around other nodes."),
+        new("compare", "Compare two", "Flow", [In(Picture, "a"), In(Picture, "b")], [], [], null, null, 0, 0, About: "Two pictures one over the other, with a line to slide between them."),
+        new("group", "Group", "Flow", [], [], [], null, null, 0, 0, About: "A frame around nodes that belong together: they move with it."),
         new("note", "Note", "Flow", [], [], [Area("text", "Note")], null, null, 0, 0, About: "Words for people reading the graph; it does nothing."),
         new("result", "Result", "Flow", [In("any")], [], [], null, null, 0, 0, About: "What the graph is for, shown large."),
     ];
@@ -222,7 +276,8 @@ public static class GraphModel
             foreach (var (key, value) in node["params"] as JsonObject ?? [])
             {
                 var text = value switch { null => "", JsonValue jv when jv.TryGetValue<string>(out var s) => s, _ => value.ToJsonString() };
-                settings[key] = text.Length > MostParam ? throw new GraphException($"A setting ({key}) is longer than {MostParam:N0} characters.") : text;
+                settings[key] = text.Length > (key == "strokes" ? MostStrokes : MostParam)
+                    ? throw new GraphException(key == "strokes" ? "The painting is too detailed: use a wider brush." : $"A setting ({key}) is longer than {MostParam:N0} characters.") : text;
             }
             nodes.Add(new GraphNode(Str(node["id"]), Str(node["type"]), Num(node["x"]), Num(node["y"]), settings));
         }
@@ -240,7 +295,23 @@ public static class GraphModel
     }, Json);
 
     /// <summary>Whether a link may join an output of this type to an input of that type.</summary>
-    public static bool Joins(string output, string input) => input == "any" || input == output;
+    public static bool Joins(string output, string input) => input == Any || output == Any || input == output;
+
+    /// <summary>The type that leaves a node: its kind's, or, of a node that passes on, that of what comes into it ("any" when nothing does).</summary>
+    public static string TypeOf(IReadOnlyDictionary<string, GraphNode> nodes, IReadOnlyList<GraphLink> links, GraphNode node)
+    {
+        var seen = new HashSet<string>();
+        while (seen.Add(node.Id))
+        {
+            var type = Kind(node.Type)?.Out is [var output, ..] ? output.Type : Any;
+            if (type != Any || links.FirstOrDefault(l => l.To == node.Id) is not { } into || !nodes.TryGetValue(into.From, out var from))
+            {
+                return type;
+            }
+            node = from;
+        }
+        return Any;
+    }
 
     /// <summary>The graph's rules: known kinds, ids once, links between real ports of the same type, one link into an input, no cycle.</summary>
     public static void Check(GraphDoc doc)
@@ -290,9 +361,10 @@ public static class GraphModel
             }
             var output = Kind(from.Type)!.Out.FirstOrDefault(p => p.Name == link.Out) ?? throw new GraphException($"Node {link.From} has no output named {link.Out}.");
             var input = Kind(to.Type)!.In.FirstOrDefault(p => p.Name == link.In) ?? throw new GraphException($"Node {link.To} has no input named {link.In}.");
-            if (!Joins(output.Type, input.Type))
+            var flows = output.Type == Any ? TypeOf(byId, doc.Links, from) : output.Type;
+            if (!Joins(flows, input.Type))
             {
-                throw new GraphException($"A {output.Type} cannot go into a {input.Type} (node {link.From} to {link.To}).");
+                throw new GraphException($"A {flows} cannot go into a {input.Type} (node {link.From} to {link.To}).");
             }
             if (!into.Add((link.To, link.In)))
             {
@@ -354,6 +426,11 @@ public static class GraphModel
         var kind = Kind(node.Type)!;
         foreach (var key in kind.Params.Order(StringComparer.Ordinal))
         {
+            // Settings added later say nothing while they are empty: what a graph made before them is still what it would make.
+            if (node.Params.GetValueOrDefault(key, "").Length == 0 && kind.Settings.First(s => s.Key == key).More)
+            {
+                continue;
+            }
             sb.Append('\n').Append(key).Append('=').Append(node.Params.GetValueOrDefault(key, ""));
         }
         sb.Append(node.Params.GetValueOrDefault(Off, "") == "1" ? "\noff" : "");

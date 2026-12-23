@@ -16,7 +16,7 @@ namespace Llm.Api.Models;
 /// <param name="Snapshot">Or its snapshot for vLLM: the safetensors, config and tokenizer, into hf/ORG/REPO@REVISION.</param>
 /// <param name="As">
 /// Or the repository as what it is: "3d" (a 3D model with every file its engine needs, into its own folder under studio/), "whole"
-/// (its weights and settings kept in the library, for what nothing here runs yet); or <paramref name="Files"/> as "upscaler".
+/// (its weights and settings kept in the library, for what nothing here runs yet); or <paramref name="Files"/> as "upscaler" or "lora".
 /// </param>
 public sealed record HfDownloadRequest(string Repo, string[]? Models = null, string[]? Files = null, bool Snapshot = false,
     string? As = null);
@@ -87,7 +87,8 @@ public static class HuggingFaceEndpoints
             : uses.Contains("make3d") ? ("none", $"The studio has no engine for this 3D model: it runs models in the format of {engines}. Its files can be kept in the library.")
             : uses.Contains("refine3d") ? ("none", "Nothing here refines or paints a 3D model yet. Its files can be kept in the library.")
             : uses.Contains("upscaler") ? ("part", "The picture server enlarges with upscalers of the ESRGAN family. Download one as an upscaler to put it with the others.")
-            : uses.Contains("lora") || uses.Contains("controlnet") ? ("part", "An addition to a model, not one by itself. Its files are kept in the library beside the model they are for.")
+            : uses.Contains("lora") ? ("part", "An addition to a picture or video model, for the model it was made for. Download it as a LoRA to use it in the Media Builder Graph.")
+            : uses.Contains("controlnet") ? ("none", "The picture server does not load ControlNets here. Its files can be kept in the library.")
             : uses.Contains("cutout") ? ("none", "The studio cuts out and finds things with its own models (BiRefNet, CLIPSeg); this one is not one it runs. Its files can be kept in the library.")
             : uses.Contains("music") ? ("none", "The studio makes music with ACE-Step 1; this one is not one it runs. Its files can be kept in the library.")
             : uses.Contains("speech") || uses.Contains("transcription") ? ("part", "The speech server runs the models of its own list: look for it under Speech server. Its files can be kept in the library.")
@@ -157,7 +158,7 @@ public static class HuggingFaceEndpoints
             snapshot = d.Dir.StartsWith("hf/", StringComparison.Ordinal) ? d.Dir : null,
             // A 3D model is added by its engine and folder; a file for another part of the studio (or an upscaler) is not added at all.
             model3d = Models3d.EngineOf(d) is { } e ? new { engine = e.Id, folder = d.Dir, name = d.Repo.Split('/')[^1] } : null,
-            part = d.Dir == MediaModels.UpscalerDir || d.Dir.StartsWith("studio/", StringComparison.Ordinal),
+            part = d.Dir is MediaModels.UpscalerDir or MediaModels.LoraDir || d.Dir.StartsWith("studio/", StringComparison.Ordinal),
             files = d.Files.Select(f => new { f.Path, f.Size, library = $"{d.Dir}/{f.Target ?? f.Path}" }),
         };
     }
@@ -214,23 +215,24 @@ public static class HuggingFaceEndpoints
                 detail = $"3D model {plan.Folder} ({plan.Engine.Id})";
             }
         }
-        else if (body.As == "upscaler")
+        else if (body.As is "upscaler" or "lora")
         {
+            var (kept, called) = body.As == "lora" ? (MediaModels.LoraDir, "LoRA") : (MediaModels.UpscalerDir, "upscaler");
             if (!named || files.Count == 0 || chosen.Count > 0)
             {
-                return AuthEndpoints.Problem(400, "files", "Choose the upscaler's file (by path).");
+                return AuthEndpoints.Problem(400, "files", $"Choose the {called}'s file (by path).");
             }
-            rows = [New(MediaModels.UpscalerDir, files, f => Path.GetFileName(f.Path))];
+            rows = [New(kept, files, f => Path.GetFileName(f.Path))];
             // They share one folder: another repository's file of the same name is not written over.
             if (rows[0].Files.FirstOrDefault(f => downloads.PathOf(rows[0], f) is { } at && File.Exists(at) && new FileInfo(at).Length != f.Size) is { } taken)
             {
-                return AuthEndpoints.Problem(409, "exists", $"There is another upscaler named {taken.Target} in the library.");
+                return AuthEndpoints.Problem(409, "exists", $"There is another {called} named {taken.Target} in the library.");
             }
-            detail = $"upscaler {string.Join(", ", files.Select(f => f.Path))}";
+            detail = $"{called} {string.Join(", ", files.Select(f => f.Path))}";
         }
         else if (body.As is not null)
         {
-            return AuthEndpoints.Problem(400, "as", "It is downloaded as 3d, whole or upscaler; or name its models or files.");
+            return AuthEndpoints.Problem(400, "as", "It is downloaded as 3d, whole, lora or upscaler; or name its models or files.");
         }
         else
         {

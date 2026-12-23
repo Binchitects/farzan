@@ -25,10 +25,27 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
     /// <summary>A picture as the server takes it: a data URL.</summary>
     public static string DataUrl(byte[] image, string type = "image/png") => $"data:{type};base64,{Convert.ToBase64String(image)}";
 
-    /// <summary>What a person may add to the model's own settings: words to leave out, and how much detail ("draft": half the steps; "fine": half as many again).</summary>
-    public sealed record Extra(string? Negative = null, string? Detail = null)
+    /// <summary>A LoRA of the library and how strongly it is applied.</summary>
+    public sealed record Lora(string Name, double Weight);
+
+    /// <summary>A second pass: the picture drawn, made this many times as large, and drawn over again (0 to 1: how much of it).</summary>
+    public sealed record Refine(double Scale, double Strength, string? Upscaler);
+
+    /// <summary>The samplers and schedulers the server knows (its own lists), for what a person may choose.</summary>
+    public static readonly IReadOnlyList<string> Samplers = ["euler", "euler_a", "heun", "dpm2", "dpm++2s_a", "dpm++2m", "dpm++2mv2", "ipndm", "ipndm_v", "lcm", "ddim_trailing", "tcd",
+        "res_multistep", "res_2s", "er_sde"];
+
+    public static readonly IReadOnlyList<string> Schedulers = ["discrete", "normal", "karras", "exponential", "ays", "gits", "sgm_uniform", "simple", "smoothstep", "kl_optimal", "lcm",
+        "bong_tangent", "beta", "flux", "flux2"];
+
+    /// <summary>
+    /// What a person may add to the model's own settings: words to leave out, how much detail ("draft": half the steps; "fine":
+    /// half as many again), or its steps, guidance, sampler and scheduler themselves; LoRAs; a second, larger pass.
+    /// </summary>
+    public sealed record Extra(string? Negative = null, string? Detail = null, int? OwnSteps = null, double? Cfg = null, string? Sampler = null, string? Scheduler = null,
+        IReadOnlyList<Lora>? Loras = null, Refine? Refine = null)
     {
-        public int? Steps(int? own) => own is not { } n ? null : Detail switch { "draft" => Math.Max(1, n / 2), "fine" => Math.Min(100, n + Math.Max(1, n / 2)), _ => n };
+        public int? Steps(int? own) => OwnSteps is { } chosen ? chosen : own is not { } n ? null : Detail switch { "draft" => Math.Max(1, n / 2), "fine" => Math.Min(100, n + Math.Max(1, n / 2)), _ => n };
 
         public string? NegativeWith(string? own) => (own, Negative) switch
         {
@@ -50,11 +67,23 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             ["prompt"] = prompt, ["width"] = width, ["height"] = height, ["seed"] = seed ?? -1, ["batch_count"] = Math.Clamp(count, 1, 4), ["output_format"] = "png",
             // The model's own settings, else the server's (its arguments say them).
-            ["sample_params"] = SampleParams(m, extra.Steps(m.Steps), m.CfgScale, m.FlowShift, m.Sampler),
+            ["sample_params"] = SampleParams(m, extra.Steps(m.Steps), extra.Cfg ?? m.CfgScale, m.FlowShift, extra.Sampler ?? m.Sampler, extra.Scheduler),
         };
         if (extra.NegativeWith(m.NegativePrompt) is { Length: > 0 } negative)
         {
             body["negative_prompt"] = negative;
+        }
+        AddLoras(body, extra);
+        if (extra.Refine is { } refine)
+        {
+            body["hires"] = new JsonObject
+            {
+                ["enabled"] = true, ["scale"] = refine.Scale, ["denoising_strength"] = refine.Strength,
+                // The server knows an upscaler of its folder by its name without the ending.
+                ["upscaler"] = refine.Upscaler is { } by ? Path.GetFileNameWithoutExtension(by) : "Lanczos",
+            };
+            // Decoded in tiles: a picture this large does not fit the budget at once.
+            body["vae_tiling_params"] = new JsonObject { ["enabled"] = true };
         }
         if (start is not null)
         {
@@ -75,6 +104,14 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         return images.Count == 0 ? throw new SdException("the picture server sent no picture") : images;
     }
 
+    private static void AddLoras(JsonObject body, Extra extra)
+    {
+        if (extra.Loras is { Count: > 0 } loras)
+        {
+            body["lora"] = new JsonArray([.. loras.Select(l => (JsonNode)new JsonObject { ["path"] = l.Name, ["multiplier"] = l.Weight })]);
+        }
+    }
+
     /// <summary>A clip of <paramref name="seconds"/> from the video model; from <paramref name="start"/> (its first frame) when given.</summary>
     public async Task<(byte[] Video, string Type)> VideoAsync(MediaControl.Model model, string prompt, int seconds, CancellationToken ct, string? start = null,
         (int Width, int Height)? size = null, Func<int, int, Task>? steps = null, long? seed = null, Extra? extra = null)
@@ -89,8 +126,9 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             ["prompt"] = prompt, ["negative_prompt"] = extra.NegativeWith(m.NegativePrompt ?? "blurry, distorted, low quality, watermark, text"), ["width"] = width,
             ["height"] = height, ["seed"] = seed ?? -1, ["video_frames"] = frames, ["fps"] = fps, ["output_format"] = "webm",
-            ["sample_params"] = SampleParams(m, extra.Steps(m.Steps ?? 20), m.CfgScale ?? 5.0, m.FlowShift ?? 5.0, m.Sampler ?? "euler"),
+            ["sample_params"] = SampleParams(m, extra.Steps(m.Steps ?? 20), extra.Cfg ?? m.CfgScale ?? 5.0, m.FlowShift ?? 5.0, extra.Sampler ?? m.Sampler ?? "euler", extra.Scheduler),
         };
+        AddLoras(body, extra);
         if (start is not null)
         {
             body["init_image"] = start;
@@ -113,21 +151,23 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
     /// The server has no address for enlarging: it runs a script (its DGL), and this one loads the upscaler, enlarges the
     /// picture and gives it back as a JPEG (a PNG that large is tens of megabytes), with no script written into the file.
     /// </summary>
-    private const string EnlargeScript = $$"""
+    private static string EnlargeScript(string upscaler) => $$"""
         fn main(input_image) {
-            model = load_upscaler("{{MediaModels.UpscalerDir}}/{{MediaModels.Upscaler}}")
+            model = load_upscaler("{{MediaModels.UpscalerDir}}/{{upscaler}}")
             pixels = image::decode(input_image, channels = 3)
             return {image = image::encode(upscale(model, pixels), format = "jpeg", quality = 92, metadata = "")}
         }
         """;
 
     /// <summary>A picture four times as large, by the picture server's upscaler (no generation: quick), as a JPEG.</summary>
-    public async Task<(byte[] Jpeg, int Width, int Height)> EnlargeAsync(MediaControl.Model model, byte[] image, CancellationToken ct)
+    public async Task<(byte[] Jpeg, int Width, int Height)> EnlargeAsync(MediaControl.Model model, byte[] image, CancellationToken ct, string? upscaler = null)
     {
+        // Its name goes into a script: only one of the folder's own files, whose names hold nothing a script would read.
+        var by = upscaler is null ? MediaModels.Upscaler : media.Upscalers.FirstOrDefault(u => u == upscaler) ?? throw new SdException($"there is no upscaler named {upscaler}");
         media.Touch(model.Name);
         var result = await JobAsync(model, "dgl/jobs", new JsonObject
         {
-            ["source"] = EnlargeScript,
+            ["source"] = EnlargeScript(by),
             ["inputs"] = new JsonObject { ["input_image"] = new JsonObject { ["type"] = "bytes", ["value"] = Convert.ToBase64String(image) } },
         }, null, ct);
         if (result["media"]?[0]?["b64_json"]?.GetValue<string>() is not { } b64)
@@ -139,7 +179,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         return (jpeg, w, h);
     }
 
-    private static JsonObject SampleParams(Llm.Core.Models.MediaModel m, int? steps, double? cfg, double? shift, string? sampler)
+    private static JsonObject SampleParams(Llm.Core.Models.MediaModel m, int? steps, double? cfg, double? shift, string? sampler, string? schedule)
     {
         var guidance = new JsonObject();
         var p = new JsonObject { ["guidance"] = guidance };
@@ -159,7 +199,7 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             p["sample_method"] = sampler;
         }
-        if (m.Scheduler is { Length: > 0 } scheduler)
+        if ((schedule ?? m.Scheduler) is { Length: > 0 } scheduler)
         {
             p["scheduler"] = scheduler;
         }

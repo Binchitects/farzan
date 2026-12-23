@@ -20,7 +20,8 @@ public sealed record GraphWords(string? Words);
 
 /// <param name="Node">Run up to this node (with what it needs); left out: every node.</param>
 /// <param name="Fresh">Make every node again, not keeping what was made.</param>
-public sealed record GraphRunRequest(string? Node, bool Fresh = false);
+/// <param name="Times">How many times, one after another, each making every node with no seed of its own again (at most 20); one when left out.</param>
+public sealed record GraphRunRequest(string? Node, bool Fresh = false, int Times = 1);
 
 /// <summary>
 /// The media studio's node graphs: saved per person, checked on save (kinds, links, types, no cycle), run in the background
@@ -29,6 +30,8 @@ public sealed record GraphRunRequest(string? Node, bool Fresh = false);
 public static class GraphEndpoints
 {
     public const int MostGraphs = 200;
+    public const int MostTimes = 20;
+    private const int History = 30;
 
     public static void MapGraphs(this IEndpointRouteBuilder app)
     {
@@ -41,7 +44,9 @@ public static class GraphEndpoints
         g.MapPut("/{id:guid}", ChangeAsync);
         g.MapDelete("/{id:guid}", RemoveAsync);
         g.MapPost("/{id:guid}/runs", RunAsync);
+        g.MapGet("/{id:guid}/runs", RunsAsync);
         g.MapGet("/{id:guid}/runs/{run:guid}", RunGetAsync);
+        g.MapGet("/{id:guid}/runs/{run:guid}/graph", RunGraphAsync);
         g.MapPost("/{id:guid}/runs/{run:guid}/stop", StopAsync);
     }
 
@@ -181,9 +186,12 @@ public static class GraphEndpoints
         var made = nodes.Values.SelectMany(n => n.Items ?? []).Distinct().ToList();
         var files = made.Count == 0 ? [] : await db.MediaItems.AsNoTracking().Where(i => i.OwnerId == r.OwnerId && made.Contains(i.Id))
             .Select(i => new { i.Id, i.Kind, i.AttachmentId, Thumb = i.Thumb != null }).ToDictionaryAsync(i => i.Id, i => new { i.Kind, i.AttachmentId, i.Thumb }, ct);
+        // One of several: the one that followed it.
+        var next = r.Status == MediaGraphRun.Done
+            ? await db.MediaGraphRuns.AsNoTracking().Where(x => x.GraphId == r.GraphId && x.CreatedAt > r.CreatedAt).OrderByDescending(x => x.CreatedAt).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct) : null;
         return new
         {
-            r.Id, r.GraphId, r.Target, r.Fresh, r.CreatedAt, r.FinishedAt, files,
+            r.Id, r.GraphId, r.Target, r.Fresh, r.CreatedAt, r.FinishedAt, files, next,
             status = lost ? MediaGraphRun.Failed : r.Status,
             error = lost ? "It stopped: the app was restarted meanwhile. Run it again: what was made is kept." : r.Error,
             nodes = nodes.ToDictionary(n => n.Key, n => new
@@ -228,8 +236,56 @@ public static class GraphEndpoints
         var run = new MediaGraphRun { GraphId = id, OwnerId = me.Id, Target = body?.Node, Fresh = body?.Fresh ?? false };
         db.MediaGraphRuns.Add(run);
         await db.SaveChangesAsync(ct);
-        runs.Go(run.Id);
+        runs.Go(run.Id, Math.Clamp(body?.Times ?? 1, 1, MostTimes) - 1);
         return Results.Accepted($"/api/media/graphs/{id}/runs/{run.Id}", await RunViewAsync(run, db, clock.GetUtcNow(), ct));
+    }
+
+    /// <summary>The graph's last runs, newest first: how each went and what it made last (the end of the graph's lines).</summary>
+    private static async Task<IResult> RunsAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        if (!await db.MediaGraphs.AnyAsync(g => g.Id == id && g.OwnerId == me.Id, ct))
+        {
+            return Results.NotFound();
+        }
+        var rows = await db.MediaGraphRuns.AsNoTracking().Where(r => r.GraphId == id && r.OwnerId == me.Id).OrderByDescending(r => r.CreatedAt).Take(History).ToListAsync(ct);
+        var now = clock.GetUtcNow();
+        var made = rows.ToDictionary(r => r.Id, r => Ends(r));
+        var all = made.Values.SelectMany(x => x).Distinct().ToList();
+        var files = await db.MediaItems.AsNoTracking().Where(i => i.OwnerId == me.Id && all.Contains(i.Id)).Select(i => new { i.Id, i.Kind, i.AttachmentId, Thumb = i.Thumb != null }).ToListAsync(ct);
+        return Results.Ok(rows.Select(r => new
+        {
+            r.Id, r.Target, r.CreatedAt, r.FinishedAt, r.Error, graph = r.Doc != null,
+            status = r.Status == MediaGraphRun.Working && now - r.UpdatedAt > GraphRuns.Lost ? MediaGraphRun.Failed : r.Status,
+            made = made[r.Id].Select(i => files.FirstOrDefault(f => f.Id == i)).Where(f => f is not null),
+        }));
+    }
+
+    /// <summary>What a run made that nothing in it goes on from; all it made when its graph was not kept.</summary>
+    private static List<Guid> Ends(MediaGraphRun r)
+    {
+        var nodes = JsonSerializer.Deserialize<Dictionary<string, GraphNodeState>>(r.Nodes, GraphModel.Json) ?? [];
+        HashSet<string> on = [];
+        if (r.Doc is { } doc)
+        {
+            try
+            {
+                on = [.. GraphModel.Parse(doc).Links.Where(l => nodes.ContainsKey(l.To)).Select(l => l.From)];
+            }
+            catch (GraphException)
+            {
+                // A graph of kinds this release no longer has: all it made.
+            }
+        }
+        return [.. nodes.Where(n => !on.Contains(n.Key)).SelectMany(n => n.Value.Items ?? []).Distinct().Take(8)];
+    }
+
+    /// <summary>The graph as it was when a run began, to go back to.</summary>
+    private static async Task<IResult> RunGraphAsync(Guid id, Guid run, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        var doc = await db.MediaGraphRuns.AsNoTracking().Where(r => r.Id == run && r.GraphId == id && r.OwnerId == me.Id).Select(r => r.Doc).SingleOrDefaultAsync(ct);
+        return doc is null ? Results.NotFound() : Results.Ok(JsonSerializer.Deserialize<JsonElement>(doc));
     }
 
     private static async Task<IResult> RunGetAsync(Guid id, Guid run, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, TimeProvider clock, CancellationToken ct)

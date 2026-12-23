@@ -34,14 +34,18 @@ public static class SdArgs
     /// How a picture or video model's row runs: its files by role, its GPU budget, flash attention, tiling, its defaults
     /// (steps, CFG, guidance, flow shift, sampler, scheduler), then its own options; decoding where its row says ("auto": on
     /// the GPU with a budget of <see cref="MediaModel.VaeGpuGb"/> and its weights in RAM when that much (and 1 GB more) is
-    /// free as it loads, else on the CPU); and the folder of upscalers, when a picture server has one (it enlarges pictures).
+    /// free as it loads, else on the CPU); the folder of upscalers, when a picture server has one (it enlarges pictures), and of LoRAs, when there are any.
     /// </summary>
-    public static SdModel Of(MediaModel m, string? upscalers = null)
+    public static SdModel Of(MediaModel m, string? upscalers = null, string? loras = null)
     {
         var args = new List<string>();
         if (upscalers is not null)
         {
             args.AddRange(["--hires-upscalers-dir", upscalers]);
+        }
+        if (loras is not null)
+        {
+            args.AddRange(["--lora-model-dir", loras]);
         }
         if (m.MaxVramGb is { } vram)
         {

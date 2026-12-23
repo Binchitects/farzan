@@ -8,7 +8,9 @@ colour, filters, two pictures into one, a grid, a frame and words on a picture.
 """
 from __future__ import annotations
 
-from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+import math
+
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
 MAX_OUT = 8192
 RESAMPLE = Image.Resampling.LANCZOS
@@ -236,9 +238,172 @@ def caption(image: Image.Image, params: dict) -> Image.Image:
     return out if image.mode == "RGBA" else out.convert("RGB")
 
 
+# Masks: white is where, black is where not.
+
+def _soft(mask: Image.Image, params: dict, default: float) -> Image.Image:
+    soft = _number(params, "soft", default, 0, 1)
+    return mask.filter(ImageFilter.GaussianBlur(soft * max(mask.size) / 10)) if soft else mask
+
+
+def mask_shape(image: Image.Image, params: dict) -> Image.Image:
+    """A shape the size of the picture: an ellipse, a rectangle, or a fade from one side to the other."""
+    w, h = image.size
+    shape = str(params.get("shape") or "ellipse")
+    if shape.startswith("fade"):
+        ramp = Image.linear_gradient("L")
+        turned = {"fade down": ramp, "fade up": ramp.rotate(180), "fade right": ramp.rotate(90), "fade left": ramp.rotate(270)}.get(shape)
+        if turned is None:
+            raise Bad("There is no such shape.")
+        return turned.resize((w, h), RESAMPLE)
+    cx, cy = w * _number(params, "across", 0.5, 0, 1), h * _number(params, "down", 0.5, 0, 1)
+    rw, rh = w * _number(params, "width", 0.5, 0.01, 2) / 2, h * _number(params, "height", 0.5, 0.01, 2) / 2
+    mask = Image.new("L", (w, h), 0)
+    draw = ImageDraw.Draw(mask)
+    (draw.rectangle if shape == "rectangle" else draw.ellipse)((cx - rw, cy - rh, cx + rw, cy + rh), fill=255)
+    return _soft(mask, params, 0.05)
+
+
+def mask_clear(image: Image.Image, params: dict) -> Image.Image:
+    """Where a cut-out holds its object, or where it is see-through."""
+    alpha = _alpha(image)
+    if alpha is None:
+        raise Bad("This picture has nothing see-through: cut it out first.")
+    return ImageOps.invert(alpha) if params.get("which") == "the background" else alpha
+
+
+def mask_bright(image: Image.Image, params: dict) -> Image.Image:
+    least, most = 255 * _number(params, "least", 0.5, 0, 1), 255 * _number(params, "most", 1, 0, 1)
+    return _soft(ImageOps.grayscale(image.convert("RGB")).point(lambda v: 255 if least <= v <= most else 0), params, 0)
+
+
+def _strokes(text: str):
+    """The brush strokes of a painted mask: "width:x,y x,y;..." in thousandths of the picture's longer side; a width under 0 rubs out."""
+    for stroke in filter(None, text.split(";")):
+        width, _, points = stroke.partition(":")
+        yield int(width), [tuple(int(v) for v in p.split(",")) for p in points.split()]
+
+
+def mask_paint(image: Image.Image, params: dict) -> Image.Image:
+    mask = Image.new("L", image.size, 0)
+    draw = ImageDraw.Draw(mask)
+    scale = max(image.size) / 1000
+    try:
+        strokes = list(_strokes(str(params.get("strokes") or "")))
+        for width, points in strokes:
+            fill, r = (255 if width > 0 else 0), max(0.5, abs(width) * scale / 2)
+            at = [(x * scale, y * scale) for x, y in points]
+            if len(at) > 1:
+                draw.line(at, fill=fill, width=max(1, round(2 * r)), joint="curve")
+            for x, y in at:
+                draw.ellipse((x - r, y - r, x + r, y + r), fill=fill)
+    except (ValueError, TypeError, OverflowError):
+        raise Bad("The painting cannot be read: paint it again.") from None
+    if not strokes:
+        raise Bad("Paint over the part first (in the panel).")
+    return _soft(mask, params, 0.05)
+
+
+def _odd(size: float) -> int:
+    return max(1, int(size) // 2 * 2 + 1)
+
+
+def mask_change(image: Image.Image, params: dict) -> Image.Image:
+    mask = ImageOps.grayscale(image.convert("RGB"))
+    grow = _number(params, "grow", 0, -0.2, 0.2)
+    if grow:
+        # Grown at a small size: a filter that wide over a large picture takes long.
+        small = ImageOps.contain(mask, (512, 512)) if max(mask.size) > 512 else mask
+        size = _odd(abs(grow) * max(small.size) * 2)
+        if size > 1:
+            small = small.filter(ImageFilter.MaxFilter(size) if grow > 0 else ImageFilter.MinFilter(size))
+            mask = small.resize(mask.size, RESAMPLE)
+    mask = _soft(mask, params, 0)
+    return ImageOps.invert(mask) if params.get("turn") == "inside out" else mask
+
+
+def mask_join(first: Image.Image, second: Image.Image, params: dict) -> Image.Image:
+    a = ImageOps.grayscale(first.convert("RGB"))
+    b = ImageOps.grayscale(second.convert("RGB")).resize(a.size, RESAMPLE)
+    way = params.get("way") or "both"
+    return ImageChops.lighter(a, b) if way == "both" else ImageChops.darker(a, b) if way == "where they meet" else ImageChops.subtract(a, b)
+
+
+def mask_found(image: Image.Image, scores: Image.Image, params: dict) -> Image.Image:
+    """White where the finder is this sure: its scores (-10 to 6 as black to white, what /v1/segment gives) as a soft edge around it."""
+    sure = _number(params, "sure", 0.5, 0.01, 0.99)
+    edge = math.log(sure / (1 - sure))
+    return ImageOps.grayscale(scores.convert("RGB")).resize(image.size, RESAMPLE).point(lambda v: round(255 / (1 + math.exp(-2 * (v / 255 * 16 - 10 - edge)))))
+
+
+def mask_cut(image: Image.Image, mask: Image.Image, params: dict) -> Image.Image:
+    """The picture where the mask is white, see-through elsewhere."""
+    out = image.convert("RGB")
+    out.putalpha(ImageOps.grayscale(mask.convert("RGB")).resize(image.size, RESAMPLE))
+    return out
+
+
+def merge(under: Image.Image, over: Image.Image, mask: Image.Image, params: dict) -> Image.Image:
+    base = under.convert("RGB")
+    return Image.composite(ImageOps.fit(over.convert("RGB"), base.size, RESAMPLE), base, ImageOps.grayscale(mask.convert("RGB")).resize(base.size, RESAMPLE))
+
+
+def match(image: Image.Image, like: Image.Image, params: dict) -> Image.Image:
+    """The first picture with the second's colours: each channel's average and spread made alike."""
+    alpha, rgb = _alpha(image), image.convert("RGB")
+    a, b = ImageStat.Stat(rgb), ImageStat.Stat(like.convert("RGB"))
+    out = Image.merge("RGB", [band.point(lambda v, i=i: min(255, max(0, round((v - a.mean[i]) * (b.stddev[i] / max(1.0, a.stddev[i])) + b.mean[i]))))
+                              for i, band in enumerate(rgb.split())])
+    return _with_alpha(Image.blend(rgb, out, _number(params, "amount", 1, 0, 1)), alpha)
+
+
+def _paintable(width: float, height: float) -> tuple[int, int]:
+    """The size a painted change is worked at: at most 1024 a side, each a multiple of 16."""
+    scale = min(1.0, 1024 / max(width, height))
+    return tuple(min(1024, max(64, round(v * scale / 16) * 16)) for v in (width, height))
+
+
+def paint_picture(image: Image.Image, params: dict) -> Image.Image:
+    return backdrop(image, {}).resize(_paintable(*image.size), RESAMPLE)
+
+
+def paint_mask(image: Image.Image, mask: Image.Image, params: dict) -> Image.Image:
+    return ImageOps.grayscale(mask.convert("RGB")).resize(_paintable(*image.size), RESAMPLE).convert("RGB")
+
+
+def _room(image: Image.Image, params: dict) -> tuple[int, int, int, int]:
+    w, h = image.size
+    left, right = (round(w * _number(params, k, 0, 0, 1)) for k in ("left", "right"))
+    top, bottom = (round(h * _number(params, k, 0, 0, 1)) for k in ("top", "bottom"))
+    if not left + right + top + bottom:
+        raise Bad("Say how much to add to a side.")
+    _sized(w + left + right, h + top + bottom)
+    return left, top, right, bottom
+
+
+def extend_picture(image: Image.Image, params: dict) -> Image.Image:
+    """The picture with room around it, filled with its own edges blurred, for a model to draw over."""
+    left, top, right, bottom = _room(image, params)
+    rgb = backdrop(image, {})
+    size = (rgb.width + left + right, rgb.height + top + bottom)
+    out = rgb.resize(size, RESAMPLE).filter(ImageFilter.GaussianBlur(max(size) / 25))
+    out.paste(rgb, (left, top))
+    return out.resize(_paintable(*size), RESAMPLE)
+
+
+def extend_mask(image: Image.Image, params: dict) -> Image.Image:
+    left, top, right, bottom = _room(image, params)
+    w, h = image.width + left + right, image.height + top + bottom
+    # A little of the picture's own edge is drawn again too, so no seam shows.
+    lap = round(max(image.size) * 0.03)
+    mask = Image.new("L", (w, h), 255)
+    ImageDraw.Draw(mask).rectangle((left + (lap if left else 0), top + (lap if top else 0), w - right - 1 - (lap if right else 0), h - bottom - 1 - (lap if bottom else 0)), fill=0)
+    return mask.filter(ImageFilter.GaussianBlur(lap / 3)).resize(_paintable(w, h), RESAMPLE).convert("RGB")
+
+
 ONE = {"resize": resize, "crop": crop, "rotate": rotate, "flip": flip, "adjust": adjust, "filter": filtered,
-       "backdrop": backdrop, "frame": frame, "caption": caption}
-TWO = {"blend": blend, "overlay": overlay}
+       "backdrop": backdrop, "frame": frame, "caption": caption, "mask_shape": mask_shape, "mask_clear": mask_clear, "mask_bright": mask_bright,
+       "mask_paint": mask_paint, "mask_change": mask_change, "paint_picture": paint_picture, "extend_picture": extend_picture, "extend_mask": extend_mask}
+TWO = {"blend": blend, "overlay": overlay, "mask_join": mask_join, "mask_found": mask_found, "mask_cut": mask_cut, "match": match, "paint_mask": paint_mask}
 
 
 def apply(op: str, pictures: list[Image.Image], params: dict) -> Image.Image:
@@ -247,6 +412,8 @@ def apply(op: str, pictures: list[Image.Image], params: dict) -> Image.Image:
         return ONE[op](pictures[0], params)
     if op in TWO and len(pictures) == 2:
         return TWO[op](pictures[0], pictures[1], params)
+    if op == "merge" and len(pictures) == 3:
+        return merge(*pictures, params)
     if op == "grid" and 2 <= len(pictures) <= 4:
         return grid(pictures, params)
     raise Bad(f"{op} is not something this does with {len(pictures)} picture(s).")

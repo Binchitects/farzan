@@ -130,9 +130,10 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
 
     /// <param name="question">The person's own words: the safeguards read these.</param>
     /// <param name="choice">"small" for the model for small steps, or a model's name; when the person may use it, else their default.</param>
+    /// <param name="picture">A picture the question is about, as a data URL (a model that sees pictures).</param>
     /// <param name="after">Turns after the question (an earlier answer and what was wrong with it), to ask again.</param>
     public async Task<Asked> AskAsync(AppUser me, string question, string? system, string? choice, int maxTokens, string tag, CancellationToken ct,
-        IReadOnlyList<JsonObject>? after = null)
+        IReadOnlyList<JsonObject>? after = null, string? picture = null)
     {
         var (model, problem) = await ModelAsync(me, choice, ct);
         if (problem is not null)
@@ -149,7 +150,8 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         {
             messages.Add(new JsonObject { ["role"] = "system", ["content"] = system });
         }
-        messages.Add(new JsonObject { ["role"] = "user", ["content"] = verdict.Text ?? question });
+        messages.Add(new JsonObject { ["role"] = "user", ["content"] = picture is null ? verdict.Text ?? question : new JsonArray(
+            new JsonObject { ["type"] = "text", ["text"] = verdict.Text ?? question }, new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = picture } }) });
         foreach (var turn in after ?? [])
         {
             messages.Add(turn.DeepClone());

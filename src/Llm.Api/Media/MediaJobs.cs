@@ -317,12 +317,31 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             }
             negative = verdict.Text ?? negative;
         }
-        var extra = new SdServer.Extra(negative, options?["detail"]?.GetValue<string>());
+        // LoRAs and an upscaler are files of the library: named, never a path.
+        var media = sp.GetRequiredService<MediaControl>();
+        var loras = (options?["loras"] as JsonArray ?? []).Select(l => new SdServer.Lora(l!["name"]!.GetValue<string>(), l["weight"]!.GetValue<double>())).ToList();
+        if (loras.FirstOrDefault(l => !media.Loras.Contains(l.Name)) is { } absent)
+        {
+            throw new Refused($"There is no LoRA named {absent.Name} in the library (Admin → Models → Find on Hugging Face, LoRAs).");
+        }
+        var upscaler = options?["upscaler"]?.GetValue<string>();
+        if (upscaler is not null && !media.Upscalers.Contains(upscaler))
+        {
+            throw new Refused($"There is no upscaler named {upscaler} in the library (Admin → Models → Find on Hugging Face, Upscalers).");
+        }
+        var extra = new SdServer.Extra(negative, options?["detail"]?.GetValue<string>(), (int?)Number(options, "steps"), Number(options, "cfg"), options?["sampler"]?.GetValue<string>(),
+            options?["scheduler"]?.GetValue<string>(), loras, Number(options, "refine") is { } larger ? new(larger, Number(options, "refineStrength") ?? 0.4, upscaler) : null);
+        var others = new List<string>();
+        foreach (var id in (options?["more"] as JsonArray ?? []).Select(x => Guid.Parse(x!.GetValue<string>())))
+        {
+            var other = await db.MediaItems.AsNoTracking().Where(i => i.Id == id && i.OwnerId == me.Id).Join(db.ChatAttachments, i => i.AttachmentId, a => a.Id, (_, a) => new { a.Data, a.ContentType })
+                .SingleOrDefaultAsync(ct);
+            others.Add(SdServer.DataUrl(other?.Data ?? throw new Refused("A picture it works from is gone."), other.ContentType));
+        }
 
         // Its turn on the GPU (one picture or video at a time, room made for it when short), then the model loaded.
         await PhaseAsync(db, job, "Waiting for its turn on the GPU");
         var gpu = sp.GetRequiredService<GpuShare>();
-        var media = sp.GetRequiredService<MediaControl>();
         var server = sp.GetRequiredService<SdServer>();
         await using var hold = await gpu.HoldAsync(model, ct);
         await PhaseAsync(db, job, $"Loading {model.Name}");
@@ -343,7 +362,8 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 {
                     case MediaJob.Make:
                         await PhaseAsync(db, job, count == 1 ? "Drawing" : $"Drawing {count} pictures");
-                        results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, steps: Steps(db, job), seed: Seed(options), extra: extra)).Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
+                        results.AddRange((await server.PicturesAsync(model, prompt, w, h, count, ct, steps: Steps(db, job), seed: Seed(options), extra: extra))
+                            .Select(p => (p, "image/png", Png.SizeOf(p)?.Width ?? (int?)w, Png.SizeOf(p)?.Height ?? (int?)h, (double?)null)));
                         break;
                     case MediaJob.Vary:
                         await PhaseAsync(db, job, count == 1 ? "Drawing a variation" : $"Drawing {count} variations");
@@ -368,13 +388,13 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                         }
                         else
                         {
-                            results.AddRange((await server.PicturesAsync(model, prompt, w, h, 1, ct, references: [SdServer.DataUrl(file!.Data!, file.ContentType)], steps: Steps(db, job), seed: Seed(options), extra: extra))
+                            results.AddRange((await server.PicturesAsync(model, prompt, w, h, 1, ct, references: [SdServer.DataUrl(file!.Data!, file.ContentType), .. others], steps: Steps(db, job), seed: Seed(options), extra: extra))
                                 .Select(p => (p, "image/png", (int?)w, (int?)h, (double?)null)));
                         }
                         break;
                     case MediaJob.Enlarge:
                         await PhaseAsync(db, job, "Enlarging");
-                        var (big, bw, bh) = await server.EnlargeAsync(model, file!.Data!, ct);
+                        var (big, bw, bh) = await server.EnlargeAsync(model, file!.Data!, ct, upscaler);
                         results.Add((big, "image/jpeg", bw, bh, null));
                         break;
                     case MediaJob.Move:

@@ -222,6 +222,8 @@ public sealed class MediaGraphRun
     public string? Target { get; set; }
     /// <summary>Make every node again, caches ignored.</summary>
     public bool Fresh { get; set; }
+    /// <summary>The graph as it was when this run began (runs from before 8.12.6 have none): what it made can be made again from it.</summary>
+    public string? Doc { get; set; }
     /// <summary>Each node's state, JSON: <c>{ nodeId: { state, job, items, text, error, seconds } }</c>.</summary>
     public string Nodes { get; set; } = "{}";
     public string? Error { get; set; }

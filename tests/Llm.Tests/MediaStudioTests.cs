@@ -92,6 +92,7 @@ public sealed class MediaStudioTests(AppFixture app)
     /// <summary>The picture and video servers: each job done at the first look, its pictures blue and of the size asked.</summary>
     internal sealed class FakeSd : HttpMessageHandler
     {
+        public string Upscaler { get; set; } = MediaModels.Upscaler;
         public readonly ConcurrentQueue<(string Path, JsonObject Body)> Asked = new();
         private readonly ConcurrentDictionary<string, JsonObject> _jobs = new();
         private int _next;
@@ -118,7 +119,7 @@ public sealed class MediaStudioTests(AppFixture app)
                     answer = new JsonObject { ["poll_url"] = $"/sdcpp/v1/jobs/{id}" };
                     break;
                 case "/sdcpp/v1/dgl/jobs":
-                    Assert.Contains($"load_upscaler(\"{MediaModels.UpscalerDir}/{MediaModels.Upscaler}\")", body["source"]!.GetValue<string>());
+                    Assert.Contains($"load_upscaler(\"{MediaModels.UpscalerDir}/{Upscaler}\")", body["source"]!.GetValue<string>());
                     var sent = Png.Decode(Convert.FromBase64String(body["inputs"]!["input_image"]!["value"]!.GetValue<string>()));
                     var big = Jpeg.Encode(Solid(sent.Width * 4, sent.Height * 4, 0, 255, 0));
                     var script = "dgl" + Interlocked.Increment(ref _next).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -331,6 +332,16 @@ public sealed class MediaStudioTests(AppFixture app)
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(RgbaPng(picture)) };
             }
             Asked.Enqueue((path, JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)) as JsonObject));
+            if (path == "/v1/segment")
+            {
+                return Json(new JsonObject { ["masks"] = new JsonArray(Convert.ToBase64String(Png.Encode(Solid(16, 16, 255, 255, 255)))), ["strength"] = new JsonArray(3) });
+            }
+            // A painted change's picture and mask: as the studio makes them, the same size, each side a multiple of 16.
+            if (path == "/v1/pixels" && Asked.Last().Body!["op"]!.GetValue<string>() is "paint_picture" or "paint_mask" or "extend_picture" or "extend_mask")
+            {
+                var white = Asked.Last().Body!["op"]!.GetValue<string>().EndsWith("mask", StringComparison.Ordinal);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png.Encode(white ? Solid(64, 64, 255, 255, 255) : Solid(64, 64, 255, 0, 0))) };
+            }
             if (path == "/v1/pixels")
             {
                 // The first picture back, as the work's result.

@@ -29,7 +29,7 @@ public static class GraphMaker
     private static readonly string[] HoldsWords = ["prompt", "text", "words", "instruction"];
 
     /// <summary>The kinds a graph can be made of here: not those holding a file of the gallery (nothing to pick yet), nor one whose module does not run.</summary>
-    public static List<GraphNodeKind> Offered(Func<string, bool> has) => [.. GraphModel.Kinds.Where(k => k.Item is null && (k.Module is null || has(k.Module)))];
+    public static List<GraphNodeKind> Offered(Func<string, bool> has) => [.. GraphModel.Kinds.Where(k => k.Item is null && k.Type is not ("mask_paint" or "lora" or "group" or "pass" or "compare" or "note") && (k.Module is null || has(k.Module)))];
 
     public static string System(IReadOnlyList<GraphNodeKind> kinds)
     {
@@ -61,7 +61,7 @@ public static class GraphMaker
             }
             if (k.Settings.Count > 0)
             {
-                sb.Append(" Settings: ").AppendJoin(", ", k.Settings.Where(s => s.Field != "model3d")
+                sb.Append(" Settings: ").AppendJoin(", ", k.Settings.Where(s => !s.More && s.Field is not ("model3d" or "strokes"))
                     .Select(s => s.Choices is { } c ? $"{s.Key} [{string.Join(" | ", c)}]" : s.Field == "number" ? $"{s.Key} ({s.Min}..{s.Max})" : s.Key)).Append('.');
             }
             sb.Append('\n');

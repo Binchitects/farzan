@@ -17,6 +17,8 @@ public static class MediaModels
     /// <summary>The picture server's upscalers (each file in it one), and the one it has: Real-ESRGAN x4plus, as safetensors.</summary>
     public const string UpscalerDir = "image/upscale";
     public const string Upscaler = "RealESRGAN_x4plus.safetensors";
+    /// <summary>LoRAs for the picture and video models: small additions, each a file in it.</summary>
+    public const string LoraDir = "image/loras";
     /// <summary>The studio server's models (the studio module): background removal, voice cloning, music.</summary>
     public const string CutoutDir = "studio/birefnet-lite";
     public const string VoiceDir = "studio/chatterbox";

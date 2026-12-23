@@ -156,6 +156,24 @@ public sealed partial class MediaControl : BackgroundService
     /// <summary>A picture model's server reads the upscalers' folder, once the upscaler is there.</summary>
     private string? UpscalersFor(Model m) => m.Mode == Llm.Core.Models.MediaModes.Image && CanEnlarge ? MediaModels.UpscalerDir : null;
 
+    /// <summary>A file's name as these folders may hold it: it goes to the server in a path or a script, so nothing but letters, digits and . _ - + space.</summary>
+    private static bool Plain(string name) => name.Length is > 0 and <= 200 && name[0] != '.' && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '+' or ' ');
+
+    private IReadOnlyList<string> Weights(string folder)
+    {
+        var at = Path.Combine(engine.Value.LibraryDir, folder);
+        return !Directory.Exists(at) ? [] : [.. Directory.EnumerateFiles(at).Select(Path.GetFileName).OfType<string>()
+            .Where(f => Plain(f) && Path.GetExtension(f).ToLowerInvariant() is ".safetensors" or ".gguf" or ".pth" && Plain(f)).Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The upscalers in the library, by file name.</summary>
+    public IReadOnlyList<string> Upscalers => Weights(MediaModels.UpscalerDir);
+
+    /// <summary>The LoRAs in the library, by file name.</summary>
+    public IReadOnlyList<string> Loras => [.. Weights(MediaModels.LoraDir).Where(f => !f.EndsWith(".pth", StringComparison.OrdinalIgnoreCase))];
+
+    private string? LorasFor(Model m) => m.Mode is Llm.Core.Models.MediaModes.Image or Llm.Core.Models.MediaModes.Video && Loras.Count > 0 ? MediaModels.LoraDir : null;
+
     private volatile IReadOnlyList<Model>? _models;
 
     /// <summary>Every picture, video and speech model, as last read.</summary>
@@ -645,7 +663,7 @@ public sealed partial class MediaControl : BackgroundService
         _target[server] = target.Name;
         var want = wanted is not null;
         var m = target;
-        var sd = SdArgs.Of(m.Row, UpscalersFor(m));
+        var sd = SdArgs.Of(m.Row, UpscalersFor(m), LorasFor(m));
         var gpu = PlaceOf(server, m);
         _placed[server] = gpu is { } on ? (on, (long)(GpuShare.NeedMb(m.Row) ?? DefaultMb) << 20) : null;
         // Another model, its settings changed, or another GPU: a new generation, which its script starts.

@@ -280,4 +280,135 @@ public sealed class GraphTests(AppFixture app)
             library.Delete(true);
         }
     }
+
+    [Fact]
+    public void A_graph_made_before_a_setting_was_added_makes_what_it_made_and_a_node_that_passes_on_keeps_the_type()
+    {
+        static GraphNode Make(params (string Key, string Value)[] settings) => new("m", "make", 0, 0, settings.ToDictionary(s => s.Key, s => s.Value));
+        Assert.Equal(GraphModel.Hash(Make(("prompt", "tea")), []), GraphModel.Hash(Make(("prompt", "tea"), ("sampler", ""), ("steps", "")), []));
+        Assert.NotEqual(GraphModel.Hash(Make(("prompt", "tea")), []), GraphModel.Hash(Make(("prompt", "tea"), ("steps", "8")), []));
+
+        GraphModel.Parse(Doc([Node("g", "picture"), Node("p", "pass"), Node("q", "pass"), Node("e", "enlarge")], [Link("g", "p"), Link("p", "q"), Link("q", "e")]));
+        var words = Assert.Throws<GraphException>(() =>
+            GraphModel.Parse(Doc([Node("t", "text"), Node("p", "pass"), Node("e", "enlarge")], [Link("t", "p"), Link("p", "e")])));
+        Assert.Contains("A text cannot go into a picture", words.Message);
+        Assert.Contains("cannot go into", Assert.Throws<GraphException>(() => GraphModel.Parse(Doc([Node("l", "lora"), Node("r", "make")], [Link("l", "r", "out", "prompt")]))).Message);
+        GraphModel.Parse(Doc([Node("m", "mask_paint", new { strokes = new string('1', GraphModel.MostStrokes) })], []));
+        Assert.Contains("too detailed", Assert.Throws<GraphException>(() => GraphModel.Parse(Doc([Node("m", "mask_paint", new { strokes = new string('1', GraphModel.MostStrokes + 1) })], []))).Message);
+    }
+
+    [Fact]
+    public async Task Loras_the_models_own_settings_masks_and_a_larger_second_pass_reach_the_engine_and_a_name_outside_the_library_does_not()
+    {
+        var library = Directory.CreateTempSubdirectory("graph-");
+        foreach (var file in new[] { $"{MediaModels.LoraDir}/ink.safetensors", $"{MediaModels.LoraDir}/fox v2.safetensors", $"{MediaModels.LoraDir}/bad\"name.safetensors", $"{MediaModels.UpscalerDir}/{MediaModels.Upscaler}",
+            $"{MediaModels.UpscalerDir}/anime.pth" })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(library.FullName, file))!);
+            await File.WriteAllTextAsync(Path.Combine(library.FullName, file), "x");
+        }
+        var server = new MediaStudioTests.FakeSd { Upscaler = "anime.pth" };
+        var studio = new MediaStudioTests.FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var (b, _, _) = await MediaStudioTests.PersonAsync(f);
+            var config = await b.JsonAsync(await b.GetAsync("/api/media"));
+            Assert.Equal(["fox v2.safetensors", "ink.safetensors"], config.GetProperty("loras").EnumerateArray().Select(l => l.GetString()));
+            Assert.Equal(["anime.pth", MediaModels.Upscaler], config.GetProperty("upscalers").EnumerateArray().Select(l => l.GetString()));
+            var model = config.GetProperty("pictures")[0].GetString()!;
+
+            var doc = JsonDocument.Parse(Doc(
+                [
+                    Node("l", "lora", new { lora = "ink.safetensors", weight = "0.8" }), Node("k", "lora", new { lora = "fox v2.safetensors" }),
+                    Node("m", "make", new { prompt = "a fox", width = "64", height = "64", model, steps = "9", cfg = "2.5", sampler = "heun", scheduler = "karras", negative = "people", refine = "1.5", upscaler = "anime.pth" }),
+                    Node("p", "pass"), Node("w", "mask_words", new { words = "the sky" }), Node("i", "inpaint", new { prompt = "a storm" }), Node("x", "extend", new { right = "0.5" }),
+                    Node("e", "edit", new { prompt = "put them together" }), Node("u", "enlarge", new { upscaler = "anime.pth" }), Node("d", "describe"), Node("c", "compare"),
+                ],
+                [
+                    Link("l", "k"), Link("k", "m", "out", "lora"), Link("m", "p"), Link("p", "w"), Link("p", "i"), Link("w", "i", "out", "mask"), Link("i", "x"), Link("m", "e"), Link("x", "e", "out", "also"),
+                    Link("m", "u"), Link("m", "d"), Link("m", "c", "out", "a"), Link("i", "c", "out", "b"),
+                ])).RootElement;
+            var id = (await b.JsonAsync(await b.PostAsync("/api/media/graphs", new { name = "Fox", doc }))).GetProperty("id").GetGuid();
+            var run = await RunAsync(f, b, id);
+            Assert.True(run.GetProperty("status").GetString() == "done", run.GetRawText());
+            var nodes = run.GetProperty("nodes");
+            Assert.Equal(2, nodes.GetProperty("c").GetProperty("items").GetArrayLength());
+            Assert.NotEmpty(nodes.GetProperty("d").GetProperty("text").GetString()!);
+
+            var drawn = server.Asked.Where(a => a.Path == "/sdcpp/v1/img_gen").Select(a => a.Body).ToList();
+            var made = drawn[0];
+            Assert.Equal(["ink.safetensors 0.8", "fox v2.safetensors 1"], made["lora"]!.AsArray().Select(l => $"{l!["path"]} {l["multiplier"]!.GetValue<double>().ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+            Assert.Equal("people", made["negative_prompt"]!.GetValue<string>());
+            Assert.Equal(("heun", "karras", 9), (made["sample_params"]!["sample_method"]!.GetValue<string>(), made["sample_params"]!["scheduler"]!.GetValue<string>(), made["sample_params"]!["sample_steps"]!.GetValue<int>()));
+            Assert.Equal(("anime", 1.5), (made["hires"]!["upscaler"]!.GetValue<string>(), made["hires"]!["scale"]!.GetValue<double>()));
+            Assert.All(drawn.Skip(1), d => Assert.Null(d["lora"]));
+            Assert.Contains(drawn, d => d["ref_images"]?.AsArray().Count == 2);
+            Assert.Equal(["mask_found", "paint_picture", "paint_mask", "extend_picture", "extend_mask"], studio.Asked.Where(a => a.Path == "/v1/pixels").Select(a => a.Body!["op"]!.GetValue<string>()));
+            Assert.Equal("the sky", studio.Asked.Single(a => a.Path == "/v1/segment").Body!["labels"]![0]!.GetValue<string>());
+
+            // A name that is no file of the library's folder goes no further, whatever it looks like.
+            var asked = server.Asked.Count;
+            foreach (var name in new[] { "../../secret.safetensors", "bad\"name.safetensors", "gone.safetensors" })
+            {
+                var bad = JsonDocument.Parse(Doc([Node("l", "lora", new { lora = name }), Node("m", "make", new { prompt = "a fox" })], [Link("l", "m", "out", "lora")])).RootElement;
+                await b.PutAsync($"/api/media/graphs/{id}", new { doc = bad });
+                Assert.Contains("There is no LoRA named", (await RunAsync(f, b, id)).GetProperty("error").GetString());
+            }
+            var script = JsonDocument.Parse(Doc([Node("m", "make", new { prompt = "a fox", width = "64", height = "64" }), Node("u", "enlarge", new { upscaler = "x\") evil(\"" })], [Link("m", "u")])).RootElement;
+            await b.PutAsync($"/api/media/graphs/{id}", new { doc = script });
+            Assert.Contains("There is no upscaler named", (await RunAsync(f, b, id)).GetProperty("error").GetString());
+            Assert.Equal(asked + 1, server.Asked.Count);
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "make", prompt = "a fox", sampler = "nope" }));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "make", prompt = "a fox", loras = new[] { new { weight = 1 } } }));
+        }
+        finally
+        {
+            library.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task A_graph_runs_several_times_in_a_row_and_each_run_keeps_the_graph_it_ran()
+    {
+        var library = Directory.CreateTempSubdirectory("graph-");
+        var server = new MediaStudioTests.FakeSd();
+        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server));
+        try
+        {
+            var (b, _, _) = await MediaStudioTests.PersonAsync(f);
+            var doc = JsonDocument.Parse(Doc([Node("m", "make", new { prompt = "a fox", width = "64", height = "64" }), Node("r", "result")], [Link("m", "r")])).RootElement;
+            var id = (await b.JsonAsync(await b.PostAsync("/api/media/graphs", new { name = "Fox", doc }))).GetProperty("id").GetGuid();
+            var runs = f.Services.GetRequiredService<GraphRuns>();
+            var at = await RunAsync(f, b, id, new { times = 3 });
+            // Each run names the one that followed it, until the last.
+            while (at.GetProperty("next").ValueKind != JsonValueKind.Null)
+            {
+                var next = at.GetProperty("next").GetGuid();
+                await runs.Finished(next).WaitAsync(TimeSpan.FromSeconds(60));
+                at = await b.JsonAsync(await b.GetAsync($"/api/media/graphs/{id}/runs/{next}"));
+            }
+            await b.PutAsync($"/api/media/graphs/{id}", new { doc = JsonDocument.Parse(GraphModel.Empty).RootElement });
+            var past = (await b.JsonAsync(await b.GetAsync($"/api/media/graphs/{id}/runs"))).EnumerateArray().ToList();
+            Assert.Equal(3, past.Count);
+            Assert.All(past, r => Assert.Equal(("done", 1), (r.GetProperty("status").GetString(), r.GetProperty("made").GetArrayLength())));
+            Assert.Equal(3, past.Select(r => r.GetProperty("made")[0].GetProperty("id").GetGuid()).Distinct().Count());
+            var kept = await b.JsonAsync(await b.GetAsync($"/api/media/graphs/{id}/runs/{past[0].GetProperty("id").GetGuid()}/graph"));
+            Assert.Equal(2, kept.GetProperty("nodes").GetArrayLength());
+            var (other, _, _) = await MediaStudioTests.PersonAsync(f);
+            await StatusAssert.Is(HttpStatusCode.NotFound, await other.GetAsync($"/api/media/graphs/{id}/runs"));
+            await StatusAssert.Is(HttpStatusCode.NotFound, await other.GetAsync($"/api/media/graphs/{id}/runs/{past[0].GetProperty("id").GetGuid()}/graph"));
+        }
+        finally
+        {
+            library.Delete(true);
+        }
+    }
 }

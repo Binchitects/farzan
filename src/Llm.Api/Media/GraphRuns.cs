@@ -48,13 +48,17 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
 
     public Task Finished(Guid run) => _running.TryGetValue(run, out var t) ? t : Task.CompletedTask;
 
-    public void Go(Guid run)
+    /// <summary>Starts a run, and <paramref name="again"/> more after it, one after another while each ends well (the page's "run it several times").</summary>
+    public void Go(Guid run, int again = 0)
     {
         _running[run] = Task.Run(async () =>
         {
             try
             {
-                await RunAsync(run);
+                if (await RunAsync(run, again) is { } next)
+                {
+                    Go(next, again - 1);
+                }
             }
             catch (Exception ex)
             {
@@ -97,7 +101,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         }
     }
 
-    private async Task RunAsync(Guid id)
+    private async Task<Guid?> RunAsync(Guid id, int again)
     {
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
@@ -110,7 +114,9 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         string? why = null;
         try
         {
-            var doc = GraphModel.Parse(graph.Doc);
+            // As it is now; a run again makes what the first made, whatever was changed meanwhile.
+            run.Doc ??= graph.Doc;
+            var doc = GraphModel.Parse(run.Doc);
             var order = GraphModel.Order(doc);
             var need = run.Target is { } target ? GraphModel.Needed(doc, target) : null;
             order = [.. order.Where(n => need is null || need.Contains(n.Id))];
@@ -130,12 +136,21 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         {
             (status, why) = (MediaGraphRun.Stopped, null);
         }
+        var made = run.Doc;
         await db.Entry(run).ReloadAsync();
+        run.Doc = made;
         run.Nodes = JsonSerializer.Serialize(states, GraphModel.Json);
         run.Status = status;
         run.Error = why is { Length: > 2000 } ? why[..2000] : why;
         (run.UpdatedAt, run.FinishedAt) = (clock.GetUtcNow(), clock.GetUtcNow());
+        // The next one is there as this one ends, so the page goes from one to the other.
+        var next = status == MediaGraphRun.Done && again > 0 ? new MediaGraphRun { GraphId = run.GraphId, OwnerId = run.OwnerId, Target = run.Target, Fresh = true, Doc = made } : null;
+        if (next is not null)
+        {
+            db.MediaGraphRuns.Add(next);
+        }
         await db.SaveChangesAsync(CancellationToken.None);
+        return next?.Id;
     }
 
     private static async Task<bool> StoppedAsync(AppDbContext db, Guid run) =>
@@ -200,7 +215,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             // Switched off: passed by. What it takes of the type it gives goes on unchanged.
             if (node.Params.GetValueOrDefault(GraphModel.Off) == "1")
             {
-                var through = kind.In.Where(p => kind.Out.Any(o => o.Type == p.Type)).Select(p => inputs.GetValueOrDefault(p.Name)).FirstOrDefault(v => v is not null);
+                var through = kind.In.Where(p => kind.Out.Any(o => GraphModel.Joins(p.Type, o.Type))).Select(p => inputs.GetValueOrDefault(p.Name)).FirstOrDefault(v => v is not null);
                 if (through is not null)
                 {
                     values[node.Id] = through;
@@ -220,13 +235,17 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             await SaveAsync(db, run, states);
             GraphValue value;
             Guid? jobId = null;
-            if (kind.Op is not null)
+            if (kind.Op is not null || node.Type == "mask_words")
             {
                 value = await ToolAsync(sp, db, me, node, kind, inputs, hash, label);
             }
             else if (node.Type == "write")
             {
                 value = await WrittenAsync(sp, me, node, inputs, hash, label);
+            }
+            else if (node.Type == "describe")
+            {
+                value = await DescribedAsync(sp, db, me, node, inputs, hash, label);
             }
             else if (kind.Action is null)
             {
@@ -299,6 +318,18 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
                 var at = int.TryParse(Setting("number"), out var pick) ? pick : 1;
                 return at >= 1 && at <= items.Count ? new GraphValue([items[at - 1]], null, hash)
                     : throw new Refused($"{kind.Label} ({node.Id}): there is no number {at}; {items.Count} came in.");
+            case "lora":
+                var before = Linked("in");
+                var name = Setting("lora");
+                if (name.Length == 0)
+                {
+                    throw new Refused($"{kind.Label} ({node.Id}): choose a LoRA (an admin adds them under Admin → Models).");
+                }
+                var weight = double.TryParse(Setting("weight"), NumberStyles.Float, CultureInfo.InvariantCulture, out var given2) && double.IsFinite(given2) ? given2 : 1;
+                return Words(string.Create(CultureInfo.InvariantCulture, $"{before}{(before.Length > 0 ? "\n" : "")}{weight} {name}"));
+            case "compare":
+                return new GraphValue([.. FirstOf(inputs, "a"), .. FirstOf(inputs, "b")], null, hash);
+            case "group":
             case "note":
                 return new GraphValue([], null, hash);
             default:
@@ -334,6 +365,77 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             : throw new Refused($"{label}: {(asked.Problem is { } problem ? ProblemText(problem) : "the model answered nothing.")}");
     }
 
+    private static readonly Dictionary<string, string> Looks = new(StringComparer.Ordinal)
+    {
+        ["a prompt that would make it"] = "Write one vivid prompt for a picture model that would make this picture: the subject, the setting, the light, the style. At most 80 words.",
+        ["a caption"] = "Write a caption for this picture, one sentence.",
+        ["the words written in it"] = "Write out the words written in this picture, as they stand.",
+        ["my own question"] = "",
+    };
+
+    /// <summary>What the person's chat model says of a picture (one that sees pictures), as any question of theirs.</summary>
+    private static async Task<GraphValue> DescribedAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, Dictionary<string, GraphValue> inputs, string hash, string label)
+    {
+        var task = node.Params.GetValueOrDefault("task", "") is { Length: > 0 } chosen ? chosen : "a prompt that would make it";
+        var question = $"{Looks.GetValueOrDefault(task, "")} {node.Params.GetValueOrDefault("instruction", "")}".Trim();
+        if (question.Length == 0)
+        {
+            throw new Refused($"{label} needs a question.");
+        }
+        var (data, type, _) = await PictureAsync(db, me, inputs["in"], label);
+        var asked = await sp.GetRequiredService<Chat.OneQuestion>().AskAsync(me, question, "Answer with the result only, nothing before or after it.", null, 800, "graph", CancellationToken.None,
+            picture: SdServer.DataUrl(data, type));
+        return asked.Text?.Trim() is { Length: > 0 } text
+            ? new GraphValue([], text.Trim('"'), hash)
+            : throw new Refused($"{label}: {(asked.Problem is { } problem ? ProblemText(problem) : "the model answered nothing; it may not see pictures.")}");
+    }
+
+    private static IEnumerable<Guid> FirstOf(Dictionary<string, GraphValue> inputs, string port) => (inputs.GetValueOrDefault(port)?.Items ?? []).Take(1);
+
+    /// <summary>The first picture of what flows in: its file and its item of the gallery.</summary>
+    private static async Task<(byte[] Data, string Type, MediaItem Item)> PictureAsync(AppDbContext db, AppUser me, GraphValue value, string label)
+    {
+        if (value.Items is not { Count: > 0 } items)
+        {
+            throw new Refused($"{label}: no picture came in.");
+        }
+        var source = await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == items[0] && i.OwnerId == me.Id) ?? throw new Refused($"{label}: a picture it works on is gone.");
+        var file = await db.ChatAttachments.AsNoTracking().Where(a => a.Id == source.AttachmentId).Select(a => new { a.Data, a.ContentType }).SingleOrDefaultAsync();
+        return (file?.Data ?? throw new Refused($"{label}: a picture it works on is gone."), file.ContentType, source);
+    }
+
+    /// <summary>The picture and where to draw it again, as a painted change takes them: from a mask, or with room added around the picture.</summary>
+    private static async Task<(string Picture, string Mask)> PaintedAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, GraphNodeKind kind,
+        Dictionary<string, GraphValue> inputs, string label)
+    {
+        if (!await sp.GetRequiredService<Operations.Modules>().HasAsync("studio"))
+        {
+            throw new Refused($"{label} needs the studio server as well, which this install does not run.");
+        }
+        var studio = sp.GetRequiredService<StudioServer>();
+        var (data, type, _) = await PictureAsync(db, me, inputs["in"], label);
+        var settings = new JsonObject();
+        foreach (var side in kind.Settings.Where(s => s.Key is "left" or "right" or "top" or "bottom"))
+        {
+            settings[side.Key] = node.Params.GetValueOrDefault(side.Key, "") is { Length: > 0 } given ? given : "0";
+        }
+        async Task<string> WorkedAsync(string op, params (byte[] Data, string Type)[] pictures) =>
+            SdServer.DataUrl(await studio.PixelsAsync(op, pictures, (JsonObject)settings.DeepClone(), CancellationToken.None));
+        try
+        {
+            if (node.Type == "extend")
+            {
+                return (await WorkedAsync("extend_picture", (data, type)), await WorkedAsync("extend_mask", (data, type)));
+            }
+            var (mask, maskType, _) = await PictureAsync(db, me, inputs["mask"], label);
+            return (await WorkedAsync("paint_picture", (data, type)), await WorkedAsync("paint_mask", (data, type), (mask, maskType)));
+        }
+        catch (Exception ex) when (ex is SdServer.SdException or HttpRequestException)
+        {
+            throw new Refused($"{label}: {(ex is HttpRequestException ? "the studio server does not answer." : ex.Message)}");
+        }
+    }
+
     /// <summary>A picture worked on by the studio server without a model, kept in the gallery: the person's room and safeguards apply.</summary>
     private static async Task<GraphValue> ToolAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, GraphNodeKind kind, Dictionary<string, GraphValue> inputs,
         string hash, string label)
@@ -346,14 +448,12 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         var sources = new List<MediaItem>();
         foreach (var port in kind.In.Where(p => p.Type == GraphModel.Picture))
         {
-            if (inputs.GetValueOrDefault(port.Name)?.Items is not { Count: > 0 } items)
+            if (inputs.GetValueOrDefault(port.Name) is not { Items.Count: > 0 } value)
             {
                 continue;
             }
-            var source = await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == items[0] && i.OwnerId == me.Id)
-                ?? throw new Refused($"{label}: a picture it works on is gone.");
-            var file = await db.ChatAttachments.AsNoTracking().Where(a => a.Id == source.AttachmentId).Select(a => new { a.Data, a.ContentType }).SingleOrDefaultAsync();
-            pictures.Add((file?.Data ?? throw new Refused($"{label}: a picture it works on is gone."), file.ContentType));
+            var (picture, type, source) = await PictureAsync(db, me, value, label);
+            pictures.Add((picture, type));
             sources.Add(source);
         }
         var settings = new JsonObject();
@@ -377,7 +477,19 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         byte[] data;
         try
         {
-            data = await sp.GetRequiredService<StudioServer>().PixelsAsync(kind.Op!, pictures, settings, CancellationToken.None);
+            var studio = sp.GetRequiredService<StudioServer>();
+            var op = kind.Op;
+            if (op is null)
+            {
+                // Found by words: where, by a small model on the CPU, then how sure it must be.
+                if (settings["words"]?.GetValue<string>().Trim() is not { Length: > 0 } what)
+                {
+                    throw new Refused($"{label}: say what to find.");
+                }
+                pictures.Add(((await studio.SegmentAsync(pictures[0].Data, [what], CancellationToken.None))[0], "image/png"));
+                op = "mask_found";
+            }
+            data = await studio.PixelsAsync(op, pictures, settings, CancellationToken.None);
         }
         catch (Exception ex) when (ex is SdServer.SdException or HttpRequestException)
         {
@@ -395,7 +507,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         var size = Png.SizeOf(data);
         var attachment = new ChatAttachment
         {
-            UserId = me.Id, FileName = $"{kind.Op}.png", ContentType = "image/png", Size = data.Length, Kind = "image", Data = data, Text = "", Origin = "picture",
+            UserId = me.Id, FileName = $"{kind.Op ?? node.Type}.png", ContentType = "image/png", Size = data.Length, Kind = "image", Data = data, Text = "", Origin = "picture",
         };
         var item = new MediaItem
         {
@@ -417,11 +529,27 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         var words = inputs.GetValueOrDefault("prompt")?.Text is { Length: > 0 } linked ? linked : Setting("prompt");
         var sung = inputs.GetValueOrDefault("lyrics")?.Text is { Length: > 0 } verses ? verses : Setting("lyrics");
         var picture = inputs.GetValueOrDefault("in")?.Items is { Count: > 0 } firsts ? firsts[0] : Guid.Empty;
+        (string? Picture, string? Mask) painted = (null, null);
+        if (node.Type is "inpaint" or "extend")
+        {
+            painted = await PaintedAsync(sp, db, me, node, kind, inputs, label);
+        }
+        if (node.Type == "extend")
+        {
+            words = $"Fill the blurred part around the picture so that all of it is one sharp, seamless picture.{(words.Length > 0 ? " " + words : "")}";
+        }
+        var loras = (inputs.GetValueOrDefault("lora")?.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split(' ', 2))
+            .Select(l => new SdServer.Lora(l[^1], double.TryParse(l[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var weight) ? weight : 1)).ToList();
+        List<Guid> more = [.. FirstOf(inputs, "also"), .. FirstOf(inputs, "third")];
+        string? Said(string key) => Setting(key) is { Length: > 0 } said ? said : null;
         var request = new MediaJobRequest(kind.Action, words.Length > 0 ? words : null, picture == Guid.Empty ? null : picture, Number("count") is { } c ? (int)c : null,
             Number("width") is { } w ? (int)w : null, Number("height") is { } h ? (int)h : null, Number("strength"),
-            Number("seconds") is { } s ? (int)Math.Round(s) : null, null, null, sung.Length > 0 ? sung : null,
+            Number("seconds") is { } s ? (int)Math.Round(s) : null, painted.Picture, painted.Mask, sung.Length > 0 ? sung : null,
             Trace: Setting("trace") is { Length: > 0 } trace ? trace : null, Animate: kind.Action == MediaJob.Trace ? "never" : null,
-            Model: Setting("model") is { Length: > 0 } model ? model : null, Seed: Number("seed") is { } seed and >= 0 ? (long)seed : null);
+            Model: Setting("model") is { Length: > 0 } model ? model : null, Seed: Number("seed") is { } seed and >= 0 ? (long)seed : null,
+            Negative: Said("negative"), Detail: Said("detail"), Faces: Number("faces") is { } f ? (int)Math.Clamp(f, 0, 10_000_000) : null,
+            Steps: Number("steps") is { } st ? (int)Math.Clamp(st, 1, 100) : null, Cfg: Number("cfg"), Sampler: Said("sampler"), Scheduler: Said("scheduler"),
+            Loras: loras.Count > 0 ? loras : null, Refine: Number("refine"), RefineStrength: Number("refineStrength"), Upscaler: Said("upscaler"), More: more.Count > 0 ? more : null);
         var modules = sp.GetRequiredService<Operations.Modules>();
         var access = sp.GetRequiredService<AccessService>();
         MediaJob? job = null;
