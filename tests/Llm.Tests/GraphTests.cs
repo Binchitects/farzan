@@ -57,18 +57,18 @@ public sealed class GraphTests(AppFixture app)
         var kinds = GraphMaker.Offered(m => m == "imagegen");
         Assert.DoesNotContain(kinds, k => k.Item is not null || k.Module is "studio" or "videogen");
         Assert.Contains("- make: A picture from words.", GraphMaker.System(kinds));
-        string Why(string answer) => Assert.Throws<GraphException>(() => GraphMaker.Read(answer, kinds)).Message;
+        string Why(string answer) => Assert.Throws<GraphException>(() => GraphMaker.Read(answer, kinds, "tea")).Message;
         Assert.Contains("not a JSON object", Why("I would love to."));
         Assert.Contains("There are no nodes", Why("{}"));
         Assert.Contains("no node type \"cutout\"", Why("""{"nodes": [{"id": "c", "type": "cutout"}]}"""));
-        Assert.Contains("has no words", Why("""{"nodes": [{"id": "m", "type": "make"}]}"""));
+        Assert.Equal("tea", GraphMaker.Read("""{"nodes": [{"id": "m", "type": "make"}]}""", kinds, "tea").Doc.Nodes.Single().Params["prompt"]);
         Assert.Contains("nothing linked", Why("""{"nodes": [{"id": "v", "type": "vary"}]}"""));
         var made = GraphMaker.Read("""
             ```json
             {"name": "Tea", "nodes": [{"id": "r", "type": "result"}, {"id": "m", "type": "make", "params": {"prompt": "tea", "width": 512, "speed": "9"}}],
              "links": [{"from": "m", "to": "r", "in": "in"},]}
             ```
-            """, kinds);
+            """, kinds, "tea");
         var make = made.Doc.Nodes.Single(n => n.Id == "m");
         Assert.Equal(("Tea", "prompt,width"), (made.Name, string.Join(",", make.Params.Keys)));
         Assert.True(make.X < made.Doc.Nodes.Single(n => n.Id == "r").X);
@@ -89,6 +89,29 @@ public sealed class GraphTests(AppFixture app)
         Assert.Equal(1, (await b.JsonAsync(await b.GetAsync("/api/media/graphs"))).GetArrayLength());
         await StatusAssert.Is(HttpStatusCode.BadGateway, await b.PostAsync("/api/media/graphs/make", new { words = "[always wrong]" }));
         Assert.Equal(1, (await b.JsonAsync(await b.GetAsync("/api/media/graphs"))).GetArrayLength());
+    }
+
+    [Fact]
+    public void What_a_model_leaves_out_of_a_graph_is_filled_where_only_one_thing_can_go()
+    {
+        var made = GraphMaker.Read("""
+            {"name": "Lighthouse", "nodes": [
+              {"id": "w", "type": "text", "params": {"prompt": "A lighthouse"}},
+              {"id": "m", "kind": "make", "params": {"count": "4"}},
+              {"id": "p", "type": "pick"},
+              {"id": "e", "type": "enlarge"},
+              {"id": "s", "type": "music"}],
+             "links": [{"from": "w", "to": "m", "in": "prompt"}, {"from": "p", "to": "e", "in": "in"}]}
+            """, GraphModel.Kinds, "a song about a lighthouse");
+        var nodes = made.Doc.Nodes.ToDictionary(n => n.Id);
+        Assert.Equal("A lighthouse", nodes["w"].Params["text"]);
+        Assert.Equal("a song about a lighthouse", nodes["s"].Params["prompt"]);
+        Assert.False(nodes["m"].Params.ContainsKey("prompt"));
+        Assert.Contains(made.Doc.Links, l => (l.From, l.To, l.In) == ("m", "p", "in"));
+        var none = Assert.Throws<GraphException>(() => GraphMaker.Read("""{"nodes": [{"id": "a"}]}""", GraphModel.Kinds, "x"));
+        Assert.Contains("Node a has no \"type\"", none.Message);
+        var two = """{"nodes": [{"id": "a", "type": "make"}, {"id": "b", "type": "make"}, {"id": "p", "type": "pick"}], "links": []}""";
+        Assert.Throws<GraphException>(() => GraphMaker.Read(two, GraphModel.Kinds, "x"));
     }
 
     private static async Task<JsonElement> RunAsync(WebApplicationFactory<Program> f, TestBrowser b, Guid graph, object? body = null)

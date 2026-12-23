@@ -141,6 +141,9 @@ by a dot on its right and goes into a dot on the left of the next. A dot has a t
 canvas): **words**, **picture**, **video**, **sound**, **drawing** or **3D model**; only the same type
 joins (a result takes any), one line goes into a dot, and lines that go round in a circle are refused.
 
+Where the graph maker's model leaves something out, it is filled only where one thing can go: a step
+without words takes what you typed, and an input left unlinked takes the one node that can feed it.
+
 | Group | Nodes |
 |---|---|
 | Inputs | Words; a picture, clip, sound, drawing or 3D model from your gallery |

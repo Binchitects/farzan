@@ -24,6 +24,10 @@ public static class GraphMaker
     private const int Attempts = 3;
     private static readonly HashSet<string> Worded = [MediaJob.Make, MediaJob.Edit, MediaJob.Speak, MediaJob.Music, MediaJob.Draw, MediaJob.Animate];
 
+    /// <summary>The names a model gives the setting that holds a node's words, and the settings that do, in the order taken.</summary>
+    private static readonly string[] SaidForWords = ["prompt", "text", "words", "value", "content"];
+    private static readonly string[] HoldsWords = ["prompt", "text", "words", "instruction"];
+
     /// <summary>The kinds a graph can be made of here: not those holding a file of the gallery (nothing to pick yet), nor one whose module does not run.</summary>
     public static List<GraphNodeKind> Offered(Func<string, bool> has) => [.. GraphModel.Kinds.Where(k => k.Item is null && (k.Module is null || has(k.Module)))];
 
@@ -34,8 +38,13 @@ public static class GraphMaker
             {"name": "a short name", "nodes": [{"id": "a", "type": "make", "params": {"prompt": "..."}}], "links": [{"from": "a", "to": "b", "in": "prompt"}]}
             Rules: use only the node types below; an id is a few letters or digits, each once; a link goes from a node's output to the named
             input of another node, of the same type; an input marked * must be linked, or (a text input) filled in the setting of the same
-            name; one link into an input; no circles. Write rich, specific prompts in the settings, in English. Use a "text" node when the
-            same words feed several nodes. End what the person wants to see in a "result" node each. Use as few nodes as do the job.
+            name; one link into an input; no circles. Every node has an "id" and a "type"; its settings go in "params" under the names listed
+            for its type. Write rich, specific prompts in the settings, in English. Use a "text" node when the same words feed several nodes.
+            End what the person wants to see in a "result" node each. Use as few nodes as do the job.
+            An example, for "four fox stickers, keep the second":
+            {"name": "Fox sticker", "nodes": [{"id": "w", "type": "text", "params": {"text": "A die-cut sticker of a red fox, thick white border"}},
+            {"id": "m", "type": "make", "params": {"count": "4"}}, {"id": "p", "type": "pick", "params": {"number": "2"}}, {"id": "r", "type": "result"}],
+            "links": [{"from": "w", "to": "m", "in": "prompt"}, {"from": "m", "to": "p", "in": "in"}, {"from": "p", "to": "r", "in": "in"}]}
             Node types (inputs, output, settings):
 
             """);
@@ -74,7 +83,7 @@ public static class GraphMaker
             }
             try
             {
-                return (Read(asked.Text ?? "", kinds), null);
+                return (Read(asked.Text ?? "", kinds, words), null);
             }
             catch (GraphException ex)
             {
@@ -86,8 +95,11 @@ public static class GraphMaker
         return (null, Endpoints.AuthEndpoints.Problem(502, "words", $"The model did not build a graph that works ({wrong}) Try again, or say it differently."));
     }
 
-    /// <summary>A graph from the model's answer, checked; throws <see cref="GraphException"/> saying what is wrong with it.</summary>
-    public static MadeGraph Read(string text, IReadOnlyList<GraphNodeKind> kinds)
+    /// <summary>
+    /// A graph from the model's answer, checked; throws <see cref="GraphException"/> saying what is wrong with it. A node left
+    /// without words takes the person's own <paramref name="words"/>; an input left unlinked takes the one node that can feed it.
+    /// </summary>
+    public static MadeGraph Read(string text, IReadOnlyList<GraphNodeKind> kinds, string words)
     {
         var start = text.IndexOf('{');
         var end = text.LastIndexOf('}');
@@ -110,17 +122,23 @@ public static class GraphMaker
         var nodes = new List<GraphNode>();
         foreach (var item in (o["nodes"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            var (id, type) = (Str(item["id"]), Str(item["type"]));
+            var (id, type) = (Str(item["id"]), Str(item["type"]) is { Length: > 0 } t ? t : Str(item["kind"]));
+            if (type.Length == 0)
+            {
+                throw new GraphException($"Node {id} has no \"type\"; every node needs one of the node types.");
+            }
             var kind = kinds.FirstOrDefault(k => k.Type == type) ?? throw new GraphException($"There is no node type \"{type}\" here.");
             var settings = new Dictionary<string, string>();
             foreach (var (key, value) in item["params"] as JsonObject ?? [])
             {
                 // A setting the kind does not have, or a choice it does not offer, is left at its default.
                 var said = value switch { null => "", JsonValue v when v.TryGetValue<string>(out var s) => s, _ => value.ToJsonString() };
-                if (kind.Settings.FirstOrDefault(s => s.Key == key) is { } setting && said.Length is > 0 and <= GraphModel.MostParam
+                var under = kind.Settings.All(s => s.Key != key) && SaidForWords.Contains(key)
+                    ? HoldsWords.FirstOrDefault(w => kind.Settings.Any(s => s.Key == w)) ?? key : key;
+                if (kind.Settings.FirstOrDefault(s => s.Key == under) is { } setting && said.Length is > 0 and <= GraphModel.MostParam
                     && setting.Choices?.Contains(said) != false)
                 {
-                    settings[key] = said;
+                    settings[under] = said;
                 }
             }
             nodes.Add(new GraphNode(id, type, 0, 0, settings));
@@ -146,6 +164,40 @@ public static class GraphMaker
             var takes = GraphModel.Kind(to.Type)!.In.Where(p => GraphModel.Joins(output.Type, p.Type)).ToList();
             return takes.Count == 1 ? l with { In = takes[0].Name } : l;
         })];
+        GraphModel.Check(new GraphDoc(GraphModel.Version, nodes, links));
+        // A required input left unlinked, with one node only that can feed it without closing a circle: that one.
+        foreach (var node in nodes)
+        {
+            var kind = GraphModel.Kind(node.Type)!;
+            foreach (var port in kind.In.Where(p => p.Required && !GraphModel.SettingStands(kind, p) && !links.Any(l => l.To == node.Id && l.In == p.Name)))
+            {
+                var after = Downstream(node.Id, links);
+                var can = nodes.Where(n => !after.Contains(n.Id) && GraphModel.Kind(n.Type)!.Out is [var o, ..] && GraphModel.Joins(o.Type, port.Type)
+                    && !links.Any(l => l.From == n.Id && l.To == node.Id)).ToList();
+                if (can.Count == 1)
+                {
+                    links.Add(new GraphLink(can[0].Id, "out", node.Id, port.Name));
+                }
+            }
+        }
+        // A step that needs words to do anything, with none written or linked: the person's own.
+        var own = words.Length > GraphModel.MostParam ? words[..GraphModel.MostParam] : words;
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            var node = nodes[i];
+            var (setting, port) = node.Type switch
+            {
+                "text" => ("text", (string?)null),
+                "write" => ("text", "in"),
+                "style" => ("prompt", "prompt"),
+                var type when Worded.Contains(type) => ("prompt", "prompt"),
+                _ => ((string?)null, null),
+            };
+            if (setting is not null && !node.Params.ContainsKey(setting) && !links.Any(l => l.To == node.Id && l.In == port))
+            {
+                nodes[i] = node with { Params = new Dictionary<string, string>(node.Params) { [setting] = own } };
+            }
+        }
         var doc = new GraphDoc(GraphModel.Version, nodes, links);
         GraphModel.Check(doc);
         foreach (var node in nodes)
@@ -159,13 +211,23 @@ public static class GraphMaker
                 }
             }
         }
-        // A step that needs words to do anything, with none written or linked, would only fail when run.
-        foreach (var node in nodes.Where(n => Worded.Contains(n.Type) && !n.Params.ContainsKey("prompt") && !links.Any(l => l.To == n.Id && l.In == "prompt")))
-        {
-            throw new GraphException($"Node {node.Id} ({node.Type}) has no words: write its \"prompt\" setting, or link words to it.");
-        }
         var name = Str(o["name"]);
         return new MadeGraph(name.Length == 0 ? "A graph" : name.Length > 120 ? name[..120] : name, Arranged(doc));
+    }
+
+    /// <summary>The node and all that takes from it.</summary>
+    private static HashSet<string> Downstream(string id, IReadOnlyList<GraphLink> links)
+    {
+        var seen = new HashSet<string> { id };
+        var next = new Queue<string>([id]);
+        while (next.TryDequeue(out var from))
+        {
+            foreach (var link in links.Where(l => l.From == from && seen.Add(l.To)))
+            {
+                next.Enqueue(link.To);
+            }
+        }
+        return seen;
     }
 
     /// <summary>Each node in the column after all it takes from, one under another within it.</summary>
