@@ -49,6 +49,30 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Changelog lines.** Added: Wiki → People and `find_expert`; the finder's opt-out and what-is-kept view; control DAT-10;
   Core Intel's `issue_list` carries assignees; GitLab issues' authors and assignees kept per document for the finder.
 
+### F. Incident memory: pushed
+
+- **What.** Incidents page and tool "Incidents" (`find_similar_incidents`, `log_incident`, `draft_postmortem`). An incident has title,
+  severity, status, services, what was seen, cause, fix, timeline and ticket link. **Similar lookup** from an alert's or a ticket's
+  pasted words: by meaning when the embedder answers (vectors kept per incident, same embedder as memories), else by shared words;
+  reads only the person's own incidents and the company's. **Postmortem** drafted by a model from the recorded facts only ("Not known"
+  where the facts do not say, no one blamed); it is a **draft** (marked so in every lookup) until its person edits it, marks the
+  incident resolved and signs it; a signed one is changed only after Reopen. Only someone with `knowledge.manage` can share, and only a
+  signed incident can be shared (it leaves the company's list again on Reopen). Signing, reopening and sharing are audited.
+- **Naming.** The security-incident register in Admin → Security → GRC (v7.1, `Llm.Core.Compliance.Incident`, table `incidents`) is a
+  different thing (the law's clocks), so this one is `OpsIncident` / table `ops_incidents` / namespace `IncidentMemory`, and docs call
+  it incident memory. They are not linked yet (see open).
+- **Data.** New table only (`ops_incidents`, cascades with the person; listed in DataRequests' export/erase), so no upgrade test.
+  New control **DAT-11** with its test. Docs: docs/chat.md "Incident memory".
+- **Measured.** `docs/measurements/incidents.md`: words-only lookup 15/16 first, 15/16 in three, on 16 alerts I labelled myself
+  (a sanity check). The by-meaning path is not measured (no embedder in the test host).
+- **Open.** (1) A ticket is pasted, not fetched: no connector pulls it by link yet. (2) No link to the GRC security-incident
+  register (an incident logged there could offer "start the postmortem"). (3) Not drafted from a chat or room automatically: the
+  person asks for it. (4) Company incidents are not capped (decisions are), nothing needed so far.
+- **Tour text.** "Incidents: paste an alert and see whether it has happened before, with the cause and the fix. After it is resolved,
+  one press drafts the postmortem; you read it, edit it and sign it."
+- **Changelog lines.** Added: Incidents page; `find_similar_incidents`, `log_incident`, `draft_postmortem`; postmortems drafted
+  for sign-off and shared with the company only when signed; control DAT-11.
+
 ## Session G (source permissions)
 
 ### G. Source ACL mirroring (GitHub and Gitea, Jira, Notion) and "why can't I see this"

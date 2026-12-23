@@ -21,6 +21,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/skills': 'skills',
   '/memory': 'memory',
   '/decisions': 'decisions',
+  '/incidents': 'incidents',
   '/meetings': 'meetings',
   '/meetings/:id': 'meeting',
   '/checklists': 'checklists',

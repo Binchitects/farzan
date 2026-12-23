@@ -438,6 +438,13 @@ public sealed class FakeModel : HttpMessageHandler
             chunks = [Delta(new JsonObject { ["content"] = new JsonObject { ["decisions"] = new JsonArray([.. decided]) }.ToJsonString() }), Finish("stop"), Usage(200, 0, 40)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
+        // The postmortem drafter: a draft that names the title and the cause the facts gave (what the facts do not say is "Not known").
+        if (system0.StartsWith("You draft a blameless postmortem", StringComparison.Ordinal))
+        {
+            string field(string name) => lastUser.Split('\n').FirstOrDefault(l => l.StartsWith(name + ": ", StringComparison.Ordinal))?[(name.Length + 2)..] ?? "Not known";
+            chunks = [Delta(new JsonObject { ["content"] = $"## Summary\n{field("Title")}\n\n## Root cause\n{field("Cause")}\n\n## Resolution\n{field("Fix")}" }), Finish("stop"), Usage(200, 0, 60)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
         // The memory garden: those that say the same merged (the newest, marked), a long one tightened (its start).
         if (system0.StartsWith("You tidy what an AI assistant remembers", StringComparison.Ordinal))
         {

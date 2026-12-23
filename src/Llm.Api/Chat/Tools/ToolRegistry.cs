@@ -150,7 +150,7 @@ public sealed record ToolChoice(IChatTool Tool, ToolSetting Setting, string? Una
 /// what admins chose for each: on or off, for whom, on in new chats, ask first.
 /// </summary>
 public sealed class ToolRegistry(
-    AppDbContext db, CoreIntelTool coreIntel, ImageTool image, VectorTool vector, VideoTool video, Model3dTool model3d, SpeechTool speech, CalculatorTool calculator, TimeTool time, FilesTool files, CanvasTool canvas, PythonTool python, WebTool web, AskTool ask, AgentsTool agents, MemoryTool memory, Decisions.DecisionsTool decisions, Experts.ExpertsTool experts, SkillTool skills,
+    AppDbContext db, CoreIntelTool coreIntel, ImageTool image, VectorTool vector, VideoTool video, Model3dTool model3d, SpeechTool speech, CalculatorTool calculator, TimeTool time, FilesTool files, CanvasTool canvas, PythonTool python, WebTool web, AskTool ask, AgentsTool agents, MemoryTool memory, Decisions.DecisionsTool decisions, Experts.ExpertsTool experts, IncidentMemory.IncidentsTool incidents, SkillTool skills,
     IHttpClientFactory http, IOptions<AuthOptions> auth, IOptionsMonitor<ChatOptions> chat, Plugins.PersonCredentials people, Knowledge.KnowledgeTool knowledge, LayaTool laya,
     ResearchTool research, BlenderTool blender, Browser.BrowserTool browser, DataTool data, Plans.PlansTool plans, Code.ReviewTool reviews, GatewayChat gateway, ToolUsage usage, CodeTool code, Lab.LabTool lab, Lab.ChemistryTool chemistry, Lab.BiologyTool biology, Lab.QuantumTool quantum, Lab.ProofTool proofs,
     SandboxClient sandbox, IServiceScopeFactory scopes, IOptionsMonitor<SandboxOptions> sandboxOptions, Plugins.PluginCalls pluginCalls, Plugins.PluginRuntime pluginRuntime)
@@ -162,7 +162,7 @@ public sealed class ToolRegistry(
         var settings = await db.ToolSettings.AsNoTracking().ToDictionaryAsync(s => s.ToolId, ct);
         var servers = await db.McpServers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
         var customs = await db.CustomTools.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct);
-        IEnumerable<IChatTool> tools = [coreIntel, knowledge, data, python, code, lab, proofs, chemistry, biology, quantum, web, research, browser, image, vector, video, model3d, speech, calculator, time, files, canvas, blender, plans, reviews, ask, agents, memory, decisions, experts, skills, laya,
+        IEnumerable<IChatTool> tools = [coreIntel, knowledge, data, python, code, lab, proofs, chemistry, biology, quantum, web, research, browser, image, vector, video, model3d, speech, calculator, time, files, canvas, blender, plans, reviews, ask, agents, memory, decisions, experts, incidents, skills, laya,
             .. servers.Select(Server), .. customs.Select(t => CustomTools.For(t, http, gateway, auth.Value.DataKey))];
         var all = new List<ToolChoice>();
         foreach (var tool in tools)
@@ -210,12 +210,13 @@ public sealed class ToolRegistry(
         ["memory"] = Core.Access.Permissions.Memory,
         [Decisions.DecisionsTool.ToolId] = Core.Access.Permissions.Memory,
         [Experts.ExpertsTool.ToolId] = Core.Access.Permissions.Wiki,
+        [IncidentMemory.IncidentsTool.ToolId] = Core.Access.Permissions.Wiki,
         ["core-intel"] = Core.Access.Permissions.CodeRead,
         [Code.ReviewTool.ToolId] = Core.Access.Permissions.ReviewRun,
     };
 
     /// <summary>A tool that reads or acts as the person who asks (their memory, code, knowledge, an admin's server or plugin): off in rooms.</summary>
-    public static bool Personal(IChatTool tool) => tool is IServerTool || tool.Id is "memory" or Decisions.DecisionsTool.ToolId or Experts.ExpertsTool.ToolId or SkillTool.ToolId or "core-intel" or "knowledge" or Code.ReviewTool.ToolId or Browser.BrowserTool.ToolId or DataTool.ToolId;
+    public static bool Personal(IChatTool tool) => tool is IServerTool || tool.Id is "memory" or Decisions.DecisionsTool.ToolId or Experts.ExpertsTool.ToolId or IncidentMemory.IncidentsTool.ToolId or SkillTool.ToolId or "core-intel" or "knowledge" or Code.ReviewTool.ToolId or Browser.BrowserTool.ToolId or DataTool.ToolId;
 
     /// <summary>Whether this person may use the tool by the rules: the tool allowed to them, and its feature held.</summary>
     public static bool Allowed(Membership member, string toolId) =>

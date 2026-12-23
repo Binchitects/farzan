@@ -75,6 +75,7 @@ export const navigation: NavSection[] = [
     items: [
       { title: 'Wiki', path: '/wiki', icon: BookOpenText, keywords: ['search', 'knowledge', 'documents', 'docs', 'handbook', 'code', 'files', 'tables', 'find', 'browse'], may: ['feature.wiki'] },
       { title: 'Data', path: '/data', icon: BarChart, keywords: ['ask your data', 'sql', 'database', 'query', 'chart', 'dashboard', 'board', 'report', 'analytics', 'bi'], feature: 'data', may: ['feature.data'] },
+      { title: 'Incidents', path: '/incidents', icon: Siren, keywords: ['incident', 'postmortem', 'post-mortem', 'outage', 'alert', 'similar incident', 'root cause', 'runbook', 'sev1'], may: ['feature.wiki'] },
       { title: 'Decisions', path: '/decisions', icon: Gavel, keywords: ['decision log', 'decided', 'adr', 'rfc', 'why', 'reason', 'meeting decisions', 'record'], may: ['feature.memory'] },
       { title: 'Memory', path: '/memory', icon: Brain, keywords: ['remember', 'memories', 'recall', 'preferences', 'facts', 'decisions', 'lessons', 'pinned', 'context', 'what it knows about me'], may: ['feature.memory'] },
     ],

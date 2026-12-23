@@ -2936,3 +2936,14 @@ what it says about what you asked it to watch for.
 - The camera is allowed on this page only, and the browser asks you first.
 
 The same by API key: `/v1/streams` (docs/architecture.md, Live sessions).
+
+## Incident memory
+
+The **Incidents** page keeps what was seen, what caused it and what fixed it, and a postmortem a person signs. In a chat, `find_similar_incidents` looks up past incidents from an alert's or a ticket's words (by meaning when the embedder answers, else by shared words), `log_incident` keeps one you asked it to keep, and `draft_postmortem` drafts a postmortem from what was recorded.
+
+- An incident is its person's own. Nobody else reads it until someone who keeps company knowledge shares it, and only an incident whose postmortem is **signed** can be shared.
+- A postmortem drafted by a model is a **draft**: it says "Not known" where the facts do not say, blames no person, and every lookup marks it "only a draft". You edit it, mark the incident resolved, and sign it. A signed postmortem is not changed until you reopen it (reopening also takes the incident back from the company's list). Signing, reopening and sharing are audited.
+- Lookups read only what the asker may read: their own incidents and the company's.
+- Erasing a person erases their incidents.
+
+Measured: `docs/measurements/incidents.md`.

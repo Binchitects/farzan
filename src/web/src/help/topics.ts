@@ -657,6 +657,21 @@ export const topics = {
     manual: { doc: 'chat', section: 'memory' },
   },
 
+  incidents: {
+    title: 'Incidents',
+    about: 'Incident memory: what happened, what caused it and what fixed it. Paste an alert or a ticket to find a similar past incident, and have a postmortem drafted for you to edit and sign. The chat does the same (find_similar_incidents, draft_postmortem).',
+    parts: [
+      { name: 'Has this happened before?', text: 'Paste an alert or a ticket: the nearest incidents you may read come back with their cause, fix, date and whether their postmortem is signed. A postmortem that is only a draft is marked so.' },
+      { name: 'Log an incident', text: 'Title, severity, what was seen, and the cause and fix when known. It stays yours. Never write secrets in it.' },
+      { name: 'An incident', text: 'Mark it resolved, then **Draft the postmortem**: a model writes it from what you recorded only ("Not known" where you did not say, no one blamed). It is a draft until you read it, edit it and press **Sign it**. A signed postmortem is changed only after **Reopen**. Those who keep the company\'s knowledge can **Share with the company** a signed one.' },
+    ],
+    tasks: [
+      { title: 'Look up an alert', steps: ['Open **Incidents** and paste the alert into **Has this happened before?**.', 'Read the nearest incidents: their cause and fix may be yours.'] },
+      { title: 'Write a postmortem', steps: ['Log the incident and mark it **resolved**.', 'Press **Draft the postmortem**, read and edit it, then **Sign it**.'] },
+    ],
+    manual: { doc: 'chat', section: 'incident-memory' },
+  },
+
   meetings: {
     title: 'Meetings',
     about: 'Meetings recorded in the browser or uploaded, made into who said what, the minutes (a summary, the decisions, the action items) and a reminder for each action item on its day. Each meeting is its owner\'s.',

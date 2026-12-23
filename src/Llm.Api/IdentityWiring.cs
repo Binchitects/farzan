@@ -467,6 +467,8 @@ public static class IdentityWiring
         services.AddHostedService(sp => sp.GetRequiredService<Chat.MemoryGarden>());
         services.AddScoped<Chat.Tools.MemoryTool>();
         services.AddScoped<Decisions.DecisionLog>();
+        services.AddScoped<IncidentMemory.IncidentLog>();
+        services.AddScoped<IncidentMemory.IncidentsTool>();
         services.AddScoped<Decisions.DecisionsTool>();
         services.AddScoped<Experts.ExpertFinder>();
         services.AddScoped<Experts.IExpertCodeEvidence, Experts.CodeExpertEvidence>();
@@ -705,6 +707,7 @@ public static class IdentityWiring
         Code.Business.BusinessEndpoints.MapBusiness(app);
         Meetings.MeetingEndpoints.MapMeetings(app);
         Decisions.DecisionEndpoints.MapDecisions(app);
+        IncidentMemory.IncidentEndpoints.MapIncidents(app);
         Experts.ExpertEndpoints.MapExperts(app);
         Chat.Tools.Browser.BrowserEndpoints.MapBrowser(app);
         Insights.DataSourceEndpoints.MapDataSources(app);

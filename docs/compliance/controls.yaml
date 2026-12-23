@@ -840,6 +840,32 @@ controls:
       Tell people the finder exists and that they can opt out; nothing needs
       setting.
 
+  - id: DAT-11
+    title: What the company reads as "what happened" in an incident was signed by a person
+    meets: >-
+      Incident memory (Incidents page, find_similar_incidents, log_incident,
+      draft_postmortem) keeps an incident as its person's own: nobody else reads
+      it. A postmortem a model drafts is a draft, marked so in every answer,
+      and is changed only by its person; only that person can sign it (an
+      incident marked resolved, a draft read by them), and signing is audited.
+      A signed postmortem is not changed until the signature is taken back
+      (audited too). Only someone who keeps company knowledge can share an
+      incident with everyone, and only one whose postmortem is signed. Lookups
+      read only what the asker may read. Erasing a person erases their
+      incidents.
+    frameworks:
+      iso27001: [A.5.24, A.5.27, A.8.15]
+      soc2: [CC7.3, CC7.4, CC7.5]
+      gdpr: [Art.5(1)(d), Art.17]
+      csaccm: [SEF]
+      nist80053: [IR-4, IR-5, IR-6]
+    docs: [chat.md#incident-memory]
+    tests:
+      - Llm.Tests/IncidentMemoryTests.An_incident_stays_its_persons_gets_a_drafted_postmortem_they_sign_and_only_then_can_the_company_read_it
+    operator: >-
+      Say who keeps company knowledge: they decide which signed postmortems
+      everyone reads.
+
   - id: NET-01
     title: Encrypted in transit, one way in
     meets: >-

@@ -2,7 +2,7 @@
 
 <!-- Written by tools/compliance-docs.py from controls.yaml and frameworks.yaml: change those and run it, not this. -->
 
-The 42 controls Arena provides, from [controls.yaml](controls.yaml). How they are kept: [README](README.md#controls-and-how-they-are-kept). Each framework's clauses and the controls that serve them: [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md), [SOC 2, Trust Services Criteria](frameworks/soc2.md), [HIPAA, 45 CFR Part 164 (Security Rule, Breach Notification, Privacy Rule)](frameworks/hipaa.md), [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md), [ISO/IEC 42001:2023, the AI management system: clauses 4 to 10 and Annex A](frameworks/iso42001.md), [ISO 22301:2019, business continuity management systems](frameworks/iso22301.md), [PCI DSS v4.0.1: its twelve requirements and their sections](frameworks/pcidss.md), [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md), [NIST Cybersecurity Framework 2.0: its categories and subcategories](frameworks/nistcsf.md), [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md), [NIST SP 800-171 Rev. 3, protecting controlled unclassified information (CMMC builds on it)](frameworks/nist800171.md), [NIST AI Risk Management Framework 1.0 (AI 100-1): Govern, Map, Measure and Manage, as its Playbook lists them](frameworks/airmf.md), [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md), [Common Criteria CC:2022 (ISO/IEC 15408): the functional (Part 2) and assurance (Part 3) families](frameworks/commoncriteria.md).
+The 43 controls Arena provides, from [controls.yaml](controls.yaml). How they are kept: [README](README.md#controls-and-how-they-are-kept). Each framework's clauses and the controls that serve them: [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md), [SOC 2, Trust Services Criteria](frameworks/soc2.md), [HIPAA, 45 CFR Part 164 (Security Rule, Breach Notification, Privacy Rule)](frameworks/hipaa.md), [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md), [ISO/IEC 42001:2023, the AI management system: clauses 4 to 10 and Annex A](frameworks/iso42001.md), [ISO 22301:2019, business continuity management systems](frameworks/iso22301.md), [PCI DSS v4.0.1: its twelve requirements and their sections](frameworks/pcidss.md), [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md), [NIST Cybersecurity Framework 2.0: its categories and subcategories](frameworks/nistcsf.md), [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md), [NIST SP 800-171 Rev. 3, protecting controlled unclassified information (CMMC builds on it)](frameworks/nist800171.md), [NIST AI Risk Management Framework 1.0 (AI 100-1): Govern, Map, Measure and Manage, as its Playbook lists them](frameworks/airmf.md), [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md), [Common Criteria CC:2022 (ISO/IEC 15408): the functional (Part 2) and assurance (Part 3) families](frameworks/commoncriteria.md).
 
 ## People and access (IAM)
 
@@ -735,6 +735,26 @@ The expert finder (find_expert, Wiki → People) names people from the authors a
 - `Llm.Tests/ExpertTests.The_author_of_an_issue_is_found_by_its_subject_only_by_those_who_may_read_it_and_never_after_opting_out`
 
 **The company's part** Tell people the finder exists and that they can opt out; nothing needs setting.
+
+### DAT-11: What the company reads as "what happened" in an incident was signed by a person
+
+Incident memory (Incidents page, find_similar_incidents, log_incident, draft_postmortem) keeps an incident as its person's own: nobody else reads it. A postmortem a model drafts is a draft, marked so in every answer, and is changed only by its person; only that person can sign it (an incident marked resolved, a draft read by them), and signing is audited. A signed postmortem is not changed until the signature is taken back (audited too). Only someone who keeps company knowledge can share an incident with everyone, and only one whose postmortem is signed. Lookups read only what the asker may read. Erasing a person erases their incidents.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.24 Information security incident management planning and preparation; A.5.27 Learning from information security incidents; A.8.15 Logging
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): CC7.3 Evaluating security events; CC7.4 Responding to security incidents; CC7.5 Recovering from security incidents
+- [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md): Art.5(1)(d) Principles of processing personal data; Art.17 Right to erasure
+- [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md): SEF Security incident management, e-discovery and cloud forensics
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): IR-4 Incident Handling; IR-5 Incident Monitoring; IR-6 Incident Reporting
+
+**Documented in** [chat.md#incident-memory](../chat.md#incident-memory)
+
+**Proved by**
+
+- `Llm.Tests/IncidentMemoryTests.An_incident_stays_its_persons_gets_a_drafted_postmortem_they_sign_and_only_then_can_the_company_read_it`
+
+**The company's part** Say who keeps company knowledge: they decide which signed postmortems everyone reads.
 
 ## Network (NET)
 
