@@ -59,6 +59,9 @@ public sealed class BasaltTests : IDisposable
     [InlineData("NVIDIA H200 NVL", "9.0")]
     [InlineData("NVIDIA B200", "10.0")]
     [InlineData("Some GPU nobody knows", null)]
+    [InlineData("NVIDIA RTX 5000 Ada Generation", null)]
+    [InlineData("Quadro RTX 5000", null)]
+    [InlineData("NVIDIA RTX A5000", null)]
     public void A_GPU_that_is_not_a_Blackwell_of_compute_capability_12_is_refused_before_anything_starts(string name, string? compute)
     {
         var advice = BasaltAdvisor.Advise(Model(), new LibraryPack("basalt/Qwen4-35B-A3B-NVFP4.basalt", 20 * GiB, 1), Machine((name, compute)));
@@ -73,6 +76,8 @@ public sealed class BasaltTests : IDisposable
     [InlineData("NVIDIA GeForce RTX 5090", null)]
     [InlineData("NVIDIA RTX PRO 6000 Blackwell Workstation Edition", "12.0")]
     [InlineData("NVIDIA GB10", "12.1")]
+    [InlineData("NVIDIA GB10", null)]
+    [InlineData("NVIDIA GeForce RTX 5070 Ti", null)]
     public void A_Blackwell_of_compute_capability_12_passes_the_gate_and_is_the_GPU_proposed(string name, string? compute)
     {
         var hw = Machine(("NVIDIA GeForce RTX 3090", "8.6"), (name, compute));
@@ -92,6 +97,21 @@ public sealed class BasaltTests : IDisposable
         var none = Assert.Single(BasaltAdvisor.Advise(Model(devices: null), new LibraryPack("p.basalt", GiB, 1), hw).Problems, p => p.Error);
         Assert.Contains("GPU 0 is NVIDIA GeForce RTX 3090, GPU 1 is NVIDIA H200 NVL", none.Message, StringComparison.Ordinal);
         Assert.Contains(BasaltAdvisor.Problems(Model(devices: null), new LibraryPack("p.basalt", GiB, 1), Hardware.CpuOnly(64 * GiB, 8 * GiB)), p => p.Error);
+    }
+
+    [Fact]
+    public void A_machine_not_known_is_a_warning_and_one_known_by_its_name_alone_is_gated_as_one_GPU()
+    {
+        var unknown = BasaltAdvisor.Advise(Model(devices: null), new LibraryPack("p.basalt", GiB, 1), null);
+        Assert.Null(unknown.FirstError);
+        Assert.Contains(unknown.Problems, p => p is { Field: "devices", Error: false });
+        // A probe that lists no devices but names its GPU.
+        var named = (string Name) => new Hardware(Name, 1, 24 * GiB, 0, 64 * GiB, 8 * GiB);
+        var old = BasaltAdvisor.Advise(Model(devices: null), new LibraryPack("p.basalt", GiB, 1), named("NVIDIA GeForce RTX 3090"));
+        Assert.Contains(old.Problems, p => p is { Field: "devices", Error: true });
+        var fresh = BasaltAdvisor.Advise(Model(devices: null), new LibraryPack("p.basalt", GiB, 1), named("NVIDIA GeForce RTX 5090"));
+        Assert.Null(fresh.FirstError);
+        Assert.Equal("0", fresh.Recommended!.Devices);
     }
 
     [Fact]

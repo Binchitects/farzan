@@ -33,6 +33,12 @@ public static class BasaltAdvisor
             + "Run this model on another engine.", true);
     }
 
+    /// <summary>The machine's GPUs as probed; a probe that lists none but says there is one (its name) is that one; null: not known.</summary>
+    private static IReadOnlyList<GpuDevice>? Known(Hardware? hw) =>
+        hw?.Devices is { Count: > 0 } listed ? listed
+        : hw is { Gpus: > 0 } ? new[] { new GpuDevice(0, hw.GpuName ?? "GPU", hw.GpuTotal, hw.GpuReserved) }
+        : null;
+
     /// <summary>What is wrong with a Basalt model's settings beyond its kind's (<see cref="ModelAdvisor.KindProblems"/>): its file, its one GPU and the GPU's generation.</summary>
     public static IReadOnlyList<ModelProblem> Problems(LocalModel m, LibraryPack? pack, Hardware? hw)
     {
@@ -46,7 +52,12 @@ public static class BasaltAdvisor
         {
             problems.Add(new("devices", "Basalt runs a model on one GPU here (the experts that do not fit there in RAM): choose one.", true));
         }
-        if (hw?.Devices is { Count: > 0 } devices)
+        var known = Known(hw);
+        if (hw is null)
+        {
+            problems.Add(new("devices", "This machine's GPUs are not known here, so Basalt's need (an NVIDIA Blackwell of compute capability 12.x) is not checked: Basalt refuses to start on any other.", false));
+        }
+        if (known is { Count: > 0 } devices)
         {
             var group = chosen is { Count: > 0 } ? devices.Where(d => chosen.Contains(d.Index)).ToList() : devices.ToList();
             if (chosen is { Count: > 0 } && group.Count != chosen.Count)
@@ -86,7 +97,7 @@ public static class BasaltAdvisor
         }
         var limits = new ModelLimits(new Bounds(2048, ModelAdvisor.MaxContext), new Bounds(ModelAdvisor.MinOutput, Math.Max(ModelAdvisor.MinOutput, m.Context - ModelAdvisor.PromptRoom)),
             new Bounds(1, 64), new Bounds(0, 0), null, new Bounds(0, 0), [], [], false, false, [], []);
-        var proposed = hw?.Devices?.FirstOrDefault(Runs)?.Index;
+        var proposed = Known(hw)?.FirstOrDefault(Runs)?.Index;
         var recommended = new ModelRecommendation(Math.Clamp(m.Context, 2048, 32768), m.MaxOutput ?? 4096, Math.Clamp(m.Parallel, 1, 64), m.KvType, null, false, null, 0, null, m.Thinking, m.Tools)
         {
             Devices = proposed?.ToString(inv),

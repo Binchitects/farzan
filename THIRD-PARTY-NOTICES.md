@@ -624,6 +624,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 
 | Component | Version | Licence |
 |---|---|---|
+| `basalt` | 0.11.0 | MIT |
 | `blender` | 4.5.14 | GPL-2.0-or-later |
 | `elan` | 4.2.4 | Apache-2.0 OR MIT |
 | `freetoken` | 0.2.4 | Apache-2.0 |

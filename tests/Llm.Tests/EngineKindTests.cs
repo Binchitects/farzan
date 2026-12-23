@@ -631,6 +631,59 @@ public sealed class EngineKindTests(AppFixture app) : IDisposable
     }
 
     [Fact]
+    public async Task A_basalt_model_is_a_pack_of_the_library_on_a_Blackwell_GPU_only_with_its_arguments_its_preset_and_its_route()
+    {
+        // An RTX 3090 (GPU 0, named only) and an RTX 5090 (GPU 1, its compute capability probed), as the engine's probe writes them.
+        var hardware = Path.Combine(_dir, "hardware.json");
+        File.WriteAllText(hardware, $$"""{"ram_bytes": {{1L << 37}}, "source": "nvidia-smi", "gpus": [{"index": 0, "name": "NVIDIA GeForce RTX 3090", "vendor": "nvidia", "backend": "cuda", "total_bytes": {{24L << 30}}}, {"index": 1, "name": "NVIDIA GeForce RTX 5090", "vendor": "nvidia", "backend": "cuda", "total_bytes": {{32L << 30}}, "compute": "12.0"}]}""");
+        Directory.CreateDirectory(Path.Combine(Library, "basalt"));
+        File.WriteAllBytes(Path.Combine(Library, "basalt", "Qwen4-NVFP4.basalt"), new byte[64]);
+        File.WriteAllBytes(Path.Combine(Library, "basalt", "Big-01.basalt"), new byte[10]);
+        File.WriteAllBytes(Path.Combine(Library, "basalt", "Big-02.basalt"), new byte[20]);
+        GgufFile.Language("qwen3", name: "Tiny", context: 40960).Write(Path.Combine(Library, "tiny", "Tiny-4B-Q4_K_M.gguf"));
+        Directory.CreateDirectory(Config);
+        app.Engine.Reset(Path.Combine(Config, "models.ini"));
+        await using var f = app.Create(app.ConnectionStringFor("kinds_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
+        {
+            ["Engine:Enabled"] = "true", ["Engine:ApiKey"] = FakeEngine.Key, ["Engine:ConfigDir"] = Config, ["Engine:LibraryDir"] = Library, ["Engine:HardwareFile"] = hardware,
+        });
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        List<string> Args(string name) => [.. System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Config, "basalt", VllmBackend.PresetsFile)))!["models"]!
+            .AsArray().Single(m => m!["name"]!.GetValue<string>() == name)!["args"]!.AsArray().Select(a => a!.GetValue<string>())];
+
+        // The library lists the packs: a pack in parts by its first, with the size of both.
+        var packs = (await admin.JsonAsync(await admin.GetAsync("/api/admin/models/library/packs"))).EnumerateArray()
+            .Select(p => (p.GetProperty("path").GetString(), p.GetProperty("size").GetInt64(), p.GetProperty("parts").GetInt32())).OrderBy(p => p.Item1, StringComparer.Ordinal).ToList();
+        Assert.Equal([("basalt/Big-01.basalt", 30L, 2), ("basalt/Qwen4-NVFP4.basalt", 64L, 1)], packs);
+
+        // The 3090 is refused, on the advice and on the save, saying why; so is a GGUF file, and more than one GPU.
+        var advice = await admin.JsonAsync(await admin.PostAsync("/api/admin/models/advice", new { engineKind = "basalt", file = "basalt/Qwen4-NVFP4.basalt", devices = "0" }));
+        Assert.Contains(advice.GetProperty("problems").EnumerateArray(), p => p.GetProperty("field").GetString() == "devices" && p.GetProperty("error").GetBoolean());
+        var old = await admin.PostAsync("/api/admin/models", new { name = "qwen4", engineKind = "basalt", file = "basalt/Qwen4-NVFP4.basalt", context = 16384, devices = "0" });
+        await StatusAssert.Is(HttpStatusCode.BadRequest, old);
+        Assert.Contains("compute capability 12.x", await old.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/models", new { name = "gguf", engineKind = "basalt", file = "tiny/Tiny-4B-Q4_K_M.gguf", context = 16384, devices = "1" }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/models", new { name = "both", engineKind = "basalt", file = "basalt/Qwen4-NVFP4.basalt", context = 16384, devices = "0,1" }));
+        var parser = await admin.PostAsync("/api/admin/models", new { name = "parsed", engineKind = "basalt", file = "basalt/Qwen4-NVFP4.basalt", context = 16384, devices = "1", toolParser = "hermes" });
+        await StatusAssert.Is(HttpStatusCode.BadRequest, parser);
+        Assert.Contains("reads tool calls and thinking itself", await parser.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // The 5090 takes it, with its arguments in its preset on that GPU, and a route at the gateway to its engine.
+        await StatusAssert.Is(HttpStatusCode.Created, await admin.PostAsync("/api/admin/models", new
+        {
+            name = "qwen4", engineKind = "basalt", file = "basalt/Qwen4-NVFP4.basalt", context = 16384, parallel = 4, devices = "1",
+        }));
+        Assert.Equal(["/library/basalt/Qwen4-NVFP4.basalt", "--max-context", "16384", "--max-running", "4"], Args("qwen4"));
+        var preset = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Config, "basalt", VllmBackend.PresetsFile)))!["models"]!.AsArray().Single()!;
+        Assert.Equal([1], preset["gpus"]!.AsArray().Select(g => g!.GetValue<int>()));
+        Assert.Equal("http://basalt:8001/v1", (await app.RoutesOfAsync(f)).Single(m => m.Name == "qwen4").Params["api_base"]!.GetValue<string>());
+        // With no GPU named, the first it runs on is proposed and kept.
+        var proposed = await admin.PostAsync("/api/admin/models", new { name = "auto", engineKind = "basalt", file = "basalt/Big-01.basalt", context = 8192 });
+        await StatusAssert.Is(HttpStatusCode.Created, proposed);
+        Assert.Equal("1", (await Row(admin, "auto")).GetProperty("devices").GetString());
+    }
+
+    [Fact]
     public void DeepInfer_is_one_server_with_its_own_arguments_no_parsers_no_cache_and_no_added_flags()
     {
         Assert.True(EngineKinds.ServerPerModel(EngineKinds.DeepInfer) && EngineKinds.ServerKinds.Contains(EngineKinds.DeepInfer));
