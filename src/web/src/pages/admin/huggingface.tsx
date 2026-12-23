@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useConfirm } from '@/components/ui/confirm'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
@@ -47,13 +48,38 @@ interface HfRepo {
   files?: { path: string; size: number; role: string; library: string; inLibrary: boolean }[]
   /** Its snapshot for vLLM and SGLang (safetensors, config, tokenizer), what it leaves out, and its folder in the library; null: none either loads. */
   snapshot?: { size: number; skipped: number; files: number; path: string; inLibrary: boolean } | null
+  uses?: ModelUse[]
+  /** What can be done with it here, when its files do not say it. */
+  here?: { state: 'runs' | 'part' | 'none'; text: string } | null
+  /** As a 3D model: the studio's engine for it, all its files (from other repositories too) and its folder. */
+  model3d?: { engine: string; title: string; folder: string; size: number; files: number; gpuMb: number; seconds: number; from: string[]; inLibrary: boolean } | null
+  /** Taken whole: its weights and settings, for what nothing here runs yet. */
+  whole?: { size: number; files: number; path: string; inLibrary: boolean } | null
 }
 
-/**
- * What is searched for: chat models for llama.cpp (GGUF), snapshots for vLLM and SGLang (safetensors), picture or video
- * models (their pipelines), or speech models (the speech server's registry).
- */
-type Kind = 'chat' | 'snapshot' | 'image' | 'video' | 'speech'
+/** A type of model to look for, as the server lists them. */
+interface HfKind {
+  id: string
+  group: string
+  label: string
+  about: string
+  examples: string
+}
+
+/** The speech server's own list: not a search of Hugging Face, but found in the same place. */
+const speechServer: HfKind = { id: 'speech', group: 'Sound', label: 'Speech server', about: 'The models the speech server can run: it downloads them itself, into its own store.', examples: '' }
+
+const orders = { downloads: 'Most downloaded', trendingScore: 'Trending', likes: 'Most liked', lastModified: 'Newest' } as const
+
+/** owner/name when that is what was typed: as it is, or in a huggingface.co address. */
+const repoIn = (words: string) => /^(?:https?:\/\/huggingface\.co\/)?([A-Za-z0-9][\w.-]*\/[\w.-]+?)(?:\/(?:tree|blob|resolve)\/.*|\/)?$/.exec(words)?.[1] ?? null
+
+/** A file of a download that is a model of the studio's 3D library. */
+export interface Source3d {
+  engine: string
+  folder: string
+  name: string
+}
 
 interface SpeechEntry {
   id: string
@@ -75,6 +101,10 @@ export interface HfDownload {
   createdAt: string
   /** A snapshot's folder in the library (hf/OWNER/REPO@REVISION), added as a model by it; null: files. */
   snapshot?: string | null
+  /** A 3D model for the studio, added by its engine and folder. */
+  model3d?: Source3d | null
+  /** A file another part reads as it is (an upscaler, a 3D model's settings from another repository): nothing to add. */
+  part?: boolean
   files: { path: string; size: number; library: string }[]
 }
 
@@ -88,71 +118,116 @@ function fit(size: number, gpu: number | null, ram: number | null): { label: str
 }
 
 /**
- * Hugging Face, in a dialog: search chat models (GGUF files for llama.cpp, snapshots for vLLM and SGLang), picture or video
- * models, or the speech server's models; open one to see its files (with sizes and, for a chat model, whether each fits
- * this machine), and download into the library.
+ * Hugging Face, in a dialog: every type of model (chat, pictures, video, 3D, sound and their parts) searched for by words, or
+ * the first ones looked through without; open one to see what can be done with it here, its files with their sizes, and
+ * download into the library.
  */
 export function HuggingFaceBrowser({ onClose }: { onClose: () => void }) {
-  const [kind, setKind] = useState<Kind>('chat')
+  const [kind, setKind] = useState('any')
   const [q, setQ] = useState('')
   const [asked, setAsked] = useState('')
+  const [order, setOrder] = useState<keyof typeof orders>('downloads')
+  const [limit, setLimit] = useState(30)
   const [repo, setRepo] = useState<string | null>(null)
+  const kinds = useQuery({ queryKey: ['admin', 'hf', 'kinds'], queryFn: ({ signal }) => api<HfKind[]>('/api/admin/models/hf/kinds', { signal }), staleTime: Infinity })
+  const all = [...(kinds.data ?? []), speechServer]
+  const groups = [...new Set(all.map((k) => k.group))]
+  const chosen = all.find((k) => k.id === kind)
   const search = useQuery({
-    queryKey: ['admin', 'hf', 'search', kind, asked],
-    queryFn: ({ signal }) => api<HfModel[]>(`/api/admin/models/hf/search?q=${encodeURIComponent(asked)}&kind=${kind}`, { signal }),
-    enabled: asked.length >= 2 && kind !== 'speech',
+    queryKey: ['admin', 'hf', 'search', kind, asked, order, limit],
+    queryFn: ({ signal }) => api<HfModel[]>(`/api/admin/models/hf/search?q=${encodeURIComponent(asked)}&kind=${kind}&order=${order}&limit=${limit}`, { signal }),
+    enabled: kind !== 'speech',
+    // The list stays while more of it is asked for.
+    placeholderData: (was, query) => (query?.queryKey[3] === kind && query?.queryKey[4] === asked ? was : undefined),
   })
-  if (repo) return <RepoView id={repo} media={kind === 'image' || kind === 'video'} snapshots={kind === 'snapshot'} onBack={() => setRepo(null)} onClose={onClose} />
+  const choose = (id: string) => {
+    setKind(id)
+    setLimit(30)
+  }
+  if (repo) return <RepoView id={repo} kind={kind} onBack={() => setRepo(null)} onClose={onClose} />
   return (
     <>
       <DialogHeader>
         <DialogTitle>Find a model on Hugging Face</DialogTitle>
-        <DialogDescription>
-          {kind === 'speech'
-            ? 'The models the speech server can fetch: it downloads them itself, into its own store.'
-            : kind === 'chat'
-              ? 'GGUF models, for llama.cpp, most downloaded first. Open one to see its files and whether they fit this machine.'
-              : kind === 'snapshot'
-                ? 'Repositories with safetensors weights, for vLLM and SGLang, most downloaded first. Open one to download its snapshot, with its size and whether it fits this machine.'
-                : `${kind === 'image' ? 'Text to image' : 'Text to video'} models, most downloaded first. Open one to pick its files: its diffusion model, text encoders and decoder.`}
-        </DialogDescription>
+        <DialogDescription>{chosen?.about ?? 'Every type of model.'}</DialogDescription>
       </DialogHeader>
-      <Tabs value={kind} onValueChange={(v) => setKind(v as Kind)}>
-        <TabsList aria-label="What to find">
-          <TabsTrigger value="chat">Chat</TabsTrigger>
-          <TabsTrigger value="snapshot">Snapshots</TabsTrigger>
-          <TabsTrigger value="image">Pictures</TabsTrigger>
-          <TabsTrigger value="video">Video</TabsTrigger>
-          <TabsTrigger value="speech">Speech</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="sm:hidden">
+          <Select value={kind} onValueChange={(v) => v && choose(v)}>
+            <SelectTrigger aria-label="Type of model">
+              <SelectValue>{chosen?.label}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {groups.map((g) => (
+                <SelectGroup key={g}>
+                  <SelectLabel>{g}</SelectLabel>
+                  {all.filter((k) => k.group === g).map((k) => (
+                    <SelectItem key={k.id} value={k.id}>
+                      {k.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <nav aria-label="Types of model" className="hidden max-h-[62dvh] content-start gap-0.5 overflow-y-auto pr-1 sm:grid">
+          {groups.map((g) => (
+            <div key={g} className="grid gap-0.5">
+              {g !== 'Everything' && <p className="mt-2 px-2 text-xs font-medium text-muted-foreground">{g}</p>}
+              {all.filter((k) => k.group === g).map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  aria-pressed={kind === k.id}
+                  onClick={() => choose(k.id)}
+                  className={cn('rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring', kind === k.id && 'bg-primary/10 font-medium text-primary-ink')}
+                >
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="grid min-w-0 content-start gap-3">
       {kind === 'speech' ? (
         <SpeechRegistry onClose={onClose} />
       ) : (
         <>
           <form
-            className="flex gap-2"
+            className="flex flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault()
-              setAsked(q.trim())
+              const words = q.trim()
+              const named = repoIn(words)
+              if (named) setRepo(named)
+              else {
+                setAsked(words)
+                setLimit(30)
+              }
             }}
           >
-            <Input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={kind === 'chat' || kind === 'snapshot' ? 'qwen3, llama 3.3, gemma…' : kind === 'image' ? 'flux, sdxl, stable diffusion…' : 'wan, ltx…'}
-              aria-label="Search Hugging Face"
-              autoFocus
-            />
-            <Button type="submit" disabled={q.trim().length < 2} loading={search.isFetching}>
+            <Input className="min-w-40 flex-1" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={chosen ? `${chosen.examples}…` : ''} aria-label="Search Hugging Face" autoFocus />
+            <Button type="submit" disabled={q.trim().length === 1} loading={search.isFetching}>
               <Search /> Search
             </Button>
+            <Select value={order} onValueChange={(v) => v && setOrder(v as keyof typeof orders)}>
+              <SelectTrigger aria-label="Order" className="w-48">
+                <SelectValue>{orders[order]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(orders).map(([id, label]) => (
+                  <SelectItem key={id} value={id}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </form>
           {search.error && <Alert variant="destructive">{errorMessage(search.error)}</Alert>}
-          {search.data && search.data.length === 0 && <p className="text-sm text-muted-foreground">Nothing matches.</p>}
+          {search.data && search.data.length === 0 && <p className="text-sm text-muted-foreground">Nothing matches{kind === 'any' ? '' : ': try fewer words, or Any type'}.</p>}
           {search.data && search.data.length > 0 && (
-            <ul className="grid max-h-[50dvh] gap-1 overflow-y-auto" aria-label="Models found">
+            <ul className="grid max-h-[52dvh] gap-1 overflow-y-auto" aria-label="Models found">
               {search.data.map((m) => (
                 <li key={m.id}>
                   <button
@@ -181,10 +256,19 @@ export function HuggingFaceBrowser({ onClose }: { onClose: () => void }) {
                   </button>
                 </li>
               ))}
+              {search.data.length >= limit && limit < 100 && (
+                <li>
+                  <Button type="button" variant="outline" className="w-full" loading={search.isFetching} onClick={() => setLimit(Math.min(100, limit + 30))}>
+                    Show more
+                  </Button>
+                </li>
+              )}
             </ul>
           )}
         </>
       )}
+        </div>
+      </div>
     </>
   )
 }
@@ -251,38 +335,63 @@ function SpeechRegistry({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** The uses of a model that chats or reads words: its files are shown as GGUF models and a snapshot. */
+const wordUses = ['chat', 'vision', 'hearing', 'embedding', 'rerank', 'draft', 'projector']
+
+/** How a repository is downloaded when not file by file: its snapshot, as a 3D model, or whole. */
+type Way = 'snapshot' | '3d' | 'whole'
+
 /**
- * A repository: its GGUF files as models (or a picture or video model's files), and its snapshot for vLLM and SGLang, which
- * downloads alone (opened from Snapshots, it comes first and is said when there is none).
+ * A repository: what can be done with it here, then what it offers to download. A 3D model of an engine the studio has comes
+ * with every file that needs; a chat model as its GGUF files or its snapshot for vLLM and SGLang; a picture or video model, a
+ * LoRA or an upscaler by its files; and anything whole, to keep it in the library.
  */
-function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { id: string; media?: boolean; snapshots?: boolean; onBack: () => void; onClose: () => void }) {
+function RepoView({ id, kind, onBack, onClose }: { id: string; kind: string; onBack: () => void; onClose: () => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const repo = useQuery({ queryKey: ['admin', 'hf', 'repo', id], queryFn: ({ signal }) => api<HfRepo>(`/api/admin/models/hf/repo?id=${encodeURIComponent(id)}`, { signal }) })
   const [picked, setPicked] = useState<string[]>([])
-  // Its snapshot, ticked: downloaded alone, without its GGUF files (the API refuses the two together).
-  const [snap, setSnap] = useState(false)
+  // Downloaded one way or the other: file by file, or as a snapshot, a 3D model or whole (the API refuses them together).
+  const [way, setWay] = useState<Way | null>(null)
   const r = repo.data
+  const uses = (r?.uses ?? []).map((u) => u.id)
+  const words = ['chat', 'snapshot', 'embedding', 'rerank'].includes(kind) || (kind === 'any' && (uses.length === 0 ? !!r?.snapshot || (r?.models.length ?? 0) > 0 : uses.some((u) => wordUses.includes(u))))
+  const media = !words
+  const snapshots = kind === 'snapshot'
+  const upscaler = kind === 'upscaler' || uses.includes('upscaler')
   const shot = !media ? r?.snapshot : null
-  const chosen =
-    snap && shot
-      ? [{ name: `the snapshot of ${id}`, size: shot.size }]
-      : media
-        ? (r?.files ?? []).filter((f) => picked.includes(f.path)).map((f) => ({ name: f.path, size: f.size }))
-        : (r?.models.filter((m) => picked.includes(m.name)) ?? [])
+  const wholes: Record<Way, { name: string; size: number } | null> = {
+    snapshot: shot ? { name: `the snapshot of ${id}`, size: shot.size } : null,
+    '3d': r?.model3d ? { name: `${id} as a 3D model`, size: r.model3d.size } : null,
+    whole: r?.whole ? { name: `all of ${id}`, size: r.whole.size } : null,
+  }
+  const one = way ? wholes[way] : null
+  const chosen = one
+    ? [one]
+    : media
+      ? (r?.files ?? []).filter((f) => picked.includes(f.path)).map((f) => ({ name: f.path, size: f.size }))
+      : (r?.models.filter((m) => picked.includes(m.name)) ?? [])
   const total = chosen.reduce((s, m) => s + m.size, 0)
   const pick = (name: string, on: boolean) => {
-    setSnap(false)
+    setWay(null)
     setPicked(on ? [...picked, name] : picked.filter((x) => x !== name))
+  }
+  const take = (w: Way, on: boolean) => {
+    setWay(on ? w : null)
+    setPicked([])
   }
   // vLLM and SGLang hold the whole model on the GPUs, with room for the cache besides.
   const gpu = r?.gpuForModels ?? null
   const shotFit = shot && gpu !== null ? (shot.size * 1.15 <= gpu ? { label: 'Fits the GPUs', tone: 'success' as const } : { label: 'Too big for the GPUs', tone: 'destructive' as const }) : null
+  const into = way === 'snapshot' ? shot?.path : way === '3d' ? r?.model3d?.folder : upscaler && media && !way ? 'image/upscale' : id
   const start = useMutation({
-    mutationFn: () => api('/api/admin/models/hf/downloads', { body: snap ? { repo: id, snapshot: true } : media ? { repo: id, files: picked } : { repo: id, models: picked } }),
+    mutationFn: () =>
+      api('/api/admin/models/hf/downloads', {
+        body: way === 'snapshot' ? { repo: id, snapshot: true } : way ? { repo: id, as: way } : media ? { repo: id, files: picked, ...(upscaler && { as: 'upscaler' }) } : { repo: id, models: picked },
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['admin', 'hf', 'downloads'] })
-      toast.success('Download started', { description: 'Follow it under Downloads; once it is in, add it as a model.' })
+      toast.success('Download started', { description: way === 'whole' || (upscaler && !way) ? 'Follow it under Downloads.' : 'Follow it under Downloads; once it is in, add it as a model.' })
       onClose()
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -318,14 +427,28 @@ function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { i
         </DialogDescription>
       </DialogHeader>
       {repo.error && <Alert variant="destructive">{errorMessage(repo.error)}</Alert>}
-      {media && r && (r.files ?? []).length === 0 && <Alert>This repository has no files stable-diffusion.cpp reads (GGUF, safetensors, ckpt).</Alert>}
-      {media && r && (r.files ?? []).length > 0 && (
+      {r?.uses && r.uses.length > 0 && <UseBadges uses={r.uses} />}
+      {r?.here && <Alert variant={r.here.state === 'runs' ? 'success' : r.here.state === 'none' ? 'warning' : undefined}>{r.here.text}</Alert>}
+      {r?.model3d && (
+        <WayOption
+          label="As a 3D model"
+          detail={`${r.model3d.files} files · ${bytes(r.model3d.size)} · about ${r.model3d.gpuMb.toLocaleString()} MB of GPU memory as it works${r.model3d.from.length > 1 ? ` · with settings from ${r.model3d.from.slice(1).join(', ')}` : ''}`}
+          path={r.model3d.folder}
+          there={r.model3d.inLibrary}
+          checked={way === '3d'}
+          onChange={(on) => take('3d', on)}
+        />
+      )}
+      {media && r && !r.here && (r.files ?? []).length === 0 && <Alert>This repository has no files stable-diffusion.cpp reads (GGUF, safetensors, ckpt).</Alert>}
+      {media && r && !r.model3d && (r.files ?? []).length > 0 && (
         <fieldset className="grid gap-1.5">
           <legend className="mb-1 text-sm font-medium">Files</legend>
-          <p className="mb-1 text-xs text-muted-foreground">
-            A picture or video model is its diffusion model, its text encoders and its decoder (VAE): pick the ones it needs (one quantisation of each). Encoders and
-            decoders often come from other repositories.
-          </p>
+          {!r.here && (
+            <p className="mb-1 text-xs text-muted-foreground">
+              A picture or video model is its diffusion model, its text encoders and its decoder (VAE): pick the ones it needs (one quantisation of each). Encoders and
+              decoders often come from other repositories.
+            </p>
+          )}
           <ul className="grid max-h-[45dvh] gap-1.5 overflow-y-auto" aria-label="Files of the repository">
             {(r.files ?? []).map((f) => (
               <li key={f.path}>
@@ -338,12 +461,12 @@ function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { i
                     className="mt-0.5 size-3.5 shrink-0 accent-primary outline-none"
                     checked={picked.includes(f.path)}
                     disabled={f.inLibrary}
-                    onChange={(e) => setPicked(e.target.checked ? [...picked, f.path] : picked.filter((x) => x !== f.path))}
+                    onChange={(e) => pick(f.path, e.target.checked)}
                   />
                   <span className="grid min-w-0 flex-1 gap-0.5">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-xs [overflow-wrap:anywhere]">{f.path}</span>
-                      <Badge variant="outline">{f.role}</Badge>
+                      {!r.here && <Badge variant="outline">{f.role}</Badge>}
                       {f.inLibrary && <Badge variant="success">In the library</Badge>}
                     </span>
                     <span className="text-xs text-muted-foreground">{bytes(f.size)}</span>
@@ -358,39 +481,15 @@ function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { i
         <Alert>This repository has no snapshot vLLM or SGLang can load: no safetensors weights with a config.json at its root.{r.models.length > 0 ? ' Its GGUF files run on llama.cpp, and on vLLM or SGLang more slowly.' : ''}</Alert>
       )}
       {shot && (
-        <fieldset className="grid gap-1.5">
-          <legend className="mb-1 text-sm font-medium">Snapshot</legend>
-          <label
-            aria-label="Snapshot for vLLM and SGLang"
-            className={cn(
-              'flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
-              shot.inLibrary && 'cursor-default',
-            )}
-          >
-            <input
-              type="checkbox"
-              className="mt-0.5 size-3.5 shrink-0 accent-primary outline-none"
-              checked={snap}
-              disabled={shot.inLibrary}
-              onChange={(e) => {
-                setSnap(e.target.checked)
-                setPicked([])
-              }}
-            />
-            <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="font-medium">Snapshot for vLLM and SGLang</span>
-                {shot.inLibrary && <Badge variant="success">In the library</Badge>}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {shot.files} files · {bytes(shot.size)}
-                {shot.skipped > 0 ? ` · leaves out ${bytes(shot.skipped)} neither engine reads (original/ and metal/ copies, GGUF files, other formats)` : ''}
-              </span>
-              <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{shot.path}/</span>
-            </span>
-            {shotFit && <Badge variant={shotFit.tone}>{shotFit.label}</Badge>}
-          </label>
-        </fieldset>
+        <WayOption
+          label="Snapshot for vLLM and SGLang"
+          detail={`${shot.files} files · ${bytes(shot.size)}${shot.skipped > 0 ? ` · leaves out ${bytes(shot.skipped)} neither engine reads (original/ and metal/ copies, GGUF files, other formats)` : ''}`}
+          path={`${shot.path}/`}
+          there={shot.inLibrary}
+          checked={way === 'snapshot'}
+          onChange={(on) => take('snapshot', on)}
+          badge={shotFit && <Badge variant={shotFit.tone}>{shotFit.label}</Badge>}
+        />
       )}
       {!media && !snapshots && r && r.models.length === 0 && !r.snapshot && <Alert>This repository has no GGUF files.</Alert>}
       {!media && r && r.models.length > 0 && (
@@ -440,6 +539,16 @@ function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { i
           </ul>
         </fieldset>
       )}
+      {r?.whole && !r.model3d && (
+        <WayOption
+          label={`Keep all of it in the library`}
+          detail={`${r.whole.files} files · ${bytes(r.whole.size)}: its weights and settings, without its code`}
+          path={`${r.whole.path}/`}
+          there={r.whole.inLibrary}
+          checked={way === 'whole'}
+          onChange={(on) => take('whole', on)}
+        />
+      )}
       <DialogFooter className="items-center">
         {chosen.length > 0 && <span className="text-sm text-muted-foreground sm:mr-auto">{bytes(total)} to download</span>}
         <Button type="button" variant="outline" onClick={onClose}>
@@ -450,9 +559,9 @@ function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { i
           disabled={chosen.length === 0}
           loading={start.isPending}
           onClick={async () => {
-            const into = `into the model library${snap && shot ? ` (${shot.path}/)` : ''}${r?.license ? `, under its licence (${r.license})` : ''}`
+            const where = `into the model library (${into}/)${r?.license ? `, under its licence (${r.license})` : ''}`
             const gated = r?.gated ? ' It is gated: the account of HF_TOKEN must have accepted its terms on huggingface.co.' : ''
-            if (await confirm({ title: `Download ${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} files`}?`, description: `${bytes(total)} from huggingface.co/${id} ${into}.${gated}`, confirm: 'Download' }))
+            if (await confirm({ title: `Download ${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} files`}?`, description: `${bytes(total)} from huggingface.co/${id} ${where}.${gated}`, confirm: 'Download' }))
               start.mutate()
           }}
         >
@@ -463,8 +572,32 @@ function RepoView({ id, media = false, snapshots = false, onBack, onClose }: { i
   )
 }
 
+/** One way to take a repository as a whole, ticked: what comes with it and where it goes. */
+function WayOption({ label, detail, path, there, checked, onChange, badge }: { label: string; detail: string; path: string; there: boolean; checked: boolean; onChange: (on: boolean) => void; badge?: React.ReactNode }) {
+  return (
+    <label
+      aria-label={label}
+      className={cn(
+        'flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
+        there && 'cursor-default',
+      )}
+    >
+      <input type="checkbox" className="mt-0.5 size-3.5 shrink-0 accent-primary outline-none" checked={checked} disabled={there} onChange={(e) => onChange(e.target.checked)} />
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="font-medium">{label}</span>
+          {there && <Badge variant="success">In the library</Badge>}
+        </span>
+        <span className="text-xs text-muted-foreground">{detail}</span>
+        <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{path}</span>
+      </span>
+      {badge}
+    </label>
+  )
+}
+
 /** Downloads from Hugging Face: how far each is, how fast, and when done, adding it as a model. */
-export function DownloadsCard({ onAdd }: { onAdd: (source: ModelSource) => void }) {
+export function DownloadsCard({ onAdd, onAdd3d }: { onAdd: (source: ModelSource) => void; onAdd3d: (source: Source3d) => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const list = useQuery({
@@ -502,7 +635,12 @@ export function DownloadsCard({ onAdd }: { onAdd: (source: ModelSource) => void 
                   {{ queued: 'Waiting', running: 'Downloading', paused: 'Paused', done: 'Done', failed: 'Failed' }[d.state]}
                 </Badge>
                 <span className="ml-auto flex gap-1">
-                  {d.state === 'done' && (model || d.kind === 'speech') && (
+                  {d.state === 'done' && d.model3d && (
+                    <Button size="sm" variant="outline" onClick={() => onAdd3d(d.model3d!)}>
+                      <Plus /> Add as a 3D model
+                    </Button>
+                  )}
+                  {d.state === 'done' && !d.model3d && !d.part && (model || d.kind === 'speech') && (
                     <Button size="sm" variant="outline" onClick={() => onAdd(model ? { file: model.library } : { speech: d.repo })}>
                       <Plus /> Add as a model
                     </Button>

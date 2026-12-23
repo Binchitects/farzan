@@ -67,7 +67,7 @@ export interface NodeViewProps {
 export const NodeView = memo(function NodeView({ node: n, kind, selected, state, files, onDrag, onLink, onMenu, onParam, onOpen }: NodeViewProps) {
   const closed = n.params[CLOSED] === '1'
   const off = n.params[OFF] === '1'
-  const made = state?.items?.map((id) => files?.[id]).filter((f) => !!f) ?? []
+  const made = (state?.items ?? []).flatMap((id) => (files?.[id] ? [{ ...files[id], id }] : []))
   const preview = made.length > 0 || !!state?.text
   const colour = n.params[COLOUR] || groupColour[kind.group] || '#64748b'
   const title = n.params[TITLE] || kind.label
@@ -160,6 +160,13 @@ export const NodeView = memo(function NodeView({ node: n, kind, selected, state,
                   {made.slice(0, 4).map((f) =>
                     f.kind === 'picture' || f.kind === 'vector' ? (
                       <img key={f.attachmentId} src={`/api/chat/attachments/${f.attachmentId}/content`} alt="" className="size-full min-h-0 object-contain" />
+                    ) : f.kind === 'model' && f.thumb ? (
+                      <span key={f.attachmentId} className="relative block size-full min-h-0">
+                        <img src={`/api/media/items/${f.id}/thumb`} alt="" className="size-full object-contain" />
+                        <span className="absolute right-1 bottom-1 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px]">
+                          <Box className="size-3" /> Turn it in 3D
+                        </span>
+                      </span>
                     ) : f.kind === 'video' ? (
                       <video key={f.attachmentId} src={`/api/chat/attachments/${f.attachmentId}/content`} muted loop autoPlay playsInline className="size-full min-h-0 object-contain" />
                     ) : (

@@ -180,7 +180,7 @@ public static class GraphEndpoints
         // What was made, as the page shows it: each item's kind and file.
         var made = nodes.Values.SelectMany(n => n.Items ?? []).Distinct().ToList();
         var files = made.Count == 0 ? [] : await db.MediaItems.AsNoTracking().Where(i => i.OwnerId == r.OwnerId && made.Contains(i.Id))
-            .Select(i => new { i.Id, i.Kind, i.AttachmentId }).ToDictionaryAsync(i => i.Id, i => new { i.Kind, i.AttachmentId }, ct);
+            .Select(i => new { i.Id, i.Kind, i.AttachmentId, Thumb = i.Thumb != null }).ToDictionaryAsync(i => i.Id, i => new { i.Kind, i.AttachmentId, i.Thumb }, ct);
         return new
         {
             r.Id, r.GraphId, r.Target, r.Fresh, r.CreatedAt, r.FinishedAt, files,

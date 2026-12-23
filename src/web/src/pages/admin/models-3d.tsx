@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage, holds, type Me } from '@/lib/api'
+import type { Source3d } from './huggingface'
 
 interface Row3d {
   name: string
@@ -45,7 +46,7 @@ const key = ['admin', 'models', '3d']
 const howLong = (s: number) => (s < 90 ? `${s} s` : `${Math.round(s / 60)} min`)
 
 /** Admin → Models → 3D models: the library the studio, the chat tool and /v1/3d/generations make models from, and which one is the default. */
-export function Models3dCard() {
+export function Models3dCard({ adding, onAdded }: { adding?: Source3d | null; onAdded?: () => void } = {}) {
   const me = useOutletContext<Me>()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
@@ -63,6 +64,10 @@ export function Models3dCard() {
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
+  const close = () => {
+    setDialog(null)
+    onAdded?.()
+  }
   if (!view.data) return null
   const { studio, engines, folders, models, freeMb } = view.data
   const mayAdd = holds(me, 'models.add')
@@ -147,19 +152,29 @@ export function Models3dCard() {
           ))}
         </ul>
       </CardContent>
-      <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>
+      <Dialog open={dialog !== null || !!adding} onOpenChange={(o) => !o && close()}>
         <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-xl">
-          {dialog !== null && <Form3d key={dialog === 'add' ? 'add' : dialog.name} saved={dialog === 'add' ? null : dialog} engines={engines} folders={folders} onClose={() => setDialog(null)} onSaved={changed} />}
+          {(dialog !== null || adding) && (
+            <Form3d
+              key={adding ? adding.folder : dialog === 'add' || dialog === null ? 'add' : dialog.name}
+              saved={adding || dialog === 'add' ? null : dialog}
+              from={adding ?? null}
+              engines={engines}
+              folders={folders}
+              onClose={close}
+              onSaved={changed}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </Card>
   )
 }
 
-function Form3d({ saved, engines, folders, onClose, onSaved }: { saved: Row3d | null; engines: View3d['engines']; folders: string[]; onClose: () => void; onSaved: () => void }) {
-  const [name, setName] = useState(saved?.name ?? '')
-  const [engine, setEngine] = useState(saved?.engine ?? engines.find((e) => e.available)?.id ?? '')
-  const [folder, setFolder] = useState(saved?.folder ?? '')
+function Form3d({ saved, from, engines, folders, onClose, onSaved }: { saved: Row3d | null; from: Source3d | null; engines: View3d['engines']; folders: string[]; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(saved?.name ?? from?.name ?? '')
+  const [engine, setEngine] = useState(saved?.engine ?? from?.engine ?? engines.find((e) => e.available)?.id ?? '')
+  const [folder, setFolder] = useState(saved?.folder ?? from?.folder ?? '')
   const [gpuMb, setGpuMb] = useState(saved?.gpuMb.own ? String(saved.gpuMb.amount) : '')
   const [seconds, setSeconds] = useState(saved?.seconds.own ? String(saved.seconds.amount) : '')
   const [price, setPrice] = useState(saved?.unitPrice.own ? String(saved.unitPrice.amount) : '')
@@ -215,7 +230,7 @@ function Form3d({ saved, engines, folders, onClose, onSaved }: { saved: Row3d | 
           </SelectContent>
         </Select>
       </Field>
-      <Field label="Folder in the library" hint="Under studio/ in the model library.">
+      <Field label="Folder in the library" hint="Under studio/ in the model library. Find on Hugging Face (above) puts a 3D model there with all its files.">
         <Input value={folder} onChange={(e) => setFolder(e.target.value)} list="folders-3d" placeholder="studio/my-model" required />
         <datalist id="folders-3d">
           {folders.map((f) => (

@@ -142,7 +142,7 @@ public sealed class HuggingFaceTests(AppFixture app) : IDisposable
         var asked = app.HuggingFace.Searches.Last();
         Assert.Contains("pipeline_tag=text-to-image", asked, StringComparison.Ordinal);
         Assert.DoesNotContain("filter=gguf", asked, StringComparison.Ordinal);
-        await admin.JsonAsync(await admin.GetAsync("/api/admin/models/hf/search?q=qwen"));
+        await admin.JsonAsync(await admin.GetAsync("/api/admin/models/hf/search?q=qwen&kind=chat"));
         Assert.Contains("filter=gguf", app.HuggingFace.Searches.Last(), StringComparison.Ordinal);
 
         // Its files, by what their names say they are; a README is none of them.
@@ -234,5 +234,95 @@ public sealed class HuggingFaceTests(AppFixture app) : IDisposable
         Assert.False(broken.Complete);
         Assert.Contains("model-00002-of-00002.safetensors", broken.Why, StringComparison.Ordinal);
         Assert.Null(library.Snapshot("../outside"));
+    }
+
+    [Fact]
+    public async Task Every_type_of_model_is_searched_for_with_words_or_without()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var kinds = (await admin.JsonAsync(await admin.GetAsync("/api/admin/models/hf/kinds"))).EnumerateArray().Select(k => k.GetProperty("id").GetString()!).ToList();
+        Assert.Equal(["any", "chat", "snapshot", "embedding", "rerank", "image", "image_edit", "lora", "controlnet", "upscaler", "encoder", "vae", "cutout", "video", "image_video", "make3d", "text3d", "refine3d", "tts",
+            "stt", "music"], kinds);
+
+        async Task<List<string>> Asked(string query)
+        {
+            app.HuggingFace.Searches.Clear();
+            Assert.True((await admin.JsonAsync(await admin.GetAsync("/api/admin/models/hf/search?" + query))).GetArrayLength() > 0);
+            return [.. app.HuggingFace.Searches.Select(Uri.UnescapeDataString)];
+        }
+        // A type Hugging Face has a filter for: its own, with the words, or none to see the first ones.
+        Assert.Equal(["?sort=downloads&direction=-1&limit=30&search=triposg&pipeline_tag=image-to-3d"], await Asked("q=triposg&kind=make3d"));
+        Assert.Equal(["?sort=trendingScore&direction=-1&limit=60&pipeline_tag=image-to-3d"], await Asked("kind=make3d&order=trendingScore&limit=60"));
+        // Everything: no filter at all (a repository with no pipeline and no GGUF file is found too).
+        Assert.Equal(["?sort=downloads&direction=-1&limit=30&search=triposg"], await Asked("q=triposg"));
+        // A type it has none for: by the names its repositories have, and the words alone.
+        var refine = await Asked("q=mesh&kind=refine3d");
+        Assert.Contains(refine, x => x.Contains("search=mesh detailgen3d", StringComparison.Ordinal));
+        Assert.Contains(refine, x => x.EndsWith("search=mesh", StringComparison.Ordinal));
+        Assert.DoesNotContain(await Asked("kind=refine3d"), x => !x.Contains("search=", StringComparison.Ordinal));
+        foreach (var kind in kinds)
+        {
+            Assert.NotEmpty(await Asked("kind=" + kind));
+        }
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.GetAsync("/api/admin/models/hf/search?q=x1&kind=nope"));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.GetAsync("/api/admin/models/hf/search?q=x1&order=nope"));
+    }
+
+    [Fact]
+    public async Task A_3D_model_of_an_engine_here_is_downloaded_with_all_it_needs_and_another_is_said_to_have_none()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        Task<JsonElement> Repo(string id) => admin.JsonAsync(admin.GetAsync($"/api/admin/models/hf/repo?id={id}").Result);
+
+        // Another owner's model in TripoSG's format: known by its settings, fetched into its own folder without its code.
+        var shape = await Repo(FakeHuggingFace.Shape3dRepo);
+        Assert.Equal(("triposg", "studio/3d--acme--Fine-Shapes", 9, false), (shape.GetProperty("model3d").GetProperty("engine").GetString(), shape.GetProperty("model3d").GetProperty("folder").GetString(),
+            shape.GetProperty("model3d").GetProperty("files").GetInt32(), shape.GetProperty("model3d").GetProperty("inLibrary").GetBoolean()));
+        Assert.Equal("runs", shape.GetProperty("here").GetProperty("state").GetString());
+        var made = await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.Shape3dRepo, @as = "3d" });
+        await StatusAssert.Is(HttpStatusCode.Created, made);
+        var done = await DownloadAsync(admin, (await admin.JsonAsync(made)).GetProperty("id").GetGuid());
+        Assert.Equal("done", done.GetProperty("state").GetString());
+        Assert.Equal(("triposg", "studio/3d--acme--Fine-Shapes", "Fine-Shapes"), (done.GetProperty("model3d").GetProperty("engine").GetString(), done.GetProperty("model3d").GetProperty("folder").GetString(),
+            done.GetProperty("model3d").GetProperty("name").GetString()));
+        Assert.False(File.Exists(Path.Combine(_library, "studio/3d--acme--Fine-Shapes/run.py")));
+        Assert.True((await Repo(FakeHuggingFace.Shape3dRepo)).GetProperty("model3d").GetProperty("inLibrary").GetBoolean());
+        // Added from it: nothing is missing.
+        await StatusAssert.Is(HttpStatusCode.Created, await admin.PostAsync("/api/admin/models/3d", new { name = "Fine-Shapes", engine = "triposg", folder = "studio/3d--acme--Fine-Shapes" }));
+        var row = (await admin.JsonAsync(await admin.GetAsync("/api/admin/models/3d"))).GetProperty("models").EnumerateArray().Single(m => m.GetProperty("name").GetString() == "Fine-Shapes");
+        Assert.Equal(0, row.GetProperty("missing").GetArrayLength());
+
+        // TripoSR takes its picture reader's settings from another repository: both are fetched, into one folder.
+        var sr = await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.TripoSrRepo, @as = "3d" });
+        await StatusAssert.Is(HttpStatusCode.Created, sr);
+        var rows = (await admin.JsonAsync(await admin.GetAsync("/api/admin/models/hf/downloads"))).EnumerateArray().Select(d => (Repo: d.GetProperty("repo").GetString(), Id: d.GetProperty("id").GetGuid())).ToList();
+        foreach (var (_, id) in rows.Where(r => r.Repo is FakeHuggingFace.TripoSrRepo or FakeHuggingFace.DinoRepo))
+        {
+            Assert.Equal("done", (await DownloadAsync(admin, id)).GetProperty("state").GetString());
+        }
+        Assert.All(new[] { "config.yaml", "model.ckpt", "dino/config.json" }, file => Assert.True(File.Exists(Path.Combine(_library, "studio/triposr", file)), file));
+
+        // A 3D model no engine here reads: said plainly, refused as a 3D model, and kept whole when asked (its weights and settings, no code).
+        var other = await Repo(FakeHuggingFace.Other3dRepo);
+        Assert.Equal(JsonValueKind.Null, other.GetProperty("model3d").ValueKind);
+        Assert.Equal("none", other.GetProperty("here").GetProperty("state").GetString());
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.Other3dRepo, @as = "3d" }));
+        Assert.Equal(3, other.GetProperty("whole").GetProperty("files").GetInt32());
+        var kept = await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.Other3dRepo, @as = "whole" });
+        Assert.Equal("done", (await DownloadAsync(admin, (await admin.JsonAsync(kept)).GetProperty("id").GetGuid())).GetProperty("state").GetString());
+        Assert.True(File.Exists(Path.Combine(_library, FakeHuggingFace.Other3dRepo, "ckpts/voxels.json")));
+        Assert.False(File.Exists(Path.Combine(_library, FakeHuggingFace.Other3dRepo, "app.py")));
+
+        // An upscaler goes with the others, by its own name, and one of that name from elsewhere is not written over.
+        var sharp = await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.UpscalerRepo, @as = "upscaler", files = new[] { "weights/sharp_x4.safetensors" } });
+        await StatusAssert.Is(HttpStatusCode.Created, sharp);
+        Assert.True((await DownloadAsync(admin, (await admin.JsonAsync(sharp)).GetProperty("id").GetGuid())).GetProperty("part").GetBoolean());
+        var at = Path.Combine(_library, "image/upscale/sharp_x4.safetensors");
+        Assert.True(File.Exists(at));
+        await File.WriteAllTextAsync(at, "another");
+        await StatusAssert.Is(HttpStatusCode.Conflict, await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.UpscalerRepo, @as = "upscaler", files = new[] { "weights/sharp_x4.safetensors" } }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/admin/models/hf/downloads", new { repo = FakeHuggingFace.UpscalerRepo, @as = "code" }));
     }
 }

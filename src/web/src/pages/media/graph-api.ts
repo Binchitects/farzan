@@ -85,7 +85,7 @@ export interface GraphRun {
   error: string | null
   nodes: Record<string, NodeRun>
   /** What each made item is: its kind and file. */
-  files: Record<string, { kind: string; attachmentId: string }>
+  files: Record<string, { kind: string; attachmentId: string; thumb?: boolean }>
 }
 
 export const nodeKindsQuery = queryOptions({ queryKey: ['media', 'graph-nodes'], queryFn: ({ signal }) => api<NodeKind[]>('/api/media/graphs/nodes', { signal }), staleTime: 300_000 })

@@ -46,9 +46,9 @@ public sealed record HfSnapshot(long Size, IReadOnlyList<HfFile> Files, long Ski
 
 /// <summary>A repository's details: its revision, licence, what GGUF says of the model, its GGUF files grouped as models, and its snapshot for vLLM.</summary>
 public sealed record HfRepo(string Id, string Sha, bool Gated, string? License, string? Architecture, long? Parameters, int? Context,
-    long Downloads, long Likes, string? LastModified, IReadOnlyList<HfGguf> Models, IReadOnlyList<HfFile> Weights, HfSnapshot? Snapshot = null);
+    long Downloads, long Likes, string? LastModified, IReadOnlyList<HfGguf> Models, IReadOnlyList<HfFile> Weights, HfSnapshot? Snapshot = null, IReadOnlyList<HfFile>? Files = null, string? PipelineTag = null, IReadOnlyList<string>? Tags = null);
 
-/// <summary>Hugging Face's API: searching GGUF models and snapshots, a repository's files, and downloading one (with resume).</summary>
+/// <summary>Hugging Face's API: searching every type of model, a repository's files, and downloading one (with resume).</summary>
 public sealed partial class HuggingFace(HttpClient http, IOptionsMonitor<HuggingFaceOptions> options)
 {
     private string Base => options.CurrentValue.BaseUrl.TrimEnd('/');
@@ -97,21 +97,42 @@ public sealed partial class HuggingFace(HttpClient http, IOptionsMonitor<Hugging
         ? "This repository is gated: accept its terms on huggingface.co, and set a token of that account (HF_TOKEN, Settings → Model)."
         : "This repository is gated: accept its terms on huggingface.co with the account whose token is set (HF_TOKEN).";
 
+    /// <summary>The orders a search can be in, by the names Hugging Face gives them.</summary>
+    public static readonly IReadOnlyList<string> Orders = ["downloads", "trendingScore", "likes", "lastModified"];
+
     /// <summary>
-    /// Repositories matching the words, most downloaded first: GGUF ones for llama.cpp's chat models, those with safetensors
-    /// for a snapshot (vLLM's and SGLang's), or those of a pipeline (text-to-image, text-to-video) for picture and video
-    /// models, in any format stable-diffusion.cpp reads.
+    /// Repositories of a type (<see cref="HfKinds"/>) matching the words, or its first ones when there are none. A type Hugging
+    /// Face has no reliable filter for is found by the names its repositories have; the words alone are looked for too, last.
     /// </summary>
-    public async Task<IReadOnlyList<HfModel>> SearchAsync(string query, CancellationToken ct, string? pipeline = null, bool snapshots = false)
+    public async Task<IReadOnlyList<HfModel>> SearchAsync(HfKind kind, string words, CancellationToken ct, string order = "downloads", int limit = 30)
     {
-        var filter = pipeline is not null ? $"&pipeline_tag={Uri.EscapeDataString(pipeline)}" : snapshots ? "&filter=safetensors" : "&filter=gguf";
-        var url = $"{Base}/api/models?search={Uri.EscapeDataString(query)}{filter}&sort=downloads&direction=-1&limit=30";
-        var list = await GetJsonAsync(url, ct) as JsonArray ?? [];
-        return [.. list.OfType<JsonObject>().Select(m => new HfModel(
-            m["id"]?.GetValue<string>() ?? "", Long(m["downloads"]), Long(m["likes"]), m["lastModified"]?.GetValue<string>() ?? m["createdAt"]?.GetValue<string>(),
-            m["gated"] is JsonValue g && (g.TryGetValue<bool>(out var b) ? b : g.TryGetValue<string>(out var s) && s.Length > 0),
-            m["pipeline_tag"]?.GetValue<string>(), [.. (m["tags"] as JsonArray ?? []).Select(t => t?.GetValue<string>() ?? "").Where(t => t.Length > 0).Take(12)]))];
+        async Task<IReadOnlyList<HfModel>> Ask(string search, string? filter)
+        {
+            var url = $"{Base}/api/models?sort={order}&direction=-1&limit={limit}" + (search.Length > 0 ? $"&search={Uri.EscapeDataString(search)}" : "") + (filter is null ? "" : "&" + filter);
+            var list = await GetJsonAsync(url, ct) as JsonArray ?? [];
+            return [.. list.OfType<JsonObject>().Select(m => new HfModel(
+                m["id"]?.GetValue<string>() ?? "", Long(m["downloads"]), Long(m["likes"]), m["lastModified"]?.GetValue<string>() ?? m["createdAt"]?.GetValue<string>(),
+                IsGated(m), m["pipeline_tag"]?.GetValue<string>(), TagsOf(m, 12)))];
+        }
+        if (kind.Names is not { } names)
+        {
+            return await Ask(words, kind.Filter);
+        }
+        var found = await Task.WhenAll(names.Select(n => Ask($"{words} {n}".Trim(), null)));
+        var named = found.SelectMany(x => x).DistinctBy(m => m.Id).ToList();
+        IEnumerable<HfModel> ordered = order switch
+        {
+            "likes" => named.OrderByDescending(m => m.Likes),
+            "lastModified" => named.OrderByDescending(m => m.LastModified, StringComparer.Ordinal),
+            _ => named.OrderByDescending(m => m.Downloads),
+        };
+        var alone = words.Length > 0 ? await Ask(words, null) : [];
+        return [.. ordered.Concat(alone).DistinctBy(m => m.Id).Take(limit)];
     }
+
+    private static bool IsGated(JsonObject m) => m["gated"] is JsonValue g && (g.TryGetValue<bool>(out var b) ? b : g.TryGetValue<string>(out var s) && s.Length > 0);
+
+    private static List<string> TagsOf(JsonObject m, int most) => [.. (m["tags"] as JsonArray ?? []).Select(t => t?.GetValue<string>() ?? "").Where(t => t.Length > 0).Take(most)];
 
     /// <summary>A repository: its current revision and its GGUF files as models.</summary>
     public async Task<HfRepo> RepoAsync(string id, CancellationToken ct)
@@ -122,11 +143,38 @@ public sealed partial class HuggingFace(HttpClient http, IOptionsMonitor<Hugging
         }
         var (info, sha, files) = await TreeAsync(id, ct);
         var gguf = info["gguf"] as JsonObject;
-        return new HfRepo(id, sha, info["gated"] is JsonValue g && (g.TryGetValue<bool>(out var b) ? b : g.TryGetValue<string>(out var s) && s.Length > 0),
+        return new HfRepo(id, sha, IsGated(info),
             info["cardData"]?["license"]?.ToString(), gguf?["architecture"]?.GetValue<string>(), gguf?["total"] is { } total ? Long(total) : null,
             gguf?["context_length"] is { } ctx ? (int)Long(ctx) : null, Long(info["downloads"]), Long(info["likes"]), info["lastModified"]?.GetValue<string>(),
             Group(files), [.. files.Where(f => Weights.Any(e => f.Path.EndsWith(e, StringComparison.OrdinalIgnoreCase))).OrderBy(f => f.Path, StringComparer.Ordinal)],
-            SnapshotOf(files));
+            SnapshotOf(files), files, info["pipeline_tag"]?.GetValue<string>(), TagsOf(info, 40));
+    }
+
+    /// <summary>What a repository's model is made of besides its weights: its settings and its words. Never code: a file here is data.</summary>
+    private static readonly string[] Settings = [".json", ".yaml", ".yml", ".txt", ".model", ".tiktoken", ".jinja", ".toml"];
+
+    /// <summary>The other weight formats, kept with a repository taken whole.</summary>
+    private static readonly string[] OtherWeights = [".bin", ".pt", ".onnx", ".npz", ".onnx_data"];
+
+    /// <summary>A repository taken whole: its weights in every format, its settings and its licence, without code, pictures or the hidden files.</summary>
+    public static IReadOnlyList<HfFile> WholeOf(IReadOnlyList<HfFile> files) =>
+        [.. files.Where(f => !f.Path.Split('/').Any(p => p.StartsWith('.'))
+                && (Weights.Concat(Settings).Concat(OtherWeights).Any(e => f.Path.EndsWith(e, StringComparison.OrdinalIgnoreCase))
+                    || System.IO.Path.GetFileNameWithoutExtension(f.Path) is "LICENSE" or "LICENCE" or "NOTICE"))
+            .OrderBy(f => f.Path, StringComparer.Ordinal)];
+
+    /// <summary>A small text file of a repository (its settings), or null when it is not there or is larger than <paramref name="most"/> bytes.</summary>
+    public async Task<string?> TextAsync(string repo, string revision, HfFile file, CancellationToken ct, int most = 256 * 1024)
+    {
+        if (file.Size > most)
+        {
+            return null;
+        }
+        using var res = await OpenAsync(repo, revision, file.Path, 0, ct);
+        await using var body = await res.Content.ReadAsStreamAsync(ct);
+        var buffer = new byte[most];
+        var n = await body.ReadAtLeastAsync(buffer, most, throwOnEndOfStream: false, ct);
+        return System.Text.Encoding.UTF8.GetString(buffer, 0, n);
     }
 
     /// <summary>The files of a snapshot vLLM loads: weights, config, tokenizer and chat template.</summary>

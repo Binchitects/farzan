@@ -33,7 +33,7 @@ import { Models3dCard } from './models-3d'
 import { type SavedModel } from './model-form'
 import { WorkingHours } from './model-hours'
 import { DefaultModelsCard } from './default-models'
-import { DownloadsCard, HuggingFaceBrowser } from './huggingface'
+import { DownloadsCard, HuggingFaceBrowser, type Source3d } from './huggingface'
 import { bytes, cacheLine, summary, type ModelProfile, type TokenCache } from './model-profile'
 import { ServersSection } from './servers'
 import { ToolModePicker, type ModelTools } from './tool-mode'
@@ -174,6 +174,8 @@ export function ModelsPage() {
   // The one dialog that adds and edits every kind of model.
   const [dialog, setDialog] = useState<ModelDialogOpen | null>(null)
   const [hf, setHf] = useState(false)
+  // A 3D model downloaded, being added to the studio's.
+  const [add3d, setAdd3d] = useState<Source3d | null>(null)
   // Each change is its part of models.manage (models.load apart): offered only to who holds it.
   const me = useOutletContext<Me>()
   const may: ModelPowers = {
@@ -215,7 +217,7 @@ export function ModelsPage() {
         </Alert>
       )}
       <DefaultModelsCard />
-      <DownloadsCard onAdd={(source) => setDialog({ add: source })} />
+      <DownloadsCard onAdd={(source) => setDialog({ add: source })} onAdd3d={setAdd3d} />
       {small?.warning && (
         <Alert variant="warning" className="mb-4" title="The model for small steps">
           {small.warning}
@@ -229,7 +231,7 @@ export function ModelsPage() {
           chatModels={[...new Set(models.data.models.filter((m) => (m.mode ?? 'chat') === 'chat').map((m) => m.name))]}
         />
       )}
-      <Models3dCard />
+      <Models3dCard adding={add3d} onAdded={() => setAdd3d(null)} />
       <ServersSection onChanged={() => queryClient.invalidateQueries({ queryKey: ['admin', 'models'] })} />
       <div className="stagger grid gap-4 xl:grid-cols-2 min-[2200px]:grid-cols-3">
         {models.data.models.map((m) => (
@@ -263,7 +265,7 @@ export function ModelsPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={hf} onOpenChange={setHf}>
-        <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-2xl">{hf && <HuggingFaceBrowser onClose={() => setHf(false)} />}</DialogContent>
+        <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-4xl">{hf && <HuggingFaceBrowser onClose={() => setHf(false)} />}</DialogContent>
       </Dialog>
     </>
   )

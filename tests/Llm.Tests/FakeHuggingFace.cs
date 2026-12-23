@@ -65,6 +65,30 @@ public sealed class FakeHuggingFace : HttpMessageHandler
         ["README.md"] = Encoding.UTF8.GetBytes("# Laya"),
     };
 
+    /// <summary>A 3D model in TripoSG's format from another owner (with code, a picture and a hidden file beside it), one in a format no engine reads, TripoSR and what it takes from another repository.</summary>
+    public const string Shape3dRepo = "acme/Fine-Shapes", Other3dRepo = "acme/Voxels-4B", TripoSrRepo = "stabilityai/TripoSR", DinoRepo = "facebook/dino-vitb16", UpscalerRepo = "acme/Sharp-ESRGAN";
+
+    private static readonly byte[] Settings = Encoding.UTF8.GetBytes("{}");
+
+    public static readonly Dictionary<string, (string Pipeline, Dictionary<string, byte[]> Files)> Others = new()
+    {
+        [Shape3dRepo] = ("image-to-3d", new()
+        {
+            ["model_index.json"] = Encoding.UTF8.GetBytes("""{"_class_name": "TripoSGPipeline"}"""), ["feature_extractor_dinov2/preprocessor_config.json"] = Settings,
+            ["image_encoder_dinov2/config.json"] = Settings, ["image_encoder_dinov2/model.safetensors"] = Content("dinov2", 5_000), ["scheduler/scheduler_config.json"] = Settings,
+            ["transformer/config.json"] = Settings, ["transformer/diffusion_pytorch_model.safetensors"] = Content("shape", 9_000), ["vae/config.json"] = Settings,
+            ["vae/diffusion_pytorch_model.safetensors"] = Content("vae", 4_000), ["run.py"] = Settings, ["assets/example.png"] = Settings, [".gitattributes"] = Settings, ["LICENSE"] = Settings,
+        }),
+        // The same files, for another pipeline: not this engine's.
+        [Other3dRepo] = ("image-to-3d", new()
+        {
+            ["model_index.json"] = Encoding.UTF8.GetBytes("""{"_class_name": "VoxelPipeline"}"""), ["ckpts/voxels.safetensors"] = Content("voxels", 7_000), ["ckpts/voxels.json"] = Settings, ["app.py"] = Settings,
+        }),
+        [TripoSrRepo] = ("image-to-3d", new() { ["config.yaml"] = Encoding.UTF8.GetBytes("backbone_cls: tsr.models.transformer.Transformer1D"), ["model.ckpt"] = Content("sr", 6_000) }),
+        [DinoRepo] = ("image-feature-extraction", new() { ["config.json"] = Encoding.UTF8.GetBytes("""{"model_type": "vit"}"""), ["pytorch_model.bin"] = Content("dino", 8_000) }),
+        [UpscalerRepo] = ("image-to-image", new() { ["weights/sharp_x4.safetensors"] = Content("sharp", 3_000), ["README.md"] = Settings }),
+    };
+
     /// <summary>A request for this file is cut off after this many bytes, once.</summary>
     public (string File, int After)? CutOnce { get; set; }
 
@@ -123,6 +147,22 @@ public sealed class FakeHuggingFace : HttpMessageHandler
             }
             var from = request.Headers.Range?.Ranges.First().From ?? 0;
             return new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = new ByteArrayContent(snap[(int)from..]) };
+        }
+        foreach (var (id, (pipeline, held)) in Others)
+        {
+            if (path == $"/api/models/{id}")
+            {
+                return Json(new { id, sha = Sha, gated = false, downloads = 10, likes = 2, pipeline_tag = pipeline, tags = new[] { pipeline }, cardData = new { license = "mit" } });
+            }
+            if (path == $"/api/models/{id}/tree/{Sha}")
+            {
+                return Json(held.Select(f => f.Value.Length > 1_000
+                    ? (object)new { type = "file", path = f.Key, size = 134, lfs = new { oid = Hash(f.Value), size = f.Value.Length } } : new { type = "file", path = f.Key, size = f.Value.Length }));
+            }
+            if (path.StartsWith($"/{id}/resolve/{Sha}/", StringComparison.Ordinal) && held.TryGetValue(path[$"/{id}/resolve/{Sha}/".Length..], out var one))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(one) };
+            }
         }
         if (path == $"/api/models/{LayaRepo}")
         {

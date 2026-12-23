@@ -41,6 +41,9 @@ def load(kind: str, path: str, device: str):
         image_tokenizer.hf_hub_download = lambda repo_id, filename: os.path.join(path, "dino", filename)
         cfg = OmegaConf.load(os.path.join(path, "config.yaml"))
         OmegaConf.resolve(cfg)
+        # A model's settings name the classes it is built of: only TripoSR's own, as anything else named there would run.
+        if other := [v for k, v in _named(cfg) if not str(v).startswith("tsr.")]:
+            raise ValueError(f"This model's config.yaml names code that is not TripoSR's ({other[0]}): it is not loaded.")
         model = TSR(cfg)
         state = torch.load(os.path.join(path, "model.ckpt"), map_location="cpu", weights_only=True)
         model.load_state_dict(_renamed(state, model.state_dict()))
@@ -49,6 +52,15 @@ def load(kind: str, path: str, device: str):
     from triposg.pipelines.pipeline_triposg import TripoSGPipeline
 
     return TripoSGPipeline.from_pretrained(path, local_files_only=True).to(device, torch.float16)
+
+
+def _named(cfg):
+    """Every class a settings file names (its keys ending in _cls), at any depth."""
+    for key, value in cfg.items():
+        if str(key).endswith("_cls"):
+            yield key, value
+        elif hasattr(value, "items"):
+            yield from _named(value)
 
 
 # The image encoder's weights are saved under the names Transformers 4 gave them; Transformers 5 names them these.

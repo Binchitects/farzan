@@ -28,6 +28,16 @@ public static class ModelUses
     public static readonly ModelUse Hearing = new("hearing", "Hears audio", "With its audio projector chosen as the chat model's.");
     public static readonly ModelUse Draft = new("draft", "Drafts for another model", "Turn on drafting for its model, and choose it there.");
     public static readonly ModelUse Projector = new("projector", "Lets a model see or hear", "Choose it as a chat model's projector (mmproj).");
+    public static readonly ModelUse Make3d = new("make3d", "Makes 3D models", "Admin → Models → 3D models, when the studio has an engine for it: open it to see.");
+    public static readonly ModelUse Refine3d = new("refine3d", "Refines or paints 3D models", "It works on a 3D model already made: open it to see whether the studio has an engine for it.");
+    public static readonly ModelUse Lora = new("lora", "LoRA", "An addition to another model: it changes what that model makes.");
+    public static readonly ModelUse ControlNet = new("controlnet", "ControlNet", "It makes a picture model follow a pose, edges or depth.");
+    public static readonly ModelUse Upscaler = new("upscaler", "Enlarges pictures", "The picture server's upscalers: the studio's Enlarge works with them.");
+    public static readonly ModelUse Vae = new("vae", "A picture or video model's decoder", "Admin → Models → Add a picture or video model: choose it as its decoder (vae).");
+    public static readonly ModelUse Music = new("music", "Makes music and sounds", "The studio makes music with ACE-Step.");
+    public static readonly ModelUse Cutout = new("cutout", "Finds objects in pictures", "The studio cuts out with BiRefNet and finds things with CLIPSeg.");
+
+    private static readonly string[] Refiners = ["detailgen3d", "ultrashape", "meshanything", "hunyuan3d-2.1-paint", "-paint", "3d-texture", "3d_texture"];
 
     /// <summary>
     /// The language models' architectures that picture and video models read their prompts with (stable-diffusion.cpp's
@@ -107,12 +117,40 @@ public static class ModelUses
             case "text-to-video" or "image-to-video":
                 Add(Video);
                 break;
-            case "text-to-speech" or "text-to-audio":
+            case "text-to-speech":
                 Add(Speech);
+                break;
+            case "text-to-audio":
+                Add(Music);
+                break;
+            case "image-segmentation" or "mask-generation":
+                Add(Cutout);
+                break;
+            case "image-to-3d" or "text-to-3d" when !Refiners.Any(r => name.Contains(r, StringComparison.Ordinal)):
+                Add(Make3d);
                 break;
             case "automatic-speech-recognition":
                 Add(Transcription);
                 break;
+        }
+        // A LoRA or a ControlNet says it is for making pictures; it makes none by itself.
+        var words = name.Split('/')[^1].Split('-', '_', '.');
+        if (tagged.Contains("lora") || words.Contains("lora") || words.Contains("loras") || tagged.Contains("controlnet") || name.Contains("controlnet", StringComparison.Ordinal))
+        {
+            uses.RemoveAll(u => u.Id is "image" or "image_edit" or "video");
+            Add(tagged.Contains("controlnet") || name.Contains("controlnet", StringComparison.Ordinal) ? ControlNet : Lora);
+        }
+        if (name.Contains("esrgan", StringComparison.Ordinal) || name.Contains("upscal", StringComparison.Ordinal))
+        {
+            Add(Upscaler);
+        }
+        if (words.Contains("vae") || name.Contains("taesd", StringComparison.Ordinal))
+        {
+            Add(Vae);
+        }
+        if (Refiners.Any(r => name.Contains(r, StringComparison.Ordinal)))
+        {
+            Add(Refine3d);
         }
         if (tagged.Contains("sentence-transformers") || name.Contains("embed", StringComparison.Ordinal))
         {
@@ -123,6 +161,10 @@ public static class ModelUses
             Add(Rerank);
         }
         // A text encoder of a picture model, as a GGUF: a language model too when it is one (Qwen2.5-VL, Qwen3), so it chats.
+        if (name.Contains("umt5", StringComparison.Ordinal) || name.Contains("t5xxl", StringComparison.Ordinal) || name.Contains("t5-v1_1", StringComparison.Ordinal))
+        {
+            Add(TextEncoder);
+        }
         if (name.Contains("text-encoder", StringComparison.Ordinal) || name.Contains("text_encoder", StringComparison.Ordinal) || name.Contains("te-", StringComparison.Ordinal) && tagged.Contains("gguf"))
         {
             Add(TextEncoder);

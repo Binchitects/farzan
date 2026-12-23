@@ -31,6 +31,14 @@ public sealed class ModelUsesTests
         Assert.Equal(["embedding"], Ids(ModelUses.Of("nomic-ai/nomic-embed-text-v1.5-GGUF", "sentence-similarity", ["gguf", "sentence-transformers"])));
         Assert.Equal(["image"], Ids(ModelUses.Of("black-forest-labs/FLUX.2-klein", "text-to-image", [])));
         Assert.Equal(["video"], Ids(ModelUses.Of("Wan-AI/Wan2.2-TI2V-5B", "text-to-video", [])));
+        Assert.Equal(["make3d"], Ids(ModelUses.Of("VAST-AI/TripoSG", "image-to-3d", [])));
+        Assert.Equal(["refine3d"], Ids(ModelUses.Of("VAST-AI/DetailGen3D", null, [])));
+        Assert.Equal(["lora"], Ids(ModelUses.Of("org/Pixel-LoRA", "text-to-image", ["lora"])));
+        Assert.Equal(["image"], Ids(ModelUses.Of("org/Explorations", "text-to-image", [])));
+        Assert.Equal(["controlnet"], Ids(ModelUses.Of("xinsir/controlnet-canny-sdxl-1.0", "text-to-image", ["controlnet"])));
+        Assert.Equal(["upscaler"], Ids(ModelUses.Of("Comfy-Org/Real-ESRGAN", null, [])));
+        Assert.Equal(["vae"], Ids(ModelUses.Of("stabilityai/sdxl-vae", null, [])));
+        Assert.Equal(["text_encoder"], Ids(ModelUses.Of("google/umt5-xxl", null, [])));
         Assert.Equal(["speech"], Ids(ModelUses.Of("hexgrad/Kokoro-82M", "text-to-speech", [])));
         Assert.Equal(["transcription"], Ids(ModelUses.Of("openai/whisper-large-v3-turbo", "automatic-speech-recognition", [])));
         Assert.Equal(["chat"], Ids(ModelUses.Of("someone/mystery-GGUF", null, ["gguf"])));

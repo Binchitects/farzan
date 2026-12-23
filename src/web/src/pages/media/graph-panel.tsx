@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Play, Square } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, Suspense, lazy } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import type { GraphNode, GraphRun, NodeKind, NodeRun, NodeSetting } from './graph-api'
 import { estimate } from './graph-model'
 import { mediaConfigQuery, mediaItemsQuery, thumbUrl, type Shown } from './media-api'
+
+const ModelViewer = lazy(() => import('../chat/model-viewer'))
 
 const fileUrl = (attachmentId: string) => `/api/chat/attachments/${attachmentId}/content`
 
@@ -26,9 +28,20 @@ export function Made({ run, node, large }: { run: GraphRun; node: NodeRun; large
         if (file.kind === 'picture' || file.kind === 'vector') return <img key={id} src={fileUrl(file.attachmentId)} alt="" className={cn('w-full rounded-md border object-contain', large ? 'max-h-[70vh]' : 'max-h-64')} />
         if (file.kind === 'video') return <video key={id} src={fileUrl(file.attachmentId)} controls className={cn('w-full rounded-md border', large ? 'max-h-[70vh]' : 'max-h-64')} />
         if (file.kind === 'sound') return <audio key={id} src={fileUrl(file.attachmentId)} controls className="w-full" />
+        if (file.kind === 'model')
+          return (
+            <div key={id} className="grid gap-1">
+              <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
+                <ModelViewer url={fileUrl(file.attachmentId)} fileName="The 3D model" />
+              </Suspense>
+              <a href={fileUrl(file.attachmentId)} download className="text-sm underline">
+                Download the 3D model
+              </a>
+            </div>
+          )
         return (
           <a key={id} href={fileUrl(file.attachmentId)} download className="text-sm underline">
-            Download the {file.kind === 'model' ? '3D model' : 'file'}
+            Download the file
           </a>
         )
       })}
