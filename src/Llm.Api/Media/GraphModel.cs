@@ -161,7 +161,7 @@ public static class GraphModel
         new("inpaint", "Change a part", "Picture", [In(Picture), In(Picture, "mask"), Words(), Loras], Out(Picture), [Prompt, Seed, .. Drawing("picturemodel")],
             MediaJob.Edit, "imagegen", 25, 12000, About: "Draws again only where a mask is white, as your words say (inpainting)."),
         new("extend", "Extend a picture", "Picture", [In(Picture), Words(), Loras], Out(Picture),
-            [Prompt, Num("left", "Left", 0, 1, 0.05, "0"), Num("right", "Right", 0, 1, 0.05, "0"), Num("top", "Above", 0, 1, 0.05, "0"), Num("bottom", "Below", 0, 1, 0.05, "0"), Seed, .. Drawing("picturemodel")],
+            [Prompt with { Hint = "All that is in the larger picture, the part you have too. Empty: the words the picture was made with." }, Num("left", "Left", 0, 1, 0.05, "0"), Num("right", "Right", 0, 1, 0.05, "0"), Num("top", "Above", 0, 1, 0.05, "0"), Num("bottom", "Below", 0, 1, 0.05, "0"), Seed, .. Drawing("picturemodel")],
             MediaJob.Edit, "imagegen", 25, 12000, About: "Draws what is beyond the picture's edges (outpainting). A side's share of the picture: 0.5 is half as much again."),
         new("lora", "Add a LoRA", "Picture", [In(Lora, required: false)], Out(Lora), [new("lora", "LoRA", "lora"), Num("weight", "How strongly", -2, 2, 0.05, "1")], null, null, 0, 0,
             About: "A style or a character added to the model that makes a picture or clip. Link several one after another."),

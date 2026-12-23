@@ -31,7 +31,7 @@ public sealed record MediaJobRequest(string? Action, string? Prompt, Guid? Sourc
     string? Style = null, string? Trace = null, string? Format = null, int? Side = null, int? Fps = null, string? Background = null, double? Length = null,
     string? Animate = null, string? Model = null, long? Seed = null, string? Negative = null, string? Detail = null, int? Faces = null,
     double? Pace = null, double? Variation = null, int? Steps = null, double? Cfg = null, string? Sampler = null, string? Scheduler = null,
-    IReadOnlyList<SdServer.Lora>? Loras = null, double? Refine = null, double? RefineStrength = null, string? Upscaler = null, IReadOnlyList<Guid>? More = null);
+    IReadOnlyList<SdServer.Lora>? Loras = null, double? Refine = null, double? RefineStrength = null, string? Upscaler = null, IReadOnlyList<Guid>? More = null, bool Extend = false);
 
 public sealed record MediaUpload(Guid AttachmentId);
 
@@ -430,7 +430,7 @@ public static class MediaEndpoints
             {
                 return No(400, "mask", $"The painted picture could not be read: {ex.Message}.");
             }
-            painted = new Painted(picture, mask);
+            painted = new Painted(picture, mask, body.Extend);
         }
         var more = body.More?.Distinct().ToList() ?? [];
         if (more.Count > 3 || more.Count > 0 && (action != MediaJob.Edit || painted is not null))

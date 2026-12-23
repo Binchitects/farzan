@@ -168,9 +168,10 @@ downloads them (Admin → Models → Find on Hugging Face → LoRAs) or puts the
 was made for.
 
 **Masks.** White is the part to change. **Change a part** draws again only what the mask marks, as your
-words say; **Extend a picture** draws what is beyond its edges. Both give the picture model the picture
-as its reference and keep every pixel outside the mask as it was: they need a model that edits (such as
-FLUX.2-klein), and where the new part meets the old depends on the model: try another seed.
+words say, with the picture as the model's reference: it needs a model that edits (such as FLUX.2-klein).
+**Extend a picture** draws what is beyond its edges: say all that is in the larger picture, or leave the
+words empty for those it was made with. Both keep every pixel outside the mask as it was. Where the new
+part meets the old depends on the model: try another seed.
 
 **Editing.** Drag from the list, or **double-click** the canvas (or **Space**) and type a node's name;
 let go of a line on the empty canvas to add a node that takes it. A node's settings are on the node

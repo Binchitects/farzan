@@ -56,10 +56,10 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
 
     /// <summary>
     /// Pictures from the picture model: from words; from <paramref name="start"/> a little different (<paramref name="strength"/>,
-    /// 0 to 1: how far from it); or <paramref name="references"/> changed as the words say.
+    /// 0 to 1: how far from it); or <paramref name="references"/> changed as the words say. With <paramref name="mask"/>, only where it is white is drawn.
     /// </summary>
     public async Task<IReadOnlyList<byte[]>> PicturesAsync(MediaControl.Model model, string prompt, int width, int height, int count, CancellationToken ct,
-        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null, long? seed = null, Extra? extra = null)
+        string? start = null, double? strength = null, IReadOnlyList<string>? references = null, Func<int, int, Task>? steps = null, long? seed = null, Extra? extra = null, string? mask = null)
     {
         var m = model.Row;
         extra ??= new Extra();
@@ -89,6 +89,10 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         {
             body["init_image"] = start;
             body["strength"] = Math.Clamp(strength ?? 0.6, 0.05, 1.0);
+            if (mask is not null)
+            {
+                body["mask_image"] = mask;
+            }
         }
         if (references is { Count: > 0 })
         {

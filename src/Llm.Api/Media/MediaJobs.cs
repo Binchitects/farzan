@@ -14,7 +14,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Llm.Api.Media;
 
 /// <summary>A painted edit's two pictures from the page, the same size: the picture as it was drawn there, and where it was painted (white).</summary>
-public sealed record Painted(byte[] Picture, byte[] Mask);
+/// <param name="Beyond">What is white is beyond the picture's edges: drawn new, to go with the rest, not changed by reference.</param>
+public sealed record Painted(byte[] Picture, byte[] Mask, bool Beyond = false);
 
 /// <summary>
 /// The media studio's work, in the background: each job checks the person's credit, room, daily pictures and safeguards,
@@ -372,7 +373,19 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                         break;
                     case MediaJob.Edit:
                         await PhaseAsync(db, job, "Changing it");
-                        if (painted is not null)
+                        if (painted is { Beyond: true })
+                        {
+                            // Drawn from noise where the mask is white, the rest held as it is at each step: a reference with a filler
+                            // in it comes back with its filler. All that is a little white is drawn, then blended by the soft mask.
+                            var original = Png.Decode(painted.Picture);
+                            var mask = Png.Decode(painted.Mask);
+                            var (tw, th) = DrawSize(original.Width, original.Height);
+                            var drawn = (await server.PicturesAsync(model, prompt, tw, th, 1, ct, start: SdServer.DataUrl(Png.Encode(Png.Resize(original, tw, th))), strength: 1,
+                                mask: SdServer.DataUrl(Png.Encode(Png.Resize(Png.Hard(mask), tw, th))), steps: Steps(db, job), seed: Seed(options), extra: extra))[0];
+                            var blended = Png.Blend(original, Png.Resize(Png.Decode(drawn), original.Width, original.Height), mask);
+                            results.Add((Png.Encode(blended), "image/png", blended.Width, blended.Height, null));
+                        }
+                        else if (painted is not null)
                         {
                             // Only the painted part and some of what is around it, drawn again by reference (what this model does well)
                             // at a size it works well at; put back in its place, and only the painted part kept, its edge soft.

@@ -373,6 +373,11 @@ public sealed class GraphTests(AppFixture app)
             Assert.Equal(("anime", 1.5), (made["hires"]!["upscaler"]!.GetValue<string>(), made["hires"]!["scale"]!.GetValue<double>()));
             Assert.All(drawn.Skip(1), d => Assert.Null(d["lora"]));
             Assert.Contains(drawn, d => d["ref_images"]?.AsArray().Count == 2);
+            // What is beyond the edges is drawn by a mask, not by reference: a filler in a reference comes back as it is.
+            var beyond = Assert.Single(drawn, d => d["mask_image"] is not null);
+            Assert.Null(beyond["ref_images"]);
+            Assert.NotNull(beyond["init_image"]);
+            Assert.Equal((1.0, "the same scene goes on, natural and seamless"), (beyond["strength"]!.GetValue<double>(), beyond["prompt"]!.GetValue<string>()));
             Assert.Equal(["mask_found", "paint_picture", "paint_mask", "extend_picture", "extend_mask"], studio.Asked.Where(a => a.Path == "/v1/pixels").Select(a => a.Body!["op"]!.GetValue<string>()));
             Assert.Equal("the sky", studio.Asked.Single(a => a.Path == "/v1/segment").Body!["labels"]![0]!.GetValue<string>());
 

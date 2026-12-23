@@ -536,7 +536,10 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         }
         if (node.Type == "extend")
         {
-            words = $"Fill the blurred part around the picture so that all of it is one sharp, seamless picture.{(words.Length > 0 ? " " + words : "")}";
+            // The model draws the whole scene's words where it is new: the picture's own, when none are said.
+            words = words.Length > 0 ? words
+                : await db.MediaItems.AsNoTracking().Where(i => i.Id == picture && i.OwnerId == me.Id && i.Action == MediaJob.Make).Select(i => i.Prompt).SingleOrDefaultAsync() is { Length: > 0 } own ? own
+                : "the same scene goes on, natural and seamless";
         }
         var loras = (inputs.GetValueOrDefault("lora")?.Text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split(' ', 2))
             .Select(l => new SdServer.Lora(l[^1], double.TryParse(l[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var weight) ? weight : 1)).ToList();
@@ -549,7 +552,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             Model: Setting("model") is { Length: > 0 } model ? model : null, Seed: Number("seed") is { } seed and >= 0 ? (long)seed : null,
             Negative: Said("negative"), Detail: Said("detail"), Faces: Number("faces") is { } f ? (int)Math.Clamp(f, 0, 10_000_000) : null,
             Steps: Number("steps") is { } st ? (int)Math.Clamp(st, 1, 100) : null, Cfg: Number("cfg"), Sampler: Said("sampler"), Scheduler: Said("scheduler"),
-            Loras: loras.Count > 0 ? loras : null, Refine: Number("refine"), RefineStrength: Number("refineStrength"), Upscaler: Said("upscaler"), More: more.Count > 0 ? more : null);
+            Loras: loras.Count > 0 ? loras : null, Refine: Number("refine"), RefineStrength: Number("refineStrength"), Upscaler: Said("upscaler"), More: more.Count > 0 ? more : null, Extend: node.Type == "extend");
         var modules = sp.GetRequiredService<Operations.Modules>();
         var access = sp.GetRequiredService<AccessService>();
         MediaJob? job = null;

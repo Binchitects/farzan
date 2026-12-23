@@ -394,7 +394,7 @@ def extend_mask(image: Image.Image, params: dict) -> Image.Image:
     left, top, right, bottom = _room(image, params)
     w, h = image.width + left + right, image.height + top + bottom
     # A little of the picture's own edge is drawn again too, so no seam shows.
-    lap = round(max(image.size) * 0.03)
+    lap = round(max(image.size) * 0.05)
     mask = Image.new("L", (w, h), 255)
     ImageDraw.Draw(mask).rectangle((left + (lap if left else 0), top + (lap if top else 0), w - right - 1 - (lap if right else 0), h - bottom - 1 - (lap if bottom else 0)), fill=0)
     return mask.filter(ImageFilter.GaussianBlur(lap / 3)).resize(_paintable(w, h), RESAMPLE).convert("RGB")

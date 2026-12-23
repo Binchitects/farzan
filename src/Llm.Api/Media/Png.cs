@@ -246,6 +246,18 @@ public static class Png
         return crc;
     }
 
+    /// <summary>A mask with no half tones: white wherever it is a little white.</summary>
+    public static Image Hard(Image mask)
+    {
+        var rgba = (byte[])mask.Rgba.Clone();
+        for (var i = 0; i < rgba.Length; i += 4)
+        {
+            rgba[i] = rgba[i + 1] = rgba[i + 2] = rgba[i] > 20 ? (byte)255 : (byte)0;
+            rgba[i + 3] = 255;
+        }
+        return new Image(mask.Width, mask.Height, rgba);
+    }
+
     /// <summary>
     /// The changed picture over the original where the mask is light (its red, 0 to 255: how much of the change), the original
     /// elsewhere: a painted edit changes only what was painted, its edge as soft as the mask's. All three the same size.
