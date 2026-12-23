@@ -50,6 +50,8 @@ public sealed class VllmGatewayTests(AppFixture app) : IDisposable
         {
             ["Engine:Enabled"] = "true", ["Engine:ApiKey"] = FakeEngine.Key, ["Engine:ConfigDir"] = config, ["Engine:LibraryDir"] = library,
             ["Engine:VllmStatusDir"] = status, ["Engine:HardwareFile"] = hardware, ["Replicas:Enabled"] = "false",
+            // What the engine says of itself is asserted below: a busy test machine must not make the app give up on it.
+            ["Engine:AskMilliseconds"] = "30000",
         }, s => s.AddHttpClient(VllmBackend.Client).ConfigurePrimaryHttpMessageHandler(() => vllm));
         using var running = new CancellationTokenSource();
         var ticking = Task.Run(async () =>

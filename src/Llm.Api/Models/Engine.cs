@@ -11,6 +11,9 @@ namespace Llm.Api.Models;
 /// <summary>Configuration section "Engine": llama.cpp in router mode, the vLLM and SGLang engines, and the files the app shares with them.</summary>
 public sealed class EngineOptions
 {
+    /// <summary>How long a request waits for an engine to say how busy it is before it goes on without the word.</summary>
+    public int AskMilliseconds { get; set; } = 500;
+
     /// <summary>False only where no engine runs (tests): the other GPU servers' models still reach the gateway.</summary>
     public bool Enabled { get; set; } = true;
     /// <summary>Whether llama.cpp's router runs (Helm: llamacpp.enabled); false: the models are vLLM's and SGLang's alone.</summary>

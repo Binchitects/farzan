@@ -36,8 +36,8 @@ public sealed partial class EngineRoute
     /// <summary>What the engine said of a model's slots within this long is used as it is.</summary>
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(1);
 
-    /// <summary>How long a request waits for the engine's word on the slots.</summary>
-    private static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(500);
+    /// <summary>How long a request waits for the engine's word on the slots (Engine:AskMilliseconds).</summary>
+    private readonly TimeSpan Quick;
 
     /// <summary>The oldest word of the engine a slot is chosen by.</summary>
     private static readonly TimeSpan Recent = TimeSpan.FromSeconds(5);
@@ -87,6 +87,7 @@ public sealed partial class EngineRoute
     {
         (this.slots, this.engine, this.client, this.gate, this.replicas, this.options, this.clock, this.logger) =
             (slots, engine, client, gate, replicas, options, clock, logger);
+        Quick = TimeSpan.FromMilliseconds(options.Value.AskMilliseconds);
         // Another replica unloaded a model, or let a request for one through: the same here.
         replicas.On(UnloadingTopic, name =>
         {
