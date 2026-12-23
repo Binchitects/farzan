@@ -72,8 +72,12 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
     {
         var readers = await ReadersAsync(user, ct);
         var found = await store.SearchAsync(await embedder.QueryAsync(query, ct), readers, limit * 4, ct, scope);
-        return [.. found.GroupBy(p => p.DocumentId).SelectMany(g => g.Take(2)).OrderByDescending(p => p.Score).Take(limit)];
+        return Best(found, limit);
     }
+
+    /// <summary>The best passages, at most two of one document, best first.</summary>
+    public static List<Passage> Best(IEnumerable<Passage> found, int limit) =>
+        [.. found.GroupBy(p => p.DocumentId).SelectMany(g => g.Take(2)).OrderByDescending(p => p.Score).Take(limit)];
 }
 
 /// <summary>

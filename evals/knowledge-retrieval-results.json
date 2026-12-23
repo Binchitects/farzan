@@ -1,0 +1,75 @@
+{
+  "documents": 86,
+  "passages": 2952,
+  "questions": 740,
+  "ways": {
+    "vector": {
+      "dev": {
+        "n": 451,
+        "section_recall_at_3": 0.831,
+        "section_recall_at_6": 0.867,
+        "section_recall_at_12": 0.882,
+        "section_mrr": 0.772,
+        "document_recall_at_3": 0.849,
+        "document_recall_at_6": 0.891,
+        "document_recall_at_12": 0.916,
+        "median_ms": 76.2
+      },
+      "dev/sentence": {
+        "n": 220,
+        "section_recall_at_3": 0.85,
+        "section_recall_at_6": 0.9,
+        "section_recall_at_12": 0.9,
+        "section_mrr": 0.778,
+        "document_recall_at_3": 0.868,
+        "document_recall_at_6": 0.923,
+        "document_recall_at_12": 0.936,
+        "median_ms": 76.9
+      },
+      "dev/heading": {
+        "n": 231,
+        "section_recall_at_3": 0.814,
+        "section_recall_at_6": 0.835,
+        "section_recall_at_12": 0.866,
+        "section_mrr": 0.767,
+        "document_recall_at_3": 0.831,
+        "document_recall_at_6": 0.861,
+        "document_recall_at_12": 0.896,
+        "median_ms": 75.8
+      },
+      "test": {
+        "n": 289,
+        "section_recall_at_3": 0.851,
+        "section_recall_at_6": 0.893,
+        "section_recall_at_12": 0.917,
+        "section_mrr": 0.785,
+        "document_recall_at_3": 0.893,
+        "document_recall_at_6": 0.934,
+        "document_recall_at_12": 0.962,
+        "median_ms": 77
+      },
+      "test/sentence": {
+        "n": 123,
+        "section_recall_at_3": 0.829,
+        "section_recall_at_6": 0.886,
+        "section_recall_at_12": 0.927,
+        "section_mrr": 0.75,
+        "document_recall_at_3": 0.878,
+        "document_recall_at_6": 0.943,
+        "document_recall_at_12": 0.976,
+        "median_ms": 80.1
+      },
+      "test/heading": {
+        "n": 166,
+        "section_recall_at_3": 0.867,
+        "section_recall_at_6": 0.898,
+        "section_recall_at_12": 0.91,
+        "section_mrr": 0.81,
+        "document_recall_at_3": 0.904,
+        "document_recall_at_6": 0.928,
+        "document_recall_at_12": 0.952,
+        "median_ms": 75.1
+      }
+    }
+  }
+}
