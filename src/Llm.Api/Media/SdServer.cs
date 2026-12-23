@@ -109,33 +109,34 @@ public sealed class SdServer(IHttpClientFactory http, MediaControl media)
         return pictureHeight > pictureWidth * 1.1 ? (tall, wide) : pictureWidth > pictureHeight * 1.1 ? (wide, tall) : (tall + (wide - tall) / 3 / 16 * 16, tall + (wide - tall) / 3 / 16 * 16);
     }
 
-    /// <summary>Whether the picture server has an upscaler (a model in its upscalers' folder).</summary>
-    public async Task<bool> CanEnlargeAsync(CancellationToken ct)
-    {
-        try
-        {
-            var c = await http.CreateClient(Client).GetFromJsonAsync<JsonObject>(MediaModels.ImageUrl + "/sdcpp/v1/capabilities", ct);
-            return c?["features"]?["upscale"]?.GetValue<bool>() == true
-                || (c?["upscalers"] as JsonArray ?? []).Any(u => u?["image_upscale"]?.GetValue<bool>() == true);
+    /// <summary>
+    /// The server has no address for enlarging: it runs a script (its DGL), and this one loads the upscaler, enlarges the
+    /// picture and gives it back as a JPEG (a PNG that large is tens of megabytes), with no script written into the file.
+    /// </summary>
+    private const string EnlargeScript = $$"""
+        fn main(input_image) {
+            model = load_upscaler("{{MediaModels.UpscalerDir}}/{{MediaModels.Upscaler}}")
+            pixels = image::decode(input_image, channels = 3)
+            return {image = image::encode(upscale(model, pixels), format = "jpeg", quality = 92, metadata = "")}
         }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException or TaskCanceledException && !ct.IsCancellationRequested)
-        {
-            return false;
-        }
-    }
+        """;
 
-    /// <summary>A picture four times as large, by the picture server's upscaler (no generation: quick, answered at once), as a JPEG (a PNG that large is tens of megabytes).</summary>
+    /// <summary>A picture four times as large, by the picture server's upscaler (no generation: quick), as a JPEG.</summary>
     public async Task<(byte[] Jpeg, int Width, int Height)> EnlargeAsync(MediaControl.Model model, byte[] image, CancellationToken ct)
     {
         media.Touch(model.Name);
-        using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.ImageUrl + "/sdcpp/v1/upscale",
-            new JsonObject { ["image"] = DataUrl(image), ["repeats"] = 1, ["output_format"] = "jpeg", ["output_compression"] = 92 }, ct);
-        var body = await res.Content.ReadFromJsonAsync<JsonObject>(ct);
-        if (!res.IsSuccessStatusCode || body?["images"]?[0]?["b64_json"]?.GetValue<string>() is not { } b64)
+        var result = await JobAsync(model, "dgl/jobs", new JsonObject
         {
-            throw new SdException(ErrorOf(body) ?? $"the picture server answered HTTP {(int)res.StatusCode}");
+            ["source"] = EnlargeScript,
+            ["inputs"] = new JsonObject { ["input_image"] = new JsonObject { ["type"] = "bytes", ["value"] = Convert.ToBase64String(image) } },
+        }, null, ct);
+        if (result["media"]?[0]?["b64_json"]?.GetValue<string>() is not { } b64)
+        {
+            throw new SdException("the picture server sent no picture");
         }
-        return (Convert.FromBase64String(b64), body["width"]?.GetValue<int>() ?? 0, body["height"]?.GetValue<int>() ?? 0);
+        var jpeg = Convert.FromBase64String(b64);
+        var (w, h) = Png.SizeOf(jpeg) ?? throw new SdException("the picture server sent something that is not a picture");
+        return (jpeg, w, h);
     }
 
     private static JsonObject SampleParams(Llm.Core.Models.MediaModel m, int? steps, double? cfg, double? shift, string? sampler)

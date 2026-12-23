@@ -120,6 +120,11 @@ public sealed class VectorTests(AppFixture app)
         var file = await b.GetAsync($"/api/media/items/{id}/svg");
         Assert.Equal("image/svg+xml", file.Content.Headers.ContentType?.MediaType);
         Assert.Contains("sandbox", file.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        // The same drawing by its file's own address (a graph's result shows it so): the drawing, not an empty text.
+        var byFile = await b.GetAsync($"/api/chat/attachments/{item.GetProperty("attachmentId").GetGuid()}/content");
+        Assert.Equal("image/svg+xml", byFile.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("sandbox", byFile.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        Assert.Contains("<svg", await byFile.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         // Drawn and animated in one go: the words' picture drawn, then moving as they say (its first version still).
         var moving = First(await DoneAsync(f, b, new { action = "draw", prompt = "a sun over hills, the sun spins" }));

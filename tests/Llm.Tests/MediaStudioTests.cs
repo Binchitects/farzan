@@ -96,6 +96,7 @@ public sealed class MediaStudioTests(AppFixture app)
         private readonly ConcurrentDictionary<string, JsonObject> _jobs = new();
         private int _next;
         private readonly ConcurrentDictionary<string, bool> _drawing = new();
+        private readonly ConcurrentDictionary<string, string> _enlarged = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -116,14 +117,16 @@ public sealed class MediaStudioTests(AppFixture app)
                     _jobs[id] = body;
                     answer = new JsonObject { ["poll_url"] = $"/sdcpp/v1/jobs/{id}" };
                     break;
-                case "/sdcpp/v1/upscale":
-                    var image = Png.Decode(Convert.FromBase64String(body["image"]!.GetValue<string>().Split(',')[1]));
-                    Assert.Equal("jpeg", body["output_format"]!.GetValue<string>());
-                    var big = Jpeg.Encode(Solid(image.Width * 4, image.Height * 4, 0, 255, 0));
-                    answer = new JsonObject
-                    {
-                        ["images"] = new JsonArray(new JsonObject { ["b64_json"] = Convert.ToBase64String(big) }), ["width"] = image.Width * 4, ["height"] = image.Height * 4,
-                    };
+                case "/sdcpp/v1/dgl/jobs":
+                    Assert.Contains($"load_upscaler(\"{MediaModels.UpscalerDir}/{MediaModels.Upscaler}\")", body["source"]!.GetValue<string>());
+                    var sent = Png.Decode(Convert.FromBase64String(body["inputs"]!["input_image"]!["value"]!.GetValue<string>()));
+                    var big = Jpeg.Encode(Solid(sent.Width * 4, sent.Height * 4, 0, 255, 0));
+                    var script = "dgl" + Interlocked.Increment(ref _next).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    _enlarged[script] = Convert.ToBase64String(big);
+                    answer = new JsonObject { ["poll_url"] = $"/sdcpp/v1/jobs/{script}" };
+                    break;
+                case var p when _enlarged.TryGetValue(p.Split('/')[^1], out var made):
+                    answer = new JsonObject { ["status"] = "completed", ["result"] = new JsonObject { ["media"] = new JsonArray(new JsonObject { ["b64_json"] = made }) } };
                     break;
                 default:
                     var asked = path.Split('/')[^1];
@@ -699,6 +702,11 @@ public sealed class MediaStudioTests(AppFixture app)
                 (made.GetProperty("action").GetString(), made.GetProperty("model").GetString(), made.GetProperty("contentType").GetString()));
             var id = made.GetProperty("id").GetGuid();
             await StatusAssert.Is(HttpStatusCode.OK, await b.GetAsync($"/api/media/items/{id}/thumb"));
+            // The model itself, as the viewer and a graph's result fetch it (it has no text: not an empty answer).
+            var glb = await b.GetAsync($"/api/chat/attachments/{made.GetProperty("attachmentId").GetGuid()}/content");
+            await StatusAssert.Is(HttpStatusCode.OK, glb);
+            Assert.Equal("application/octet-stream", glb.Content.Headers.ContentType!.MediaType);
+            Assert.NotEmpty(await glb.Content.ReadAsByteArrayAsync());
             var stl = await b.GetAsync($"/api/media/items/{id}/print?millimetres=50");
             Assert.Equal("model/stl", stl.Content.Headers.ContentType!.MediaType);
             Assert.EndsWith(".stl", stl.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);

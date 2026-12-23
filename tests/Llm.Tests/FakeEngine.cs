@@ -121,6 +121,15 @@ public sealed class FakeEngine : HttpMessageHandler
         }
     }
 
+    /// <summary>The model is partway through a load (as the router says for a minute or more), or has just finished one.</summary>
+    public void Set(string model, string status)
+    {
+        lock (_status)
+        {
+            _status[model] = status;
+        }
+    }
+
     public string? StatusOf(string model)
     {
         lock (_status)
@@ -224,10 +233,17 @@ public sealed class FakeEngine : HttpMessageHandler
                         _used.Add(model);
                     }
                     return Json(HttpStatusCode.OK, """{"success":true}""");
+                // As the router: a look at a model that is not loaded loads it, unless the request says not to.
+                case "/slots" when model is not null && _status.GetValueOrDefault(model) == "unloaded"
+                    && System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["autoload"] != "false":
+                    _status[model] = "loaded";
+                    _used.Add(model);
+                    goto case "/slots-of";
                 case "/slots" when model is not null && _status.GetValueOrDefault(model) == "loaded":
+                case "/slots-of":
                     // Its slots, as its preset sets them; the busy ones as the test says.
-                    var busy = BusySlots.GetValueOrDefault(model) ?? [];
-                    return Json(HttpStatusCode.OK, new JsonArray([.. Enumerable.Range(0, SlotCounts.GetValueOrDefault(model, ParallelOf(model)))
+                    var busy = BusySlots.GetValueOrDefault(model!) ?? [];
+                    return Json(HttpStatusCode.OK, new JsonArray([.. Enumerable.Range(0, SlotCounts.GetValueOrDefault(model!, ParallelOf(model!)))
                         .Select(i => (JsonNode)new JsonObject { ["id"] = i, ["is_processing"] = busy.Contains(i), ["n_ctx"] = 8192 })]).ToJsonString());
                 case "/models/unload" when model is not null && _status.ContainsKey(model):
                     if (SlowStop && _status[model] == "loaded")

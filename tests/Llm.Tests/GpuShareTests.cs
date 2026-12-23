@@ -317,6 +317,39 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
     }
 
     [Fact]
+    public async Task A_job_waits_for_a_chat_model_still_loading_before_it_reads_the_free_memory()
+    {
+        await using var s = await NewAsync();
+        using var deadline = new CancellationTokenSource(Deadline);
+        // Given back after the last job, and loading: its memory is not taken yet, so the free memory looks like enough.
+        app.Engine.Set(Chat, "loading");
+        var read = 0;
+        Task<long?> Free(CancellationToken _)
+        {
+            read++;
+            return Task.FromResult<long?>(app.Engine.StatusOf(Chat) == "unloaded" ? 20000 : app.Engine.StatusOf(Chat) == "loading" ? 20000 : 3500);
+        }
+        var listed = app.Engine.CallsTo("/models");
+        var holding = s.Gpu.HoldStudioAsync("ACE-Step", 10000, Free, () => Task.CompletedTask, deadline.Token);
+        await UntilAsync(() => app.Engine.CallsTo("/models") >= listed + 2, "the job asks the engine again while the model loads");
+        Assert.False(holding.IsCompleted);
+        Assert.Equal(0, read);
+
+        app.Engine.Set(Chat, "loaded");
+        await using var hold = await holding.WaitAsync(Deadline);
+        Assert.Equal([Chat], hold.Unloaded);
+    }
+
+    [Fact]
+    public async Task A_look_at_a_models_slots_never_loads_it()
+    {
+        await using var s = await NewAsync();
+        app.Engine.Set(Chat, "unloaded");
+        Assert.Null(await s.App.Services.GetRequiredService<Llm.Api.Models.LlamaCppBackend>().CapacityAsync(Chat, Deadline, CancellationToken.None));
+        Assert.Equal("unloaded", app.Engine.StatusOf(Chat));
+    }
+
+    [Fact]
     public async Task A_video_server_decoding_on_the_cpu_is_started_again_on_the_gpu_once_room_is_made()
     {
         await using var s = await NewAsync();

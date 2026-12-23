@@ -225,6 +225,7 @@ public sealed class LlamaCppBackend(IHttpClientFactory http, IOptions<EngineOpti
     /// A loaded model's slots as the engine has them (llama-server's /slots): how many, and which are answering now.
     /// llama-server answers between two batches of its work, so while it reads a long prompt this can take seconds. Null
     /// when the engine does not say within <paramref name="patience"/> (not reachable, the endpoint off, or too busy).
+    /// Never loading it (autoload=false): a model told to unload is listed loaded until it stops, and a look at it would load it again.
     /// </summary>
     public async Task<EngineCapacity?> CapacityAsync(string model, TimeSpan patience, CancellationToken ct)
     {
@@ -232,7 +233,7 @@ public sealed class LlamaCppBackend(IHttpClientFactory http, IOptions<EngineOpti
         quick.CancelAfter(patience);
         try
         {
-            if (await SendAsync(HttpMethod.Get, "/slots?model=" + Uri.EscapeDataString(model), null, quick.Token) is not JsonArray slots)
+            if (await SendAsync(HttpMethod.Get, "/slots?autoload=false&model=" + Uri.EscapeDataString(model), null, quick.Token) is not JsonArray slots)
             {
                 return null;
             }

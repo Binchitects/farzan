@@ -32,6 +32,9 @@ public sealed partial class GpuShare : IDisposable
     /// <summary>How long a job waits for the chat models' memory once they make room, and for its server to stop after it.</summary>
     public static readonly TimeSpan RoomWait = TimeSpan.FromMinutes(1);
 
+    /// <summary>The longest a job waits for a chat model that is still loading.</summary>
+    private static readonly TimeSpan LoadWait = TimeSpan.FromMinutes(10);
+
     /// <summary>What stable-diffusion.cpp needs on the GPU beside its weights' budget (its compute buffers), as SdArgs counts it.</summary>
     public const int ReserveMb = 1024;
 
@@ -167,6 +170,7 @@ public sealed partial class GpuShare : IDisposable
         try
         {
             media.Hold(model.Name);
+            await SettledAsync(model, ct);
             if (options.CurrentValue.Enabled && Short(model) is { } need)
             {
                 await MakeRoomAsync(hold, need, ct);
@@ -192,6 +196,7 @@ public sealed partial class GpuShare : IDisposable
         var hold = new Hold(this, model) { Free = freeMb, Release = release };
         try
         {
+            await SettledAsync(model, ct);
             if (options.CurrentValue.Enabled && needMb > 0 && await freeMb(ct) is { } free && free < needMb)
             {
                 await MakeRoomAsync(hold, needMb, ct);
@@ -202,6 +207,45 @@ public sealed partial class GpuShare : IDisposable
         {
             await hold.DisposeAsync();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// A chat model still loading (given back after the last job, or asked for by a request) holds little of its memory yet,
+    /// so the free memory would look like enough and the job and the model would both run out: waited for first.
+    /// </summary>
+    private async Task SettledAsync(MediaControl.Model model, CancellationToken ct)
+    {
+        if (!options.CurrentValue.Enabled)
+        {
+            return;
+        }
+        // Real time: a model loads in as long as it takes, whatever the app's clock says.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        var gpus = GpusOf(model);
+        var said = false;
+        while (waited.Elapsed < LoadWait)
+        {
+            try
+            {
+                // Only one on the job's GPU (or whose place is not known).
+                var loading = (await engine.ModelsAsync(ct)).Where(m => m.Status == "loading"
+                    && (gpus is not { Count: > 0 } || !state.Places.TryGetValue(m.Name, out var p) || p.PerGpu.Count == 0 || p.PerGpu.Keys.Any(gpus.Contains))).ToList();
+                if (loading.Count == 0)
+                {
+                    return;
+                }
+                if (!said)
+                {
+                    said = true;
+                    Say($"{model.Name} waits for {string.Join(", ", loading.Select(m => m.Name))} to finish loading before the free GPU memory is read.");
+                }
+            }
+            catch (EngineException)
+            {
+                return;
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
         }
     }
 

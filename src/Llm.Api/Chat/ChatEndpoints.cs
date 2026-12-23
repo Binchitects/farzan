@@ -1246,15 +1246,25 @@ public static partial class ChatEndpoints
             http.Response.Headers.XContentTypeOptions = "nosniff";
             return Results.File(a.Data, a.ContentType, enableRangeProcessing: true);
         }
-        if (a.Kind == "image" && a.ContentType == "image/svg+xml")
+        // A drawing: a picture of one, or one made in the studio (a file, with no text that went to a model).
+        var drawing = a.ContentType == "image/svg+xml" && (a.Kind == "image" || a.Text.Length == 0);
+        if (drawing)
         {
             // A drawing (made safe when it was made): opened on its own too, it runs nothing and reaches nothing.
             http.Response.Headers.ContentSecurityPolicy = Vector.SvgSafe.Policy;
             http.Response.Headers.XContentTypeOptions = "nosniff";
         }
-        return a.Kind == "image" && a.Data is not null
-            ? Results.File(a.Data, a.ContentType)
-            : Results.Text(a.Text, "text/plain; charset=utf-8");
+        if ((a.Kind == "image" || drawing) && a.Data is not null)
+        {
+            return Results.File(a.Data, a.ContentType);
+        }
+        // A 3D model has no text to read: it is itself, to save and never to render; not an empty answer.
+        if (a.ContentType.StartsWith("model/", StringComparison.Ordinal) && a.Data is not null)
+        {
+            http.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(a.Data, "application/octet-stream", a.FileName);
+        }
+        return Results.Text(a.Text, "text/plain; charset=utf-8");
     }
 
     /// <summary>
