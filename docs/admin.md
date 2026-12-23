@@ -1337,8 +1337,12 @@ and removed there.
   another model under a running job. Before a job whose model is short of GPU
   memory (by its server's status file: a video model that would decode on the
   CPU, a picture model whose budget is not free), the GPU is lent to it: the
-  idle chat models that are not kept loaded unload (as with **Unload**), it
-  waits for their memory (a minute at most), and a server already running the
+  idle chat models that are not kept loaded unload (as with **Unload**). One
+  that is answering is waited for: its new requests are held meanwhile (the chat
+  says why; an API key is told to try again), the answers under way end, and it
+  unloads (Settings → **Minutes a picture or video waits for a busy chat
+  model**, 10; after that the job runs with what memory there is; 0 holds
+  nothing). The job then waits for their memory (a minute at most), and a server already running the
   model on the CPU starts again, deciding anew where it decodes (measured
   before: a 1-second clip decoded on the CPU took 8.5 minutes, 427 s of them
   decoding). While the GPU is lent no chat model loads: an answer that needs

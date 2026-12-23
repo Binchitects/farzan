@@ -243,6 +243,45 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
     }
 
     [Fact]
+    public async Task A_video_waits_for_a_busy_chat_model_holding_its_new_requests_until_the_answer_under_way_ends()
+    {
+        await using var s = await NewAsync();
+        using var deadline = new CancellationTokenSource(Deadline);
+        // The chat model answers an API key's request (its slot busy).
+        app.Engine.BusySlots[Chat] = [0];
+        await UntilAsync(() => s.Media.StatusOf("videogen") is { FreeMb: 3500 }, "the video server's script says 3,500 MB are free");
+        var holding = s.Gpu.HoldAsync(s.Media.Find(Video)!, deadline.Token);
+        await UntilAsync(() => s.State.HeldForMedia(Chat), "new requests to the busy chat model wait");
+
+        // A new request is held, and says why; an API key is told to come back.
+        var waits = new ConcurrentQueue<string>();
+        var take = Task.Run(async () =>
+        {
+            EngineRoute.Waiting.Value = why =>
+            {
+                waits.Enqueue(why);
+                return Task.CompletedTask;
+            };
+            return await s.Route.TakeAsync(Chat, null, deadline.Token);
+        });
+        await UntilAsync(() => !waits.IsEmpty, "the request says why it waits");
+        Assert.Equal($"A video is waiting for the GPU: your answer starts after it, once {Chat} has finished what it answers now.", waits.First());
+        Assert.Contains("takes no new requests", await s.Route.RoomForKeyAsync(Chat, deadline.Token), StringComparison.Ordinal);
+        Assert.False(holding.IsCompleted || take.IsCompleted);
+        Assert.Equal("loaded", app.Engine.StatusOf(Chat));
+
+        // The answer ends: the model unloads for the video, the held request not keeping it; then it answers that one.
+        app.Engine.BusySlots.Remove(Chat);
+        var hold = await holding.WaitAsync(Deadline);
+        Assert.Equal([Chat], hold.Unloaded);
+        Assert.False(s.State.HeldForMedia(Chat));
+        Assert.False(take.IsCompleted, "the held request went on while the GPU was lent");
+        await hold.DisposeAsync();
+        using var sending = await take.WaitAsync(Deadline);
+        Assert.Equal("loaded", app.Engine.StatusOf(Chat));
+    }
+
+    [Fact]
     public async Task Studio_work_short_of_memory_gets_room_and_the_studio_unloads_its_model_before_the_room_goes_back()
     {
         await using var s = await NewAsync();

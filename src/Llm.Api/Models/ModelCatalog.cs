@@ -422,11 +422,26 @@ public sealed class EngineState(TimeProvider clock)
     /// </summary>
     public Lending? Lent => _lent is { } lent && clock.GetUtcNow() < lent.Until ? lent : null;
 
+    private volatile HashSet<string> _held = [];
+
+    /// <summary>
+    /// Whether new requests to <paramref name="model"/> wait: a picture or video job waits for it to finish what it answers,
+    /// to unload it, and its requests under way end only if no more come.
+    /// </summary>
+    public bool HeldForMedia(string model) => Lent is not null && _held.Contains(model);
+
+    /// <summary>The models whose new requests wait from now (none: empty).</summary>
+    public void HoldForMedia(IEnumerable<string> models) => _held = models.ToHashSet(StringComparer.Ordinal);
+
     /// <summary>The GPU is lent to <paramref name="lending"/>'s job.</summary>
     public void Lend(Lending lending) => _lent = lending;
 
     /// <summary>The GPU is the chat models' again.</summary>
-    public void Return() => _lent = null;
+    public void Return()
+    {
+        _lent = null;
+        _held = [];
+    }
 
     /// <summary>A model moving to another engine (ModelMove), as requests and the watcher need it: its phase, and its engines' kinds.</summary>
     public sealed record Moving(string Phase, string From, string To);

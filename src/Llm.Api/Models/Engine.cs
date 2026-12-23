@@ -38,6 +38,12 @@ public sealed class EngineOptions
     /// it). Off: a model kept loaded is never touched, so no chat waits for it; the job uses what room there is.
     /// </summary>
     public bool MediaPausesKept { get; set; }
+
+    /// <summary>
+    /// How long a picture or video job waits for a busy chat model to finish, its new requests held meanwhile, before it
+    /// runs with what memory there is. 0: it waits a minute and holds no request.
+    /// </summary>
+    public int MediaWaitMinutes { get; set; } = 10;
     /// <summary>Where the vLLM supervisors say what they do (services/vllm/supervisor.sh's status, each in its own folder).</summary>
     public string VllmStatusDir { get; set; } = "/vllm-status";
 

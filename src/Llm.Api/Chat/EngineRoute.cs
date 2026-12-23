@@ -186,12 +186,22 @@ public sealed partial class EngineRoute
             // Not this engine's: the gateway's, or another GPU server's.
             return new Sending(null) { Lease = slots.Take(null, conversation) };
         }
-        _sending.AddOrUpdate(model, 1, (_, n) => n + 1);
+        // Held while a picture or video job waits for the model to go idle: not counted meanwhile, else it never would be.
+        while (true)
+        {
+            await WhileHeldAsync(model, ct);
+            _sending.AddOrUpdate(model, 1, (_, n) => n + 1);
+            // Counted before anything is looked at: a look for room either sees it, or this request sees the model unloading.
+            Interlocked.MemoryBarrier();
+            if (!engine.HeldForMedia(model))
+            {
+                break;
+            }
+            _sending.AddOrUpdate(model, 0, (_, n) => n - 1);
+        }
         var sending = new Sending(() => _sending.AddOrUpdate(model, 0, (_, n) => n - 1));
         try
         {
-            // Counted before anything is looked at: a look for room either sees it, or this request sees the model unloading.
-            Interlocked.MemoryBarrier();
             await ReadyAsync(model, ct);
             Tell(model);
             sending.Lease = await LeaseAsync(model, conversation, ct);
@@ -376,6 +386,11 @@ public sealed partial class EngineRoute
             // Moving to another engine on the same GPUs: nothing loads it until its answers on the old one have ended.
             var why = $"{model} is moving to {Models.ModelMoves.Label(move.To)}: it starts there once its answers on {Models.ModelMoves.Label(move.From)} have ended.";
             return FallbackOf(model) is { } fallback ? $"{why} {fallback} answers in its place: send the request to {fallback}." : $"{why} Try again in a minute or two.";
+        }
+        if (engine.HeldForMedia(model) && engine.Lent is { } waiting)
+        {
+            // Let through, it would keep the model busy and the job waiting for as long as requests keep coming.
+            return $"{model} takes no new requests for a moment: a {waiting.Kind} waits for its GPU. Try again in a minute or two.";
         }
         if (!engine.Counted(model))
         {
@@ -657,6 +672,24 @@ public sealed partial class EngineRoute
     /// until it is given back, rather than load it (the engine would take the job's memory) or fail: it is told why once.
     /// A model loaded meanwhile (kept loaded, or not unloaded for the job) answers as ever.
     /// </summary>
+    private async Task WhileHeldAsync(string model, CancellationToken ct)
+    {
+        var told = false;
+        while (engine.HeldForMedia(model) && engine.Lent is { } lent)
+        {
+            if (!told)
+            {
+                told = true;
+                LogLentWait(logger, model, lent.Media);
+                if (Waiting.Value is { } say)
+                {
+                    await say($"A {lent.Kind} is waiting for the GPU: your answer starts after it, once {model} has finished what it answers now.");
+                }
+            }
+            await Task.Delay(TimeSpan.FromSeconds(1), clock, ct);
+        }
+    }
+
     private async Task WhileLentAsync(string model, CancellationToken ct)
     {
         var told = false;
@@ -684,7 +717,7 @@ public sealed partial class EngineRoute
     /// fails unloads instead. A model on other GPUs is never touched (a vLLM group sleeps whole: all its GPUs free).
     /// </summary>
     public async Task MakeRoomAsync(string media, string kind, IReadOnlyCollection<string> kept, TimeSpan wait, ICollection<string> made, CancellationToken ct,
-        IReadOnlyCollection<int>? gpus = null, ICollection<string>? slept = null, bool pauseKept = false)
+        IReadOnlyCollection<int>? gpus = null, ICollection<string>? slept = null, bool pauseKept = false, Action<IReadOnlyCollection<string>>? draining = null)
     {
         // Real time: the job waits for it, whatever the app's clock says.
         var waited = System.Diagnostics.Stopwatch.StartNew();
@@ -713,6 +746,8 @@ public sealed partial class EngineRoute
             {
                 return;
             }
+            // No new requests to them from now: those they answer end, and they go idle.
+            draining?.Invoke([.. spares.Select(m => m.Name)]);
             foreach (var spare in spares.Where(m => m.Status == "loaded").Select(m => m.Name))
             {
                 // Idle at the engine: no request on its way or answering, no slot busy. An answer between two steps (the one

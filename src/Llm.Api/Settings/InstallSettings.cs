@@ -98,6 +98,7 @@ public static class InstallSettings
         ["Dashboards:LokiUrl"] = "Loki on the stack's network (the logging feature)",
         ["Dashboards:Path"] = "The dashboard files inside the image",
         ["Engine:ConfigDir"] = "The volume the app and the engines share for the engines' desired state",
+        ["Engine:AskMilliseconds"] = "How long a request waits for an engine's word on how busy it is; a test sets it high",
         ["Engine:Enabled"] = "Off only in tests, where no engine runs",
         ["Engine:EngineLibraryDir"] = "The model library's path inside the engines' containers",
         ["Engine:HardwareFile"] = "The file the GPU probe writes on the engines' status volume",

@@ -24,11 +24,12 @@ public sealed partial class GpuShare : IDisposable
 {
     private const string LentTopic = "gpu:lent";
     private const string ReturnedTopic = "gpu:returned";
+    private const string DrainTopic = "gpu:drain";
 
     /// <summary>How long a lending or a hold lasts at most, should the replica that has it stop without giving it back.</summary>
     public static readonly TimeSpan LendLimit = TimeSpan.FromHours(1);
 
-    /// <summary>How long a job waits for idle chat models to make room, then for their memory, and its server to stop after it.</summary>
+    /// <summary>How long a job waits for the chat models' memory once they make room, and for its server to stop after it.</summary>
     public static readonly TimeSpan RoomWait = TimeSpan.FromMinutes(1);
 
     /// <summary>What stable-diffusion.cpp needs on the GPU beside its weights' budget (its compute buffers), as SdArgs counts it.</summary>
@@ -64,6 +65,11 @@ public sealed partial class GpuShare : IDisposable
                 var now = clock.GetUtcNow();
                 state.Lend(new EngineState.Lending(parts[0], parts[1], now, now + LendLimit, parts.Length == 3 ? Hardware.ParseDevices(parts[2]) : null));
             }
+            return true;
+        });
+        replicas.On(DrainTopic, said =>
+        {
+            state.HoldForMedia(said.Split('\n', StringSplitOptions.RemoveEmptyEntries));
             return true;
         });
         replicas.On(ReturnedTopic, _ =>
@@ -213,7 +219,28 @@ public sealed partial class GpuShare : IDisposable
         }
         // A model kept loaded stays as it is (asleep, it would make the next chat wait for it), unless an admin lets these
         // jobs put kept vLLM models to sleep (Engine:MediaPausesKept).
-        await route.MakeRoomAsync(model.Name, kind, kept, RoomWait, hold.Made, ct, gpus, hold.Asleep, pauseKept: options.CurrentValue.MediaPausesKept);
+        // A model answering now is waited for, its new requests held meanwhile: the job runs as it is only after this long.
+        var minutes = options.CurrentValue.MediaWaitMinutes;
+        var draining = "";
+        void Drain(IReadOnlyCollection<string> names)
+        {
+            var said = string.Join('\n', names);
+            if (minutes > 0 && said != draining)
+            {
+                draining = said;
+                state.HoldForMedia(names);
+                replicas.Tell(DrainTopic, said);
+            }
+        }
+        try
+        {
+            await route.MakeRoomAsync(model.Name, kind, kept, minutes > 0 ? TimeSpan.FromMinutes(minutes) : RoomWait, hold.Made, ct, gpus, hold.Asleep,
+                pauseKept: options.CurrentValue.MediaPausesKept, draining: Drain);
+        }
+        finally
+        {
+            Drain([]);
+        }
         if (hold.Unloaded.Count == 0 && hold.Asleep.Count == 0)
         {
             // Nothing could make room (every chat model is kept loaded, or in use all this minute): the job runs as it is.
