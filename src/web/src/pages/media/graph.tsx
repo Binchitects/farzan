@@ -16,7 +16,7 @@ import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import {
-  addGraph, graphQuery, graphRunQuery, graphsQuery, nodeKindsQuery, removeGraph, runGraph, saveGraph, stopGraphRun,
+  addGraph, graphQuery, graphRunQuery, graphsQuery, nodeKindsQuery, removeGraph, runGraph, stopGraphRun,
   type GraphDoc, type GraphRun, type NodeKind, type PortType,
 } from './graph-api'
 import { GraphPanel, NodePanel } from './graph-panel'
@@ -24,6 +24,7 @@ import {
   HEAD, NODE_W, ROW, PREVIEW, addNode, duplicate, inputAt, kindOf, link, linkPath, move, nodeHeight, outputAt, portColour, push, redo, removeNodes, rows, setParam, undo,
   type History,
 } from './graph-model'
+import { useGraphSave } from './graph-save'
 
 const stateColour: Record<string, string> = {
   running: 'border-primary', done: 'border-emerald-500', cached: 'border-emerald-500/50', failed: 'border-destructive', waiting: 'border-border', skipped: 'border-border opacity-60',
@@ -149,7 +150,7 @@ function Editor({ id, name, initial, firstRun, kinds }: { id: string; name: stri
   const [selectedLink, setSelectedLink] = useState<number | null>(null)
   const [view, setView] = useState<View>({ x: 40, y: 40, k: 1 })
   const [linking, setLinking] = useState<{ from: string; out: string; type: PortType; x: number; y: number } | null>(null)
-  const [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved')
+  const { state: saved, flush } = useGraphSave(id, doc, initial)
   const [runId, setRunId] = useState<string | null>(firstRun?.id ?? null)
   const canvas = useRef<HTMLDivElement>(null)
   const typing = useRef<string | null>(null)
@@ -164,21 +165,6 @@ function Editor({ id, name, initial, firstRun, kinds }: { id: string; name: stri
     if (wasWorking.current && !working) void queryClient.invalidateQueries({ queryKey: ['media', 'items'] })
     wasWorking.current = working
   }, [working, queryClient])
-
-  // Saved a moment after the last change.
-  useEffect(() => {
-    if (doc === initial) return
-    setSaved('saving')
-    const t = setTimeout(() => {
-      saveGraph(id, { doc })
-        .then(() => setSaved('saved'))
-        .catch((e) => {
-          setSaved('error')
-          toast.error(errorMessage(e))
-        })
-    }, 700)
-    return () => clearTimeout(t)
-  }, [doc, id, initial])
 
   /** A change the person can undo. */
   const commit = useCallback((next: GraphDoc) => {
@@ -227,6 +213,11 @@ function Editor({ id, name, initial, firstRun, kinds }: { id: string; name: stri
     if (t.closest('input, textarea, select, [role="combobox"]')) return
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
+    if (mod && key === 's') {
+      e.preventDefault()
+      void flush().catch(() => undefined)
+      return
+    }
     const act = key === 'delete' || key === 'backspace' ? doRemove : mod && key === 'z' ? (e.shiftKey ? doRedo : doUndo) : mod && key === 'y' ? doRedo : mod && (key === 'd' || key === 'c') ? doDuplicate : null
     if (act) {
       e.preventDefault()
@@ -311,8 +302,7 @@ function Editor({ id, name, initial, firstRun, kinds }: { id: string; name: stri
 
   const start = useMutation({
     mutationFn: async (body: { node?: string; fresh?: boolean }) => {
-      await saveGraph(id, { doc })
-      setSaved('saved')
+      await flush()
       return runGraph(id, body)
     },
     onSuccess: (r) => {

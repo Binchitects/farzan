@@ -72,4 +72,38 @@ describe('the node studio', () => {
     await waitFor(() => expect(sent.some((s) => s.url === '/api/media/graphs/g1/runs')).toBe(true))
     expect(await screen.findByRole('button', { name: /Stop after this node/ })).toBeTruthy()
   })
+
+  it('keeps what was changed: at once on leaving, when opened again, and after undo', async () => {
+    let stored = graph.doc as { nodes: unknown[] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const json = (v: unknown) => new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })
+      if (url === '/api/media/graphs/nodes') return json(kinds)
+      if (init?.method === 'PUT') stored = (JSON.parse(String(init.body)) as { doc: { nodes: unknown[] } }).doc
+      return json(url === '/api/media/graphs/g1' && !init?.method?.startsWith('P') ? { graph: { ...graph, doc: stored }, run: null } : graph)
+    }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const open = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <ConfirmProvider>
+            <MemoryRouter initialEntries={['/media/graphs/g1']}>
+              <Routes>
+                <Route path="/media/graphs/:id" element={<GraphPage />} />
+              </Routes>
+            </MemoryRouter>
+          </ConfirmProvider>
+        </QueryClientProvider>,
+      )
+    const first = open()
+    await screen.findByLabelText('Link from Make a picture make1')
+    await userEvent.click(screen.getByRole('button', { name: 'Words' }))
+    first.unmount()
+    await waitFor(() => expect(stored.nodes).toHaveLength(2))
+    open()
+    expect(await screen.findByLabelText('Link from Words text2')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Words' }))
+    await waitFor(() => expect(stored.nodes).toHaveLength(3), { timeout: 3000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(stored.nodes).toHaveLength(2), { timeout: 3000 })
+  })
 })

@@ -75,11 +75,33 @@ export const nodeKindsQuery = queryOptions({ queryKey: ['media', 'graph-nodes'],
 
 export const graphsQuery = queryOptions({ queryKey: ['media', 'graphs'], queryFn: ({ signal }) => api<GraphSummary[]>('/api/media/graphs', { signal }) })
 
+/** The saves of each graph still on their way: sent one after another, so an older one cannot land on a newer one. */
+const saving = new Map<string, Promise<unknown>>()
+
+/** Read from the server each time it is opened (never from a copy kept here), after any save still on its way. */
 export const graphQuery = (id: string) =>
-  queryOptions({ queryKey: ['media', 'graphs', id], queryFn: ({ signal }) => api<{ graph: GraphSummary & { doc: GraphDoc }; run: GraphRun | null }>(`/api/media/graphs/${id}`, { signal }), staleTime: Infinity })
+  queryOptions({
+    queryKey: ['media', 'graphs', id],
+    queryFn: async ({ signal }) => {
+      await saving.get(id)?.catch(() => undefined)
+      return api<{ graph: GraphSummary & { doc: GraphDoc }; run: GraphRun | null }>(`/api/media/graphs/${id}`, { signal })
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+  })
 
 export const addGraph = (name: string, doc?: GraphDoc) => api<GraphSummary & { doc: GraphDoc }>('/api/media/graphs', { body: { name, doc } })
-export const saveGraph = (id: string, body: { name?: string; doc?: GraphDoc }) => api<GraphSummary>(`/api/media/graphs/${id}`, { method: 'PUT', body })
+export function saveGraph(id: string, body: { name?: string; doc?: GraphDoc }) {
+  const send = () => api<GraphSummary>(`/api/media/graphs/${id}`, { method: 'PUT', body })
+  const before = saving.get(id)
+  const next = before ? before.then(send, send) : send()
+  saving.set(id, next)
+  const done = () => {
+    if (saving.get(id) === next) saving.delete(id)
+  }
+  next.then(done, done)
+  return next
+}
 export const removeGraph = (id: string) => api<void>(`/api/media/graphs/${id}`, { method: 'DELETE' })
 export const runGraph = (id: string, body: { node?: string; fresh?: boolean }) => api<GraphRun>(`/api/media/graphs/${id}/runs`, { body })
 export const graphRunQuery = (id: string, run: string) =>
