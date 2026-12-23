@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## Unreleased
+## v8.12.2 (2026-12-23)
 
 ### :rocket: Epics and highlights
 - **A media studio.** Media has a create panel beside a gallery in rows by shape, under day headings, with search, a size slider, choosing many to download or delete, and a large view with arrows, a filmstrip and **Open in node studio**.
@@ -26,6 +26,9 @@ Sections used:
 
 ### :bug: Bugs fixed
 - A graph opened again showed an old copy and could save it over the newer one; changes made just before leaving, and an undo back to the start, were not saved.
+
+### :arrow_up: **Upgrading**
+- No database changes. New images of the app, the web app and the studio server.
 
 ## v8.12.1 (2026-12-22)
 

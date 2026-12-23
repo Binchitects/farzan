@@ -32,6 +32,7 @@ describe("what's new", () => {
     const tour = await screen.findByRole('dialog', { name: 'The node studio' })
     expect(within(tour).getByText("What's new in Farzan Arena")).toBeInTheDocument()
     await userEvent.click(within(tour).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Media is a studio now' })).getByRole('button', { name: 'Next' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Run it, and keep what did not change' })).getByRole('button', { name: 'Next' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.12' }))
@@ -48,7 +49,7 @@ describe("what's new", () => {
     renderApp('/')
     const first = await screen.findByRole('dialog', { name: 'The node studio' })
     expect(within(first).getByRole('button', { name: 'Open the node studio' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Run it, and keep what did not change (2 of 3)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Run it, and keep what did not change (3 of 4)' }))
     expect(await screen.findByRole('dialog', { name: 'Run it, and keep what did not change' })).toBeInTheDocument()
   })
 

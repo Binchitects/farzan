@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Box, Boxes, ExternalLink, Workflow, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, Boxes, ExternalLink, Images, Workflow, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,14 @@ const latestTour: Tour = {
       text: 'Media → Node studio is a canvas where words, pictures, clips, sounds and 3D models are nodes: make a picture, edit it, cut it out, set it moving, give it a 3D shape, and drag a line from what one makes into the next. Add, link, copy, undo, zoom; each node shows what it made.',
       to: '/media/graphs',
       action: 'Open the node studio',
+      feature: 'media',
+    },
+    {
+      icon: Images,
+      title: 'Media is a studio now',
+      text: 'What you make sits in a gallery under day headings, with search, a size slider, and choosing several to download or delete. Open one large, move with the arrows, and take it into the node studio. The studio has many more nodes, templates to start from, and its settings on the nodes themselves.',
+      to: '/media',
+      action: 'Open Media',
       feature: 'media',
     },
     {

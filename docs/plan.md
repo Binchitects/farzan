@@ -1112,10 +1112,14 @@ Released 2026-12-22 (8.12.1): graph model and runner (typed ports, saved JSON wi
 run as one media job per node with progress, caching by a hash of settings and inputs, stop and run again,
 the request log through the jobs), the nodes for words, gallery, pictures, clip, sound and 3D, the canvas
 (pan, zoom, link, copy, undo, panel, previews, cost estimate), the API under `/api/media/graphs`.
+Released 2026-12-23 (8.12.2): 25 more node types (words, writing by the chat model, picture tools on the
+studio server, drawings, take one, note), seeds, settings on the nodes, templates, quick add, box select,
+copy and paste, switching off, folding, minimap, export and import; the gallery and create panel of Media.
 Still to do from the list below: groups and reusable subgraphs, batches and seed sweeps, storyboard and
-video-making nodes, text from the chat model, templates shared by team, runs from keys
-(`/v1/studio/graphs/{id}/runs`), as an automation step and as a plugin host call, and the ComfyUI import decision.
-The canvas was driven in a real browser against a mock API (pan, zoom, node drag, link drag, undo, autosave); a run on a real GPU stack is not yet seen.
+video-making nodes, templates shared by team, runs from keys (`/v1/studio/graphs/{id}/runs`), as an
+automation step and as a plugin host call, and the ComfyUI import decision.
+The canvas was driven in a real browser against the API of a throwaway server; a run on a real GPU stack is
+not yet seen (the picture model did not load beside the chat model on the 24 GB card).
 
 ComfyUI's code is not read for copying or shipped. We build a graph of our own
 over what the studio already does.
