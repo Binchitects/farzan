@@ -358,7 +358,8 @@ function RepoView({ id, kind, onBack, onClose }: { id: string; kind: string; onB
   const words = ['chat', 'snapshot', 'embedding', 'rerank'].includes(kind) || (kind === 'any' && (uses.length === 0 ? !!r?.snapshot || (r?.models.length ?? 0) > 0 : uses.some((u) => wordUses.includes(u))))
   const media = !words
   const snapshots = kind === 'snapshot'
-  const upscaler = kind === 'upscaler' || uses.includes('upscaler')
+  // Files another model is given: each kind has its own folder of the library.
+  const part = kind === 'upscaler' || uses.includes('upscaler') ? 'upscaler' : kind === 'lora' || uses.includes('lora') ? 'lora' : null
   const shot = !media ? r?.snapshot : null
   const wholes: Record<Way, { name: string; size: number } | null> = {
     snapshot: shot ? { name: `the snapshot of ${id}`, size: shot.size } : null,
@@ -383,15 +384,15 @@ function RepoView({ id, kind, onBack, onClose }: { id: string; kind: string; onB
   // vLLM and SGLang hold the whole model on the GPUs, with room for the cache besides.
   const gpu = r?.gpuForModels ?? null
   const shotFit = shot && gpu !== null ? (shot.size * 1.15 <= gpu ? { label: 'Fits the GPUs', tone: 'success' as const } : { label: 'Too big for the GPUs', tone: 'destructive' as const }) : null
-  const into = way === 'snapshot' ? shot?.path : way === '3d' ? r?.model3d?.folder : upscaler && media && !way ? 'image/upscale' : id
+  const into = way === 'snapshot' ? shot?.path : way === '3d' ? r?.model3d?.folder : part && media && !way ? (part === 'lora' ? 'image/loras' : 'image/upscale') : id
   const start = useMutation({
     mutationFn: () =>
       api('/api/admin/models/hf/downloads', {
-        body: way === 'snapshot' ? { repo: id, snapshot: true } : way ? { repo: id, as: way } : media ? { repo: id, files: picked, ...(upscaler && { as: 'upscaler' }) } : { repo: id, models: picked },
+        body: way === 'snapshot' ? { repo: id, snapshot: true } : way ? { repo: id, as: way } : media ? { repo: id, files: picked, ...(part && { as: part }) } : { repo: id, models: picked },
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['admin', 'hf', 'downloads'] })
-      toast.success('Download started', { description: way === 'whole' || (upscaler && !way) ? 'Follow it under Downloads.' : 'Follow it under Downloads; once it is in, add it as a model.' })
+      toast.success('Download started', { description: way === 'whole' || (part && !way) ? 'Follow it under Downloads.' : 'Follow it under Downloads; once it is in, add it as a model.' })
       onClose()
     },
     onError: (e) => toast.error(errorMessage(e)),

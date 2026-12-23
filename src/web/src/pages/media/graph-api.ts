@@ -3,19 +3,21 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
-export type PortType = 'text' | 'picture' | 'video' | 'sound' | 'mesh' | 'vector'
+export type PortType = 'text' | 'picture' | 'video' | 'sound' | 'mesh' | 'vector' | 'lora'
 
 /** One setting of a node, as the server says to show it. An empty value is the default. */
 export interface NodeSetting {
   key: string
   label: string
-  field: 'words' | 'line' | 'number' | 'choice' | 'colour' | 'item' | 'model3d'
+  field: 'words' | 'line' | 'number' | 'choice' | 'colour' | 'item' | 'model3d' | 'picturemodel' | 'videomodel' | 'upscaler' | 'lora' | 'strokes'
   choices: string[] | null
   default: string | null
   min: number | null
   max: number | null
   step: number | null
   hint: string | null
+  /** For who wants it: shown in the panel only. */
+  more?: boolean
 }
 
 export interface NodeKind {
@@ -33,7 +35,8 @@ export interface NodeKind {
   about: string
   settings: NodeSetting[]
   inputs: { name: string; type: PortType | 'any'; required: boolean }[]
-  outputs: { name: string; type: PortType }[]
+  /** An output of "any" passes on what comes in, and has its type. */
+  outputs: { name: string; type: PortType | 'any' }[]
 }
 
 export interface GraphNode {
@@ -81,6 +84,8 @@ export interface GraphRun {
   id: string
   graphId: string
   target: string | null
+  /** One of several: the run that followed it. */
+  next?: string | null
   status: 'working' | 'done' | 'failed' | 'stopped'
   error: string | null
   nodes: Record<string, NodeRun>
@@ -120,7 +125,7 @@ export function saveGraph(id: string, body: { name?: string; doc?: GraphDoc }) {
   return next
 }
 export const removeGraph = (id: string) => api<void>(`/api/media/graphs/${id}`, { method: 'DELETE' })
-export const runGraph = (id: string, body: { node?: string; fresh?: boolean }) => api<GraphRun>(`/api/media/graphs/${id}/runs`, { body })
+export const runGraph = (id: string, body: { node?: string; fresh?: boolean; times?: number }) => api<GraphRun>(`/api/media/graphs/${id}/runs`, { body })
 export const graphRunQuery = (id: string, run: string) =>
   queryOptions({
     queryKey: ['media', 'graphs', id, 'runs', run],
@@ -128,6 +133,22 @@ export const graphRunQuery = (id: string, run: string) =>
     refetchInterval: (q) => (q.state.data?.status === 'working' ? 1500 : false),
   })
 export const stopGraphRun = (id: string, run: string) => api<void>(`/api/media/graphs/${id}/runs/${run}/stop`, { method: 'POST' })
+
+/** A run of before: how it went and what it made at the end of its lines. */
+export interface PastRun {
+  id: string
+  target: string | null
+  status: GraphRun['status']
+  error: string | null
+  createdAt: string
+  finishedAt: string | null
+  /** Whether the graph it ran was kept, to go back to. */
+  graph: boolean
+  made: { id: string; kind: string; attachmentId: string; thumb: boolean }[]
+}
+export const graphRunsQuery = (id: string) =>
+  queryOptions({ queryKey: ['media', 'graphs', id, 'history'], queryFn: ({ signal }) => api<PastRun[]>(`/api/media/graphs/${id}/runs`, { signal }) })
+export const pastGraph = (id: string, run: string) => api<GraphDoc>(`/api/media/graphs/${id}/runs/${run}/graph`)
 
 /** A graph the chat model builds from what should be made, saved and ready to open. */
 export const makeGraph = (words: string) => api<GraphSummary>('/api/media/graphs/make', { body: { words } })

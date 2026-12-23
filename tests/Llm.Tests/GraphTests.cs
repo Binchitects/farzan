@@ -298,6 +298,31 @@ public sealed class GraphTests(AppFixture app)
     }
 
     [Fact]
+    public void Every_template_of_the_page_is_a_graph_that_holds_with_each_required_input_and_setting_known()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(root, "src", "web")))
+        {
+            root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("src/web");
+        }
+        var templates = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "src/web/src/pages/media/graph-templates.json"))).RootElement;
+        Assert.True(templates.GetArrayLength() >= 20);
+        foreach (var t in templates.EnumerateArray())
+        {
+            var nodes = t.GetProperty("nodes").EnumerateArray().Select(n => new { id = n[0].GetString(), type = n[1].GetString(), x = n[2].GetInt32(), y = n[3].GetInt32(),
+                @params = n.GetArrayLength() > 4 ? n[4] : JsonDocument.Parse("{}").RootElement }).ToArray();
+            var links = t.GetProperty("links").EnumerateArray().Select(l => l.GetString()!.Split('>', '.')).Select(l => Link(l[0], l[1], "out", l.Length > 2 ? l[2] : "in")).ToArray();
+            var doc = GraphModel.Parse(Doc(nodes, links));
+            foreach (var node in doc.Nodes)
+            {
+                var kind = GraphModel.Kind(node.Type)!;
+                Assert.All(kind.In.Where(p => p.Required && !GraphModel.SettingStands(kind, p)), p => Assert.True(doc.Links.Any(l => l.To == node.Id && l.In == p.Name), $"{t.GetProperty("name")}: {node.Id}.{p.Name}"));
+                Assert.All(kind.Settings.Where(s => s.Choices is not null && node.Params.ContainsKey(s.Key)), s => Assert.Contains(node.Params[s.Key], s.Choices!));
+            }
+        }
+    }
+
+    [Fact]
     public async Task Loras_the_models_own_settings_masks_and_a_larger_second_pass_reach_the_engine_and_a_name_outside_the_library_does_not()
     {
         var library = Directory.CreateTempSubdirectory("graph-");

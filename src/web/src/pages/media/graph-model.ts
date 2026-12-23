@@ -15,6 +15,10 @@ export const OFF = '_off'
 export const CLOSED = '_closed'
 export const TITLE = '_title'
 export const COLOUR = '_color'
+/** A group's size: a frame around nodes, which move with it. */
+export const GROUP = 'group'
+export const WIDTH = '_w'
+export const TALL = '_h'
 export const nodeColours = ['', '#64748b', '#b45309', '#15803d', '#0f766e', '#1d4ed8', '#7e22ce', '#be123c']
 
 export const portColour: Record<PortType | 'any', string> = {
@@ -24,6 +28,7 @@ export const portColour: Record<PortType | 'any', string> = {
   sound: '#16a34a',
   mesh: '#dc2626',
   vector: '#0d9488',
+  lora: '#db2777',
   any: '#64748b',
 }
 
@@ -36,9 +41,15 @@ export function rows(kind: NodeKind): number {
   return Math.max(kind.inputs.length, kind.outputs.length, 1)
 }
 
+/** The settings on the node itself; the others are in the side panel. */
+export const onNode = (kind: NodeKind) => kind.settings.filter((s) => !s.more)
+
+export const nodeWidth = (n: GraphNode) => (n.type === GROUP ? Math.max(120, Number(n.params[WIDTH]) || 480) : NODE_W)
+export const groupHeight = (n: GraphNode) => Math.max(80, Number(n.params[TALL]) || 320)
+
 /** The room a node's settings take on it; the gallery pick and the model are chosen in the side panel. */
 export function fieldsHeight(kind: NodeKind): number {
-  return kind.settings.reduce((h, s) => h + (s.field === 'words' ? AREA : FIELD), 0)
+  return onNode(kind).reduce((h, s) => h + (s.field === 'words' ? AREA : FIELD), 0)
 }
 
 export function nodeHeight(kind: NodeKind, preview: boolean, closed = false): number {
@@ -60,7 +71,22 @@ export function linkPath(a: { x: number; y: number }, b: { x: number; y: number 
   return `M ${a.x} ${a.y} C ${a.x + pull} ${a.y}, ${b.x - pull} ${b.y}, ${b.x} ${b.y}`
 }
 
-export const joins = (output: PortType, input: PortType | 'any') => input === 'any' || input === output
+export const joins = (output: PortType | 'any', input: PortType | 'any') => input === 'any' || output === 'any' || input === output
+
+/** The type that leaves a node: its kind's, or, of one that passes on what it takes, that of what comes in ("any" while nothing does). */
+export function typeOf(doc: GraphDoc, kinds: NodeKind[], id: string, out = 'out'): PortType | 'any' {
+  const seen = new Set<string>()
+  let at: string | undefined = id
+  while (at && !seen.has(at)) {
+    seen.add(at)
+    const node = doc.nodes.find((n) => n.id === at)
+    const outputs = node && kindOf(kinds, node)?.outputs
+    const type = (outputs?.find((p) => p.name === out) ?? outputs?.[0])?.type
+    if (type && type !== 'any') return type
+    at = doc.links.find((l) => l.to === at)?.from
+  }
+  return 'any'
+}
 
 /** Whether linking would make the links go round in a circle: the target already leads to the source. */
 export function wouldCircle(links: GraphLink[], from: string, to: string): boolean {
@@ -87,7 +113,7 @@ export function link(doc: GraphDoc, kinds: NodeKind[], from: string, out: string
   if (!a || !b) return doc
   const output = kindOf(kinds, a)?.outputs.find((p) => p.name === out)
   const port = kindOf(kinds, b)?.inputs.find((p) => p.name === input)
-  if (!output || !port || !joins(output.type, port.type)) return doc
+  if (!output || !port || !joins(typeOf(doc, kinds, from, out), port.type)) return doc
   const rest = doc.links.filter((l) => !(l.to === to && l.in === input))
   if (wouldCircle(rest, from, to)) return doc
   return { ...doc, links: [...rest, { from, out, to, in: input }] }
@@ -178,8 +204,119 @@ export function search(kinds: NodeKind[], words: string): NodeKind[] {
 }
 
 /** The kinds that can take a link dragged from an output of this type, with the input it would go into. */
-export function taking(kinds: NodeKind[], type: PortType): NodeKind[] {
+export function taking(kinds: NodeKind[], type: PortType | 'any'): NodeKind[] {
   return kinds.filter((k) => k.inputs.some((p) => joins(type, p.type)))
+}
+
+/** The kinds whose output can go into an input of this type. */
+export function giving(kinds: NodeKind[], type: PortType | 'any'): NodeKind[] {
+  return kinds.filter((k) => k.outputs.some((p) => joins(p.type, type)))
+}
+
+/** Where a link runs, as points along its curve. */
+export function linkPoints(a: { x: number; y: number }, b: { x: number; y: number }, count = 24): { x: number; y: number }[] {
+  const pull = Math.max(40, Math.abs(b.x - a.x) / 2)
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const t = i / count
+    const u = 1 - t
+    return {
+      x: u * u * u * a.x + 3 * u * u * t * (a.x + pull) + 3 * u * t * t * (b.x - pull) + t * t * t * b.x,
+      y: u * u * u * a.y + 3 * u * u * t * a.y + 3 * u * t * t * b.y + t * t * t * b.y,
+    }
+  })
+}
+
+/** The ends of a link on the canvas; null when a node or its kind is not known. */
+export function linkEnds(doc: GraphDoc, kinds: NodeKind[], l: GraphLink) {
+  const a = doc.nodes.find((n) => n.id === l.from)
+  const b = doc.nodes.find((n) => n.id === l.to)
+  const ka = a && kindOf(kinds, a)
+  const kb = b && kindOf(kinds, b)
+  if (!a || !b || !ka || !kb) return null
+  return {
+    from: outputAt(a, Math.max(0, ka.outputs.findIndex((p) => p.name === l.out))),
+    to: inputAt(b, Math.max(0, kb.inputs.findIndex((p) => p.name === l.in))),
+  }
+}
+
+/** The link that a node put down lies on and could stand in: the node must have nothing linked, take what the link carries and give what it goes into. */
+export function linkUnder(doc: GraphDoc, kinds: NodeKind[], id: string, height: number): number {
+  const node = doc.nodes.find((n) => n.id === id)
+  const kind = node && kindOf(kinds, node)
+  if (!node || !kind || node.type === GROUP || doc.links.some((l) => l.from === id || l.to === id)) return -1
+  return doc.links.findIndex((l) => {
+    const ends = linkEnds(doc, kinds, l)
+    return !!ends && insertOn(doc, kinds, id, l) !== doc
+      && linkPoints(ends.from, ends.to).some((p) => p.x > node.x + 12 && p.x < node.x + NODE_W - 12 && p.y > node.y && p.y < node.y + Math.min(height, 120))
+  })
+}
+
+/** The node put into a link: what came through the link goes into the node, and what the node gives goes on; the same graph when it cannot. */
+export function insertOn(doc: GraphDoc, kinds: NodeKind[], id: string, l: GraphLink): GraphDoc {
+  const node = doc.nodes.find((n) => n.id === id)
+  const target = doc.nodes.find((n) => n.id === l.to)
+  const kind = node && kindOf(kinds, node)
+  const type = typeOf(doc, kinds, l.from, l.out)
+  const input = kind?.inputs.find((p) => p.type === type) ?? kind?.inputs.find((p) => joins(type, p.type))
+  const output = kind?.outputs[0]
+  const into = target && kindOf(kinds, target)?.inputs.find((p) => p.name === l.in)
+  if (!input || !output || !into || !joins(output.type === 'any' ? type : output.type, into.type)) return doc
+  const first = link(doc, kinds, l.from, l.out, id, input.name)
+  const both = first === doc ? doc : link(first, kinds, id, output.name, l.to, l.in)
+  return both === first ? doc : both
+}
+
+/** A node taken out of its lines, what came into it going on to what took from it where the types allow. */
+export function bypass(doc: GraphDoc, kinds: NodeKind[], id: string): GraphDoc {
+  const into = doc.links.filter((l) => l.to === id)
+  let next: GraphDoc = { ...doc, links: doc.links.filter((l) => l.from !== id && l.to !== id) }
+  for (const l of doc.links.filter((x) => x.from === id)) {
+    for (const i of into) {
+      const joined = link(next, kinds, i.from, i.out, l.to, l.in)
+      if (joined !== next) {
+        next = joined
+        break
+      }
+    }
+  }
+  return next
+}
+
+/** A move of nodes put in line with the others near it: how far they really move, and the lines they came to. */
+export function snap(doc: GraphDoc, ids: string[], dx: number, dy: number, near: number, height: (n: GraphNode) => number): { dx: number; dy: number; x: number | null; y: number | null } {
+  const lead = doc.nodes.find((n) => n.id === ids[0])
+  const others = doc.nodes.filter((n) => !ids.includes(n.id) && n.type !== GROUP)
+  if (!lead) return { dx, dy, x: null, y: null }
+  const nearest = (at: number, lines: number[]) => {
+    const best = lines.reduce<number | null>((b, l) => (Math.abs(l - at) <= near && (b === null || Math.abs(l - at) < Math.abs(b - at)) ? l : b), null)
+    return best
+  }
+  const x = nearest(lead.x + dx, others.map((n) => n.x))
+  const y = nearest(lead.y + dy, others.flatMap((n) => [n.y, n.y + height(n) + 28]))
+  return { dx: x === null ? dx : x - lead.x, dy: y === null ? dy : y - lead.y, x, y }
+}
+
+/** The nodes that lie in a group: they move with it. */
+export function membersOf(doc: GraphDoc, group: GraphNode, height: (n: GraphNode) => number): string[] {
+  return doc.nodes
+    .filter((n) => n.id !== group.id && n.x >= group.x && n.x + nodeWidth(n) <= group.x + nodeWidth(group) && n.y >= group.y && n.y + height(n) / 2 <= group.y + groupHeight(group))
+    .map((n) => n.id)
+}
+
+/** A frame that holds these nodes. */
+function around(nodes: GraphNode[], height: (n: GraphNode) => number) {
+  const x = Math.min(...nodes.map((n) => n.x)) - 24
+  const y = Math.min(...nodes.map((n) => n.y)) - 52
+  return { x, y, w: Math.max(...nodes.map((n) => n.x + nodeWidth(n))) + 24 - x, h: Math.max(...nodes.map((n) => n.y + height(n))) + 24 - y }
+}
+
+/** The nodes put in a new group. */
+export function groupUp(doc: GraphDoc, ids: string[], height: (n: GraphNode) => number): { doc: GraphDoc; id: string } | null {
+  const inside = doc.nodes.filter((n) => ids.includes(n.id))
+  if (inside.length === 0) return null
+  const id = nextId(doc, GROUP)
+  const box = around(inside, height)
+  return { id, doc: { ...doc, nodes: [{ id, type: GROUP, x: Math.round(box.x), y: Math.round(box.y), params: { [WIDTH]: String(Math.round(box.w)), [TALL]: String(Math.round(box.h)) } }, ...doc.nodes] } }
 }
 
 /** A part of a graph as copied: its nodes and the links among them. */
@@ -210,6 +347,7 @@ export function paste(doc: GraphDoc, clip: Clip, at: { x: number; y: number }): 
 
 /** Lays the nodes out in columns: each to the right of all it takes from, in each column in the order they are now from the top. */
 export function arrange(doc: GraphDoc, kinds: NodeKind[], height: (n: GraphNode) => number): GraphDoc {
+  const groups = doc.nodes.filter((n) => n.type === GROUP).map((g) => ({ id: g.id, members: membersOf(doc, g, height) }))
   const depth = new Map<string, number>()
   const of = (id: string, seen: Set<string>): number => {
     const known = depth.get(id)
@@ -223,13 +361,23 @@ export function arrange(doc: GraphDoc, kinds: NodeKind[], height: (n: GraphNode)
   const tops = new Map<number, number>()
   const placed = new Map<string, { x: number; y: number }>()
   for (const node of [...doc.nodes].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    if (!kindOf(kinds, node)) continue
+    if (!kindOf(kinds, node) || node.type === GROUP) continue
     const column = of(node.id, new Set())
     const y = tops.get(column) ?? 0
     placed.set(node.id, { x: column * (NODE_W + 90), y })
     tops.set(column, y + height(node) + 28)
   }
-  return { ...doc, nodes: doc.nodes.map((n) => ({ ...n, ...placed.get(n.id) })) }
+  const laid = doc.nodes.map((n) => ({ ...n, ...placed.get(n.id) }))
+  // Each group goes around what it held; one that held nothing stays where it was.
+  return {
+    ...doc,
+    nodes: laid.map((n) => {
+      const inside = laid.filter((m) => groups.find((g) => g.id === n.id)?.members.includes(m.id) && m.type !== GROUP)
+      if (n.type !== GROUP || inside.length === 0) return n
+      const box = around(inside, height)
+      return { ...n, x: box.x, y: box.y, params: { ...n.params, [WIDTH]: String(Math.round(box.w)), [TALL]: String(Math.round(box.h)) } }
+    }),
+  }
 }
 
 /** The view that shows all the nodes in a canvas of this size. */
@@ -237,7 +385,7 @@ export function fitView(doc: GraphDoc, height: (n: GraphNode) => number, width: 
   if (doc.nodes.length === 0 || width <= 0 || tall <= 0) return { x: 40, y: 40, k: 1 }
   const left = Math.min(...doc.nodes.map((n) => n.x))
   const top = Math.min(...doc.nodes.map((n) => n.y))
-  const right = Math.max(...doc.nodes.map((n) => n.x + NODE_W))
+  const right = Math.max(...doc.nodes.map((n) => n.x + nodeWidth(n)))
   const bottom = Math.max(...doc.nodes.map((n) => n.y + height(n)))
   const k = Math.min(1.1, Math.max(0.2, Math.min((width - 80) / (right - left), (tall - 80) / (bottom - top))))
   return { k, x: (width - (right - left) * k) / 2 - left * k, y: (tall - (bottom - top) * k) / 2 - top * k }

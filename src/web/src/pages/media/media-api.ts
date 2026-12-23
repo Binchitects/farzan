@@ -19,6 +19,11 @@ export interface MediaConfig {
   cutout: boolean
   /** 3D models: whether this person may make one and one is ready, and the library's models that can run (the default first). */
   model3d?: boolean
+  /** What may be chosen instead of the defaults: picture and video models, and the library's upscalers and LoRAs (by file name). */
+  pictures?: string[]
+  videos?: string[]
+  upscalers?: string[]
+  loras?: string[]
   models3d?: { name: string; isDefault: boolean; colour: boolean; seconds: number }[]
   voice: boolean
   music: boolean

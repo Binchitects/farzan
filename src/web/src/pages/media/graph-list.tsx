@@ -14,13 +14,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { addGraph, graphsQuery, makeGraph, nodeKindsQuery, removeGraph, type GraphDoc, type GraphSummary, type NodeKind } from './graph-api'
-import { NODE_W, kindOf } from './graph-model'
+import { cn } from '@/lib/utils'
+import { GROUP, NODE_W, kindOf } from './graph-model'
 import { groupColour } from './graph-node'
-import { templates } from './graph-templates'
+import { templateCategories, templates } from './graph-templates'
 import { MediaNav } from './modules'
 
 /** A graph's shape, small: its nodes where they stand, coloured by what they are, and their links. */
-function Shape({ doc, kinds }: { doc: GraphDoc | null | undefined; kinds: NodeKind[] }) {
+function Shape({ doc: whole, kinds }: { doc: GraphDoc | null | undefined; kinds: NodeKind[] }) {
+  const doc = whole && { ...whole, nodes: whole.nodes.filter((n) => n.type !== GROUP) }
   if (!doc || doc.nodes.length === 0) return <Workflow className="m-auto size-8 text-muted-foreground" aria-hidden="true" />
   const tall = 120
   const left = Math.min(...doc.nodes.map((n) => n.x)) - 40
@@ -49,6 +51,7 @@ export function GraphsPage() {
   const kinds = useQuery(nodeKindsQuery)
   const [name, setName] = useState('')
   const [words, setWords] = useState('')
+  const [category, setCategory] = useState('')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
@@ -128,9 +131,22 @@ export function GraphsPage() {
               <Plus /> New graph
             </Button>
           </form>
-          <h2 className="mt-2 text-sm font-semibold text-muted-foreground">Or start from a template</h2>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <h2 className="mr-2 text-sm font-semibold text-muted-foreground">Or start from a template</h2>
+            {['', ...templateCategories].map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={category === c}
+                onClick={() => setCategory(c)}
+                className={cn('min-h-8 rounded-full border px-3 text-xs transition outline-none focus-visible:ring-[3px] focus-visible:ring-ring', category === c ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground')}
+              >
+                {c || 'All'}
+              </button>
+            ))}
+          </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {templates.map((t) => (
+            {templates.filter((t) => !category || t.category === category).map((t) => (
               <li key={t.name}>
                 <button
                   type="button"

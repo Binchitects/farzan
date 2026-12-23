@@ -13,14 +13,15 @@ import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { uploadFile } from '../chat/api'
 import {
-  graphQuery, graphRunQuery, graphsQuery, nodeKindsQuery, runGraph, saveGraph, stopGraphRun,
+  graphQuery, graphRunQuery, graphRunsQuery, graphsQuery, nodeKindsQuery, pastGraph, runGraph, saveGraph, stopGraphRun,
   type GraphDoc, type GraphNode, type GraphRun, type NodeKind, type PortType,
 } from './graph-api'
 import {
-  CLOSED, COLOUR, NODE_W, OFF, TITLE, addNode, arrange, copy, duplicate, fitView, inputAt, joins, kindOf, link, linkPath, move, nodeColours, nodeHeight, outputAt, paste,
-  portColour, push, readDoc, redo, removeNodes, search, setParam, taking, undo, type Clip, type History,
+  CLOSED, COLOUR, GROUP, NODE_W, OFF, TALL, TITLE, WIDTH, addNode, arrange, bypass, copy, duplicate, fitView, giving, groupHeight, groupUp, inputAt, insertOn, joins, kindOf, link,
+  linkEnds, linkPath, linkUnder, membersOf, move, nodeColours, nodeHeight, nodeWidth, outputAt, paste, portColour, push, readDoc, redo, removeNodes, search, setParam, snap, taking, typeOf,
+  undo, type Clip, type History,
 } from './graph-model'
-import { NodeView, groupColour } from './graph-node'
+import { GroupView, NodeView, groupColour } from './graph-node'
 import { GraphPanel, Made, NodePanel } from './graph-panel'
 import { useGraphSave } from './graph-save'
 import { QuickAdd } from './graph-search'
@@ -73,7 +74,9 @@ interface Popup {
   /** A menu of one node; a search of nodes (after a link dropped on nothing: from it); else the canvas's menu. */
   menu?: 'node' | 'canvas'
   node?: string
-  from?: { from: string; out: string; type: PortType }
+  from?: { from: string; out: string; type: PortType | 'any' }
+  /** After a link dropped on nothing that was drawn back from an input: into it. */
+  into?: { to: string; in: string; type: PortType | 'any' }
 }
 
 /** What was copied: kept here so it can be pasted into another graph. */
@@ -87,10 +90,16 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
   const [selected, setSelected] = useState<string[]>([])
   const [selectedLink, setSelectedLink] = useState<number | null>(null)
   const [view, setView] = useState<View>({ x: 40, y: 40, k: 1 })
-  const [linking, setLinking] = useState<{ from: string; out: string; type: PortType; x: number; y: number } | null>(null)
+  const [linking, setLinking] = useState<{ from: string; out: string; type: PortType | 'any'; x: number; y: number } | null>(null)
+  /** A link drawn back from an input to what should go into it. */
+  const [seeking, setSeeking] = useState<{ to: string; in: string; type: PortType | 'any'; x: number; y: number } | null>(null)
+  /** The lines a dragged node came to stand on, with others. */
+  const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
+  const [times, setTimes] = useState(1)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const [popup, setPopup] = useState<Popup | null>(null)
-  const [palette, setPalette] = useState(true)
+  // On a small screen the canvas comes first.
+  const [palette, setPalette] = useState(() => window.innerWidth >= 1024)
   const [inspector, setInspector] = useState(true)
   const [find, setFind] = useState('')
   const [shown, setShown] = useState<string | null>(null)
@@ -111,10 +120,16 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
 
   // What a run made comes into the gallery.
   const wasWorking = useRef(working)
+  const next = current?.next
   useEffect(() => {
-    if (wasWorking.current && !working) void queryClient.invalidateQueries({ queryKey: ['media', 'items'] })
+    if (wasWorking.current && !working) {
+      void queryClient.invalidateQueries({ queryKey: ['media', 'items'] })
+      void queryClient.invalidateQueries({ queryKey: graphRunsQuery(id).queryKey })
+      // One of several: on to the one after it.
+      if (next) setRunId(next)
+    }
     wasWorking.current = working
-  }, [working, queryClient])
+  }, [working, next, id, queryClient])
 
   /** A change the person can undo. */
   const commit = useCallback((next: GraphDoc) => {
@@ -140,6 +155,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
   }, [])
 
   const height = useCallback((n: GraphNode) => {
+    if (n.type === GROUP) return groupHeight(n)
     const kind = kindOf(kinds, n)
     const state = current?.nodes[n.id]
     return kind ? nodeHeight(kind, !!state?.items?.length || !!state?.text, n.params[CLOSED] === '1') : 0
@@ -217,6 +233,17 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
     const on = doc.nodes.some((n) => ids.includes(n.id) && n.params[OFF] !== '1')
     commit(ids.reduce((d, i) => setParam(d, i, OFF, on ? '1' : ''), doc))
   }
+  const doGroup = () => {
+    const made = groupUp(doc, selected.filter((i) => doc.nodes.find((n) => n.id === i)?.type !== GROUP), height)
+    if (!made) return
+    commit(made.doc)
+    setSelected([made.id])
+  }
+  /** Takes the nodes out of their lines and joins what is left. */
+  const doTakeOut = () => {
+    commit(removeNodes(selected.reduce((d, i) => bypass(d, kinds, i), doc), selected))
+    setSelected([])
+  }
   const doArrange = () => {
     const next = arrange(doc, kinds, height)
     commit(next)
@@ -244,6 +271,11 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
       void flush().catch(() => undefined)
       return
     }
+    if (mod && key === 'enter') {
+      e.preventDefault()
+      if (!busy && doc.nodes.length > 0) start.mutate({ times, fresh: e.shiftKey })
+      return
+    }
     if (t.closest('input, textarea, select, [role="combobox"]')) return
     const act: (() => void) | undefined =
       key === 'delete' || key === 'backspace' ? () => doRemove()
@@ -254,6 +286,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
       : mod && key === 'v' ? () => doPaste()
       : mod && key === 'a' ? () => setSelected(doc.nodes.map((n) => n.id))
       : mod && key === 'b' ? () => doOff()
+      : mod && key === 'g' ? doGroup
       : !mod && key === 'f' ? fit
       : key === ' ' && t === canvas.current ? () => openSearch()
       : undefined
@@ -298,9 +331,9 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
     const p = local(cx, cy)
     return { x: Math.max(4, Math.min(p.x, el.clientWidth - width - 4)), y: Math.max(4, Math.min(p.y, el.clientHeight - tall - 4)), at: toCanvas(cx, cy) }
   }
-  const openSearch = (cx?: number, cy?: number, from?: Popup['from']) => {
+  const openSearch = (cx?: number, cy?: number, ends?: Pick<Popup, 'from' | 'into'>) => {
     const r = canvas.current!.getBoundingClientRect()
-    setPopup({ ...popupAt(cx ?? r.left + r.width / 2 - 144, cy ?? r.top + 80, 288, 340), from })
+    setPopup({ ...popupAt(cx ?? r.left + r.width / 2 - 144, cy ?? r.top + 80, 288, 340), ...ends })
   }
 
   const startPan = (e: React.PointerEvent) => {
@@ -318,7 +351,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
         setBox(chosen)
       }, () => {
         setBox(null)
-        setSelected(live.current.nodes.filter((n) => n.x < chosen.x + chosen.w && n.x + NODE_W > chosen.x && n.y < chosen.y + chosen.h && n.y + height(n) > chosen.y).map((n) => n.id))
+        setSelected(live.current.nodes.filter((n) => n.x < chosen.x + chosen.w && n.x + nodeWidth(n) > chosen.x && n.y < chosen.y + chosen.h && n.y + height(n) > chosen.y).map((n) => n.id))
       })
       return
     }
@@ -348,15 +381,60 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
     setSelected(ids)
     const was = live.current
     const k = viewNow.current.k
-    drag({ x: e.clientX, y: e.clientY }, (dx, dy) => setDoc(move(was, ids, dx / k, dy / k)), (moved) => {
+    // A group takes what lies in it along.
+    const all = [...new Set(ids.flatMap((i) => {
+      const n = was.nodes.find((x) => x.id === i)
+      return n?.type === GROUP ? [i, ...membersOf(was, n, height)] : [i]
+    }))]
+    let at = was
+    drag({ x: e.clientX, y: e.clientY }, (dx, dy) => {
+      const to = snap(was, all, dx / k, dy / k, 7 / k, height)
+      setGuides({ x: to.x, y: to.y })
+      at = move(was, all, to.dx, to.dy)
+      setDoc(at)
+    }, (moved) => {
+      setGuides({ x: null, y: null })
+      if (!moved) return
+      setHistory((h) => push(h, was))
+      // One node let go on a link stands in it from then on.
+      const node = all.length === 1 ? at.nodes.find((n) => n.id === all[0]) : undefined
+      const under = node ? linkUnder(at, kinds, node.id, height(node)) : -1
+      if (node && under >= 0) setDoc(insertOn(at, kinds, node.id, at.links[under]))
+    })
+  }, [height, kinds])
+
+  const startSize = useCallback((e: React.PointerEvent, nodeId: string) => {
+    e.stopPropagation()
+    const was = live.current
+    const node = was.nodes.find((n) => n.id === nodeId)
+    if (!node) return
+    const k = viewNow.current.k
+    const [w, h] = [nodeWidth(node), groupHeight(node)]
+    drag({ x: e.clientX, y: e.clientY }, (dx, dy) => {
+      setDoc(setParam(setParam(was, nodeId, WIDTH, String(Math.max(120, Math.round(w + dx / k)))), nodeId, TALL, String(Math.max(80, Math.round(h + dy / k)))))
+    }, (moved) => {
       if (moved) setHistory((h) => push(h, was))
     })
   }, [])
 
-  const startLink = useCallback((e: React.PointerEvent, from: string, out: string, type: PortType) => {
+  const startLink = useCallback((e: React.PointerEvent, from: string, out: string, type: PortType | 'any', taken?: GraphDoc) => {
     e.stopPropagation()
     e.preventDefault()
     setPopup(null)
+    // A link taken off its input: let go on nothing, it is gone.
+    const was = live.current
+    if (taken) {
+      live.current = taken
+      setDoc(taken)
+    }
+    /** What came of it, as one step to undo. */
+    const settle = (next: GraphDoc) => {
+      if (!taken) commit(next)
+      else {
+        setHistory((h) => push(h, was))
+        setDoc(next)
+      }
+    }
     setLinking({ from, out, type, ...toCanvas(e.clientX, e.clientY) })
     const mv = (m: PointerEvent) => setLinking((l) => (l ? { ...l, ...toCanvas(m.clientX, m.clientY) } : l))
     const up = (u: PointerEvent) => {
@@ -378,11 +456,13 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
       }
       if (to && input) {
         const next = link(graph, kinds, from, out, to, input)
-        if (next === graph) toast.error('That cannot be joined: the types differ, or the links would go round in a circle.')
-        else commit(next)
-      } else if (under === canvas.current) {
-        openSearch(u.clientX, u.clientY, { from, out, type })
-      }
+        if (next !== graph) settle(next)
+        else {
+          toast.error('That cannot be joined: the types differ, or the links would go round in a circle.')
+          if (taken) setDoc(was)
+        }
+      } else if (taken) settle(taken)
+      else if (under === canvas.current) openSearch(u.clientX, u.clientY, { from: { from, out, type } })
     }
     window.addEventListener('pointermove', mv)
     window.addEventListener('pointerup', up)
@@ -390,16 +470,59 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kinds, commit, toCanvas])
 
-  const add = (kind: NodeKind, at?: { x: number; y: number }, from?: Popup['from'], params?: Record<string, string>) => {
+  /** From an input: the link into it is picked up by its end; with none, one is drawn back to what should go into it. */
+  const startInput = useCallback((e: React.PointerEvent, to: string, input: string, type: PortType | 'any') => {
+    const graph = live.current
+    const there = graph.links.find((l) => l.to === to && l.in === input)
+    if (there) {
+      startLink(e, there.from, there.out, typeOf(graph, kinds, there.from, there.out), { ...graph, links: graph.links.filter((l) => l !== there) })
+      return
+    }
+    e.stopPropagation()
+    e.preventDefault()
+    setPopup(null)
+    setSeeking({ to, in: input, type, ...toCanvas(e.clientX, e.clientY) })
+    const mv = (m: PointerEvent) => setSeeking((l) => (l ? { ...l, ...toCanvas(m.clientX, m.clientY) } : l))
+    const up = (u: PointerEvent) => {
+      window.removeEventListener('pointermove', mv)
+      window.removeEventListener('pointerup', up)
+      setSeeking(null)
+      const under = document.elementFromPoint?.(u.clientX, u.clientY) as HTMLElement | null | undefined
+      const from = under?.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
+      if (from && from !== to) {
+        const node = live.current.nodes.find((n) => n.id === from)
+        const out = under?.closest<HTMLElement>('[data-out]')?.dataset.out ?? (node && kindOf(kinds, node)?.outputs[0]?.name)
+        const next = out ? link(live.current, kinds, from, out, to, input) : live.current
+        if (next === live.current) toast.error('That cannot be joined: the types differ, or the links would go round in a circle.')
+        else commit(next)
+      } else if (under === canvas.current) openSearch(u.clientX, u.clientY, { into: { to, in: input, type } })
+    }
+    window.addEventListener('pointermove', mv)
+    window.addEventListener('pointerup', up)
+    // openSearch reads only refs and the canvas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kinds, commit, toCanvas, startLink])
+
+  const add = (kind: NodeKind, at?: { x: number; y: number }, ends?: Pick<Popup, 'from' | 'into'>, params?: Record<string, string>) => {
     const r = canvas.current!.getBoundingClientRect()
     const n = doc.nodes.length % 6
     const spot = at ?? toCanvas(r.left + r.width / 2 - (NODE_W / 2) * view.k + n * 24, r.top + 70 + n * 24)
     const made = addNode(doc, kind, spot)
     let next = params ? { ...made.doc, nodes: made.doc.nodes.map((x) => (x.id === made.id ? { ...x, params } : x)) } : made.doc
+    const { from, into } = ends ?? {}
     if (from) {
-      const input = kind.inputs.find((p) => joins(from.type, p.type))
+      const input = kind.inputs.find((p) => p.type === from.type) ?? kind.inputs.find((p) => joins(from.type, p.type))
       if (input) next = link(next, kinds, from.from, from.out, made.id, input.name)
     }
+    if (into) {
+      const output = kind.outputs.find((p) => joins(p.type, into.type))
+      // It stands left of what it goes into, not over it.
+      next = { ...next, nodes: next.nodes.map((n) => (n.id === made.id ? { ...n, x: n.x - NODE_W } : n)) }
+      if (output) next = link(next, kinds, made.id, output.name, into.to, into.in)
+    }
+    // Put down on a link: into it.
+    const under = at && !ends ? linkUnder(next, kinds, made.id, nodeHeight(kind, false)) : -1
+    if (under >= 0) next = insertOn(next, kinds, made.id, next.links[under])
     commit(next)
     setSelected([made.id])
     setSelectedLink(null)
@@ -422,10 +545,14 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
     e.preventDefault()
     const at = toCanvas(e.clientX, e.clientY)
     for (const f of [...e.dataTransfer.files].slice(0, 6)) {
+      if (f.name.endsWith('.json')) {
+        await importGraph(f)
+        continue
+      }
       const type = f.type.startsWith('image/svg') ? 'vector' : f.type.startsWith('image/') ? 'picture' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'sound' : null
       const kind = type && kinds.find((k) => k.item === type)
       if (!kind) {
-        toast.error(`${f.name} is not a picture, a clip or a sound.`)
+        toast.error(`${f.name} is not a picture, a clip, a sound or a graph.`)
         continue
       }
       try {
@@ -455,12 +582,24 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
       toast.error(`${f.name} is not a graph saved from here.`)
       return
     }
+    take(read)
+  }
+  /** Puts a whole graph in place of this one, which can be undone. */
+  const take = (read: GraphDoc) => {
     const known = read.nodes.filter((n) => kindOf(kinds, n))
     if (known.length < read.nodes.length) toast.error('Some of its nodes are not known here and were left out.')
     const ids = new Set(known.map((n) => n.id))
     commit({ version: 1, nodes: known, links: read.links.filter((l) => ids.has(l.from) && ids.has(l.to)) })
     setSelected([])
     setTimeout(fit, 0)
+  }
+  const bring = async (past: string) => {
+    try {
+      take(await pastGraph(id, past))
+      setRunId(past)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
   }
   const rename = async () => {
     const next = name.trim()
@@ -477,13 +616,14 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
   }
 
   const start = useMutation({
-    mutationFn: async (body: { node?: string; fresh?: boolean }) => {
+    mutationFn: async (body: { node?: string; fresh?: boolean; times?: number }) => {
       await flush()
       return runGraph(id, body)
     },
     onSuccess: (r) => {
       queryClient.setQueryData(graphRunQuery(id, r.id).queryKey, r)
       setRunId(r.id)
+      void queryClient.invalidateQueries({ queryKey: graphRunsQuery(id).queryKey })
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
@@ -493,6 +633,11 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
   const groups = [...new Set(listed.map((k) => k.group))]
   const one = selected.length === 1 ? doc.nodes.find((n) => n.id === selected[0]) : undefined
   const oneKind = one ? kindOf(kinds, one) : undefined
+  // What comes into the node, to paint over: as the last run made it, or what its gallery node holds.
+  const intoOne = one && doc.links.find((l) => l.to === one.id && l.in === 'in')
+  const source = intoOne ? doc.nodes.find((n) => n.id === intoOne.from) : undefined
+  const sourceItem = source && (current?.nodes[source.id]?.items?.[0] ?? source.params.item)
+  const under = !sourceItem ? null : current?.files[sourceItem] ? `/api/chat/attachments/${current.files[sourceItem].attachmentId}/content` : `/api/media/items/${sourceItem}/thumb`
   const shownState = shown ? current?.nodes[shown] : undefined
   const busy = working || start.isPending
   const item = 'flex w-full items-center justify-between gap-4 rounded-md px-2 py-1 text-left text-sm hover:bg-accent'
@@ -587,8 +732,8 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
               <Square /> Stop
             </Button>
           ) : (
-            <Button size="sm" aria-label="Run the graph" loading={start.isPending} disabled={doc.nodes.length === 0} onClick={() => start.mutate({})}>
-              <Play /> Run all
+            <Button size="sm" aria-label="Run the graph" loading={start.isPending} disabled={doc.nodes.length === 0} title="Run (Ctrl+Enter)" onClick={() => start.mutate({ times })}>
+              <Play /> {times > 1 ? `Run ${times} times` : 'Run all'}
             </Button>
           )}
           <Button variant="ghost" size="icon-sm" aria-label="Show or hide the settings" aria-pressed={inspector} onClick={() => setInspector(!inspector)}>
@@ -612,7 +757,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
               {groups.map((g) => (
-                <details key={g} open className="group mb-1">
+                <details key={`${g}${find ? ' found' : ''}`} open={!!find || ['Inputs', 'Words', 'Picture'].includes(g)} className="group mb-1">
                   <summary className="flex cursor-pointer items-center gap-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase select-none">
                     <span className="size-2 rounded-full" style={{ background: groupColour[g] }} aria-hidden />
                     {g}
@@ -665,16 +810,18 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
           style={{ backgroundImage: 'radial-gradient(circle, var(--border) 1.2px, transparent 1.2px)', backgroundSize: `${22 * view.k}px ${22 * view.k}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
         >
           <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
+            {doc.nodes.filter((n) => n.type === GROUP).map((n) => (
+              <GroupView key={n.id} node={n} selected={selected.includes(n.id)} onDrag={startNode} onResize={startSize} onMenu={openMenu} onParam={onParam} />
+            ))}
+            {guides.x !== null && <div aria-hidden className="pointer-events-none absolute w-px bg-primary" style={{ left: guides.x, top: -100000, height: 200000 }} />}
+            {guides.y !== null && <div aria-hidden className="pointer-events-none absolute h-px bg-primary" style={{ top: guides.y, left: -100000, width: 200000 }} />}
             <svg className="pointer-events-none absolute top-0 left-0 overflow-visible" width="1" height="1" aria-hidden>
               {doc.links.map((l, i) => {
-                const a = doc.nodes.find((n) => n.id === l.from)
-                const b = doc.nodes.find((n) => n.id === l.to)
-                const ka = a && kindOf(kinds, a)
-                const kb = b && kindOf(kinds, b)
-                if (!a || !b || !ka || !kb) return null
-                const d = linkPath(outputAt(a, Math.max(0, ka.outputs.findIndex((p) => p.name === l.out))), inputAt(b, Math.max(0, kb.inputs.findIndex((p) => p.name === l.in))))
-                const type = ka.outputs.find((p) => p.name === l.out)?.type ?? 'text'
-                const flowing = current?.nodes[b.id]?.state === 'running'
+                const ends = linkEnds(doc, kinds, l)
+                if (!ends) return null
+                const d = linkPath(ends.from, ends.to)
+                const type = typeOf(doc, kinds, l.from, l.out)
+                const flowing = current?.nodes[l.to]?.state === 'running'
                 return (
                   <g key={`${l.from}.${l.out}-${l.to}.${l.in}`}>
                     <path d={d} fill="none" stroke="transparent" strokeWidth={16} className="pointer-events-auto cursor-pointer" onPointerDown={(e) => {
@@ -694,10 +841,16 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
                 if (!a || !ka) return null
                 return <path d={linkPath(outputAt(a, Math.max(0, ka.outputs.findIndex((p) => p.name === linking.out))), linking)} fill="none" stroke={portColour[linking.type]} strokeWidth={3} strokeDasharray="6 4" />
               })()}
+              {seeking && (() => {
+                const b = doc.nodes.find((n) => n.id === seeking.to)
+                const kb = b && kindOf(kinds, b)
+                if (!b || !kb) return null
+                return <path d={linkPath(seeking, inputAt(b, Math.max(0, kb.inputs.findIndex((p) => p.name === seeking.in))))} fill="none" stroke={portColour[seeking.type]} strokeWidth={3} strokeDasharray="6 4" />
+              })()}
             </svg>
             {doc.nodes.map((n) => {
               const kind = kindOf(kinds, n)
-              if (!kind) return null
+              if (!kind || n.type === GROUP) return null
               return (
                 <NodeView
                   key={n.id}
@@ -707,7 +860,9 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
                   state={current?.nodes[n.id]}
                   files={current?.files}
                   onDrag={startNode}
+                  gives={typeOf(doc, kinds, n.id)}
                   onLink={startLink}
+                  onInput={startInput}
                   onMenu={openMenu}
                   onParam={onParam}
                   onOpen={setShown}
@@ -723,10 +878,10 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
           )}
           {popup && !popup.menu && (
             <QuickAdd
-              kinds={popup.from ? taking(kinds, popup.from.type) : kinds}
+              kinds={popup.from ? taking(kinds, popup.from.type) : popup.into ? giving(kinds, popup.into.type) : kinds}
               x={popup.x}
               y={popup.y}
-              onPick={(k) => add(k, popup.at, popup.from)}
+              onPick={(k) => add(k, popup.at, popup.from || popup.into ? popup : undefined)}
               onClose={() => setPopup(null)}
             />
           )}
@@ -738,6 +893,8 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
                   {choose('Duplicate', 'Ctrl+D', () => doDuplicate())}
                   {choose('Copy', 'Ctrl+C', () => doCopy())}
                   {choose('Switch off or on', 'Ctrl+B', () => doOff())}
+                  {choose('Group', 'Ctrl+G', doGroup)}
+                  {choose('Take out of its lines', '', doTakeOut)}
                   {choose('Remove', 'Del', () => doRemove([...selected]))}
                   <div className="flex gap-1 border-t px-2 pt-2 pb-1">
                     {nodeColours.map((c) => (
@@ -780,10 +937,10 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
                   value={one.params[TITLE] ?? ''}
                   onChange={(e) => onParam(one.id, TITLE, e.target.value)}
                 />
-                <NodePanel kind={oneKind} node={one} run={current} working={busy} onParam={(key, value) => onParam(one.id, key, value)} onRunTo={() => start.mutate({ node: one.id })} />
+                <NodePanel key={one.id} kind={oneKind} node={one} run={current} working={busy} picture={under} onParam={(key, value) => onParam(one.id, key, value)} onRunTo={() => start.mutate({ node: one.id })} />
               </>
             ) : (
-              <GraphPanel doc={doc} kinds={kinds} run={current} working={busy} onRun={(fresh) => start.mutate({ fresh })} onStop={() => stop.mutate()} />
+              <GraphPanel id={id} doc={doc} kinds={kinds} run={current} working={busy} times={times} onTimes={setTimes} onRun={(fresh) => start.mutate({ fresh, times })} onStop={() => stop.mutate()} onShow={setRunId} onBring={(r) => void bring(r)} />
             )}
           </aside>
         )}
@@ -794,7 +951,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
             <DialogTitle>What it made</DialogTitle>
             <DialogDescription>Also in your gallery under Media.</DialogDescription>
           </DialogHeader>
-          {shownState && current && <Made run={current} node={shownState} large />}
+          {shownState && current && <Made run={current} node={shownState} large compare={doc.nodes.find((n) => n.id === shown)?.type === 'compare'} />}
         </DialogContent>
       </Dialog>
     </div>
@@ -821,7 +978,7 @@ function MiniMap({ doc, kinds, height, view, canvas, onView }: {
   const sight = { x: -view.x / view.k, y: -view.y / view.k, w: size.w / view.k, h: size.h / view.k }
   const left = Math.min(sight.x, ...doc.nodes.map((n) => n.x))
   const top = Math.min(sight.y, ...doc.nodes.map((n) => n.y))
-  const width = Math.max(sight.x + sight.w, ...doc.nodes.map((n) => n.x + NODE_W)) - left
+  const width = Math.max(sight.x + sight.w, ...doc.nodes.map((n) => n.x + nodeWidth(n))) - left
   const tall = Math.max(sight.y + sight.h, ...doc.nodes.map((n) => n.y + height(n))) - top
   return (
     <svg
@@ -838,7 +995,7 @@ function MiniMap({ doc, kinds, height, view, canvas, onView }: {
       }}
     >
       {doc.nodes.map((n) => (
-        <rect key={n.id} x={n.x} y={n.y} width={NODE_W} height={height(n)} rx={14} fill={n.params[COLOUR] || groupColour[kindOf(kinds, n)?.group ?? ''] || '#64748b'} fillOpacity={0.8} />
+        <rect key={n.id} x={n.x} y={n.y} width={nodeWidth(n)} height={height(n)} rx={14} fill={n.params[COLOUR] || groupColour[kindOf(kinds, n)?.group ?? ''] || '#64748b'} fillOpacity={n.type === GROUP ? 0.15 : 0.8} />
       ))}
       <rect x={sight.x} y={sight.y} width={sight.w} height={sight.h} fill="none" stroke="currentColor" strokeWidth={Math.max(width, tall) / 120} />
     </svg>

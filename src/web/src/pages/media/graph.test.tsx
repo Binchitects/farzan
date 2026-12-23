@@ -107,4 +107,34 @@ describe('the node studio', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(stored.nodes).toHaveLength(2), { timeout: 3000 })
   })
+
+  it('runs several times, keeps settings for who wants them folded, and goes back to an earlier run\'s graph', async () => {
+    const more = { ...kind('make', 'Make a picture', [{ name: 'prompt', type: 'text', required: false }], [{ name: 'out', type: 'picture' }], ['prompt', 'negative']) }
+    more.settings[1] = { ...more.settings[1], label: 'Leave out', more: true }
+    const sent: { url: string; method: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json' } })
+      if (init?.method && init.method !== 'GET') sent.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined })
+      if (url === '/api/media/graphs/nodes') return json([more])
+      if (url === '/api/media/graphs/g1/runs/old/graph') return json({ version: 1, nodes: [{ id: 'was1', type: 'make', x: 0, y: 0, params: { prompt: 'before' } }, { id: 'x', type: 'gone', x: 0, y: 0, params: {} }], links: [] })
+      if (url === '/api/media/graphs/g1/runs' && init?.method === 'POST') return json({ id: 'r1', graphId: 'g1', target: null, status: 'done', error: null, nodes: {}, files: {} }, 202)
+      if (url === '/api/media/graphs/g1/runs') return json([{ id: 'old', target: null, status: 'done', error: null, createdAt: '2026-12-22T00:00:00Z', finishedAt: null, graph: true, made: [{ id: 'i1', kind: 'picture', attachmentId: 'a1', thumb: true }] }])
+      if (url.startsWith('/api/media/graphs/g1/runs/')) return json({ id: 'old', graphId: 'g1', target: null, status: 'done', error: null, nodes: {}, files: {} })
+      if (url === '/api/media/graphs/g1' && !init?.method?.startsWith('P')) return json({ graph, run: null })
+      return json(graph)
+    }))
+    show('/media/graphs/g1')
+    const times = await screen.findByLabelText(/How many times/)
+    await userEvent.tripleClick(times)
+    await userEvent.keyboard('4')
+    screen.getByRole('application', { name: 'The graph' }).focus()
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(sent).toContainEqual({ url: '/api/media/graphs/g1/runs', method: 'POST', body: { times: 4, fresh: false } }))
+    expect(screen.queryByRole('textbox', { name: 'Make a picture make1: Leave out' })).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Bring its graph back' }))
+    expect(await screen.findByLabelText('Link from Make a picture was1')).toBeTruthy()
+    expect(screen.queryByLabelText('Link from Make a picture make1')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByLabelText('Link from Make a picture make1')).toBeTruthy()
+  })
 })

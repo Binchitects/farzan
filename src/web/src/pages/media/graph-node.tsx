@@ -4,10 +4,11 @@ import { AudioLines, Box, ChevronDown, ChevronRight, Film, PowerOff } from 'luci
 import { memo } from 'react'
 import { cn } from '@/lib/utils'
 import type { GraphNode, GraphRun, NodeKind, NodeRun, NodeSetting, PortType } from './graph-api'
-import { AREA, CLOSED, COLOUR, FIELD, HEAD, NODE_W, OFF, PREVIEW, ROW, TITLE, nodeHeight, portColour, rows } from './graph-model'
+import { Compare } from './graph-compare'
+import { AREA, CLOSED, COLOUR, FIELD, HEAD, NODE_W, OFF, PREVIEW, ROW, TITLE, groupHeight, nodeHeight, nodeWidth, onNode, portColour, rows } from './graph-model'
 
 export const groupColour: Record<string, string> = {
-  Inputs: '#64748b', Words: '#d97706', Picture: '#2563eb', 'Picture tools': '#0891b2', Vector: '#0d9488', Video: '#9333ea', Sound: '#16a34a', '3D': '#dc2626', Flow: '#475569',
+  Inputs: '#64748b', Words: '#d97706', Picture: '#2563eb', 'Picture tools': '#0891b2', Vector: '#0d9488', Video: '#9333ea', Sound: '#16a34a', '3D': '#dc2626', Masks: '#4f46e5', Flow: '#475569',
 }
 
 const stateBorder: Record<string, string> = {
@@ -28,12 +29,12 @@ function Widget({ setting, value, label, onChange }: { setting: NodeSetting; val
       <span className="w-20 shrink-0 truncate text-[11px] text-muted-foreground">{setting.label}</span>
       {setting.field === 'choice' ? (
         <select aria-label={label} className={cn(control, 'h-6')} value={value || setting.default || ''} onChange={(e) => onChange(e.target.value)}>
-          {setting.choices?.map((c) => <option key={c} value={c}>{c}</option>)}
+          {setting.choices?.map((c) => <option key={c} value={c}>{c || 'auto'}</option>)}
         </select>
       ) : setting.field === 'colour' ? (
         <input type="color" aria-label={label} className="h-6 w-full cursor-pointer rounded-md border border-input bg-background" value={value || setting.default || '#ffffff'} onChange={(e) => onChange(e.target.value)} />
-      ) : setting.field === 'item' || setting.field === 'model3d' ? (
-        <span className="truncate text-[11px]">{value ? (setting.field === 'item' ? 'Chosen' : value) : setting.field === 'item' ? 'Choose in the panel →' : 'The default'}</span>
+      ) : setting.field !== 'number' && setting.field !== 'line' ? (
+        <span className="truncate text-[11px]">{value ? (setting.field === 'item' ? 'Chosen' : setting.field === 'strokes' ? 'Painted' : value) : setting.field === 'strokes' ? 'Paint in the panel →' : setting.field === 'item' || setting.field === 'lora' ? 'Choose in the panel →' : 'The default'}</span>
       ) : (
         <input
           aria-label={label}
@@ -55,16 +56,20 @@ export interface NodeViewProps {
   node: GraphNode
   kind: NodeKind
   selected: boolean
+  /** What leaves it: of a node that passes on, what came in. */
+  gives: PortType | 'any'
   state: NodeRun | undefined
   files: GraphRun['files'] | undefined
   onDrag: (e: React.PointerEvent, id: string) => void
-  onLink: (e: React.PointerEvent, from: string, out: string, type: PortType) => void
+  onLink: (e: React.PointerEvent, from: string, out: string, type: PortType | 'any') => void
+  /** A drag from an input: its link taken off, or one looked for from there. */
+  onInput: (e: React.PointerEvent, id: string, input: string, type: PortType | 'any') => void
   onMenu: (e: React.MouseEvent, id: string) => void
   onParam: (id: string, key: string, value: string) => void
   onOpen: (id: string) => void
 }
 
-export const NodeView = memo(function NodeView({ node: n, kind, selected, state, files, onDrag, onLink, onMenu, onParam, onOpen }: NodeViewProps) {
+export const NodeView = memo(function NodeView({ node: n, kind, selected, gives, state, files, onDrag, onLink, onInput, onMenu, onParam, onOpen }: NodeViewProps) {
   const closed = n.params[CLOSED] === '1'
   const off = n.params[OFF] === '1'
   const made = (state?.items ?? []).flatMap((id) => (files?.[id] ? [{ ...files[id], id }] : []))
@@ -116,20 +121,22 @@ export const NodeView = memo(function NodeView({ node: n, kind, selected, state,
             <div key={i} className="relative flex items-center justify-between px-3 text-[11px] text-muted-foreground" style={{ height: ROW }}>
               {input ? (
                 <>
-                  <span role="presentation" data-node={n.id} data-in={input.name} className="absolute -left-2 size-3.5 rounded-full border-2 border-background" style={{ background: portColour[input.type], top: (ROW - 14) / 2 }} />
+                  <span role="presentation" data-node={n.id} data-in={input.name} onPointerDown={(e) => onInput(e, n.id, input.name, input.type)} className="absolute -left-2 size-3.5 cursor-crosshair rounded-full border-2 border-background transition-transform hover:scale-150" style={{ background: portColour[input.type], top: (ROW - 14) / 2 }} />
                   <span>{input.name}{input.required ? '' : ' (optional)'}</span>
                 </>
               ) : <span />}
               {output ? (
                 <>
-                  <span>{output.type}</span>
+                  <span>{gives === 'any' ? 'whatever comes' : gives}</span>
                   <button
                     type="button"
                     tabIndex={-1}
                     aria-label={`Link from ${name}`}
                     className="absolute -right-2 size-3.5 cursor-crosshair rounded-full border-2 border-background transition-transform hover:scale-150"
-                    style={{ background: portColour[output.type], top: (ROW - 14) / 2 }}
-                    onPointerDown={(e) => onLink(e, n.id, output.name, output.type)}
+                    data-out={output.name}
+                    data-node={n.id}
+                    style={{ background: portColour[gives], top: (ROW - 14) / 2 }}
+                    onPointerDown={(e) => onLink(e, n.id, output.name, gives)}
                   />
                 </>
               ) : <span />}
@@ -139,13 +146,18 @@ export const NodeView = memo(function NodeView({ node: n, kind, selected, state,
       {!closed && (
         <>
           <div className="px-2">
-            {kind.settings.map((s) => (
+            {onNode(kind).map((s) => (
               <div key={s.key} style={{ height: s.field === 'words' ? AREA : FIELD }}>
                 <Widget setting={s} value={n.params[s.key] ?? ''} label={`${name}: ${s.label}`} onChange={(v) => onParam(n.id, s.key, v)} />
               </div>
             ))}
           </div>
-          {preview && (
+          {preview && n.type === 'compare' && made.length === 2 && (
+            <div className="mx-2" style={{ height: PREVIEW - 8 }}>
+              <Compare first={`/api/chat/attachments/${made[0].attachmentId}/content`} second={`/api/chat/attachments/${made[1].attachmentId}/content`} className="size-full" />
+            </div>
+          )}
+          {preview && !(n.type === 'compare' && made.length === 2) && (
             <button
               type="button"
               aria-label={`See what ${name} made`}
@@ -182,6 +194,39 @@ export const NodeView = memo(function NodeView({ node: n, kind, selected, state,
           )}
         </>
       )}
+    </div>
+  )
+})
+
+/** A frame around nodes that belong together: dragged by its name, sized by its corner; the nodes in it move with it. */
+export const GroupView = memo(function GroupView({ node: n, selected, onDrag, onResize, onMenu, onParam }: {
+  node: GraphNode
+  selected: boolean
+  onDrag: (e: React.PointerEvent, id: string) => void
+  onResize: (e: React.PointerEvent, id: string) => void
+  onMenu: (e: React.MouseEvent, id: string) => void
+  onParam: (id: string, key: string, value: string) => void
+}) {
+  const colour = n.params[COLOUR] || '#64748b'
+  return (
+    <div
+      data-group-id={n.id}
+      onContextMenu={(e) => onMenu(e, n.id)}
+      className={cn('pointer-events-none absolute rounded-2xl border-2', selected && 'ring-2 ring-primary')}
+      style={{ left: n.x, top: n.y, width: nodeWidth(n), height: groupHeight(n), borderColor: `color-mix(in oklab, ${colour} 60%, transparent)`, background: `color-mix(in oklab, ${colour} 10%, transparent)` }}
+    >
+      <div className="pointer-events-auto flex h-9 cursor-grab items-center rounded-t-[14px] px-2 active:cursor-grabbing" style={{ background: `color-mix(in oklab, ${colour} 25%, transparent)` }} onPointerDown={(e) => onDrag(e, n.id)}>
+        <input
+          aria-label={`Name of group ${n.id}`}
+          className="h-7 w-2/3 rounded bg-transparent px-1 text-sm font-bold outline-none placeholder:text-muted-foreground focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="Group"
+          maxLength={60}
+          value={n.params[TITLE] ?? ''}
+          onPointerDown={(e) => e.stopPropagation()}
+          onChange={(e) => onParam(n.id, TITLE, e.target.value)}
+        />
+      </div>
+      <span role="presentation" className="pointer-events-auto absolute right-0 bottom-0 size-5 cursor-nwse-resize rounded-br-[14px] border-r-4 border-b-4" style={{ borderColor: colour }} onPointerDown={(e) => onResize(e, n.id)} />
     </div>
   )
 })
