@@ -20,6 +20,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/assistants': 'assistants',
   '/skills': 'skills',
   '/memory': 'memory',
+  '/decisions': 'decisions',
   '/meetings': 'meetings',
   '/meetings/:id': 'meeting',
   '/checklists': 'checklists',

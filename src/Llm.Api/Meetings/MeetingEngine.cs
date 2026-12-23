@@ -147,6 +147,7 @@ public sealed partial class MeetingEngine(IServiceScopeFactory scopes, IHostAppl
             meeting.Status = Meeting.Ready;
             (meeting.Step, meeting.Error, meeting.UpdatedAt) = (null, unsure, DateTimeOffset.UtcNow);
             await db.SaveChangesAsync(ct);
+            await DraftDecisionsAsync(services, meeting, user, ct);
             await NotifyAsync(services, meeting, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -168,6 +169,22 @@ public sealed partial class MeetingEngine(IServiceScopeFactory scopes, IHostAppl
             await NotifyAsync(services, failed, CancellationToken.None);
         }
     }
+
+    /// <summary>The decisions in the minutes become drafts for the owner, waiting on the Decisions page; a failure here never fails the meeting.</summary>
+    private async Task DraftDecisionsAsync(IServiceProvider services, Meeting meeting, AppUser owner, CancellationToken ct)
+    {
+        try
+        {
+            await services.GetRequiredService<Decisions.DecisionLog>().DraftFromMeetingAsync(owner, meeting, ct);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+        {
+            LogDraftFailed(logger, meeting.Id, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Decisions could not be drafted from meeting {Meeting}")]
+    private static partial void LogDraftFailed(ILogger logger, Guid meeting, Exception ex);
 
     /// <summary>A transcript as the model reads it: a line a part, its minute and second, its speaker, what was said.</summary>
     public static string Readable(IEnumerable<TranscriptLine> lines, IReadOnlyDictionary<int, string>? names = null) =>

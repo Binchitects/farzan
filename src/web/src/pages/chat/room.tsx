@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Crown, LogOut, UserPlus, Users, X } from 'lucide-react'
+import { Crown, Gavel, LogOut, UserPlus, Users, X } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Segmented } from '@/components/app/segmented'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toaster'
 import { errorMessage, mayUse, meQuery } from '@/lib/api'
+import { draftDecisions } from '@/lib/decisions'
 import { addToRoom, conversationQuery, createRoom, handOverRoom, removeFromRoom, removeGroupFromRoom, setRoomRole, updateRoom } from './api'
 import { GroupChecklist, PeoplePicker, type Person } from './assistant-sharing'
 import { InviteLinks, RoomExport } from './room-links'
@@ -232,6 +233,31 @@ export function RoomPanel({ chatId, room, me, open, onOpenChange, here }: { chat
           )}
           {mayInvite && <InviteLinks chatId={chatId} owner={owner} />}
           {mayUse(signedIn.data, 'feature.export') && <RoomExport chatId={chatId} />}
+          {mayUse(signedIn.data, 'feature.memory') && (
+            <section className="grid gap-2" aria-label="Decisions">
+              <h3 className="text-sm font-medium">Decisions</h3>
+              <p className="text-xs text-muted-foreground">Draft what this room decided. They are drafted for you alone and wait for your confirmation on the Decisions page.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      const { drafted } = await draftDecisions({ roomId: chatId })
+                      toast.success(drafted === 0 ? 'No new decision found in this room.' : `${drafted} ${drafted === 1 ? 'decision' : 'decisions'} drafted: confirm them on the Decisions page.`)
+                    } catch (e) {
+                      toast.error(errorMessage(e))
+                    }
+                  }}
+                >
+                  <Gavel /> Draft decisions
+                </Button>
+                <Link to="/decisions" className="text-xs text-muted-foreground underline-offset-2 hover:underline">
+                  Open Decisions
+                </Link>
+              </div>
+            </section>
+          )}
           {owner && (
             <section className="grid gap-3" aria-label="Settings">
               <h3 className="text-sm font-medium">Settings</h3>

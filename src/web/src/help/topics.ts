@@ -642,6 +642,21 @@ export const topics = {
     manual: { doc: 'chat', section: 'memory' },
   },
 
+  decisions: {
+    title: 'Decisions',
+    about: 'The decision log: what was decided, and why. Decisions from your meetings and rooms are drafted here for you to confirm; the chat finds them when you ask what was decided about something, and says when.',
+    parts: [
+      { name: 'Confirm these?', text: 'Decisions drafted from a meeting\'s minutes (when the meeting is ready) or from a room (when you ask: **Draft decisions** in the room). They are yours and read by no answer until you press **Confirm**; **Not a decision** forgets one.' },
+      { name: 'Log a decision', text: 'What was decided, and why if you know. It stays yours, as a memory of the kind decision (it shows in Memory too).' },
+      { name: 'A decision', text: 'Its words, when it was decided, and what it came from (a meeting or room links to it while you may still open it). Those who keep the company\'s knowledge can **Share with the company**: everyone then reads it, and it counts toward the company\'s memory limit.' },
+    ],
+    tasks: [
+      { title: 'Ask what was decided', steps: ['In a chat, ask "what did we decide about the billing database?".', 'The model looks in the log (**find_decisions**) and answers with the decision and its date.'] },
+      { title: 'Keep the decisions of a meeting', steps: ['Open **Decisions** after the meeting is ready.', 'Read each draft and press **Confirm**, or **Not a decision**.'] },
+    ],
+    manual: { doc: 'chat', section: 'memory' },
+  },
+
   meetings: {
     title: 'Meetings',
     about: 'Meetings recorded in the browser or uploaded, made into who said what, the minutes (a summary, the decisions, the action items) and a reminder for each action item on its day. Each meeting is its owner\'s.',

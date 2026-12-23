@@ -2055,6 +2055,29 @@ all.
   (people's memories stay, to see and delete). The **Memory** tool is also
   in Admin → Tools, like any tool (who may use it, on in new chats).
 
+## Decisions
+
+**Workspace → Decisions** is the decision log: what was decided, and why. A
+decision is a memory of the kind *decision*, so it shows in Memory too and
+follows its rules: it is its person's own and no one else reads it.
+
+- **Logged by hand, or by the model.** The `log_decision` function keeps a
+  decision you ask it to log at once; one it noticed itself waits for you on
+  the page. `find_decisions` finds what was decided about a subject, by
+  meaning, with its date and where it came from.
+- **Drafted from meetings.** When a meeting's minutes are ready, each decision
+  in them is drafted for the meeting's owner, with a link back to the meeting.
+- **Drafted from a room.** A member presses **Draft decisions** in the room's
+  panel; the model for small steps reads the room's recent messages and drafts
+  what was decided, for that member alone. Nothing reads a room's messages in
+  the background.
+- **A human confirms.** A draft is read by no answer until its person presses
+  **Confirm** (or **Not a decision** forgets it).
+- **Shared on purpose.** Someone who keeps the company's knowledge can
+  **Share with the company**: the decision then becomes a company memory that
+  everyone reads, and counts toward the company's limit of
+  300 memories. Nothing is shared by itself.
+
 ## Decide (Laya)
 
 Typed decisions about a text, by [Laya](https://github.com/NandhaKishorM/laya)

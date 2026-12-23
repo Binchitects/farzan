@@ -431,6 +431,13 @@ public sealed class FakeModel : HttpMessageHandler
             chunks = [Delta(new JsonObject { ["content"] = "Here they are:\n" + reflected.ToJsonString() }), Finish("stop"), Usage(300, 0, 60)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
+        // The decision log reading a room: what a member wrote as [decided …] is a decision.
+        if (system0.StartsWith("You find the decisions a group made", StringComparison.Ordinal))
+        {
+            var decided = System.Text.RegularExpressions.Regex.Matches(lastUser, @"\[decided ([^\]]*)\]").Select(m => (JsonNode?)m.Groups[1].Value).ToList();
+            chunks = [Delta(new JsonObject { ["content"] = new JsonObject { ["decisions"] = new JsonArray([.. decided]) }.ToJsonString() }), Finish("stop"), Usage(200, 0, 40)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
         // The memory garden: those that say the same merged (the newest, marked), a long one tightened (its start).
         if (system0.StartsWith("You tidy what an AI assistant remembers", StringComparison.Ordinal))
         {

@@ -466,6 +466,8 @@ public static class IdentityWiring
         services.AddSingleton<Chat.MemoryGarden>();
         services.AddHostedService(sp => sp.GetRequiredService<Chat.MemoryGarden>());
         services.AddScoped<Chat.Tools.MemoryTool>();
+        services.AddScoped<Decisions.DecisionLog>();
+        services.AddScoped<Decisions.DecisionsTool>();
         services.AddScoped<Chat.Tools.SkillTool>();
         ArenaMcp.McpEndpoints.AddArenaMcp(services, config);
         // Answers outlive the page that asked: they run here, and a page re-attaches.
@@ -699,6 +701,7 @@ public static class IdentityWiring
         Code.CodeHostLinks.MapCodeHostLinks(app);
         Code.Business.BusinessEndpoints.MapBusiness(app);
         Meetings.MeetingEndpoints.MapMeetings(app);
+        Decisions.DecisionEndpoints.MapDecisions(app);
         Chat.Tools.Browser.BrowserEndpoints.MapBrowser(app);
         Insights.DataSourceEndpoints.MapDataSources(app);
         Insights.DataEndpoints.MapData(app);
