@@ -22,6 +22,33 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Changelog lines.** Added: Decisions page, `log_decision` and
   `find_decisions`, decisions drafted from meetings and rooms.
 
+### C. Expert finder: pushed (second push of C)
+
+- **What.** Wiki → People tab and the `find_expert` function (tool "Experts"): who knows a subject, from the authors and
+  assignees a document's source names (GitLab issues today), and, read as the asker through Core Intel, the code owners
+  (CODEOWNERS: GitLab/GitHub rules), the assignees and authors of issues about it. Ranked by kind, nearness and recency.
+- **Access.** Both halves are read as the person who asks: a document or repository they may not read names no one and leaves no
+  trace (test `ExpertTests`). Only people of the app are named (sign-in name, which for code is the GitLab username, email,
+  or a display name that names one person), shown by sign-in name, never email. Names that match no one are left out (people
+  without an account cannot opt out, so they are not listed).
+- **Opt-out and GDPR.** "You in the finder" switch in the People tab: opting out forgets what was kept at once, nothing is kept
+  at later syncs, and the person is never named; a person with restricted processing or disabled is never named; they can see
+  everything held about them; opt-out/in is audited. New control **DAT-10** with its test. New tables only
+  (`expert_opt_outs`, `expert_signals`), so no upgrade test is needed (no new column on an existing table).
+  **Decision for the release session / the user:** the finder is on by default with an opt-out (lawful basis: the company's
+  legitimate interest in finding who to ask); a stricter "opt in" default is a one-line change if a lawyer wants it. Erasing a
+  person (DataRequests) deletes their opt-out row by cascade and forgets the signs that name them (listed on the certificate).
+- **Core Intel change.** `issue_list` rows now carry `assignees` (additive).
+- **Measured.** `docs/measurements/experts.md`: ranking precision@1 10/10 on 10 hand-labelled subjects I wrote myself after the
+  weights (so a sanity check, not an independent evaluation); counting signs gets 9/10. The searches' own recall is not measured.
+- **Open.** (1) Confluence authors are not read (needs an
+  expand on the page request); GitLab wiki pages have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
+  issues each per question), not stored.
+- **Tour text.** "Wiki → People: ask who knows about a payments ledger or a retry policy and get the code owner, the person
+  the issues went to and the author of the notes, each with a link. Don't want to be found? One switch."
+- **Changelog lines.** Added: Wiki → People and `find_expert`; the finder's opt-out and what-is-kept view; control DAT-10;
+  Core Intel's `issue_list` carries assignees; GitLab issues' authors and assignees kept per document for the finder.
+
 ## Session G (source permissions)
 
 ### G. Source ACL mirroring (GitHub and Gitea, Jira, Notion) and "why can't I see this"
@@ -65,30 +92,3 @@ permissions, and you can ask why a document does not show up."
 **Needs the user.** Live checks against real GitHub/Gitea/Jira/Notion need a read
 token each, entered in Admin → Knowledge (never in chat). Unverified live: Jira's
 `user/permission/search` parameters on Cloud, Notion's `/users` email capability.
-
-### C. Expert finder: pushed (second push of C)
-
-- **What.** Wiki → People tab and the `find_expert` function (tool "Experts"): who knows a subject, from the authors and
-  assignees a document's source names (GitLab issues today), and, read as the asker through Core Intel, the code owners
-  (CODEOWNERS: GitLab/GitHub rules), the assignees and authors of issues about it. Ranked by kind, nearness and recency.
-- **Access.** Both halves are read as the person who asks: a document or repository they may not read names no one and leaves no
-  trace (test `ExpertTests`). Only people of the app are named (sign-in name, which for code is the GitLab username, email,
-  or a display name that names one person), shown by sign-in name, never email. Names that match no one are left out (people
-  without an account cannot opt out, so they are not listed).
-- **Opt-out and GDPR.** "You in the finder" switch in the People tab: opting out forgets what was kept at once, nothing is kept
-  at later syncs, and the person is never named; a person with restricted processing or disabled is never named; they can see
-  everything held about them; opt-out/in is audited. New control **DAT-10** with its test. New tables only
-  (`expert_opt_outs`, `expert_signals`), so no upgrade test is needed (no new column on an existing table).
-  **Decision for the release session / the user:** the finder is on by default with an opt-out (lawful basis: the company's
-  legitimate interest in finding who to ask); a stricter "opt in" default is a one-line change if a lawyer wants it. Erasing a
-  person (DataRequests) deletes their opt-out row by cascade and forgets the signs that name them (listed on the certificate).
-- **Core Intel change.** `issue_list` rows now carry `assignees` (additive).
-- **Measured.** `docs/measurements/experts.md`: ranking precision@1 10/10 on 10 hand-labelled subjects I wrote myself after the
-  weights (so a sanity check, not an independent evaluation); counting signs gets 9/10. The searches' own recall is not measured.
-- **Open.** (1) Confluence authors are not read (needs an
-  expand on the page request); GitLab wiki pages have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
-  issues each per question), not stored.
-- **Tour text.** "Wiki → People: ask who knows about a payments ledger or a retry policy and get the code owner, the person
-  the issues went to and the author of the notes, each with a link. Don't want to be found? One switch."
-- **Changelog lines.** Added: Wiki → People and `find_expert`; the finder's opt-out and what-is-kept view; control DAT-10;
-  Core Intel's `issue_list` carries assignees; GitLab issues' authors and assignees kept per document for the finder.
