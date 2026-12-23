@@ -262,12 +262,16 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
                 waits.Enqueue(why);
                 return Task.CompletedTask;
             };
-            return await s.Route.TakeAsync(Chat, null, deadline.Token);
+            return await s.Route.TakeAsync(Chat, Guid.NewGuid(), deadline.Token);
         });
         await UntilAsync(() => !waits.IsEmpty, "the request says why it waits");
         Assert.Equal($"A video is waiting for the GPU: your answer starts after it, once {Chat} has finished what it answers now.", waits.First());
-        Assert.Contains("takes no new requests", await s.Route.RoomForKeyAsync(Chat, deadline.Token), StringComparison.Ordinal);
-        Assert.False(holding.IsCompleted || take.IsCompleted);
+        // An API key's request waits too; a side request (a safeguard's check, a title) goes on.
+        var key = Task.Run(() => s.Route.RoomForKeyAsync(Chat, deadline.Token));
+        using (var side = await s.Route.TakeAsync(Chat, null, deadline.Token).WaitAsync(Deadline))
+        {
+            Assert.False(holding.IsCompleted || take.IsCompleted || key.IsCompleted);
+        }
         Assert.Equal("loaded", app.Engine.StatusOf(Chat));
 
         // The answer ends: the model unloads for the video, the held request not keeping it; then it answers that one.
@@ -278,6 +282,7 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
         Assert.False(take.IsCompleted, "the held request went on while the GPU was lent");
         await hold.DisposeAsync();
         using var sending = await take.WaitAsync(Deadline);
+        Assert.Null(await key.WaitAsync(Deadline));
         Assert.Equal("loaded", app.Engine.StatusOf(Chat));
     }
 

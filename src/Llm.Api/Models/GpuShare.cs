@@ -69,7 +69,7 @@ public sealed partial class GpuShare : IDisposable
         });
         replicas.On(DrainTopic, said =>
         {
-            state.HoldForMedia(said.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            state.HoldForMedia(said.Split('\n', StringSplitOptions.RemoveEmptyEntries), HeldAtMost);
             return true;
         });
         replicas.On(ReturnedTopic, _ =>
@@ -129,6 +129,9 @@ public sealed partial class GpuShare : IDisposable
 
     /// <summary>The GPU memory a server running its model needs free to compute as it goes, in MB.</summary>
     public const int RunningMb = 2 * ReserveMb;
+
+    /// <summary>How long requests are held at most: the job's wait and a little more.</summary>
+    private TimeSpan HeldAtMost => TimeSpan.FromMinutes(options.CurrentValue.MediaWaitMinutes + 1);
 
     private int _inLine;
 
@@ -228,7 +231,7 @@ public sealed partial class GpuShare : IDisposable
             if (minutes > 0 && said != draining)
             {
                 draining = said;
-                state.HoldForMedia(names);
+                state.HoldForMedia(names, HeldAtMost);
                 replicas.Tell(DrainTopic, said);
             }
         }

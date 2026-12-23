@@ -1339,7 +1339,8 @@ and removed there.
   CPU, a picture model whose budget is not free), the GPU is lent to it: the
   idle chat models that are not kept loaded unload (as with **Unload**). One
   that is answering is waited for: its new requests are held meanwhile (the chat
-  says why; an API key is told to try again), the answers under way end, and it
+  says why; an API key's request waits too, or on a vLLM or SGLang model is told
+  to try again), the answers under way end, and it
   unloads (Settings → **Minutes a picture or video waits for a busy chat
   model**, 10; after that the job runs with what memory there is; 0 holds
   nothing). The job then waits for their memory (a minute at most), and a server already running the

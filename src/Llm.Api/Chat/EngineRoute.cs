@@ -187,13 +187,17 @@ public sealed partial class EngineRoute
             return new Sending(null) { Lease = slots.Take(null, conversation) };
         }
         // Held while a picture or video job waits for the model to go idle: not counted meanwhile, else it never would be.
+        // A side request (a title, a safeguard's check) goes on: it is short, and an answer under way may be waiting for it.
         while (true)
         {
-            await WhileHeldAsync(model, ct);
+            if (conversation is not null)
+            {
+                await WhileHeldAsync(model, ct);
+            }
             _sending.AddOrUpdate(model, 1, (_, n) => n + 1);
             // Counted before anything is looked at: a look for room either sees it, or this request sees the model unloading.
             Interlocked.MemoryBarrier();
-            if (!engine.HeldForMedia(model))
+            if (conversation is null || !engine.HeldForMedia(model))
             {
                 break;
             }
@@ -387,17 +391,20 @@ public sealed partial class EngineRoute
             var why = $"{model} is moving to {Models.ModelMoves.Label(move.To)}: it starts there once its answers on {Models.ModelMoves.Label(move.From)} have ended.";
             return FallbackOf(model) is { } fallback ? $"{why} {fallback} answers in its place: send the request to {fallback}." : $"{why} Try again in a minute or two.";
         }
-        if (engine.HeldForMedia(model) && engine.Lent is { } waiting)
-        {
-            // Let through, it would keep the model busy and the job waiting for as long as requests keep coming.
-            return $"{model} takes no new requests for a moment: a {waiting.Kind} waits for its GPU. Try again in a minute or two.";
-        }
         if (!engine.Counted(model))
         {
+            // Let through, it would keep the model busy and the job waiting for as long as requests keep coming.
+            if (engine.HeldForMedia(model) && engine.Lent is { } waiting)
+            {
+                var why = $"{model} takes no new requests for a moment: a {waiting.Kind} waits for its GPU.";
+                return FallbackOf(model) is { } other ? $"{why} {other} answers in its place: send the request to {other}." : $"{why} Try again in a minute or two.";
+            }
             return await StartForKeyAsync(model, ct);
         }
         try
         {
+            // Held, as the chat's requests are, while a picture or video job waits for the model.
+            await WhileHeldAsync(model, ct);
             // Wanted before anything is looked at, as TakeAsync counts its own; and again once let through.
             Want(model);
             await ReadyAsync(model, ct);
