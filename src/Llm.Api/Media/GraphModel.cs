@@ -40,7 +40,7 @@ public sealed record GraphDoc(int Version, IReadOnlyList<GraphNode> Nodes, IRead
 public sealed class GraphException(string message) : Exception(message);
 
 /// <summary>
-/// The node studio's graphs: the kinds of node, a graph read and checked (kinds, links, types, no cycle), the order to run it
+/// The builder graphs of Media: the kinds of node, a graph read and checked (kinds, links, types, no cycle), the order to run it
 /// in, and a hash of what each node is made from (its settings and what flows into it), so a node whose hash is unchanged
 /// keeps what it made.
 /// </summary>

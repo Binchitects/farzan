@@ -9,6 +9,10 @@ export interface MediaConfig {
   video: string | null
   /** Whether the picture model takes words to leave out (one guided only by the words ignores them). */
   avoidPicture?: boolean
+  /** Whether draft and fine change anything for the picture model (it has a number of steps of its own). */
+  detailPicture?: boolean
+  /** The longest clip the video model makes, in seconds. */
+  videoSeconds?: number
   /** Whether pictures can be enlarged (the picture server has its upscaler). */
   enlarge: boolean
   /** The studio server's: a picture's background taken away, speech in a voice from a sample, music. */

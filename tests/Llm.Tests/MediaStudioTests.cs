@@ -396,20 +396,37 @@ public sealed class MediaStudioTests(AppFixture app)
         var server = new FakeSd();
         var studio = new FakeStudio();
         await using var f = app.Create(app.ConnectionStringFor("extra_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
-            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:videogen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
             services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
                 .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
                 .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
         try
         {
             var (b, _, _) = await PersonAsync(f);
+            var config = await b.JsonAsync(await b.GetAsync("/api/media"));
+            Assert.True(config.GetProperty("videoSeconds").GetInt32() > 0);
             await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "make", prompt = "x", detail = "huge" }));
             await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "make", prompt = "x", negative = new string('n', 1001) }));
 
-            await DoneAsync(f, b, new { action = "make", prompt = "A cup of tea", width = 64, height = 64, negative = "people", detail = "fine", seed = 7 });
+            var picture = (await DoneAsync(f, b, new { action = "make", prompt = "A cup of tea", width = 64, height = 64, negative = "people", detail = "fine", seed = 7 })).GetProperty("items")[0].GetGuid();
             var drawn = server.Asked.Last(a => a.Path == "/sdcpp/v1/img_gen").Body;
             Assert.Equal(7, drawn["seed"]!.GetValue<long>());
             Assert.EndsWith("people", drawn["negative_prompt"]!.GetValue<string>());
+
+            // Fine: half as many steps again as the model's own.
+            var steps = drawn["sample_params"]!["sample_steps"]?.GetValue<int>();
+            await DoneAsync(f, b, new { action = "make", prompt = "A cup of tea", width = 64, height = 64 });
+            var usual = server.Asked.Last(a => a.Path == "/sdcpp/v1/img_gen").Body["sample_params"]!["sample_steps"]?.GetValue<int>();
+            Assert.Equal(usual is { } n ? n + Math.Max(1, n / 2) : null, steps);
+
+            await DoneAsync(f, b, new { action = "move", sourceId = picture, seconds = 2, negative = "flicker", detail = "draft" });
+            var clip = server.Asked.Last(a => a.Path == "/sdcpp/v1/vid_gen").Body;
+            Assert.EndsWith("flicker", clip["negative_prompt"]!.GetValue<string>());
+            Assert.True(clip["sample_params"]!["sample_steps"]!.GetValue<int>() > 0);
+
+            await DoneAsync(f, b, new { action = "model3d", sourceId = picture, faces = 500, seed = 11 });
+            var shaped = studio.Asked.Last(a => a.Path == "/v1/3d").Body!;
+            Assert.Equal((1000, 11L), (shaped["faces"]!.GetValue<int>(), shaped["seed"]!.GetValue<long>()));
 
             await DoneAsync(f, b, new { action = "speak", prompt = "Hello.", pace = 5.0, variation = 0.0 });
             var said = studio.Asked.Last(a => a.Path == "/v1/speak").Body!;

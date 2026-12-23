@@ -189,7 +189,7 @@ public sealed class MediaVectorVersion
 }
 
 /// <summary>
-/// A graph of the node studio: typed nodes (words, pictures, clips, sounds, 3D models) joined by links, kept as one JSON
+/// A builder graph of Media: typed nodes (words, pictures, clips, sounds, 3D models) joined by links, kept as one JSON
 /// document with a version. Its <see cref="Cache"/> holds what each node made last, with a hash of what it was made from, so
 /// a run makes again only the nodes whose inputs changed.
 /// </summary>

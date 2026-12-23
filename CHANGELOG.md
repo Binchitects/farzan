@@ -23,6 +23,9 @@ Sections used:
 - **Media Builder Graph.** The node studio's new name, and a module like the others.
 - **Graph maker.** Say what you want and your chat model builds the graph, ready to look over and run.
 
+### :arrow_up: **Upgrading**
+- No database changes. The studio image is rebuilt (speech takes pace and variation).
+
 ## v8.12.3 (2026-12-23)
 
 ### :bug: Bugs fixed

@@ -52,7 +52,7 @@ export function PictureForm({ config }: { config: MediaConfig }) {
         e.preventDefault()
         start.mutate({
           action: 'make', prompt: withWords(prompt, medium, lit, seen), count: Number(count), width: size.width, height: size.height,
-          ...(detail !== 'normal' ? { detail: detail as 'draft' | 'fine' } : {}),
+          ...(config.detailPicture && detail !== 'normal' ? { detail: detail as 'draft' | 'fine' } : {}),
           ...(seed ? { seed: Number(seed) } : {}),
           ...(config.avoidPicture && negative.trim() ? { negative: negative.trim() } : {}),
         })
@@ -79,7 +79,9 @@ export function PictureForm({ config }: { config: MediaConfig }) {
       <FineTune>
         <Chips {...light} value={lit} onChange={setLit} />
         <Chips {...view} value={seen} onChange={setSeen} />
-        <Chips label="Detail" value={detail} onChange={setDetail} options={[{ value: 'draft', label: 'Draft, quicker' }, { value: 'normal', label: 'Normal' }, { value: 'fine', label: 'Fine, slower' }]} />
+        {config.detailPicture && (
+          <Chips label="Detail" value={detail} onChange={setDetail} options={[{ value: 'draft', label: 'Draft, quicker' }, { value: 'normal', label: 'Normal' }, { value: 'fine', label: 'Fine, slower' }]} />
+        )}
         <SeedField value={seed} onChange={setSeed} />
         {config.avoidPicture && (
           <Field label="Leave out" hint="What should not be in it.">

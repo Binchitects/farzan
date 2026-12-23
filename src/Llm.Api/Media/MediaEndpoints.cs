@@ -74,7 +74,9 @@ public static class MediaEndpoints
             return media.Pick(mode, null, await policy.AllowedAsync(me, ours, ct))?.Name;
         }
         var picture = await PickAsync(Core.Models.MediaModes.Image, "imagegen");
-        bool Guided(string? name) => name is not null && media.All.FirstOrDefault(m => m.Name == name)?.Row.CfgScale > 1;
+        var video = await access.MayAsync(me, Core.Access.Permissions.Video, ct) ? await PickAsync(Core.Models.MediaModes.Video, "videogen") : null;
+        Core.Models.MediaModel? Row(string? name) => name is null ? null : media.All.FirstOrDefault(m => m.Name == name)?.Row;
+        bool Guided(string? name) => Row(name)?.CfgScale > 1;
         var since = clock.GetUtcNow() - MediaJobs.Lost;
         var has = await modules.HasAsync("studio", ct) ? await studio.HealthAsync(ct) : null;
         var sound = await access.MayAsync(me, Core.Access.Permissions.Speech, ct);
@@ -85,13 +87,16 @@ public static class MediaEndpoints
             picture,
             // Whether words to leave out change anything: a model guided by no more than the words themselves ignores them.
             avoidPicture = Guided(picture),
+            // Draft and fine change the model's number of steps: without one of its own there is nothing to change.
+            detailPicture = picture is not null && Row(picture)?.Steps is not null,
             cutout = has?.Cutout == true,
             // 3D from a picture or words: the library's models whose files are there, the default first.
             model3d = models3d.Count > 0,
             models3d = models3d.Select(m => new { m.Name, m.IsDefault, colour = Llm.Api.Models.Models3d.Engine(m.Engine)?.Colour ?? false, seconds = m.Seconds ?? Llm.Api.Models.Models3d.Engine(m.Engine)?.Seconds ?? 0 }),
             voice = sound && has?.Voice == true,
             music = sound && has?.Music == true,
-            video = await access.MayAsync(me, Core.Access.Permissions.Video, ct) ? await PickAsync(Core.Models.MediaModes.Video, "videogen") : null,
+            video,
+            videoSeconds = video is null ? 0 : Math.Max(1, Row(video)?.MaxSeconds ?? 5),
             enlarge = picture is not null && media.CanEnlarge,
             going = await db.MediaJobs.CountAsync(j => j.OwnerId == me.Id && j.Status == MediaJob.Working && j.CreatedAt > since, ct),
             mostGoing = MediaJobs.MostGoing,

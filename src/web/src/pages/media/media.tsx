@@ -41,7 +41,7 @@ export function MediaPage() {
       <PageHeader title="Media studio" description="Choose what to make. Everything you make is kept in your gallery, to change, enlarge, animate or build on." />
       <MediaNav />
       <div className="grid gap-8">
-        {work.failures}
+        {work.failures('all')}
         {config.isPending ? (
           <Skeleton className="h-64 rounded-2xl" />
         ) : (
@@ -142,7 +142,7 @@ function Module({ module }: { module: MediaModule }) {
           </CardContent>
         </Card>
         <section aria-label="Results" className="grid min-w-0 gap-4">
-          {work.failures}
+          {work.failures(module.kind!)}
           {module.key === 'video' && <StoryList onOpen={setStory} />}
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold">Results</h2>
@@ -239,7 +239,7 @@ export function GalleryPage() {
       />
       <MediaNav />
         <div className="grid min-w-0 gap-4">
-          {work.failures}
+          {work.failures(kind)}
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="sr-only">Your pictures, drawings and clips</h2>
             <Segmented

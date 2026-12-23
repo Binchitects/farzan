@@ -426,12 +426,15 @@ export function ItemDialog({ open, items, listed, config, onOpen }: { open: stri
   )
 }
 
+/** Failures a person has put away, kept while the app is open (each page shows the rest). */
+const dismissed = new Set<string>()
+
 /** What a list of jobs still going or failed is for one kind of result. */
 export function useMediaJobs() {
   const queryClient = useQueryClient()
   const jobs = useQuery(mediaJobsQuery)
   const seen = useRef(new Map<string, MediaJob['status']>())
-  const [hidden, setHidden] = useState<string[]>([])
+  const [, setPutAway] = useState(0)
   // Work that finishes: what it made comes into the results and the gallery.
   useEffect(() => {
     let done = false
@@ -448,12 +451,15 @@ export function useMediaJobs() {
   }, [jobs.data, queryClient])
   return {
     going: (kind: Shown) => (jobs.data ?? []).filter((j) => j.status === 'working' && (kind === 'all' || kind === kindOf(j.action))),
-    failures: (jobs.data ?? [])
-      .filter((j) => j.status === 'failed' && !hidden.includes(j.id))
+    failures: (kind: Shown) => (jobs.data ?? [])
+      .filter((j) => j.status === 'failed' && !dismissed.has(j.id) && (kind === 'all' || kind === kindOf(j.action)))
       .map((j) => (
         <Alert key={j.id} variant="destructive" className="flex items-start gap-2">
           <span className="min-w-0 flex-1">{j.error}</span>
-          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setHidden([...hidden, j.id])}>
+          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => {
+              dismissed.add(j.id)
+              setPutAway((n) => n + 1)
+            }}>
             <X />
           </Button>
         </Alert>

@@ -24,6 +24,8 @@ export function ClipForm({ config }: { config: MediaConfig }) {
   const list = pictures.data?.pages.flatMap((p) => p.items).slice(0, 18) ?? []
   const chosen = list.find((i) => i.id === source)
   const said = withWords(motion, camera)
+  const longest = config.videoSeconds || 5
+  const lengths = [...new Set([2, 3, 5, 8, 10, longest].filter((s) => s <= longest))].sort((a, b) => a - b)
   return (
     <form
       className="grid gap-4"
@@ -65,7 +67,7 @@ export function ClipForm({ config }: { config: MediaConfig }) {
         <Textarea rows={3} maxLength={1800} value={motion} onChange={(e) => setMotion(e.target.value)} placeholder="The fox turns its head and the snow starts to fall" />
       </Field>
       <Chips label="Camera" value={camera} onChange={setCamera} options={[{ value: 'any', label: 'As described' }, { value: 'the camera still', label: 'Still' }, { value: 'slow push in', label: 'Push in' }, { value: 'slow pan to the right', label: 'Pan' }, { value: 'the camera orbits around it', label: 'Orbit' }, { value: 'handheld camera', label: 'Handheld' }]} />
-      <Chips label="How long" value={seconds} onChange={setSeconds} options={[{ value: '2', label: '2 s' }, { value: '3', label: '3 s' }, { value: '5', label: '5 s' }, { value: '8', label: '8 s' }]} />
+      <Chips label="How long" value={seconds} onChange={setSeconds} options={lengths.map((s) => ({ value: String(s), label: `${s} s` }))} />
       <FineTune>
         <Chips label="Detail" value={detail} onChange={setDetail} options={[{ value: 'draft', label: 'Draft, quicker' }, { value: 'normal', label: 'Normal' }, { value: 'fine', label: 'Fine, slower' }]} />
         <SeedField value={seed} onChange={setSeed} />

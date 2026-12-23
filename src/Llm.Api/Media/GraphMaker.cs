@@ -134,6 +134,18 @@ public static class GraphMaker
             throw new GraphException($"Use at most {MostNodes} nodes.");
         }
         var links = (o["links"] as JsonArray ?? []).OfType<JsonObject>().Select(l => new GraphLink(Str(l["from"]), "out", Str(l["to"]), Str(l["in"]))).ToList();
+        // A link whose input is not named, or misnamed, where only one of the target's inputs can take what comes: that one.
+        links = [.. links.Select(l =>
+        {
+            var from = nodes.FirstOrDefault(n => n.Id == l.From);
+            var to = nodes.FirstOrDefault(n => n.Id == l.To);
+            if (from is null || to is null || GraphModel.Kind(to.Type)!.In.Any(p => p.Name == l.In) || GraphModel.Kind(from.Type)!.Out is not [var output, ..])
+            {
+                return l;
+            }
+            var takes = GraphModel.Kind(to.Type)!.In.Where(p => GraphModel.Joins(output.Type, p.Type)).ToList();
+            return takes.Count == 1 ? l with { In = takes[0].Name } : l;
+        })];
         var doc = new GraphDoc(GraphModel.Version, nodes, links);
         GraphModel.Check(doc);
         foreach (var node in nodes)

@@ -226,7 +226,7 @@ describe('media studio', () => {
 
   it('has a card for each module on its front page, and each page takes its own controls', async () => {
     const calls = fakeApi(member, {
-      'GET /api/media': () => ({ json: { ...config, avoidPicture: true, model3d: true, voice: false } }),
+      'GET /api/media': () => ({ json: { ...config, avoidPicture: true, detailPicture: true, videoSeconds: 5, model3d: true, voice: false } }),
       'GET /api/media/items': () => ({ json: { items: [fox], more: false } }),
       'GET /api/media/jobs': () => ({ json: [] }),
       'POST /api/media/jobs': (body) => ({ status: 202, json: job({ action: (body as MediaJob).action }) }),
