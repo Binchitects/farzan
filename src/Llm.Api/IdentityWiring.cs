@@ -713,6 +713,7 @@ public static class IdentityWiring
         Compliance.Questionnaires.QuestionnaireEndpoints.MapQuestionnaires(app);
         Experts.ExpertEndpoints.MapExperts(app);
         Knowledge.AnswerSourcesEndpoints.MapAnswerSources(app);
+        Knowledge.KnowledgeGapEndpoints.MapKnowledgeGaps(app);
         Chat.Tools.Browser.BrowserEndpoints.MapBrowser(app);
         Insights.DataSourceEndpoints.MapDataSources(app);
         Insights.DataEndpoints.MapData(app);

@@ -258,3 +258,16 @@ Read in Basalt's README, docs (api, metrics, running, configuration, model-file)
 - **Tour text.** "Ask 'which sources?': every answer from company documents lists them with the version of each, and a check
   shows which claims the sources really say."
 - **Changelog lines.** Added: answer sources with document version, claim-to-passage check, "No source, no answer" setting.
+
+### E. Knowledge-gap report: pushed
+
+- **What.** `knowledge_questions` (question, passages holding its words; no person), `knowledge_hits` (a document's finds per day),
+  `knowledge_asks`. `GET /api/admin/knowledge/gaps` (unanswered questions, answers rated down by source and reason, documents never found,
+  asks), `POST /api/knowledge/ask-owner`, `POST /api/admin/knowledge/gaps/asks/{id}/answered`, `POST /api/admin/knowledge/gaps/triage`
+  (Laya workflow `knowledge-gaps`, four choices). Setting `Knowledge:QuestionDays` (90). Control **GOV-15** with test `KnowledgeGapTests`
+  (renumber if another session also took GOV-15). New tables only: no upgrade test.
+- **Not done / not verified.** No admin page in `src/web` (API only). The owner is not notified by mail or in the app: the ask is recorded
+  and audited and shows in the report. The Laya triage call is written to the module's documented API but not run against a real laya
+  module here. "Rated down by source" reads each rated chat's messages (up to 300 ratings in the period).
+- **Tour text.** "What your documents do not know: the questions nobody could answer, the documents nobody finds, and a button to ask the owner."
+- **Changelog lines.** Added: knowledge-gap report, ask the owner, Laya triage of unanswered questions, `Knowledge:QuestionDays`, control GOV-15.

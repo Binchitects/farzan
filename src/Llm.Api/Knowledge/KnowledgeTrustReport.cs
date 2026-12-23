@@ -103,7 +103,9 @@ public sealed partial class KnowledgeTrustNightly(IServiceScopeFactory scopes, T
         {
             return false;
         }
-        var days = scope.ServiceProvider.GetRequiredService<IOptionsMonitor<KnowledgeOptions>>().CurrentValue.VerifiedWithinDays;
+        var options = scope.ServiceProvider.GetRequiredService<IOptionsMonitor<KnowledgeOptions>>().CurrentValue;
+        await KnowledgeGaps.ForgetAsync(db, options.QuestionDays, now, ct);
+        var days = options.VerifiedWithinDays;
         var report = await KnowledgeTrustReport.ComputeAsync(db, now, days, ct);
         db.KnowledgeReports.Add(new KnowledgeReport { Day = today, Json = report.ToJsonString(), CreatedAt = now });
         try

@@ -56,6 +56,28 @@ public partial class AppDbContext
             e.HasIndex("Search").HasMethod("gin");
             e.HasOne<KnowledgeDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
         });
+        builder.Entity<KnowledgeQuestion>(e =>
+        {
+            e.ToTable("knowledge_questions");
+            e.Property(x => x.Query).HasMaxLength(500);
+            e.HasIndex(x => x.At);
+        });
+        builder.Entity<KnowledgeHit>(e =>
+        {
+            e.ToTable("knowledge_hits");
+            e.HasKey(x => new { x.DocumentId, x.Day });
+            e.HasIndex(x => x.Day);
+            e.HasOne<KnowledgeDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<KnowledgeAsk>(e =>
+        {
+            e.ToTable("knowledge_asks");
+            e.Property(x => x.Query).HasMaxLength(2000);
+            e.Property(x => x.Owner).HasMaxLength(320);
+            e.Property(x => x.State).HasMaxLength(20);
+            e.HasIndex(x => x.At);
+            e.HasOne<KnowledgeDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.SetNull);
+        });
         builder.Entity<KnowledgeReport>(e =>
         {
             e.ToTable("knowledge_reports");

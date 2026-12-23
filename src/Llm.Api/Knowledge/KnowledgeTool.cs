@@ -125,7 +125,8 @@ public sealed record TrustView(string? Owner, DateTimeOffset? VerifiedAt, DateOn
 /// wikis and issues, Confluence, SharePoint, shared folders, websites) that the person may read, each with its title and link to cite.
 /// There when an admin has added a source and the embedder runs.
 /// </summary>
-public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeSearch search, KnowledgeAccess access, CoreIntel.ScopeService scopes) : IChatTool
+public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeSearch search, KnowledgeAccess access, CoreIntel.ScopeService scopes,
+    IServiceScopeFactory scopeFactory, IOptionsMonitor<KnowledgeOptions> options, TimeProvider clock) : IChatTool
 {
     public const string Function = "search_knowledge", ExplainFunction = "explain_knowledge_access";
     private const int Most = 12;
@@ -134,6 +135,20 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
     public string Title => "Company knowledge";
     public string Description => "Searches the company's documents you may read (GitLab wikis and issues, Confluence, SharePoint, shared folders, websites), with links to cite.";
     public string Icon => "library";
+
+    /// <summary>The search is noted for the knowledge-gap report (its question, never the person); a failure to note it never fails the search.</summary>
+    private async Task NoteAsync(string query, IReadOnlyList<Passage> found, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            await KnowledgeGaps.RecordAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), query, found, options.CurrentValue.QuestionDays, clock.GetUtcNow(), ct);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or Npgsql.NpgsqlException or InvalidOperationException)
+        {
+            // Noting it is best effort.
+        }
+    }
 
     public async Task<string?> UnavailableAsync(CancellationToken ct) =>
         !await db.KnowledgeSources.AnyAsync(ct) ? "No knowledge sources yet: an admin adds them under Admin → Knowledge."
@@ -186,6 +201,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             {
                 return new ToolResult($"Company knowledge cannot be searched right now: {ex.Message}.", IsError: true);
             }
+            await NoteAsync(query, found, token);
             var trust = await search.TrustAsync(found.Select(p => p.DocumentId), token);
             var requireSource = search.RequireSource;
             var related = found.Count == 0 ? [] : await search.RelatedAsync(context.User, found, token, scope?.DocumentKeys);

@@ -449,6 +449,8 @@ public static class SettingsCatalog
             { Default = "365", Unit = "days", Min = 1, Max = 3650, Optional = false },
         new("Knowledge:RequireSource", Knowledge, "No source, no answer", "Answers from company knowledge say only what the found passages say and, when none is found, say there is no source instead of answering from memory. A person can have any answer's claims checked against its sources.", SettingType.Boolean, SettingScope.Live)
             { Default = "false" },
+        new("Knowledge:QuestionDays", Knowledge, "Keep questions to company knowledge", "How many days the questions put to company knowledge are kept, without who asked, for the knowledge-gap report (what nobody could answer, which documents are never found). 0: not kept.", SettingType.WholeNumber, SettingScope.Live)
+            { Default = "90", Unit = "days", Min = 0, Max = 3650, Optional = false },
         new("Mail:Host", Mail, "SMTP server", "The mail server the app sends email through (workflows' email steps). Empty: no email.", SettingType.Text, SettingScope.Live),
         new("Mail:Port", Mail, "SMTP port", "587 for STARTTLS, 25 for plain SMTP inside the network.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "587", Min = 1, Max = 65535, Optional = false },

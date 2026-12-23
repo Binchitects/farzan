@@ -108,6 +108,39 @@ public sealed class KnowledgeReport
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>
+/// A question put to company knowledge and how many passages answered it, kept without who asked, for the knowledge-gap report
+/// (what nobody could answer). Kept <c>Knowledge:QuestionDays</c> days.
+/// </summary>
+public sealed class KnowledgeQuestion
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+    public required string Query { get; set; }
+    public int Results { get; set; }
+}
+
+/// <summary>How often a document was found in a day's searches (to tell which are never used).</summary>
+public sealed class KnowledgeHit
+{
+    public Guid DocumentId { get; set; }
+    public DateOnly Day { get; set; }
+    public int Count { get; set; }
+}
+
+/// <summary>A question a person sent to a document's owner, because the answer was missing or wrong.</summary>
+public sealed class KnowledgeAsk
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid? DocumentId { get; set; }
+    public Guid FromUserId { get; set; }
+    public required string Query { get; set; }
+    /// <summary>The owner the document names; null when it has none (the admins read it).</summary>
+    public string? Owner { get; set; }
+    public string State { get; set; } = "open";
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>A link one company document makes to another of its source (a Markdown link or an address in its text): what it leans on.</summary>
 public sealed class KnowledgeLink
 {

@@ -1522,3 +1522,25 @@ controls:
       Set owners and review days for the documents that matter; turn on "Answer
       only from verified documents" (Admin → Settings → Knowledge) where wrong
       answers cost more than missing ones.
+
+  - id: GOV-15
+    title: Questions put to company knowledge are kept without who asked, and only for a set time
+    meets: >-
+      To find what the company's documents do not answer, each search of company
+      knowledge keeps its question (cut at 500 characters), how many passages
+      held its words, and a count a day of the documents found. It does not keep
+      who asked, and everything goes after Knowledge:QuestionDays (90 by
+      default; 0 keeps nothing). The knowledge-gap report (Admin → Knowledge) is
+      for those who may read knowledge settings; a question sent to a
+      document's owner is audited.
+    frameworks:
+      iso27001: [A.5.34, A.8.10]
+      soc2: [P4.2]
+      gdpr: [Art.5(1)(c), Art.5(1)(e), Art.25]
+      nist80053: [SI-12, PT-2]
+    docs: [knowledge.md#knowledge-gaps]
+    tests:
+      - Llm.Tests/KnowledgeGapTests.Questions_nobody_could_answer_and_documents_never_found_are_reported_without_naming_who_asked_and_go_after_their_days
+    operator: >-
+      Set Knowledge:QuestionDays to what your policy allows; tell people that
+      the questions they put to company knowledge are kept, unnamed, for that long.

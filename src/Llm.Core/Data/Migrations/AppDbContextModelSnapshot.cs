@@ -1585,6 +1585,44 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("custom_tools", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeAsk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("Query")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("DocumentId");
+
+                    b.ToTable("knowledge_asks", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Chat.KnowledgeChunk", b =>
                 {
                     b.Property<long>("Id")
@@ -1749,6 +1787,24 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("knowledge_files", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeHit", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("DocumentId", "Day");
+
+                    b.HasIndex("Day");
+
+                    b.ToTable("knowledge_hits", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Chat.KnowledgeLink", b =>
                 {
                     b.Property<Guid>("SrcId")
@@ -1769,6 +1825,30 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("DstId");
 
                     b.ToTable("knowledge_links", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Query")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Results")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("knowledge_questions", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Chat.KnowledgeReaders", b =>
@@ -10868,6 +10948,14 @@ namespace Llm.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeAsk", b =>
+                {
+                    b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Llm.Core.Chat.KnowledgeChunk", b =>
                 {
                     b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
@@ -10895,6 +10983,15 @@ namespace Llm.Core.Data.Migrations
                     b.HasOne("Llm.Core.Chat.KnowledgeSource", null)
                         .WithMany()
                         .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Chat.KnowledgeHit", b =>
+                {
+                    b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

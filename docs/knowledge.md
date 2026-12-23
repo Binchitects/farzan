@@ -542,3 +542,15 @@ and `POST .../check` has the answer's own model split the answer into claims and
 says it; a claim counts as supported only when that quote is found word for word in the source (a quote that is not there, or no
 quote, is an unsupported claim), the same grounding the security review uses for its findings. `Knowledge:RequireSource` ("no
 source, no answer") tells the model to say only what the passages say and to say it has no source when none is found.
+
+## Knowledge gaps
+
+`GET /api/admin/knowledge/gaps?days=30` (knowledge read permission) reports what the documents do not answer: the **questions
+no passage held a word of** (grouped, with how often), the **answers rated down** that used company documents, counted by
+the documents they leaned on and the reasons given, the **documents never found** in the period (with their owners), and the
+questions **sent to an owner**. Questions are kept without who asked, cut at 500 characters, for `Knowledge:QuestionDays`
+(90; 0 keeps none): control GOV-15. A question counts as unanswered when none of the passages found holds one of its words
+that mean something, because a search by meaning always returns its nearest passages. `POST /api/knowledge/ask-owner`
+(`{question, document}`) sends a question to the document's owner (or, with none, to the admins; audited), and the admins mark
+it answered. `POST /api/admin/knowledge/gaps/triage` has Laya sort the unanswered questions into missing document, outdated
+document, unclear question or out of scope (when the laya module runs).
