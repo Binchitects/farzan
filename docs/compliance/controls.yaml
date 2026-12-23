@@ -176,7 +176,11 @@ controls:
       or take a feature; admin roles can be scoped to some groups. The checker
       says why a person may or may not do something. The wiki finds and shows
       each person only the documents they may read, and searches only the code
-      they may read in GitLab, as them. A feature taken from a person is hidden
+      they may read in GitLab, as them. Company knowledge from GitHub, Gitea, Jira
+      and Notion follows the source's own permissions (collaborators, project
+      browsers, the workspace), never more than the source proves, and a
+      person can ask why they may or may not read a document, in words that
+      name no one else. A feature taken from a person is hidden
       from their menus and pages, not only refused. Taking a request out of
       the line needs usage.line, restarting an engine runtimes.restart; only
       a chat's owner rewinds it, and Code Arena's key reads and adds to its
@@ -235,6 +239,10 @@ controls:
       - Llm.Tests/AccessEndpointsTests.A_rule_takes_a_feature_from_a_group_and_the_checker_says_why
       - Llm.Tests/AccessBulkTests.Me_and_the_chats_config_name_the_feature_permissions_a_person_does_not_hold
       - Llm.Tests/WikiTests.People_find_and_read_the_documents_they_may_read_and_nothing_else
+      - Llm.Tests/SourceAclTests.GitHub_private_repositories_are_read_by_their_collaborators_and_public_ones_by_everyone_and_what_the_host_does_not_say_by_the_people_chosen
+      - Llm.Tests/SourceAclTests.A_Gitea_organisation_repository_is_also_read_by_the_people_chosen_as_Gitea_does_not_list_its_teams
+      - Llm.Tests/SourceAclTests.Jira_issues_are_read_by_whoever_may_browse_their_project_and_an_issue_under_a_security_level_is_not_opened_to_it
+      - Llm.Tests/SourceAclTests.Notion_pages_are_read_by_the_people_chosen_who_are_also_in_the_workspace_and_a_workspace_that_cannot_be_listed_changes_nothing
       - Llm.Tests/WikiTests.The_code_is_searched_as_the_person_a_page_at_a_time_with_their_filters_and_meaning_only_beside_a_short_answer
       - Llm.Tests/ScopeTests.A_scope_is_used_only_by_its_people_derives_from_its_parent_and_never_tells_its_name_to_anyone_else
       - Llm.Tests/ScopeTests.CoreIntel_learns_what_a_scope_holds_for_its_people_and_the_same_nothing_for_anyone_else
