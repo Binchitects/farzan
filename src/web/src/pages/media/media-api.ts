@@ -20,7 +20,7 @@ export interface MediaConfig {
   mostGoing: number
 }
 
-export type MediaAction = 'make' | 'edit' | 'vary' | 'enlarge' | 'move' | 'cutout' | 'speak' | 'music' | 'story' | 'draw' | 'trace' | 'reshape' | 'animate' | 'export' | 'model3d' | 'upload'
+export type MediaAction = 'make' | 'edit' | 'vary' | 'enlarge' | 'move' | 'cutout' | 'speak' | 'music' | 'story' | 'draw' | 'trace' | 'reshape' | 'animate' | 'export' | 'model3d' | 'process' | 'upload'
 
 export interface MediaItem {
   id: string
@@ -134,6 +134,7 @@ export const actionNames: Record<MediaAction, string> = {
   speak: 'Spoken',
   music: 'Music',
   model3d: 'A 3D model',
+  process: 'Made in the node studio',
   story: 'A video',
   draw: 'Drawn as SVG',
   trace: 'Traced into SVG',
@@ -191,6 +192,7 @@ export const againShot = (id: string, index: number) => api<Story>(`/api/media/s
 export const removeStory = (id: string) => api<void>(`/api/media/stories/${id}`, { method: 'DELETE' })
 
 export const working: Record<MediaJob['action'], string> = {
+  process: 'Working',
   make: 'Drawing',
   edit: 'Changing',
   vary: 'Varying',

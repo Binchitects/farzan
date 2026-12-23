@@ -3,10 +3,19 @@
 import type { GraphDoc, GraphLink, GraphNode, NodeKind, PortType } from './graph-api'
 
 /** The canvas's measures, in canvas pixels: a node's width, its header, and each port's row. Ports sit at fixed places, so links need no measuring. */
-export const NODE_W = 220
-export const HEAD = 34
-export const ROW = 26
-export const PREVIEW = 84
+export const NODE_W = 240
+export const HEAD = 32
+export const ROW = 24
+export const PREVIEW = 148
+/** A setting on the node itself: words take more room than a line. */
+export const FIELD = 30
+export const AREA = 68
+/** The settings any node may have that change only how it looks or whether it runs. */
+export const OFF = '_off'
+export const CLOSED = '_closed'
+export const TITLE = '_title'
+export const COLOUR = '_color'
+export const nodeColours = ['', '#64748b', '#b45309', '#15803d', '#0f766e', '#1d4ed8', '#7e22ce', '#be123c']
 
 export const portColour: Record<PortType | 'any', string> = {
   text: '#d97706',
@@ -14,6 +23,7 @@ export const portColour: Record<PortType | 'any', string> = {
   video: '#9333ea',
   sound: '#16a34a',
   mesh: '#dc2626',
+  vector: '#0d9488',
   any: '#64748b',
 }
 
@@ -26,8 +36,14 @@ export function rows(kind: NodeKind): number {
   return Math.max(kind.inputs.length, kind.outputs.length, 1)
 }
 
-export function nodeHeight(kind: NodeKind, preview: boolean): number {
-  return HEAD + rows(kind) * ROW + 8 + (preview ? PREVIEW : 0)
+/** The room a node's settings take on it; the gallery pick and the model are chosen in the side panel. */
+export function fieldsHeight(kind: NodeKind): number {
+  return kind.settings.reduce((h, s) => h + (s.field === 'words' ? AREA : FIELD), 0)
+}
+
+export function nodeHeight(kind: NodeKind, preview: boolean, closed = false): number {
+  const ports = kind.inputs.length || kind.outputs.length ? rows(kind) * ROW : 0
+  return HEAD + ports + (closed ? 0 : fieldsHeight(kind) + (preview ? PREVIEW : 0)) + 8
 }
 
 export function inputAt(node: GraphNode, index: number): { x: number; y: number } {
@@ -148,4 +164,91 @@ export function undo(h: History, now: GraphDoc): { history: History; doc: GraphD
 export function redo(h: History, now: GraphDoc): { history: History; doc: GraphDoc } | null {
   const next = h.future[0]
   return next ? { history: { past: [...h.past, now], future: h.future.slice(1) }, doc: next } : null
+}
+
+/** The kinds that fit what is searched for, best first: a name that starts with it, then one that holds it, then what it does. */
+export function search(kinds: NodeKind[], words: string): NodeKind[] {
+  const q = words.trim().toLowerCase()
+  if (!q) return kinds
+  const score = (k: NodeKind) => {
+    const label = k.label.toLowerCase()
+    return label.startsWith(q) ? 0 : label.includes(q) ? 1 : `${k.group} ${k.about}`.toLowerCase().includes(q) ? 2 : 3
+  }
+  return kinds.map((k) => ({ k, s: score(k) })).filter((x) => x.s < 3).sort((a, b) => a.s - b.s).map((x) => x.k)
+}
+
+/** The kinds that can take a link dragged from an output of this type, with the input it would go into. */
+export function taking(kinds: NodeKind[], type: PortType): NodeKind[] {
+  return kinds.filter((k) => k.inputs.some((p) => joins(type, p.type)))
+}
+
+/** A part of a graph as copied: its nodes and the links among them. */
+export interface Clip {
+  nodes: GraphNode[]
+  links: GraphLink[]
+}
+
+export function copy(doc: GraphDoc, ids: string[]): Clip {
+  return { nodes: doc.nodes.filter((n) => ids.includes(n.id)), links: doc.links.filter((l) => ids.includes(l.from) && ids.includes(l.to)) }
+}
+
+/** What was copied, put into the graph with new ids, its top left at `at`. */
+export function paste(doc: GraphDoc, clip: Clip, at: { x: number; y: number }): { doc: GraphDoc; ids: string[] } {
+  if (clip.nodes.length === 0) return { doc, ids: [] }
+  const left = Math.min(...clip.nodes.map((n) => n.x))
+  const top = Math.min(...clip.nodes.map((n) => n.y))
+  const map = new Map<string, string>()
+  let next = doc
+  for (const node of clip.nodes) {
+    const id = nextId(next, node.type)
+    map.set(node.id, id)
+    next = { ...next, nodes: [...next.nodes, { ...node, id, x: Math.round(at.x + node.x - left), y: Math.round(at.y + node.y - top), params: { ...node.params } }] }
+  }
+  const links = clip.links.filter((l) => map.has(l.from) && map.has(l.to)).map((l) => ({ ...l, from: map.get(l.from)!, to: map.get(l.to)! }))
+  return { doc: { ...next, links: [...next.links, ...links] }, ids: [...map.values()] }
+}
+
+/** Lays the nodes out in columns: each to the right of all it takes from, in each column in the order they are now from the top. */
+export function arrange(doc: GraphDoc, kinds: NodeKind[], height: (n: GraphNode) => number): GraphDoc {
+  const depth = new Map<string, number>()
+  const of = (id: string, seen: Set<string>): number => {
+    const known = depth.get(id)
+    if (known !== undefined) return known
+    if (seen.has(id)) return 0
+    seen.add(id)
+    const d = Math.max(0, ...doc.links.filter((l) => l.to === id).map((l) => of(l.from, seen) + 1))
+    depth.set(id, d)
+    return d
+  }
+  const tops = new Map<number, number>()
+  const placed = new Map<string, { x: number; y: number }>()
+  for (const node of [...doc.nodes].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    if (!kindOf(kinds, node)) continue
+    const column = of(node.id, new Set())
+    const y = tops.get(column) ?? 0
+    placed.set(node.id, { x: column * (NODE_W + 90), y })
+    tops.set(column, y + height(node) + 28)
+  }
+  return { ...doc, nodes: doc.nodes.map((n) => ({ ...n, ...placed.get(n.id) })) }
+}
+
+/** The view that shows all the nodes in a canvas of this size. */
+export function fitView(doc: GraphDoc, height: (n: GraphNode) => number, width: number, tall: number): { x: number; y: number; k: number } {
+  if (doc.nodes.length === 0 || width <= 0 || tall <= 0) return { x: 40, y: 40, k: 1 }
+  const left = Math.min(...doc.nodes.map((n) => n.x))
+  const top = Math.min(...doc.nodes.map((n) => n.y))
+  const right = Math.max(...doc.nodes.map((n) => n.x + NODE_W))
+  const bottom = Math.max(...doc.nodes.map((n) => n.y + height(n)))
+  const k = Math.min(1.1, Math.max(0.2, Math.min((width - 80) / (right - left), (tall - 80) / (bottom - top))))
+  return { k, x: (width - (right - left) * k) / 2 - left * k, y: (tall - (bottom - top) * k) / 2 - top * k }
+}
+
+/** A graph read from a file the person chose: its shape checked here, the rest by the server when saved. */
+export function readDoc(text: string): GraphDoc | null {
+  try {
+    const d = JSON.parse(text) as GraphDoc
+    return d.version === 1 && Array.isArray(d.nodes) && Array.isArray(d.links) && d.nodes.every((n) => n.id && n.type && n.params) ? d : null
+  } catch {
+    return null
+  }
 }

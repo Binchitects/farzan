@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, Box, Brush, Download, Eraser, Expand, Film, ImagePlus, Images, Music, Palette, PenTool, Play, Scissors, Sparkles, Trash2, Undo2, Upload, Wand2, Workflow, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { AudioLines, Box, Brush, Check, ChevronLeft, ChevronRight, Download, Eraser, Expand, Film, ImagePlus, Images, Mic, Music, Palette, PenTool, Play, Scissors, Search, Sparkles, Trash2, Undo2, Upload, Wand2, Workflow, X } from 'lucide-react'
+import { ToggleGroup } from 'radix-ui'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
 import { Segmented } from '@/components/app/segmented'
@@ -14,7 +15,7 @@ import { useConfirm } from '@/components/ui/confirm'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -22,6 +23,7 @@ import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { uploadFile } from '../chat/api'
+import { addGraph } from './graph-api'
 import {
   actionNames, addUpload, contentUrl, fit, mediaConfigQuery, mediaItemsQuery, mediaJobsQuery, removeItem, startJob, svgUrl, thumbUrl, vectorConfigQuery, working,
   type MediaConfig, type MediaItem, type MediaJob, type MediaJobRequest, type Shown,
@@ -68,17 +70,30 @@ function CreateCard({ config, onStory }: { config: MediaConfig; onStory: (id: st
   const [mode, setMode] = useState('picture')
   const vector = useQuery(vectorConfigQuery)
   const modes = [
-    { value: 'picture', label: 'Picture' },
-    ...(vector.data ? [{ value: 'vector', label: 'Vector' }] : []),
-    ...(config.video && config.picture ? [{ value: 'video', label: 'Video' }] : []),
-    ...(config.voice ? [{ value: 'speech', label: 'Speech' }] : []),
-    ...(config.music ? [{ value: 'music', label: 'Music' }] : []),
-    ...(config.model3d ? [{ value: 'model', label: '3D' }] : []),
+    { value: 'picture', label: 'Picture', icon: Images },
+    ...(vector.data ? [{ value: 'vector', label: 'Vector', icon: PenTool }] : []),
+    ...(config.video && config.picture ? [{ value: 'video', label: 'Video', icon: Film }] : []),
+    ...(config.voice ? [{ value: 'speech', label: 'Speech', icon: Mic }] : []),
+    ...(config.music ? [{ value: 'music', label: 'Music', icon: Music }] : []),
+    ...(config.model3d ? [{ value: 'model', label: '3D', icon: Box }] : []),
   ]
   return (
-    <Card>
+    <Card className="overflow-hidden">
+      {modes.length > 1 && (
+        <ToggleGroup.Root type="single" value={mode} onValueChange={(v) => v && setMode(v)} aria-label="Make" className="grid grid-cols-3 gap-1 border-b bg-muted/40 p-2">
+          {modes.map((m) => (
+            <ToggleGroup.Item
+              key={m.value}
+              value={m.value}
+              className="flex flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium text-muted-foreground transition outline-none hover:bg-card/60 focus-visible:ring-[3px] focus-visible:ring-ring data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+            >
+              <m.icon className="size-5" aria-hidden="true" />
+              {m.label}
+            </ToggleGroup.Item>
+          ))}
+        </ToggleGroup.Root>
+      )}
       <CardContent className="grid gap-3">
-        {modes.length > 1 && <Segmented label="Make" value={mode} onChange={setMode} options={modes} />}
         {mode === 'video' ? (
           <StoryForm onWritten={onStory} />
         ) : mode === 'vector' && vector.data ? (
@@ -117,7 +132,7 @@ function MakeForm({ config }: { config: MediaConfig }) {
     >
       <Field label="Describe a picture">
         <Textarea
-          rows={2}
+          rows={5}
           maxLength={2000}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -133,7 +148,7 @@ function MakeForm({ config }: { config: MediaConfig }) {
       <div className="flex flex-wrap items-center gap-2">
         <Segmented label="Shape" value={shape} onChange={setShape} options={shapes.map((s) => ({ value: s.value, label: s.label }))} />
         <Segmented label="How many" value={count} onChange={setCount} options={[{ value: '1', label: 'One' }, { value: '2', label: 'Two' }, { value: '4', label: 'Four' }]} />
-        <div className="ml-auto flex gap-2">
+        <div className="flex w-full flex-wrap gap-2 [&>button]:flex-1">
           <input
             ref={file}
             type="file"
@@ -170,10 +185,17 @@ function MakeForm({ config }: { config: MediaConfig }) {
   )
 }
 
+/** How wide a tile is for its height: its own shape, held within reason; sounds and models square. */
+const shapeOf = (item: Pick<MediaItem, 'width' | 'height' | 'kind'>) =>
+  item.width && item.height ? Math.min(2.4, Math.max(0.6, item.width / item.height)) : item.kind === 'video' ? 16 / 9 : 1
+
+/** A tile's room in a justified row of this height. */
+const room = (ratio: number, row: number): CSSProperties => ({ flex: `${ratio} 1 ${Math.round(ratio * row)}px`, maxWidth: `${Math.round(ratio * row * 1.6)}px`, aspectRatio: `${ratio}` })
+
 /** A piece of work going on: where it is, in the gallery's place for what it makes. */
-function WorkingTile({ job }: { job: MediaJob }) {
+function WorkingTile({ job, row }: { job: MediaJob; row: number }) {
   return (
-    <li className="relative aspect-square overflow-hidden rounded-xl border bg-muted/40" aria-label={`${working[job.action]}: ${job.prompt ?? ''}`}>
+    <li className="relative overflow-hidden rounded-xl border bg-muted/40" style={room(1, row)} aria-label={`${working[job.action]}: ${job.prompt ?? ''}`}>
       <Skeleton className="absolute inset-0 rounded-none" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
         <Spinner label={working[job.action]} />
@@ -184,14 +206,18 @@ function WorkingTile({ job }: { job: MediaJob }) {
   )
 }
 
-function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
+function Tile({ item, row, selecting, selected, onOpen }: { item: MediaItem; row: number; selecting: boolean; selected: boolean; onOpen: () => void }) {
   const label = item.prompt ?? item.fileName
   return (
-    <li>
+    <li style={room(shapeOf(item), row)}>
       <button
         type="button"
         onClick={onOpen}
-        className="group relative block aspect-square w-full overflow-hidden rounded-xl border bg-muted outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring"
+        aria-pressed={selecting ? selected : undefined}
+        className={cn(
+          'group relative block size-full overflow-hidden rounded-xl bg-muted outline-none transition duration-200 hover:shadow-xl focus-visible:ring-[3px] focus-visible:ring-ring',
+          selected && 'ring-[3px] ring-primary',
+        )}
         aria-label={`${actionNames[item.action]}: ${label}`}
       >
         {item.kind === 'video' && !item.thumb ? (
@@ -207,9 +233,9 @@ function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
         ) : item.kind === 'model' && !item.thumb ? (
           <Box className="m-auto size-10 text-muted-foreground" aria-hidden="true" />
         ) : (
-          <img src={thumbUrl(item)} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+          <img src={item.kind === 'picture' ? contentUrl(item) : thumbUrl(item)} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
         )}
-        <span className="absolute inset-x-0 bottom-0 flex items-end gap-1.5 bg-gradient-to-t from-black/70 to-transparent p-2 pt-8 text-left text-xs text-white opacity-90 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+        <span className="absolute inset-x-0 bottom-0 flex items-end gap-1.5 bg-gradient-to-t from-black/75 to-transparent p-2.5 pt-10 text-left text-xs text-white opacity-90 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
           {item.kind === 'video' && <Film className="size-3.5 shrink-0" aria-hidden="true" />}
           {item.kind === 'model' && <Box className="size-3.5 shrink-0" aria-hidden="true" />}
           {item.kind === 'vector' && <PenTool className="size-3.5 shrink-0" aria-hidden="true" />}
@@ -223,8 +249,37 @@ function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
         {item.kind !== 'picture' && item.seconds != null && (
           <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">{Math.round(item.seconds)} s</span>
         )}
+        {selecting && (
+          <span className={cn('absolute top-2 left-2 grid size-6 place-items-center rounded-full border-2 border-white shadow', selected ? 'bg-primary text-primary-foreground' : 'bg-black/30')} aria-hidden="true">
+            {selected && <Check className="size-3.5" />}
+          </span>
+        )}
       </button>
     </li>
+  )
+}
+
+/** The heading a day's work goes under. */
+function dayOf(at: string): string {
+  const d = new Date(at)
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000)
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: days < 7 ? 'long' : undefined, day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+}
+
+/** A graph in the node studio that starts from this item. */
+function ToStudio({ item }: { item: MediaItem }) {
+  const navigate = useNavigate()
+  const type = item.kind === 'model' ? 'mesh' : item.kind
+  const open = useMutation({
+    mutationFn: () =>
+      addGraph((item.prompt ?? item.fileName).slice(0, 60), { version: 1, links: [], nodes: [{ id: `${type}1`, type, x: 0, y: 0, params: { item: item.id } }] }),
+    onSuccess: (g) => void navigate(`/media/graphs/${g.id}`),
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <Button variant="outline" size="sm" loading={open.isPending} onClick={() => open.mutate()}>
+      <Workflow /> Open in node studio
+    </Button>
   )
 }
 
@@ -267,10 +322,10 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
   const send = (body: MediaJobRequest) => start.mutate({ sourceId: item.id, width: natural.width, height: natural.height, ...body })
   const title = item.prompt ?? item.fileName
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
-      <figure className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl bg-[repeating-conic-gradient(var(--color-muted)_0%_25%,transparent_0%_50%)] bg-[length:20px_20px]">
+    <div className="grid gap-4 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_22rem]">
+      <figure className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl bg-neutral-950 md:min-h-0">
         {item.kind === 'video' ? (
-          <video src={contentUrl(item)} controls autoPlay loop muted playsInline className="max-h-[70vh] w-full object-contain" aria-label={title} />
+          <video src={contentUrl(item)} controls autoPlay loop muted playsInline className="max-h-[78vh] w-full object-contain" aria-label={title} />
         ) : item.kind === 'model' ? (
           <div className="w-full p-3">
             <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
@@ -284,21 +339,21 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
             <audio src={contentUrl(item)} controls autoPlay className="w-full" aria-label={title} />
           </div>
         ) : (
-          <div className="relative inline-block max-h-[70vh]">
+          <div className="relative inline-block max-h-[78vh]">
             <img
               ref={picture}
               src={contentUrl(item)}
               alt={title}
               onLoad={(e) => setLoaded(e.currentTarget)}
-              className="block max-h-[70vh] w-auto max-w-full object-contain select-none"
+              className="block max-h-[78vh] w-auto max-w-full object-contain select-none"
               draggable={false}
             />
             {painting && loaded && <PaintLayer ref={paint} image={loaded} width={work.width} height={work.height} brush={(brush * Math.max(work.width, work.height)) / 1024} erase={erase} onChange={setPainted} />}
           </div>
         )}
       </figure>
-      <div className="grid content-start gap-4">
-        <DialogHeader>
+      <div className="grid content-start gap-4 md:min-h-0 md:overflow-y-auto md:pr-1">
+        <DialogHeader className="pr-6">
           <DialogTitle className="line-clamp-3 text-base leading-snug">{title}</DialogTitle>
           <DialogDescription>
             {actionNames[item.action]}
@@ -438,6 +493,7 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
               <Download /> {item.kind === 'model' ? 'GLB' : 'Download'}
             </a>
           </Button>
+          <ToStudio item={item} />
           {item.kind === 'model' &&
             [50, 100, 200].map((mm) => (
               <Button key={mm} variant="outline" size="sm" asChild>
@@ -463,9 +519,10 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
   )
 }
 
-/** Workspace → Media: pictures from words, changed (all or where painted), varied, enlarged, set moving. */
+/** Workspace → Media: a studio to make pictures, drawings, clips, sound and 3D models in, beside the gallery of what was made. */
 export function MediaPage() {
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
   const config = useQuery(mediaConfigQuery)
   const [kind, setKind] = useState<Shown>('all')
   const items = useInfiniteQuery(mediaItemsQuery(kind))
@@ -473,6 +530,10 @@ export function MediaPage() {
   const [open, setOpen] = useState<string | null>(null)
   const [story, setStory] = useState<string | null>(null)
   const [hidden, setHidden] = useState<string[]>([])
+  const [find, setFind] = useState('')
+  const [row, setRow] = useState(200)
+  const [selecting, setSelecting] = useState(false)
+  const [chosenIds, setChosenIds] = useState<string[]>([])
   const seen = useRef(new Map<string, MediaJob['status']>())
 
   // Work that finishes: what it made comes into the gallery.
@@ -490,79 +551,208 @@ export function MediaPage() {
     }
   }, [jobs.data, queryClient])
 
+  const removeChosen = useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) await removeItem(id)
+    },
+    onSettled: () => {
+      setChosenIds([])
+      void queryClient.invalidateQueries({ queryKey: ['media', 'items'] })
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+
   if (config.error) return <QueryError error={config.error} retry={() => config.refetch()} />
   const all = items.data?.pages.flatMap((p) => p.items) ?? []
-  const going = (jobs.data ?? []).filter((j) => j.status === 'working' && (kind === 'all' || kind === kindOf(j.action)))
+  const words = find.trim().toLowerCase()
+  const listed = words ? all.filter((i) => `${i.prompt ?? ''} ${i.fileName} ${actionNames[i.action]}`.toLowerCase().includes(words)) : all
+  const going = (jobs.data ?? []).filter((j) => j.status === 'working' && !words && (kind === 'all' || kind === kindOf(j.action)))
   const failed = (jobs.data ?? []).filter((j) => j.status === 'failed' && !hidden.includes(j.id))
   const chosen = all.find((i) => i.id === open)
+  const at = listed.findIndex((i) => i.id === open)
+  const step = (by: number) => {
+    const next = listed[at + by]
+    if (next) setOpen(next.id)
+  }
+  const days: { day: string; items: MediaItem[] }[] = []
+  for (const item of listed) {
+    const day = dayOf(item.createdAt)
+    if (days.at(-1)?.day === day) days.at(-1)!.items.push(item)
+    else days.push({ day, items: [item] })
+  }
+  const download = () => {
+    for (const item of all.filter((i) => chosenIds.includes(i.id))) {
+      const a = document.createElement('a')
+      a.href = `${contentUrl(item)}?download`
+      a.download = item.fileName
+      a.click()
+    }
+  }
   return (
     <>
       <PageHeader
         title="Media"
-        description="Pictures and vector drawings from a few words; change one by saying how (all of it, or only the part you paint over), trace it into an SVG, animate it, or make it move."
+        description="Make pictures, drawings, clips, sound and 3D models from a few words; open one to change it, enlarge it, animate it or take it into the node studio."
         actions={
           <Link to="/media/graphs" className={buttonVariants({ variant: 'outline' })}>
             <Workflow /> Node studio
           </Link>
         }
       />
-      <div className="grid gap-4">
-        {config.data ? <CreateCard config={config.data} onStory={setStory} /> : <Skeleton className="h-40 rounded-xl" />}
-        {failed.map((j) => (
-          <Alert key={j.id} variant="destructive" className="flex items-start gap-2">
-            <span className="min-w-0 flex-1">{j.error}</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setHidden([...hidden, j.id])}>
-              <X />
-            </Button>
-          </Alert>
-        ))}
-        {config.data?.video && <StoryList onOpen={setStory} />}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Your pictures, drawings and clips</h2>
-          <Segmented
-            label="Show"
-            value={kind}
-            onChange={setKind}
-            options={[{ value: 'all', label: 'All' }, { value: 'picture', label: 'Pictures' }, { value: 'vector', label: 'Vector' }, { value: 'video', label: 'Clips' }, { value: 'sound', label: 'Sound' }, { value: 'model', label: '3D' }]}
-          />
+      <div className="grid items-start gap-6 xl:grid-cols-[23rem_minmax(0,1fr)]">
+        <div className="grid gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+          {config.data ? <CreateCard config={config.data} onStory={setStory} /> : <Skeleton className="h-96 rounded-xl" />}
         </div>
-        {items.error ? (
-          <QueryError error={items.error} retry={() => items.refetch()} />
-        ) : items.isPending ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Loading">
-            {Array.from({ length: 10 }, (_, i) => (
-              <li key={i}>
-                <Skeleton className="aspect-square rounded-xl" />
-              </li>
-            ))}
-          </ul>
-        ) : all.length === 0 && going.length === 0 ? (
-          <EmptyState icon={Palette} title="Nothing here yet">
-            Describe a picture or a drawing above, or upload one of yours to change it.
-          </EmptyState>
-        ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Your pictures, drawings and clips">
-            {going.flatMap((j) => Array.from({ length: j.action === 'make' || j.action === 'vary' ? j.count : 1 }, (_, i) => <WorkingTile key={`${j.id}-${i}`} job={j} />))}
-            {all.map((item) => (
-              <Tile key={item.id} item={item} onOpen={() => setOpen(item.id)} />
-            ))}
-          </ul>
-        )}
-        {items.hasNextPage && (
-          <Button variant="outline" className="justify-self-center" loading={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>
-            <ImagePlus /> Show more
-          </Button>
-        )}
+        <div className="grid min-w-0 gap-4">
+          {failed.map((j) => (
+            <Alert key={j.id} variant="destructive" className="flex items-start gap-2">
+              <span className="min-w-0 flex-1">{j.error}</span>
+              <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setHidden([...hidden, j.id])}>
+                <X />
+              </Button>
+            </Alert>
+          ))}
+          {config.data?.video && <StoryList onOpen={setStory} />}
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="sr-only">Your pictures, drawings and clips</h2>
+            <Segmented
+              label="Show"
+              value={kind}
+              onChange={setKind}
+              options={[{ value: 'all', label: 'All' }, { value: 'picture', label: 'Pictures' }, { value: 'vector', label: 'Vector' }, { value: 'video', label: 'Clips' }, { value: 'sound', label: 'Sound' }, { value: 'model', label: '3D' }]}
+            />
+            <div className="relative ml-auto">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input type="search" aria-label="Search your work" placeholder="Search…" className="w-44 pl-8" value={find} onChange={(e) => setFind(e.target.value)} />
+            </div>
+            <input type="range" aria-label="Size of the pictures" min={120} max={360} step={20} value={row} onChange={(e) => setRow(Number(e.target.value))} className="hidden w-28 accent-primary sm:block" />
+            <Button
+              variant={selecting ? 'secondary' : 'outline'}
+              size="sm"
+              aria-pressed={selecting}
+              onClick={() => {
+                setSelecting(!selecting)
+                setChosenIds([])
+              }}
+            >
+              <Check /> Select
+            </Button>
+          </div>
+          {selecting && (
+            <div role="toolbar" aria-label="Chosen" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2 pl-3 text-sm">
+              <span className="mr-auto">{chosenIds.length} chosen</span>
+              <Button variant="ghost" size="sm" onClick={() => setChosenIds(listed.map((i) => i.id))}>
+                All shown
+              </Button>
+              <Button variant="outline" size="sm" disabled={chosenIds.length === 0} onClick={download}>
+                <Download /> Download
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive-ink"
+                disabled={chosenIds.length === 0}
+                loading={removeChosen.isPending}
+                onClick={async () => {
+                  if (await confirm({ title: `Delete ${chosenIds.length}?`, description: 'They go, with their files.', confirm: 'Delete', destructive: true })) removeChosen.mutate(chosenIds)
+                }}
+              >
+                <Trash2 /> Delete
+              </Button>
+            </div>
+          )}
+          {items.error ? (
+            <QueryError error={items.error} retry={() => items.refetch()} />
+          ) : items.isPending ? (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Loading">
+              {Array.from({ length: 8 }, (_, i) => (
+                <li key={i}>
+                  <Skeleton className="aspect-square rounded-xl" />
+                </li>
+              ))}
+            </ul>
+          ) : all.length === 0 && going.length === 0 ? (
+            <EmptyState icon={Palette} title="Nothing here yet">
+              Describe a picture or a drawing, or upload one of yours to change it.
+            </EmptyState>
+          ) : listed.length === 0 && going.length === 0 ? (
+            <EmptyState icon={Search} title="Nothing matches">
+              No work here says that. {items.hasNextPage && 'Show more to search older work.'}
+            </EmptyState>
+          ) : (
+            <ul className="flex flex-wrap gap-2 after:grow-[999] after:content-['']" aria-label="Your pictures, drawings and clips">
+              {going.flatMap((j) => Array.from({ length: j.action === 'make' || j.action === 'vary' ? j.count : 1 }, (_, i) => <WorkingTile key={`${j.id}-${i}`} job={j} row={row} />))}
+              {days.map((d) => (
+                <Fragment key={d.day}>
+                  <li role="presentation" className="w-full pt-2 text-sm font-semibold text-muted-foreground first:pt-0">
+                    {d.day}
+                  </li>
+                  {d.items.map((item) => (
+                    <Tile
+                      key={item.id}
+                      item={item}
+                      row={row}
+                      selecting={selecting}
+                      selected={chosenIds.includes(item.id)}
+                      onOpen={() => (selecting ? setChosenIds((ids) => (ids.includes(item.id) ? ids.filter((x) => x !== item.id) : [...ids, item.id])) : setOpen(item.id))}
+                    />
+                  ))}
+                </Fragment>
+              ))}
+            </ul>
+          )}
+          {items.hasNextPage && (
+            <Button variant="outline" className="justify-self-center" loading={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>
+              <ImagePlus /> Show more
+            </Button>
+          )}
+        </div>
       </div>
       <Dialog open={!!story} onOpenChange={(o) => !o && setStory(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-6xl">{story && config.data && <StoryEditor key={story} id={story} config={config.data} onClose={() => setStory(null)} />}</DialogContent>
       </Dialog>
       <Dialog open={!!chosen} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-6xl">
+        <DialogContent
+          className={cn('overflow-y-auto', chosen?.kind === 'vector' ? 'max-h-[94vh] sm:max-w-6xl' : 'max-h-[96vh] sm:max-w-[96vw] md:h-[92vh] md:grid-rows-[minmax(0,1fr)_auto] md:overflow-hidden')}
+          onKeyDown={(e) => {
+            // The arrows go to the next and the one before, unless something there takes them itself.
+            if ((e.target as HTMLElement).closest('input, textarea, select, video, audio, canvas, [role="radio"], [role="tab"], [role="slider"]')) return
+            if (e.key === 'ArrowLeft') step(-1)
+            else if (e.key === 'ArrowRight') step(1)
+          }}
+        >
           {chosen?.kind === 'vector' ? (
             <VectorEditor key={chosen.id} item={chosen} items={all} onClose={() => setOpen(null)} />
           ) : (
-            chosen && config.data && <Editor key={chosen.id} item={chosen} items={all} config={config.data} onOpen={setOpen} onClose={() => setOpen(null)} />
+            chosen && config.data && (
+              <>
+                <Editor key={chosen.id} item={chosen} items={all} config={config.data} onOpen={setOpen} onClose={() => setOpen(null)} />
+                {listed.length > 1 && at >= 0 && (
+                  <nav aria-label="Other work" className="flex items-center justify-center gap-2">
+                    <Button variant="outline" size="icon-sm" aria-label="The one before" disabled={at === 0} onClick={() => step(-1)}>
+                      <ChevronLeft />
+                    </Button>
+                    <div className="flex max-w-[60vw] gap-1 overflow-x-auto py-1">
+                      {listed.slice(Math.max(0, at - 5), at + 6).map((i) => (
+                        <button
+                          key={i.id}
+                          type="button"
+                          aria-label={`Show ${i.prompt ?? i.fileName}`}
+                          aria-current={i.id === chosen.id}
+                          className={cn('size-11 shrink-0 overflow-hidden rounded-md border bg-muted opacity-60 transition hover:opacity-100', i.id === chosen.id && 'opacity-100 ring-2 ring-primary')}
+                          onClick={() => setOpen(i.id)}
+                        >
+                          {i.kind === 'picture' || i.thumb ? <img src={thumbUrl(i)} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-[10px]">{i.kind}</span>}
+                        </button>
+                      ))}
+                    </div>
+                    <Button variant="outline" size="icon-sm" aria-label="The one after" disabled={at === listed.length - 1} onClick={() => step(1)}>
+                      <ChevronRight />
+                    </Button>
+                  </nav>
+                )}
+              </>
+            )
           )}
         </DialogContent>
       </Dialog>

@@ -5,7 +5,7 @@ import type { GraphDoc, NodeKind } from './graph-api'
 import { addNode, duplicate, estimate, link, push, redo, removeNodes, setParam, undo, wouldCircle } from './graph-model'
 
 const kind = (type: string, inputs: NodeKind['inputs'], outputs: NodeKind['outputs'], seconds = 10, gpuMb = 1000): NodeKind => ({
-  type, label: type, group: 'g', module: null, seconds, gpuMb, item: null, settings: [], inputs, outputs,
+  type, label: type, group: 'g', module: null, seconds, gpuMb, item: null, about: '', settings: [], inputs, outputs,
 })
 const kinds = [
   kind('text', [], [{ name: 'out', type: 'text' }], 0, 0),

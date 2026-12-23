@@ -53,7 +53,7 @@ public static class GraphEndpoints
     {
         var me = await Me(p, users);
         var rows = await db.MediaGraphs.AsNoTracking().Where(g => g.OwnerId == me.Id).OrderByDescending(g => g.UpdatedAt).Take(MostGraphs).ToListAsync(ct);
-        return Results.Ok(rows.Select(g => View(g, false)));
+        return Results.Ok(rows.Select(g => View(g, true)));
     }
 
     private static async Task<IResult> AddAsync(GraphChange body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CancellationToken ct)

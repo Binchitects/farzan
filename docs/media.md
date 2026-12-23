@@ -118,25 +118,36 @@ Each comes as an MP3 in the gallery, under **Sound**.
 
 ## Node studio
 
-**Media → Node studio** is a canvas for work with more than one step. A graph is made of
-**nodes**, each with dots to join: what a node makes leaves by a dot on its right and goes into a
-dot on the left of the next. A dot has a type (colours on the canvas): **words**, **picture**,
-**video**, **sound** or **3D model**; only the same type joins (a result takes any), one line goes
-into a dot, and lines that go round in a circle are refused.
+**Media → Node studio** is a canvas for work with more than one step. Start an empty graph, or
+from a **template** (better prompts, product shot, poster, four to choose from, picture to clip,
+song, 3D from words). A graph is made of **nodes**, each with dots to join: what a node makes leaves
+by a dot on its right and goes into a dot on the left of the next. A dot has a type (colours on the
+canvas): **words**, **picture**, **video**, **sound**, **drawing** or **3D model**; only the same type
+joins (a result takes any), one line goes into a dot, and lines that go round in a circle are refused.
 
-Nodes:
+| Group | Nodes |
+|---|---|
+| Inputs | Words; a picture, clip, sound, drawing or 3D model from your gallery |
+| Words | Join, fill a template, find and replace, pick one line, add a style, ask the chat model |
+| Picture | Make, edit, make it different, enlarge, cut out |
+| Picture tools | Resize, crop, rotate, mirror, adjust, filter, blend, lay one on another, grid, put on a background, add a border, write on it |
+| Drawing | Draw, trace a picture, animate |
+| Video, sound, 3D | Set a picture moving; speak words, make music (with lyrics); make a 3D model |
+| Flow | Take one of several, note, result |
 
-- **Inputs**: **Words** (a text), and one item of your gallery (picture, clip, sound or 3D model).
-- **Picture**: make a picture, edit one, make it different, enlarge, cut out.
-- **Video**: set a picture moving. **Sound**: speak words, make music. **3D**: make a 3D model
-  (from a picture, from words, or both), with a model of the library.
-- **Result**: marks what you want from a run.
+Picture tools are worked by the studio server without a model (the **studio** module). Make, edit,
+make it different and set moving take a **seed**: the same seed and words make the same again.
 
-Pan by dragging the background, zoom with the wheel, drag a node by its title, drag from the dot on
-the right of one to the dot on the left of another, click a line and press Delete to remove it.
-**Ctrl+Z** undoes (Shift+Ctrl+Z or Ctrl+Y redoes), **Ctrl+C** or **Ctrl+D** copies the selected
-nodes with the lines among them. A node's settings are in the panel on the right; the graph is saved
-a moment after each change.
+**Editing.** Drag from the list, or **double-click** the canvas (or **Space**) and type a node's name;
+let go of a line on the empty canvas to add a node that takes it. A node's settings are on the node
+and in the panel on the right, where it can be renamed. **Shift+drag** selects a box; **Ctrl+C** and
+**Ctrl+V** copy and paste, **Ctrl+D** duplicates, **Ctrl+B** switches a node off (what it takes goes
+straight on), **Ctrl+Z** and **Ctrl+Y** undo and redo, **F** shows everything; a right click has the
+rest. Nodes fold to their title and take a colour. A file dropped on the canvas becomes a gallery
+node. **Export** and **import** carry a graph as a JSON file. The graph is saved a moment after each
+change, and at once when you leave the page or press **Ctrl+S**.
+
+In the gallery, open an item and choose **Open in node studio** to start a graph from it.
 
 **Run** makes the nodes one after another, in the order their lines give. Each node that makes media
 is one ordinary media job: your limits, safeguards, credit, the GPU's turn and the request log apply
@@ -149,13 +160,13 @@ that cannot run (nothing joined to a dot it needs, a model you may not use) fail
 the nodes after it are not run. Everything made comes into your gallery. A run costs what its jobs cost;
 the panel says about how long it takes and how much GPU memory the biggest node holds (one node at a time).
 
-A graph is checked when it is saved (kinds, dots, types, circles; at most 80 nodes and 240 lines).
+A graph is checked when it is saved (kinds, dots, types, circles; at most 150 nodes and 400 lines).
 API: `GET/POST /api/media/graphs`, `GET/PUT/DELETE /api/media/graphs/{id}`,
 `POST /api/media/graphs/{id}/runs` (`node`, `fresh`), `GET .../runs/{run}` and `POST .../runs/{run}/stop`,
 `GET /api/media/graphs/nodes` (the kinds, with their dots, settings, time and GPU memory).
 
-Not yet: grouping nodes into one reusable node, several pictures or seeds in one run, a clip from a
-storyboard, shared templates, runs from API keys, as an automation step or from a plugin, and
+Not yet: grouping nodes into one reusable node, a clip from a storyboard, sharing graphs between
+people, runs from API keys, as an automation step or from a plugin, and
 importing other tools' workflow files.
 
 ## 3D models

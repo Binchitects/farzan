@@ -15,6 +15,18 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## Unreleased
+
+### :rocket: Epics and highlights
+- **A media studio.** Media has a create panel beside a gallery in rows by shape, under day headings, with search, a size slider, choosing many to download or delete, and a large view with arrows, a filmstrip and **Open in node studio**.
+- **A fuller node studio.** 25 more kinds of node (words, writing by the chat model, picture tools, drawings, take one, note), settings on the nodes, templates, quick add by search, box select, copy and paste, switching a node off, folding and colours, tidy, minimap, export and import. [The manual](docs/media.md#node-studio)
+
+### :sparkles: New features & Enhancements
+- Seeds for make, edit, vary and set moving. The studio server has `POST /v1/pixels` for the picture tools. A graph holds up to 150 nodes and 400 lines.
+
+### :bug: Bugs fixed
+- A graph opened again showed an old copy and could save it over the newer one; changes made just before leaving, and an undo back to the start, were not saved.
+
 ## v8.12.1 (2026-12-22)
 
 ### :rocket: Epics and highlights

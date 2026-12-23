@@ -2,41 +2,29 @@
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Play, Square } from 'lucide-react'
+import { Fragment } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import type { GraphNode, GraphRun, NodeKind, NodeRun } from './graph-api'
+import type { GraphNode, GraphRun, NodeKind, NodeRun, NodeSetting } from './graph-api'
 import { estimate } from './graph-model'
 import { mediaConfigQuery, mediaItemsQuery, thumbUrl, type Shown } from './media-api'
 
 const fileUrl = (attachmentId: string) => `/api/chat/attachments/${attachmentId}/content`
 
-const settingNames: Record<string, { label: string; hint?: string }> = {
-  text: { label: 'Words' },
-  prompt: { label: 'Words', hint: 'Used when nothing is linked to the words input.' },
-  lyrics: { label: 'Lyrics' },
-  width: { label: 'Width', hint: 'Pixels; empty: the model’s own size.' },
-  height: { label: 'Height' },
-  count: { label: 'How many', hint: '1 to 4; the nodes after take the first.' },
-  strength: { label: 'How much to change', hint: '0.2 (a little) to 0.9 (a lot).' },
-  seconds: { label: 'Seconds' },
-  model: { label: '3D model', hint: 'Empty: the default (Admin → Models → 3D models).' },
-  item: { label: 'From the gallery' },
-}
-
 /** What a node made, as it can be seen or heard: the pictures, clips and sounds of the run's files. */
-export function Made({ run, node }: { run: GraphRun; node: NodeRun }) {
+export function Made({ run, node, large }: { run: GraphRun; node: NodeRun; large?: boolean }) {
   return (
     <div className="grid gap-2">
       {node.text && <p className="rounded-md bg-muted p-2 text-sm whitespace-pre-wrap">{node.text}</p>}
       {(node.items ?? []).map((id) => {
         const file = run.files[id]
         if (!file) return <p key={id} className="text-xs text-muted-foreground">Taken out of the gallery.</p>
-        if (file.kind === 'picture') return <img key={id} src={fileUrl(file.attachmentId)} alt="" className="max-h-64 w-full rounded-md border object-contain" />
-        if (file.kind === 'video') return <video key={id} src={fileUrl(file.attachmentId)} controls className="max-h-64 w-full rounded-md border" />
+        if (file.kind === 'picture' || file.kind === 'vector') return <img key={id} src={fileUrl(file.attachmentId)} alt="" className={cn('w-full rounded-md border object-contain', large ? 'max-h-[70vh]' : 'max-h-64')} />
+        if (file.kind === 'video') return <video key={id} src={fileUrl(file.attachmentId)} controls className={cn('w-full rounded-md border', large ? 'max-h-[70vh]' : 'max-h-64')} />
         if (file.kind === 'sound') return <audio key={id} src={fileUrl(file.attachmentId)} controls className="w-full" />
         return (
           <a key={id} href={fileUrl(file.attachmentId)} download className="text-sm underline">
@@ -76,24 +64,26 @@ function GalleryPick({ type, value, onChange }: { type: string; value: string; o
   )
 }
 
-function Setting({ kind, node, name, onChange }: { kind: NodeKind; node: GraphNode; name: string; onChange: (value: string) => void }) {
+function Setting({ kind, node, setting, onChange }: { kind: NodeKind; node: GraphNode; setting: NodeSetting; onChange: (value: string) => void }) {
   const config = useQuery(mediaConfigQuery)
-  const value = node.params[name] ?? ''
-  const meta = settingNames[name] ?? { label: name }
-  if (name === 'item') return <Field label={meta.label}>{kind.item && <GalleryPick type={kind.item} value={value} onChange={onChange} />}</Field>
-  if (name === 'model') {
-    const models = config.data?.models3d ?? []
+  const value = node.params[setting.key] ?? ''
+  const { label } = setting
+  const hint = setting.hint ?? undefined
+  if (setting.field === 'item') return <Field label={label}>{kind.item && <GalleryPick type={kind.item} value={value} onChange={onChange} />}</Field>
+  if (setting.field === 'model3d' || setting.field === 'choice') {
+    const choices = setting.field === 'choice' ? (setting.choices ?? []) : (config.data?.models3d ?? []).map((m) => m.name)
+    const none = setting.field === 'model3d'
     return (
-      <Field label={meta.label} hint={meta.hint}>
-        <Select value={value || '_default'} onValueChange={(v) => onChange(v === '_default' ? '' : v)}>
+      <Field label={label} hint={hint}>
+        <Select value={value || (none ? '_default' : (setting.default ?? ''))} onValueChange={(v) => onChange(v === '_default' ? '' : v)}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="_default">The default</SelectItem>
-            {models.map((m) => (
-              <SelectItem key={m.name} value={m.name}>
-                {m.name}
+            {none && <SelectItem value="_default">The default</SelectItem>}
+            {choices.map((c) => (
+              <SelectItem key={c} value={c}>
+                {c}
               </SelectItem>
             ))}
           </SelectContent>
@@ -101,16 +91,24 @@ function Setting({ kind, node, name, onChange }: { kind: NodeKind; node: GraphNo
       </Field>
     )
   }
-  if (name === 'text' || name === 'prompt' || name === 'lyrics') {
+  if (setting.field === 'words') {
     return (
-      <Field label={meta.label} hint={meta.hint}>
-        <Textarea rows={name === 'lyrics' ? 4 : 3} maxLength={4000} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Field label={label} hint={hint}>
+        <Textarea rows={setting.key === 'lyrics' ? 5 : 4} maxLength={4000} value={value} onChange={(e) => onChange(e.target.value)} />
       </Field>
     )
   }
   return (
-    <Field label={meta.label} hint={meta.hint}>
-      <Input type="number" inputMode="decimal" step={name === 'strength' ? 0.05 : 1} min={0} value={value} onChange={(e) => onChange(e.target.value)} />
+    <Field label={label} hint={hint}>
+      <Input
+        type={setting.field === 'number' ? 'number' : setting.field === 'colour' ? 'color' : 'text'}
+        min={setting.min ?? undefined}
+        max={setting.max ?? undefined}
+        step={setting.step ?? undefined}
+        placeholder={setting.default ?? undefined}
+        value={setting.field === 'colour' ? value || setting.default || '#ffffff' : value}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </Field>
   )
 }
@@ -131,13 +129,14 @@ export function NodePanel({ kind, node, run, working, onParam, onRunTo }: {
     <div className="grid gap-3">
       <div>
         <h3 className="font-medium">{kind.label}</h3>
+        <p className="text-sm text-muted-foreground">{kind.about}</p>
         <p className="text-xs text-muted-foreground">
           {node.id}
           {kind.seconds > 0 && ` · about ${kind.seconds < 60 ? `${kind.seconds} s` : `${Math.round(kind.seconds / 60)} min`}, ${(kind.gpuMb / 1000).toFixed(0)} GB of GPU memory`}
         </p>
       </div>
       {kind.settings.map((s) => (
-        <Setting key={s} kind={kind} node={node} name={s} onChange={(v) => onParam(s, v)} />
+        <Setting key={s.key} kind={kind} node={node} setting={s} onChange={(v) => onParam(s.key, v)} />
       ))}
       <Button variant="outline" size="sm" disabled={working} onClick={onRunTo}>
         <Play /> Run up to here
@@ -171,7 +170,7 @@ export function GraphPanel({ doc, kinds, run, working, onRun, onStop }: {
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
         {doc.nodes.length === 0
-          ? 'Add nodes from the list on the left, then drag from a dot on the right of one to a dot on the left of another.'
+          ? 'Add nodes from the list, then drag from a dot on the right of one to a dot on the left of another. Drop a link on empty space to choose what takes it.'
           : `A run takes about ${cost.seconds < 90 ? `${cost.seconds} seconds` : `${Math.round(cost.seconds / 60)} minutes`}, one node at a time, holding up to ${(cost.gpuMb / 1000).toFixed(0)} GB of GPU memory. Nodes whose settings and inputs are as they were keep what they made.`}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -188,6 +187,14 @@ export function GraphPanel({ doc, kinds, run, working, onRun, onStop }: {
           Run all again
         </Button>
       </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+        {([['Add a node', 'double-click or Space'], ['Choose several', 'Shift + drag'], ['Copy, paste', 'Ctrl+C, Ctrl+V'], ['Duplicate', 'Ctrl+D'], ['Switch off', 'Ctrl+B'], ['Undo, redo', 'Ctrl+Z, Ctrl+Y'], ['Show all', 'F'], ['More', 'right-click']] as const).map(([what, how]) => (
+          <Fragment key={what}>
+            <dt>{what}</dt>
+            <dd className="text-foreground">{how}</dd>
+          </Fragment>
+        ))}
+      </dl>
       {run && (
         <output className="block text-sm">
           {run.status === 'working' && 'Running…'}

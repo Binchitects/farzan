@@ -3,7 +3,20 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
-export type PortType = 'text' | 'picture' | 'video' | 'sound' | 'mesh'
+export type PortType = 'text' | 'picture' | 'video' | 'sound' | 'mesh' | 'vector'
+
+/** One setting of a node, as the server says to show it. An empty value is the default. */
+export interface NodeSetting {
+  key: string
+  label: string
+  field: 'words' | 'line' | 'number' | 'choice' | 'colour' | 'item' | 'model3d'
+  choices: string[] | null
+  default: string | null
+  min: number | null
+  max: number | null
+  step: number | null
+  hint: string | null
+}
 
 export interface NodeKind {
   type: string
@@ -16,7 +29,9 @@ export interface NodeKind {
   gpuMb: number
   /** A node that holds one item of the gallery: its type. */
   item: PortType | null
-  settings: string[]
+  /** What it does, for the palette and its search. */
+  about: string
+  settings: NodeSetting[]
   inputs: { name: string; type: PortType | 'any'; required: boolean }[]
   outputs: { name: string; type: PortType }[]
 }
@@ -47,6 +62,8 @@ export interface GraphSummary {
   name: string
   createdAt: string
   updatedAt: string
+  /** In the list: the graph's shape, for its card. */
+  doc?: GraphDoc | null
 }
 
 export interface NodeRun {

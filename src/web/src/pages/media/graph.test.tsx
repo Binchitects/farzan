@@ -10,7 +10,8 @@ import { ConfirmProvider } from '@/components/ui/confirm'
 import { GraphPage, GraphsPage } from './graph'
 
 const kind = (type: string, label: string, inputs: NodeKind['inputs'], outputs: NodeKind['outputs'], settings: string[] = []): NodeKind => ({
-  type, label, group: 'Picture', module: null, seconds: 25, gpuMb: 12000, item: null, settings, inputs, outputs,
+  type, label, group: 'Picture', module: null, seconds: 25, gpuMb: 12000, item: null, about: '', inputs, outputs,
+  settings: settings.map((key) => ({ key, label: 'Words', field: 'words' as const, choices: null, default: null, min: null, max: null, step: null, hint: null })),
 })
 const kinds = [kind('text', 'Words', [], [{ name: 'out', type: 'text' }], ['text']), kind('make', 'Make a picture', [{ name: 'prompt', type: 'text', required: false }], [{ name: 'out', type: 'picture' }], ['prompt'])]
 const graph = { id: 'g1', name: 'Tea', createdAt: '2026-12-22T00:00:00Z', updatedAt: '2026-12-22T00:00:00Z', doc: { version: 1, nodes: [{ id: 'make1', type: 'make', x: 10, y: 10, params: {} }], links: [] } }
