@@ -99,7 +99,7 @@ public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, Ti
                     {
                         var iid = issue["iid"]?.GetValue<long>() ?? 0;
                         yield return new FoundDocument($"{p.Id}/issues/{iid}", $"#{iid} {Str(issue, "title")} ({p.Path})", Str(issue, "web_url"), Str(issue, "updated_at"), readers,
-                            token => IssueAsync(p.Id, issue, token));
+                            token => IssueAsync(p.Id, issue, token), null, IssuePeople(issue));
                     }
                     if (issues.Count < PerPage)
                     {
@@ -221,6 +221,25 @@ public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, Ti
     }
 
     private static List<JsonObject>? Array(string? body) => Parse(body) is JsonArray a ? [.. a.OfType<JsonObject>()] : null;
+
+    /// <summary>An issue's author and assignees, by their GitLab usernames: who the expert finder may name for its subject.</summary>
+    private static List<DocumentPerson> IssuePeople(JsonObject issue)
+    {
+        var at = DateTimeOffset.TryParse(Str(issue, "updated_at"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : (DateTimeOffset?)null;
+        var people = new List<DocumentPerson>();
+        if (issue["author"]?["username"]?.GetValue<string>() is { Length: > 0 } author)
+        {
+            people.Add(new DocumentPerson(author, Llm.Core.Experts.ExpertKinds.Author, at));
+        }
+        foreach (var a in issue["assignees"] as JsonArray ?? [])
+        {
+            if (a?["username"]?.GetValue<string>() is { Length: > 0 } name)
+            {
+                people.Add(new DocumentPerson(name, Llm.Core.Experts.ExpertKinds.Assignee, at));
+            }
+        }
+        return people;
+    }
 
     private static string Str(JsonObject o, string name) => o[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 

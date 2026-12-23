@@ -13,7 +13,10 @@ namespace Llm.Api.Knowledge;
 /// its version changed; null when it cannot be read now).
 /// </summary>
 public sealed record FoundDocument(string Key, string Title, string? Url, string Version, IReadOnlyList<string> Readers, Func<CancellationToken, Task<string?>> Text,
-    IReadOnlyList<string>? Requires = null);
+    IReadOnlyList<string>? Requires = null, IReadOnlyList<DocumentPerson>? People = null);
+
+/// <summary>Someone a source names on a document: its author, or who it was assigned to, as the source writes them (a login or a name), and when.</summary>
+public sealed record DocumentPerson(string Name, string Kind, DateTimeOffset? At = null);
 
 /// <summary>What one sync of a source learnt besides its documents: what it could not read, and what to keep unread.</summary>
 public sealed class SyncPass

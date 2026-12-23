@@ -84,7 +84,7 @@ public sealed record Issue(long Number, string Title, string State, string Autho
     public JsonObject ToSummary() => new()
     {
         ["iid"] = Number, ["title"] = Title, ["state"] = State, ["author"] = Author, ["labels"] = ChangeRequest.Strings(Labels),
-        ["milestone"] = Milestone, ["comments"] = Comments, ["updated_at"] = UpdatedAt, ["web_url"] = WebUrl,
+        ["milestone"] = Milestone, ["comments"] = Comments, ["updated_at"] = UpdatedAt, ["web_url"] = WebUrl, ["assignees"] = ChangeRequest.Strings(Assignees),
     };
 
     /// <summary>All of it, the text cut to <paramref name="maxDescription"/> characters.</summary>

@@ -812,6 +812,34 @@ controls:
       Decide who may make projects and global ones (Admin → Access), and who
       holds projects.manage; set budgets for the projects that need them.
 
+  - id: DAT-10
+    title: People are found by their work only while they have not opted out, and only from what the asker may read
+    meets: >-
+      The expert finder (find_expert, Wiki → People) names people from the
+      authors and assignees a document's source gives, and from the code owners
+      and issue assignees of the repositories the asker may read; it reads as
+      the asker, so a document or repository they cannot read names no one and
+      leaves no trace in the answer. Only people of this app are named, by
+      sign-in name and never by email. Each person may opt out (Wiki → People →
+      You in the finder): they are then never named, what the finder kept about
+      them is forgotten at once, and nothing is kept again at later syncs;
+      a person whose processing is restricted (GDPR 18, 21) or who is disabled
+      is not named either, and erasing a person erases their opt-out and signs.
+      They can see everything the finder holds about them. Opting out and in
+      is audited.
+    frameworks:
+      iso27001: [A.5.34, A.8.3]
+      soc2: [CC6.1, P4.1]
+      gdpr: [Art.5(1)(c), Art.15, Art.21, Art.25]
+      csaccm: [DSP]
+      nist80053: [AC-3, PT-2]
+    docs: [knowledge.md#expert-finder]
+    tests:
+      - Llm.Tests/ExpertTests.The_author_of_an_issue_is_found_by_its_subject_only_by_those_who_may_read_it_and_never_after_opting_out
+    operator: >-
+      Tell people the finder exists and that they can opt out; nothing needs
+      setting.
+
   - id: NET-01
     title: Encrypted in transit, one way in
     meets: >-

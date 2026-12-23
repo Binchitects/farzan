@@ -211,6 +211,8 @@ export const notInTheManual = [
   'development.md',
   'testing.md',
   'plan.md',
+  // The parallel sessions' notes for the release's tour and changelog.
+  'PROGRESS.md',
   // Designs for the work under way, as plan.md is: not how the app works yet.
   'design/code-arena-parity.md',
   'design/core-intel-graph.md',

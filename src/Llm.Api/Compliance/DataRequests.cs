@@ -235,6 +235,12 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         {
             cleared.Add(new ErasedPart("action items given to them in other people's meetings: no longer theirs", actions));
         }
+        // What the expert finder kept from other people's documents that name them (their opt-out goes with them).
+        var signs = await Experts.ExpertPeople.ForgetAsync(db, person, ct);
+        if (signs > 0)
+        {
+            cleared.Add(new ErasedPart("names of theirs the expert finder kept from documents: forgotten", signs));
+        }
         var kept = new List<string>();
         // The app's own ledger of model requests: kept for the company's totals, no longer theirs.
         var email0 = person.Email?.Trim().ToLowerInvariant();

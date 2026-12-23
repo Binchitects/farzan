@@ -5883,6 +5883,50 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("deck_versions", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Experts.ExpertOptOut", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("expert_opt_outs", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Experts.ExpertSignal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Person")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("Person");
+
+                    b.ToTable("expert_signals", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Gateway.AccountEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11170,6 +11214,24 @@ namespace Llm.Core.Data.Migrations
                     b.HasOne("Llm.Core.Decks.Deck", null)
                         .WithMany()
                         .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Experts.ExpertOptOut", b =>
+                {
+                    b.HasOne("Llm.Core.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Experts.ExpertSignal", b =>
+                {
+                    b.HasOne("Llm.Core.Chat.KnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -132,3 +132,28 @@ describe('wiki', () => {
     expect(visibleNavigation(member).flatMap((s) => s.items.map((i) => i.title))).toContain('Wiki')
   })
 })
+
+describe('the wiki people tab', () => {
+  it('names who knows a subject with the signs and lets a person opt out of being found', async () => {
+    let findable = true
+    const calls = fakeApi(member, {
+      'GET /api/wiki': () => ({ json: { sources: [], meaning: true, code: false, data: false, scopes: [], dataSources: [], packs: [] } }),
+      'GET /api/experts': () => ({
+        json: { experts: [{ userId: 'u1', login: 'alice', name: 'Alice A', score: 2.1, evidence: [{ kind: 'owner', what: 'Owns 3 of 4 files about it in group/app', url: null, at: null }, { kind: 'author', what: '#12 Decoder drops frames (group/app)', url: 'https://gitlab.test/group/app/-/issues/12', at: '2026-10-01T09:00:00Z' }] }], notes: [] },
+      }),
+      'GET /api/experts/me': () => ({ json: { findable, restricted: false, knownBy: ['mo', 'mo member'], held: [{ kind: 'author', title: 'A note', url: null, at: null }] } }),
+      'PUT /api/experts/me': (body) => {
+        findable = (body as { findable: boolean }).findable
+        return { json: { findable, forgotten: 1 } }
+      },
+    })
+    renderApp('/wiki?in=people&q=decoder')
+    const list = await screen.findByRole('list', { name: 'People' })
+    const alice = within(list).getByRole('listitem', { name: 'Alice A' })
+    expect(within(alice).getByText('Code owner')).toBeInTheDocument()
+    expect(within(alice).getByRole('link', { name: /Decoder drops frames/ })).toHaveAttribute('href', 'https://gitlab.test/group/app/-/issues/12')
+    expect(screen.getByText('Wrote: A note')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('switch', { name: 'Let people find me' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/experts/me')?.body).toEqual({ findable: false }))
+  })
+})

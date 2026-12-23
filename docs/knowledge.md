@@ -484,3 +484,36 @@ point the same way), a folder and a fake website:
 - a project of 60 files answers about any of them from its passages, with
   no file inlined; a long attachment goes as its start and the passage that
   answers.
+
+## Expert finder
+
+**Wiki → People** and the `find_expert` function of the chat's Experts tool
+answer "who knows about this?". They look in two places, both as the person
+who asks, so what they may not read names no one and leaves no trace:
+
+- **Documents.** The authors and assignees a source names on a document
+  (today a GitLab issue's author and assignees), found by the document's
+  subject among the documents the asker may read.
+- **Code.** The repositories and files whose words hold the subject (Core
+  Intel), who owns those files in their CODEOWNERS file (GitLab's and GitHub's
+  rules: the last matching rule wins, sections may give default owners), and
+  who the repositories' issues about the subject were assigned to or written by.
+
+Each sign counts by its kind (owner, then assignee, author, contributor), by
+how near it is to the subject and by how recent it is; a person's signs add
+with diminishing returns, so a code owner of the right files outranks someone
+who wrote many loosely related notes. The answer gives each person with the
+signs that name them and a link to each. Only people of this app are named,
+matched by sign-in name (for code, their GitLab username), email or a display
+name that names one person; they are shown by sign-in name, never by email.
+Names that match no one are left out.
+
+**Your control.** Under **You in the finder** each person can opt out: they
+are then never named, what the finder kept about them is forgotten at once
+and nothing is kept again when a source is read again. They can see every
+document that names them. A person whose processing is restricted or who is
+disabled is never named; erasing a person erases their signs. Opting out and
+back in is audited. The finder is on by default; admins cannot opt anyone out
+or in.
+
+Measured: the ranking names the hand-labelled expert first in docs/measurements/experts.md.

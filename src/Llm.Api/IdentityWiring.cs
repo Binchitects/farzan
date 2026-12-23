@@ -468,6 +468,9 @@ public static class IdentityWiring
         services.AddScoped<Chat.Tools.MemoryTool>();
         services.AddScoped<Decisions.DecisionLog>();
         services.AddScoped<Decisions.DecisionsTool>();
+        services.AddScoped<Experts.ExpertFinder>();
+        services.AddScoped<Experts.IExpertCodeEvidence, Experts.CodeExpertEvidence>();
+        services.AddScoped<Experts.ExpertsTool>();
         services.AddScoped<Chat.Tools.SkillTool>();
         ArenaMcp.McpEndpoints.AddArenaMcp(services, config);
         // Answers outlive the page that asked: they run here, and a page re-attaches.
@@ -702,6 +705,7 @@ public static class IdentityWiring
         Code.Business.BusinessEndpoints.MapBusiness(app);
         Meetings.MeetingEndpoints.MapMeetings(app);
         Decisions.DecisionEndpoints.MapDecisions(app);
+        Experts.ExpertEndpoints.MapExperts(app);
         Chat.Tools.Browser.BrowserEndpoints.MapBrowser(app);
         Insights.DataSourceEndpoints.MapDataSources(app);
         Insights.DataEndpoints.MapData(app);
