@@ -59,6 +59,39 @@ describe('media studio', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/api/media/items?kind=video')).toBe(true))
   })
 
+  it('finds work by its words, goes to the next with the arrows, chooses many to delete and takes one into the node studio', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/media': () => ({ json: config }),
+      'GET /api/media/items': () => ({ json: { items: [hat, fox], more: false } }),
+      'GET /api/media/jobs': () => ({ json: [] }),
+      'DELETE /api/media/items/i1': () => ({ status: 204 }),
+      'DELETE /api/media/items/i2': () => ({ status: 204 }),
+      'POST /api/media/graphs': () => ({ status: 201, json: { id: 'g1' } }),
+    })
+    renderApp('/media')
+    const gallery = await screen.findByRole('list', { name: 'Your pictures, drawings and clips' })
+    const search = screen.getByRole('searchbox', { name: 'Search your work' })
+    await userEvent.type(search, 'blue hat')
+    expect(within(gallery).getAllByRole('button')).toHaveLength(1)
+    await userEvent.clear(search)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }))
+    await userEvent.click(screen.getByRole('button', { name: 'All shown' }))
+    expect(screen.getByRole('toolbar', { name: 'Chosen' })).toHaveTextContent('2 chosen')
+    await userEvent.click(within(screen.getByRole('toolbar', { name: 'Chosen' })).getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['/api/media/items/i2', '/api/media/items/i1']))
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }))
+
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Changed: Give it a blue hat' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'The one after' }))
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'A red fox in the snow' })).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open in node studio' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/api/media/graphs')?.body).toMatchObject({ doc: { nodes: [{ type: 'picture', params: { item: 'i1' } }] } }),
+    )
+  })
+
   it('a picture opens large, with where it came from, and makes variations, an enlargement or a clip from it', async () => {
     const calls = fakeApi(member, {
       'GET /api/media': () => ({ json: config }),
