@@ -74,6 +74,9 @@ FORMAT="arena-offline 1"
 UPGRADES_FROM=5.2.0
 # The embedding server waits for this file in MODELS_DIR (docker-compose.yml): every bundle has it.
 EMBED_FILE=embed/nomic-embed-text-v1.5.f16.gguf
+# The reranker (the rerank service, with the knowledge feature) is optional: it goes in when this host has the file, and the app
+# fetches it with the default models otherwise.
+RERANK_FILE=rerank/bge-reranker-v2-m3-Q8_0.gguf
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'make-installer: ERROR: %s\n' "$*" >&2; exit 1; }
@@ -233,6 +236,9 @@ case "$MODELS_DIR" in /*) ;; *) MODELS_DIR="$ROOT/${MODELS_DIR#./}" ;; esac
 if left embed || [[ "$ALL" != *" embed "* ]]; then EMBEDDING="left out"
 elif [[ -f "$MODELS_DIR/$EMBED_FILE" ]]; then EMBEDDING=packed
 else EMBEDDING=missing; fi
+if [[ $EMBEDDING == "left out" ]]; then RERANKER="left out"
+elif [[ -f "$MODELS_DIR/$RERANK_FILE" ]]; then RERANKER=packed
+else RERANKER="not on this host"; fi
 
 # known/: each release's deploy files since UPGRADES_FROM, from its git tag (TAG<TAB>VERSION).
 # Without UPGRADES_FROM's, an upgrade from it could not tell a file the host changed from one it
@@ -260,6 +266,7 @@ if [[ $DRY -eq 1 ]]; then
   [[ -n "$WITHOUT" ]] && say "  features left out: ${WITHOUT//,/ } (their services: ${LEAVE//,/ })"
   "${AIRGAP_ENV[@]}" "${AIRGAP[@]}" --dry-run "$WORK/plan.tar" | sed -n '2,$p' | sed 's/^/  /'
   say "  the embedding model ($EMBED_FILE): $(case "$EMBEDDING" in packed) echo "from $MODELS_DIR" ;; missing) echo "NOT IN $MODELS_DIR: the embedding server would wait for it on the other host" ;; *) echo "$EMBEDDING" ;; esac)"
+  say "  the reranker ($RERANK_FILE): $([[ $RERANKER == packed ]] && echo "from $MODELS_DIR" || echo "$RERANKER")"
   say "  then gzipped, with installer.sh, docs/, the licences, VERSION, known/ ($(printf '%s\n' ${KNOWN[@]+"${KNOWN[@]}"} | cut -f2 | paste -sd' ' -))"
   [[ -n "$KNOWN_MISSING" ]] && say "  known/: NOT MADE: $KNOWN_MISSING"
   [[ -n "$DEPS_ARG" ]] && say "  the host's dependencies, from $DEPS_ARG: $(cut -f1,2 "$DEPS_ARG/DEPS" | tr '\t' ' ' | paste -sd, -)"
@@ -451,6 +458,18 @@ case "$EMBEDDING" in
   *) say "  none: the embedding server is left out" ;;
 esac
 
+say "==> the reranker (optional: the rerank service waits for it; Knowledge:RerankUrl turns it on)"
+if [[ $RERANKER == packed && ! -f "$B/models/library/$RERANK_FILE" ]]; then
+  mkdir -p "$B/models/library/$(dirname "$RERANK_FILE")"
+  ln "$MODELS_DIR/$RERANK_FILE" "$B/models/library/$RERANK_FILE" 2>/dev/null || cp -L "$MODELS_DIR/$RERANK_FILE" "$B/models/library/$RERANK_FILE" \
+    || die "copying $RERANK_FILE failed (disk full?)"
+fi
+case "$RERANKER" in
+  packed) say "  $RERANK_FILE: $(human "$(stat -L -c %s "$B/models/library/$RERANK_FILE")")" ;;
+  "left out") say "  none: the knowledge feature is left out" ;;
+  *) say "  none: $RERANK_FILE is not in $MODELS_DIR (the app fetches it with the default models where there is a network)" ;;
+esac
+
 ai() { sed -n "s/^$1: //p" <<<"$AIRGAP_MANIFEST" | head -n1; }
 {
   echo "format: $FORMAT"
@@ -470,6 +489,7 @@ ai() { sed -n "s/^$1: //p" <<<"$AIRGAP_MANIFEST" | head -n1; }
   echo "models: $(ai models)"
   echo "model: $(ai model)"
   echo "embedding: $EMBEDDING"
+  echo "reranker: $RERANKER"
   echo "audio: $(ai audio)"
   echo "packs: ${#PACK_FILES[@]}"
   echo "deps: $([[ -f "$B/deps/DEPS" ]] && cut -f1 "$B/deps/DEPS" | paste -sd' ' - || echo none)"

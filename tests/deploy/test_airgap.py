@@ -61,6 +61,7 @@ class AirgapTests(unittest.TestCase):
             "big/Big-00001-of-00002.gguf": "part one",
             "big/Big-00002-of-00002.gguf": "part two",
             "embed/nomic-embed-text-v1.5.f16.gguf": "embeddings",
+            "rerank/bge-reranker-v2-m3-Q8_0.gguf": "reranker",
             "unregistered/Other.gguf": "not registered",
         }.items():
             s.write(rel, text, base=models)
@@ -147,6 +148,7 @@ class AirgapTests(unittest.TestCase):
             ("chat", "big/Big-00002-of-00002.gguf"),
             ("draft", "big/draft.gguf"),
             ("embedding", "embed/nomic-embed-text-v1.5.f16.gguf"),
+            ("reranker", "rerank/bge-reranker-v2-m3-Q8_0.gguf"),
         ])
         self.assertEqual(rows[0][1], str(len("qwen weights")))
         self.assertEqual(rows[4][1], "missing")
@@ -159,8 +161,9 @@ class AirgapTests(unittest.TestCase):
         self.pack("--models")
         self.assertEqual(self.read("models/library/big/Big-00002-of-00002.gguf"), "part two")
         self.assertEqual(self.read("models/library/embed/nomic-embed-text-v1.5.f16.gguf"), "embeddings")
+        self.assertEqual(self.read("models/library/rerank/bge-reranker-v2-m3-Q8_0.gguf"), "reranker")
         self.assertNotIn("arena-airgap/models/library/unregistered/Other.gguf", self.members())
-        self.assertIn("models: copied (5 files", self.read("MANIFEST"))
+        self.assertIn("models: copied (6 files", self.read("MANIFEST"))
 
     def test_Without_chat_models_every_other_model_goes_in_the_studio_s_folders_too(self):
         models = self.s.deploy / "models"
@@ -172,6 +175,7 @@ class AirgapTests(unittest.TestCase):
         rows = [line.split("\t") for line in self.read("models/MODELS").splitlines()[1:]]
         self.assertEqual([(k, p) for k, _, p in rows], [
             ("embedding", "embed/nomic-embed-text-v1.5.f16.gguf"),
+            ("reranker", "rerank/bge-reranker-v2-m3-Q8_0.gguf"),
             ("studio", "studio/ace-step/umt5-base/config.json"),
             ("studio", "studio/chatterbox/conds.pt"),
             ("picture", "image/upscale/RealESRGAN_x4plus.safetensors"),

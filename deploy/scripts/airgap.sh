@@ -56,7 +56,7 @@ TOP=arena-airgap
 PROJECT="${COMPOSE_PROJECT_NAME:-arena}"
 # In the compose file already (cpu-temp-exporter), so it is in every bundle.
 HELPER=python:3.13-slim
-# The picture, video, embedding and decision (Laya) servers' files, as src/Llm.Api/Models/MediaModels.cs names them.
+# The picture, video, embedding, reranker and decision (Laya) servers' files, as src/Llm.Api/Models/MediaModels.cs names them.
 MEDIA_FILES="
 picture image/flux2-klein-4b/flux-2-klein-4b-Q4_0.gguf
 picture image/flux2-klein-4b/Qwen3-4B-Q4_K_M.gguf
@@ -65,6 +65,7 @@ video video/wan2.2-ti2v-5b/Wan2.2-TI2V-5B-Q4_K_M.gguf
 video video/wan2.2-ti2v-5b/umt5-xxl-encoder-Q4_K_M.gguf
 video video/wan2.2-ti2v-5b/wan2.2_vae.safetensors
 embedding embed/nomic-embed-text-v1.5.f16.gguf
+reranker rerank/bge-reranker-v2-m3-Q8_0.gguf
 decision laya/english/rl_agent_config.json
 decision laya/english/model.safetensors
 decision laya/english/encoder/config.json

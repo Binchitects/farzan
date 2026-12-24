@@ -1256,6 +1256,10 @@ from the releases' git tags: without 5.2.0's (a shallow clone), no file is made
 (`embed/nomic-embed-text-v1.5.f16.gguf`, which the embedding server waits for)
 goes in from `MODELS_DIR` even without `--models`; when it is not there, the
 bundle maker says so loudly.
+The reranker for company knowledge (`rerank/bge-reranker-v2-m3-Q8_0.gguf`, 636 MB) is optional: it goes in the same way when
+`MODELS_DIR` has it (the MANIFEST says `reranker: packed`), and `airgap.sh pack --models` carries it too; without it the
+bundle says so quietly and the app fetches it with the default models where there is a network. It is used only once
+`Knowledge:RerankUrl` is `http://rerank:8080`.
 
 #### Install
 

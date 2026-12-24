@@ -25,6 +25,7 @@ from support import COMPOSE, REPO, Sandbox
 
 SERVICES = "traefik\nweb\napp\npostgres\nvalkey\ncore-intel\ncpu-temp-exporter\nembed\n"
 EMBED = "embed/nomic-embed-text-v1.5.f16.gguf"
+RERANK = "rerank/bge-reranker-v2-m3-Q8_0.gguf"
 THIRD_PARTY = ["traefik:v3.8.2", "pgvector/pgvector:0.8.7-pg16-bookworm", "public.ecr.aws/valkey/valkey:9.2-alpine", "python:3.13-slim",
                "ghcr.io/ggml-org/llama.cpp:server-cuda"]
 # What compose names with make-installer's release.yml on top: the release's own by version.
@@ -150,6 +151,7 @@ class Release:
         if embed_model:
             # On the packing host, in its model library (deploy/models: no .env there).
             s.write(f"models/{EMBED}", "an embedding model\n")
+            s.write(f"models/{RERANK}", "a reranker\n")
         self.dist = self.repo / "dist"
         self.made = s.run("make-installer.sh", *make_args)
         self.run_file = self.dist / "arena-9.9.9-offline.run"
@@ -2209,6 +2211,9 @@ class EmbedModelTests(unittest.TestCase):
         b = self.r.unpack()
         self.assertIn("embedding: packed\n", (b / "MANIFEST").read_text())
         self.assertEqual((b / "models" / "library" / EMBED).read_text(), "an embedding model\n")
+        # The reranker is optional and goes in when the packing host has it.
+        self.assertIn("reranker: packed\n", (b / "MANIFEST").read_text())
+        self.assertEqual((b / "models" / "library" / RERANK).read_text(), "a reranker\n")
         self.assertIn(f"  models/library/{EMBED}\n", (b / "SHA256SUMS").read_text())
         # Not a model bundle (no --models): no chat model is offered as MODEL.
         self.assertNotIn("models: copied", (b / "MANIFEST").read_text())

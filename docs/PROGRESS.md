@@ -322,3 +322,7 @@ Changelog line (wiki authors): GitLab sources can name who wrote each wiki page,
 ### Questionnaire embedder: measured, not wired (2026-12-24)
 
 Ran the script against the stack's `embed` container (nomic-embed-text, read-only calls with the repo's own control text and questions). Words 26/28 first; embedder 23/28 at the lowest false-find-free cut-off (0.65, margin 0.004). Not wired in; see docs/measurements/questionnaires.md.
+
+- **Reranker in the offline bundle (2026-12-24).** `airgap.sh` lists `reranker rerank/bge-reranker-v2-m3-Q8_0.gguf` (packed with `--models` and `--no-chat-models` when MODELS_DIR has it); `make-installer.sh` carries it
+  like the embedding model but optional (MANIFEST `reranker: packed | not on this host | left out`). Tests: `test_airgap.py`, `EmbedModelTests` in `test_installer.py`. The installer does not warn when a host lacks it (the service just waits). The bundle gets 636 MB larger when it is there. The full `test_installer.py` run on a loaded host (load ~22) failed 6 interrupted-upgrade tests
+  by timing; each passes alone (pre-existing sensitivity, not fixed here).
