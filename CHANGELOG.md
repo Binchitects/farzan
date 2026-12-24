@@ -18,7 +18,7 @@ Sections used:
 ## Unreleased
 
 ### :rocket: Epics and highlights
-- **Refine a 3D model.** A 3D model in the gallery has **Refine its shape**: sharper edges and surfaces, as the picture it was made of (or another one you choose) shows them. The Media Builder Graph has it as a node. The refiner is DetailGen3D (MIT, 3.7 GB), which an admin downloads under Find on Hugging Face. [The manual](docs/media.md#refining-a-3d-model)
+- **Refine a 3D model.** A 3D model in the gallery has **Refine its shape**: sharper edges and surfaces, as the picture it was made of (or another one you choose) shows them. It does most for a coarse model, as TripoSR makes. The Media Builder Graph has it as a node. The refiner is DetailGen3D (MIT, 3.7 GB), which an admin downloads under Find on Hugging Face. [The manual](docs/media.md#refining-a-3d-model)
 - **Add a model offers every type.** 3D models and refiners are added in the same dialog as chat, picture, video and speech models. A LoRA, an upscaler, a text encoder, an embedding model and the like say how they are used here and which of them the library has, and open Find on Hugging Face at their type.
 
 ### :sparkles: New features & Enhancements
