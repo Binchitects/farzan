@@ -193,6 +193,24 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
     }
 
     [Fact]
+    public async Task A_running_video_server_that_decodes_on_the_gpu_gets_the_room_it_needs_when_a_chat_model_took_it()
+    {
+        await using var s = await NewAsync();
+        using var deadline = new CancellationTokenSource(Deadline);
+        s.Serve.FreeOf = () => 20_000;
+        await UntilAsync(() => s.Media.StatusOf("videogen") is { FreeMb: 20_000 }, "the script says 20,000 MB are free");
+        await using (await s.Gpu.HoldAsync(s.Media.Find(Video)!, deadline.Token))
+        {
+            Assert.Null(await s.Media.ReadyAsync(Video, deadline.Token));
+        }
+        // Still running, on the GPU; the chat model leaves 2,600 MB: more than any server needs to go on, less than this one's work.
+        s.Serve.FreeOf = () => app.Engine.StatusOf(Chat) == "loaded" ? 2_600 : 20_000;
+        await UntilAsync(() => s.Media.StatusOf("videogen") is { FreeMb: 2_600, Phase: "running", Vae: "gpu" }, "the video server runs, 2,600 MB free");
+        await using var hold = await s.Gpu.HoldAsync(s.Media.Find(Video)!, deadline.Token);
+        Assert.Equal([Chat], hold.Unloaded);
+    }
+
+    [Fact]
     public async Task Free_memory_read_before_a_load_ended_does_not_count_after_it()
     {
         await using var s = await NewAsync();
