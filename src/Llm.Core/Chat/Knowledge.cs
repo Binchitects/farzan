@@ -23,6 +23,8 @@ public sealed class KnowledgeSource
     public required string Location { get; set; }
     /// <summary>GitLab: its projects' wikis are read.</summary>
     public bool Wiki { get; set; } = true;
+    /// <summary>GitLab: who wrote each wiki page and who last changed it is read from the wiki's git history, for the expert finder (the wiki is cloned when its project changed).</summary>
+    public bool WikiAuthors { get; set; }
     /// <summary>GitLab: its projects' issues are read (never confidential ones).</summary>
     public bool Issues { get; set; } = true;
     /// <summary>A website: the hosts its pages may be on, comma separated; empty: the first page's host.</summary>

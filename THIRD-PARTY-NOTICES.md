@@ -403,6 +403,8 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | Component | Version | Licence |
 |---|---|---|
 | `Humanizer.Core` | 2.14.1 | MIT |
+| `LibGit2Sharp` | 0.32.0 | MIT |
+| `LibGit2Sharp.NativeBinaries` | 2.0.324 | LicenseRef-GPL-2.0-with-linking-exception |
 | `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` | 10.0.16 | MIT |
 | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | 10.0.16 | MIT |
 | `Microsoft.Bcl.AsyncInterfaces` | 10.0.15 | MIT |
@@ -496,6 +498,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `System.IdentityModel.Tokens.Jwt` | 8.16.0 | MIT |
 | `System.Security.Cryptography.Pkcs` | 10.0.16 | MIT |
 | `System.Security.Cryptography.ProtectedData` | 9.0.21 | MIT |
+| `YamlDotNet` | 18.1.1 | MIT |
 | `YamlDotNet` | 18.1.2 | MIT |
 | `ZstdSharp.Port` | 0.9.1 | MIT |
 | `zxcvbn-core` | 7.0.92 | MIT |

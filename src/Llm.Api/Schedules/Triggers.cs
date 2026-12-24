@@ -32,6 +32,11 @@ public sealed class GitLabBot(IHttpClientFactory http, IOptionsMonitor<GitLabOpt
 
     private string? BaseUrl => (string.IsNullOrWhiteSpace(options.CurrentValue.Url) ? coreIntel.Value.GitlabUrl : options.CurrentValue.Url)?.TrimEnd('/');
 
+    /// <summary>The address of a project's wiki repository (path.wiki.git), and the token to read it with: for cloning, not for a request.</summary>
+    public string? WikiRepository(string projectPath) => BaseUrl is { Length: > 0 } b ? $"{b}/{projectPath.Trim('/')}.wiki.git" : null;
+
+    public string? Token => options.CurrentValue.BotToken;
+
     public bool Ready => BaseUrl is { Length: > 0 } && options.CurrentValue.BotToken is { Length: > 0 };
 
     private HttpRequestMessage Request(HttpMethod method, string path)

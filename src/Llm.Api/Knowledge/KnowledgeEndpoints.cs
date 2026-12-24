@@ -20,7 +20,7 @@ namespace Llm.Api.Knowledge;
 public sealed record SourceRequest(
     string? Name = null, string? Kind = null, string? Location = null, bool? Wiki = null, bool? Issues = null, string? Hosts = null, int? MaxPages = null,
     Audience? Audience = null, Guid[]? Groups = null, string? Spaces = null, bool? BlogPosts = null, bool? SitePages = null, string? Account = null,
-    string? Tenant = null, string? Secret = null);
+    string? Tenant = null, string? Secret = null, bool? WikiAuthors = null);
 
 /// <summary>Admin → Knowledge: the sources, how their syncs went, what they hold and who may read it; adding, changing, testing, Sync now, removing.</summary>
 public static class KnowledgeEndpoints
@@ -185,7 +185,7 @@ public static class KnowledgeEndpoints
             syncEvery = options.CurrentValue.SyncEvery,
             sources = sources.Select(s => new
             {
-                s.Id, s.Name, s.Kind, s.Location, s.Wiki, s.Issues, s.Hosts, s.MaxPages, who[s.Id].Audience,
+                s.Id, s.Name, s.Kind, s.Location, s.Wiki, s.Issues, s.WikiAuthors, s.Hosts, s.MaxPages, who[s.Id].Audience,
                 groups = who[s.Id].Groups.Where(groups.ContainsKey).Select(id => new { id, name = groups[id] }),
                 s.Spaces, s.BlogPosts, s.SitePages, s.Account, s.Tenant, secretSet = s.SecretEncrypted != null, s.Mirror,
                 s.State, s.Error, s.SyncStartedAt, s.SyncedAt,
@@ -281,6 +281,7 @@ public static class KnowledgeEndpoints
         }
         s.Wiki = body.Wiki ?? s.Wiki;
         s.Issues = body.Issues ?? s.Issues;
+        s.WikiAuthors = body.WikiAuthors ?? s.WikiAuthors;
         if (body.Hosts is not null)
         {
             s.Hosts = string.Join(", ", body.Hosts.Split([',', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) is { Length: > 0 } h ? h : null;
@@ -387,7 +388,7 @@ public static class KnowledgeEndpoints
 
     /// <summary>What a source reads and how: a change to any of it syncs it again at once.</summary>
     private static string Read(KnowledgeSource s) =>
-        string.Join('\u001f', s.Location, s.Wiki, s.Issues, s.Hosts, s.MaxPages, s.Spaces, s.BlogPosts, s.SitePages, s.Account, s.Tenant, s.SecretEncrypted);
+        string.Join('\u001f', s.Location, s.Wiki, s.Issues, s.WikiAuthors, s.Hosts, s.MaxPages, s.Spaces, s.BlogPosts, s.SitePages, s.Account, s.Tenant, s.SecretEncrypted);
 
     /// <summary>Tries a new source's settings (Test connection): what it reached, or why it cannot.</summary>
     private static Task<IResult> TestAsync(SourceRequest body, KnowledgeSyncer syncer, IOptions<AuthOptions> auth, CancellationToken ct) =>

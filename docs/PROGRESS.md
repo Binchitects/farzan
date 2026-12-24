@@ -41,7 +41,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Core Intel change.** `issue_list` rows now carry `assignees` (additive).
 - **Measured.** `docs/measurements/experts.md`: ranking precision@1 10/10 on 10 hand-labelled subjects I wrote myself after the
   weights (so a sanity check, not an independent evaluation); counting signs gets 9/10. The searches' own recall is not measured.
-- **Open.** (1) Confluence authors: done (2026-12-24: the page listing also asks for `history` and the last editor; a page's creator is its author, a different last editor a contributor; test in KnowledgeConnectorTests); GitLab wiki pages still have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
+- **Open.** (1) Confluence authors: done (2026-12-24: the page listing also asks for `history` and the last editor; a page's creator is its author, a different last editor a contributor; test in KnowledgeConnectorTests); GitLab wiki authors: done 2026-12-24 (opt-in per source, `WikiAuthors`; LibGit2Sharp, libgit2 accepted in licence-policy.yaml; a failed clone only adds a note to the source and its pages name no author; HTTPS clone with the bot token not run against a real GitLab). (2) Core Intel evidence is live (4 repos, 20
   issues each per question), not stored.
 - **Tour text.** "Wiki → People: ask who knows about a payments ledger or a retry policy and get the code owner, the person
   the issues went to and the author of the notes, each with a link. Don't want to be found? One switch."
@@ -316,3 +316,5 @@ alone) the chat tests still time out, because the page is heavy to render; that 
 ### Questionnaire embedder: measurement script ready (2026-12-24)
 
 `tools/questionnaire-embedder.py` + `docs/measurements/questionnaire-questions.json`: run on the host with the embed module, pick the cut-off, then wire the embedder into `PassageIndex` (not done). Dry-run with `--fake` only; no real numbers yet.
+
+Changelog line (wiki authors): GitLab sources can name who wrote each wiki page, from the wiki's git history, for the expert finder (off by default; adds LibGit2Sharp, libgit2 under its linking exception).

@@ -1986,6 +1986,9 @@ namespace Llm.Core.Data.Migrations
                     b.Property<bool>("Wiki")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("WikiAuthors")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Name")

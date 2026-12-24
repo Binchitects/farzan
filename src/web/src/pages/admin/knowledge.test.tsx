@@ -7,7 +7,7 @@ import { admin, fakeApi, member, renderApp } from '@/test/utils'
 import type { KnowledgeSource } from './knowledge'
 
 const source = (over: Partial<KnowledgeSource>): KnowledgeSource => ({
-  id: 's1', name: 'Engineering', kind: 'gitlab', location: 'group', wiki: true, issues: true, hosts: null, maxPages: 200, audience: 'Everyone', groups: [],
+  id: 's1', name: 'Engineering', kind: 'gitlab', location: 'group', wiki: true, issues: true, wikiAuthors: false, hosts: null, maxPages: 200, audience: 'Everyone', groups: [],
   spaces: null, blogPosts: false, sitePages: true, account: null, tenant: null, secretSet: false, mirror: null,
   state: 'synced', error: null, syncStartedAt: null, syncedAt: new Date().toISOString(), documents: 12, passages: 40, projects: null, viewers: null, ...over,
 })
@@ -110,8 +110,9 @@ describe('admin knowledge', () => {
     await fill(within(dialog).getByLabelText('Name'), 'Engineering')
     await fill(within(dialog).getByLabelText('Project or group'), 'group')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /Issues/ }))
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /who wrote each wiki page/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
-    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Engineering', kind: 'gitlab', location: 'group', wiki: true, issues: false }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Engineering', kind: 'gitlab', location: 'group', wiki: true, issues: false, wikiAuthors: true }))
     expect(await within(await screen.findByRole('region', { name: 'Engineering' })).findByText('Syncing…')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Add a source/ }))

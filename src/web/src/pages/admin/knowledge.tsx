@@ -32,6 +32,7 @@ export interface KnowledgeSource {
   location: string
   wiki: boolean
   issues: boolean
+  wikiAuthors: boolean
   hosts: string | null
   maxPages: number
   audience: Audience
@@ -355,6 +356,7 @@ interface Draft {
   location: string
   wiki: boolean
   issues: boolean
+  wikiAuthors: boolean
   hosts: string
   maxPages: string
   spaces: string
@@ -368,12 +370,12 @@ interface Draft {
 }
 
 const empty: Draft = {
-  kind: 'gitlab', name: '', location: '', wiki: true, issues: true, hosts: '', maxPages: '200', spaces: '', blogPosts: false, sitePages: true, account: '', tenant: '', secret: '',
+  kind: 'gitlab', name: '', location: '', wiki: true, issues: true, wikiAuthors: false, hosts: '', maxPages: '200', spaces: '', blogPosts: false, sitePages: true, account: '', tenant: '', secret: '',
   audience: 'Everyone', groups: [],
 }
 
 const draftOf = (s: KnowledgeSource): Draft => ({
-  kind: s.kind, name: s.name, location: s.location, wiki: s.wiki, issues: s.issues, hosts: s.hosts ?? '', maxPages: String(s.maxPages), spaces: s.spaces ?? '',
+  kind: s.kind, name: s.name, location: s.location, wiki: s.wiki, issues: s.issues, wikiAuthors: s.wikiAuthors, hosts: s.hosts ?? '', maxPages: String(s.maxPages), spaces: s.spaces ?? '',
   blogPosts: s.blogPosts, sitePages: s.sitePages, account: s.account ?? '', tenant: s.tenant ?? '', secret: '', audience: s.audience, groups: s.groups.map((g) => g.id),
 })
 
@@ -383,7 +385,7 @@ function bodyOf(d: Draft): Record<string, unknown> {
   const secret = d.secret.trim() ? { secret: d.secret.trim() } : {}
   switch (d.kind) {
     case 'gitlab':
-      return { name: d.name, kind: d.kind, location: d.location, wiki: d.wiki, issues: d.issues }
+      return { name: d.name, kind: d.kind, location: d.location, wiki: d.wiki, issues: d.issues, wikiAuthors: d.wiki && d.wikiAuthors }
     case 'website':
       return { name: d.name, kind: d.kind, location: d.location, ...readers, hosts: d.hosts, maxPages: Number(d.maxPages) }
     case 'confluence':
@@ -502,6 +504,10 @@ function SourceDialog({ open, source, folderRoot, onClose }: { open: boolean; so
                 <span className="flex items-center gap-2">
                   <Checkbox id={`${id}-issues`} checked={draft.issues} onCheckedChange={(v) => set({ issues: v === true })} />
                   <label htmlFor={`${id}-issues`}>Issues and their comments (not confidential ones)</label>
+                </span>
+                <span className="flex items-center gap-2">
+                  <Checkbox id={`${id}-wiki-authors`} disabled={!draft.wiki} checked={draft.wiki && draft.wikiAuthors} onCheckedChange={(v) => set({ wikiAuthors: v === true })} />
+                  <label htmlFor={`${id}-wiki-authors`}>Name who wrote each wiki page (the expert finder; reads the wiki's git history)</label>
                 </span>
               </div>
             </>

@@ -18,7 +18,7 @@ namespace Llm.Api.Knowledge;
 /// a person's user name here is their GitLab username. A project whose last activity has not moved since
 /// it was read is not read again, but once a day it is (GitLab notes activity at most hourly).
 /// </summary>
-public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, TimeProvider clock) : IKnowledgeConnector
+public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, TimeProvider clock, IWikiHistory history) : IKnowledgeConnector
 {
     private const int PerPage = 100;
     /// <summary>Pages of one listing at most: 10,000 issues or members.</summary>
@@ -71,6 +71,16 @@ public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, Ti
                     pass.Unchanged.Add($"{p.Id}/wiki/");
                     pass.Problems.Add($"{p.Path}: its wiki could not be read (GitLab answered {Said(status)})");
                 }
+                // Who wrote each page: from the wiki's git history, when the source asks (GitLab's API says nothing of it).
+                IReadOnlyDictionary<string, PageAuthors>? written = null;
+                if (source.WikiAuthors && pages is { Count: > 0 } && bot.WikiRepository(p.Path) is { } repository)
+                {
+                    written = await history.ReadAsync(repository, bot.Token, ct);
+                    if (written is null)
+                    {
+                        pass.Problems.Add($"{p.Path}: its wiki's history could not be read, so its pages name no author");
+                    }
+                }
                 foreach (var page in pages ?? [])
                 {
                     var slug = Str(page, "slug");
@@ -80,7 +90,7 @@ public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, Ti
                         continue;
                     }
                     yield return new FoundDocument($"{p.Id}/wiki/{slug}", $"{Str(page, "title")} ({p.Path} wiki)", $"{p.WebUrl}/-/wikis/{slug}", Readers.Hash(content), readers,
-                        _ => Task.FromResult<string?>($"# {Str(page, "title")}\n\n{content}"));
+                        _ => Task.FromResult<string?>($"# {Str(page, "title")}\n\n{content}"), null, WikiPeople(written, slug));
                 }
             }
             if (source.Issues && p.Issues)
@@ -221,6 +231,26 @@ public sealed class GitLabConnector(Schedules.GitLabBot bot, AppDbContext db, Ti
     }
 
     private static List<JsonObject>? Array(string? body) => Parse(body) is JsonArray a ? [.. a.OfType<JsonObject>()] : null;
+
+    /// <summary>A wiki page's writer and last editor, from the wiki's history (the page's file is its slug and an extension).</summary>
+    private static List<DocumentPerson>? WikiPeople(IReadOnlyDictionary<string, PageAuthors>? written, string slug)
+    {
+        if (written is null)
+        {
+            return null;
+        }
+        var found = written.FirstOrDefault(w => Path.ChangeExtension(w.Key, null) == slug);
+        if (found.Value is null)
+        {
+            return null;
+        }
+        var people = new List<DocumentPerson> { found.Value.Wrote };
+        if (found.Value.LastChanged is { } last && !string.Equals(last.Name, found.Value.Wrote.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            people.Add(last);
+        }
+        return people;
+    }
 
     /// <summary>An issue's author and assignees, by their GitLab usernames: who the expert finder may name for its subject.</summary>
     private static List<DocumentPerson> IssuePeople(JsonObject issue)

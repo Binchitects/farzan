@@ -15,6 +15,7 @@ public static class KnowledgeWiring
         services.AddSingleton<VectorSupport>();
         services.AddScoped<KnowledgeStore>();
         services.AddScoped<KnowledgeLinks>();
+        services.AddSingleton<IWikiHistory, WikiHistory>();
         services.AddScoped<GitLabConnector>();
         services.AddScoped<IKnowledgeConnector>(sp => sp.GetRequiredService<GitLabConnector>());
         services.AddScoped<IKnowledgeConnector, FolderConnector>();

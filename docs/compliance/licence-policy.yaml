@@ -118,6 +118,16 @@ accepted:
       redistributable with an application that uses them.
 
   - ecosystem: nuget
+    name: LibGit2Sharp.NativeBinaries
+    licence: LicenseRef-GPL-2.0-with-linking-exception
+    why: >-
+      libgit2, the native library under LibGit2Sharp (MIT), is GPL-2.0 with a linking exception: "unlimited permission to
+      link the compiled version of this library into combinations with other programs, and to distribute those combinations
+      without any restriction" (its libgit2.license.txt). We use it unmodified, as a separate native library, to read a
+      GitLab wiki's history for the expert finder; modifying it, or copying its code into ours, needs a decision first.
+      Accepted by Ali Ghadyani on 2026-12-24.
+
+  - ecosystem: nuget
     name: Microsoft.Data.SqlClient.SNI.runtime
     licence: LicenseRef-Microsoft-Software-License
     why: >-
@@ -134,6 +144,7 @@ exempt_files:
 
 # Packages whose metadata leaves their licence out or misstates it, with where the licence was read.
 overrides:
+  - {ecosystem: nuget, name: LibGit2Sharp.NativeBinaries, licence: LicenseRef-GPL-2.0-with-linking-exception, evidence: "its libgit2/libgit2.license.txt: GPL-2.0 with a linking exception"}
   - {ecosystem: pypi, name: torch, licence: "Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND MIT", evidence: "PyPI's license_expression for 2.14.1 (the +cpu build is the same source)"}
   - {ecosystem: pypi, name: lightgbm, licence: MIT, evidence: "github.com/lightgbm-org/LightGBM LICENSE"}
   - {ecosystem: pypi, name: resvg-py, licence: MIT, evidence: "github.com/baseplate-admin/resvg-py LICENSE"}
