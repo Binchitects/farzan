@@ -318,3 +318,7 @@ alone) the chat tests still time out, because the page is heavy to render; that 
 `tools/questionnaire-embedder.py` + `docs/measurements/questionnaire-questions.json`: run on the host with the embed module, pick the cut-off, then wire the embedder into `PassageIndex` (not done). Dry-run with `--fake` only; no real numbers yet.
 
 Changelog line (wiki authors): GitLab sources can name who wrote each wiki page, from the wiki's git history, for the expert finder (off by default; adds LibGit2Sharp, libgit2 under its linking exception).
+
+### Questionnaire embedder: measured, not wired (2026-12-24)
+
+Ran the script against the stack's `embed` container (nomic-embed-text, read-only calls with the repo's own control text and questions). Words 26/28 first; embedder 23/28 at the lowest false-find-free cut-off (0.65, margin 0.004). Not wired in; see docs/measurements/questionnaires.md.

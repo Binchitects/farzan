@@ -23,10 +23,20 @@ SIEM"); "Do you keep audit logs of user activity and administrator actions?" fin
 it will on every customer's wording. The cost of a miss is small by design: a question with no passage is left empty for a person,
 and every drafted answer is read and approved by one.
 
-## Measuring the embedder (not done yet)
+## The embedder as a lookup (measured 2026-12-24)
 
-`tools/questionnaire-embedder.py` runs the same questions through the real embedder and sweeps a similarity cut-off (needs the
-embed module, so it runs on the stack's host): `EMBED_URL=http://embed:8080 EMBED_MODEL=<name> python3 tools/questionnaire-embedder.py --out docs/measurements/questionnaire-embedder.md`.
-The questions are in `docs/measurements/questionnaire-questions.json` (the sets above, plus 10 more that nothing answers, for the threshold).
-`--fake` checks the script without an embedder. Its output names the lowest cut-off with no false finds; that is the number to set.
+`tools/questionnaire-embedder.py` against the stack's own embedder (nomic-embed-text v1.5, `embed` container), same 28 questions plus
+14 that nothing answers; full report in `questionnaire-embedder.md`. Run: `EMBED_URL=http://<embed>:8080 EMBED_MODEL=nomic-embed-text python3 tools/questionnaire-embedder.py`.
 
+| | First | In three | Held-out first | Questions nothing answers: found |
+|---|---|---|---|---|
+| Words (PassageIndex) | 26/28 | 26/28 | 8/8 | 0/4 |
+| Embedder, cut 0.65 (lowest with no false find) | 23/28 | 25/28 | 5/8 | 0/14 |
+
+The embedder is worse than the words at putting the right control first (its misses: leavers, log retention, availability, AI
+isolation), and its gate is thin: the best score among questions nothing answers is 0.646 (catering), so the cut-off sits at 0.65
+with no margin, on only 14 such questions. Its one gain over the words is the SIEM question (LOG-04), which the words miss.
+
+**Decision: not wired in.** One question in 28 does not pay for a second, fragile gate, and a false find costs a person's attention
+on a wrong suggestion. Revisit if real customer questionnaires show many misses of the words lookup; then use the embedder only
+when the words find nothing, with a cut-off of at least 0.67, and measure on those questions first.
