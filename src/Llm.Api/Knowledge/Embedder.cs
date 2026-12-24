@@ -31,6 +31,24 @@ public sealed class KnowledgeOptions
     public TimeSpan IndexWait { get; set; } = TimeSpan.FromSeconds(15);
     /// <summary>Compare with pgvector when Postgres has it (the stack's image does); false: plain SQL, slower.</summary>
     public bool PgVector { get; set; } = true;
+    /// <summary>Company knowledge is searched by meaning and by words together (fused by rank); false: by meaning only.</summary>
+    public bool Hybrid { get; set; } = true;
+    /// <summary>How much the search by words counts against the search by meaning when they are fused (1: as much).</summary>
+    public double WordsWeight { get; set; } = 1;
+    /// <summary>A reranker's address (an OpenAI/Jina-style /v1/rerank, without /v1) that reads each of the best passages with the question; empty: none.</summary>
+    /// <summary>Answer only from documents a person verified within <see cref="VerifiedWithinDays"/> and not past their review day.</summary>
+    public bool TrustedOnly { get; set; }
+    /// <summary>"No source, no answer": an answer from company knowledge says only what its passages say, and says it has no source when it finds none.</summary>
+    public bool RequireSource { get; set; }
+    /// <summary>How long the questions put to company knowledge are kept (without who asked) for the knowledge-gap report.</summary>
+    public int QuestionDays { get; set; } = 90;
+    public int VerifiedWithinDays { get; set; } = 365;
+    public string? RerankUrl { get; set; }
+    public string RerankModel { get; set; } = "bge-reranker-v2-m3";
+    /// <summary>A bearer key for a reranker outside the stack; empty: none.</summary>
+    public string? RerankKey { get; set; }
+    /// <summary>How many of the search's best passages the reranker reads.</summary>
+    public int RerankDepth { get; set; } = 20;
 }
 
 /// <summary>The embedder could not make vectors (down, or an answer that does not fit).</summary>

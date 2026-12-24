@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Llm.Core.Models;
 
 namespace Llm.Api.Models;
@@ -169,7 +170,7 @@ public static class Precision
     /// <summary>
     /// A GPU's compute capability: what its probe says (nvidia-smi's compute_cap), else what its name is known as; null for a
     /// GPU that is not NVIDIA's or a name not known. 9.0 Hopper (H100, H200, H20, GH200), 10.0 Blackwell (B200, B300, GB200),
-    /// 12.0 Blackwell workstation (RTX 50, RTX PRO 6000), 8.9 Ada, 8.6 and 8.0 Ampere, 7.5 Turing, 7.0 Volta.
+    /// 12.0 Blackwell workstation (RTX 50, RTX PRO 6000), 12.1 the DGX Spark's GB10, 8.9 Ada, 8.6 and 8.0 Ampere, 7.5 Turing, 7.0 Volta.
     /// </summary>
     public static (int Major, int Minor)? ComputeOf(GpuDevice d)
     {
@@ -188,7 +189,9 @@ public static class Precision
         {
             _ when Has("H100", "H200", "H800", "H20", "GH200") => (9, 0),
             _ when Has("B200", "B100", "B300", "GB200", "GB300") => (10, 0),
-            _ when Has("RTX 50", "RTX PRO 6000", "RTX PRO 5000", "RTX PRO 4000", "BLACKWELL") => (12, 0),
+            _ when Has("GB10", "DGX SPARK") => (12, 1),
+            // RTX 5050 to RTX 5090 (not "RTX 5000 Ada Generation" or "Quadro RTX 5000", which "RTX 50" would also match).
+            _ when Regex.IsMatch(n, @"\bRTX 50[5-9]0\b", RegexOptions.None, TimeSpan.FromSeconds(1)) || Has("RTX PRO 6000", "RTX PRO 5000", "RTX PRO 4000", "BLACKWELL") => (12, 0),
             _ when Has("L40", "L4", "L20", "RTX 40", "ADA") => (8, 9),
             _ when Has("A100", "A800", "A30") => (8, 0),
             _ when Has("A10", "A40", "A16", "A2", "RTX 30", "RTX A6000", "RTX A5000", "RTX A4000") => (8, 6),

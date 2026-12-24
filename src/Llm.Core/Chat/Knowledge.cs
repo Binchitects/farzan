@@ -86,6 +86,73 @@ public sealed class KnowledgeDocument
 }
 
 /// <summary>
+/// Who answers for a company document and when it was last checked: its owner, when a person last verified it (and who), and the day
+/// it is to be looked at again. Kept apart from the document, so reading its source again never loses it.
+/// </summary>
+public sealed class KnowledgeTrust
+{
+    public Guid DocumentId { get; set; }
+    /// <summary>Who owns it: a sign-in name or an email.</summary>
+    public string? Owner { get; set; }
+    public DateTimeOffset? VerifiedAt { get; set; }
+    public string? VerifiedBy { get; set; }
+    public DateOnly? ReviewBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>The night's report of what in company knowledge needs a person's look (Admin → Knowledge), one a day.</summary>
+public sealed class KnowledgeReport
+{
+    public DateOnly Day { get; set; }
+    public required string Json { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// A question put to company knowledge and how many passages answered it, kept without who asked, for the knowledge-gap report
+/// (what nobody could answer). Kept <c>Knowledge:QuestionDays</c> days.
+/// </summary>
+public sealed class KnowledgeQuestion
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+    public required string Query { get; set; }
+    public int Results { get; set; }
+}
+
+/// <summary>How often a document was found in a day's searches (to tell which are never used).</summary>
+public sealed class KnowledgeHit
+{
+    public Guid DocumentId { get; set; }
+    public DateOnly Day { get; set; }
+    public int Count { get; set; }
+}
+
+/// <summary>A question a person sent to a document's owner, because the answer was missing or wrong.</summary>
+public sealed class KnowledgeAsk
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid? DocumentId { get; set; }
+    public Guid FromUserId { get; set; }
+    public required string Query { get; set; }
+    /// <summary>The owner the document names; null when it has none (the admins read it).</summary>
+    public string? Owner { get; set; }
+    public string State { get; set; } = "open";
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A link one company document makes to another of its source (a Markdown link or an address in its text): what it leans on.</summary>
+public sealed class KnowledgeLink
+{
+    public Guid SrcId { get; set; }
+    public Guid DstId { get; set; }
+    /// <summary>What the link is: "link" (the document's text links to the other).</summary>
+    public required string Kind { get; set; }
+    /// <summary>How many times the text links to it.</summary>
+    public int N { get; set; }
+}
+
+/// <summary>
 /// A file uploaded into a source of kind "upload" (Admin → Knowledge): kept here whole, read like a folder's files (an
 /// archive's files each on its own), with text read from pictures and scans.
 /// </summary>

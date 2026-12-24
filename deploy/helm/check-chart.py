@@ -49,6 +49,8 @@ COPIES = {
     "files/fake-ft": "../tools/fake-vllm/ft",
     "files/ollama-serve.py": "services/ollama/serve.py",
     "files/fake-ollama": "../tools/fake-vllm/ollama",
+    "files/basalt-serve.py": "services/basalt/serve.py",
+    "files/fake-basalt": "../tools/fake-vllm/basalt",
 }
 for rule in sorted((DEPLOY / "config/prometheus/rules").glob("*.yml")):
     COPIES[f"files/prometheus/rules/{rule.name}"] = f"config/prometheus/rules/{rule.name}"

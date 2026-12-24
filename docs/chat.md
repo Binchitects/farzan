@@ -2055,6 +2055,29 @@ all.
   (people's memories stay, to see and delete). The **Memory** tool is also
   in Admin → Tools, like any tool (who may use it, on in new chats).
 
+## Decisions
+
+**Workspace → Decisions** is the decision log: what was decided, and why. A
+decision is a memory of the kind *decision*, so it shows in Memory too and
+follows its rules: it is its person's own and no one else reads it.
+
+- **Logged by hand, or by the model.** The `log_decision` function keeps a
+  decision you ask it to log at once; one it noticed itself waits for you on
+  the page. `find_decisions` finds what was decided about a subject, by
+  meaning, with its date and where it came from.
+- **Drafted from meetings.** When a meeting's minutes are ready, each decision
+  in them is drafted for the meeting's owner, with a link back to the meeting.
+- **Drafted from a room.** A member presses **Draft decisions** in the room's
+  panel; the model for small steps reads the room's recent messages and drafts
+  what was decided, for that member alone. Nothing reads a room's messages in
+  the background.
+- **A human confirms.** A draft is read by no answer until its person presses
+  **Confirm** (or **Not a decision** forgets it).
+- **Shared on purpose.** Someone who keeps the company's knowledge can
+  **Share with the company**: the decision then becomes a company memory that
+  everyone reads, and counts toward the company's limit of
+  300 memories. Nothing is shared by itself.
+
 ## Decide (Laya)
 
 Typed decisions about a text, by [Laya](https://github.com/NandhaKishorM/laya)
@@ -2913,3 +2936,14 @@ what it says about what you asked it to watch for.
 - The camera is allowed on this page only, and the browser asks you first.
 
 The same by API key: `/v1/streams` (docs/architecture.md, Live sessions).
+
+## Incident memory
+
+The **Incidents** page keeps what was seen, what caused it and what fixed it, and a postmortem a person signs. In a chat, `find_similar_incidents` looks up past incidents from an alert's or a ticket's words (by meaning when the embedder answers, else by shared words), `log_incident` keeps one you asked it to keep, and `draft_postmortem` drafts a postmortem from what was recorded.
+
+- An incident is its person's own. Nobody else reads it until someone who keeps company knowledge shares it, and only an incident whose postmortem is **signed** can be shared.
+- A postmortem drafted by a model is a **draft**: it says "Not known" where the facts do not say, blames no person, and every lookup marks it "only a draft". You edit it, mark the incident resolved, and sign it. A signed postmortem is not changed until you reopen it (reopening also takes the incident back from the company's list). Signing, reopening and sharing are audited.
+- Lookups read only what the asker may read: their own incidents and the company's.
+- Erasing a person erases their incidents.
+
+Measured: `docs/measurements/incidents.md`.

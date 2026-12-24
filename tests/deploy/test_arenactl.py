@@ -287,6 +287,20 @@ class BundleTests(unittest.TestCase):
         cmd = made[-1]
         self.assertIn("deepinfer", cmd[cmd.index("--without") + 1].split(","))
 
+    def test_basalt_is_left_out_while_its_image_was_not_built_by_name(self):
+        arenactl, made, args = self.bundle(set())
+        arenactl.Engine.has_image = lambda self, ref: ref != "arena-basalt"
+        arenactl.cmd_bundle(args)
+        cmd = made[-1]
+        self.assertIn("basalt", cmd[cmd.index("--without") + 1].split(","))
+
+    def test_the_experimental_engines_are_built_by_name_and_their_build_files_are_listed(self):
+        arenactl = load_arenactl()
+        self.assertEqual({"deepinfer", "basalt"}, set(arenactl.BY_NAME))
+        for name in arenactl.BY_NAME:
+            self.assertIn(f"{name}-build.yml", arenactl.OWN_BUILD_FILES)
+            self.assertTrue((arenactl.DEPLOY / f"{name}-build.yml").exists())
+
     def test_features_that_need_a_failed_one_go_too(self):
         arenactl, made, args = self.bundle({"core-intel"}, without="lean")
         arenactl.cmd_bundle(args)

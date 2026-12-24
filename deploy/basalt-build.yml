@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+# arena-basalt, built here (services/basalt.Dockerfile). Nothing publishes it and `arenactl build --all` leaves it out: it is
+# built only when asked for, by name.
+#
+#   docker compose -f docker-compose.yml -f basalt-build.yml --profile basalt build basalt
+#
+# The build fetches Basalt's release archive (about 111 MB) and its Python packages. Never built or run by this project (no
+# Blackwell GPU).
+
+services:
+  basalt:
+    build:
+      context: ./services
+      dockerfile: basalt.Dockerfile
+      args:
+        BASALT_VERSION: ${BASALT_VERSION:-0.11.0}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}

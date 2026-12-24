@@ -39,6 +39,10 @@ public sealed class Memory
     public const string Imported = "import";
     /// <summary>Proposed from what a chat said, as it went quiet (the source is its chat).</summary>
     public const string Reflected = "reflected";
+    /// <summary>Drafted from a meeting's minutes (the source is the meeting): a decision waiting for the person.</summary>
+    public const string FromMeeting = "meeting";
+    /// <summary>Drafted from a room's conversation by one of its members (the source is the room): a decision waiting for them.</summary>
+    public const string FromRoom = "room";
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
     /// <summary>Whose it is (a person's, a project's); who wrote it (the company's).</summary>

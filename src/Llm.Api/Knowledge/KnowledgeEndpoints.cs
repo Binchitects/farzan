@@ -31,7 +31,7 @@ public static class KnowledgeEndpoints
     public const int FilesAtOnce = 200;
 
     /// <summary>The kinds whose readers are their own permissions, mirrored; the admin's choice is for what those cannot tell.</summary>
-    public static bool Mirrors(string kind) => kind is "confluence" or "sharepoint";
+    public static bool Mirrors(string kind) => kind is "confluence" or "sharepoint" or "github" or "jira" or "notion";
 
     public static void MapKnowledge(this IEndpointRouteBuilder app)
     {
@@ -44,6 +44,8 @@ public static class KnowledgeEndpoints
             ["POST /api/admin/knowledge/{id:guid}/sync"] = Llm.Core.Access.Permissions.KnowledgeSync,
             ["POST /api/admin/knowledge/test"] = Llm.Core.Access.Permissions.KnowledgeSync,
             ["POST /api/admin/knowledge/{id:guid}/test"] = Llm.Core.Access.Permissions.KnowledgeSync,
+            ["GET /api/admin/knowledge/report"] = Llm.Core.Access.Permissions.KnowledgeRead,
+            ["PUT /api/admin/knowledge/documents/{doc:guid}/trust"] = Llm.Core.Access.Permissions.KnowledgeEdit,
             ["DELETE /api/admin/knowledge/{id:guid}"] = Llm.Core.Access.Permissions.KnowledgeDelete,
             ["GET /api/admin/knowledge/{id:guid}/files"] = Llm.Core.Access.Permissions.KnowledgeRead,
             ["POST /api/admin/knowledge/{id:guid}/files"] = Llm.Core.Access.Permissions.KnowledgeEdit,
@@ -57,6 +59,8 @@ public static class KnowledgeEndpoints
         g.MapPost("/{id:guid}/test", TestSavedAsync);
         g.MapDelete("/{id:guid}", DeleteAsync);
         g.MapGet("/{id:guid}/documents", DocumentsAsync);
+        g.MapGet("/report", ReportAsync);
+        g.MapPut("/documents/{doc:guid}/trust", SetTrustAsync);
         g.MapGet("/{id:guid}/files", FilesAsync);
         // Large uploads: a source of scans and archives (KnowledgeFile.MaxBytes a file, FilesAtOnce at a time).
         g.MapPost("/{id:guid}/files", UploadAsync).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(4L * 1024 * 1024 * 1024))
@@ -190,8 +194,8 @@ public static class KnowledgeEndpoints
                     ? readers.Where(r => r.SourceId == s.Id).Select(r => new { name = r.Name, people = r.People.Count, r.FetchedAt })
                     : null,
                 // A Confluence source's spaces, with how many people may view each (its restricted pages' readers are not listed).
-                viewers = s.Kind == "confluence"
-                    ? readers.Where(r => r.SourceId == s.Id && !r.Key.Contains('/', StringComparison.Ordinal)).Select(r => new { name = r.Name, people = r.People.Count, r.FetchedAt })
+                viewers = s.Kind is "confluence" or "github" or "jira" or "notion"
+                    ? readers.Where(r => r.SourceId == s.Id && (s.Kind != "confluence" || !r.Key.Contains('/', StringComparison.Ordinal))).Select(r => new { name = r.Name, people = r.People.Count, r.FetchedAt })
                     : null,
             }),
         });
@@ -445,6 +449,69 @@ public static class KnowledgeEndpoints
         return Results.NoContent();
     }
 
+    /// <summary>What needs a look: live now, with the night's before it when asked for the day.</summary>
+    private static async Task<IResult> ReportAsync(AppDbContext db, TimeProvider clock, IOptionsMonitor<KnowledgeOptions> options, string? day, CancellationToken ct)
+    {
+        if (DateOnly.TryParse(day, System.Globalization.CultureInfo.InvariantCulture, out var d))
+        {
+            return await db.KnowledgeReports.AsNoTracking().SingleOrDefaultAsync(r => r.Day == d, ct) is { } kept
+                ? Results.Content(kept.Json, "application/json") : Results.NotFound();
+        }
+        return Results.Content((await KnowledgeTrustReport.ComputeAsync(db, clock.GetUtcNow(), options.CurrentValue.VerifiedWithinDays, ct)).ToJsonString(), "application/json");
+    }
+
+    public sealed record TrustBody(string? Owner, bool? Verified, string? ReviewBy);
+
+    /// <summary>Sets who owns a document, marks it verified now (by the person asking), and the day it is to be looked at again; what is not sent is kept.</summary>
+    private static async Task<IResult> SetTrustAsync(Guid doc, TrustBody body, AppDbContext db, Audit audit, ClaimsPrincipal principal, UserManager<AppUser> users, TimeProvider clock,
+        CancellationToken ct)
+    {
+        if (await db.KnowledgeDocuments.AsNoTracking().Where(d => d.Id == doc).Select(d => d.Title).SingleOrDefaultAsync(ct) is not { } title)
+        {
+            return Results.NotFound();
+        }
+        DateOnly? review = null;
+        if (body.ReviewBy is { Length: > 0 } text && !DateOnly.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out _))
+        {
+            return Results.BadRequest(new { error = "reviewBy is a day, like 2027-06-30." });
+        }
+        else if (body.ReviewBy is { Length: > 0 } t2)
+        {
+            review = DateOnly.Parse(t2, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        if (body.Owner is { Length: > 320 })
+        {
+            return Results.BadRequest(new { error = "The owner is at most 320 characters." });
+        }
+        var me = await users.GetUserAsync(principal);
+        var row = await db.KnowledgeTrust.SingleOrDefaultAsync(t => t.DocumentId == doc, ct);
+        if (row is null)
+        {
+            row = new KnowledgeTrust { DocumentId = doc };
+            db.KnowledgeTrust.Add(row);
+        }
+        if (body.Owner is not null)
+        {
+            row.Owner = body.Owner.Trim().Length == 0 ? null : body.Owner.Trim();
+        }
+        if (body.ReviewBy is not null)
+        {
+            row.ReviewBy = review;
+        }
+        if (body.Verified == true)
+        {
+            (row.VerifiedAt, row.VerifiedBy) = (clock.GetUtcNow(), me?.UserName);
+        }
+        else if (body.Verified == false)
+        {
+            (row.VerifiedAt, row.VerifiedBy) = (null, null);
+        }
+        row.UpdatedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("knowledge.trust", title, detail: $"owner {row.Owner ?? "none"}, verified {(row.VerifiedAt is null ? "no" : row.VerifiedAt.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))}, review by {row.ReviewBy?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "none"}");
+        return Results.Ok(new { owner = row.Owner, verifiedAt = row.VerifiedAt, verifiedBy = row.VerifiedBy, reviewBy = row.ReviewBy });
+    }
+
     /// <summary>What a source holds: its documents (the first 500, by title), each with its link and passages.</summary>
     private static async Task<IResult> DocumentsAsync(Guid id, AppDbContext db, CancellationToken ct)
     {
@@ -453,6 +520,12 @@ public static class KnowledgeEndpoints
             return Results.NotFound();
         }
         return Results.Ok(await db.KnowledgeDocuments.AsNoTracking().Where(d => d.SourceId == id).OrderBy(d => d.Title).Take(500)
-            .Select(d => new { d.Id, d.Title, d.Url, d.Key, d.SyncedAt, passages = db.KnowledgeChunks.Count(c => c.DocumentId == d.Id) }).ToListAsync(ct));
+            .Select(d => new
+            {
+                d.Id, d.Title, d.Url, d.Key, d.SyncedAt, passages = db.KnowledgeChunks.Count(c => c.DocumentId == d.Id),
+                owner = db.KnowledgeTrust.Where(t => t.DocumentId == d.Id).Select(t => t.Owner).FirstOrDefault(),
+                verifiedAt = db.KnowledgeTrust.Where(t => t.DocumentId == d.Id).Select(t => t.VerifiedAt).FirstOrDefault(),
+                reviewBy = db.KnowledgeTrust.Where(t => t.DocumentId == d.Id).Select(t => t.ReviewBy).FirstOrDefault(),
+            }).ToListAsync(ct));
     }
 }

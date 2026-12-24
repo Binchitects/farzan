@@ -41,6 +41,9 @@ prompt_tokens_total).
 
 As Strata, it is vLLM itself: Strata writes vLLM's metric names (its fake `strata` command, beside this, starts it).
 
+As Basalt (--basalt, which its fake `basalt` command passes): --model, --alias, --max-context, --max-running, --gpu and the key from the
+file --api-key-file names (asked on /v1/*); its own metrics (basalt_requests_running, basalt_requests_waiting, basalt_kv_cache_*) at /metrics.
+
 As FreeToken (--freetoken, which its fake `ft` command passes): --model, --max-seq-len-override, --max-running-requests and
 the key from FREETOKEN_API_KEY (asked on every route but /health); no /metrics, its load in GET /v1/stats (requests.active,
 kv.used_pages and total_pages); tool calls read with no parser named, as FreeToken reads them by the model's family.
@@ -89,6 +92,12 @@ def parse(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--lmdeploy", action="store_true")
     p.add_argument("--freetoken", action="store_true")
     p.add_argument("--ollama", action="store_true")
+    p.add_argument("--basalt", action="store_true")
+    p.add_argument("--alias", default=None)
+    p.add_argument("--max-context", type=int, default=None)
+    p.add_argument("--max-running", type=int, default=None)
+    p.add_argument("--gpu", default=None)
+    p.add_argument("--api-key-file", default=None)
     p.add_argument("--max-seq-len-override", type=int, default=None)
     p.add_argument("--model-name", default=None)
     p.add_argument("--server-name", default=None)
@@ -132,6 +141,14 @@ def parse(argv: list[str]) -> argparse.Namespace:
         args.model = args.model_path or args.model
         args.max_model_len = args.max_seq_len_override or args.max_model_len
         args.max_num_seqs = args.max_running_requests or args.max_num_seqs
+    if args.basalt:
+        args.model = args.model_path or args.model
+        args.served_model_name = [args.alias] if args.alias else args.served_model_name
+        args.max_model_len = args.max_context or args.max_model_len
+        args.max_num_seqs = args.max_running or args.max_num_seqs
+        if args.api_key_file:
+            with open(args.api_key_file, encoding="utf-8") as f:
+                args.api_key = f.readline().strip() or None
     if args.ollama:
         host, _, port = os.environ.get("OLLAMA_HOST", "127.0.0.1:11434").rpartition(":")
         args.host, args.port = host or "127.0.0.1", int(port)
@@ -160,7 +177,7 @@ class State:
         self.sleeping = False
         self.draining = False
         # SGLang's launcher hands it the key as --api-key, inside its process (never on the command line ps shows).
-        self.key = (args.api_key if args.sglang or args.lmdeploy else os.environ.get("FREETOKEN_API_KEY") if args.freetoken
+        self.key = (args.api_key if args.sglang or args.lmdeploy or args.basalt else os.environ.get("FREETOKEN_API_KEY") if args.freetoken
                     else None if args.ollama else os.environ.get("VLLM_API_KEY") or args.api_key)
         # Ollama's model, once created and loaded.
         self.created = None
@@ -203,7 +220,23 @@ def lmdeploy_metrics(s: State) -> str:
     return "\n".join(lines) + "\n"
 
 
+def basalt_metrics(s: State) -> str:
+    """Basalt's names (docs/metrics.md there): requests, slots and the KV cache in tokens; no prefix cache figures."""
+    label = f'model_name="{s.name}"'
+    capacity = 100000
+    lines = []
+    for name, kind, value in (("basalt_requests_running", "gauge", s.running + s.extra_running),
+                              ("basalt_requests_waiting", "gauge", s.waiting + s.extra_waiting),
+                              ("basalt_request_slots", "gauge", s.args.max_num_seqs),
+                              ("basalt_kv_cache_used_tokens", "gauge", int(s.kv_usage * capacity)),
+                              ("basalt_kv_cache_capacity_tokens", "gauge", capacity)):
+        lines += [f"# TYPE {name} {kind}", f"{name}{{{label}}} {value}"]
+    return "\n".join(lines) + "\n"
+
+
 def metrics(s: State) -> str:
+    if s.args.basalt:
+        return basalt_metrics(s)
     if s.args.sglang:
         return sglang_metrics(s)
     if s.args.lmdeploy:
@@ -439,7 +472,7 @@ def handler(s: State):
 def main(argv: list[str]) -> int:
     args = parse(argv)
     state = State(args)
-    who = "SGLang" if args.sglang else "LMDeploy" if args.lmdeploy else "FreeToken" if args.freetoken else "Ollama" if args.ollama else "vLLM"
+    who = "SGLang" if args.sglang else "LMDeploy" if args.lmdeploy else "Basalt" if args.basalt else "FreeToken" if args.freetoken else "Ollama" if args.ollama else "vLLM"
     gguf = args.model.lower().endswith(".gguf")
     what = f"GGUF {args.model}, its tokenizer from {args.tokenizer or 'its header'}," if gguf else args.model
     print(f"INFO fake {who}: loading {what} as {state.name} (tp {args.tensor_parallel_size}, "

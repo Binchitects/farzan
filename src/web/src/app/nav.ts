@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, SquareTerminal } from 'lucide-react'
+import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, Gavel, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, SquareTerminal } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -75,6 +75,8 @@ export const navigation: NavSection[] = [
     items: [
       { title: 'Wiki', path: '/wiki', icon: BookOpenText, keywords: ['search', 'knowledge', 'documents', 'docs', 'handbook', 'code', 'files', 'tables', 'find', 'browse'], may: ['feature.wiki'] },
       { title: 'Data', path: '/data', icon: BarChart, keywords: ['ask your data', 'sql', 'database', 'query', 'chart', 'dashboard', 'board', 'report', 'analytics', 'bi'], feature: 'data', may: ['feature.data'] },
+      { title: 'Incidents', path: '/incidents', icon: Siren, keywords: ['incident', 'postmortem', 'post-mortem', 'outage', 'alert', 'similar incident', 'root cause', 'runbook', 'sev1'], may: ['feature.wiki'] },
+      { title: 'Decisions', path: '/decisions', icon: Gavel, keywords: ['decision log', 'decided', 'adr', 'rfc', 'why', 'reason', 'meeting decisions', 'record'], may: ['feature.memory'] },
       { title: 'Memory', path: '/memory', icon: Brain, keywords: ['remember', 'memories', 'recall', 'preferences', 'facts', 'decisions', 'lessons', 'pinned', 'context', 'what it knows about me'], may: ['feature.memory'] },
     ],
   },

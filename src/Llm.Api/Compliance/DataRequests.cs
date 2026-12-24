@@ -154,6 +154,7 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         ("chat_attachments", "UserId", "files"),
         ("memories", "UserId", "memories"),
         ("memory_changes", "UserId", "memory changes kept for Undo"),
+        ("ops_incidents", "UserId", "incidents and postmortems they logged"),
         ("skills", "UserId", "skills"),
         ("skill_changes", "UserId", "skill changes kept for Undo"),
         ("meetings", "UserId", "meetings, with their recordings and minutes"),
@@ -234,6 +235,12 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         if (actions > 0)
         {
             cleared.Add(new ErasedPart("action items given to them in other people's meetings: no longer theirs", actions));
+        }
+        // What the expert finder kept from other people's documents that name them (their opt-out goes with them).
+        var signs = await Experts.ExpertPeople.ForgetAsync(db, person, ct);
+        if (signs > 0)
+        {
+            cleared.Add(new ErasedPart("names of theirs the expert finder kept from documents: forgotten", signs));
         }
         var kept = new List<string>();
         // The app's own ledger of model requests: kept for the company's totals, no longer theirs.

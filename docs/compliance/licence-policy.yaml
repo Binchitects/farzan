@@ -62,6 +62,7 @@ programs:
   - {arg: LMDEPLOY, name: lmdeploy, licence: Apache-2.0, source: "https://github.com/InternLM/lmdeploy"}
   - {arg: FREETOKEN, name: freetoken, licence: Apache-2.0, source: "https://github.com/FlashML-org/FreeToken"}
   - {arg: OLLAMA, name: ollama, licence: MIT, source: "https://github.com/ollama/ollama"}
+  - {arg: BASALT, name: basalt, licence: MIT, source: "https://github.com/jesdga95/basalt"}
   - {arg: LOOPED, name: vllm-looped-qwen38, licence: MIT, source: "https://github.com/jasontitus/loopedqwen"}
   - {arg: TRIPOSR, name: triposr, licence: MIT, source: "https://github.com/VAST-AI-Research/TripoSR"}
   - {arg: TRIPOSG, name: triposg, licence: MIT, source: "https://github.com/VAST-AI-Research/TripoSG"}
@@ -90,6 +91,7 @@ image_labels:
   deploy/services/freetoken.Dockerfile: Apache-2.0
   deploy/services/ollama.Dockerfile: MIT
   deploy/services/deepinfer.Dockerfile: Apache-2.0 AND MIT
+  deploy/services/basalt.Dockerfile: MIT AND Apache-2.0
   deploy/services/postgres.Dockerfile: PostgreSQL
   deploy/services/speaches/Dockerfile: MIT
 

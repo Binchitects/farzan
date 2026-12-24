@@ -20,10 +20,21 @@ public sealed class Passage
     public int Line { get; init; }
     public int EndLine { get; init; }
     public string? Heading { get; init; }
+    /// <summary>What the document was when read (its source's version or a hash), and when it was read.</summary>
+    public string? Version { get; init; }
+    public DateTimeOffset SyncedAt { get; init; }
     public required string Text { get; init; }
-    /// <summary>Cosine similarity to the question, -1 to 1.</summary>
+    /// <summary>How well it matches: cosine similarity to the question, -1 to 1, for a search by meaning; 0 to 1 for a fused search.</summary>
     public double Score { get; init; }
+
+    public Passage WithScore(double score) => new()
+    {
+        DocumentId = DocumentId, Title = Title, Url = Url, Source = Source, AttachmentId = AttachmentId, Line = Line, EndLine = EndLine, Heading = Heading, Version = Version, SyncedAt = SyncedAt, Text = Text, Score = score,
+    };
 }
+
+/// <summary>Only documents verified since <see cref="Since"/> and not past their review day (<see cref="Today"/>).</summary>
+public sealed record TrustWindow(DateTimeOffset Since, DateOnly Today);
 
 /// <summary>
 /// Whether Postgres compares vectors with pgvector. The stack's Postgres image has it: the extension is
@@ -114,21 +125,126 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
 
     /// <summary>The passages nearest the question among the documents these readers may read: one of its readers, and all it requires.</summary>
     /// <param name="scope">A scope's documents (<see cref="CoreIntel.ResolvedScope.DocumentKeys"/>): only those; null: no scope.</param>
-    public Task<List<Passage>> SearchAsync(float[] query, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null) =>
-        NearestAsync("d.\"Readers\" && @filter AND d.\"Requires\" <@ @filter" + InScope(scope), new NpgsqlParameter("filter", readers.ToArray()), query, limit, ct, ScopeArg(scope));
+    public Task<List<Passage>> SearchAsync(float[] query, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null, TrustWindow? trusted = null) =>
+        NearestAsync("d.\"Readers\" && @filter AND d.\"Requires\" <@ @filter" + InScope(scope) + Trusted(trusted), new NpgsqlParameter("filter", readers.ToArray()), query, limit, ct, ScopeArg(scope), trusted);
+
+    /// <summary>
+    /// The passages that hold the question's words (any of them: a question is not a list of words all in one place), best first,
+    /// among the documents these readers may read: BM25 over each passage's heading and text (the words
+    /// kept by Postgres's full-text index), a document's title that holds a word counting too. Words that carry no meaning (a short word, "the", "what") are left out.
+    /// </summary>
+    public async Task<List<Passage>> SearchWordsAsync(string question, IReadOnlyCollection<string> readers, int limit, CancellationToken ct, string[]? scope = null, TrustWindow? trusted = null)
+    {
+        var terms = Words(question);
+        if (terms.Length == 0)
+        {
+            return [];
+        }
+        // BM25 (k1 1.2, b 0.75) over what Postgres kept of each passage: a word's count in it from its positions, the passage's length
+        // by its characters against about 900 (the chunker's target), and a word's weight from how many passages hold it.
+        var sql = string.Concat(
+            "WITH q AS (SELECT to_tsquery('simple', @tsq) AS v), ",
+            "total AS MATERIALIZED (SELECT count(*)::double precision AS n FROM knowledge_chunks), ",
+            "terms AS MATERIALIZED (SELECT t.term, (SELECT count(*) FROM knowledge_chunks k WHERE k.\"Search\" @@ to_tsquery('simple', quote_literal(t.term)))::double precision AS df FROM unnest(@terms) AS t(term)), ",
+            "hits AS (SELECT c.\"Id\", sum(ln(1 + (total.n - terms.df + 0.5) / (terms.df + 0.5)) * (f.tf * 2.2) / (f.tf + 1.2 * (0.25 + 0.75 * length(c.\"Text\") / 900.0))) AS bm25 ",
+            "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\", q, total, ",
+            "LATERAL unnest(c.\"Search\") AS u(lexeme, positions, weights) JOIN terms ON terms.term = u.lexeme, ",
+            "LATERAL (SELECT coalesce(array_length(u.positions, 1), 1)::double precision AS tf) AS f ",
+            "WHERE d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers", InScope(scope), Trusted(trusted), " AND c.\"Search\" @@ q.v GROUP BY c.\"Id\") ",
+            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", d.\"Version\", d.\"SyncedAt\", c.\"Text\", ",
+            "(hits.bm25 + CASE WHEN d.\"TitleSearch\" @@ (SELECT v FROM q) THEN 1.0 ELSE 0 END)::double precision AS \"Score\" ",
+            "FROM hits JOIN knowledge_chunks c ON c.\"Id\" = hits.\"Id\" JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
+            "ORDER BY \"Score\" DESC, c.\"Id\" LIMIT @limit");
+        List<NpgsqlParameter> args = [new("tsq", string.Join(" | ", terms.Select(t => "'" + t + "'"))), new("terms", terms), new("readers", readers.ToArray()), new("limit", limit)];
+        if (ScopeArg(scope) is { } sa)
+        {
+            args.Add(sa);
+        }
+        args.AddRange(TrustArgs(trusted));
+        return await db.Database.SqlQueryRaw<Passage>(sql, [.. args]).ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// The passages the two ways of searching agree on come first: by meaning and by words, each way's list fused by rank
+    /// (reciprocal rank fusion: 1/(60 + rank), the words' share weighed by <paramref name="wordsWeight"/>). Without
+    /// a question's words that mean anything it is the search by meaning alone.
+    /// </summary>
+    public async Task<List<Passage>> SearchHybridAsync(float[] query, string question, IReadOnlyCollection<string> readers, int limit, CancellationToken ct,
+        string[]? scope = null, double wordsWeight = 1, TrustWindow? trusted = null)
+    {
+        var meaning = await SearchAsync(query, readers, limit, ct, scope, trusted);
+        var words = await SearchWordsAsync(question, readers, limit, ct, scope, trusted);
+        return Fuse(meaning, words, wordsWeight);
+    }
+
+    /// <summary>Two ranked lists as one: a passage's score is the sum of 1/(60 + its rank) in each, the second list's weighed; 0 to 1.</summary>
+    public static List<Passage> Fuse(IReadOnlyList<Passage> meaning, IReadOnlyList<Passage> words, double wordsWeight)
+    {
+        const double K = 60;
+        var scores = new Dictionary<(Guid, int, int), (Passage Passage, double Score)>();
+        void Add(IReadOnlyList<Passage> list, double weight)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                var p = list[i];
+                var key = (p.DocumentId, p.Line, p.EndLine);
+                scores[key] = (scores.TryGetValue(key, out var seen) ? seen.Passage : p, (scores.TryGetValue(key, out seen) ? seen.Score : 0) + weight / (K + i + 1));
+            }
+        }
+        Add(meaning, 1);
+        Add(words, wordsWeight);
+        var most = (1 + wordsWeight) / (K + 1);
+        return [.. scores.Values.OrderByDescending(v => v.Score).Select(v => v.Passage.WithScore(v.Score / most))];
+    }
+
+    private static readonly HashSet<string> Plain = new(StringComparer.Ordinal)
+    {
+        "the", "and", "for", "with", "that", "this", "from", "what", "which", "how", "are", "was", "were", "has", "have", "its", "into", "about", "when",
+        "where", "who", "why", "does", "did", "can", "not", "but", "you", "your", "they", "their", "there", "our", "all", "any", "will", "than", "then", "also",
+    };
+
+    /// <summary>The words of a question that mean something (lower case, each once, at most 24); none when it has none.</summary>
+    public static string[] Words(string question) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(question.ToLowerInvariant(), @"[\p{L}\p{N}]+")
+            .Select(m => m.Value).Where(w => w.Length >= 3 && !Plain.Contains(w)).Distinct(StringComparer.Ordinal).Take(24)];
+
+    /// <summary>
+    /// The documents that link to these, and those they link to (their own text's links), among the documents these readers may read:
+    /// at most <paramref name="perSeed"/> of each seed's, the ones its text links most often first.
+    /// </summary>
+    public async Task<List<RelatedDocument>> RelatedAsync(IReadOnlyCollection<Guid> seeds, IReadOnlyCollection<string> readers, int perSeed, CancellationToken ct, string[]? scope = null)
+    {
+        if (seeds.Count == 0)
+        {
+            return [];
+        }
+        var sql = string.Concat(
+            "SELECT r.\"Seed\", r.\"Id\", r.\"Title\", r.\"Url\", r.\"Source\", r.\"How\" FROM (SELECT x.\"Seed\", d.\"Id\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", x.\"How\", ",
+            "row_number() OVER (PARTITION BY x.\"Seed\" ORDER BY x.\"N\" DESC, d.\"Title\") AS rn FROM (",
+            "SELECT l.\"SrcId\" AS \"Seed\", l.\"DstId\" AS \"Other\", l.\"N\", 'linked from this' AS \"How\" FROM knowledge_links l WHERE l.\"SrcId\" = ANY(@seeds) ",
+            "UNION ALL SELECT l.\"DstId\", l.\"SrcId\", l.\"N\", 'links to this' FROM knowledge_links l WHERE l.\"DstId\" = ANY(@seeds)) x ",
+            "JOIN knowledge_documents d ON d.\"Id\" = x.\"Other\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
+            "WHERE d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers", InScope(scope), ") r WHERE r.rn <= @per ORDER BY r.\"Seed\", r.rn");
+        List<NpgsqlParameter> args = [new("seeds", seeds.ToArray()), new("readers", readers.ToArray()), new("per", perSeed)];
+        if (ScopeArg(scope) is { } sa)
+        {
+            args.Add(sa);
+        }
+        return await db.Database.SqlQueryRaw<RelatedDocument>(sql, [.. args]).ToListAsync(ct);
+    }
 
     /// <summary>The passages nearest the question in these chat files.</summary>
     public Task<List<Passage>> SearchFilesAsync(float[] query, IReadOnlyCollection<Guid> attachments, int limit, CancellationToken ct) =>
         NearestAsync("d.\"AttachmentId\" = ANY(@filter)", new NpgsqlParameter("filter", attachments.ToArray()), query, limit, ct);
 
-    private async Task<List<Passage>> NearestAsync(string filter, NpgsqlParameter filterValue, float[] query, int limit, CancellationToken ct, NpgsqlParameter? scope = null)
+    private async Task<List<Passage>> NearestAsync(string filter, NpgsqlParameter filterValue, float[] query, int limit, CancellationToken ct, NpgsqlParameter? scope = null, TrustWindow? trusted = null)
     {
         // The vectors are of unit length: cosine is their dot product. Vectors of another size (another model's) are left out.
         var distance = await vectors.HasAsync(db, ct)
             ? "(c.\"Embedding\"::vector <=> @q::real[]::vector)"
             : "(1 - (SELECT sum(a * b) FROM unnest(c.\"Embedding\", @q) AS t(a, b)))";
         var sql = string.Concat(
-            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
+            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", d.\"Version\", d.\"SyncedAt\", c.\"Text\", ",
             "(1 - ", distance, ")::double precision AS \"Score\" ",
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
             "WHERE ", filter, " AND cardinality(c.\"Embedding\") = @dims ",
@@ -138,8 +254,15 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
         {
             args.Add(scope);
         }
+        args.AddRange(TrustArgs(trusted));
         return await db.Database.SqlQueryRaw<Passage>(sql, [.. args]).ToListAsync(ct);
     }
+
+    /// <summary>Only verified, recent documents not past their review day.</summary>
+    private static string Trusted(TrustWindow? w) => w is null ? "" :
+        " AND EXISTS (SELECT 1 FROM knowledge_trust t WHERE t.\"DocumentId\" = d.\"Id\" AND t.\"VerifiedAt\" >= @trustSince AND (t.\"ReviewBy\" IS NULL OR t.\"ReviewBy\" >= @trustToday))";
+
+    private static NpgsqlParameter[] TrustArgs(TrustWindow? w) => w is null ? [] : [new("trustSince", w.Since), new("trustToday", w.Today)];
 
     private const string Readable = "d.\"Readers\" && @readers AND d.\"Requires\" <@ @readers";
 
@@ -162,7 +285,7 @@ public sealed class KnowledgeStore(AppDbContext db, VectorSupport vectors)
             return [];
         }
         var sql = string.Concat(
-            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", c.\"Text\", ",
+            "SELECT c.\"DocumentId\", d.\"Title\", d.\"Url\", s.\"Name\" AS \"Source\", d.\"AttachmentId\", c.\"Line\", c.\"EndLine\", c.\"Heading\", d.\"Version\", d.\"SyncedAt\", c.\"Text\", ",
             "(CASE WHEN d.\"Title\" ILIKE ALL(@terms) THEN 1.0 ELSE 0.5 END)::double precision AS \"Score\" ",
             "FROM knowledge_chunks c JOIN knowledge_documents d ON d.\"Id\" = c.\"DocumentId\" LEFT JOIN knowledge_sources s ON s.\"Id\" = d.\"SourceId\" ",
             "WHERE ", Readable, InScope(scope), " AND d.\"SourceId\" IS NOT NULL AND (c.\"Text\" ILIKE ALL(@terms) OR d.\"Title\" ILIKE ALL(@terms)) ",

@@ -15,12 +15,13 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/lib/api'
+import { PeoplePanel } from './wiki-people'
 import { ago, count } from '@/lib/format'
 import { CodeBlock } from '@/pages/chat/code-block'
 import { Markdown } from '@/pages/chat/markdown'
 import { coreIntelName } from '@/lib/brand'
 
-type Where = 'all' | 'knowledge' | 'code' | 'data' | 'packs'
+type Where = 'all' | 'knowledge' | 'code' | 'data' | 'packs' | 'people'
 
 interface Home {
   sources: { id: string; name: string; kind: string; syncedAt: string | null; documents: number }[]
@@ -150,7 +151,7 @@ export function WikiPage() {
   const found = useQuery({
     queryKey: ['wiki', 'search', q, where, filters, within],
     queryFn: ({ signal }) => api<Found>(`/api/wiki/search?${new URLSearchParams({ q, in: where, ...filters, ...within })}`, { signal }),
-    enabled: q.length > 0,
+    enabled: q.length > 0 && where !== 'people',
     placeholderData: (previous) => previous,
   })
   const go = (next: Record<string, string | null>) =>
@@ -189,6 +190,7 @@ export function WikiPage() {
             ...(home.data?.code ? [{ value: 'code' as const, label: 'Code' }] : []),
             ...(home.data?.data ? [{ value: 'data' as const, label: 'Data' }] : []),
             ...(home.data?.code && (home.data.packs?.length ?? 0) > 0 ? [{ value: 'packs' as const, label: 'Packs' }] : []),
+            { value: 'people' as const, label: 'People' },
           ]}
         />
         {(home.data?.scopes?.length ?? 0) > 0 && (
@@ -265,7 +267,7 @@ export function WikiPage() {
           )}
         </nav>
         <section aria-label={q ? `Results for ${q}` : 'Browse'} className="min-w-0">
-          {q ? <Results found={found} where={fromKind === 'repo' ? 'code' : fromKind === 'documents' ? 'knowledge' : fromKind === 'data' ? 'data' : fromKind === 'pack' ? 'packs' : where} filters={filters} go={go} /> : source ? <SourceDocuments source={source} name={home.data?.sources.find((s) => s.id === source)?.name} /> : <Start home={home.data} />}
+          {where === 'people' ? <PeoplePanel q={q} /> : q ? <Results found={found} where={fromKind === 'repo' ? 'code' : fromKind === 'documents' ? 'knowledge' : fromKind === 'data' ? 'data' : fromKind === 'pack' ? 'packs' : where} filters={filters} go={go} /> : source ? <SourceDocuments source={source} name={home.data?.sources.find((s) => s.id === source)?.name} /> : <Start home={home.data} />}
         </section>
       </div>
     </>

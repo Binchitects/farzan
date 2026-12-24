@@ -72,6 +72,7 @@ public static class ModelEndpoints
         g.MapGet("/library", LibraryAsync);
         ModelDiskEndpoints.Map(g);
         g.MapGet("/library/snapshots", SnapshotsAsync);
+        g.MapGet("/library/packs", PacksAsync);
         // Every flag of an engine (Advanced box of the model form), each with the field that sets it, when the app does: those are locked.
         g.MapGet("/engine-flags/{kind}", (string kind) => EngineFlags.Of(kind) is { } c
             ? Results.Ok(new
@@ -302,6 +303,13 @@ public static class ModelEndpoints
         }));
     }
 
+    /// <summary>The Basalt packs in the library (`.basalt` files): each with its size, its parts and the models using it.</summary>
+    private static async Task<IResult> PacksAsync(ModelLibrary library, AppDbContext db, CancellationToken ct)
+    {
+        var used = await db.LocalModels.AsNoTracking().Where(m => m.EngineKind == EngineKinds.Basalt).Select(m => new { m.Name, m.File }).ToListAsync(ct);
+        return Results.Ok(library.Packs().Select(p => new { p.Path, p.Size, p.Parts, usedBy = used.Where(u => u.File == p.Path).Select(u => u.Name) }));
+    }
+
     /// <summary>What the form shows as it is filled in: the file's profile, the limits of its kind, recommended settings and a memory estimate.</summary>
     private static async Task<IResult> AdviceAsync(LocalModelRequest body, ModelLibrary library, HardwareProbe hardware, AppDbContext db, ModelCatalog catalog,
         MediaControl media, CancellationToken ct)
@@ -313,6 +321,14 @@ public static class ModelEndpoints
         var moving = saved is not null && (body.EngineKind ?? saved.EngineKind) != saved.EngineKind;
         if (EngineKinds.ServerPerModel(body.EngineKind ?? model.EngineKind))
         {
+            if ((body.EngineKind ?? model.EngineKind) == EngineKinds.Basalt)
+            {
+                // A Basalt pack: its own gate (one Blackwell GPU), no memory estimate.
+                Leave(model, EngineKinds.Basalt);
+                Merge(model, body, file);
+                VllmDefaults(model, body);
+                return Results.Ok(BasaltAdvisor.Advise(model, library.Pack(file), await hardware.GetAsync(ct)));
+            }
             // A snapshot or a GGUF file for vLLM or SGLang: its own advisor, beside what is kept on the GPUs.
             if (VllmAdvisor.Of(library, file) is not { } profile)
             {
@@ -938,6 +954,10 @@ public static class ModelEndpoints
     private static (IResult? Problem, string? Warning) ApplyVllm(LocalModel m, LocalModelRequest body, string file, string kind, ModelLibrary library, Hardware? hardware,
         PriceOptions prices, Placed placed)
     {
+        if (kind == EngineKinds.Basalt)
+        {
+            return ApplyBasalt(m, body, file, library, hardware, prices);
+        }
         if (file.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) && !file.StartsWith('/') && library.Find(file) is { } gguf)
         {
             if (gguf.Profile.Kind != ModelKind.Language)
@@ -995,6 +1015,39 @@ public static class ModelEndpoints
             // No layout is assumed: the GPUs proposed for this machine, which the admin may change.
             m.Devices = proposed;
             warnings.Insert(0, $"It runs on GPUs {proposed}, proposed for this machine.");
+        }
+        return (null, warnings.Count > 0 ? "Saved. " + string.Join(" ", warnings) : null);
+    }
+
+    /// <summary>A Basalt model's settings: a `.basalt` pack of the library, one GPU of compute capability 12.x (<see cref="BasaltAdvisor"/>), no flags of the admin's.</summary>
+    private static (IResult? Problem, string? Warning) ApplyBasalt(LocalModel m, LocalModelRequest body, string file, ModelLibrary library, Hardware? hardware, PriceOptions prices)
+    {
+        var draft = Copy(m);
+        Leave(draft, EngineKinds.Basalt);
+        Merge(draft, body, file);
+        VllmDefaults(draft, body);
+        if (EngineFlags.Check(EngineKinds.Basalt, draft.ExtraPreset) is { } badOptions)
+        {
+            return (AuthEndpoints.Problem(400, "extra", badOptions), null);
+        }
+        if (TokenPrice.Check(draft.InputPerMtok, draft.CachedInputPerMtok, draft.OutputPerMtok, prices) is { } price)
+        {
+            return (AuthEndpoints.Problem(400, "price", price), null);
+        }
+        var advice = BasaltAdvisor.Advise(draft, library.Pack(file), hardware);
+        if (advice.FirstError is { } problem)
+        {
+            return (AuthEndpoints.Problem(400, problem.Field, problem.Message), null);
+        }
+        Leave(m, EngineKinds.Basalt);
+        Merge(m, body, file);
+        VllmDefaults(m, body);
+        m.MaxOutput = draft.MaxOutput;
+        var warnings = advice.Problems.Where(p => !p.Error).Select(p => p.Message).ToList();
+        if (m.Devices is null && advice.Recommended?.Devices is { } proposed)
+        {
+            m.Devices = proposed;
+            warnings.Insert(0, $"It runs on GPU {proposed}, the first this machine has of the kind Basalt runs on.");
         }
         return (null, warnings.Count > 0 ? "Saved. " + string.Join(" ", warnings) : null);
     }

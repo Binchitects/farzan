@@ -399,6 +399,31 @@ finding past its time (critical 7 days, high 30, medium 90, low 180, from the
 review that found it; an accepted one past its date counts again); an
 overdue critical or high finding makes it red.
 
+## Questionnaires
+
+**Admin → Security → GRC → Questionnaires** answers a customer's security questionnaire (CAIQ, SIG, or their own spreadsheet) from
+what the company has:
+
+1. **Upload** the sheet (.xlsx or .csv, at most 10 MB and 2,000 questions). The column of questions is found by its header
+   ("Question", "Control description", …; "Question ID" is the reference), else it is the column of longest text. A column headed
+   "Answer" or "Response" is the one the answers go in.
+2. **Draft the answers.** Each question is looked up among the passages the answers may stand on: every control in
+   `docs/compliance/controls.yaml` (what it meets, the clauses it serves, the company's part) and each section of each policy
+   **in force** (never a template or a draft). A model then words the answer from those passages and nothing else, in the first
+   person ("We …"). It runs in the background as the person who asked, on their model and credit. When no passage covers a
+   question the answer is left **empty** and marked "nothing covers it": a person writes it. If no model answers, the nearest
+   passage's own words are shown and marked as such.
+3. **A person approves.** Each answer shows the evidence it stands on (the controls and policy sections, with where each is
+   documented). The person edits it, then **Approve**s it; approving the answers shown is one step with a confirmation. Approving,
+   taking an approval back, uploading, exporting and deleting are audited.
+4. **Export** (Excel or CSV): the sheet's own columns with the **approved** answers filled in, the evidence and a status. An
+   answer nobody approved is not in the file; its row says "Needs a person".
+
+What it does not do: it does not decide what is true of the company. A control describes what Arena provides; the company's own
+part (the **operator** line of the control) and any claim about people, premises or suppliers are for the person who approves.
+The lookup is by words (Measured: `docs/measurements/questionnaires.md`), so a question worded far from the controls is left for
+a person. Changes to an uploaded sheet's formatting are not kept: the file made holds the sheet's cells, not its styles.
+
 ## Access reviews
 
 An access review lists, for a reviewer to **Keep** or **Revoke**:

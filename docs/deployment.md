@@ -211,6 +211,7 @@ on; its API answers 404; and its background work does not run.
 | `strata` | no | `strata` (with `STRATA_IMAGE`) | an NVIDIA GPU, RAM for the experts that do not fit it |
 | `freetoken` | no | `freetoken` (arena-freetoken, built on `SGLANG_IMAGE`) | an NVIDIA GPU (driver r580+, CUDA 13), RAM for the experts that do not fit it |
 | `ollama` | no | `ollama` (arena-ollama, built from its GitHub release, `OLLAMA_VERSION`) | an NVIDIA GPU, RAM for the layers that do not fit it |
+| `basalt` | no | `basalt` (experimental, never run here; arena-basalt, built only by name) | one NVIDIA Blackwell GPU (compute capability 12.x) a model; compose, Podman and Helm |
 | `deepinfer` | no | `deepinfer` (experimental, never run here; arena-deepinfer, built only by name) | NVIDIA SM100 GPUs; compose and Podman only |
 | `knowledge` | yes | `embed` | |
 | `core-intel` | yes | `core-intel` | a GitLab |
@@ -657,6 +658,18 @@ how). **no**: missing, with the reason.
   `./arenactl build --with deepinfer --services deepinfer`. **Neither the image
   nor the engine has been built or run by this project** (it needs SM100 GPUs),
   so expect to fix things. Docker and Podman only: the Helm chart has none.
+- **Basalt** (experimental) is off until asked for: the `basalt` feature. Nothing
+  publishes or bundles its image; it is built here from Basalt's pinned release
+  (`services/basalt.Dockerfile`: the linux-x64 or linux-arm64 archive, about 111 MB, checked
+  against the SHA-256 its `release.json` states, and the Python packages its `uv.lock`
+  pins, made by uv, on NVIDIA's CUDA 13.4 runtime image): `./arenactl build --with basalt
+  --services basalt`. It runs `.basalt` packs of the model library on one GPU of compute
+  capability 12.x with a driver of the R580 branch or newer; the glibc of the base is 2.38,
+  as its archive needs. `BASALT_VERSION` (and the two checksums, which move with it) and
+  `BASALT_SHM` are settings. Its engine log is kept in `basalt-data`. **Neither the image nor
+  the engine has been built or run by this project**, so expect to fix things.
+  Kubernetes: `basalt.enabled` (the image built by name and pushed to your registry),
+  `basalt.fake` for a stand-in.
 - **FreeToken** is off until asked for: the `freetoken` feature,
   `--with freetoken`. arena-freetoken is built here on `SGLANG_IMAGE`
   (`services/freetoken.Dockerfile`, about 0.4 GB from PyPI): FreeToken 0.2.4
@@ -703,9 +716,9 @@ how). **no**: missing, with the reason.
   Settings → *RAM for chats that lost their slot* sizes it.
 - **Without a big GPU**, `fake-gpu.yml` (compose and Podman) or `vllm.fake`,
   `sglang.fake`, `lmdeploy.fake`, `strata.fake`,
-  `freetoken.fake` and `ollama.fake` (Helm) runs the real supervisor and
+  `freetoken.fake`, `ollama.fake` and `basalt.fake` (Helm) runs the real supervisor and
   launchers over the fake servers (`tools/fake-vllm`: the fake vLLM, the fake
-  sglang and lmdeploy packages, and the fake strata, ft and ollama
+  sglang and lmdeploy packages, and the fake strata, ft, ollama and basalt
   commands), on the python image the stack already has, with no GPU.
 - **Engines evaluated and not added**: TensorRT-LLM (`trtllm-serve`) runs on
   Hopper and is OpenAI-compatible, but its stable release (1.2.1) has no API key

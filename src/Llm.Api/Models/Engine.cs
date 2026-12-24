@@ -19,7 +19,7 @@ public sealed class EngineOptions
     /// <summary>Whether llama.cpp's router runs (Helm: llamacpp.enabled); false: the models are vLLM's and SGLang's alone.</summary>
     public bool LlamaCpp { get; set; } = true;
     /// <summary>
-    /// The engines that run one server a model (vLLM's, SGLang's, LMDeploy's, Strata's, FreeToken's and Ollama's,
+    /// The engines that run one server a model (vLLM's, SGLang's, LMDeploy's, Strata's, FreeToken's, Ollama's, DeepInfer's and Basalt's,
     /// by <see cref="VllmEngineOptions.Kind"/>), one per machine (or per Helm instance); none listed: this stack's own, one of
     /// each kind (<see cref="EngineKinds.ServerKinds"/>), each named after its kind. Each has its desired state under
     /// <see cref="ConfigDir"/>/NAME and its status under <see cref="VllmStatusDir"/>/NAME.

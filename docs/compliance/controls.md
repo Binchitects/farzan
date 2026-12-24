@@ -2,7 +2,7 @@
 
 <!-- Written by tools/compliance-docs.py from controls.yaml and frameworks.yaml: change those and run it, not this. -->
 
-The 41 controls Arena provides, from [controls.yaml](controls.yaml). How they are kept: [README](README.md#controls-and-how-they-are-kept). Each framework's clauses and the controls that serve them: [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md), [SOC 2, Trust Services Criteria](frameworks/soc2.md), [HIPAA, 45 CFR Part 164 (Security Rule, Breach Notification, Privacy Rule)](frameworks/hipaa.md), [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md), [ISO/IEC 42001:2023, the AI management system: clauses 4 to 10 and Annex A](frameworks/iso42001.md), [ISO 22301:2019, business continuity management systems](frameworks/iso22301.md), [PCI DSS v4.0.1: its twelve requirements and their sections](frameworks/pcidss.md), [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md), [NIST Cybersecurity Framework 2.0: its categories and subcategories](frameworks/nistcsf.md), [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md), [NIST SP 800-171 Rev. 3, protecting controlled unclassified information (CMMC builds on it)](frameworks/nist800171.md), [NIST AI Risk Management Framework 1.0 (AI 100-1): Govern, Map, Measure and Manage, as its Playbook lists them](frameworks/airmf.md), [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md), [Common Criteria CC:2022 (ISO/IEC 15408): the functional (Part 2) and assurance (Part 3) families](frameworks/commoncriteria.md).
+The 46 controls Arena provides, from [controls.yaml](controls.yaml). How they are kept: [README](README.md#controls-and-how-they-are-kept). Each framework's clauses and the controls that serve them: [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md), [SOC 2, Trust Services Criteria](frameworks/soc2.md), [HIPAA, 45 CFR Part 164 (Security Rule, Breach Notification, Privacy Rule)](frameworks/hipaa.md), [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md), [ISO/IEC 42001:2023, the AI management system: clauses 4 to 10 and Annex A](frameworks/iso42001.md), [ISO 22301:2019, business continuity management systems](frameworks/iso22301.md), [PCI DSS v4.0.1: its twelve requirements and their sections](frameworks/pcidss.md), [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md), [NIST Cybersecurity Framework 2.0: its categories and subcategories](frameworks/nistcsf.md), [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md), [NIST SP 800-171 Rev. 3, protecting controlled unclassified information (CMMC builds on it)](frameworks/nist800171.md), [NIST AI Risk Management Framework 1.0 (AI 100-1): Govern, Map, Measure and Manage, as its Playbook lists them](frameworks/airmf.md), [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md), [Common Criteria CC:2022 (ISO/IEC 15408): the functional (Part 2) and assurance (Part 3) families](frameworks/commoncriteria.md).
 
 ## People and access (IAM)
 
@@ -130,7 +130,7 @@ People come from the company's directory (LDAP or Active Directory), OIDC or SAM
 
 ### IAM-05: Least privilege, by roles and rules
 
-What a person may do comes from roles (built in, or made by the company) held directly, through a group or by everyone, and from rules that give or take a feature; admin roles can be scoped to some groups. The checker says why a person may or may not do something. The wiki finds and shows each person only the documents they may read, and searches only the code they may read in GitLab, as them. A feature taken from a person is hidden from their menus and pages, not only refused. Taking a request out of the line needs usage.line, restarting an engine runtimes.restart; only a chat's owner rewinds it, and Code Arena's key reads and adds to its own person's chats alone. Code Arena asks the person before each VM it deletes, in every mode. Code Arena reaches only the person's own chats' goals and the assistants they may use, and an assistant uses only skills its maker may use. Its sub-agents get only the tools they are given, never more than the session's mode allows, and one that changes files never asks: what its mode would ask is refused. What fills a chat's window is shown to its people only, and Code Arena counts tokens with the person's key, only with the models they may use. Code Arena's agent changes a VM only when the person allows it, for that VM. Sharing with the whole company or with any group is a permission of its own (sharing.company, sharing.groups), not being Owner; a rule can keep one shared assistant, skill or app from people its sharing reaches; the people list with emails and spend needs people.read. Each person's effective permissions are listed with why. A Code workspace's forwarded port is reached only by its owner, signed in, at an origin of its own, or by everyone signed in who may use Code once its owner shares it (audited); a Core Intel scope only narrows what each source lets a person read, is used only by its own people and groups, answers as one that does not exist to anyone else, and every change of it and refusal of it is audited; Arena's session cookies never reach the program, which cannot set one for Arena's domain. Nobody gives more than they hold: changing a person's role needs access.assign, disabling people.disable alone, and no assignment, role edit, group membership, approved request or bulk change gives anyone a permission the one making it does not hold. Only an Owner makes, takes away, disables or deletes an Owner, sets who is an admin through the directory or company sign-in, or makes the SCIM token; a password, second factor or key is reset only for someone who holds nothing beyond the one resetting it, and a disabled person is enabled again only on the same terms. A permission held for some groups is given only for those groups (and a feature only to their people). Code Arena's memory needs feature.memory, as the chat's does.
+What a person may do comes from roles (built in, or made by the company) held directly, through a group or by everyone, and from rules that give or take a feature; admin roles can be scoped to some groups. The checker says why a person may or may not do something. The wiki finds and shows each person only the documents they may read, and searches only the code they may read in GitLab, as them. Company knowledge from GitHub, Gitea, Jira and Notion follows the source's own permissions (collaborators, project browsers, the workspace), never more than the source proves, and a person can ask why they may or may not read a document, in words that name no one else. A feature taken from a person is hidden from their menus and pages, not only refused. Taking a request out of the line needs usage.line, restarting an engine runtimes.restart; only a chat's owner rewinds it, and Code Arena's key reads and adds to its own person's chats alone. Code Arena asks the person before each VM it deletes, in every mode. Code Arena reaches only the person's own chats' goals and the assistants they may use, and an assistant uses only skills its maker may use. Its sub-agents get only the tools they are given, never more than the session's mode allows, and one that changes files never asks: what its mode would ask is refused. What fills a chat's window is shown to its people only, and Code Arena counts tokens with the person's key, only with the models they may use. Code Arena's agent changes a VM only when the person allows it, for that VM. Sharing with the whole company or with any group is a permission of its own (sharing.company, sharing.groups), not being Owner; a rule can keep one shared assistant, skill or app from people its sharing reaches; the people list with emails and spend needs people.read. Each person's effective permissions are listed with why. A Code workspace's forwarded port is reached only by its owner, signed in, at an origin of its own, or by everyone signed in who may use Code once its owner shares it (audited); a Core Intel scope only narrows what each source lets a person read, is used only by its own people and groups, answers as one that does not exist to anyone else, and every change of it and refusal of it is audited; Arena's session cookies never reach the program, which cannot set one for Arena's domain. Nobody gives more than they hold: changing a person's role needs access.assign, disabling people.disable alone, and no assignment, role edit, group membership, approved request or bulk change gives anyone a permission the one making it does not hold. Only an Owner makes, takes away, disables or deletes an Owner, sets who is an admin through the directory or company sign-in, or makes the SCIM token; a password, second factor or key is reset only for someone who holds nothing beyond the one resetting it, and a disabled person is enabled again only on the same terms. A permission held for some groups is given only for those groups (and a feature only to their people). Code Arena's memory needs feature.memory, as the chat's does.
 
 **Serves**
 
@@ -157,6 +157,10 @@ What a person may do comes from roles (built in, or made by the company) held di
 - `Llm.Tests/AccessEndpointsTests.A_rule_takes_a_feature_from_a_group_and_the_checker_says_why`
 - `Llm.Tests/AccessBulkTests.Me_and_the_chats_config_name_the_feature_permissions_a_person_does_not_hold`
 - `Llm.Tests/WikiTests.People_find_and_read_the_documents_they_may_read_and_nothing_else`
+- `Llm.Tests/SourceAclTests.GitHub_private_repositories_are_read_by_their_collaborators_and_public_ones_by_everyone_and_what_the_host_does_not_say_by_the_people_chosen`
+- `Llm.Tests/SourceAclTests.A_Gitea_organisation_repository_is_also_read_by_the_people_chosen_as_Gitea_does_not_list_its_teams`
+- `Llm.Tests/SourceAclTests.Jira_issues_are_read_by_whoever_may_browse_their_project_and_an_issue_under_a_security_level_is_not_opened_to_it`
+- `Llm.Tests/SourceAclTests.Notion_pages_are_read_by_the_people_chosen_who_are_also_in_the_workspace_and_a_workspace_that_cannot_be_listed_changes_nothing`
 - `Llm.Tests/WikiTests.The_code_is_searched_as_the_person_a_page_at_a_time_with_their_filters_and_meaning_only_beside_a_short_answer`
 - `Llm.Tests/ScopeTests.A_scope_is_used_only_by_its_people_derives_from_its_parent_and_never_tells_its_name_to_anyone_else`
 - `Llm.Tests/ScopeTests.CoreIntel_learns_what_a_scope_holds_for_its_people_and_the_same_nothing_for_anyone_else`
@@ -712,6 +716,46 @@ A project is seen only by its maker, the people and groups in it (each as owner,
 
 **The company's part** Decide who may make projects and global ones (Admin → Access), and who holds projects.manage; set budgets for the projects that need them.
 
+### DAT-10: People are found by their work only while they have not opted out, and only from what the asker may read
+
+The expert finder (find_expert, Wiki → People) names people from the authors and assignees a document's source gives, and from the code owners and issue assignees of the repositories the asker may read; it reads as the asker, so a document or repository they cannot read names no one and leaves no trace in the answer. Only people of this app are named, by sign-in name and never by email. Each person may opt out (Wiki → People → You in the finder): they are then never named, what the finder kept about them is forgotten at once, and nothing is kept again at later syncs; a person whose processing is restricted (GDPR 18, 21) or who is disabled is not named either, and erasing a person erases their opt-out and signs. They can see everything the finder holds about them. Opting out and in is audited.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.34 Privacy and protection of PII; A.8.3 Information access restriction
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): CC6.1 Logical access security software, infrastructure and architectures; P4.1 Use limited to the purposes identified
+- [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md): Art.5(1)(c) Principles of processing personal data; Art.15 Right of access; Art.21 Right to object; Art.25 Data protection by design and by default
+- [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md): DSP Data security and privacy lifecycle management
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): AC-3 Access Enforcement; PT-2 Authority to Process Personally Identifiable Information
+
+**Documented in** [knowledge.md#expert-finder](../knowledge.md#expert-finder)
+
+**Proved by**
+
+- `Llm.Tests/ExpertTests.The_author_of_an_issue_is_found_by_its_subject_only_by_those_who_may_read_it_and_never_after_opting_out`
+
+**The company's part** Tell people the finder exists and that they can opt out; nothing needs setting.
+
+### DAT-11: What the company reads as "what happened" in an incident was signed by a person
+
+Incident memory (Incidents page, find_similar_incidents, log_incident, draft_postmortem) keeps an incident as its person's own: nobody else reads it. A postmortem a model drafts is a draft, marked so in every answer, and is changed only by its person; only that person can sign it (an incident marked resolved, a draft read by them), and signing is audited. A signed postmortem is not changed until the signature is taken back (audited too). Only someone who keeps company knowledge can share an incident with everyone, and only one whose postmortem is signed. Lookups read only what the asker may read. Erasing a person erases their incidents.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.24 Information security incident management planning and preparation; A.5.27 Learning from information security incidents; A.8.15 Logging
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): CC7.3 Evaluating security events; CC7.4 Responding to security incidents; CC7.5 Recovering from security incidents
+- [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md): Art.5(1)(d) Principles of processing personal data; Art.17 Right to erasure
+- [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md): SEF Security incident management, e-discovery and cloud forensics
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): IR-4 Incident Handling; IR-5 Incident Monitoring; IR-6 Incident Reporting
+
+**Documented in** [chat.md#incident-memory](../chat.md#incident-memory)
+
+**Proved by**
+
+- `Llm.Tests/IncidentMemoryTests.An_incident_stays_its_persons_gets_a_drafted_postmortem_they_sign_and_only_then_can_the_company_read_it`
+
+**The company's part** Say who keeps company knowledge: they decide which signed postmortems everyone reads.
+
 ## Network (NET)
 
 ### NET-01: Encrypted in transit, one way in
@@ -1201,6 +1245,26 @@ Admin → Security → GRC → Management: each of Arena's controls has its owne
 
 **The company's part** Name each control's owner, hold the management review at least once a year with the leadership, set objectives that matter, and answer the auditors' requests in time.
 
+### GOV-13: A questionnaire's answers come from the controls and approved policies, and leave only when a person approved them
+
+The questionnaire workbench (Admin → Security → GRC → Questionnaires) reads a customer's CAIQ, SIG or own sheet and drafts each answer only from the controls in controls.yaml and the policies in force: a model words it from the passages found and nothing else, with the evidence kept beside it, and a question no passage covers is left empty for a person, never made up. A drafted answer is a suggestion: the file made at the end holds only the answers a person approved (each says who and when); every other row says it needs a person. Uploading, approving, taking an approval back, exporting and deleting are audited, and reading needs compliance.read and answering compliance.attest.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.31 Legal, statutory, regulatory and contractual requirements; A.5.36 Compliance with policies, rules and standards for information security; A.8.15 Logging
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): CC2.3 Communication with external parties; CC3.2 Identifying and analysing risks; CC5.3 Policies and procedures that put controls in place
+- [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md): GRC Governance, risk and compliance
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): CA-2 Control Assessments; PM-9 Risk Management Strategy
+- [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md): Art.14 Human oversight
+
+**Documented in** [compliance/README.md#questionnaires](README.md#questionnaires)
+
+**Proved by**
+
+- `Llm.Tests/QuestionnaireTests.A_questionnaire_is_answered_from_the_controls_and_only_what_a_person_approved_leaves_in_the_file`
+
+**The company's part** Read each answer before approving it: the controls describe what Arena provides, and what the company does around it is yours to state.
+
 ## Vulnerabilities (VUL)
 
 ### VUL-01: Repositories are reviewed for vulnerabilities, fixed or accepted in time
@@ -1239,3 +1303,42 @@ Code → Security reviews a repository at a commit, read with the person's own a
 **Watched by** `app:vulnerabilities` (Admin → Security → GRC, and `./arenactl check compliance`)
 
 **The company's part** Load the advisories pack and renew it each day, review each repository at least monthly and before each release, and fix or accept what it finds within its time.
+
+## Governance (GOV)
+
+### GOV-14: Company answers say who answers for their sources and how old their check is
+
+Each company document may have an owner, a day a person last verified it and a day it is to be looked at again (Admin → Knowledge, audited). Every answer from company knowledge carries each source's status (verified, stale, review overdue or unverified), its owner and the age of its check, so a reader can weigh it. Admins may limit answers to documents verified within a set number of days and not past their review day. Each night a report names what is unverified, stale, past its review day, without an owner or the same text twice.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.9 Inventory of information and other associated assets; A.5.37 Documented operating procedures
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): CC2.1 Relevant and quality information for internal control
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): SI-12 Information Management and Retention; CM-8 System Component Inventory
+
+**Documented in** [knowledge.md#trusted-answers](../knowledge.md#trusted-answers)
+
+**Proved by**
+
+- `Llm.Tests/KnowledgeTrustTests.An_answer_says_who_owns_a_source_and_how_old_its_check_is_and_can_use_only_verified_ones`
+
+**The company's part** Set owners and review days for the documents that matter; turn on "Answer only from verified documents" (Admin → Settings → Knowledge) where wrong answers cost more than missing ones.
+
+### GOV-15: Questions put to company knowledge are kept without who asked, and only for a set time
+
+To find what the company's documents do not answer, each search of company knowledge keeps its question (cut at 500 characters), how many passages held its words, and a count a day of the documents found. It does not keep who asked, and everything goes after Knowledge:QuestionDays (90 by default; 0 keeps nothing). The knowledge-gap report (Admin → Knowledge) is for those who may read knowledge settings; a question sent to a document's owner is audited.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.34 Privacy and protection of PII; A.8.10 Information deletion
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): P4.2 Retention of personal information
+- [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md): Art.5(1)(c) Principles of processing personal data; Art.5(1)(e) Principles of processing personal data; Art.25 Data protection by design and by default
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): SI-12 Information Management and Retention; PT-2 Authority to Process Personally Identifiable Information
+
+**Documented in** [knowledge.md#knowledge-gaps](../knowledge.md#knowledge-gaps)
+
+**Proved by**
+
+- `Llm.Tests/KnowledgeGapTests.Questions_nobody_could_answer_and_documents_never_found_are_reported_without_naming_who_asked_and_go_after_their_days`
+
+**The company's part** Set Knowledge:QuestionDays to what your policy allows; tell people that the questions they put to company knowledge are kept, unnamed, for that long.

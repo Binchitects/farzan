@@ -91,6 +91,8 @@ images:
   freetoken: { repository: arena-freetoken, tag: "" }
   # Ollama (ollama.enabled): arena-ollama, built from deploy/services/ollama.Dockerfile and pushed to your registry.
   ollama: { repository: arena-ollama, tag: "" }
+  # Basalt (basalt.enabled): arena-basalt, built from deploy/services/basalt.Dockerfile (by name) and pushed to your registry.
+  basalt: { repository: arena-basalt, tag: "" }
   pullPolicy: IfNotPresent
   pullSecrets: []
 
@@ -234,6 +236,16 @@ ollama:
   shmSize: 1Gi
   resources: { requests: { cpu: "4", memory: 32Gi } }
 
+# Basalt (Admin -> Models, engine Basalt), EXPERIMENTAL and never run by this project: its own .basalt packs of the library on one
+# NVIDIA Blackwell GPU (compute capability 12.x), the experts that do not fit there in RAM; its engine log in arena-basalt-data.
+basalt:
+  enabled: false
+  fake: false
+  instances:
+    - { name: basalt, gpus: 1, nodeSelector: {}, tolerations: [] }
+  shmSize: 2Gi
+  resources: { requests: { cpu: "4", memory: 32Gi } }
+
 # Embeddings for core-intel, on the CPU.
 embed:
   enabled: true
@@ -363,6 +375,8 @@ persistence:
   freetokenCache: { size: 10Gi }
   # Ollama's models, each its copy of a GGUF file of the library (ollama.enabled): as large as the files it runs.
   ollamaData: { size: 200Gi }
+  # Basalt's engine logs (basalt.enabled).
+  basaltData: { size: 5Gi }
   blender: { size: 10Gi }
   lean: { size: 1Gi }
   laya: { size: 2Gi }

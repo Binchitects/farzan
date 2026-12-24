@@ -187,6 +187,12 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<KnowledgeDocument> KnowledgeDocuments => Set<KnowledgeDocument>();
     public DbSet<KnowledgeFile> KnowledgeFiles => Set<KnowledgeFile>();
     public DbSet<KnowledgeChunk> KnowledgeChunks => Set<KnowledgeChunk>();
+    public DbSet<KnowledgeLink> KnowledgeLinks => Set<KnowledgeLink>();
+    public DbSet<KnowledgeQuestion> KnowledgeQuestions => Set<KnowledgeQuestion>();
+    public DbSet<KnowledgeHit> KnowledgeHits => Set<KnowledgeHit>();
+    public DbSet<KnowledgeAsk> KnowledgeAsks => Set<KnowledgeAsk>();
+    public DbSet<KnowledgeReport> KnowledgeReports => Set<KnowledgeReport>();
+    public DbSet<KnowledgeTrust> KnowledgeTrust => Set<KnowledgeTrust>();
     public DbSet<KnowledgeReaders> KnowledgeReaders => Set<KnowledgeReaders>();
     public DbSet<AnswerFeedback> AnswerFeedback => Set<AnswerFeedback>();
     public DbSet<ArenaMatch> ArenaMatches => Set<ArenaMatch>();
@@ -1941,6 +1947,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<McpServer>().WithMany().HasForeignKey(p => p.ServerId).OnDelete(DeleteBehavior.Cascade);
         });
         KnowledgeModel(builder);
+        ExpertModel(builder);
+        IncidentModel(builder);
+        QuestionnaireModel(builder);
         CoreIntelModel(builder);
         SamlModel(builder);
         StorageModel(builder);

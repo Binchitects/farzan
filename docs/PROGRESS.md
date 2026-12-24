@@ -1,0 +1,273 @@
+# Progress of the 8.13 parallel sessions
+
+Each session writes its own section here: what is pushed, the tour text and the
+changelog lines the release session takes over (nobody but that session edits
+CHANGELOG.md, whats-new.tsx or the version files).
+
+## Session C, F, H (experts and decisions, incidents, questionnaires)
+
+### C. Decisions: pushed
+
+- **What.** Workspace → Decisions: the decision log on the existing `decision`
+  memory kind (no new table). `log_decision` and `find_decisions` in the chat
+  (tool "Decisions"). Decisions are drafted from a meeting's minutes (when the
+  meeting is ready) and from a room (a member presses **Draft decisions**);
+  a draft is a proposed memory that no answer reads until its person confirms.
+- **Scope, on purpose.** A decision is its person's own (scope person). Only
+  someone with `knowledge.manage` can share one with the company (scope
+  company), which puts it in everyone's prompt block and counts toward the
+  300-memory company limit. No migration. Test: another person never sees it.
+- **Tour text.** "Decisions: what was decided, and why, in one list. Meetings
+  and rooms draft them; you confirm. Ask the chat what was decided."
+- **Changelog lines.** Added: Decisions page, `log_decision` and
+  `find_decisions`, decisions drafted from meetings and rooms.
+
+### C. Expert finder: pushed (second push of C)
+
+- **What.** Wiki → People tab and the `find_expert` function (tool "Experts"): who knows a subject, from the authors and
+  assignees a document's source names (GitLab issues today), and, read as the asker through Core Intel, the code owners
+  (CODEOWNERS: GitLab/GitHub rules), the assignees and authors of issues about it. Ranked by kind, nearness and recency.
+- **Access.** Both halves are read as the person who asks: a document or repository they may not read names no one and leaves no
+  trace (test `ExpertTests`). Only people of the app are named (sign-in name, which for code is the GitLab username, email,
+  or a display name that names one person), shown by sign-in name, never email. Names that match no one are left out (people
+  without an account cannot opt out, so they are not listed).
+- **Opt-out and GDPR.** "You in the finder" switch in the People tab: opting out forgets what was kept at once, nothing is kept
+  at later syncs, and the person is never named; a person with restricted processing or disabled is never named; they can see
+  everything held about them; opt-out/in is audited. New control **DAT-10** with its test. New tables only
+  (`expert_opt_outs`, `expert_signals`), so no upgrade test is needed (no new column on an existing table).
+  **Decision for the release session / the user:** the finder is on by default with an opt-out (lawful basis: the company's
+  legitimate interest in finding who to ask); a stricter "opt in" default is a one-line change if a lawyer wants it. Erasing a
+  person (DataRequests) deletes their opt-out row by cascade and forgets the signs that name them (listed on the certificate).
+- **Core Intel change.** `issue_list` rows now carry `assignees` (additive).
+- **Measured.** `docs/measurements/experts.md`: ranking precision@1 10/10 on 10 hand-labelled subjects I wrote myself after the
+  weights (so a sanity check, not an independent evaluation); counting signs gets 9/10. The searches' own recall is not measured.
+- **Open.** (1) Confluence authors are not read (needs an
+  expand on the page request); GitLab wiki pages have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
+  issues each per question), not stored.
+- **Tour text.** "Wiki → People: ask who knows about a payments ledger or a retry policy and get the code owner, the person
+  the issues went to and the author of the notes, each with a link. Don't want to be found? One switch."
+- **Changelog lines.** Added: Wiki → People and `find_expert`; the finder's opt-out and what-is-kept view; control DAT-10;
+  Core Intel's `issue_list` carries assignees; GitLab issues' authors and assignees kept per document for the finder.
+
+### F. Incident memory: pushed
+
+- **What.** Incidents page and tool "Incidents" (`find_similar_incidents`, `log_incident`, `draft_postmortem`). An incident has title,
+  severity, status, services, what was seen, cause, fix, timeline and ticket link. **Similar lookup** from an alert's or a ticket's
+  pasted words: by meaning when the embedder answers (vectors kept per incident, same embedder as memories), else by shared words;
+  reads only the person's own incidents and the company's. **Postmortem** drafted by a model from the recorded facts only ("Not known"
+  where the facts do not say, no one blamed); it is a **draft** (marked so in every lookup) until its person edits it, marks the
+  incident resolved and signs it; a signed one is changed only after Reopen. Only someone with `knowledge.manage` can share, and only a
+  signed incident can be shared (it leaves the company's list again on Reopen). Signing, reopening and sharing are audited.
+- **Naming.** The security-incident register in Admin → Security → GRC (v7.1, `Llm.Core.Compliance.Incident`, table `incidents`) is a
+  different thing (the law's clocks), so this one is `OpsIncident` / table `ops_incidents` / namespace `IncidentMemory`, and docs call
+  it incident memory. They are not linked yet (see open).
+- **Data.** New table only (`ops_incidents`, cascades with the person; listed in DataRequests' export/erase), so no upgrade test.
+  New control **DAT-11** with its test. Docs: docs/chat.md "Incident memory".
+- **Measured.** `docs/measurements/incidents.md`: words-only lookup 15/16 first, 15/16 in three, on 16 alerts I labelled myself
+  (a sanity check). The by-meaning path is not measured (no embedder in the test host).
+- **Open.** (1) A ticket is pasted, not fetched: no connector pulls it by link yet. (2) No link to the GRC security-incident
+  register (an incident logged there could offer "start the postmortem"). (3) Not drafted from a chat or room automatically: the
+  person asks for it. (4) Company incidents are not capped (decisions are), nothing needed so far.
+- **Tour text.** "Incidents: paste an alert and see whether it has happened before, with the cause and the fix. After it is resolved,
+  one press drafts the postmortem; you read it, edit it and sign it."
+- **Changelog lines.** Added: Incidents page; `find_similar_incidents`, `log_incident`, `draft_postmortem`; postmortems drafted
+  for sign-off and shared with the company only when signed; control DAT-11.
+
+### H. Questionnaire workbench: pushed
+
+- **What.** Admin → Security → GRC → **Questionnaires** tab and `/api/admin/compliance/questionnaires`. Upload a customer's CAIQ, SIG
+  or own sheet (.xlsx/.csv, 10 MB, 2,000 questions); the question column is found by its header (else the longest text); each
+  question is looked up among passages (every control of controls.yaml: what it meets, clauses served, the company's part; every
+  section of every policy **in force**, never a template or draft) by stems with rarity weights, a title bonus and a few aliases; a
+  model words the answer from those passages only (JSON `covered` yes/partial/no); no passage, or `no`, leaves the answer **empty**
+  and marked "nothing covers it". Drafting runs in the background as the person who asked (their model and credit; restart leaves the
+  rest pending, ask again). A person edits and **approves** (one by one, or the shown ones after a confirmation); the export
+  (Excel/CSV, through the marked-export path) holds **only approved answers**, in the sheet's own Answer column when it has one,
+  with evidence and "Approved by …" and every other row "Needs a person". Upload, approve, take back, export, delete are audited.
+  Read = `compliance.read`, write = `compliance.attest`.
+- **openpyxl.** Not needed and not added: the app already reads (`TabularFiles`) and writes (`ReportXlsx`) .xlsx without a library, so
+  no download and no new dependency (openpyxl 3.1.5 is MIT and is already in the sandbox image, unused here). Limit: the export is
+  the sheet's cells, not its formatting.
+- **Data.** New tables only (`questionnaires`, `questionnaire_items`), so no upgrade test. New control **GOV-13** with its test.
+  Docs: docs/compliance/README.md "Questionnaires".
+- **Measured.** `docs/measurements/questionnaires.md`: on controls only, words only, 18/20 first on questions I tuned on, **8/8 on 8
+  questions written afterwards**, 0/4 false finds on questions nothing covers. Small hand-labelled sets I wrote; the wording of the
+  model's answer is not measured.
+- **Open.** (1) By words only: the embedder could join the lookup. (2) The export does not keep the customer's formatting or
+  merged cells. (3) Policies are read only when the company has approved a version (a fresh install answers from controls only).
+  (4) A "Yes/No" style column is not filled apart from the answer column. (5) No retention for questionnaires (kept until deleted).
+- **Tour text.** "Questionnaires: upload a customer's security sheet, get every answer drafted from your controls and policies with
+  its evidence, approve what is right, and download the file with only what you approved."
+- **Changelog lines.** Added: questionnaire workbench (Admin → Security → GRC → Questionnaires); control GOV-13; answers only from
+  controls and policies in force, empty where nothing covers, approved by a person before they leave.
+
+## Session G (source permissions)
+
+### G. Source ACL mirroring (GitHub and Gitea, Jira, Notion) and "why can't I see this"
+
+**Audit (checked against the code, 2026-12-23).** Connectors that name only the
+admin's chosen groups (`Readers.Chosen`) were: GitHub and Gitea (one kind,
+`github`), Jira, Notion, WebDAV, S3, feeds, folder, website, **and file
+upload** (missing from the plan's list). GitLab, Confluence and SharePoint
+already mirror. Confluence and SharePoint still fall back to the chosen groups
+where their source cannot tell, and so do the three new mirrors.
+
+**Done** (tests: `SourceAclTests`, against fakes; no live check yet):
+- GitHub/Gitea: public repository = everyone; private = its collaborators, by the
+  code host login linked under Account → Code hosts (a proven identity) or by
+  email when the host shows it. Internal repositories, a token that cannot list
+  collaborators, and a Gitea organisation's repositories (teams are not listed)
+  also go to the chosen groups.
+- Jira: whoever has Browse projects in the project (`user/permission/search`),
+  by email (Cloud) or username (Data Center); unmatched people and unreadable
+  permissions add the chosen groups; an issue under a security level goes to the
+  chosen groups only.
+- Notion: its API tells nothing about page sharing, so this narrows, not mirrors:
+  chosen groups AND the workspace's members (by email). Not listed: no narrowing.
+- Reader keys carry the source id, so one source's people never read another's
+  documents; rows refresh at every sync and a stale row reads nobody; a failed
+  sync changes nothing.
+- `explain_knowledge_access` (part of the Company knowledge tool, personal, behind
+  the Knowledge permission, with the untrusted-content marker): by link or key, the
+  same rule a search uses, no other person named, title only if readable.
+- No migration. IAM-05 gained the sentence and the four tests.
+
+**Behaviour change to say in the CHANGELOG.** An existing GitHub/Gitea, Jira or
+Notion source keeps its audience as the fallback, but its documents are now read
+by the mirrored people (and the fallback only where the source cannot tell). A
+person who is a collaborator but has linked no login and shows no email does not
+find a private repository's documents until they link it. Weakened controls: none.
+
+**Tour line.** "Company knowledge now follows GitHub, Gitea, Jira and Notion
+permissions, and you can ask why a document does not show up."
+
+**Needs the user.** Live checks against real GitHub/Gitea/Jira/Notion need a read
+token each, entered in Admin → Knowledge (never in chat). Unverified live: Jira's
+`user/permission/search` parameters on Cloud, Notion's `/users` email capability.
+
+## Session I (Basalt engine)
+
+### I. Basalt engine (experimental): pushed
+
+Tour line: **Basalt, an engine for NVIDIA Blackwell GPUs (experimental).** Admin → Models can run a model on Basalt
+(github.com/jesdga95/basalt, MIT): its own `.basalt` packs on one RTX 50, RTX PRO 6000 Blackwell or DGX Spark GPU, the experts that
+do not fit in RAM. The form refuses every other GPU and says which one it found. Never run by Arena's makers: their hosts have no
+Blackwell GPU.
+
+CHANGELOG, Added:
+- Basalt (`basalt` feature, `engineKind: basalt`), experimental: one `basalt serve` a model, run by the shared supervisor through
+  Arena's launcher (`services/basalt/serve.py`), in `arena-basalt` (built only by name from Basalt's pinned release 0.11.0,
+  archive checked against its SHA-256: `./arenactl build --with basalt --services basalt`; left out of builds and bundles
+  otherwise). Capabilities: managed, no tensor parallelism, no sleep, no copies, experts spill to RAM, cuda backend gated on compute
+  capability 12.x, format `basalt` (the library lists `.basalt` packs, a pack in parts by its first). Docker, Podman and Helm
+  (`basalt.enabled`, `basalt.fake`); the fake engine answers on any GPU for the parity tests.
+- The model API: `GET /api/admin/models/library/packs`.
+- The advice and the save refuse a GPU that is not an NVIDIA GPU of compute capability 12.x (Hopper, Ada, Ampere and the data
+  centre Blackwell 10.x included), a model on more than one GPU, a file that is not a pack of the library, and more than 64 answers
+  at once. No memory estimate for a pack: Basalt's header is not read here.
+- `arenactl`: the experimental engines' images are one list (`BY_NAME`: DeepInfer, Basalt).
+
+Weakened controls: none. The engine key reaches Basalt as a file of mode 0600 (`--api-key-file`; Basalt takes its key on its
+command line only), in a folder of mode 0700 removed with the server.
+
+### What is proven, and what is not
+
+Proven here (a host with an RTX 3090, compute capability 8.6, which Basalt cannot run on):
+- xUnit `BasaltTests`: the kind and its capabilities, its arguments, the packs of the library, the gate (RTX 3090, Ada, Hopper,
+  B200 and an unknown GPU are refused; RTX 5090, RTX PRO 6000 Blackwell and GB10 pass; a machine with no Blackwell names every GPU it
+  has), one GPU, 1 to 64 answers, and the metrics' names.
+- `tests/deploy/test_basalt_launcher.py`: the launcher's arguments, and the real launcher in front of a fake `basalt serve`
+  (`tools/fake-vllm/basalt`): the key's file (mode 0600, gone with the server), /health without the key, /v1/* with it, the
+  `basalt_*` metrics, no key on any command line. The image's pins. `check-chart.py` and the supervisor, arenactl and runtime
+  parity tests.
+- Vitest `engine-api.test.ts`: the kind in the form.
+
+Not run: Basalt itself, its image build (nothing was downloaded: the release archive is 111,094,181 bytes for linux-x64, and
+needs a yes), a `.basalt` pack (sizes are on each model's page at Basalt, not measured), the model dialog against a live
+library (the other web tests could not run here: this checkout's node_modules is out of step with package.json).
+
+Read in Basalt's README, docs (api, metrics, running, configuration, model-file) and release.json at v0.11.0, not run:
+- `/health` answers 200 (with `"loaded": false` while loading) or, with `--health-loading 503`, 503; the launcher sets 503.
+- `/metrics?format=prometheus` (or `Accept: text/plain`) gives `basalt_requests_running`, `basalt_requests_waiting`,
+  `basalt_request_slots`, `basalt_kv_cache_used_tokens` and, for models with an elastic KV, `basalt_kv_cache_capacity_tokens`. The
+  docs say `--api-key` guards `/v1/*`; whether `/metrics` asks for the key is not said: the app sends it.
+- Tool calls: yes (grammar-held, OpenAI and Anthropic styles, `--no-grammar` to turn it off).
+- Embeddings: **no `/v1/embeddings` in its route list**; not needed (Arena's own embedder serves them).
+- Prompt cache reporting: **not verified**. The docs describe a conversation cache and checkpoints, and its totals count
+  cache hits for pricing, but no `cached_tokens` in usage and no prefix-cache hit figure in `/metrics` were found; the app shows
+  none for Basalt (`PrefixCache: false`).
+- `.basalt` pack licences: **not verified**. Basalt's code is MIT (with Strata MIT, ggml MIT, Infernix and NInfer Apache-2.0 inside
+  it: its `THIRD_PARTY_LICENSES`); each pack is a conversion of a model that has its own licence on its card (Qwen, DeepSeek,
+  Tencent, Google, Mistral, Meta and others), and `.basalt` packs of other makers (community STQ packs) have none stated that
+  was read. Read the card before each download. The Python packages of the image (its `uv.lock`) are not in
+  THIRD-PARTY-NOTICES: their licences were not read.
+- Unverified build assumptions: uv 0.14.0 on PyPI; `nvcr.io/nvidia/cuda:13.4.3-runtime-ubuntu24.04` (the tag Basalt's own
+  Dockerfile uses; its archive is built on CUDA 13.0.2); `uv sync --frozen` in the archive's folder; the archive's top folder
+  (`--strip-components=1`); `--gpu` taking nvidia-smi's number; `--alias`, `--totals-file none`, `--api-key-file` and
+  `--health-loading` as the configuration page names them.
+
+## Session D, A, B, E (trusted answers)
+
+### D. Retrieval quality: pushed
+
+- **What.** Company knowledge (`search_knowledge`, plugins, flows) is searched by meaning and by words together: BM25 over
+  Postgres full-text (generated `Search`/`TitleSearch` columns, migration `KnowledgeFullText`), fused by rank. Optional
+  reranker (`Knowledge:RerankUrl`, any /v1/rerank; off by default). Links between a source's documents
+  (`knowledge_links`, rebuilt after a sync that changed documents) come back as `related` in the search result, readers-checked.
+  Six settings under Knowledge (Hybrid, WordsWeight, Rerank*).
+- **Measured.** `docs/measurements/knowledge-retrieval.md`: section recall@6 0.893 (vector) to 0.965 (hybrid) to 0.983 (+ reranker),
+  with the caveat that the questions quote the docs.
+- **Upgrade.** The migration adds stored generated columns to `knowledge_documents` and `knowledge_chunks`: Postgres rewrites those
+  tables on upgrade (time grows with the number of passages). Test: `KnowledgeHybridTests` (old rows found after upgrade).
+- **Reranker weights.** No download: `bge-reranker-v2-m3-Q8_0.gguf` (636 MB) is already in `~/llm-models/rerank`. Serving it as a
+  module (compose service) is not done; it needs a yes.
+- **Pre-existing failure.** `SettingsCoverageTests.Every_option_the_app_binds...`: `Engine:AskMilliseconds` has no setting (from the base commit).
+- **Tour text.** "Search finds names and codes, not only meaning: company knowledge is searched by meaning and by words, and
+  answers come with the documents linked to them."
+- **Changelog lines.** Added: hybrid (BM25 + vector) company knowledge search, optional reranker, links between company documents,
+  `related` in `search_knowledge`, Knowledge settings, retrieval eval (`evals/run_knowledge_retrieval.sh`).
+
+### A. Trust layer: pushed
+
+- **What.** `knowledge_trust` (owner, verified at/by, review by; own table so a re-sync never loses it) and `knowledge_reports`
+  (one nightly report a day). `PUT /api/admin/knowledge/documents/{id}/trust` (knowledge.edit, audited), `GET /api/admin/knowledge/report[?day=]`,
+  documents list carries owner/verified/review. `search_knowledge` results carry `status` (verified / stale / review overdue /
+  unverified), `owner`, `last_verified`, `age_days`, `review_by`; the tool text tells the model to name age when not verified.
+  Settings: `Knowledge:TrustedOnly` (default off), `Knowledge:VerifiedWithinDays` (365).
+- **Control.** GOV-14 with test `KnowledgeTrustTests` (release session: renumber if another session also took GOV-14).
+- **Open.** No admin UI yet for setting owner/review (API only; the Admin → Knowledge document list in `src/web` does not show the
+  new fields). Duplicates are identical text only. Only new tables, so no upgrade test needed.
+- **Tour text.** "Every answer from company documents says who owns the source and when it was last checked; set 'verified only'
+  and it answers from nothing else."
+- **Changelog lines.** Added: document owner, last-verified and review-by; status and age in answers; "answer only from verified
+  documents" setting; nightly stale/duplicate report; control GOV-14.
+
+### B. Grounded answers: pushed (without the measurement and the panel)
+
+- **What.** `AnswerSources`/`ClaimCheck` (`src/Llm.Api/Knowledge/ClaimCheck.cs`): `GET /api/chat/conversations/{id}/messages/{message}/sources`
+  (sources of an answer with document id, version, read-on day, status, owner) and `POST .../check` (the answer's own model lists claims
+  and quotes the supporting line; the app accepts a claim only when the quote is found word for word in that source). Search results
+  now carry `document_id`, `version`, `synced_at`. `Knowledge:RequireSource` ("no source, no answer"): instruction to the model, a
+  stronger "no source" note when nothing is found. This is an instruction plus an after-the-fact check, not a block: a model may still
+  answer from memory.
+- **The "v7.4 grounded review" is code-specific**, not reusable as is; what is reused is its idea (a finding counts only on a quote
+  that is verifiably in the file).
+- **Not done.** (1) The unsupported-claim rate before/after is **not measured**: it needs a chat model answering the question set
+  with and without the mode (a throwaway person with credit, as `run_tool_modes.py` does); the check is ready to count it. (2) No sources
+  panel in the web UI yet (API only). (3) The check is not run automatically on each answer.
+- **Tour text.** "Ask 'which sources?': every answer from company documents lists them with the version of each, and a check
+  shows which claims the sources really say."
+- **Changelog lines.** Added: answer sources with document version, claim-to-passage check, "No source, no answer" setting.
+
+### E. Knowledge-gap report: pushed
+
+- **What.** `knowledge_questions` (question, passages holding its words; no person), `knowledge_hits` (a document's finds per day),
+  `knowledge_asks`. `GET /api/admin/knowledge/gaps` (unanswered questions, answers rated down by source and reason, documents never found,
+  asks), `POST /api/knowledge/ask-owner`, `POST /api/admin/knowledge/gaps/asks/{id}/answered`, `POST /api/admin/knowledge/gaps/triage`
+  (Laya workflow `knowledge-gaps`, four choices). Setting `Knowledge:QuestionDays` (90). Control **GOV-15** with test `KnowledgeGapTests`
+  (renumber if another session also took GOV-15). New tables only: no upgrade test.
+- **Not done / not verified.** No admin page in `src/web` (API only). The owner is not notified by mail or in the app: the ask is recorded
+  and audited and shows in the report. The Laya triage call is written to the module's documented API but not run against a real laya
+  module here. "Rated down by source" reads each rated chat's messages (up to 300 ratings in the period).
+- **Tour text.** "What your documents do not know: the questions nobody could answer, the documents nobody finds, and a button to ask the owner."
+- **Changelog lines.** Added: knowledge-gap report, ask the owner, Laya triage of unanswered questions, `Knowledge:QuestionDays`, control GOV-15.

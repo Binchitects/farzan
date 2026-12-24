@@ -642,6 +642,36 @@ export const topics = {
     manual: { doc: 'chat', section: 'memory' },
   },
 
+  decisions: {
+    title: 'Decisions',
+    about: 'The decision log: what was decided, and why. Decisions from your meetings and rooms are drafted here for you to confirm; the chat finds them when you ask what was decided about something, and says when.',
+    parts: [
+      { name: 'Confirm these?', text: 'Decisions drafted from a meeting\'s minutes (when the meeting is ready) or from a room (when you ask: **Draft decisions** in the room). They are yours and read by no answer until you press **Confirm**; **Not a decision** forgets one.' },
+      { name: 'Log a decision', text: 'What was decided, and why if you know. It stays yours, as a memory of the kind decision (it shows in Memory too).' },
+      { name: 'A decision', text: 'Its words, when it was decided, and what it came from (a meeting or room links to it while you may still open it). Those who keep the company\'s knowledge can **Share with the company**: everyone then reads it, and it counts toward the company\'s memory limit.' },
+    ],
+    tasks: [
+      { title: 'Ask what was decided', steps: ['In a chat, ask "what did we decide about the billing database?".', 'The model looks in the log (**find_decisions**) and answers with the decision and its date.'] },
+      { title: 'Keep the decisions of a meeting', steps: ['Open **Decisions** after the meeting is ready.', 'Read each draft and press **Confirm**, or **Not a decision**.'] },
+    ],
+    manual: { doc: 'chat', section: 'memory' },
+  },
+
+  incidents: {
+    title: 'Incidents',
+    about: 'Incident memory: what happened, what caused it and what fixed it. Paste an alert or a ticket to find a similar past incident, and have a postmortem drafted for you to edit and sign. The chat does the same (find_similar_incidents, draft_postmortem).',
+    parts: [
+      { name: 'Has this happened before?', text: 'Paste an alert or a ticket: the nearest incidents you may read come back with their cause, fix, date and whether their postmortem is signed. A postmortem that is only a draft is marked so.' },
+      { name: 'Log an incident', text: 'Title, severity, what was seen, and the cause and fix when known. It stays yours. Never write secrets in it.' },
+      { name: 'An incident', text: 'Mark it resolved, then **Draft the postmortem**: a model writes it from what you recorded only ("Not known" where you did not say, no one blamed). It is a draft until you read it, edit it and press **Sign it**. A signed postmortem is changed only after **Reopen**. Those who keep the company\'s knowledge can **Share with the company** a signed one.' },
+    ],
+    tasks: [
+      { title: 'Look up an alert', steps: ['Open **Incidents** and paste the alert into **Has this happened before?**.', 'Read the nearest incidents: their cause and fix may be yours.'] },
+      { title: 'Write a postmortem', steps: ['Log the incident and mark it **resolved**.', 'Press **Draft the postmortem**, read and edit it, then **Sign it**.'] },
+    ],
+    manual: { doc: 'chat', section: 'incident-memory' },
+  },
+
   meetings: {
     title: 'Meetings',
     about: 'Meetings recorded in the browser or uploaded, made into who said what, the minutes (a summary, the decisions, the action items) and a reminder for each action item on its day. Each meeting is its owner\'s.',
@@ -1034,7 +1064,7 @@ export const topics = {
       { name: 'Working hours', text: 'Other models kept loaded at some hours: a small fast one by day, the big one at night.' },
       { name: 'Other servers and providers', text: 'Another machine\'s OpenAI-compatible engine, or a provider\'s API (OpenAI, Anthropic, Gemini, OpenRouter...) with the company\'s key: their models the gateway serves beside these, to the chat, API keys and Code Arena.' },
       { name: 'Find on Hugging Face', text: 'Search GGUF models for llama.cpp (**Chat**) or snapshots for vLLM and SGLang (**Snapshots**), see whether they fit this machine, and download them into the library. **Downloads** shows the progress.' },
-      { name: 'Add a model', text: 'One dialog for every kind: choose a file from the model library or a model the speech server has, and it is taken as what it is (a chat, picture, video or speech model), which you can change. A chat model has an **Engine** (llama.cpp, vLLM, SGLang, LMDeploy, Strata, FreeToken or Ollama; one that does not run here is disabled, saying why) and its **File or model** in that engine\'s form: a GGUF file for llama.cpp, Strata and Ollama, a Hugging Face snapshot for vLLM, SGLang and LMDeploy, either for FreeToken. **DeepInfer** is experimental, runs DeepSeek-V4.1-Flash alone on NVIDIA SM100 GPUs, and has never been run by Arena\'s makers. Its form shows what fits this machine, and for a snapshot how its precision runs on its GPUs (an FP4 one is widened as it is read on Hopper and Ampere, and runs natively on Blackwell). **Edit** on a card opens the same dialog.' },
+      { name: 'Add a model', text: 'One dialog for every kind: choose a file from the model library or a model the speech server has, and it is taken as what it is (a chat, picture, video or speech model), which you can change. A chat model has an **Engine** (llama.cpp, vLLM, SGLang, LMDeploy, Strata, FreeToken or Ollama; one that does not run here is disabled, saying why) and its **File or model** in that engine\'s form: a GGUF file for llama.cpp, Strata and Ollama, a Hugging Face snapshot for vLLM, SGLang and LMDeploy, either for FreeToken. **DeepInfer** is experimental, runs DeepSeek-V4.1-Flash alone on NVIDIA SM100 GPUs, and has never been run by Arena\'s makers. **Basalt** is experimental too: its own .basalt packs on one NVIDIA Blackwell GPU (compute capability 12.x), never run by Arena\'s makers; the form refuses any other GPU. Its form shows what fits this machine, and for a snapshot how its precision runs on its GPUs (an FP4 one is widened as it is read on Hopper and Ampere, and runs natively on Blackwell). **Edit** on a card opens the same dialog.' },
       { name: 'Advanced', text: 'In a vLLM, SGLang or LMDeploy model\'s form: its **Tool calls parser** and **Reasoning parser**. **Automatic** chooses them by its family (Qwen, Llama, gpt-oss, DeepSeek, GLM, Kimi, Mistral...), each engine by its own names; without one the engine refuses tools or answers them as text, and the thinking lands in the answer. When its engine has none for its family, the form says so: turn Tools off for it or use another engine. Strata, FreeToken and Ollama read both themselves.' },
     ],
     tasks: [
@@ -1133,6 +1163,7 @@ export const topics = {
       { name: 'Controls', text: 'Each control: what meets it in Arena, the clauses it serves, its checks, where it is documented, the tests that prove it in every release, and the company\'s part.' },
       { name: 'Attest', text: 'Says the company\'s part is done, with what and where its proof is. Kept with your name and the date, and in the audit log; it counts for a year. Needs the Compliance officer role (or Owner).' },
       { name: 'Access reviews', text: 'Who holds privileged access and the accounts unused for long, each kept or revoked; a new one starts by itself every quarter. **Start a review** starts one now.' },
+      { name: 'Questionnaires', text: 'A customer\'s CAIQ, SIG or own spreadsheet answered from the controls and the policies in force: upload it, **Draft the answers**, read each with its evidence, **Approve** what is right and write what nothing covers. The file you download holds only the answers someone approved.' },
       { name: 'Data requests', text: 'People\'s requests about their data (a copy, a correction, restriction, objection, erasure), each due within a month: answer it, restrict their processing, erase everything (with a certificate), or refuse with the reason.' },
       { name: 'Security alerts and incidents', text: 'What the app noticed (many failed sign-ins, an admin role given, many exports, a failed or late backup), each raised once to every admin; open an incident from one, or by hand.' },
       { name: 'Download evidence', text: 'One zip: the controls, every check\'s result, the attestations, the settings (no secret), who holds an administrative permission, the access reviews, the audit log\'s chain and its last 90 days by action. Each download is audited.' },

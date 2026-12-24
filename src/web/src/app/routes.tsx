@@ -48,6 +48,8 @@ export const routes: RouteObject[] = [
           { path: 'skills', ...lazy(() => import('@/pages/skills').then((m) => ({ Component: m.SkillsPage }))) },
           { path: 'checklists', ...lazy(() => import('@/pages/checklists').then((m) => ({ Component: m.ChecklistsPage }))) },
           { path: 'memory', ...lazy(() => import('@/pages/memory').then((m) => ({ Component: m.MemoryPage }))) },
+          { path: 'incidents', ...lazy(() => import('@/pages/incidents').then((m) => ({ Component: m.IncidentsPage }))) },
+          { path: 'decisions', ...lazy(() => import('@/pages/decisions').then((m) => ({ Component: m.DecisionsPage }))) },
           { path: 'meetings', ...lazy(() => import('@/pages/meetings/meetings').then((m) => ({ Component: m.MeetingsPage }))) },
           { path: 'meetings/:id', ...lazy(() => import('@/pages/meetings/meeting').then((m) => ({ Component: m.MeetingPage }))) },
           { path: 'live', ...lazy(() => import('@/pages/live').then((m) => ({ Component: m.LivePage }))) },

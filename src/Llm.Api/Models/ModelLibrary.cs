@@ -17,6 +17,9 @@ public sealed record LibraryFile(string Path, long Size, int Parts);
 /// </summary>
 public sealed record LibrarySnapshot(string Path, string Repo, string Revision, long Size, bool Complete, string? Why, IReadOnlyList<string> Architectures);
 
+/// <summary>A Basalt pack (`.basalt`) in the library: its first part (`NAME-01.basalt`, or the one file), the size of all its parts and their number.</summary>
+public sealed record LibraryPack(string Path, long Size, int Parts);
+
 /// <summary>A file of the library and what it is.</summary>
 public sealed record LibraryEntry(LibraryFile File, ModelProfile Profile);
 
@@ -58,6 +61,53 @@ public sealed partial class ModelLibrary(IOptions<EngineOptions> options)
             entries.Add(new LibraryEntry(new LibraryFile(relative, size, expected), Annotate(relative, profile)));
         }
         return entries;
+    }
+
+    /// <summary>
+    /// The Basalt packs in the library: a pack is one `.basalt` file, or parts `NAME-01.basalt`, `NAME-02.basalt`... of which the
+    /// first is the one Basalt is given (it finds the others beside it); a part without its first is not listed.
+    /// </summary>
+    public IReadOnlyList<LibraryPack> Packs()
+    {
+        var root = options.Value.LibraryDir;
+        if (!Directory.Exists(root))
+        {
+            return [];
+        }
+        var packs = new List<LibraryPack>();
+        foreach (var path in Enumerate(root, 0, "*.basalt").Order(StringComparer.Ordinal))
+        {
+            var part = PackPart().Match(path);
+            if (part.Success && part.Groups[1].Value != "01")
+            {
+                continue;
+            }
+            var parts = part.Success ? PackParts(path) : [path];
+            packs.Add(new LibraryPack(System.IO.Path.GetRelativePath(root, path).Replace('\\', '/'), parts.Sum(f => new FileInfo(f).Length), parts.Count));
+        }
+        return packs;
+    }
+
+    /// <summary>A Basalt pack by its relative path (the one file or its first part), or null.</summary>
+    public LibraryPack? Pack(string relative) =>
+        relative.EndsWith(".basalt", StringComparison.OrdinalIgnoreCase) && !relative.StartsWith('/') && Contains(relative)
+            ? Packs().FirstOrDefault(p => p.Path == relative)
+            : null;
+
+    /// <summary>The parts of a pack that comes in parts, from its first on: NAME-01, NAME-02... while the next is there.</summary>
+    private static List<string> PackParts(string first)
+    {
+        var parts = new List<string> { first };
+        for (var n = 2; n < 100; n++)
+        {
+            var next = PackPart().Replace(first, $"-{n.ToString("00", CultureInfo.InvariantCulture)}.basalt");
+            if (!File.Exists(next))
+            {
+                break;
+            }
+            parts.Add(next);
+        }
+        return parts;
     }
 
     /// <summary>A file of the library by its relative path, or null.</summary>
@@ -215,12 +265,12 @@ public sealed partial class ModelLibrary(IOptions<EngineOptions> options)
         return profile;
     }
 
-    private static IEnumerable<string> Enumerate(string dir, int depth)
+    private static IEnumerable<string> Enumerate(string dir, int depth, string pattern = "*.gguf")
     {
         IEnumerable<string> here;
         try
         {
-            here = [.. Directory.EnumerateFiles(dir, "*.gguf")];
+            here = [.. Directory.EnumerateFiles(dir, pattern)];
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
@@ -245,7 +295,7 @@ public sealed partial class ModelLibrary(IOptions<EngineOptions> options)
         }
         foreach (var d in subdirs)
         {
-            foreach (var f in Enumerate(d, depth + 1))
+            foreach (var f in Enumerate(d, depth + 1, pattern))
             {
                 yield return f;
             }
@@ -254,4 +304,7 @@ public sealed partial class ModelLibrary(IOptions<EngineOptions> options)
 
     [GeneratedRegex(@"-(\d{5})-of-(\d{5})\.gguf$")]
     private static partial Regex SplitPart();
+
+    [GeneratedRegex(@"-(\d{2})\.basalt$", RegexOptions.IgnoreCase)]
+    private static partial Regex PackPart();
 }
