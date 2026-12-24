@@ -38,11 +38,16 @@ class _Attention(nn.Module):
         self.to_out = nn.ModuleList([nn.Linear(width, width)])
 
     def forward(self, x, context):
-        def split(t):
-            return t.unflatten(-1, (self.heads, -1)).transpose(1, 2)
+        def heads(*parts):
+            # The weights were taught with these side by side, then dealt out to the heads: each head's share holds its own
+            # part of every one. (Split one by one instead, every weight still has a place, and what comes out is wrong.)
+            return [p.transpose(1, 2) for p in torch.cat(parts, dim=-1).unflatten(-1, (self.heads, -1)).chunk(len(parts), dim=-1)]
 
-        out = F.scaled_dot_product_attention(split(self.to_q(x)), split(self.to_k(context)), split(self.to_v(context)))
-        return self.to_out[0](out.transpose(1, 2).flatten(2))
+        if context is x:
+            q, k, v = heads(self.to_q(x), self.to_k(x), self.to_v(x))
+        else:
+            (q,), (k, v) = heads(self.to_q(x)), heads(self.to_k(context), self.to_v(context))
+        return self.to_out[0](F.scaled_dot_product_attention(q, k, v).transpose(1, 2).flatten(2))
 
 
 class _Gelu(nn.Module):

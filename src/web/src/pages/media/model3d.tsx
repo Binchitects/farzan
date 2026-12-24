@@ -104,7 +104,7 @@ export function RefineModel3d({ config, item }: { config: MediaConfig; item: Med
       <div>
         <h3 className="text-sm font-medium">Refine its shape</h3>
         <p className="text-sm text-muted-foreground">
-          Finer edges and surfaces, as the picture it was made of shows them; its size and colours stay. A new model is made beside this one, in about {minutes} min.
+          Finer edges and surfaces, as the picture it was made of shows them; its size and colours stay. It does most for a coarse model; one already detailed may change in places. A new model is made beside this one, in about {minutes} min.
         </p>
       </div>
       {refiners.length > 1 && <Segmented label="With" value={model.name} onChange={setChosen} options={refiners.map((r) => ({ value: r.name, label: r.name }))} />}

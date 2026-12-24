@@ -246,7 +246,10 @@ and adds it as any 3D model.
 With one there, a 3D model opened in the gallery has **Refine its shape**, and the
 Media Builder Graph has the node **Refine a 3D model**. It goes by the picture the
 model was made of (for one refined before, the picture the first was made of), or
-by another you choose: the same thing, seen whole from its front. A model made
+by another you choose: the same thing, seen whole from its front. It does most for a
+coarse model, as TripoSR makes: clean panels, joints and hands where there were lumps.
+One of TripoSG's is detailed already: some parts come out finer, and others, a face
+above all, may come out different. A model made
 from words keeps only the small picture it is shown with, and is refined from that.
 The new model is kept beside the first, in the same place and size and with its
 colours. A picture of something else is refused: what comes out is then another
