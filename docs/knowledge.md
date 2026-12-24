@@ -554,3 +554,12 @@ that mean something, because a search by meaning always returns its nearest pass
 (`{question, document}`) sends a question to the document's owner (or, with none, to the admins; audited), and the admins mark
 it answered. `POST /api/admin/knowledge/gaps/triage` has Laya sort the unanswered questions into missing document, outdated
 document, unclear question or out of scope (when the laya module runs).
+
+## In the web app
+
+- **Admin → Knowledge → a source's Documents:** each document shows its owner and whether it is verified, unverified or past its review day; the pencil
+  (knowledge edit permission) sets the owner and review-by day and marks it verified now.
+- **Admin → Knowledge → Gaps and upkeep:** the unanswered questions (and, with the laya module, "Sort with Laya"), the sources behind answers rated down,
+  documents never found, questions sent to owners (Mark answered), and the nightly upkeep numbers (never verified, stale, past review, no owner, identical documents).
+- **Under a chat answer from company documents:** the book button lists its sources with their versions and status, "Check the claims" runs the
+  claim-to-passage check, and "Ask the owner" sends a question about a source.

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileSignature, Search, Share2, Siren, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useLocation } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Badge } from '@/components/ui/badge'
@@ -110,7 +111,9 @@ function IncidentCard({ i, log, onChanged }: { i: Incident; log: IncidentLog; on
 export function IncidentsPage() {
   const queryClient = useQueryClient()
   const view = useQuery(incidentsQuery)
-  const [form, setForm] = useState({ title: '', severity: 'sev3', symptoms: '', cause: '', fix: '', services: '', sourceRef: '' })
+  // Sent here from a security incident: its facts start the form.
+  const from = (useLocation().state ?? {}) as Partial<{ title: string; severity: string; symptoms: string; sourceRef: string }>
+  const [form, setForm] = useState({ title: from.title ?? '', severity: from.severity ?? 'sev3', symptoms: from.symptoms ?? '', cause: '', fix: '', services: '', sourceRef: from.sourceRef ?? '' })
   const [alertText, setAlertText] = useState('')
   const [similar, setSimilar] = useState<Incident[] | null>(null)
   const changed = () => queryClient.invalidateQueries({ queryKey: incidentsQuery.queryKey })

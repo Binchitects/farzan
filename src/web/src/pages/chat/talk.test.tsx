@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { ChatConfig, Conversation } from './types'
 import { tuning } from './voice'
 
@@ -130,6 +130,8 @@ function backend(extra: Parameters<typeof fakeApi>[1] = {}) {
     ...extra,
   })
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('talk', () => {
   it('a spoken question is answered aloud from its first sentence, and speaking over the answer stops it', async () => {

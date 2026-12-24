@@ -65,8 +65,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
   New control **DAT-11** with its test. Docs: docs/chat.md "Incident memory".
 - **Measured.** `docs/measurements/incidents.md`: words-only lookup 15/16 first, 15/16 in three, on 16 alerts I labelled myself
   (a sanity check). The by-meaning path is not measured (no embedder in the test host).
-- **Open.** (1) A ticket is pasted, not fetched: no connector pulls it by link yet. (2) No link to the GRC security-incident
-  register (an incident logged there could offer "start the postmortem"). (3) Not drafted from a chat or room automatically: the
+- **Open.** (1) A ticket is pasted, not fetched: no connector pulls it by link yet. (2) ~~No link to the GRC security-incident register~~: done, a security incident's page links to Incidents with its title, summary and severity in the link's state (not its address). (3) Not drafted from a chat or room automatically: the
   person asks for it. (4) Company incidents are not capped (decisions are), nothing needed so far.
 - **Tour text.** "Incidents: paste an alert and see whether it has happened before, with the cause and the fix. After it is resolved,
   one press drafts the postmortem; you read it, edit it and sign it."
@@ -93,7 +92,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Measured.** `docs/measurements/questionnaires.md`: on controls only, words only, 18/20 first on questions I tuned on, **8/8 on 8
   questions written afterwards**, 0/4 false finds on questions nothing covers. Small hand-labelled sets I wrote; the wording of the
   model's answer is not measured.
-- **Open.** (1) By words only: the embedder could join the lookup. (2) The export does not keep the customer's formatting or
+- **Open.** (1) By words only. The embedder could join the lookup, but its similarity threshold must be measured on the real embedder first (the test host has none); do it on a live host with a labelled set before shipping. (2) The export does not keep the customer's formatting or
   merged cells. (3) Policies are read only when the company has approved a version (a fresh install answers from controls only).
   (4) A "Yes/No" style column is not filled apart from the answer column. (5) No retention for questionnaires (kept until deleted).
 - **Tour text.** "Questionnaires: upload a customer's security sheet, get every answer drafted from your controls and policies with
@@ -271,3 +270,39 @@ Read in Basalt's README, docs (api, metrics, running, configuration, model-file)
   module here. "Rated down by source" reads each rated chat's messages (up to 300 ratings in the period).
 - **Tour text.** "What your documents do not know: the questions nobody could answer, the documents nobody finds, and a button to ask the owner."
 - **Changelog lines.** Added: knowledge-gap report, ask the owner, Laya triage of unanswered questions, `Knowledge:QuestionDays`, control GOV-15.
+
+### Flaky test: admin/knowledge.test.tsx
+
+Cause found by reproducing under CPU load (2x cores of busy loops): the form tests typed hundreds of characters key by key into a
+heavy dialog, so "adds SharePoint" and "adds an S3 bucket" passed in 2 s idle and ran past the 15 s timeout when the machine was busy.
+Fix: long fields are pasted at once (`fill` helper); no retries, no longer timeout. 10 consecutive clean runs under the same load; no
+other test types a string of 70+ characters.
+
+### Follow-up (2026-12-24, after the user's yes)
+
+- **Reranker as a stack module.** `rerank` service in `deploy/docker-compose.yml` under the `knowledge` feature (`deploy/features` line
+  lists `embed rerank`): llama.cpp `--reranking` on bge-reranker-v2-m3 Q8_0, waits for `MODELS_DIR/rerank/bge-reranker-v2-m3-Q8_0.gguf`.
+  **Off by default in the app**: set `Knowledge:RerankUrl` to `http://rerank:8080`. The app does **not** fetch the weights (their
+  Hugging Face repo was not verified here); put the file there by hand. Not done: Helm chart, the installer's file fetch, the offline bundle.
+  The container needs a GPU like `embed` does (`-ngl 99`); change to `-ngl 0` for CPU.
+- **Unsupported-claim measurement** (`docs/measurements/knowledge-grounding.md`, `evals/run_knowledge_grounding.py`): Qwen3-4B, 60+20 questions:
+  unsupported claims 32.8% off, 23.8% with `Knowledge:RequireSource`; it does not stop invention on unanswerable questions (2 vs 5 of 20
+  answers with an unsupported claim). The mode also adds a sentence to the tool's instructions (`KnowledgeTool.RequireSourceText`), and the
+  claim check now compares words only (punctuation and markup ignored).
+- **Changelog line.** Added: reranker module for company knowledge (off until `Knowledge:RerankUrl` is set).
+
+### Flaky chat tests (denied, panel)
+
+Cause: the first test of a file that renders the chat paid for compiling the chat page (markdown, highlighting, maths) inside its own
+15 s timeout (2.7 s against 0.6 s for the next test, idle), so on a busy machine it ran out. Fix: `warmChat` (test/utils) is called in
+a `beforeAll` with its own 60 s limit in the 33 files that render `/chat`. Proof: 3 full web runs (195 files, 1,478 tests) clean at a
+load average over 100; the chat directory clean 3 times. Not proof: with 48 busy loops added on 24 cores (load over 100 from my loops
+alone) the chat tests still time out, because the page is heavy to render; that load is harsher than any real run.
+
+
+### Web pages for owner, sources and gaps (2026-12-24)
+
+- `admin/knowledge.tsx` (owner/verified/review-by per document, link to the gaps page), `admin/knowledge-gaps.tsx` (new, route `/admin/knowledge/gaps`),
+  `chat/answer-sources.tsx` (sources panel, claim check, ask the owner; button in `turns.tsx` for answers that called `search_knowledge`). Tests: vitest
+  for each; `tsc` clean. **Not checked in a running browser** (no stack with the new API here). The old Code Arena client has no sources panel.
+- **Tour text.** "Under each answer from your documents, open its sources: their versions, how fresh each is, and a check of what the answer claims."

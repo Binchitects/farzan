@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import type { AgentWork, ChatConfig, Conversation, Message } from './types'
 
@@ -43,6 +43,8 @@ const task = (details: Message['details']): Conversation => ({
     msg('a2', 't1', 'assistant', { content: 'The sub-agent says: Parser is in src/a.cs:1.' }),
   ],
 })
+
+beforeAll(warmChat, 60_000)
 
 describe("Code Arena's sub-agents", () => {
   it('a task call shows its sub-agent as the chat shows its own: what it was asked, its tool calls and its report', async () => {

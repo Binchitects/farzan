@@ -26,10 +26,10 @@ export async function preloadRoutes(paths: string[]) {
 }
 
 /** The whole app at `path`, with its own query cache so tests never share data. */
-export function renderApp(path: string) {
+export function renderApp(path: string, options: { state?: unknown } = {}) {
   const client: QueryClient = makeQueryClient()
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } })
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const router = createMemoryRouter(routes, { initialEntries: [options.state === undefined ? path : { pathname: path, state: options.state }] })
   const view = render(
     <Providers client={client}>
       <RouterProvider router={router} />
@@ -128,3 +128,9 @@ export function fakeApi(me: Me | null, routes: Record<string, Handler> = {}) {
   })
   return calls
 }
+
+/**
+ * Compiles the chat page (its markdown, highlighting and maths) before a file's first test: the first test of a file would pay for it
+ * inside its own timeout, which a busy machine runs out. Call it in a beforeAll.
+ */
+export const warmChat = () => import('@/pages/chat/chat-page').then(() => undefined)

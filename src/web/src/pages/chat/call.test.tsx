@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import { pageId } from './room-call'
 import type { ChatConfig, Conversation, Message } from './types'
@@ -128,6 +128,8 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'mediaDevices')
   localStorage.removeItem('arena.room.readIn')
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('calls in rooms', () => {
   it('joins the room\'s call, calls the others, shows what was said in the reader\'s language, and sends what is said', async () => {

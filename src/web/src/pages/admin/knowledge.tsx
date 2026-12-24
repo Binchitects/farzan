@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, BookOpen, Cloud, ExternalLink, Files, FileText, FolderOpen, FolderUp, GitBranch, GitFork, Globe, HardDrive, Library, NotebookText, Pencil, PlugZap, Plus, RefreshCw, Rss, Ticket, Trash2, Upload } from 'lucide-react'
+import { Archive, BookOpen, Cloud, ExternalLink, Files, FileText, FolderOpen, FolderUp, GitBranch, GitFork, Globe, HardDrive, Library, NotebookText, Pencil, PlugZap, Plus, RefreshCw, Rss, Search, Ticket, Trash2, Upload } from 'lucide-react'
 import { useId, useRef, useState, type DragEvent } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -75,6 +75,9 @@ interface KnowledgeDocument {
   key: string
   syncedAt: string
   passages: number
+  owner: string | null
+  verifiedAt: string | null
+  reviewBy: string | null
 }
 
 const kinds: Record<Kind, { label: string; icon: typeof Globe }> = {
@@ -138,11 +141,18 @@ export function KnowledgePage() {
         title="Knowledge"
         description="The company's documents the chat searches (Company knowledge, a tool in Admin → Tools), each person only what they may read: GitLab, GitHub and Gitea, Confluence, Jira, Notion, SharePoint and OneDrive, WebDAV, S3 buckets, folders, websites, feeds, and files uploaded here (scans and pictures read by OCR)."
         actions={
-          mayAdd && (
-            <Button onClick={() => setAdding(true)}>
-              <Plus /> Add a source
+          <>
+            <Button variant="outline" asChild>
+              <Link to="/admin/knowledge/gaps">
+                <Search /> Gaps and upkeep
+              </Link>
             </Button>
-          )
+            {mayAdd && (
+              <Button onClick={() => setAdding(true)}>
+                <Plus /> Add a source
+              </Button>
+            )}
+          </>
         }
       />
       <div className="grid gap-4">
@@ -166,7 +176,7 @@ export function KnowledgePage() {
       </div>
       <SourceDialog open={adding} folderRoot={k.folderRoot} onClose={() => setAdding(false)} />
       <SourceDialog key={editing?.id ?? 'none'} open={editing !== null} source={editing ?? undefined} folderRoot={k.folderRoot} onClose={() => setEditing(null)} />
-      <DocumentsDialog source={reading} onClose={() => setReading(null)} />
+      <DocumentsDialog source={reading} may={may.edit} onClose={() => setReading(null)} />
       <FilesDialog source={filing} onClose={() => setFiling(null)} />
     </>
   )
@@ -675,7 +685,8 @@ function SourceDialog({ open, source, folderRoot, onClose }: { open: boolean; so
   )
 }
 
-function DocumentsDialog({ source, onClose }: { source: KnowledgeSource | null; onClose: () => void }) {
+function DocumentsDialog({ source, may, onClose }: { source: KnowledgeSource | null; may: boolean; onClose: () => void }) {
+  const [editing, setEditing] = useState<KnowledgeDocument | null>(null)
   const documents = useQuery({
     queryKey: ['admin', 'knowledge', source?.id, 'documents'],
     queryFn: ({ signal }) => api<KnowledgeDocument[]>(`/api/admin/knowledge/${source!.id}/documents`, { signal }),
@@ -699,12 +710,77 @@ function DocumentsDialog({ source, onClose }: { source: KnowledgeSource | null; 
               ) : (
                 <span className="min-w-0 flex-1 truncate font-mono text-xs">{d.title}</span>
               )}
+              <TrustBadge d={d} />
               <span className="shrink-0 text-xs text-muted-foreground">
                 {d.passages} {d.passages === 1 ? 'passage' : 'passages'}
               </span>
+              {may && (
+                <Button variant="ghost" size="icon-sm" className="size-7" onClick={() => setEditing(d)} aria-label={`Owner and review of ${d.title}`}>
+                  <Pencil />
+                </Button>
+              )}
             </li>
           ))}
         </ul>
+        {editing && <TrustDialog key={editing.id} source={source!} doc={editing} onClose={() => setEditing(null)} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** What the document says of its upkeep: its owner and when it was last checked. */
+function TrustBadge({ d }: { d: KnowledgeDocument }) {
+  const overdue = d.reviewBy !== null && d.reviewBy < new Date().toISOString().slice(0, 10)
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {d.owner && <span className="max-w-32 truncate text-xs text-muted-foreground" title={`Owner ${d.owner}`}>{d.owner}</span>}
+      {overdue ? <Badge variant="destructive">review overdue</Badge> : d.verifiedAt ? <Badge variant="success">verified {ago(d.verifiedAt)}</Badge> : <Badge variant="secondary">unverified</Badge>}
+    </span>
+  )
+}
+
+/** Owner, last verified and review by of one document (what answers say about how far to trust it). */
+function TrustDialog({ source, doc, onClose }: { source: KnowledgeSource; doc: KnowledgeDocument; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [owner, setOwner] = useState(doc.owner ?? '')
+  const [reviewBy, setReviewBy] = useState(doc.reviewBy ?? '')
+  const save = useMutation({
+    mutationFn: (verified?: boolean) =>
+      api(`/api/admin/knowledge/documents/${doc.id}/trust`, { method: 'PUT', body: { owner, reviewBy, ...(verified === undefined ? {} : { verified }) } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'knowledge', source.id, 'documents'] })
+      toast.success('Saved')
+      onClose()
+    },
+  })
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Owner and review</DialogTitle>
+          <DialogDescription>{doc.title}. Answers say who owns a document and how long ago it was checked, and can be limited to checked ones (Settings → Knowledge).</DialogDescription>
+        </DialogHeader>
+        <Field label="Owner" hint="Who answers questions about it, and keeps it right: an email or a name.">
+          <Input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={320} />
+        </Field>
+        <Field label="Review by" hint="The day it is to be looked at again. Empty: none.">
+          <Input type="date" value={reviewBy} onChange={(e) => setReviewBy(e.target.value)} />
+        </Field>
+        <p className="text-xs text-muted-foreground">{doc.verifiedAt ? `Last verified ${ago(doc.verifiedAt)}.` : 'Never verified.'}</p>
+        {save.error && <Alert variant="destructive">{errorMessage(save.error)}</Alert>}
+        <DialogFooter>
+          {doc.verifiedAt && (
+            <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(false)}>
+              Clear verified
+            </Button>
+          )}
+          <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(true)}>
+            Verified now
+          </Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate(undefined)}>
+            Save
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

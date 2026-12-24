@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { sketchAsks, sketchName } from './sketch-prompts'
 import type { ChatConfig, Conversation } from './types'
 
@@ -81,6 +81,8 @@ function backend() {
     },
   })
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('napkin to app', () => {
   it('a sketch becomes a page, which opens running', async () => {

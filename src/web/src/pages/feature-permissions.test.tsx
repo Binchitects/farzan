@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { admin, fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { admin, fakeApi, member, renderApp, warmChat } from '@/test/utils'
 
 // What a person may not use (Admin → Access) is left out of the pages, not shown to fail with 403.
+beforeAll(warmChat, 60_000)
+
 describe('controls one may not use are hidden', () => {
   it('Home shows the system summary only to one who may see monitoring', async () => {
     const calls = fakeApi({ ...member, permissions: ['people.read'] })

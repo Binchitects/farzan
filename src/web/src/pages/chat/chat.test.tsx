@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Binchitects
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Me } from '@/lib/api'
 import type { AnswerTrace } from '@/pages/admin/traces-api'
-import { admin, fakeApi, member, renderApp } from '@/test/utils'
+import { admin, fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import { waitingText } from './format'
 import type { ChatConfig, Conversation, Message, QueuedMessage } from './types'
@@ -91,6 +91,8 @@ const answered = [
   msg('q1', null, 'user', { content: 'hello there' }),
   msg('a1', 'q1', 'assistant', { content: 'Hi! Here is code:\n\n```python title="hello.py"\nprint("hi")\n```', reasoning: 'Let me think.', thinkingMs: 2300, durationMs: 5000, model: 'Main-Model', promptTokens: 1000, cachedTokens: 400, completionTokens: 200, cost: 0.000288 }),
 ]
+
+beforeAll(warmChat, 60_000)
 
 describe('chat', () => {
   it('shows the scope the chat is locked to, and the person locks it to another with the menu or /scope', async () => {

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from '../chat/live'
 import type { ChatConfig, Conversation } from '../chat/types'
 
@@ -23,6 +23,8 @@ const summary = (id: string, name: string, role: string, more: object = {}) => (
   id, name, description: '', global: false, status: 'active', startsOn: null, dueOn: null, monthlyBudget: null, role, owner: 'Ann',
   mine: true, members: 2, chats: 0, goals: 0, goalsDone: 0, spentThisMonth: 0, updatedAt: '2026-11-01T10:00:00Z', ...more,
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('a chat’s project', () => {
   it('is chosen from the chat’s menu among the projects the person may add to, and taken out again', async () => {

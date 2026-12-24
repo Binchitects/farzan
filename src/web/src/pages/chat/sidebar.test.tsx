@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Binchitects
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { Me } from '@/lib/api'
-import { admin, fakeApi, member, renderApp } from '@/test/utils'
+import { admin, fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import type { AssistantSummary, ChatConfig, Conversation } from './types'
 
@@ -54,6 +54,8 @@ async function openList(me: Me = member, path = '/chat') {
   await within(list).findByRole('link', { name: 'Plan the launch' })
   return list
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('chat list', () => {
   it('a Code Arena session shows as such in the list and on its page, with its folder', async () => {

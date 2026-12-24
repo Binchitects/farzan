@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import type { ChatConfig, Conversation, Message, SharedChat } from './types'
 
@@ -30,6 +30,8 @@ const shared = (over: Partial<SharedChat> = {}): SharedChat => ({
   id: 's1', title: 'Launch date', owner: 'Ann Owner', mine: false, branch: false, sharedAt: '2026-10-01T00:00:00Z', updatedAt: '', currentLeafId: 'a1',
   messages, link: null, conversationId: null, ...over,
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('shared chats', () => {
   it('a shared chat opens read-only, with its files, and forks into the reader’s own chats', async () => {

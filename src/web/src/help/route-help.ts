@@ -74,6 +74,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/admin/tools': 'tools',
   '/admin/plugins': 'plugins',
   '/admin/knowledge': 'knowledge',
+  '/admin/knowledge/gaps': 'knowledge',
   '/admin/data-sources': 'data-sources',
   '/admin/storage': 'storage',
   '/admin/sign-in': 'sign-in',

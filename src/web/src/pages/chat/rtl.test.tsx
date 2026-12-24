@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { readFileSync } from 'node:fs'
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { ChatConfig, Conversation } from './types'
 
 const config: ChatConfig = {
@@ -29,6 +29,8 @@ const conversation: Conversation = {
     { id: 'a1', parentId: 'q1', role: 'assistant', content: answer, attachments: [], createdAt: '', model: 'Main-Model' },
   ] as unknown as Conversation['messages'],
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('right-to-left text in the chat', () => {
   it('lays out the question line by line, the answer block by block, and code left to right', async () => {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { waitFor } from '@testing-library/react'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 
 /** The browser's EventSource, held so the test says what the server sends. */
 class FakeSource {
@@ -18,6 +18,8 @@ class FakeSource {
     this.closed = true
   }
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('the chats change as it happens', () => {
   it("reads the chats' list again when the server says one changed (Code Arena added to it), at once", async () => {

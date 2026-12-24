@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { ChatConfig, Conversation } from './types'
 
 const config: ChatConfig = {
@@ -24,6 +24,8 @@ const conversation: Conversation = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+beforeAll(warmChat, 60_000)
 
 describe('the browser agent', () => {
   it('shows the chat’s browser live, and the person takes it over, clicks, types and hands it back', async () => {
