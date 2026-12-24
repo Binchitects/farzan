@@ -285,6 +285,57 @@ public sealed class GraphTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_3D_model_made_in_a_graph_is_refined_from_its_own_picture_or_the_one_linked_and_the_result_is_the_refined_one()
+    {
+        var library = Directory.CreateTempSubdirectory("graph-");
+        MediaStudioTests.Make3dFiles(library, "triposg", "detailgen3d");
+        var server = new MediaStudioTests.FakeSd();
+        var studio = new MediaStudioTests.FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+            await StatusAssert.Is(HttpStatusCode.Created, await admin.PostAsync("/api/admin/models/3d", new { name = "Finer", engine = "detailgen3d", folder = "studio/detailgen3d" }));
+            var (b, _, _) = await MediaStudioTests.PersonAsync(f);
+            async Task<byte[]> BytesAsync(Guid item) => await (await b.GetAsync($"/api/chat/attachments/{(await MediaStudioTests.ItemAsync(b, item)).GetProperty("attachmentId").GetGuid()}/content")).Content.ReadAsByteArrayAsync();
+            foreach (var linked in new[] { false, true })
+            {
+                List<object> nodes = [Node("m", "make", new { prompt = "a robot", width = "64", height = "64", seed = "7" }), Node("d", "model3d"), Node("f", "refine3d", new { faces = "300000" }), Node("r", "result")];
+                List<object> links = [Link("m", "d"), Link("d", "f"), Link("f", "r")];
+                if (linked)
+                {
+                    nodes.Add(Node("g", "cutout"));
+                    nodes.Add(Node("n", "make", new { prompt = "its front", width = "64", height = "64", seed = "8" }));
+                    links.AddRange([Link("n", "g"), Link("g", "f", "out", "also")]);
+                }
+                var doc = JsonDocument.Parse(Doc([.. nodes], [.. links])).RootElement;
+                var id = (await b.JsonAsync(await b.PostAsync("/api/media/graphs", new { name = "Robot", doc }))).GetProperty("id").GetGuid();
+                var run = await RunAsync(f, b, id);
+                Assert.True(run.GetProperty("status").GetString() == "done", run.GetRawText());
+                Guid Item(string n) => run.GetProperty("nodes").GetProperty(n).GetProperty("items")[0].GetGuid();
+                var asked = studio.Asked.Last(a => a.Path == "/v1/3d/refine").Body!;
+                Assert.Equal(300_000, asked["faces"]!.GetValue<int>());
+                Assert.Equal(await BytesAsync(Item("d")), Convert.FromBase64String(asked["glb"]!.GetValue<string>()));
+                Assert.Equal(await BytesAsync(Item(linked ? "g" : "m")), Convert.FromBase64String(asked["image"]!.GetValue<string>()));
+                if (linked)
+                {
+                    Assert.NotEqual(await BytesAsync(Item("m")), await BytesAsync(Item("g")));
+                }
+                Assert.Equal(Item("f"), Item("r"));
+                Assert.Equal("glTF-finer", System.Text.Encoding.UTF8.GetString(await BytesAsync(Item("r"))));
+            }
+        }
+        finally
+        {
+            library.Delete(true);
+        }
+    }
+
+    [Fact]
     public void A_graph_made_before_a_setting_was_added_makes_what_it_made_and_a_node_that_passes_on_keeps_the_type()
     {
         static GraphNode Make(params (string Key, string Value)[] settings) => new("m", "make", 0, 0, settings.ToDictionary(s => s.Key, s => s.Value));
