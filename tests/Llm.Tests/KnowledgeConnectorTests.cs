@@ -104,6 +104,28 @@ public sealed class KnowledgeConnectorTests(AppFixture app)
     }
 
     [Fact]
+    public async Task The_author_and_last_editor_of_a_Confluence_page_are_found_by_its_subject_only_by_those_who_may_read_it()
+    {
+        var confluence = new FakeConfluence();
+        confluence.Contents.Single(c => c.Id == "101").Author = "alice";
+        confluence.Contents.Single(c => c.Id == "101").Editor = "dave";
+        await using var f = NewApp(confluence);
+        var admin = await AdminAsync(f);
+        var (_, _) = await PersonAsync(f, admin, "alice");
+        var (dave, _) = await PersonAsync(f, admin, "dave");
+        var (carol, _) = await PersonAsync(f, admin, "carol");
+        await AddAsync(admin, new { name = "Wiki", kind = "confluence", location = "https://confluence.test", spaces = "ENG", secret = FakeConfluence.Token });
+
+        var asked = await dave.JsonAsync(await dave.GetAsync($"/api/experts?q={Uri.EscapeDataString("roll back a deploy release tag")}"));
+        var experts = asked.GetProperty("experts").EnumerateArray().ToDictionary(e => e.GetProperty("login").GetString()!);
+        Assert.Equal("author", experts["alice"].GetProperty("evidence")[0].GetProperty("kind").GetString());
+        Assert.Contains("/spaces/ENG/pages/101", experts["alice"].GetProperty("evidence")[0].GetProperty("url").GetString(), StringComparison.Ordinal);
+        Assert.Equal("contributor", experts["dave"].GetProperty("evidence")[0].GetProperty("kind").GetString());
+        // Carol may not view the space: she is told no one.
+        Assert.Empty((await carol.JsonAsync(await carol.GetAsync($"/api/experts?q={Uri.EscapeDataString("roll back a deploy release tag")}"))).GetProperty("experts").EnumerateArray());
+    }
+
+    [Fact]
     public async Task A_Confluence_sync_reads_only_what_changed_drops_what_is_gone_and_keeps_all_when_it_fails_half_way()
     {
         var confluence = new FakeConfluence();

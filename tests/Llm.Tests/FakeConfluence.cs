@@ -44,6 +44,9 @@ public sealed partial class FakeConfluence : HttpMessageHandler
         public string Type { get; init; } = "page";
         public int Version { get; set; } = 1;
         public string? Parent { get; init; }
+        /// <summary>Who wrote the page and who last changed it (usernames of <see cref="People"/>); null: Confluence says nothing.</summary>
+        public string? Author { get; set; }
+        public string? Editor { get; set; }
         public List<string> RestrictUsers { get; } = [];
         public List<string> RestrictGroups { get; } = [];
     }
@@ -116,6 +119,14 @@ public sealed partial class FakeConfluence : HttpMessageHandler
             for (var parent = c.Parent; parent is not null; parent = Contents.Single(x => x.Id == parent).Parent)
             {
                 chain.Insert(0, Contents.Single(x => x.Id == parent));
+            }
+            if (c.Author is not null)
+            {
+                json["history"] = new JsonObject
+                {
+                    ["createdBy"] = UserJson(PersonOf(c.Author), cloud), ["createdDate"] = "2026-01-05T09:00:00.000Z",
+                    ["lastUpdated"] = new JsonObject { ["by"] = UserJson(PersonOf(c.Editor ?? c.Author), cloud), ["when"] = "2026-11-20T09:00:00.000Z" },
+                };
             }
             json["ancestors"] = new JsonArray([.. chain.Select(a => (JsonNode)new JsonObject { ["id"] = a.Id, ["type"] = a.Type, ["title"] = a.Title })]);
             json["restrictions"] = new JsonObject { ["read"] = new JsonObject { ["operation"] = "read", ["restrictions"] = Subjects(c.RestrictUsers, c.RestrictGroups, cloud) } };

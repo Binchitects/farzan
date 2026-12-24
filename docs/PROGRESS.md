@@ -41,8 +41,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Core Intel change.** `issue_list` rows now carry `assignees` (additive).
 - **Measured.** `docs/measurements/experts.md`: ranking precision@1 10/10 on 10 hand-labelled subjects I wrote myself after the
   weights (so a sanity check, not an independent evaluation); counting signs gets 9/10. The searches' own recall is not measured.
-- **Open.** (1) Confluence authors are not read (needs an
-  expand on the page request); GitLab wiki pages have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
+- **Open.** (1) Confluence authors: done (2026-12-24: the page listing also asks for `history` and the last editor; a page's creator is its author, a different last editor a contributor; test in KnowledgeConnectorTests); GitLab wiki pages still have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
   issues each per question), not stored.
 - **Tour text.** "Wiki → People: ask who knows about a payments ledger or a retry policy and get the code owner, the person
   the issues went to and the author of the notes, each with a link. Don't want to be found? One switch."
