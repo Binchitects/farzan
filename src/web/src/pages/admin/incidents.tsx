@@ -234,6 +234,14 @@ export function IncidentPage() {
           </span>
         }
       />
+      {/* What was learned is kept in incident memory (Incidents): the facts go across in the link's state, not its address. */}
+      <Link
+        to="/incidents"
+        state={{ title: i.title, symptoms: i.summary ?? '', severity: { low: 'sev4', medium: 'sev3', high: 'sev2', critical: 'sev1' }[i.severity], sourceRef: `Security incident ${i.id}` }}
+        className="mb-4 inline-flex text-sm text-primary-ink underline-offset-2 hover:underline"
+      >
+        Keep it in incident memory and write its postmortem
+      </Link>
       <div className="grid gap-6">
         {(i.authorityDue || i.peopleDue) && (
           <div className="grid gap-2 rounded-lg border bg-card p-4 text-sm">

@@ -66,4 +66,12 @@ describe('the incidents page', () => {
     renderApp('/incidents')
     expect(await screen.findByRole('button', { name: 'Share with the company: Search stale' })).toBeInTheDocument()
   })
+
+  it('starts the log form from a security incident it was sent from', async () => {
+    fakeApi(member, { 'GET /api/incidents': () => ({ json: base([]) }) })
+    renderApp('/incidents', { state: { title: 'Phishing wave', symptoms: 'Many reports', severity: 'sev2', sourceRef: 'Security incident 1' } })
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Phishing wave')
+    expect(screen.getByRole('combobox', { name: 'Severity' })).toHaveValue('sev2')
+    expect(screen.getByRole('textbox', { name: 'Ticket' })).toHaveValue('Security incident 1')
+  })
 })

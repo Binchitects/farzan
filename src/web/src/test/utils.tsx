@@ -26,10 +26,10 @@ export async function preloadRoutes(paths: string[]) {
 }
 
 /** The whole app at `path`, with its own query cache so tests never share data. */
-export function renderApp(path: string) {
+export function renderApp(path: string, options: { state?: unknown } = {}) {
   const client: QueryClient = makeQueryClient()
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } })
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const router = createMemoryRouter(routes, { initialEntries: [options.state === undefined ? path : { pathname: path, state: options.state }] })
   const view = render(
     <Providers client={client}>
       <RouterProvider router={router} />
