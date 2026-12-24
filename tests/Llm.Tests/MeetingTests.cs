@@ -127,8 +127,14 @@ public sealed class MeetingTests(AppFixture app)
             actions.Select(a => (a.GetProperty("text").GetString(), a.GetProperty("owner").GetString(), a.GetProperty("due").GetString())));
         Assert.Equal([1, 0], actions.Take(2).Select(a => a.GetProperty("speaker").GetInt32()));
         Assert.Contains("meetings", await app.TagsAsync(into: f));
-        var bell = (await ana.JsonAsync(await ana.GetAsync("/api/notifications"))).GetProperty("items").EnumerateArray();
-        Assert.Contains(bell, n => n.GetProperty("title").GetString() == "Minutes ready: Checkout launch");
+        // Said a moment after the minutes are marked ready.
+        async Task<bool> SaidAsync() => (await ana.JsonAsync(await ana.GetAsync("/api/notifications"))).GetProperty("items").EnumerateArray()
+            .Any(n => n.GetProperty("title").GetString() == "Minutes ready: Checkout launch");
+        for (var until = DateTime.UtcNow.AddSeconds(30); !await SaidAsync();)
+        {
+            Assert.True(DateTime.UtcNow < until, "the bell never said the minutes are ready");
+            await Task.Delay(100);
+        }
 
         // Its sound plays from any line (a range of it).
         using var range = new HttpRequestMessage(HttpMethod.Get, $"/api/meetings/{id}/audio");

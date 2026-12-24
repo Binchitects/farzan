@@ -233,6 +233,10 @@ public sealed partial class GpuShare : IDisposable
                     && (gpus is not { Count: > 0 } || !state.Places.TryGetValue(m.Name, out var p) || p.PerGpu.Count == 0 || p.PerGpu.Keys.Any(gpus.Contains))).ToList();
                 if (loading.Count == 0)
                 {
+                    if (said)
+                    {
+                        await ReadSinceAsync(model.Server, DateTimeOffset.UtcNow, ct);
+                    }
                     return;
                 }
                 if (!said)
@@ -246,6 +250,20 @@ public sealed partial class GpuShare : IDisposable
                 return;
             }
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+        }
+    }
+
+    /// <summary>
+    /// A picture or video server's status file says the free memory every 2 s: the one there as a load ends may be from before
+    /// the model took its memory, so the next one is waited for. (The studio server is asked when it is needed.)
+    /// </summary>
+    private async Task ReadSinceAsync(string server, DateTimeOffset since, CancellationToken ct)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        // Its time is in whole seconds: one of a later second was read after.
+        while (media.StatusOf(server) is { } status && status.At.ToUnixTimeSeconds() <= since.ToUnixTimeSeconds() && waited.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
         }
     }
 

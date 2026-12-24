@@ -28,12 +28,21 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
     /// The model to ask as the person: "small" for the model for small steps, a model's name when they may use it, else their
     /// default; or why there is none for them (none, or a rule refuses it).
     /// </summary>
-    public async Task<(string? Model, IResult? Problem)> ModelAsync(AppUser me, string? choice, CancellationToken ct)
+    public async Task<(string? Model, IResult? Problem)> ModelAsync(AppUser me, string? choice, CancellationToken ct, bool sees = false)
     {
         var mine = await policy.ForAsync(me, await models.ListAsync(ct), ct);
         var model = choice == "small" && chat.CurrentValue.SmallModel is { Length: > 0 } small && mine.Models.Any(m => m.Name == small) ? small
             : choice is { Length: > 0 } named && mine.Models.Any(m => m.Name == named) ? named
             : mine.Default?.Name;
+        if (sees && mine.Models.FirstOrDefault(m => m.Name == model) is not { Vision: true })
+        {
+            // A picture goes to a model that sees: the one asked for, else one loaded, else any the person may use.
+            model = mine.Models.Where(m => m.Vision).OrderByDescending(m => policy.Loaded(m.Name, mine.OnEngine)).FirstOrDefault()?.Name;
+            if (model is null)
+            {
+                return (null, AuthEndpoints.Problem(503, "model", "No chat model you may use sees pictures. An administrator can add one, or a vision projector (mmproj) to one that is here, under Admin → Models."));
+            }
+        }
         if (model is null)
         {
             return (null, AuthEndpoints.Problem(503, "model", "No model is there for you to ask."));
@@ -135,7 +144,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
     public async Task<Asked> AskAsync(AppUser me, string question, string? system, string? choice, int maxTokens, string tag, CancellationToken ct,
         IReadOnlyList<JsonObject>? after = null, string? picture = null)
     {
-        var (model, problem) = await ModelAsync(me, choice, ct);
+        var (model, problem) = await ModelAsync(me, choice, ct, sees: picture is not null);
         if (problem is not null)
         {
             return new(null, model, problem);
