@@ -199,7 +199,7 @@ when it last made something **keeps** what it made (shown as *kept*), as long as
 your gallery; change the words of the first node and only what follows is made again. **Run all again**
 ignores what was kept. **Stop** stops after the node being made; run again to go on from there. A node
 that cannot run (nothing joined to a dot it needs, a model you may not use) fails the run and is named;
-the nodes after it are not run. Everything made comes into your gallery. A run costs what its jobs cost;
+what follows from it is not made, and everything that does not need it is. Everything made comes into your gallery. A run costs what its jobs cost;
 the panel says about how long it takes and how much GPU memory the biggest node holds (one node at a time).
 
 A graph is checked when it is saved (kinds, dots, types, circles; at most 150 nodes and 400 lines).

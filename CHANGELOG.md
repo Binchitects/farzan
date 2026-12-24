@@ -15,6 +15,19 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.12.7 (2026-12-24)
+
+### :bug: Bugs fixed
+- A picture or a clip made right after another GPU job could fail ("prompt encoding failed", "diffusion compute failed"): the free GPU memory was read just before a chat model that was loading took the last of it. It is now read again once the model has loaded.
+- A chat model moved off the GPU for a picture, a clip or a 3D model could come back in the middle of the job: Prometheus asked the engine for its figures, and the engine loaded it to answer. Reading a model's figures no longer loads it.
+- A video server already running counted 2 GB of free GPU memory as enough when its work needs far more; it now gets the room it needs.
+- **Find by words** gave a faint mask when the finder was only half sure, so what was cut out by it came out see-through.
+- **Describe a picture** asked the default chat model even when it does not see pictures. It asks one that does, or says that there is none.
+- A node that fails no longer stops the nodes of the graph that do not need it.
+
+### :arrow_up: **Upgrading**
+- No database changes. New images of the app and the studio server, and a changed Prometheus configuration.
+
 ## v8.12.6 (2026-12-24)
 
 ### :rocket: Epics and highlights
