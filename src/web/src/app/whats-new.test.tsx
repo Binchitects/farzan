@@ -29,37 +29,37 @@ describe("what's new", () => {
       },
     })
     renderApp('/')
-    const tour = await screen.findByRole('dialog', { name: 'Media Builder Graph' })
+    const tour = await screen.findByRole('dialog', { name: 'Search finds names and codes too' })
     expect(within(tour).getByText("What's new in Farzan Arena")).toBeInTheDocument()
     await userEvent.click(within(tour).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Media, one module at a time' })).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Change a part, extend, add a LoRA' })).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Run it, and keep what did not change' })).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Choose which model makes it' })).getByRole('button', { name: 'Done' }))
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.12' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Answers you can trust' })).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Who knows about it' })).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Decisions, in one list' })).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Has this happened before?' })).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.13' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // Again from the account menu, as often as they like.
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: "What's new" }))
-    expect(await screen.findByRole('dialog', { name: 'Media Builder Graph' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Search finds names and codes too' })).toBeInTheDocument()
   })
 
   it('shows the pages in order', async () => {
-    fakeApi(member, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.11' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
+    fakeApi(member, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.12' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.13' } }) })
     renderApp('/')
-    const first = await screen.findByRole('dialog', { name: 'Media Builder Graph' })
-    expect(within(first).getByRole('button', { name: 'Open the graph' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Run it, and keep what did not change (4 of 5)' }))
-    expect(await screen.findByRole('dialog', { name: 'Run it, and keep what did not change' })).toBeInTheDocument()
+    const first = await screen.findByRole('dialog', { name: 'Search finds names and codes too' })
+    expect(within(first).getByRole('button', { name: 'Open Wiki' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Decisions, in one list (4 of 5)' }))
+    expect(await screen.findByRole('dialog', { name: 'Decisions, in one list' })).toBeInTheDocument()
   })
 
   it('leaves out the pages about a feature that is off here', async () => {
-    fakeApi({ ...member, featuresOff: ['media'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }) })
+    fakeApi({ ...member, featuresOff: ['wiki'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.13' } }) })
     renderApp('/')
     await screen.findByRole('button', { name: /Account menu/ })
     await new Promise((r) => setTimeout(r, 50))
-    expect(screen.queryByRole('dialog', { name: 'Media Builder Graph' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Search finds names and codes too' })).not.toBeInTheDocument()
   })
 
   it('does not open for someone who has seen it, or a later one', async () => {
@@ -73,11 +73,11 @@ describe("what's new", () => {
   it('takes them where to try it', async () => {
     const calls = fakeApi(member, {
       'GET /api/account/whats-new': () => ({ json: { seen: null } }),
-      'PUT /api/account/whats-new': () => ({ json: { seen: '8.12' } }),
+      'PUT /api/account/whats-new': () => ({ json: { seen: '8.13' } }),
     })
     renderApp('/')
-    const tour = await screen.findByRole('dialog', { name: 'Media Builder Graph' })
-    await userEvent.click(within(tour).getByRole('button', { name: 'Open the graph' }))
+    const tour = await screen.findByRole('dialog', { name: 'Search finds names and codes too' })
+    await userEvent.click(within(tour).getByRole('button', { name: 'Open Wiki' }))
     // The tour closes and is kept as seen.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')).toBe(true)

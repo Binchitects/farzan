@@ -15,6 +15,38 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.13.0 (2026-12-24)
+
+### :rocket: Epics and highlights
+- **Trusted answers.** Company knowledge is searched by meaning and by words together (recall of the right section at six results: 0.89 by meaning alone, 0.97 with words, 0.98 with the optional reranker, on questions that quote the documents). Each document can have an owner, a last-verified day and a review-by day; an answer says which of its sources are verified, stale or unchecked and how old they are. "Verified only" answers from nothing else. Under an answer, **Sources** lists the documents with their versions, and a check accepts a claim only when the line that supports it is found word for word in the source. "No source, no answer" lowered unsupported claims from 32.8% to 23.8% on a 4B model; it does not stop invention on questions nothing answers.
+- **What your documents do not know.** Admin → Knowledge → Gaps: the questions nobody could answer, answers rated down by source, documents nobody finds, and an Ask the owner button. A nightly report lists stale and duplicate documents. A Laya workflow triages the unanswered questions.
+- **Who knows, what was decided, has it happened before.** Wiki → People finds who knows a subject (code owners, issue assignees, authors of notes; opt-out switch). Decisions is a list of what was decided and why, drafted from meetings and rooms and confirmed by a person. Incidents finds similar earlier incidents from an alert or a ticket link and drafts a postmortem for sign-off.
+- **Customer security questionnaires.** Admin → Security → GRC → Questionnaires: upload a CAIQ, SIG or own sheet; every answer is drafted from the controls and policies in force, empty where nothing covers it; the export holds only what a person approved.
+- **Basalt engine (experimental).** A model can run on Basalt (jesdga95/basalt 0.11.0, MIT) on one NVIDIA Blackwell GPU. It has never been run by us: no Blackwell hardware here. It is built only by name and refuses any other GPU.
+
+### :sparkles: New features & Enhancements
+- Source permissions: GitHub and Gitea, Jira and Notion documents are read by the people the source lets in (private repository collaborators by their linked code host login, Jira Browse projects, Notion workspace members); where the source cannot tell, the admin's chosen groups apply. `explain_knowledge_access` says why a document does or does not show up for you.
+- Wiki People: GitLab wiki authors from the wiki's git history (opt-in per source), Confluence page authors and last editors, GitLab issue authors and assignees. Core Intel's `issue_list` carries assignees.
+- Reranker as a stack module (`rerank`, bge-reranker-v2-m3, off until `Knowledge:RerankUrl` is `http://rerank:8080`), in compose and the Helm chart, fetched with the default models, carried by the offline bundle when the packing host has it.
+- Links between a source's documents come back as `related` in `search_knowledge`.
+- New controls DAT-10 (expert finder), DAT-11 (incident memory), GOV-13 (questionnaires), GOV-14 (document trust), GOV-15 (knowledge gaps); IAM-05 now covers mirrored source permissions.
+- `GET /api/admin/models/library/packs`; `arenactl build --with basalt --services basalt`.
+
+### :bug: Bugs fixed
+- Web tests that typed hundreds of characters key by key, or compiled the chat page inside their own timeout, no longer fail on a busy machine.
+- LDAP check: a server that hangs up says nothing, which is not an error.
+
+### :arrow_up: **Upgrading**
+- One migration, `KnowledgeFullText`: it adds stored generated search columns to `knowledge_documents` and `knowledge_chunks`, so Postgres rewrites those tables once; the time grows with the number of passages. Other changes are new tables only.
+- **Behaviour change:** an existing GitHub, Gitea, Jira or Notion source keeps its audience as the fallback, but its documents are now read by the mirrored people. A collaborator who has linked no code host login and shows no email will not find a private repository's documents until they link it. Notion narrows (chosen groups and the workspace's members); it does not mirror page sharing.
+- The expert finder is on by default with an opt-out (legitimate interest); a stricter opt-in is a one-line change.
+- A fresh install with `DEFAULT_MODELS=download` fetches 636 MB more (the reranker). New dependency: LibGit2Sharp (libgit2 under its linking exception, accepted in the licence policy).
+- The release scan lists 4 high findings, none critical, to be fixed in the next release: lightgbm 4.7.0, pypdf 6.21.4, transformers 5.17.0 and 5.18.0, and one medium (pillow 13.0.0) and one low (torch 2.11.0), all in the Python images.
+- Unverified live: GitHub, Gitea, Jira and Notion permission reads against real servers (fakes only), the Laya triage call, the by-meaning incident lookup, and Basalt itself.
+
+### :warning: Weakened controls
+- None.
+
 ## v8.12.8 (2026-12-24)
 
 ### :rocket: Epics and highlights

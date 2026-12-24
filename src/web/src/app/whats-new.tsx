@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Box, Boxes, Brush, ExternalLink, Images, Workflow, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Cpu, ExternalLink, Gavel, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -34,56 +34,69 @@ interface Tour {
 }
 
 const latestTour: Tour = {
-  release: '8.12',
+  release: '8.13',
   title: `What's new in ${productName}`,
   slides: [
     {
-      icon: Workflow,
-      title: 'Media Builder Graph',
-      text: 'Say what you want and the graph maker builds it: your chat model picks the steps and links them. Or draw it yourself on a canvas where words, pictures, clips, sounds and 3D models are nodes, and drag a line from what one makes into the next.',
-      to: '/media/graphs',
-      action: 'Open the graph',
-      feature: 'media',
+      icon: SearchCheck,
+      title: 'Search finds names and codes too',
+      text: 'Company knowledge is searched by meaning and by words together, so a part number or a function name is found, and an answer comes with the documents linked to it.',
+      to: '/wiki',
+      action: 'Open Wiki',
+      feature: 'wiki',
     },
     {
-      icon: Images,
-      title: 'Media, one module at a time',
-      text: 'Picture, Vector, Video, Speech, Music and 3D each have a page of their own, with styles, shapes and fine-tuning beside your results. The gallery is a page apart: day headings, search, choosing several, and Open in Media Builder Graph.',
-      to: '/media',
-      action: 'Open Media',
-      feature: 'media',
+      icon: ShieldCheck,
+      title: 'Answers you can trust',
+      text: 'Every answer from company documents says who owns the source and when it was last checked. Under it, open its sources with their versions, and a check of what the answer claims. Set “verified only” and it answers from nothing else.',
+      to: '/chat',
+      action: 'Open Chat',
     },
     {
-      icon: Brush,
-      title: 'Change a part, extend, add a LoRA',
-      text: 'Paint over the part of a picture to change, or find it by words, and only that is drawn again. Go beyond a picture’s edges, add LoRAs, and set steps, guidance and sampler yourself. 20 templates show how.',
-      to: '/media/graphs',
-      action: 'Open the graph',
-      feature: 'media',
+      icon: BadgeCheck,
+      title: 'What your documents do not know',
+      text: 'The questions nobody could answer, the answers rated down by source, the documents nobody finds, and a button to ask the owner. Set an owner and a review date on each document.',
+      to: '/admin/knowledge/gaps',
+      action: 'Open the gaps',
+      permission: 'knowledge.read',
     },
     {
-      icon: Workflow,
-      title: 'Run it, and keep what did not change',
-      text: 'Run all of a graph, or only up to one node. A node whose settings and inputs are as they were keeps what it made, so changing the last words makes only what follows them again. Stop a run and run it again to go on; everything made comes into your gallery.',
-      to: '/media',
-      action: 'Open Media',
-      feature: 'media',
+      icon: BookOpenText,
+      title: 'Who knows about it',
+      text: 'Ask who knows about a payments ledger or a retry policy and get the code owner, the person the issues went to and the author of the notes, each with a link. Don’t want to be found? One switch.',
+      to: '/wiki',
+      action: 'Open Wiki',
+      feature: 'wiki',
     },
     {
-      icon: Box,
-      title: 'Find any type of model',
-      text: 'Find on Hugging Face searches every type: chat, pictures, LoRAs, upscalers, video, 3D makers and refiners, speech, music. It says what can be done with each here, and a 3D model of an engine the studio has comes with every file it needs, ready to add, test and make the default. With the refiner DetailGen3D there, a 3D model in the gallery can be made finer.',
+      icon: Gavel,
+      title: 'Decisions, in one list',
+      text: 'What was decided, and why. Meetings and rooms draft decisions; you confirm them. Ask the chat what was decided.',
+      to: '/decisions',
+      action: 'Open Decisions',
+    },
+    {
+      icon: Siren,
+      title: 'Has this happened before?',
+      text: 'Paste an alert or a ticket’s link and see whether it has happened before, with the cause and the fix. When it is resolved, one press drafts the postmortem; you read it, edit it and sign it.',
+      to: '/incidents',
+      action: 'Open Incidents',
+    },
+    {
+      icon: BadgeCheck,
+      title: 'Customer security sheets',
+      text: 'Upload a customer’s security questionnaire and get every answer drafted from your controls and policies, with its evidence. Approve what is right and download the file with only what you approved.',
+      to: '/admin/security/grc',
+      action: 'Open GRC',
+      permission: 'compliance.read',
+    },
+    {
+      icon: Cpu,
+      title: 'Basalt, for Blackwell GPUs',
+      text: 'Run a model on Basalt, an engine for NVIDIA RTX 50, RTX PRO 6000 Blackwell and DGX Spark GPUs (experimental: it refuses any other GPU and says which one it found).',
       to: '/admin/models',
       action: 'Open Models',
       permission: 'models.manage',
-    },
-    {
-      icon: Boxes,
-      title: 'Choose which model makes it',
-      text: 'The studio’s 3D tab and the chat’s 3D tool use the default model, or the one you pick when there are several. API keys name one in the request (model), and /v1/models lists each with its price.',
-      to: '/media',
-      action: 'Open Media',
-      feature: 'media',
     },
   ],
 }
