@@ -277,3 +277,16 @@ Cause found by reproducing under CPU load (2x cores of busy loops): the form tes
 heavy dialog, so "adds SharePoint" and "adds an S3 bucket" passed in 2 s idle and ran past the 15 s timeout when the machine was busy.
 Fix: long fields are pasted at once (`fill` helper); no retries, no longer timeout. 10 consecutive clean runs under the same load; no
 other test types a string of 70+ characters.
+
+### Follow-up (2026-12-24, after the user's yes)
+
+- **Reranker as a stack module.** `rerank` service in `deploy/docker-compose.yml` under the `knowledge` feature (`deploy/features` line
+  lists `embed rerank`): llama.cpp `--reranking` on bge-reranker-v2-m3 Q8_0, waits for `MODELS_DIR/rerank/bge-reranker-v2-m3-Q8_0.gguf`.
+  **Off by default in the app**: set `Knowledge:RerankUrl` to `http://rerank:8080`. The app does **not** fetch the weights (their
+  Hugging Face repo was not verified here); put the file there by hand. Not done: Helm chart, the installer's file fetch, the offline bundle.
+  The container needs a GPU like `embed` does (`-ngl 99`); change to `-ngl 0` for CPU.
+- **Unsupported-claim measurement** (`docs/measurements/knowledge-grounding.md`, `evals/run_knowledge_grounding.py`): Qwen3-4B, 60+20 questions:
+  unsupported claims 32.8% off, 23.8% with `Knowledge:RequireSource`; it does not stop invention on unanswerable questions (2 vs 5 of 20
+  answers with an unsupported claim). The mode also adds a sentence to the tool's instructions (`KnowledgeTool.RequireSourceText`), and the
+  claim check now compares words only (punctuation and markup ignored).
+- **Changelog line.** Added: reranker module for company knowledge (off until `Knowledge:RerankUrl` is set).

@@ -150,6 +150,10 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
         }
     }
 
+    /// <summary>What "no source, no answer" adds to the tool's instructions (evals/run_knowledge_grounding.py measures it word for word).</summary>
+    public const string RequireSourceText = " Answer only with what the passages say, in your own words, and name the passage for each statement. If they do not answer the question, " +
+        "say you have no source for it and stop: do not add what you know from elsewhere.";
+
     public async Task<string?> UnavailableAsync(CancellationToken ct) =>
         !await db.KnowledgeSources.AnyAsync(ct) ? "No knowledge sources yet: an admin adds them under Admin → Knowledge."
         : !await embedder.ReadyAsync(ct) ? "The embedder (the embed module) is not running: company knowledge needs it to search."
@@ -173,7 +177,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
         "search_knowledge searches the company's own documents (wikis, issues, Confluence, SharePoint, shared folders, websites) that the person may read. " +
         "Use it for questions about the company's projects, processes, decisions and documents. Answer from the passages, and cite each one you use " +
         "as [its title](its link), or by its title when it has no link, and say how old a source is when its status is not 'verified' " +
-        "(unverified, stale, review overdue: its owner is named). When it finds nothing, say so: do not guess.",
+        "(unverified, stale, review overdue: its owner is named). When it finds nothing, say so: do not guess." + (search.RequireSource ? RequireSourceText : ""),
         async (function, args, token) =>
         {
             if (function == ExplainFunction)

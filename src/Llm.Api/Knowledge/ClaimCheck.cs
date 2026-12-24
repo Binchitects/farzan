@@ -60,11 +60,12 @@ public static class ClaimCheck
         return sources;
     }
 
-    /// <summary>Whether the quote is in the text, word for word (spaces and case aside).</summary>
+    /// <summary>Whether the quote is in the text, word for word (case, spacing, punctuation and markup aside).</summary>
     public static bool Holds(string text, string? quote) =>
         quote is { Length: >= 8 } && Squash(text).Contains(Squash(quote), StringComparison.Ordinal);
 
-    private static string Squash(string s) => string.Join(' ', s.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    /// <summary>The words alone, lower case: markup, brackets and punctuation a checker drops or adds when it copies a line do not count.</summary>
+    private static string Squash(string s) => string.Join(' ', new string([.. s.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>The claims the model found, each verified against its source; none when the model did not answer as asked.</summary>
     public static List<ClaimResult> Verify(JsonObject? answer, IReadOnlyList<AnswerSource> sources)

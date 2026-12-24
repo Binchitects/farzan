@@ -536,6 +536,22 @@ services:
         exec /app/llama-server -m /models/embed/nomic-embed-text-v1.5.f16.gguf --alias nomic-embed-text --embeddings --pooling mean \
           -ngl 0 -c 2048 -b 2048 -ub 2048 -t 4 --parallel 2 --port 8080
 
+  # A reranker for company knowledge (bge-reranker-v2-m3, 636 MB): the best passages are read again with the question. Off until
+  # Knowledge:RerankUrl is http://rerank:8080 (Admin -> Settings). Put bge-reranker-v2-m3-Q8_0.gguf in MODELS_DIR/rerank; it waits for it.
+  # It adds about 0.7 s a search for about +2 points of right-section hits (docs/measurements/knowledge-retrieval.md).
+  rerank:
+    <<: *service
+    profiles: [knowledge]
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
+    container_name: rerank
+    volumes: ["${MODELS_DIR:-./models}:/models"]
+    entrypoint: [/bin/sh, -c]
+    command:
+      - |
+        until [ -f /models/rerank/bge-reranker-v2-m3-Q8_0.gguf ]; do sleep 30; done
+        exec /app/llama-server -m /models/rerank/bge-reranker-v2-m3-Q8_0.gguf --alias bge-reranker-v2-m3 --reranking --pooling rank \
+          -ngl 99 -c 4096 -b 4096 -ub 4096 --parallel 2 --port 8080
+
   # The code index (GitLab, read-only token) and knowledge packs, over MCP.
   core-intel:
     <<: *service

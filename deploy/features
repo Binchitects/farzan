@@ -24,7 +24,7 @@ freetoken      | off | freetoken | gpu | - | The FreeToken engine, for large MoE
 deepinfer      | off | deepinfer | gpu | - | Experimental, never run here: DeepSeek-V4.1-Flash on NVIDIA SM100 GPUs (arena-deepinfer, built only by name)
 basalt         | off | basalt | gpu | - | Experimental, never run here: the Basalt engine, `.basalt` packs on one NVIDIA Blackwell GPU (12.x) with experts in RAM (arena-basalt, built only by name)
 ollama         | off | ollama | gpu | - | The Ollama engine, for GGUF files with layers in RAM (arena-ollama, built from its GitHub release, OLLAMA_VERSION)
-knowledge      | on  | embed | - | - | Company knowledge and search by meaning (the embedding server)
+knowledge      | on  | embed rerank | - | - | Company knowledge and search by meaning (the embedding server)
 core-intel     | on  | core-intel | gitlab | - | Code intelligence: the company's GitLab indexed, and knowledge packs
 pictures       | on  | imagegen | gpu | - | Pictures made and edited (stable-diffusion.cpp)
 video          | on  | videogen | gpu | - | Video made from words and pictures
