@@ -9,7 +9,7 @@ export type PortType = 'text' | 'picture' | 'video' | 'sound' | 'mesh' | 'vector
 export interface NodeSetting {
   key: string
   label: string
-  field: 'words' | 'line' | 'number' | 'choice' | 'colour' | 'item' | 'model3d' | 'picturemodel' | 'videomodel' | 'upscaler' | 'lora' | 'strokes'
+  field: 'words' | 'line' | 'number' | 'choice' | 'colour' | 'item' | 'model3d' | 'refiner3d' | 'picturemodel' | 'videomodel' | 'upscaler' | 'lora' | 'strokes'
   choices: string[] | null
   default: string | null
   min: number | null

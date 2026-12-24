@@ -173,7 +173,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     /// <summary>The kind a plugin knows the work by.</summary>
     public static string KindOf(string action) => action switch
     {
-        MediaJob.Move => "video", MediaJob.Speak => "speech", MediaJob.Music => "music", MediaJob.Model3d => "model3d", _ => "picture",
+        MediaJob.Move => "video", MediaJob.Speak => "speech", MediaJob.Music => "music", MediaJob.Model3d or MediaJob.Refine3d => "model3d", _ => "picture",
     };
 
     /// <summary>A plugin's job's files, as the person's files (the studio's gallery holds them).</summary>
@@ -526,13 +526,24 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         {
             throw new Refused("The picture it works on is gone.");
         }
+        // The picture a 3D model is refined from: the one chosen, else the one it was made of, else the small one it is shown with
+        // (all that is kept of a model made from words).
+        byte[]? shown = null;
+        if (job.Action == MediaJob.Refine3d)
+        {
+            if (source is null || file?.Data is null)
+            {
+                throw new Refused("The 3D model it works on is gone.");
+            }
+            shown = await SeenAsync(db, me.Id, source, options, ct) ?? throw new Refused("Choose the picture this 3D model is of: none was kept with it.");
+        }
         byte[]? voice = null;
         if (job.Action == MediaJob.Speak && options?["voice"]?.GetValue<string>() is { } v && Guid.TryParse(v, out var voiceId))
         {
             voice = await db.ChatAttachments.AsNoTracking().Where(a => a.Id == voiceId && a.UserId == me.Id && (a.Kind == "audio" || a.Kind == "video"))
                 .Select(a => a.Kind == "video" ? a.Sound : a.Data).SingleOrDefaultAsync(ct) ?? throw new Refused("The voice sample is gone.");
         }
-        var credit = job.Action is MediaJob.Cutout or MediaJob.Model3d ? Llm.Core.Access.CreditKind.Pictures : Llm.Core.Access.CreditKind.Speech;
+        var credit = job.Action is MediaJob.Cutout or MediaJob.Model3d or MediaJob.Refine3d ? Llm.Core.Access.CreditKind.Pictures : Llm.Core.Access.CreditKind.Speech;
         if (await sp.GetRequiredService<Gateway.Credit>().RefusalAsync(me, credit, ct) is { } spent)
         {
             throw new Refused(spent);
@@ -601,10 +612,11 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         await PhaseAsync(db, job, "Waiting for its turn on the GPU");
         // A 3D model of the library: the one the job names, else the default; its files must be there.
         Llm.Core.Models.Model3d? shaper = null;
-        if (job.Action == MediaJob.Model3d)
+        if (job.Action is MediaJob.Model3d or MediaJob.Refine3d)
         {
-            shaper = await Llm.Api.Models.Models3d.FindAsync(db, job.Model, ct)
-                ?? throw new Refused(job.Model is null ? "There is no 3D model in the library (Admin → Models)." : $"There is no 3D model named {job.Model} in the library.");
+            var called = job.Action == MediaJob.Refine3d ? "3D refiner" : "3D model";
+            shaper = await Llm.Api.Models.Models3d.FindAsync(db, job.Model, ct, job.Action == MediaJob.Refine3d)
+                ?? throw new Refused(job.Model is null ? $"There is no {called} in the library (Admin → Models)." : $"There is no {called} named {job.Model} in the library.");
             if (Llm.Api.Models.Models3d.Missing(shaper, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Llm.Api.Models.EngineOptions>>().Value.LibraryDir) is { Count: > 0 } absent)
             {
                 throw new Refused($"{shaper.Name}'s files are not in the library yet: {string.Join(", ", absent)}.");
@@ -615,7 +627,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var need = health?.Loaded.Contains(kind) == true ? 0 : shaper is null ? StudioServer.NeedMb(kind) : Llm.Api.Models.Models3d.NeedMb(shaper);
         await using var hold = await sp.GetRequiredService<GpuShare>().HoldStudioAsync(job.Action switch
         {
-            MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Speak => StudioServer.VoiceModel, MediaJob.Model3d => shaper!.Name, _ => StudioServer.MusicModel,
+            MediaJob.Cutout => StudioServer.CutoutModel, MediaJob.Speak => StudioServer.VoiceModel, MediaJob.Model3d or MediaJob.Refine3d => shaper!.Name, _ => StudioServer.MusicModel,
         }, need, async c => (await server.HealthAsync(c))?.FreeMb, server.UnloadAsync, ct);
         byte[] data;
         string type, model, call;
@@ -636,6 +648,12 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 case MediaJob.Model3d:
                     await PhaseAsync(db, job, "Shaping it in 3D (a few minutes)");
                     (data, _) = await server.Model3dAsync(file?.Data ?? drawn!, shaper!, (int)Math.Clamp(Number(options, "faces") ?? 200_000, 1_000, 1_000_000), ct, Seed(options));
+                    (type, model, call) = ("model/gltf-binary", shaper!.Name, Gateway.SpendLog.ModelCall);
+                    data = AiMark.Mark(data, type);
+                    break;
+                case MediaJob.Refine3d:
+                    await PhaseAsync(db, job, "Refining its shape (a few minutes)");
+                    (data, _) = await server.Refine3dAsync(file!.Data!, shown!, shaper!, (int)Math.Clamp(Number(options, "faces") ?? 500_000, 1_000, 1_000_000), ct, Seed(options));
                     (type, model, call) = ("model/gltf-binary", shaper!.Name, Gateway.SpendLog.ModelCall);
                     data = AiMark.Mark(data, type);
                     break;
@@ -678,7 +696,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         {
             OwnerId = me.Id, AttachmentId = attachment.Id, Kind = picture ? MediaItem.Picture : shape ? MediaItem.Shape : MediaItem.Sound, Action = job.Action,
             Prompt = prompt.Length > 0 ? prompt : source?.Prompt, ParentId = job.Plugin is null ? source?.Id : null, Width = width, Height = height, Seconds = seconds, Model = model,
-            Thumb = picture ? Thumb(data) : shape && (file?.Data ?? drawn) is { } seen ? Thumb(seen) : null,
+            Thumb = picture ? Thumb(data) : job.Action == MediaJob.Refine3d ? source!.Thumb ?? Thumb(shown!) : shape && (file?.Data ?? drawn) is { } seen ? Thumb(seen) : null,
         };
         if (!api)
         {
@@ -695,7 +713,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             case MediaJob.Cutout:
                 await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, ct, BookerOf(job));
                 break;
-            case MediaJob.Model3d:
+            case MediaJob.Model3d or MediaJob.Refine3d:
                 await spendLog.Book3dAsync(me.Email ?? "", model, shaper is null ? prices.Defaults.Per3dModel : Llm.Api.Models.Models3d.PriceOf(shaper, prices.Defaults), began, now, ct, BookerOf(job));
                 break;
             case MediaJob.Speak:
@@ -706,6 +724,32 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
                 break;
         }
         return [item];
+    }
+
+    /// <summary>A picture of a 3D model to refine it from: the one the job names, else the nearest it was made from, else its small one; null when there is none.</summary>
+    private static async Task<byte[]?> SeenAsync(AppDbContext db, Guid owner, MediaItem shape, JsonNode? options, CancellationToken ct)
+    {
+        async Task<byte[]?> OfAsync(Guid item) => await db.MediaItems.AsNoTracking().Where(i => i.Id == item && i.OwnerId == owner && i.Kind == MediaItem.Picture)
+            .Join(db.ChatAttachments, i => i.AttachmentId, a => a.Id, (_, a) => a.Data).SingleOrDefaultAsync(ct);
+        if (options?["more"] is JsonArray { Count: > 0 } chosen && Guid.TryParse(chosen[0]?.ToString(), out var named))
+        {
+            return await OfAsync(named) ?? throw new Refused("The picture chosen for it is gone.");
+        }
+        // One refined before was made of a model, which was made of the picture.
+        var (at, thumb) = (shape, shape.Thumb);
+        for (var steps = 0; steps < 20 && at.ParentId is { } parent; steps++)
+        {
+            if (await OfAsync(parent) is { } picture)
+            {
+                return picture;
+            }
+            if (await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == parent && i.OwnerId == owner && i.Kind == MediaItem.Shape, ct) is not { } above)
+            {
+                break;
+            }
+            (at, thumb) = (above, thumb ?? above.Thumb);
+        }
+        return thumb;
     }
 
     /// <summary>A size the picture model takes: within 64 to 1024 pixels a side (its shape kept), each a multiple of 16.</summary>

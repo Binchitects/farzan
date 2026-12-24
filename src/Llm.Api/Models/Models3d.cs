@@ -12,7 +12,10 @@ namespace Llm.Api.Models;
 /// <param name="Seconds">How long one model usually takes on an RTX 3090.</param>
 /// <param name="Colour">Whether the model comes with the picture's colours.</param>
 /// <param name="Mark">What says a repository is this engine's: a settings file and words in it (two engines may have files of the same names).</param>
-public sealed record Engine3d(string Id, string Title, IReadOnlyList<string> Files, int GpuMb, int Seconds, bool Colour, (string File, string Says) Mark);
+/// <param name="Refines">It makes a finer model of one already made, from a picture of it; the others make one from a picture alone.</param>
+/// <param name="Own">Where its files are fetched from, when they are none of the studio's default models.</param>
+public sealed record Engine3d(string Id, string Title, IReadOnlyList<string> Files, int GpuMb, int Seconds, bool Colour, (string File, string Says) Mark, bool Refines = false,
+    IReadOnlyList<MediaModels.ServerFile>? Own = null);
 
 /// <summary>A 3D model's files as they are fetched: from the repository chosen, and from others its engine reads a settings file of; into one folder.</summary>
 public sealed record Plan3d(Engine3d Engine, string Folder, IReadOnlyList<(string Repo, string Revision, IReadOnlyList<DownloadFile> Files)> Parts)
@@ -23,6 +26,12 @@ public sealed record Plan3d(Engine3d Engine, string Folder, IReadOnlyList<(strin
 /// <summary>The 3D models of the library (rows of models_3d): the engines they run on, which one is the default, what a model costs and needs.</summary>
 public static class Models3d
 {
+    private static readonly string[] DetailGenFiles =
+    [
+        "model_index.json", "transformer/config.json", "transformer/diffusion_pytorch_model.safetensors", "vae/config.json", "vae/diffusion_pytorch_model.safetensors",
+        "image_encoder_1/config.json", "image_encoder_1/model.safetensors", "feature_extractor_1/preprocessor_config.json",
+    ];
+
     /// <summary>What the studio's image has code for; a model of the library names one.</summary>
     public static readonly IReadOnlyList<Engine3d> Engines =
     [
@@ -30,7 +39,15 @@ public static class Models3d
         new("triposg", "TripoSG (fine shape)", ["model_index.json", "transformer/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
             "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"], 6500, 180, false,
             ("model_index.json", "\"TripoSGPipeline\"")),
+        // Not among the default models: fetched when an admin asks for it (3.7 GB).
+        new("detailgen3d", "DetailGen3D (finer shape)", DetailGenFiles, 6000, 120, false, ("model_index.json", "\"DetailGen3DPipeline\""), Refines: true,
+            Own: [.. DetailGenFiles.Select(f => new MediaModels.ServerFile("VAST-AI/DetailGen3D", f, "studio/detailgen3d", f))]),
     ];
+
+    /// <summary>The engines that make a model from a picture.</summary>
+    public static IEnumerable<Engine3d> Makers => Engines.Where(e => !e.Refines);
+
+    public static bool Refines(Model3d m) => Engine(m.Engine)?.Refines == true;
 
     public static Engine3d? Engine(string id) => Engines.FirstOrDefault(e => e.Id == id);
 
@@ -38,7 +55,7 @@ public static class Models3d
     private static (string Repo, string Dir, IReadOnlyList<(string Repo, string Path, string Target)> Files) Recipe(Engine3d e)
     {
         var dir = $"studio/{e.Id}";
-        var files = MediaModels.Servers.Single(s => s.Server == "studio").Files.Where(f => f.Dir == dir || f.Dir.StartsWith(dir + "/", StringComparison.Ordinal))
+        var files = (e.Own ?? MediaModels.Servers.Single(s => s.Server == "studio").Files).Where(f => f.Dir == dir || f.Dir.StartsWith(dir + "/", StringComparison.Ordinal))
             .Select(f => (f.Repo, f.Path, Target: $"{f.Dir}/{f.Name}"[(dir.Length + 1)..])).ToList();
         return (files[0].Repo, dir, files);
     }
@@ -95,14 +112,17 @@ public static class Models3d
     public static IReadOnlyList<string> Missing(Model3d m, string library) =>
         Engine(m.Engine) is not { } e ? [] : [.. e.Files.Where(f => !File.Exists(Path.Combine(library, m.Folder, f))).Select(f => $"{m.Folder}/{f}")];
 
-    /// <summary>The model named, or the default when none is (or null when there is none of either).</summary>
-    public static async Task<Model3d?> FindAsync(AppDbContext db, string? name, CancellationToken ct)
+    /// <summary>
+    /// The model named, or the default when none is (or null when there is none of either): of those that make one from a
+    /// picture, or of the refiners, which have no default: the first by name.
+    /// </summary>
+    public static async Task<Model3d?> FindAsync(AppDbContext db, string? name, CancellationToken ct, bool refines = false)
     {
-        var all = await db.Models3d.AsNoTracking().OrderBy(m => m.Name).ToListAsync(ct);
+        var all = (await db.Models3d.AsNoTracking().OrderBy(m => m.Name).ToListAsync(ct)).Where(m => Refines(m) == refines).ToList();
         return name is { Length: > 0 } ? all.FirstOrDefault(m => m.Name == name) : all.FirstOrDefault(m => m.IsDefault) ?? all.FirstOrDefault();
     }
 
-    /// <summary>The models that can run: their files are in the library.</summary>
-    public static async Task<IReadOnlyList<Model3d>> ReadyAsync(AppDbContext db, string library, CancellationToken ct) =>
-        [.. (await db.Models3d.AsNoTracking().OrderBy(m => m.Name).ToListAsync(ct)).Where(m => Missing(m, library).Count == 0).OrderByDescending(m => m.IsDefault).ThenBy(m => m.Name, StringComparer.Ordinal)];
+    /// <summary>The models that can run (their files are in the library): those that make one from a picture, or the refiners.</summary>
+    public static async Task<IReadOnlyList<Model3d>> ReadyAsync(AppDbContext db, string library, CancellationToken ct, bool refines = false) =>
+        [.. (await db.Models3d.AsNoTracking().OrderBy(m => m.Name).ToListAsync(ct)).Where(m => Refines(m) == refines && Missing(m, library).Count == 0).OrderByDescending(m => m.IsDefault).ThenBy(m => m.Name, StringComparer.Ordinal)];
 }

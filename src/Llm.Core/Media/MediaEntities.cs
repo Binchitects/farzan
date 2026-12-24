@@ -75,14 +75,16 @@ public sealed class MediaJob
     public const string Export = "export";
     /// <summary>A 3D model from a picture, or from words (drawn first).</summary>
     public const string Model3d = "model3d";
+    /// <summary>A 3D model's shape made finer from a picture of it (the studio server).</summary>
+    public const string Refine3d = "refine3d";
 
-    public static readonly IReadOnlyList<string> Actions = [Make, Edit, Vary, Enlarge, Move, Cutout, Speak, Music, Draw, Trace, Reshape, Animate, Export, Model3d];
+    public static readonly IReadOnlyList<string> Actions = [Make, Edit, Vary, Enlarge, Move, Cutout, Speak, Music, Draw, Trace, Reshape, Animate, Export, Model3d, Refine3d];
 
     /// <summary>Work on vector drawings.</summary>
     public static bool OnVector(string action) => action is Draw or Trace or Reshape or Animate or Export;
 
     /// <summary>Work the studio server does (not the picture or video server).</summary>
-    public static bool OnStudio(string action) => action is Cutout or Speak or Music or Model3d;
+    public static bool OnStudio(string action) => action is Cutout or Speak or Music or Model3d or Refine3d;
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid OwnerId { get; set; }

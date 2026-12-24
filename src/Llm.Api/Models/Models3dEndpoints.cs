@@ -88,6 +88,7 @@ public static partial class Models3dEndpoints
         m.Name, m.Engine, m.Folder, m.IsDefault, m.Note,
         engineTitle = Models3d.Engine(m.Engine)?.Title ?? m.Engine,
         colour = Models3d.Engine(m.Engine)?.Colour ?? false,
+        refines = Models3d.Refines(m),
         gpuMb = new { amount = Models3d.NeedMb(m), own = m.GpuMb is not null },
         seconds = new { amount = m.Seconds ?? Models3d.Engine(m.Engine)?.Seconds ?? 0, own = m.Seconds is not null },
         unitPrice = new { unit = "model", amount = Models3d.PriceOf(m, defaults), own = m.UnitPrice is not null },
@@ -110,7 +111,7 @@ public static partial class Models3dEndpoints
         {
             studio = await modules.HasAsync("studio", ct) ? (has is null ? "not answering" : "running") : "off",
             freeMb = has?.FreeMb,
-            engines = Models3d.Engines.Select(e => new { e.Id, e.Title, e.Files, e.GpuMb, e.Seconds, e.Colour, available = has is null || (has.Engines3d ?? []).Contains(e.Id) }),
+            engines = Models3d.Engines.Select(e => new { e.Id, e.Title, e.Files, e.GpuMb, e.Seconds, e.Colour, e.Refines, available = has is null || (has.Engines3d ?? []).Contains(e.Id) }),
             folders,
             models = rows.Select(m => Row(m, library, prices.Defaults)),
         });
@@ -139,8 +140,8 @@ public static partial class Models3dEndpoints
         {
             return problem;
         }
-        // The first is the default.
-        model.IsDefault = !await db.Models3d.AnyAsync(ct);
+        // The first that makes models is the default; a refiner never is.
+        model.IsDefault = !Models3d.Refines(model) && !await db.Models3d.AnyAsync(m => m.IsDefault, ct);
         db.Models3d.Add(model);
         await db.SaveChangesAsync(ct);
         await catalog.SyncGatewayAsync(ct);
@@ -154,9 +155,14 @@ public static partial class Models3dEndpoints
         {
             return Results.NotFound();
         }
+        var refined = Models3d.Refines(model);
         if (Apply(model, body) is { } problem)
         {
             return problem;
+        }
+        if (Models3d.Refines(model) != refined)
+        {
+            return Bad("engine", "A model that makes 3D models does not become one that refines them, or the other way: add it as another one.");
         }
         // What was tested is no longer what runs.
         if (body.Engine is not null || body.Folder is not null)
@@ -184,7 +190,7 @@ public static partial class Models3dEndpoints
         // Its files stay in the library. The default goes to the next one by name.
         db.Models3d.Remove(model);
         await db.SaveChangesAsync(ct);
-        if (model.IsDefault && await db.Models3d.OrderBy(m => m.Name).FirstOrDefaultAsync(ct) is { } next)
+        if (model.IsDefault && (await db.Models3d.OrderBy(m => m.Name).ToListAsync(ct)).FirstOrDefault(m => !Models3d.Refines(m)) is { } next)
         {
             next.IsDefault = true;
             await db.SaveChangesAsync(ct);
@@ -196,9 +202,13 @@ public static partial class Models3dEndpoints
 
     private static async Task<IResult> DefaultAsync(string name, AppDbContext db, ModelCatalog catalog, Audit audit, CancellationToken ct)
     {
-        if (!await db.Models3d.AnyAsync(m => m.Name == name, ct))
+        if (await db.Models3d.AsNoTracking().SingleOrDefaultAsync(m => m.Name == name, ct) is not { } model)
         {
             return Results.NotFound();
+        }
+        if (Models3d.Refines(model))
+        {
+            return AuthEndpoints.Problem(409, "refines", $"{name} refines 3D models already made: it cannot be the default that makes them.");
         }
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Models3d.Where(m => m.IsDefault && m.Name != name).ExecuteUpdateAsync(s => s.SetProperty(m => m.IsDefault, false), ct);
@@ -240,7 +250,7 @@ public static partial class Models3dEndpoints
         try
         {
             await using var hold = await gpu.HoldStudioAsync(model.Name, health.Loaded.Contains(kind) ? 0 : Models3d.NeedMb(model), async c => (await studio.HealthAsync(c))?.FreeMb, studio.UnloadAsync, ct);
-            faces = (await studio.Model3dAsync(TestPicture(), model, 5_000, ct)).Faces;
+            faces = (Models3d.Refines(model) ? await studio.Refine3dAsync(TestShape(), TestPicture(), model, 5_000, ct) : await studio.Model3dAsync(TestPicture(), model, 5_000, ct)).Faces;
         }
         catch (Exception ex) when (ex is SdServer.SdException or HttpRequestException or InvalidOperationException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -253,6 +263,69 @@ public static partial class Models3dEndpoints
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("model.test", name, detail: "3d");
         return Results.Ok(new { ok = error is null, seconds = model.TestSeconds, faces, error });
+    }
+
+    private static readonly int[] Least = [-1, -1, -1], Most = [1, 1, 1], First = [0];
+
+    /// <summary>The same ball as a 3D model (GLB), its sides flat: what a refiner is tested on.</summary>
+    internal static byte[] TestShape()
+    {
+        const int around = 24, down = 12;
+        using var bin = new MemoryStream();
+        using var w = new BinaryWriter(bin);
+        for (var y = 0; y <= down; y++)
+        {
+            for (var x = 0; x <= around; x++)
+            {
+                var (a, b) = (Math.PI * y / down, 2 * Math.PI * x / around);
+                w.Write((float)(Math.Sin(a) * Math.Cos(b)));
+                w.Write((float)Math.Cos(a));
+                w.Write((float)(-Math.Sin(a) * Math.Sin(b)));
+            }
+        }
+        var points = (down + 1) * (around + 1);
+        for (var y = 0; y < down; y++)
+        {
+            for (var x = 0; x < around; x++)
+            {
+                var at = y * (around + 1) + x;
+                foreach (var i in (ReadOnlySpan<int>)[at, at + around + 1, at + 1, at + 1, at + around + 1, at + around + 2])
+                {
+                    w.Write((ushort)i);
+                }
+            }
+        }
+        w.Flush();
+        var corners = down * around * 6;
+        var json = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            asset = new { version = "2.0" }, scene = 0, scenes = new[] { new { nodes = First } }, nodes = new[] { new { mesh = 0 } },
+            meshes = new[] { new { primitives = new[] { new { attributes = new { POSITION = 0 }, indices = 1 } } } },
+            accessors = new object[]
+            {
+                new { bufferView = 0, componentType = 5126, count = points, type = "VEC3", min = Least, max = Most },
+                new { bufferView = 1, componentType = 5123, count = corners, type = "SCALAR" },
+            },
+            bufferViews = new[] { new { buffer = 0, byteOffset = 0, byteLength = points * 12 }, new { buffer = 0, byteOffset = points * 12, byteLength = corners * 2 } },
+            buffers = new[] { new { byteLength = bin.Length } },
+        }));
+        // Each of a GLB's two parts ends at a multiple of four bytes: the words with spaces, the numbers with zeros.
+        var (words, numbers) = ((json.Length + 3) / 4 * 4, ((int)bin.Length + 3) / 4 * 4);
+        using var glb = new MemoryStream();
+        using var g = new BinaryWriter(glb);
+        g.Write("glTF"u8);
+        g.Write(2);
+        g.Write(12 + 8 + words + 8 + numbers);
+        g.Write(words);
+        g.Write("JSON"u8);
+        g.Write(json);
+        g.Write(Enumerable.Repeat((byte)' ', words - json.Length).ToArray());
+        g.Write(numbers);
+        g.Write("BIN\0"u8);
+        g.Write(bin.ToArray());
+        g.Write(new byte[numbers - (int)bin.Length]);
+        g.Flush();
+        return glb.ToArray();
     }
 
     /// <summary>A ball lit from above and the left, on a transparent ground: one plain object for any engine.</summary>

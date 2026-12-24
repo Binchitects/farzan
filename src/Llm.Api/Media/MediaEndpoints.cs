@@ -106,6 +106,9 @@ public static class MediaEndpoints
             // 3D from a picture or words: the library's models whose files are there, the default first.
             model3d = models3d.Count > 0,
             models3d = models3d.Select(m => new { m.Name, m.IsDefault, colour = Llm.Api.Models.Models3d.Engine(m.Engine)?.Colour ?? false, seconds = m.Seconds ?? Llm.Api.Models.Models3d.Engine(m.Engine)?.Seconds ?? 0 }),
+            // Those that make a finer model of one already made.
+            refiners3d = (three && has is not null ? await Llm.Api.Models.Models3d.ReadyAsync(db, engine.Value.LibraryDir, ct, refines: true) : [])
+                .Select(m => new { m.Name, seconds = m.Seconds ?? Llm.Api.Models.Models3d.Engine(m.Engine)?.Seconds ?? 0 }),
             voice = sound && has?.Voice == true,
             music = sound && has?.Music == true,
             // What a person may choose instead of the defaults, for the graph's nodes.
@@ -290,7 +293,7 @@ public static class MediaEndpoints
         {
             return No(400, "action", $"Choose what to do: {string.Join(", ", MediaJob.Actions)}.");
         }
-        if (action == MediaJob.Model3d && !await access.MayAsync(me, Core.Access.Permissions.ThreeD, ct))
+        if (action is MediaJob.Model3d or MediaJob.Refine3d && !await access.MayAsync(me, Core.Access.Permissions.ThreeD, ct))
         {
             return No(403, "action", "You may not make 3D models here (an admin gives it under Access).");
         }
@@ -315,9 +318,9 @@ public static class MediaEndpoints
         {
             return No(400, "prompt", "Choose a picture to make a model of, or describe the thing.");
         }
-        if (action == MediaJob.Model3d && body.Model is { } named && !await db.Models3d.AnyAsync(m => m.Name == named, ct))
+        if (action is MediaJob.Model3d or MediaJob.Refine3d && body.Model is { } named && await Llm.Api.Models.Models3d.FindAsync(db, named, ct, action == MediaJob.Refine3d) is null)
         {
-            return No(400, "model", $"There is no 3D model named {named} (Admin → Models → 3D models).");
+            return No(400, "model", $"There is no {(action == MediaJob.Refine3d ? "3D refiner" : "3D model")} named {named} (Admin → Models → 3D models).");
         }
         if (body.Sampler is { } sampler && !SdServer.Samplers.Contains(sampler))
         {
@@ -402,13 +405,14 @@ public static class MediaEndpoints
                 ? await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == sid && i.OwnerId == me.Id, ct)
                 : await db.ChatAttachments.AsNoTracking().Where(f => f.Id == sid && f.UserId == me.Id && f.Kind == "image")
                     .Select(f => new MediaItem { Id = f.Id, OwnerId = me.Id, AttachmentId = f.Id, Kind = MediaItem.Picture, Action = "upload" }).SingleOrDefaultAsync(ct);
+            var onShape = action == MediaJob.Refine3d;
             if (source is null)
             {
-                return No(400, "sourceId", onDrawing ? "Choose the drawing to work on." : "Choose the picture to work on.");
+                return No(400, "sourceId", onDrawing ? "Choose the drawing to work on." : onShape ? "Choose the 3D model to refine." : "Choose the picture to work on.");
             }
-            if (source.Kind != (onDrawing ? MediaItem.Vector : MediaItem.Picture))
+            if (source.Kind != (onDrawing ? MediaItem.Vector : onShape ? MediaItem.Shape : MediaItem.Picture))
             {
-                return No(400, "sourceId", onDrawing ? "Only a vector drawing can be worked on this way." : "Only a picture can be worked on this way.");
+                return No(400, "sourceId", onDrawing ? "Only a vector drawing can be worked on this way." : onShape ? "Only a 3D model can be refined." : "Only a picture can be worked on this way.");
             }
         }
         Painted? painted = null;
@@ -433,9 +437,10 @@ public static class MediaEndpoints
             painted = new Painted(picture, mask, body.Extend);
         }
         var more = body.More?.Distinct().ToList() ?? [];
-        if (more.Count > 3 || more.Count > 0 && (action != MediaJob.Edit || painted is not null))
+        if (more.Count > (action == MediaJob.Refine3d ? 1 : 3) || more.Count > 0 && (action is not (MediaJob.Edit or MediaJob.Refine3d) || painted is not null))
         {
-            return No(400, "more", "Only a change to a whole picture takes more pictures, at most three.");
+            return No(400, "more", action == MediaJob.Refine3d ? "A 3D model is refined from one picture of it."
+                : "Only a change to a whole picture takes more pictures, at most three.");
         }
         if (more.Count > 0 && await db.MediaItems.CountAsync(i => more.Contains(i.Id) && i.OwnerId == me.Id && i.Kind == MediaItem.Picture, ct) != more.Count)
         {
@@ -518,7 +523,7 @@ public static class MediaEndpoints
         {
             options["more"] = more;
         }
-        if (action == MediaJob.Model3d && body.Faces is { } faces)
+        if (action is MediaJob.Model3d or MediaJob.Refine3d && body.Faces is { } faces)
         {
             options["faces"] = Math.Clamp(faces, 1_000, 1_000_000);
         }
@@ -536,7 +541,7 @@ public static class MediaEndpoints
         {
             OwnerId = me.Id, Action = action, Prompt = string.IsNullOrEmpty(prompt) ? null : prompt, SourceId = source?.Id, Count = Math.Clamp(body.Count ?? 1, 1, 4),
             Options = JsonSerializer.Serialize(options), Phase = "Starting",
-            Model = action is MediaJob.Model3d or MediaJob.Make or MediaJob.Edit or MediaJob.Vary or MediaJob.Move && body.Model is { Length: > 0 } ? body.Model : null,
+            Model = action is MediaJob.Model3d or MediaJob.Refine3d or MediaJob.Make or MediaJob.Edit or MediaJob.Vary or MediaJob.Move && body.Model is { Length: > 0 } ? body.Model : null,
         };
         job.Plugin = plugin;
         db.MediaJobs.Add(job);

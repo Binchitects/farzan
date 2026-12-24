@@ -24,6 +24,8 @@ export interface MediaConfig {
   videos?: string[]
   upscalers?: string[]
   loras?: string[]
+  /** Those that make a finer model of one already made. */
+  refiners3d?: { name: string; seconds: number }[]
   models3d?: { name: string; isDefault: boolean; colour: boolean; seconds: number }[]
   voice: boolean
   music: boolean
@@ -31,7 +33,7 @@ export interface MediaConfig {
   mostGoing: number
 }
 
-export type MediaAction = 'make' | 'edit' | 'vary' | 'enlarge' | 'move' | 'cutout' | 'speak' | 'music' | 'story' | 'draw' | 'trace' | 'reshape' | 'animate' | 'export' | 'model3d' | 'process' | 'upload'
+export type MediaAction = 'make' | 'edit' | 'vary' | 'enlarge' | 'move' | 'cutout' | 'speak' | 'music' | 'story' | 'draw' | 'trace' | 'reshape' | 'animate' | 'export' | 'model3d' | 'refine3d' | 'process' | 'upload'
 
 export interface MediaItem {
   id: string
@@ -72,6 +74,8 @@ export interface MediaJobRequest {
   /** 3D: the library model to make it with (the default one when left out). */
   model?: string
   sourceId?: string
+  /** A change: more pictures to go by. A 3D model refined: the picture of it, when not its own. */
+  more?: string[]
   count?: number
   width?: number
   height?: number
@@ -155,6 +159,7 @@ export const actionNames: Record<MediaAction, string> = {
   speak: 'Spoken',
   music: 'Music',
   model3d: 'A 3D model',
+  refine3d: 'A finer 3D model',
   process: 'Made in a builder graph',
   story: 'A video',
   draw: 'Drawn as SVG',
@@ -223,6 +228,7 @@ export const working: Record<MediaJob['action'], string> = {
   speak: 'Speaking',
   music: 'Making music',
   model3d: 'Making a 3D model',
+  refine3d: 'Refining a 3D model',
   draw: 'Drawing',
   trace: 'Tracing',
   reshape: 'Changing the drawing',

@@ -92,6 +92,26 @@ def _without_specks(mesh):
     return trimesh.util.concatenate([p for p in pieces if len(p.faces) >= least] or [max(pieces, key=lambda p: len(p.faces))])
 
 
+def finished(mesh, faces: int, painted=None):
+    """A mesh of at most this many faces, wound to face outwards; coloured as `painted` (points and their colours) is nearest to each of its points."""
+    import trimesh
+
+    if len(mesh.faces) > faces:
+        import fast_simplification
+
+        points, triangles = fast_simplification.simplify(mesh.vertices.astype(np.float32), mesh.faces.astype(np.int64), target_count=faces)
+        mesh = trimesh.Trimesh(points, triangles, process=False)
+    if painted is not None:
+        from scipy.spatial import cKDTree
+
+        mesh.visual.vertex_colors = painted[1][cKDTree(painted[0]).query(mesh.vertices)[1]]
+    # Marching cubes' triangles come either way round.
+    trimesh.repair.fix_normals(mesh)
+    if mesh.volume < 0:
+        mesh.invert()
+    return mesh
+
+
 def make(kind: str, model, picture: Image.Image, device: str, faces: int, seed: int) -> tuple[bytes, int]:
     """The GLB of the object in an RGBA picture, its faces at most this many, and how many it has."""
     import trimesh
@@ -127,21 +147,7 @@ def make(kind: str, model, picture: Image.Image, device: str, faces: int, seed: 
     mesh = _without_specks(mesh)
     colours = mesh.visual.vertex_colors if kind == "triposr" else None
     print(kind, "shape:", len(mesh.faces), "faces, watertight", mesh.is_watertight, flush=True)
-    if len(mesh.faces) > faces:
-        import fast_simplification
-
-        points, triangles = fast_simplification.simplify(mesh.vertices.astype(np.float32), mesh.faces.astype(np.int64), target_count=faces)
-        reduced = trimesh.Trimesh(points, triangles, process=False)
-        if colours is not None:
-            # Each point's colour, the nearest original point's.
-            from scipy.spatial import cKDTree
-
-            reduced.visual.vertex_colors = colours[cKDTree(mesh.vertices).query(points)[1]]
-        mesh = reduced
-    # Its triangles wound to face outwards (marching cubes' come either way round).
-    trimesh.repair.fix_normals(mesh)
-    if mesh.volume < 0:
-        mesh.invert()
+    mesh = finished(mesh, faces, None if colours is None else (mesh.vertices, colours))
     if colours is not None:
         # glTF's vertex colours are linear; the picture's are sRGB.
         linear = np.asarray(mesh.visual.vertex_colors, dtype=np.float32) / 255.0

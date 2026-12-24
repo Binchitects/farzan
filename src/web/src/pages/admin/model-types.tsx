@@ -19,6 +19,8 @@ interface ModelType {
   find: string
   /** Nothing here runs it yet: said as a warning, and still downloadable. */
   unused?: boolean
+  /** A 3D model's form, for one that makes them or one that refines them; undefined: there is nothing to fill in. */
+  form?: 'make' | 'refine'
   /** What of the library is of this type; undefined: it is not told apart there. */
   has?: (file: { path: string; role?: string; kind?: string }) => boolean
 }
@@ -27,7 +29,8 @@ const encoders = ['t5xxl', 'clip_l', 'clip_g', 'clip_vision', 'llm']
 
 /** Every type beside the chat, picture, video and speech models, in the order the dialog lists them. */
 export const otherTypes: ModelType[] = [
-  { id: 'model_3d', name: 'A 3D model', use: 'The studio makes 3D models with it.', find: 'make3d' },
+  { id: 'model_3d', name: 'A 3D model', use: 'The studio makes 3D models with it.', find: 'make3d', form: 'make' },
+  { id: 'refine_3d', name: 'A 3D refiner', use: 'The studio makes a 3D model’s shape finer with it. It runs DetailGen3D; the files of another refiner, or of one that paints, can only be kept in the library.', find: 'refine3d', form: 'refine' },
   {
     id: 'lora', name: 'A LoRA', find: 'lora', has: (f) => f.path.startsWith('image/loras/') || f.kind === 'adapter',
     use: 'It needs no adding: once downloaded as a LoRA it is in image/loras, and the Media Builder Graph offers it to the picture models it was made for.',
@@ -52,7 +55,6 @@ export const otherTypes: ModelType[] = [
     id: 'rerank', name: 'A reranker', find: 'rerank', has: (f) => f.kind === 'reranker',
     use: 'It puts the passages a search found in order. The stack’s own rerank server runs bge-reranker-v2-m3; to use another, name a server that runs it in Settings → Knowledge (Reranker and Reranking model).',
   },
-  { id: 'refine_3d', name: 'A 3D refiner or painter', find: 'refine3d', unused: true, use: 'Nothing here refines or paints a 3D model yet. Its files can be kept in the library.' },
   { id: 'controlnet', name: 'A ControlNet', find: 'controlnet', unused: true, use: 'The picture server does not load ControlNets here. Its files can be kept in the library.' },
   { id: 'cutout', name: 'A cut-out or segmentation model', find: 'cutout', unused: true, use: 'The studio cuts out with BiRefNet and finds things with CLIPSeg, its own models. Another one’s files can be kept in the library.' },
   { id: 'music', name: 'A music model', find: 'music', unused: true, use: 'The studio makes music with ACE-Step, its own model. Another one’s files can be kept in the library.' },
@@ -77,16 +79,16 @@ export function ModelTypeSection({
   onClose: () => void
 }) {
   const find = onFind && (
-    <Button type="button" variant={type.id === 'model_3d' ? 'outline' : 'default'} onClick={() => onFind(type.find)}>
+    <Button type="button" variant={type.form ? 'outline' : 'default'} onClick={() => onFind(type.find)}>
       <Search /> Find one on Hugging Face
     </Button>
   )
-  if (type.id === 'model_3d') {
+  if (type.form) {
     return (
       <div className="grid min-w-0 gap-4">
         <p className="text-sm text-muted-foreground">{type.use} Its files are not in the library yet? Find it first: it is downloaded with everything it needs.</p>
         {find && <div>{find}</div>}
-        <Add3dModel onClose={onClose} />
+        <Add3dModel key={type.id} refines={type.form === 'refine'} onClose={onClose} />
       </div>
     )
   }

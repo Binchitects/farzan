@@ -9,7 +9,8 @@ import { Field } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
-import { mediaJobsQuery, startJob, type MediaConfig } from './media-api'
+import { mediaJobsQuery, startJob, type MediaConfig, type MediaItem } from './media-api'
+import { GalleryPick } from './gallery-pick'
 import { Chips, FineTune, SeedField, withWords } from './controls'
 
 /** Which of the library's 3D models makes it (the default first): each says if it comes in colour and about how long it takes. */
@@ -84,5 +85,39 @@ export function Model3dFromPicture({ config, sourceId }: { config: MediaConfig; 
         <Box /> Make it 3D
       </Button>
     </>
+  )
+}
+
+/** A 3D model's shape made finer, from the picture it was made of or another of it. */
+export function RefineModel3d({ config, item }: { config: MediaConfig; item: MediaItem }) {
+  const refiners = config.refiners3d ?? []
+  const [chosen, setChosen] = useState('')
+  const [other, setOther] = useState(false)
+  const [picture, setPicture] = useState('')
+  const [faces, setFaces] = useState('500000')
+  const start = useMake()
+  const model = refiners.find((r) => r.name === chosen) ?? refiners[0]
+  if (!model) return null
+  const minutes = Math.max(1, Math.round(model.seconds / 60))
+  return (
+    <section aria-label="Refine its shape" className="grid gap-3 rounded-lg border p-3">
+      <div>
+        <h3 className="text-sm font-medium">Refine its shape</h3>
+        <p className="text-sm text-muted-foreground">
+          Finer edges and surfaces, as the picture it was made of shows them; its size and colours stay. A new model is made beside this one, in about {minutes} min.
+        </p>
+      </div>
+      {refiners.length > 1 && <Segmented label="With" value={model.name} onChange={setChosen} options={refiners.map((r) => ({ value: r.name, label: r.name }))} />}
+      <Segmented label="From" value={other ? 'other' : 'own'} onChange={(v) => setOther(v === 'other')} options={[{ value: 'own', label: 'Its own picture' }, { value: 'other', label: 'Another picture' }]} />
+      {other && (
+        <Field label="Picture of it" hint="The same thing, seen whole from its front.">
+          <GalleryPick type="picture" value={picture} onChange={setPicture} />
+        </Field>
+      )}
+      <Chips label="Faces" value={faces} onChange={setFaces} options={[{ value: '200000', label: 'Normal, 200k' }, { value: '500000', label: 'Dense, 500k' }, { value: '1000000', label: 'Most, 1M' }]} />
+      <Button loading={start.isPending} disabled={other && !picture} onClick={() => start.mutate({ action: 'refine3d', sourceId: item.id, model: model.name, faces: Number(faces), ...(other ? { more: [picture] } : {}) })}>
+        <Box /> Refine it
+      </Button>
+    </section>
   )
 }

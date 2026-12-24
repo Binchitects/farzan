@@ -61,7 +61,7 @@ public static class GraphMaker
             }
             if (k.Settings.Count > 0)
             {
-                sb.Append(" Settings: ").AppendJoin(", ", k.Settings.Where(s => !s.More && s.Field is not ("model3d" or "strokes"))
+                sb.Append(" Settings: ").AppendJoin(", ", k.Settings.Where(s => !s.More && s.Field is not ("model3d" or "refiner3d" or "strokes"))
                     .Select(s => s.Choices is { } c ? $"{s.Key} [{string.Join(" | ", c)}]" : s.Field == "number" ? $"{s.Key} ({s.Min}..{s.Max})" : s.Key)).Append('.');
             }
             sb.Append('\n');

@@ -25,6 +25,8 @@ interface Row3d {
   isDefault: boolean
   note: string | null
   colour: boolean
+  /** It makes a finer model of one already made. */
+  refines?: boolean
   gpuMb: { amount: number; own: boolean }
   seconds: { amount: number; own: boolean }
   unitPrice: { unit: string; amount: number; own: boolean }
@@ -35,7 +37,7 @@ interface Row3d {
 interface View3d {
   studio: 'running' | 'not answering' | 'off'
   freeMb: number | null
-  engines: { id: string; title: string; files: string[]; gpuMb: number; seconds: number; colour: boolean; available: boolean }[]
+  engines: { id: string; title: string; files: string[]; gpuMb: number; seconds: number; colour: boolean; refines?: boolean; available: boolean }[]
   folders: string[]
   models: Row3d[]
 }
@@ -105,6 +107,7 @@ export function Models3dCard({ adding, onAdded }: { adding?: Source3d | null; on
                 <strong className="[overflow-wrap:anywhere]">{m.name}</strong>
                 {m.isDefault && <Badge>Default</Badge>}
                 <Badge variant="outline">{m.engineTitle}</Badge>
+                {m.refines && <Badge variant="outline">Refines models</Badge>}
                 {m.colour && <Badge variant="outline">Colour</Badge>}
                 {m.missing.length > 0 && <Badge variant="warning">Files missing</Badge>}
                 <span className="ml-auto flex flex-wrap gap-1">
@@ -113,7 +116,7 @@ export function Models3dCard({ adding, onAdded }: { adding?: Source3d | null; on
                       <FlaskConical /> Test
                     </Button>
                   )}
-                  {mayEdit && !m.isDefault && (
+                  {mayEdit && !m.isDefault && !m.refines && (
                     <Button size="sm" variant="outline" onClick={() => act.mutate({ path: `${m.name}/default`, method: 'POST' })} aria-label={`Make ${m.name} the default`}>
                       <Star /> Make default
                     </Button>
@@ -172,12 +175,12 @@ export function Models3dCard({ adding, onAdded }: { adding?: Source3d | null; on
 }
 
 /** The same form inside Add a model, which has its own title. */
-export function Add3dModel({ onClose }: { onClose: () => void }) {
+export function Add3dModel({ onClose, refines = false }: { onClose: () => void; /** A refiner, not a model that makes one from a picture. */ refines?: boolean }) {
   const queryClient = useQueryClient()
   const view = useQuery({ queryKey: key, queryFn: ({ signal }) => api<View3d>('/api/admin/models/3d', { signal }) })
   if (view.error) return <Alert variant="destructive">{errorMessage(view.error)}</Alert>
   if (!view.data) return <p className="text-sm text-muted-foreground">Reading the library…</p>
-  return <Form3d saved={null} from={null} engines={view.data.engines} folders={view.data.folders} bare onClose={onClose} onSaved={() => queryClient.invalidateQueries({ queryKey: key })} />
+  return <Form3d saved={null} from={null} engines={view.data.engines.filter((e) => !!e.refines === refines)} folders={view.data.folders} bare onClose={onClose} onSaved={() => queryClient.invalidateQueries({ queryKey: key })} />
 }
 
 function Form3d({ saved, from, engines, folders, bare, onClose, onSaved }: { saved: Row3d | null; from: Source3d | null; engines: View3d['engines']; folders: string[]; bare?: boolean; onClose: () => void; onSaved: () => void }) {
@@ -226,7 +229,7 @@ function Form3d({ saved, from, engines, folders, bare, onClose, onSaved }: { sav
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
         </Field>
       )}
-      <Field label="Engine" hint={chosen ? `Needs ${chosen.files.join(', ')} in its folder. About ${chosen.gpuMb.toLocaleString()} MB of GPU memory and ${howLong(chosen.seconds)}${chosen.colour ? ', with the picture’s colours' : ''}.` : undefined}>
+      <Field label="Engine" hint={chosen ? `Needs ${chosen.files.join(', ')} in its folder. About ${chosen.gpuMb.toLocaleString()} MB of GPU memory and ${howLong(chosen.seconds)}${chosen.colour ? ', with the picture’s colours' : chosen.refines ? '; it works on a 3D model already made' : ''}.` : undefined}>
         <Select value={engine} onValueChange={(v) => v && setEngine(v)}>
           <SelectTrigger aria-label="Engine">
             <SelectValue />

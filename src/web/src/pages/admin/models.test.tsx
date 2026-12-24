@@ -539,7 +539,7 @@ describe('admin models', () => {
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Add it as' }))
     const names = (await screen.findAllByRole('option')).map((o) => o.textContent)
     for (const name of ['A chat model', 'A picture model', 'A video model', 'A speech to text model', 'A text to speech model', 'A 3D model', 'A LoRA', 'An upscaler', 'A text encoder',
-      'A decoder (VAE)', 'An embedding model', 'A reranker', 'A 3D refiner or painter', 'A ControlNet', 'A cut-out or segmentation model', 'A music model'])
+      'A decoder (VAE)', 'An embedding model', 'A reranker', 'A 3D refiner', 'A ControlNet', 'A cut-out or segmentation model', 'A music model'])
       expect(names).toContain(name)
     await userEvent.click(screen.getByRole('option', { name: 'A LoRA' }))
     // Not a model of its own: no file, engine or Add model button to fill in for nothing.

@@ -25,7 +25,7 @@ import {
   type MediaConfig, type MediaItem, type MediaJob, type MediaJobRequest, type Shown,
 } from './media-api'
 import { PaintLayer, type PaintHandle } from './paint'
-import { Model3dFromPicture } from './model3d'
+import { Model3dFromPicture, RefineModel3d } from './model3d'
 import { VectorEditor } from './vector'
 const ModelViewer = lazy(() => import('../chat/model-viewer'))
 
@@ -33,7 +33,7 @@ const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle:
 
 /** What a job makes, as the gallery shows it. */
 const kindOf = (action: MediaJob['action']): Shown =>
-  action === 'move' ? 'video' : action === 'model3d' ? 'model' : action === 'speak' || action === 'music' ? 'sound' : ['draw', 'trace', 'reshape', 'animate', 'export'].includes(action) ? 'vector' : 'picture'
+  action === 'move' ? 'video' : action === 'model3d' || action === 'refine3d' ? 'model' : action === 'speak' || action === 'music' ? 'sound' : ['draw', 'trace', 'reshape', 'animate', 'export'].includes(action) ? 'vector' : 'picture'
 
 /** How wide a tile is for its height: its own shape, held within reason; sounds and models square. */
 const shapeOf = (item: Pick<MediaItem, 'width' | 'height' | 'kind'>) =>
@@ -337,6 +337,7 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
             )}
           </Tabs>
         )}
+        {item.kind === 'model' && !!config.refiners3d?.length && <RefineModel3d config={config} item={item} />}
         <div className="flex flex-wrap gap-2 border-t pt-3">
           <Button variant="outline" size="sm" asChild>
             <a href={`${contentUrl(item)}?download`} download={item.fileName}>

@@ -13,7 +13,7 @@ public sealed record GraphPort(string Name, string Type, bool Required = true);
 
 /// <summary>
 /// One setting of a node, as the editor shows it. <c>Field</c>: words (a text area), line, number, choice, colour, item (from
-/// the gallery), strokes (painted over a picture), or one of the install's own (model3d, picturemodel, videomodel, upscaler,
+/// the gallery), strokes (painted over a picture), or one of the install's own (model3d, refiner3d, picturemodel, videomodel, upscaler,
 /// lora). An empty value is the default. <c>More</c>: for who wants it, shown in the panel only.
 /// </summary>
 public sealed record GraphSetting(string Key, string Label, string Field, IReadOnlyList<string>? Choices = null, string? Default = null,
@@ -219,6 +219,8 @@ public static class GraphModel
             MediaJob.Music, "studio", 120, 12000, About: "A piece of music, with lyrics if you like."),
         new("model3d", "Make a 3D model", "3D", [In(Picture, required: false), Words()], Out(Mesh), [Prompt, new("model", "3D model", "model3d", Hint: "Empty: the default."), Extra(Num("faces", "Faces at most", 1000, 1000000, 1000, "200000")), Extra(Seed)],
             MediaJob.Model3d, "studio", 60, 8000, About: "A 3D model from a picture or words."),
+        new("refine3d", "Refine a 3D model", "3D", [In(Mesh), In(Picture, "also", false)], Out(Mesh), [new("model", "Refiner", "refiner3d", Hint: "Empty: the first."), Extra(Num("faces", "Faces at most", 1000, 1000000, 1000, "500000")), Extra(Seed)],
+            MediaJob.Refine3d, "studio", 120, 6000, About: "A 3D model's shape made finer from the picture it was made of, or another of it from its front."),
 
         new("pick", "Take one", "Flow", [In(Picture)], Out(Picture), [Num("number", "Which one", 1, 4, def: "1")], null, null, 0, 0,
             About: "One of the pictures a node made."),
