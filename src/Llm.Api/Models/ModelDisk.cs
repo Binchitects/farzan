@@ -37,6 +37,7 @@ public sealed class ModelDisk(ModelLibrary library, IOptions<EngineOptions> engi
         "imagegen" => "the picture server",
         "videogen" => "the video server",
         "embed" => $"the embedder (knowledge and {Brand.CoreIntel})",
+        "rerank" => "the reranker (knowledge)",
         "laya" => "Laya (decisions)",
         "studio" => "the media studio",
         _ => server,

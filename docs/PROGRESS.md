@@ -41,8 +41,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
 - **Core Intel change.** `issue_list` rows now carry `assignees` (additive).
 - **Measured.** `docs/measurements/experts.md`: ranking precision@1 10/10 on 10 hand-labelled subjects I wrote myself after the
   weights (so a sanity check, not an independent evaluation); counting signs gets 9/10. The searches' own recall is not measured.
-- **Open.** (1) Confluence authors are not read (needs an
-  expand on the page request); GitLab wiki pages have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
+- **Open.** (1) Confluence authors: done (2026-12-24: the page listing also asks for `history` and the last editor; a page's creator is its author, a different last editor a contributor; test in KnowledgeConnectorTests); GitLab wiki pages still have no author in the list API. (2) Core Intel evidence is live (4 repos, 20
   issues each per question), not stored.
 - **Tour text.** "Wiki → People: ask who knows about a payments ledger or a retry policy and get the code owner, the person
   the issues went to and the author of the notes, each with a link. Don't want to be found? One switch."
@@ -65,7 +64,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
   New control **DAT-11** with its test. Docs: docs/chat.md "Incident memory".
 - **Measured.** `docs/measurements/incidents.md`: words-only lookup 15/16 first, 15/16 in three, on 16 alerts I labelled myself
   (a sanity check). The by-meaning path is not measured (no embedder in the test host).
-- **Open.** (1) A ticket is pasted, not fetched: no connector pulls it by link yet. (2) ~~No link to the GRC security-incident register~~: done, a security incident's page links to Incidents with its title, summary and severity in the link's state (not its address). (3) Not drafted from a chat or room automatically: the
+- **Open.** (1) ~~A ticket is pasted, not fetched~~: done 2026-12-24 — a ticket's link is read from the knowledge documents the person may read (GitLab/GitHub issues, Jira, Confluence pages already synced), never fetched from the address (no SSRF); not held and not readable give the same answer. A ticket no source holds is still pasted. (2) ~~No link to the GRC security-incident register~~: done, a security incident's page links to Incidents with its title, summary and severity in the link's state (not its address). (3) Not drafted from a chat or room automatically: the
   person asks for it. (4) Company incidents are not capped (decisions are), nothing needed so far.
 - **Tour text.** "Incidents: paste an alert and see whether it has happened before, with the cause and the fix. After it is resolved,
   one press drafts the postmortem; you read it, edit it and sign it."
@@ -306,3 +305,10 @@ alone) the chat tests still time out, because the page is heavy to render; that 
   `chat/answer-sources.tsx` (sources panel, claim check, ask the owner; button in `turns.tsx` for answers that called `search_knowledge`). Tests: vitest
   for each; `tsc` clean. **Not checked in a running browser** (no stack with the new API here). The old Code Arena client has no sources panel.
 - **Tour text.** "Under each answer from your documents, open its sources: their versions, how fresh each is, and a check of what the answer claims."
+
+- **Helm entry for the reranker (2026-12-24).** `rerank` Deployment and Service in `deploy/helm/arena/templates/engines.yaml`, values `rerank:` (on with `embed`;
+  CPU, `-ngl 0`; waits for `rerank/bge-reranker-v2-m3-Q8_0.gguf` in the library claim, put there by hand), `rerank: { enabled: false }` in `kind-values.yaml`.
+  Render test in `tests/deploy/test_chart_render.py`. Not run on a cluster. The app still needs `Knowledge:RerankUrl` = `http://rerank:8080`.
+- **Installer's file fetch for the reranker (2026-12-24).** `MediaModels.Servers` has `rerank`: `gpustack/bge-reranker-v2-m3-GGUF`, `bge-reranker-v2-m3-Q8_0.gguf` into `rerank/` (636 MB; its sha256 equals Hugging Face's `x-linked-etag`, checked with a HEAD request, nothing downloaded). The app fetches it with the other default models
+  when the `rerank` service exists (compose with the knowledge feature, the chart's `rerank`): `DEFAULT_MODELS=download` at first start, or Admin → Models → Default models. **A fresh install with `download` now fetches 636 MB more.** The chart needed no other entry (it has `defaultModels` and the same models claim). Also: disk and storage labels, the picture-model list leaves the folder out. Test `RerankModelTests`.
+  The offline bundle (airgapped) does not carry the file yet.

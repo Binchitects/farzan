@@ -15,7 +15,7 @@ public sealed record IncidentRequest(string? Title, string? Severity, string? St
 {
     public IncidentFacts Facts() => new(Title, Severity, Status, Services, Symptoms, Cause, Fix, Timeline, Source, SourceRef, StartedAt, ResolvedAt);
 }
-public sealed record SimilarRequest(string? Text, Guid? Except);
+public sealed record SimilarRequest(string? Text, Guid? Except, string? Link = null);
 public sealed record PostmortemRequest(string? Text);
 
 /// <summary>
@@ -74,10 +74,25 @@ public static class IncidentEndpoints
     private static async Task<IResult> DeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, IncidentLog log, CancellationToken ct) =>
         await log.DeleteAsync(await Me(p, users), id, ct) ? Results.NoContent() : Results.NotFound();
 
-    private static async Task<IResult> SimilarAsync(SimilarRequest body, ClaimsPrincipal p, UserManager<AppUser> users, IncidentLog log, CancellationToken ct) =>
-        string.IsNullOrWhiteSpace(body.Text)
-            ? AuthEndpoints.Problem(400, "text", "Paste the alert's or the ticket's words.")
-            : Results.Ok(new { similar = await log.SimilarAsync(await Me(p, users), body.Text, 8, body.Except, ct) });
+    /// <summary>Similar incidents from the words pasted, and/or from a ticket's link (read from the knowledge the person may read).</summary>
+    private static async Task<IResult> SimilarAsync(SimilarRequest body, ClaimsPrincipal p, UserManager<AppUser> users, IncidentLog log, TicketReader tickets, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        var text = body.Text ?? "";
+        string? ticket = null;
+        if (!string.IsNullOrWhiteSpace(body.Link))
+        {
+            var (title, words, problem) = await tickets.ReadAsync(me, body.Link, ct);
+            if (words is null)
+            {
+                return AuthEndpoints.Problem(404, "link", problem ?? TicketReader.NotFound);
+            }
+            (ticket, text) = (title, (text + "\n" + words).Trim());
+        }
+        return string.IsNullOrWhiteSpace(text)
+            ? AuthEndpoints.Problem(400, "text", "Paste the alert's or the ticket's words, or the ticket's link.")
+            : Results.Ok(new { ticket, similar = await log.SimilarAsync(me, text, 8, body.Except, ct) });
+    }
 
     private static async Task<IResult> DraftAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, IncidentLog log, CancellationToken ct) =>
         Answer(await log.DraftAsync(await Me(p, users), id, ct), "postmortem");

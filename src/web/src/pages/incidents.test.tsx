@@ -29,6 +29,18 @@ describe('the incidents page', () => {
     expect(calls.find((c) => c.path === '/api/incidents/similar')?.body).toEqual({ text: 'HighLatency checkout' })
   })
 
+  it('finds similar incidents from a ticket link alone', async () => {
+    const calls = fakeApi(member, {
+      'GET /api/incidents': () => ({ json: base([]) }),
+      'POST /api/incidents/similar': () => ({ json: { ticket: '#12 Decoder drops frames', similar: [item({ id: 'i9', title: 'Frames dropped', mine: false })] } }),
+    })
+    renderApp('/incidents')
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Ticket link' }), 'https://gitlab.test/g/a/-/issues/12')
+    await userEvent.click(screen.getByRole('button', { name: /Find similar incidents/ }))
+    expect(await screen.findByRole('listitem', { name: 'Frames dropped' })).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/api/incidents/similar')?.body).toEqual({ link: 'https://gitlab.test/g/a/-/issues/12' })
+  })
+
   it('drafts a postmortem, and signing waits until the incident is resolved', async () => {
     let log = base([item({ id: 'i1', title: 'Checkout timeouts' })])
     const calls = fakeApi(member, {

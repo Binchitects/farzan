@@ -127,7 +127,7 @@ public sealed partial class ConfluenceConnector(IHttpClientFactory http, IOption
             {
                 var cql = Uri.EscapeDataString($"space=\"{space.Key}\" and type={type}");
                 var (found, status, capped) = await ListAsync(site,
-                    $"content/search?cql={cql}&expand=version,ancestors,restrictions.read.restrictions.user,restrictions.read.restrictions.group&limit={PerPage}", MaxListing, ct);
+                    $"content/search?cql={cql}&expand=version,history,history.lastUpdated,ancestors,restrictions.read.restrictions.user,restrictions.read.restrictions.group&limit={PerPage}", MaxListing, ct);
                 if (found is null || capped)
                 {
                     whole = false;
@@ -184,7 +184,7 @@ public sealed partial class ConfluenceConnector(IHttpClientFactory http, IOption
                 var url = Link(site, item);
                 var version = item["version"]?["number"]?.ToString() ?? "";
                 yield return new FoundDocument($"{space.Key}/{type}/{id}", type == "blogpost" ? $"{title} ({space.Name} blog)" : $"{title} ({space.Name})", url, version, readers,
-                    token => TextAsync(site, id, title, token), requires);
+                    token => TextAsync(site, id, title, token), requires, PagePeople(item));
             }
             await db.SaveChangesAsync(ct);
             if (unreadable > 0)
@@ -416,6 +416,32 @@ public sealed partial class ConfluenceConnector(IHttpClientFactory http, IOption
     private static bool Any(JsonObject who) => Results(who["user"]).Any() || Results(who["group"]).Any();
 
     private static IEnumerable<JsonObject> Results(JsonNode? list) => (list?["results"] as JsonArray ?? []).OfType<JsonObject>();
+
+    /// <summary>
+    /// Who wrote a page and who last changed it, as Confluence names them (Data Center's username; Cloud's email when the profile shows
+    /// one, else the display name): the expert finder may name them for the page's subject, if they are people of this app.
+    /// </summary>
+    private static List<DocumentPerson> PagePeople(JsonObject item)
+    {
+        static string? Who(JsonNode? user) =>
+            new[] { user?["username"], user?["email"], user?["displayName"], user?["publicName"] }.Select(n => n?.ToString()).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
+        var history = item["history"] as JsonObject;
+        var wrote = Who(history?["createdBy"]);
+        var edited = Who(history?["lastUpdated"]?["by"]);
+        var people = new List<DocumentPerson>();
+        if (wrote is not null)
+        {
+            people.Add(new DocumentPerson(wrote, Llm.Core.Experts.ExpertKinds.Author, ParseAt(history?["lastUpdated"]?["when"]) ?? ParseAt(history?["createdDate"])));
+        }
+        if (edited is not null && !string.Equals(edited, wrote, StringComparison.OrdinalIgnoreCase))
+        {
+            people.Add(new DocumentPerson(edited, Llm.Core.Experts.ExpertKinds.Contributor, ParseAt(history?["lastUpdated"]?["when"])));
+        }
+        return people;
+    }
+
+    private static DateTimeOffset? ParseAt(JsonNode? when) =>
+        DateTimeOffset.TryParse(when?.ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var t) ? t : null;
 
     private static string? Title(JsonObject? item) => item is not null && Str(item, "title") is { Length: > 0 } t ? t : null;
 

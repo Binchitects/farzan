@@ -492,7 +492,8 @@ answer "who knows about this?". They look in two places, both as the person
 who asks, so what they may not read names no one and leaves no trace:
 
 - **Documents.** The authors and assignees a source names on a document
-  (today a GitLab issue's author and assignees), found by the document's
+  (a GitLab issue's author and assignees; a Confluence page's author and
+  last editor, by Data Center's username or Cloud's email or display name), found by the document's
   subject among the documents the asker may read.
 - **Code.** The repositories and files whose words hold the subject (Core
   Intel), who owns those files in their CODEOWNERS file (GitLab's and GitHub's

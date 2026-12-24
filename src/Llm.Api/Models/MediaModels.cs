@@ -13,6 +13,8 @@ public static class MediaModels
     public const string ImageTextEncoder = "Qwen3-4B-Q4_K_M.gguf";
     public const string VideoDir = "video/wan2.2-ti2v-5b";
     public const string EmbedDir = "embed";
+    /// <summary>The reranker for company knowledge (the rerank service, with the knowledge feature).</summary>
+    public const string RerankDir = "rerank";
     public const string LayaDir = "laya";
     /// <summary>The picture server's upscalers (each file in it one), and the one it has: Real-ESRGAN x4plus, as safetensors.</summary>
     public const string UpscalerDir = "image/upscale";
@@ -74,6 +76,11 @@ public static class MediaModels
         ("embed",
         [
             new("nomic-ai/nomic-embed-text-v1.5-GGUF", "nomic-embed-text-v1.5.f16.gguf", EmbedDir),
+        ]),
+        // The reranker for company knowledge (636 MB; the file's sha256 was compared with Hugging Face's own): used once Knowledge:RerankUrl is http://rerank:8080.
+        ("rerank",
+        [
+            new("gpustack/bge-reranker-v2-m3-GGUF", "bge-reranker-v2-m3-Q8_0.gguf", RerankDir),
         ]),
         ("videogen",
         [

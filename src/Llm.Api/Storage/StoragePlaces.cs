@@ -119,7 +119,7 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
 
     private static readonly (string Dir, string Use)[] ServerDirs =
     [
-        (MediaModels.ImageDir, "pictures"), (MediaModels.VideoDir, "video"), (MediaModels.EmbedDir, "embeddings"), (MediaModels.LayaDir, "laya"),
+        (MediaModels.ImageDir, "pictures"), (MediaModels.VideoDir, "video"), (MediaModels.EmbedDir, "embeddings"), (MediaModels.RerankDir, "embeddings"), (MediaModels.LayaDir, "laya"),
     ];
 
     public string LibraryDir => engineOptions.Value.LibraryDir;

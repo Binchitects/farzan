@@ -12,7 +12,7 @@ namespace Llm.Api.IncidentMemory;
 /// its fix and whether its postmortem was signed), log_incident keeps one the person asked to keep, draft_postmortem drafts a
 /// postmortem for them to edit and sign on the Incidents page. A draft is never given as settled: the tool says it is a draft.
 /// </summary>
-public sealed class IncidentsTool(IncidentLog log) : IChatTool
+public sealed class IncidentsTool(IncidentLog log, TicketReader tickets) : IChatTool
 {
     public const string ToolId = "incidents";
     public const string SimilarFunction = "find_similar_incidents", LogFunction = "log_incident", DraftFunction = "draft_postmortem";
@@ -34,7 +34,11 @@ public sealed class IncidentsTool(IncidentLog log) : IChatTool
     public Task<IToolRun> StartAsync(ToolContext context, CancellationToken ct) => Task.FromResult<IToolRun>(new LocalRun(
         [
             Schema.Function(SimilarFunction, "Finds past incidents like an alert's or a ticket's words, the nearest first, each with its cause, fix, date and whether its postmortem is signed.",
-                new JsonObject { ["text"] = Schema.Text("The alert's or the ticket's words (its title and body), or a description of what is happening.") }, "text"),
+                new JsonObject
+                {
+                    ["text"] = Schema.Text("The alert's or the ticket's words (its title and body), or a description of what is happening."),
+                    ["ticket_link"] = Schema.Text("Instead of the words: the ticket's link, when it is a document the company's knowledge holds (read as the person; not fetched)."),
+                }),
             Schema.Function(LogFunction, "Keeps an incident the person asked to record: what was seen, and the cause and fix when they said them.",
                 new JsonObject
                 {
@@ -82,9 +86,18 @@ public sealed class IncidentsTool(IncidentLog log) : IChatTool
     private async Task<ToolResult> SimilarAsync(ToolContext context, JsonObject args, CancellationToken ct)
     {
         var text = Schema.Str(args, "text") ?? "";
+        if (Schema.Str(args, "ticket_link") is { Length: > 0 } link)
+        {
+            var (_, words, problem) = await tickets.ReadAsync(context.User, link, ct);
+            if (words is null)
+            {
+                return new ToolResult(problem ?? TicketReader.NotFound, IsError: true);
+            }
+            text = (text + "\n" + words).Trim();
+        }
         if (text.Trim().Length == 0)
         {
-            return new ToolResult("Give the alert's or ticket's words: {\"text\":\"…\"}.", IsError: true);
+            return new ToolResult("Give the alert's or ticket's words, or the ticket's link: {\"text\":\"…\"}.", IsError: true);
         }
         var found = await log.SimilarAsync(context.User, text, 5, null, ct);
         return found.Count == 0 ? new ToolResult("No incident in the log is like that.") : new ToolResult(string.Join('\n', found.Select(Describe)));
