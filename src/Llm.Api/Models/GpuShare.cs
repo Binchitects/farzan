@@ -125,7 +125,8 @@ public sealed partial class GpuShare : IDisposable
         }
         if (status is { Phase: "running" } && status.Model == model.Name)
         {
-            return (model.Row.Vae == "auto" && status.Vae == "cpu") || free < RunningMb ? need : null;
+            // One that decodes on the GPU keeps its weights in system memory between jobs: it holds nothing yet, and needs it all.
+            return (model.Row.Vae == "auto" && status.Vae == "cpu") || free < (status.Vae == "gpu" ? need : RunningMb) ? need : null;
         }
         return free < need ? need : null;
     }
@@ -255,7 +256,7 @@ public sealed partial class GpuShare : IDisposable
 
     /// <summary>
     /// A picture or video server's status file says the free memory every 2 s: the one there as a load ends may be from before
-    /// the model took its memory, so the next one is waited for. (The studio server is asked when it is needed.)
+    /// the model took the last of its memory (gigabytes, in the last half second), so the next one is waited for. (The studio server is asked when it is needed.)
     /// </summary>
     private async Task ReadSinceAsync(string server, DateTimeOffset since, CancellationToken ct)
     {
