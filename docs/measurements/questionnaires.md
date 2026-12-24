@@ -22,3 +22,11 @@ SIEM"); "Do you keep audit logs of user activity and administrator actions?" fin
 **How to read it.** Eight held-out questions is small: 8/8 says the approach works on questions worded like the controls, not that
 it will on every customer's wording. The cost of a miss is small by design: a question with no passage is left empty for a person,
 and every drafted answer is read and approved by one.
+
+## Measuring the embedder (not done yet)
+
+`tools/questionnaire-embedder.py` runs the same questions through the real embedder and sweeps a similarity cut-off (needs the
+embed module, so it runs on the stack's host): `EMBED_URL=http://embed:8080 EMBED_MODEL=<name> python3 tools/questionnaire-embedder.py --out docs/measurements/questionnaire-embedder.md`.
+The questions are in `docs/measurements/questionnaire-questions.json` (the sets above, plus 10 more that nothing answers, for the threshold).
+`--fake` checks the script without an embedder. Its output names the lowest cut-off with no false finds; that is the number to set.
+
