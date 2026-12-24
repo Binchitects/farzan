@@ -252,8 +252,8 @@ One of TripoSG's is detailed already: some parts come out finer, and others, a f
 above all, may come out different. A model made
 from words keeps only the small picture it is shown with, and is refined from that.
 The new model is kept beside the first, in the same place and size and with its
-colours. A picture of something else is refused: what comes out is then another
-shape, not that one made finer. It costs the refiner's price, as a 3D model does.
+colours. The picture decides the detail, not the shape: one of something else is
+not refused, and gives this shape details in that thing's style. It costs the refiner's price, as a 3D model does.
 
 A refiner is never the default that makes models, and is not offered to API keys.
 
