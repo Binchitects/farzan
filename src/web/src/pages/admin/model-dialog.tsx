@@ -16,6 +16,7 @@ import { engineChoices, engineName, homeOf, matchGguf, matchSnapshot, type Engin
 import { MovesAlert, VllmModelSection } from './engine-fields'
 import { ChatModelSection, type ChatModelSlot, type SavedModel } from './model-form'
 import { kindLabel, summary, type LibraryFile } from './model-profile'
+import { ModelTypeSection, otherTypes, typeOf } from './model-types'
 
 /** What a model is, as the dialog adds it: a chat model the engine runs, or a picture, video or speech model. */
 export type ModelDialogKind = 'chat' | MediaMode
@@ -282,6 +283,7 @@ export function ModelDialog({
   chatSlot,
   instances = [],
   live,
+  onFind,
 }: {
   open: ModelDialogOpen
   /** Chat models can be added: the llama.cpp engine runs. */
@@ -298,6 +300,8 @@ export function ModelDialog({
    * opened.
    */
   live?: { engineKind?: string; engine?: string | null; move?: ModelMove | null }
+  /** Opens Find on Hugging Face at a type of model; none: this person may not download. */
+  onFind?: (type: string) => void
 }) {
   const edit = 'edit' in open ? open.edit : null
   const saved = edit?.kind === 'chat' ? (edit.model as EngineModel) : null
@@ -312,6 +316,9 @@ export function ModelDialog({
           ? 'chat'
           : 'image_generation',
   )
+  // A type with no server of its own to be added to (a 3D model, a LoRA, an embedding model…): its section is shown in place of a form.
+  const [other, setOther] = useState<string | null>(null)
+  const type = other ? typeOf(other) : undefined
   const [source, setSource] = useState<ModelSource | null>(() => {
     if (!edit) return 'add' in open ? open.add : null
     if (edit.kind === 'chat') return edit.model.file ? { file: edit.model.file } : null
@@ -489,10 +496,10 @@ export function ModelDialog({
         <DialogDescription>
           {edit
             ? kindDescription[kind]
-            : 'Choose a file from the model library, or a model the speech server has: the dialog reads what it is, and asks what that kind of model has.'}
+            : 'Choose a file from the model library, or a model the speech server has: the dialog reads what it is, and asks what that kind of model has. Every other type (3D, LoRA, upscaler, embeddings…) is under Add it as.'}
         </DialogDescription>
       </DialogHeader>
-      {edit?.kind !== 'media' && (
+      {edit?.kind !== 'media' && !type && (
         <EngineField
           choices={engines}
           value={chosen.value}
@@ -502,8 +509,8 @@ export function ModelDialog({
           focus={!!edit && 'focus' in open && open.focus === 'engine'}
         />
       )}
-      <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Field
+      <div className={type ? 'grid min-w-0 gap-4 sm:max-w-sm' : 'grid min-w-0 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}>
+        {!type && <Field
           label="File or model"
           hint={
             pending
@@ -548,98 +555,128 @@ export function ModelDialog({
               ))}
             </SelectContent>
           </Select>
-        </Field>
-        <Field label="Add it as" hint={edit ? 'A saved model keeps its kind.' : choice?.kind === kind ? 'What it reads as: it can be changed.' : undefined}>
-          <Select value={kind} onValueChange={(v) => setKind(v as ModelDialogKind)} disabled={!!edit}>
+        </Field>}
+        <Field label="Add it as" hint={edit ? 'A saved model keeps its kind.' : !type && choice?.kind === kind ? 'What it reads as: it can be changed.' : undefined}>
+          <Select
+            value={other ?? kind}
+            onValueChange={(v) => {
+              if (typeOf(v)) setOther(v)
+              else {
+                setOther(null)
+                setKind(v as ModelDialogKind)
+              }
+            }}
+            disabled={!!edit}
+          >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {kinds.map((k) => (
-                <SelectItem key={k} value={k}>
-                  {kindName[k]}
-                  {choice?.kind === k ? ' (what it reads as)' : ''}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                <SelectLabel>Models people use</SelectLabel>
+                {kinds.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {kindName[k]}
+                    {choice?.kind === k ? ' (what it reads as)' : ''}
+                  </SelectItem>
+                ))}
+                {!edit && <SelectItem value="model_3d">{typeOf('model_3d')!.name}</SelectItem>}
+              </SelectGroup>
+              {!edit && (
+                <SelectGroup>
+                  <SelectLabel>Parts and helpers of other models</SelectLabel>
+                  {otherTypes.filter((t) => t.id !== 'model_3d').map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
             </SelectContent>
           </Select>
         </Field>
       </div>
 
-      {choice && choice.kind === null && (
-        <Alert id={whyId} variant="warning" title={choice.title}>
-          {choice.why} It is not added as a model of its own.
-        </Alert>
-      )}
-      {choice && mismatch && (
-        <Alert id={whyId} variant="warning" title={`It reads as ${kindName[mismatch].toLowerCase()}`}>
-          {choice.why ?? `${choice.title}, not ${kindName[kind].toLowerCase()}.`}
-          {!edit && can(mismatch) && (
-            <div className="mt-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => setKind(mismatch)}>
-                {`Add it as ${kindName[mismatch].toLowerCase()}`}
-              </Button>
-            </div>
-          )}
-          {!can(mismatch) && <p className="mt-1">Chat models need the llama.cpp engine (the llamacpp profile).</p>}
-        </Alert>
-      )}
-      {choice && !mismatch && choice.group === 'parts' && <Alert title={choice.title}>{choice.why} It is put in among the files below, by its role.</Alert>}
-      {!edit && <p className="-mt-2 text-xs text-muted-foreground">{kindDescription[kind]}</p>}
-
-      {moves && <MovesAlert name={saved.name} from={ownChoice.label} to={chosen.label} />}
-      {kind !== 'chat' ? (
-        <MediaModelSection
-          saved={edit?.kind === 'media' ? edit.model : null}
-          mode={kind}
-          // Its role is known once the library is read (a file not in it yet is taken as the model itself).
-          file={source && 'file' in source && (choice || !pending) ? { path: source.file, role: choice?.role || 'diffusion' } : undefined}
-          speechId={source && 'speech' in source ? source.speech : undefined}
-          onFile={(path) => setSource({ file: path })}
-          gpus={gpus}
-          onClose={onClose}
-        />
-      ) : moving ? (
-        <Held variant="info" title={`It is moving to ${engineLabel(moving.to)}`} saved={!!saved} onClose={onClose}>
-          It is not changed while it moves: edit it once it is there, or once its move has failed.
-        </Held>
-      ) : moved ? (
-        <Held title={`It moved to ${moved} while this was open`} saved={!!saved} onClose={onClose}>
-          This form is for {ownChoice?.label ?? engineLabel(own?.kind)}, where it was: saved, it would move back. Close this and edit it again.
-        </Held>
-      ) : chosen.why && chosen.value !== own?.name ? (
-        <Held title={`${chosen.label} does not run here`} saved={!!saved} onClose={onClose}>
-          {chosen.detail}
-        </Held>
-      ) : stranded ? (
-        <Held title={`${stranded.label} does not run here`} saved={!!saved} onClose={onClose}>
-          {stranded.detail}
-        </Held>
-      ) : serverPerModel(chosen.kind) ? (
-        ready ? (
-          <VllmModelSection
-            saved={saved}
-            file={file}
-            gguf={fileForm === 'gguf' ? libraryFiles.find((f) => f.path === file) : undefined}
-            // Its own engine as it names it (none: the first of its kind); another is named unless it is the first of its kind, the API's default.
-            engine={{ kind: chosen.kind, name: chosen.value === own?.name ? (saved?.engine ?? '') : chosen.value === firstOfKind ? '' : chosen.value }}
-            moves={moves ? chosen.label : null}
-            gpus={gpus}
-            onClose={onClose}
-          />
-        ) : snapshots.isPending ? (
-          readingNote
-        ) : (
-          noFile('snapshot')
-        )
-      ) : ready || (!saved && !!file && (!choice || choice.kind === 'chat')) ? (
-        <ChatModelSection saved={saved} file={file} gpus={gpus} onClose={onClose} slot={chatSlot} moving={!!saved && serverPerModel(saved.engineKind)} />
-      ) : file && choice && choice.kind !== 'chat' ? (
-        <HeldSave why={whyId} saved={!!saved} onClose={onClose} />
-      ) : library.isPending ? (
-        readingNote
+      {type ? (
+        <ModelTypeSection type={type} library={libraryFiles} mediaFiles={mediaFiles.data ?? []} pending={pending} onFind={onFind} onClose={onClose} />
       ) : (
-        noFile('gguf')
+        <>
+          {choice && choice.kind === null && (
+            <Alert id={whyId} variant="warning" title={choice.title}>
+              {choice.why} It is not added as a model of its own.
+            </Alert>
+          )}
+          {choice && mismatch && (
+            <Alert id={whyId} variant="warning" title={`It reads as ${kindName[mismatch].toLowerCase()}`}>
+              {choice.why ?? `${choice.title}, not ${kindName[kind].toLowerCase()}.`}
+              {!edit && can(mismatch) && (
+                <div className="mt-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setKind(mismatch)}>
+                    {`Add it as ${kindName[mismatch].toLowerCase()}`}
+                  </Button>
+                </div>
+              )}
+              {!can(mismatch) && <p className="mt-1">Chat models need the llama.cpp engine (the llamacpp profile).</p>}
+            </Alert>
+          )}
+          {choice && !mismatch && choice.group === 'parts' && <Alert title={choice.title}>{choice.why} It is put in among the files below, by its role.</Alert>}
+          {!edit && <p className="-mt-2 text-xs text-muted-foreground">{kindDescription[kind]}</p>}
+
+          {moves && <MovesAlert name={saved.name} from={ownChoice.label} to={chosen.label} />}
+          {kind !== 'chat' ? (
+            <MediaModelSection
+              saved={edit?.kind === 'media' ? edit.model : null}
+              mode={kind}
+              // Its role is known once the library is read (a file not in it yet is taken as the model itself).
+              file={source && 'file' in source && (choice || !pending) ? { path: source.file, role: choice?.role || 'diffusion' } : undefined}
+              speechId={source && 'speech' in source ? source.speech : undefined}
+              onFile={(path) => setSource({ file: path })}
+              gpus={gpus}
+              onClose={onClose}
+            />
+          ) : moving ? (
+            <Held variant="info" title={`It is moving to ${engineLabel(moving.to)}`} saved={!!saved} onClose={onClose}>
+              It is not changed while it moves: edit it once it is there, or once its move has failed.
+            </Held>
+          ) : moved ? (
+            <Held title={`It moved to ${moved} while this was open`} saved={!!saved} onClose={onClose}>
+              This form is for {ownChoice?.label ?? engineLabel(own?.kind)}, where it was: saved, it would move back. Close this and edit it again.
+            </Held>
+          ) : chosen.why && chosen.value !== own?.name ? (
+            <Held title={`${chosen.label} does not run here`} saved={!!saved} onClose={onClose}>
+              {chosen.detail}
+            </Held>
+          ) : stranded ? (
+            <Held title={`${stranded.label} does not run here`} saved={!!saved} onClose={onClose}>
+              {stranded.detail}
+            </Held>
+          ) : serverPerModel(chosen.kind) ? (
+            ready ? (
+              <VllmModelSection
+                saved={saved}
+                file={file}
+                gguf={fileForm === 'gguf' ? libraryFiles.find((f) => f.path === file) : undefined}
+                // Its own engine as it names it (none: the first of its kind); another is named unless it is the first of its kind, the API's default.
+                engine={{ kind: chosen.kind, name: chosen.value === own?.name ? (saved?.engine ?? '') : chosen.value === firstOfKind ? '' : chosen.value }}
+                moves={moves ? chosen.label : null}
+                gpus={gpus}
+                onClose={onClose}
+              />
+            ) : snapshots.isPending ? (
+              readingNote
+            ) : (
+              noFile('snapshot')
+            )
+          ) : ready || (!saved && !!file && (!choice || choice.kind === 'chat')) ? (
+            <ChatModelSection saved={saved} file={file} gpus={gpus} onClose={onClose} slot={chatSlot} moving={!!saved && serverPerModel(saved.engineKind)} />
+          ) : file && choice && choice.kind !== 'chat' ? (
+            <HeldSave why={whyId} saved={!!saved} onClose={onClose} />
+          ) : library.isPending ? (
+            readingNote
+          ) : (
+            noFile('gguf')
+          )}
+        </>
       )}
     </>
   )

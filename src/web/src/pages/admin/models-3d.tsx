@@ -171,7 +171,16 @@ export function Models3dCard({ adding, onAdded }: { adding?: Source3d | null; on
   )
 }
 
-function Form3d({ saved, from, engines, folders, onClose, onSaved }: { saved: Row3d | null; from: Source3d | null; engines: View3d['engines']; folders: string[]; onClose: () => void; onSaved: () => void }) {
+/** The same form inside Add a model, which has its own title. */
+export function Add3dModel({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const view = useQuery({ queryKey: key, queryFn: ({ signal }) => api<View3d>('/api/admin/models/3d', { signal }) })
+  if (view.error) return <Alert variant="destructive">{errorMessage(view.error)}</Alert>
+  if (!view.data) return <p className="text-sm text-muted-foreground">Reading the library…</p>
+  return <Form3d saved={null} from={null} engines={view.data.engines} folders={view.data.folders} bare onClose={onClose} onSaved={() => queryClient.invalidateQueries({ queryKey: key })} />
+}
+
+function Form3d({ saved, from, engines, folders, bare, onClose, onSaved }: { saved: Row3d | null; from: Source3d | null; engines: View3d['engines']; folders: string[]; bare?: boolean; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(saved?.name ?? from?.name ?? '')
   const [engine, setEngine] = useState(saved?.engine ?? from?.engine ?? engines.find((e) => e.available)?.id ?? '')
   const [folder, setFolder] = useState(saved?.folder ?? from?.folder ?? '')
@@ -206,10 +215,12 @@ function Form3d({ saved, from, engines, folders, onClose, onSaved }: { saved: Ro
         save.mutate()
       }}
     >
-      <DialogHeader>
-        <DialogTitle>{saved ? `Edit ${saved.name}` : 'Add a 3D model'}</DialogTitle>
-        <DialogDescription>A 3D model is an engine of the studio server and a folder of its files in the model library.</DialogDescription>
-      </DialogHeader>
+      {!bare && (
+        <DialogHeader>
+          <DialogTitle>{saved ? `Edit ${saved.name}` : 'Add a 3D model'}</DialogTitle>
+          <DialogDescription>A 3D model is an engine of the studio server and a folder of its files in the model library.</DialogDescription>
+        </DialogHeader>
+      )}
       {!saved && (
         <Field label="Name" hint="What the chat, the studio and /v1/models call it.">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
@@ -257,7 +268,7 @@ function Form3d({ saved, from, engines, folders, onClose, onSaved }: { saved: Ro
           Cancel
         </Button>
         <Button type="submit" loading={save.isPending} disabled={!engine || !folder.trim() || (!saved && !name.trim())}>
-          {saved ? 'Save' : 'Add'}
+          {saved ? 'Save' : bare ? 'Add model' : 'Add'}
         </Button>
       </DialogFooter>
     </form>

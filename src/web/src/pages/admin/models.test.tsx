@@ -525,6 +525,58 @@ describe('admin models', () => {
     expect(within(dialog).getByRole('button', { name: 'Add model' })).toBeDisabled()
   })
 
+  it('offers every type of model: a LoRA says how it is used, what the library has, and finds more of its type', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/models': () => ({ json: view() }),
+      'GET /api/admin/models/library': () => ({ json: library }),
+      'GET /api/admin/models/media/files': () => ({ json: [{ path: 'image/loras/ink-style.safetensors', size: 2e8, role: 'diffusion', usedBy: [] }] }),
+      'GET /api/admin/models/hf/kinds': () => ({ json: [{ id: 'any', group: 'Everything', label: 'Any type', about: 'All.', examples: '' }, { id: 'lora', group: 'Pictures', label: 'LoRAs', about: 'Small additions.', examples: 'flux lora' }] }),
+      'GET /api/admin/models/hf/search': () => ({ json: [] }),
+    })
+    renderApp('/admin/models')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a model' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a model' })
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Add it as' }))
+    const names = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    for (const name of ['A chat model', 'A picture model', 'A video model', 'A speech to text model', 'A text to speech model', 'A 3D model', 'A LoRA', 'An upscaler', 'A text encoder',
+      'A decoder (VAE)', 'An embedding model', 'A reranker', 'A 3D refiner or painter', 'A ControlNet', 'A cut-out or segmentation model', 'A music model'])
+      expect(names).toContain(name)
+    await userEvent.click(screen.getByRole('option', { name: 'A LoRA' }))
+    // Not a model of its own: no file, engine or Add model button to fill in for nothing.
+    expect(within(dialog).queryByRole('combobox', { name: 'File or model' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Add model' })).not.toBeInTheDocument()
+    expect(within(dialog).getByText(/It needs no adding/)).toBeInTheDocument()
+    expect(await within(dialog).findByText('image/loras/ink-style.safetensors')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Find one on Hugging Face/ }))
+    await screen.findByRole('dialog', { name: 'Find a model on Hugging Face' })
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith('/api/admin/models/hf/search') && c.path.includes('kind=lora'))).toBe(true))
+  })
+
+  it('adds a 3D model in the same dialog, and goes back to a chat model', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/models': () => ({ json: view() }),
+      'GET /api/admin/models/library': () => ({ json: library }),
+      'GET /api/admin/models/3d': () => ({ json: { studio: 'running', freeMb: 9000, folders: ['studio/triposg'], models: [], engines: [{ id: 'triposg', title: 'TripoSG', files: ['model_index.json'], gpuMb: 6500, seconds: 180, colour: false, available: true }] } }),
+      'POST /api/admin/models/3d': () => ({ status: 201, json: { warning: null } }),
+    })
+    renderApp('/admin/models')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a model' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a model' })
+    const as = within(dialog).getByRole('combobox', { name: 'Add it as' })
+    await userEvent.click(as)
+    await userEvent.click(await screen.findByRole('option', { name: 'A 3D model' }))
+    await userEvent.click(as)
+    await userEvent.click(await screen.findByRole('option', { name: 'A chat model' }))
+    expect(within(dialog).getByRole('combobox', { name: 'File or model' })).toBeInTheDocument()
+    await userEvent.click(as)
+    await userEvent.click(await screen.findByRole('option', { name: 'A 3D model' }))
+    await userEvent.type(await within(dialog).findByLabelText('Name'), 'Shapes')
+    await userEvent.type(within(dialog).getByLabelText('Folder in the library'), 'studio/triposg')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add model' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/admin/models/3d')?.body).toMatchObject({ name: 'Shapes', engine: 'triposg', folder: 'studio/triposg' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a model' })).not.toBeInTheDocument())
+  })
+
   it("a picture model's file is taken as a picture model, and the kind can be changed", async () => {
     fakeApi(admin, {
       'GET /api/admin/models': () => ({ json: view() }),
