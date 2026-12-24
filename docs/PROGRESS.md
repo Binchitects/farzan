@@ -299,3 +299,10 @@ a `beforeAll` with its own 60 s limit in the 33 files that render `/chat`. Proof
 load average over 100; the chat directory clean 3 times. Not proof: with 48 busy loops added on 24 cores (load over 100 from my loops
 alone) the chat tests still time out, because the page is heavy to render; that load is harsher than any real run.
 
+
+### Web pages for owner, sources and gaps (2026-12-24)
+
+- `admin/knowledge.tsx` (owner/verified/review-by per document, link to the gaps page), `admin/knowledge-gaps.tsx` (new, route `/admin/knowledge/gaps`),
+  `chat/answer-sources.tsx` (sources panel, claim check, ask the owner; button in `turns.tsx` for answers that called `search_knowledge`). Tests: vitest
+  for each; `tsc` clean. **Not checked in a running browser** (no stack with the new API here). The old Code Arena client has no sources panel.
+- **Tour text.** "Under each answer from your documents, open its sources: their versions, how fresh each is, and a check of what the answer claims."

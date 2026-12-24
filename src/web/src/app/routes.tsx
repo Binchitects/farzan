@@ -103,6 +103,7 @@ export const routes: RouteObject[] = [
               { path: 'tools', ...lazy(() => import('@/pages/admin/tools').then((m) => ({ Component: m.ToolsPage }))) },
               { path: 'plugins', ...lazy(() => import('@/pages/admin/plugins').then((m) => ({ Component: m.PluginsPage }))) },
               { path: 'knowledge', ...lazy(() => import('@/pages/admin/knowledge').then((m) => ({ Component: m.KnowledgePage }))) },
+              { path: 'knowledge/gaps', ...lazy(() => import('@/pages/admin/knowledge-gaps').then((m) => ({ Component: m.KnowledgeGapsPage }))) },
               { path: 'data-sources', ...lazy(() => import('@/pages/admin/data-sources').then((m) => ({ Component: m.DataSourcesPage }))) },
               { path: 'storage', ...lazy(() => import('@/pages/admin/storage').then((m) => ({ Component: m.StoragePage }))) },
               { path: 'sign-in', ...lazy(() => import('@/pages/admin/sign-in').then((m) => ({ Component: m.SignInPage }))) },

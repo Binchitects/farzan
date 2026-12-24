@@ -31,6 +31,7 @@ import { MessageContextButtons, MessageContextNote, type ContextChange } from '.
 import { RouteNote } from './route-note'
 import { researchStep } from './research'
 import { MemoryCard } from './memory'
+import { AnswerSources, usedKnowledge } from './answer-sources'
 import { FeedbackButtons } from './feedback'
 import { compactedText, contextError } from './context'
 import type { Quote } from './quote'
@@ -525,6 +526,7 @@ export function AnswerTurn({
             <QuotePartDialog text={text} open={quoting} onOpenChange={setQuoting} onQuote={onQuote} />
           </>
         )}
+        {feedbackIn && last && !last.id.startsWith('local-') && !live && usedKnowledge(answer) && <AnswerSources key={`s${last.id}`} chatId={feedbackIn} message={last} />}
         {feedbackIn && last && !last.id.startsWith('local-') && <FeedbackButtons key={last.id} chatId={feedbackIn} message={last} />}
         {text && <ReadAloud text={text} />}
         {text && last && !last.id.startsWith('local-') && <PluginAnswerMenu message={{ id: last.id, content: text }} />}

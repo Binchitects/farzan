@@ -289,4 +289,47 @@ describe('admin knowledge', () => {
     expect(within(gitlab).getByRole('button', { name: /Sync now/ })).toBeInTheDocument()
     expect(within(gitlab).queryByRole('button', { name: /Remove/ })).toBeNull()
   })
+
+  it('edits a document\'s owner and review day, and marks it verified', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/knowledge': () => page([source({})]),
+      'GET /api/admin/knowledge/s1/documents': () => ({
+        json: [{ id: 'd1', title: 'Travel policy', url: null, key: 'travel', syncedAt: new Date().toISOString(), passages: 3, owner: null, verifiedAt: null, reviewBy: null }],
+      }),
+      'PUT /api/admin/knowledge/documents/d1/trust': () => ({ json: { owner: 'hr@example.com' } }),
+      'GET /api/admin/groups': () => ({ json: [] }),
+    })
+    renderApp('/admin/knowledge')
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Engineering' })).getByRole('button', { name: /Documents/ }))
+    const list = await screen.findByRole('list', { name: 'Documents' })
+    expect(within(list).getByText('unverified')).toBeInTheDocument()
+    await userEvent.click(within(list).getByRole('button', { name: 'Owner and review of Travel policy' }))
+    await fill(await screen.findByLabelText('Owner'), 'hr@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Verified now' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/admin/knowledge/documents/d1/trust')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ owner: 'hr@example.com', verified: true })
+  })
+
+  it('shows what the documents do not answer, and marks a question to an owner answered', async () => {
+    const calls = fakeApi(admin, {
+      'GET /api/admin/knowledge/gaps': () => ({
+        json: {
+          days: 30, questions: 12, trackedSince: '2026-12-01', unanswered: [{ question: 'How much parental leave?', times: 3, last: '2026-12-20' }], ratedDownAnswers: 2,
+          ratedDownBySource: [{ title: 'Travel policy', answers: 2, reasons: ['wrong 2'] }], neverFound: [{ id: 'd9', title: 'Old page', source: 'Wiki', owner: null }],
+          asks: [{ id: 'a1', question: 'Does leave carry over?', owner: 'hr@example.com', document: 'Leave', state: 'open', at: '2026-12-21' }],
+        },
+      }),
+      'GET /api/admin/knowledge/report': () => ({
+        json: { day: '2026-12-24', documents: 10, verified: 4, unverified: 3, stale: 2, reviewOverdue: 1, withoutOwner: 5, needAttention: [{ id: 'd2', title: 'Expenses', source: 'Wiki', owner: null, status: 'stale', verifiedAt: null, reviewBy: null }], duplicateGroups: 0, duplicates: [] },
+      }),
+      'POST /api/admin/knowledge/gaps/asks/a1/answered': () => ({ status: 204 }),
+    })
+    renderApp('/admin/knowledge/gaps')
+    expect(within(await screen.findByRole('list', { name: 'Unanswered questions' })).getByText('How much parental leave?')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Rated down by source' })).getByText('Travel policy')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Documents never found' })).getByText('Old page')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Documents needing a look' })).getByText('stale')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark answered' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/admin/knowledge/gaps/asks/a1/answered')).toBe(true))
+  })
 })
