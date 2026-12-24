@@ -22,6 +22,7 @@ Sections used:
 - **Add a model offers every type.** 3D models and refiners are added in the same dialog as chat, picture, video and speech models. A LoRA, an upscaler, a text encoder, an embedding model and the like say how they are used here and which of them the library has, and open Find on Hugging Face at their type.
 
 ### :sparkles: New features & Enhancements
+- An open 3D model fills the gallery's stage; it was a small card off to one side.
 - A repository in DetailGen3D's format comes with every file it needs, as TripoSG's and TripoSR's do. Refiners and texture painters that nothing here runs still say so.
 
 ## v8.12.7 (2026-12-24)

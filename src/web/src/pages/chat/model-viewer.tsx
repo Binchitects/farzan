@@ -3,13 +3,14 @@
 import { Lightbulb, RotateCcw, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { type GltfModel, parseGlb } from './gltf'
 
 /**
  * A .glb in the chat, turned with the mouse, a finger or the arrow keys, zoomed with the wheel, a pinch or +/-: its
  * colours, textures, glass and glow, lit by daylight or by its own lights. WebGL2, nothing to download.
  */
-export default function ModelViewer({ url, fileName }: { url: string; fileName: string }) {
+export default function ModelViewer({ url, fileName, fill }: { url: string; fileName: string; /** As large as the place it is in, rather than a card of its own. */ fill?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<Scene | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
@@ -48,8 +49,8 @@ export default function ModelViewer({ url, fileName }: { url: string; fileName: 
   useEffect(() => scene.current?.lightBy(ownLights), [ownLights, state])
 
   return (
-    <figure className="mt-2 grid max-w-2xl gap-1">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border bg-gradient-to-b from-muted/30 to-muted">
+    <figure className={fill ? 'relative size-full' : 'mt-2 grid max-w-2xl gap-1'}>
+      <div className={cn('relative w-full overflow-hidden bg-gradient-to-b', fill ? 'h-full from-neutral-600 to-neutral-300' : 'aspect-[4/3] rounded-xl border from-muted/30 to-muted')}>
         <canvas
           ref={canvas}
           tabIndex={0}
@@ -82,7 +83,7 @@ export default function ModelViewer({ url, fileName }: { url: string; fileName: 
           </div>
         )}
       </div>
-      <figcaption className="text-xs text-muted-foreground">Drag to turn it, scroll or pinch to zoom.</figcaption>
+      <figcaption className={cn('text-xs', fill ? 'pointer-events-none absolute inset-x-0 bottom-2 text-center text-neutral-800' : 'text-muted-foreground')}>Drag to turn it, scroll or pinch to zoom.</figcaption>
     </figure>
   )
 }

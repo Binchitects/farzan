@@ -225,7 +225,7 @@ function Form3d({ saved, from, engines, folders, bare, onClose, onSaved }: { sav
         </DialogHeader>
       )}
       {!saved && (
-        <Field label="Name" hint="What the chat, the studio and /v1/models call it.">
+        <Field label="Name" hint={chosen?.refines ? 'What the gallery and the Media Builder Graph call it.' : 'What the chat, the studio and /v1/models call it.'}>
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
         </Field>
       )}
