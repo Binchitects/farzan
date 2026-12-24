@@ -24,8 +24,9 @@ POINTS = 20_480
 SIDE, BOX = 1.9, 1.005
 # The box is first looked at in this many cells a side, then the cells the surface is in, each side in FINER parts.
 COARSE, FINER = 128, 4
-# How far from the first shape, on average, one still is that shape made finer (its longest side is SIDE).
-FAR = 0.12
+# How far from the first shape, on average, one still is that shape made finer (its longest side is SIDE). Measured: 0.011 to
+# 0.013, whatever the picture shows; a ball in a robot's place is 0.27.
+FAR = 0.05
 
 
 class _Attention(nn.Module):
@@ -263,9 +264,9 @@ def refine(model: Refiner, glb: bytes, picture, faces: int, seed: int, steps: in
     near = np.asarray(small.sample(200_000))
     shape = model.move(model.read(small, seed), cut_to_object(picture, 255, 0.83), steps, strength)
     mesh = _without_specks(model.draw(shape, near))
-    # A picture of something else pulls the shape apart: that is not a finer version of it.
+    # Not this shape any more: something went wrong (a picture of another thing does not do this, it only gives its style).
     if cKDTree(near).query(mesh.vertices[:: max(1, len(mesh.vertices) // 20_000)])[0].mean() > FAR:
-        raise ValueError("What came out is another shape: the picture has to show this model, from its front.")
+        raise ValueError("What came out is another shape, so it is not kept. Try another picture of this model, seen whole from its front.")
     mesh.apply_scale(1 / scale)
     mesh.apply_translation(centre)
     mesh = finished(mesh, faces, None if colours is None else (first.vertices, colours))
