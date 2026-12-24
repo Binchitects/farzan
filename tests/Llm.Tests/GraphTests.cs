@@ -5,6 +5,7 @@ using System.Text.Json;
 using Llm.Api.Media;
 using Llm.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Llm.Core.Data;
 using Llm.Core.Media;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -323,6 +324,20 @@ public sealed class GraphTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Describing_a_picture_where_no_chat_model_sees_says_what_is_missing()
+    {
+        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway());
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var admin = await db.Users.FirstAsync(u => u.UserName == "admin");
+        var ask = scope.ServiceProvider.GetRequiredService<Llm.Api.Chat.OneQuestion>();
+        var (model, problem) = await ask.ModelAsync(admin, null, CancellationToken.None, sees: true);
+        Assert.Null(model);
+        Assert.Contains("No chat model you may use sees pictures", JsonSerializer.Serialize(Assert.IsAssignableFrom<Microsoft.AspNetCore.Http.IValueHttpResult>(problem).Value));
+        Assert.Null((await ask.ModelAsync(admin, null, CancellationToken.None)).Problem);
+    }
+
+    [Fact]
     public async Task Loras_the_models_own_settings_masks_and_a_larger_second_pass_reach_the_engine_and_a_name_outside_the_library_does_not()
     {
         var library = Directory.CreateTempSubdirectory("graph-");
@@ -334,7 +349,10 @@ public sealed class GraphTests(AppFixture app)
         }
         var server = new MediaStudioTests.FakeSd { Upscaler = "anime.pth" };
         var studio = new MediaStudioTests.FakeStudio();
-        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+        // The default model does not see pictures: describing one goes to the model that does.
+        var gateway = new FakeGateway();
+        gateway.Models.Add(new("Eyes", 32768, 8192, Vision: true, Tools: true, Thinking: false, 0.20m, 0.02m, 0.80m));
+        await using var f = app.Create(app.ConnectionStringFor("graph_" + Guid.NewGuid().ToString("N")[..8]), gateway,
             new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
             services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
                 .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)

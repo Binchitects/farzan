@@ -62,8 +62,15 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
 
         public string? PhaseOf(string server) => _runs.TryGetValue(server, out var r) ? r.Phase : null;
 
+        /// <summary>While set, the scripts write no new status: the last one stays, as between two of their looks.</summary>
+        public volatile bool Between;
+
         public void Tick()
         {
+            if (Between)
+            {
+                return;
+            }
             foreach (var server in MediaControl.FileServers)
             {
                 var path = Path.Combine(control, server + ".conf");
@@ -183,6 +190,24 @@ public sealed class GpuShareTests(AppFixture app) : IDisposable
             Assert.True(DateTime.UtcNow < until, $"Not within {Deadline.TotalSeconds} s: {what}");
             await Task.Delay(100);
         }
+    }
+
+    [Fact]
+    public async Task Free_memory_read_before_a_load_ended_does_not_count_after_it()
+    {
+        await using var s = await NewAsync();
+        using var deadline = new CancellationTokenSource(Deadline);
+        app.Engine.Set(Chat, "loading");
+        await UntilAsync(() => s.Media.StatusOf("videogen") is { FreeMb: 24_000 }, "the script reads the memory the loading model has not taken yet");
+        s.Serve.Between = true;
+        var holding = s.Gpu.HoldAsync(s.Media.Find(Video)!, deadline.Token);
+        await UntilAsync(() => s.Gpu.Recent.Any(h => h.Text.StartsWith($"{Video} waits for {Chat}", StringComparison.Ordinal)), "the video waits for the load");
+        app.Engine.Set(Chat, "loaded");
+        await Task.Delay(1200);
+        Assert.False(holding.IsCompleted, "the video went on with what was read before the load ended");
+        s.Serve.Between = false;
+        await using var hold = await holding;
+        Assert.Equal([Chat], hold.Unloaded);
     }
 
     [Fact]
