@@ -169,11 +169,21 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
         var cache = JsonSerializer.Deserialize<Dictionary<string, GraphCached>>(graph.Cache, GraphModel.Json) ?? [];
         var values = new Dictionary<string, GraphValue>();
         var jobs = sp.GetRequiredService<MediaJobs>();
+        // One that breaks stops what follows from it, not the rest: what does not need it is made all the same.
+        Refused? first = null;
+        var without = new HashSet<string>();
         foreach (var node in order)
         {
             if (await StoppedAsync(db, run.Id))
             {
                 return;
+            }
+            if (doc.Links.Any(l => l.To == node.Id && without.Contains(l.From)))
+            {
+                without.Add(node.Id);
+                states[node.Id] = new GraphNodeState(Left);
+                await SaveAsync(db, run, states);
+                continue;
             }
             try
             {
@@ -181,14 +191,15 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             }
             catch (Refused ex)
             {
+                first ??= ex;
+                without.Add(node.Id);
                 states[node.Id] = new GraphNodeState(Broke, null, null, null, ex.Message);
-                foreach (var left in states.Where(x => x.Value.State == Waiting).Select(x => x.Key).ToList())
-                {
-                    states[left] = new GraphNodeState(Left);
-                }
                 await SaveAsync(db, run, states);
-                throw;
             }
+        }
+        if (first is not null)
+        {
+            throw first;
         }
     }
 

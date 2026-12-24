@@ -20,8 +20,11 @@ scrape_configs:
       - targets: ["localhost:9090"]
         labels: { tier: core }
 
-  # Each loaded model (the app writes the list): /metrics?model=NAME.
+  # Each loaded model (the app writes the list): /metrics?model=NAME. Never loading it (autoload=false): one moved off the
+  # GPU for a picture or a video is on the list a little longer, and a look at it would load it again in the middle of the job.
   - job_name: llamacpp
+    params:
+      autoload: ["false"]
     authorization:
       credentials_file: /tmp/engine.token
     file_sd_configs:

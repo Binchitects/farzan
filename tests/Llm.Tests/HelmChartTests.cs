@@ -8,6 +8,14 @@ public sealed class HelmChartTests
     private static readonly string Deploy = Path.GetFullPath(Path.Combine(AppFixture.DashboardsPath, "..", "..", "..", "..", "deploy"));
 
     [Fact]
+    public void Reading_a_models_metrics_never_loads_it()
+    {
+        // The engine loads a model it is asked about: one moved off the GPU for a video came back in the middle of it.
+        var job = File.ReadAllText(Path.Combine(Deploy, "config", "prometheus", "prometheus.yml")).Split("  - job_name: ").Single(j => j.StartsWith("llamacpp", StringComparison.Ordinal));
+        Assert.Matches(@"params:\s+autoload: \[""false""\]", job);
+    }
+
+    [Fact]
     public void The_charts_configuration_files_are_the_stacks_own()
     {
         var chart = Path.Combine(Deploy, "helm", "arena", "files");
