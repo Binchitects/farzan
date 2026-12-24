@@ -235,16 +235,37 @@ gives a file to 3D print, its longest side that long, standing on the plate. A
 picture of one object, seen whole and a little from the side, works best; what the
 picture does not show is guessed.
 
+### Refining a 3D model
+
+A **refiner** makes a finer model of one already made: sharper edges and surfaces,
+as a picture of the thing shows them. The engine for it is DetailGen3D
+(`detailgen3d`, 3.7 GB to download, MIT). It is not one of the default models:
+an admin downloads it under **Find on Hugging Face** → **Refine and texture 3D**
+and adds it as any 3D model.
+
+With one there, a 3D model opened in the gallery has **Refine its shape**, and the
+Media Builder Graph has the node **Refine a 3D model**. It goes by the picture the
+model was made of (for one refined before, the picture the first was made of), or
+by another you choose: the same thing, seen whole from its front. A model made
+from words keeps only the small picture it is shown with, and is refined from that.
+The new model is kept beside the first, in the same place and size and with its
+colours. A picture of something else is refused: what comes out is then another
+shape, not that one made finer. It costs the refiner's price, as a 3D model does.
+
+A refiner is never the default that makes models, and is not offered to API keys.
+
 ### Adding and testing a model (Admin → Models → 3D models)
 
 **Find on Hugging Face** → **Make 3D** searches the models that make 3D from a
 picture, says which the studio has an engine for, and downloads one with every
 file it needs into its own folder; **Add as a 3D model** under Downloads fills the
-form below in. No engine here refines or paints a 3D model yet: those are found
-under **Refine and texture 3D**, and can only be kept in the library.
+form below in. **Refine and texture 3D** finds refiners the same way: DetailGen3D
+runs here; another refiner, or one that paints a model, can only be kept in the
+library.
 
 **Add a 3D model** takes a name (what the chat, the studio and `/v1/models` call
-it), the **engine** (what the studio's image has code for: `triposr`, `triposg`),
+it), the **engine** (what the studio's image has code for: `triposr`, `triposg`,
+`detailgen3d`),
 its **folder** in the model library (under `studio/`; the engine's files must be
 in it, and the list says which are not), and, if wanted, the GPU memory and time
 (else its engine's usual), its **price a model** (else Settings → Prices) and a

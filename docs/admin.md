@@ -633,11 +633,13 @@ full the models kept loaded would make it.
   `image/upscale/` and a LoRA into `image/loras/`, where the picture server and the
   Media Builder Graph find them.
   - **As a 3D model**: a repository in the format of an engine the studio has
-    (TripoSG or TripoSR, known by its settings file, whoever published it) is
+    (TripoSG, TripoSR or the refiner DetailGen3D, known by its settings file,
+    whoever published it) is
     downloaded with every file that engine needs, from other repositories too,
     into a folder of its own under `studio/`. **Add as a 3D model** under
     Downloads then opens the 3D form filled in. A 3D model of another kind
-    (TRELLIS, Hunyuan3D…), and every refiner, says the studio has no engine for it.
+    (TRELLIS, Hunyuan3D…), another refiner, or one that paints models, says the
+    studio has no engine for it.
   - **Keep all of it in the library** downloads a repository's weights and
     settings, never its code, for what nothing here runs yet.
 
@@ -1042,7 +1044,7 @@ full the models kept loaded would make it.
   file is known by its name: a diffusion model (Wan, LTX, Hunyuan Video and
   Cosmos make video), a text encoder or a decoder. The dialog takes the choice
   as that kind (**Add it as**: a chat, picture, video, speech to text or text to
-  speech model), which can be changed; it says when the file reads as another
+  speech model, or any of the types below), which can be changed; it says when the file reads as another
   kind and offers to change back. That kind's own sections follow: the chat
   model's below, the picture, video and speech models' under
   [Picture, video and speech models](#picture-video-and-speech-models). A text
@@ -1056,9 +1058,15 @@ full the models kept loaded would make it.
   repository's uses before a download, from its pipeline, tags and name
   (a repository such as pottokao/Qwen-Image-2.1-Text-Encoder-Heretic-GGUF
   reads as a picture model's text encoder that chats and sees too); hover a
-  use for where it is taken as that. Embedding models, rerankers, projectors, draft heads and adapters are
-  not added as models of their own (they belong to Core Intel or a model's own
-  settings): chosen, they say what they are for. A chat model needs the
+  use for where it is taken as that. **Add it as** has every other type too. **A 3D
+  model** and **A 3D refiner** open their form in the same dialog
+  ([Media](media.md#adding-and-testing-a-model-admin--models--3d-models)). The parts
+  and helpers of other models (a LoRA, an upscaler, a text encoder, a decoder, an
+  embedding model, a reranker, a ControlNet, a cut-out or a music model) have no
+  form, as they are not models of their own: each says how it is used here, or that
+  nothing here runs it yet, lists what of it the library has, and **Find one on
+  Hugging Face** opens the search at its type. An embedding model, reranker, projector,
+  draft head or adapter chosen as a file says the same. A chat model needs the
   llama.cpp engine; a split model with a part missing is refused as
   incomplete. A saved model keeps its kind when edited.
 - **Every option of the engine, in the form's Advanced box.** Each engine's own options (llama.cpp, vLLM, SGLang, LMDeploy,
