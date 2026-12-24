@@ -184,13 +184,15 @@ public sealed class GraphTests(AppFixture app)
             Assert.Equal(drawn + 2, server.Asked.Count(a => a.Path == "/sdcpp/v1/img_gen"));
             await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync($"/api/media/graphs/{id}/runs", new { node = "nope" }));
 
-            // A node that cannot run (nothing linked into a required input) fails the run and names the node; what follows is skipped.
-            var broken = JsonDocument.Parse(Doc([Node("e", "enlarge"), Node("r", "result")], [Link("e", "r")])).RootElement;
+            // A node that cannot run (nothing linked into a required input) fails the run and names the node; what follows from it is skipped.
+            var broken = JsonDocument.Parse(Doc([Node("e", "enlarge"), Node("r", "result"), Node("s", "text", new { text = "still made" }), Node("t", "result")], [Link("e", "r"), Link("s", "t")])).RootElement;
             var bad = (await b.JsonAsync(await b.PostAsync("/api/media/graphs", new { name = "Broken", doc = broken }))).GetProperty("id").GetGuid();
             var failed = await RunAsync(f, b, bad);
             Assert.Equal("failed", failed.GetProperty("status").GetString());
             Assert.Contains("Enlarge (e) needs something linked to in", failed.GetProperty("error").GetString());
             Assert.Equal(("failed", "skipped"), (failed.GetProperty("nodes").GetProperty("e").GetProperty("state").GetString(), failed.GetProperty("nodes").GetProperty("r").GetProperty("state").GetString()));
+            // What does not need it is made all the same.
+            Assert.Equal(("done", "done"), (failed.GetProperty("nodes").GetProperty("s").GetProperty("state").GetString(), failed.GetProperty("nodes").GetProperty("t").GetProperty("state").GetString()));
 
             // A run stopped goes no further: the node it would make next is left alone (no new job), and it ends as stopped.
             var jobsBefore = server.Asked.Count;
