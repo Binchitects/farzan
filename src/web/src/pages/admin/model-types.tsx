@@ -52,8 +52,8 @@ export const otherTypes: ModelType[] = [
     use: 'Memory, knowledge and search read with it. The stack’s own embeddings server runs nomic-embed-text; to use another, name a server that runs it in Settings → Knowledge (Embeddings server and Embedding model). What was read before is then embedded again.',
   },
   {
-    id: 'rerank', name: 'A reranker', find: 'rerank', has: (f) => f.kind === 'reranker',
-    use: 'It puts the passages a search found in order. The stack’s own rerank server runs bge-reranker-v2-m3; to use another, name a server that runs it in Settings → Knowledge (Reranker and Reranking model).',
+    id: 'rerank', name: 'A reranker', find: 'rerank', has: (f) => f.kind === 'reranker', unused: true,
+    use: 'It puts the passages a search found in order. Search here does without one; its files can be kept in the library.',
   },
   { id: 'controlnet', name: 'A ControlNet', find: 'controlnet', unused: true, use: 'The picture server does not load ControlNets here. Its files can be kept in the library.' },
   { id: 'cutout', name: 'A cut-out or segmentation model', find: 'cutout', unused: true, use: 'The studio cuts out with BiRefNet and finds things with CLIPSeg, its own models. Another one’s files can be kept in the library.' },
