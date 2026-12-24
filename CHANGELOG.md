@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## Unreleased
+## v8.12.8 (2026-12-24)
 
 ### :rocket: Epics and highlights
 - **Refine a 3D model.** A 3D model in the gallery has **Refine its shape**: sharper edges and surfaces, as the picture it was made of (or another one you choose) shows them. It does most for a coarse model, as TripoSR makes. The Media Builder Graph has it as a node. The refiner is DetailGen3D (MIT, 3.7 GB), which an admin downloads under Find on Hugging Face. [The manual](docs/media.md#refining-a-3d-model)
@@ -24,6 +24,9 @@ Sections used:
 ### :sparkles: New features & Enhancements
 - An open 3D model fills the gallery's stage; it was a small card off to one side.
 - A repository in DetailGen3D's format comes with every file it needs, as TripoSG's and TripoSR's do. Refiners and texture painters that nothing here runs still say so.
+
+### :arrow_up: **Upgrading**
+- No database changes. New images of the app, the web app and the studio server. The refiner is not one of the default models: download DetailGen3D under Admin → Models → Find on Hugging Face.
 
 ## v8.12.7 (2026-12-24)
 
