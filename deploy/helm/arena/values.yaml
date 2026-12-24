@@ -251,6 +251,13 @@ embed:
   enabled: true
   resources: { requests: { cpu: "2", memory: 2Gi } }
 
+# A reranker for company knowledge (bge-reranker-v2-m3), with the knowledge feature (embed above). Off in the app until
+# Knowledge:RerankUrl is http://rerank:8080. It waits for bge-reranker-v2-m3-Q8_0.gguf in the library's rerank folder
+# (put it there by hand), and runs on the CPU here: about 0.7 s a search more.
+rerank:
+  enabled: true
+  resources: { requests: { cpu: "2", memory: 2Gi } }
+
 # The code-intelligence service: the code index (GitLab, read-only token) and knowledge packs, over MCP.
 coreIntel:
   enabled: true

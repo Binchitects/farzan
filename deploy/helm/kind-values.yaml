@@ -7,6 +7,7 @@ images:
   plugins: { repository: arena-plugins, tag: ci }
 llamacpp: { enabled: false }
 embed: { enabled: false }
+rerank: { enabled: false }
 imagegen: { enabled: false }
 videogen: { enabled: false }
 audio: { enabled: false }

@@ -112,5 +112,14 @@ class ChartRender(unittest.TestCase):
             self.assertEqual("true", env.get("Engine__MediaOwnGpus"))
 
 
+    def test_The_reranker_runs_with_the_knowledge_feature_and_is_off_with_its_own_switch(self):
+        def kinds(*args):
+            docs = rendered(*args) or []
+            return {(d["kind"], d["metadata"]["name"]) for d in docs if d["metadata"]["name"] == "rerank"}
+        self.assertEqual({("Deployment", "rerank"), ("Service", "rerank")}, kinds())
+        self.assertEqual(set(), kinds("--set", "rerank.enabled=false"))
+        self.assertEqual(set(), kinds("--set", "embed.enabled=false"))
+
+
 if __name__ == "__main__":
     unittest.main()

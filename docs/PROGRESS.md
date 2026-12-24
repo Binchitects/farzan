@@ -305,3 +305,7 @@ alone) the chat tests still time out, because the page is heavy to render; that 
   `chat/answer-sources.tsx` (sources panel, claim check, ask the owner; button in `turns.tsx` for answers that called `search_knowledge`). Tests: vitest
   for each; `tsc` clean. **Not checked in a running browser** (no stack with the new API here). The old Code Arena client has no sources panel.
 - **Tour text.** "Under each answer from your documents, open its sources: their versions, how fresh each is, and a check of what the answer claims."
+
+- **Helm entry for the reranker (2026-12-24).** `rerank` Deployment and Service in `deploy/helm/arena/templates/engines.yaml`, values `rerank:` (on with `embed`;
+  CPU, `-ngl 0`; waits for `rerank/bge-reranker-v2-m3-Q8_0.gguf` in the library claim, put there by hand), `rerank: { enabled: false }` in `kind-values.yaml`.
+  Render test in `tests/deploy/test_chart_render.py`. Not run on a cluster. The app still needs `Knowledge:RerankUrl` = `http://rerank:8080`.
