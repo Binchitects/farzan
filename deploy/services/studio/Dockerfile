@@ -65,7 +65,7 @@ without(f"{into}/triposg/inference_utils.py", "from diso import DiffDMC\n")
 without(f"{into}/tsr/utils.py", "import imageio\n", "import rembg\n")
 PY
 
-COPY torchmcubes.py three_d.py pixels.py server.py /app/
+COPY torchmcubes.py three_d.py refine_3d.py pixels.py server.py /app/
 
 ENV STUDIO_DIR=/models/studio \
     HF_HUB_OFFLINE=1 \

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, History, Play, Square } from 'lucide-react'
 import { Fragment, Suspense, lazy } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -10,10 +10,11 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { graphRunsQuery, type GraphNode, type GraphRun, type NodeKind, type NodeRun, type NodeSetting, type PastRun } from './graph-api'
+import { GalleryPick } from './gallery-pick'
 import { Compare } from './graph-compare'
 import { GROUP, estimate } from './graph-model'
 import { StrokePaint } from './graph-paint'
-import { mediaConfigQuery, mediaItemsQuery, thumbUrl, type Shown } from './media-api'
+import { mediaConfigQuery } from './media-api'
 
 const ModelViewer = lazy(() => import('../chat/model-viewer'))
 
@@ -54,36 +55,8 @@ export function Made({ run, node, large, compare }: { run: GraphRun; node: NodeR
   )
 }
 
-function GalleryPick({ type, value, onChange }: { type: string; value: string; onChange: (id: string) => void }) {
-  const kind: Shown = type === 'mesh' ? 'model' : (type as Shown)
-  const items = useInfiniteQuery(mediaItemsQuery(kind))
-  const all = items.data?.pages.flatMap((p) => p.items) ?? []
-  if (all.length === 0) return <p className="text-sm text-muted-foreground">{items.isPending ? 'Loading…' : 'Nothing of this kind in your gallery yet.'}</p>
-  return (
-    <div className="grid grid-cols-3 gap-1.5">
-      {all.map((i) => (
-        <button
-          key={i.id}
-          type="button"
-          aria-pressed={value === i.id}
-          aria-label={i.prompt ?? i.action}
-          onClick={() => onChange(i.id)}
-          className={cn('aspect-square overflow-hidden rounded-md border bg-muted text-xs focus-visible:ring-2', value === i.id && 'ring-2 ring-primary')}
-        >
-          {i.kind === 'picture' ? <img src={thumbUrl(i)} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center p-1">{i.kind}</span>}
-        </button>
-      ))}
-      {items.hasNextPage && (
-        <Button variant="outline" size="sm" className="col-span-3" loading={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>
-          More
-        </Button>
-      )}
-    </div>
-  )
-}
-
 /** The install's own choices for a setting: its models, upscalers and LoRAs. */
-const own = { model3d: 'models3d', picturemodel: 'pictures', videomodel: 'videos', upscaler: 'upscalers', lora: 'loras' } as const
+const own = { model3d: 'models3d', refiner3d: 'refiners3d', picturemodel: 'pictures', videomodel: 'videos', upscaler: 'upscalers', lora: 'loras' } as const
 
 function Setting({ kind, node, setting, picture, onChange }: { kind: NodeKind; node: GraphNode; setting: NodeSetting; /** What is painted over. */ picture: string | null; onChange: (value: string) => void }) {
   const config = useQuery(mediaConfigQuery)

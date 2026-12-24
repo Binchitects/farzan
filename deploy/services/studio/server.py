@@ -13,6 +13,7 @@ encoder) and where the things named are in a picture (CLIPSeg).
     POST /v1/music    {"prompt", "lyrics", "seconds", "steps", "seed"}    -> audio/mpeg
     POST /v1/pixels   {"op", "pictures": [base64...], "params": {...}}    -> image/png: a picture worked on, no model (pixels.py)
     POST /v1/3d       {"image", "model", "faces", "seed"}                 -> model/gltf-binary: the object in the picture
+    POST /v1/3d/refine {"glb", "image", "engine", "faces", "seed"}       -> model/gltf-binary: the model's shape made finer from a picture of it
     POST /v1/speakers {"audio", "segments": [[start, end]...], "speakers"} -> {"speakers": [n...], "count"}: who spoke each
     POST /v1/segment  {"picture", "labels": [...]}  -> {"masks": [png...], "strength": [...]}: where each thing is in a picture (scores, -10 to 6)
 
@@ -43,6 +44,7 @@ from fastapi.responses import JSONResponse, Response
 from PIL import Image
 
 import pixels
+import refine_3d
 import three_d
 
 STUDIO_DIR = os.environ.get("STUDIO_DIR", "/models/studio")
@@ -63,15 +65,21 @@ MODELS = {
 # app's (Admin → Models → 3D models): each names its engine and its folder in the library, which is loaded under "3d:" and the folder.
 ENGINES_3D = {
     "triposr": ["config.yaml", "model.ckpt", "dino/config.json"],
+    # Works on a 3D model already made (refine_3d.py).
+    "detailgen3d": ["model_index.json", "transformer/config.json", "transformer/diffusion_pytorch_model.safetensors", "vae/config.json", "vae/diffusion_pytorch_model.safetensors",
+                    "image_encoder_1/config.json", "image_encoder_1/model.safetensors", "feature_extractor_1/preprocessor_config.json"],
     "triposg": ["model_index.json", "transformer/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
                 "image_encoder_dinov2/model.safetensors", "feature_extractor_dinov2/preprocessor_config.json", "scheduler/scheduler_config.json"],
 }
+# The engines that make a finer model of one already made; the others make one from a picture.
+REFINERS = ("detailgen3d",)
 LIBRARY_DIR = os.path.dirname(STUDIO_DIR.rstrip("/"))
 # Each 3D model's (engine, folder path, GPU memory MB), by its loaded name; set as it is asked for.
 _specs: dict[str, tuple[str, str, int]] = {}
 
 MAX_PICTURE = 30 * 1024 * 1024
 MAX_SIDE = 6000
+MAX_MESH = 200 * 1024 * 1024
 MAX_TEXT = 3000
 MAX_VOICE = 12 * 1024 * 1024
 MAX_SECONDS = 240
@@ -141,7 +149,8 @@ def _load(kind: str):
         if DEVICE == "cuda":
             model.half()
     elif kind in _specs:
-        model = three_d.load(_specs[kind][0], path, DEVICE)
+        engine = _specs[kind][0]
+        model = refine_3d.Refiner(path, DEVICE) if engine in REFINERS else three_d.load(engine, path, DEVICE)
     elif kind == "voice":
         from chatterbox.tts import ChatterboxTTS
         model = ChatterboxTTS.from_local(path, DEVICE)
@@ -299,41 +308,80 @@ async def pictures_work(request: Request):
         return _error(400, str(e))
 
 
-@app.post("/v1/3d")
-async def model3d(request: Request):
+def _asked3d(body: dict, engines) -> tuple[str, tuple[str, str, int], int, int]:
+    """Which 3D model is asked for (its loaded name, and engine, folder and memory), the most faces and the seed; Refused when one is not right."""
+    engine = body.get("engine") or ("triposg" if "triposg" in engines else engines[0])
+    folder = os.path.normpath(str(body.get("folder") or "studio/" + engine))
     try:
-        body = await request.json()
-        raw = base64.b64decode(body.get("image") or "", validate=False)
-        engine = body.get("engine") or "triposg"
-        folder = os.path.normpath(str(body.get("folder") or "studio/" + engine))
         need = int(body.get("gpu_mb") or 6500)
         faces = min(max(int(body.get("faces") or 200_000), 1_000), 1_000_000)
         seed = int(body["seed"]) if body.get("seed") is not None else 42
-    except Exception:
-        return _error(400, "Send JSON: image (base64), engine (triposr or triposg), folder (in the model library, under studio/) and, if wanted, faces.")
-    if engine not in ENGINES_3D:
-        return _error(400, f"The engine is one of: {', '.join(ENGINES_3D)}.")
+    except (TypeError, ValueError):
+        raise Refused(400, "gpu_mb, faces and seed are whole numbers.") from None
+    if engine not in engines:
+        raise Refused(400, f"The engine is one of: {', '.join(engines)}.")
     path = os.path.realpath(os.path.join(LIBRARY_DIR, folder))
     if not folder.startswith("studio" + os.sep) or not path.startswith(os.path.realpath(STUDIO_DIR) + os.sep):
-        return _error(400, "The folder is in the model library, under studio/.")
-    kind = "3d:" + folder
-    kind_spec = (engine, path, need)
+        raise Refused(400, "The folder is in the model library, under studio/.")
+    return "3d:" + folder, (engine, path, need), faces, seed % 2**32
+
+
+async def _object_in(encoded) -> Image.Image:
+    """A picture sent as base64, its background taken away (one that comes without is used as it is)."""
+    try:
+        raw = base64.b64decode(encoded or "", validate=False)
+    except Exception:
+        raw = b""
     if not raw or len(raw) > MAX_PICTURE:
-        return _error(400, "Send a picture of at most 30 MB.")
+        raise Refused(400, "Send a picture of at most 30 MB (image, base64).")
     try:
         picture = Image.open(io.BytesIO(raw))
         picture.load()
     except Exception:
-        return _error(400, "This is not a picture this reads (PNG, JPEG, WebP).")
+        raise Refused(400, "This is not a picture this reads (PNG, JPEG, WebP).") from None
     if max(picture.size) > MAX_SIDE:
-        return _error(400, f"The picture is larger than {MAX_SIDE} pixels a side.")
+        raise Refused(400, f"The picture is larger than {MAX_SIDE} pixels a side.")
     picture = picture.convert("RGBA")
     picture.thumbnail((2048, 2048))
+    if np.asarray(picture)[:, :, 3].min() > 250:
+        picture.putalpha(await run_in_threadpool(_alpha, picture.convert("RGB")))
+    return picture
+
+
+async def _body(request: Request) -> dict:
     try:
-        # A picture with its background already taken away is used as it is.
-        if np.asarray(picture)[:, :, 3].min() > 250:
-            picture.putalpha(await run_in_threadpool(_alpha, picture.convert("RGB")))
-        glb, count = await run_in_threadpool(_work3d, kind, kind_spec, lambda model: three_d.make(engine, model, picture, DEVICE, faces, seed))
+        body = await request.json()
+        assert isinstance(body, dict)
+        return body
+    except Exception:
+        raise Refused(400, "Send JSON.") from None
+
+
+@app.post("/v1/3d")
+async def model3d(request: Request):
+    body = await _body(request)
+    kind, spec, faces, seed = _asked3d(body, [e for e in ENGINES_3D if e not in REFINERS])
+    picture = await _object_in(body.get("image"))
+    try:
+        glb, count = await run_in_threadpool(_work3d, kind, spec, lambda model: three_d.make(spec[0], model, picture, DEVICE, faces, seed))
+    except ValueError as e:
+        return _error(422, str(e))
+    return Response(glb, media_type="model/gltf-binary", headers={"X-Faces": str(count)})
+
+
+@app.post("/v1/3d/refine")
+async def model_refine(request: Request):
+    body = await _body(request)
+    kind, spec, faces, seed = _asked3d(body, list(REFINERS))
+    try:
+        first = base64.b64decode(body.get("glb") or "", validate=False)
+    except Exception:
+        first = b""
+    if not first or len(first) > MAX_MESH:
+        return _error(400, "Send the 3D model (glb, base64), of at most 200 MB.")
+    picture = await _object_in(body.get("image"))
+    try:
+        glb, count = await run_in_threadpool(_work3d, kind, spec, lambda model: refine_3d.refine(model, first, picture, faces, seed))
     except ValueError as e:
         return _error(422, str(e))
     return Response(glb, media_type="model/gltf-binary", headers={"X-Faces": str(count)})

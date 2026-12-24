@@ -614,12 +614,17 @@ export function ModelDialog({
                     {choice?.kind === k ? ' (what it reads as)' : ''}
                   </SelectItem>
                 ))}
-                {!edit && <SelectItem value="model_3d">{typeOf('model_3d')!.name}</SelectItem>}
+                {!edit &&
+                  otherTypes.filter((t) => t.form).map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
               </SelectGroup>
               {!edit && (
                 <SelectGroup>
                   <SelectLabel>Parts and helpers of other models</SelectLabel>
-                  {otherTypes.filter((t) => t.id !== 'model_3d').map((t) => (
+                  {otherTypes.filter((t) => !t.form).map((t) => (
                     <SelectItem key={t.id} value={t.id}>
                       {t.name}
                     </SelectItem>

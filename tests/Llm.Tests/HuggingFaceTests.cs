@@ -307,6 +307,11 @@ public sealed class HuggingFaceTests(AppFixture app) : IDisposable
         }
         Assert.All(new[] { "config.yaml", "model.ckpt", "dino/config.json" }, file => Assert.True(File.Exists(Path.Combine(_library, "studio/triposr", file)), file));
 
+        // A refiner: known by its own pipeline's name, though its files are named as TripoSG's are.
+        var finer = await Repo(FakeHuggingFace.RefinerRepo);
+        Assert.Equal(("detailgen3d", "studio/detailgen3d", 8, "runs"), (finer.GetProperty("model3d").GetProperty("engine").GetString(), finer.GetProperty("model3d").GetProperty("folder").GetString(),
+            finer.GetProperty("model3d").GetProperty("files").GetInt32(), finer.GetProperty("here").GetProperty("state").GetString()));
+
         // A 3D model no engine here reads: said plainly, refused as a 3D model, and kept whole when asked (its weights and settings, no code).
         var other = await Repo(FakeHuggingFace.Other3dRepo);
         Assert.Equal(JsonValueKind.Null, other.GetProperty("model3d").ValueKind);

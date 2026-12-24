@@ -37,7 +37,7 @@ def _stubs() -> dict[str, types.ModuleType]:
     pil = types.ModuleType("PIL")
     pil.Image = types.ModuleType("PIL.Image")
     return {
-        "torch": torch, "fastapi": fastapi, "fastapi.responses": responses, "fastapi.concurrency": concurrency, "three_d": types.ModuleType("three_d"), "pixels": types.ModuleType("pixels"), "numpy": types.ModuleType("numpy"),
+        "torch": torch, "fastapi": fastapi, "fastapi.responses": responses, "fastapi.concurrency": concurrency, "three_d": types.ModuleType("three_d"), "refine_3d": types.ModuleType("refine_3d"), "pixels": types.ModuleType("pixels"), "numpy": types.ModuleType("numpy"),
         "soundfile": types.ModuleType("soundfile"), "PIL": pil, "PIL.Image": pil.Image,
     }
 
@@ -156,5 +156,20 @@ class Library3d(unittest.TestCase):
             self.assertIn("8,000 MB free", str(refused.exception))
             self.assertIn("9,000 MB", str(refused.exception))
 
+    def test_a_refiner_is_loaded_as_one_and_neither_kind_is_asked_for_the_others_work(self):
+        made = []
+        with mock.patch.dict(server._specs, {"3d:studio/fine": ("detailgen3d", "/fine", 6000)}, clear=True), mock.patch.dict(server._loaded, {}, clear=True), \
+                mock.patch.object(server, "_present", return_value=True), mock.patch.object(server, "_free_mb", return_value=20000), \
+                mock.patch.object(server.refine_3d, "Refiner", lambda path, device: made.append(path) or object(), create=True):
+            server._load("3d:studio/fine")
+        self.assertEqual(made, ["/fine"])
+        makers = [e for e in server.ENGINES_3D if e not in server.REFINERS]
+        self.assertEqual(server._asked3d({}, makers)[1][0], "triposg")
+        self.assertEqual(server._asked3d({"faces": 5, "seed": -1}, list(server.REFINERS))[2:], (1_000, 2**32 - 1))
+        for body, engines in (({"engine": "detailgen3d"}, makers), ({"engine": "triposg"}, list(server.REFINERS)), ({"folder": "studio/../../etc"}, makers), ({"folder": "/etc"}, makers), ({"faces": "many"}, makers)):
+            with self.assertRaises(server.Refused) as refused:
+                server._asked3d(body, engines)
+            self.assertEqual(refused.exception.status, 400)
+
     def test_the_engines_the_image_has_code_for_are_told_in_health(self):
-        self.assertEqual(set(server.ENGINES_3D), {"triposr", "triposg"})
+        self.assertEqual(set(server.ENGINES_3D), {"triposr", "triposg", "detailgen3d"})

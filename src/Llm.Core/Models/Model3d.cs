@@ -5,12 +5,13 @@ namespace Llm.Core.Models;
 /// <summary>
 /// A 3D model of the studio's library (Admin → Models → 3D models): its name at the gateway and in the chat, the engine that
 /// runs it, its folder of files in the model library, what it needs of the GPU, and its price. One of them is the default:
-/// the one the chat tool, the studio and /v1/3d/generations use when no other is named.
+/// the one the chat tool, the studio and /v1/3d/generations use when no other is named. A refiner (its engine says so) works on a
+/// model already made, and is never the default.
 /// </summary>
 public sealed class Model3d
 {
     public required string Name { get; set; }
-    /// <summary>The studio server's engine for it: triposr, triposg.</summary>
+    /// <summary>The studio server's engine for it: triposr, triposg, detailgen3d.</summary>
     public required string Engine { get; set; }
     /// <summary>Its files' folder in the model library, under studio/.</summary>
     public required string Folder { get; set; }

@@ -319,7 +319,7 @@ public sealed class MediaStudioTests(AppFixture app)
             var path = request.RequestUri!.AbsolutePath;
             if (path == "/health")
             {
-                return Json(new JsonObject { ["models"] = new JsonObject { ["cutout"] = true, ["voice"] = true, ["music"] = true, } , ["engines3d"] = new JsonArray("triposr", "triposg") });
+                return Json(new JsonObject { ["models"] = new JsonObject { ["cutout"] = true, ["voice"] = true, ["music"] = true, } , ["engines3d"] = new JsonArray("triposr", "triposg", "detailgen3d") });
             }
             if (path == "/v1/cutout")
             {
@@ -351,9 +351,9 @@ public sealed class MediaStudioTests(AppFixture app)
             {
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("broken") };
             }
-            if (path is "/v1/3d" or "/v1/3d/print")
+            if (path is "/v1/3d" or "/v1/3d/refine" or "/v1/3d/print")
             {
-                var made = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(path == "/v1/3d" ? "glTF-fake"u8.ToArray() : "solid fake"u8.ToArray()) };
+                var made = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(path == "/v1/3d" ? "glTF-fake"u8.ToArray() : path == "/v1/3d/refine" ? "glTF-finer"u8.ToArray() : "solid fake"u8.ToArray()) };
                 made.Headers.Add("X-Faces", "4980");
                 return made;
             }
@@ -746,6 +746,81 @@ public sealed class MediaStudioTests(AppFixture app)
             await f.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
             Assert.Equal(2, (await BookedAsync(f, email)).Single(x => x.Item1 == "3d").Item2);
             Assert.Equal(0.10m, result.GetProperty("cost").GetDecimal());
+        }
+        finally
+        {
+            library.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task A_3D_model_is_refined_from_its_picture_another_or_the_small_one_kept_and_the_refiner_never_makes_one()
+    {
+        var library = Directory.CreateTempSubdirectory("media-refine-");
+        Make3dFiles(library, "triposg", "triposr", "detailgen3d");
+        var server = new FakeSd();
+        var studio = new FakeStudio();
+        await using var f = app.Create(app.ConnectionStringFor("refine_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Modules:imagegen"] = "true", ["Modules:studio"] = "true", ["Engine:LibraryDir"] = library.FullName },
+            services => services.AddHttpClient(SdServer.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server)
+                .Services.AddHttpClient(StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        try
+        {
+            var (b, _, _) = await PersonAsync(f);
+            var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+            // None is added yet, though its files are there: nothing to refine with.
+            Assert.Empty((await b.JsonAsync(await b.GetAsync("/api/media"))).GetProperty("refiners3d").EnumerateArray());
+            // Named to come before every other: still never the one models are made with.
+            await StatusAssert.Is(HttpStatusCode.Created, await admin.PostAsync("/api/admin/models/3d", new { name = "A-Refiner", engine = "detailgen3d", folder = "studio/detailgen3d" }));
+            await StatusAssert.Is(HttpStatusCode.Conflict, await admin.PostAsync("/api/admin/models/3d/A-Refiner/default"));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.Http.PatchAsJsonAsync("/api/admin/models/3d/A-Refiner", new { engine = "triposg" }));
+            var config = await b.JsonAsync(await b.GetAsync("/api/media"));
+            Assert.Equal(["A-Refiner"], config.GetProperty("refiners3d").EnumerateArray().Select(m => m.GetProperty("name").GetString()));
+            Assert.Equal(["TripoSG", "TripoSR"], config.GetProperty("models3d").EnumerateArray().Select(m => m.GetProperty("name").GetString()));
+
+            async Task<Guid> PictureAsync(byte shade)
+            {
+                using var form = new MultipartFormDataContent { { new ByteArrayContent(Png.Encode(Solid(100, 100, shade, 9, 9))) { Headers = { ContentType = new("image/png") } }, "file", $"p{shade}.png" } };
+                var attachment = (await b.JsonAsync(await b.Http.PostAsync(new Uri("/api/chat/attachments", UriKind.Relative), form))).GetProperty("id").GetGuid();
+                return (await b.JsonAsync(await b.PostAsync("/api/media/items", new { attachmentId = attachment }))).GetProperty("id").GetGuid();
+            }
+            async Task<Guid> MadeAsync(object request) => (await DoneAsync(f, b, request)).GetProperty("items")[0].GetGuid();
+            var (own, other) = (await PictureAsync(10), await PictureAsync(200));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "refine3d" }));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "refine3d", sourceId = own }));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "model3d", sourceId = own, model = "A-Refiner" }));
+            var shape = await MadeAsync( new { action = "model3d", sourceId = own });
+            Assert.Equal("triposg", studio.Asked.Last(a => a.Path == "/v1/3d").Body!["engine"]!.ToString());
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "refine3d", sourceId = shape, model = "TripoSG" }));
+            await StatusAssert.Is(HttpStatusCode.BadRequest, await b.PostAsync("/api/media/jobs", new { action = "refine3d", sourceId = shape, more = new[] { own, other } }));
+
+            JsonNode Sent() => studio.Asked.Last(a => a.Path == "/v1/3d/refine").Body!;
+            byte Shade() => Png.Decode(Convert.FromBase64String(Sent()["image"]!.GetValue<string>())).Rgba[0];
+            // The model as it was made, and the picture it was made of.
+            var finer = await MadeAsync( new { action = "refine3d", sourceId = shape, seed = 7 });
+            Assert.StartsWith("glTF-fake", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(Sent()["glb"]!.GetValue<string>())), StringComparison.Ordinal);
+            Assert.Equal(("detailgen3d", "studio/detailgen3d", 500_000, 7, (byte)10), (Sent()["engine"]!.ToString(), Sent()["folder"]!.ToString(), Sent()["faces"]!.GetValue<int>(), Sent()["seed"]!.GetValue<int>(), Shade()));
+            // Refined again: still from the picture the first one was made of. Another picture, when one is chosen.
+            await MadeAsync( new { action = "refine3d", sourceId = finer });
+            Assert.Equal(10, Shade());
+            await MadeAsync( new { action = "refine3d", sourceId = finer, more = new[] { other } });
+            Assert.Equal(200, Shade());
+            // One made from words keeps no picture but the small one it is shown with.
+            var said = await MadeAsync( new { action = "model3d", prompt = "a mug" });
+            await MadeAsync( new { action = "refine3d", sourceId = said });
+            Assert.Equal([0xFF, 0xD8], Convert.FromBase64String(Sent()["image"]!.GetValue<string>())[..2]);
+            var kept = (await b.JsonAsync(await b.GetAsync("/api/media/items?kind=model"))).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == finer);
+            Assert.Equal(("refine3d", "A-Refiner", shape), (kept.GetProperty("action").GetString(), kept.GetProperty("model").GetString(), kept.GetProperty("parentId").GetGuid()));
+
+            // An admin's test sends it a real model file: twelve bytes that say so, and its whole length.
+            Assert.True((await admin.JsonAsync(await admin.PostAsync("/api/admin/models/3d/A-Refiner/test"))).GetProperty("ok").GetBoolean());
+            var ball = Convert.FromBase64String(Sent()["glb"]!.GetValue<string>());
+            Assert.Equal(("glTF", ball.Length), (System.Text.Encoding.ASCII.GetString(ball, 0, 4), BitConverter.ToInt32(ball, 8)));
+            // The default taken out: it goes to the other that makes models, not to the refiner.
+            await StatusAssert.Is(HttpStatusCode.OK, await admin.Http.DeleteAsync(new Uri("/api/admin/models/3d/TripoSG", UriKind.Relative)));
+            Assert.Equal(["TripoSR"], (await admin.JsonAsync(await admin.GetAsync("/api/admin/models/3d"))).GetProperty("models").EnumerateArray()
+                .Where(m => m.GetProperty("isDefault").GetBoolean()).Select(m => m.GetProperty("name").GetString()));
         }
         finally
         {

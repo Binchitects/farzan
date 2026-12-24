@@ -82,10 +82,10 @@ public static class HuggingFaceEndpoints
     private static (string State, string Text)? Here(HfRepo repo, Plan3d? plan)
     {
         var uses = ModelUses.Of(repo.Id, repo.PipelineTag, repo.Tags ?? []).Select(u => u.Id).ToHashSet();
-        var engines = string.Join(" and ", Models3d.Engines.Select(e => e.Title.Split(' ')[0]));
+        var engines = string.Join(" and ", Models3d.Makers.Select(e => e.Title.Split(' ')[0]));
         return plan is not null ? ("runs", $"The studio runs it with its {plan.Engine.Title.Split(' ')[0]} engine: download it, then add it under 3D models.")
             : uses.Contains("make3d") ? ("none", $"The studio has no engine for this 3D model: it runs models in the format of {engines}. Its files can be kept in the library.")
-            : uses.Contains("refine3d") ? ("none", "Nothing here refines or paints a 3D model yet. Its files can be kept in the library.")
+            : uses.Contains("refine3d") ? ("none", $"The studio has no engine for this refiner: it refines with {string.Join(" and ", Models3d.Engines.Where(e => e.Refines).Select(e => e.Title.Split(' ')[0]))}, and paints with none yet. Its files can be kept in the library.")
             : uses.Contains("upscaler") ? ("part", "The picture server enlarges with upscalers of the ESRGAN family. Download one as an upscaler to put it with the others.")
             : uses.Contains("lora") ? ("part", "An addition to a picture or video model, for the model it was made for. Download it as a LoRA to use it in the Media Builder Graph.")
             : uses.Contains("controlnet") ? ("none", "The picture server does not load ControlNets here. Its files can be kept in the library.")

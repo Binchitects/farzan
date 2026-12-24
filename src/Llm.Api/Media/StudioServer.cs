@@ -75,17 +75,25 @@ public sealed class StudioServer(IHttpClientFactory http)
     }
 
     /// <summary>The object in a picture as a 3D model (GLB) by a model of the library, its faces at most this many; and how many it has.</summary>
-    public async Task<(byte[] Glb, int Faces)> Model3dAsync(byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct, long? seed = null)
+    public Task<(byte[] Glb, int Faces)> Model3dAsync(byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct, long? seed = null) =>
+        ShapeAsync("/v1/3d", null, picture, model, faces, seed, ct);
+
+    /// <summary>A 3D model (GLB) made finer by a refiner of the library, as a picture of it shows; its faces at most this many, and how many it has.</summary>
+    public Task<(byte[] Glb, int Faces)> Refine3dAsync(byte[] glb, byte[] picture, Core.Models.Model3d model, int faces, CancellationToken ct, long? seed = null) =>
+        ShapeAsync("/v1/3d/refine", glb, picture, model, faces, seed, ct);
+
+    private async Task<(byte[] Glb, int Faces)> ShapeAsync(string path, byte[]? glb, byte[] picture, Core.Models.Model3d model, int faces, long? seed, CancellationToken ct)
     {
-        using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/3d",
+        using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + path,
             new JsonObject
             {
-                ["image"] = Convert.ToBase64String(picture), ["engine"] = model.Engine, ["folder"] = model.Folder, ["gpu_mb"] = Models.Models3d.NeedMb(model), ["faces"] = faces, ["seed"] = seed,
+                ["glb"] = glb is null ? null : Convert.ToBase64String(glb), ["image"] = Convert.ToBase64String(picture), ["engine"] = model.Engine, ["folder"] = model.Folder, ["gpu_mb"] = Models.Models3d.NeedMb(model), ["faces"] = faces, ["seed"] = seed,
             }, ct);
         if (!res.IsSuccessStatusCode)
         {
-            throw new SdServer.SdException((await res.Content.ReadAsStringAsync(ct)) is { Length: > 0 } said
-                && JsonNode.Parse(said)?["error"]?.ToString() is { } why ? why : $"The studio server answered {(int)res.StatusCode}.");
+            var said = await res.Content.ReadAsStringAsync(ct);
+            throw new SdServer.SdException(said.StartsWith('{') && JsonNode.Parse(said)?["error"]?.ToString() is { } why ? why
+                : res.StatusCode == System.Net.HttpStatusCode.NotFound ? "the studio server is from an older release: update it." : $"The studio server answered {(int)res.StatusCode}.");
         }
         var count = res.Headers.TryGetValues("X-Faces", out var f) && int.TryParse(f.FirstOrDefault(), out var n) ? n : 0;
         return (await res.Content.ReadAsByteArrayAsync(ct), count);

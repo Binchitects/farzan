@@ -66,7 +66,7 @@ public sealed class FakeHuggingFace : HttpMessageHandler
     };
 
     /// <summary>A 3D model in TripoSG's format from another owner (with code, a picture and a hidden file beside it), one in a format no engine reads, TripoSR and what it takes from another repository.</summary>
-    public const string Shape3dRepo = "acme/Fine-Shapes", Other3dRepo = "acme/Voxels-4B", TripoSrRepo = "stabilityai/TripoSR", DinoRepo = "facebook/dino-vitb16", UpscalerRepo = "acme/Sharp-ESRGAN";
+    public const string Shape3dRepo = "acme/Fine-Shapes", Other3dRepo = "acme/Voxels-4B", TripoSrRepo = "stabilityai/TripoSR", DinoRepo = "facebook/dino-vitb16", UpscalerRepo = "acme/Sharp-ESRGAN", RefinerRepo = "VAST-AI/DetailGen3D";
 
     private static readonly byte[] Settings = Encoding.UTF8.GetBytes("{}");
 
@@ -86,6 +86,12 @@ public sealed class FakeHuggingFace : HttpMessageHandler
         }),
         [TripoSrRepo] = ("image-to-3d", new() { ["config.yaml"] = Encoding.UTF8.GetBytes("backbone_cls: tsr.models.transformer.Transformer1D"), ["model.ckpt"] = Content("sr", 6_000) }),
         [DinoRepo] = ("image-feature-extraction", new() { ["config.json"] = Encoding.UTF8.GetBytes("""{"model_type": "vit"}"""), ["pytorch_model.bin"] = Content("dino", 8_000) }),
+        [RefinerRepo] = ("", new()
+        {
+            ["model_index.json"] = Encoding.UTF8.GetBytes("""{"_class_name": "DetailGen3DPipeline"}"""), ["transformer/config.json"] = Settings, ["transformer/diffusion_pytorch_model.safetensors"] = Content("mover", 7_000),
+            ["vae/config.json"] = Settings, ["vae/diffusion_pytorch_model.safetensors"] = Content("vae2", 4_000), ["image_encoder_1/config.json"] = Settings, ["image_encoder_1/model.safetensors"] = Content("eyes", 5_000),
+            ["feature_extractor_1/preprocessor_config.json"] = Settings, ["scheduler/scheduler_config.json"] = Settings, ["README.md"] = Settings,
+        }),
         [UpscalerRepo] = ("image-to-image", new() { ["weights/sharp_x4.safetensors"] = Content("sharp", 3_000), ["README.md"] = Settings }),
     };
 

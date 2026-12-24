@@ -272,8 +272,9 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
                 new JsonObject { ["mode"] = "music_generation" }, null);
             Add(Llm.Api.Media.StudioServer.CutoutModel, Deployment.Image, Llm.Api.Media.StudioServer.CutoutModel, MediaModels.StudioUrl,
                 new JsonObject { ["mode"] = "image_cutout" }, null);
-            // The 3D models of the library, each with its own price (else Settings → Prices); the default one first.
-            foreach (var m in await db.Models3d.AsNoTracking().OrderByDescending(m => m.IsDefault).ThenBy(m => m.Name).ToListAsync(ct))
+            // The 3D models of the library, each with its own price (else Settings → Prices); the default one first. A refiner works
+            // in the studio only, on a model already made: no request at the gateway names it.
+            foreach (var m in (await db.Models3d.AsNoTracking().OrderByDescending(m => m.IsDefault).ThenBy(m => m.Name).ToListAsync(ct)).Where(m => !Models3d.Refines(m)))
             {
                 Add(m.Name, Deployment.Image, m.Name, MediaModels.StudioUrl, new JsonObject { ["mode"] = "3d_generation" }, m.UnitPrice);
             }
