@@ -122,8 +122,8 @@ function fit(size: number, gpu: number | null, ram: number | null): { label: str
  * the first ones looked through without; open one to see what can be done with it here, its files with their sizes, and
  * download into the library.
  */
-export function HuggingFaceBrowser({ onClose }: { onClose: () => void }) {
-  const [kind, setKind] = useState('any')
+export function HuggingFaceBrowser({ onClose, type }: { onClose: () => void; /** The type of model it opens at; every type when none is given. */ type?: string }) {
+  const [kind, setKind] = useState(type ?? 'any')
   const [q, setQ] = useState('')
   const [asked, setAsked] = useState('')
   const [order, setOrder] = useState<keyof typeof orders>('downloads')

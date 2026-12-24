@@ -173,7 +173,8 @@ export function ModelsPage() {
   })
   // The one dialog that adds and edits every kind of model.
   const [dialog, setDialog] = useState<ModelDialogOpen | null>(null)
-  const [hf, setHf] = useState(false)
+  // Find on Hugging Face, open at a type of model ("any": all of them).
+  const [hf, setHf] = useState<string | null>(null)
   // A 3D model downloaded, being added to the studio's.
   const [add3d, setAdd3d] = useState<Source3d | null>(null)
   // Each change is its part of models.manage (models.load apart): offered only to who holds it.
@@ -198,7 +199,7 @@ export function ModelsPage() {
         actions={
           <>
             {holds(me, 'models.download') && (
-              <Button variant="outline" onClick={() => setHf(true)}>
+              <Button variant="outline" onClick={() => setHf('any')}>
                 <Search /> Find on Hugging Face
               </Button>
             )}
@@ -260,12 +261,20 @@ export function ModelsPage() {
               chatSlot={engineSlot}
               instances={engine.instances}
               live={editing}
+              onFind={
+                holds(me, 'models.download')
+                  ? (type) => {
+                      setDialog(null)
+                      setHf(type)
+                    }
+                  : undefined
+              }
             />
           )}
         </DialogContent>
       </Dialog>
-      <Dialog open={hf} onOpenChange={setHf}>
-        <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-4xl">{hf && <HuggingFaceBrowser onClose={() => setHf(false)} />}</DialogContent>
+      <Dialog open={hf !== null} onOpenChange={(o) => !o && setHf(null)}>
+        <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-4xl">{hf && <HuggingFaceBrowser type={hf} onClose={() => setHf(null)} />}</DialogContent>
       </Dialog>
     </>
   )
