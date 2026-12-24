@@ -221,6 +221,7 @@ export const notInTheManual = [
   'design/own-gateway.md',
   'design/pipelines.md',
   'design/graphrag-brightkb-review.md',
+  'design/noca-review.md',
   'design/v5.9-code-review-access.md',
   'design/v5.9-rooms.md',
   'core-intel/roadmap.md',
