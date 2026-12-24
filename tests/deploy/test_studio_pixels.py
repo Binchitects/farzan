@@ -75,6 +75,11 @@ class Pixels(unittest.TestCase):
         scores = Image.new("L", (16, 16), 0)
         scores.paste(230, (0, 0, 8, 16))
         self.assertEqual([at(self.run_op("mask_found", {}, Image.new("RGB", (64, 32)), scores), x, 5) > 128 for x in (5, 60)], [True, False])
+        # Only half sure of a thing that is there (its best point 0.2, most of it -0.6): found whole; nothing over -5: nothing found.
+        scores.paste(150, (0, 0, 8, 16))
+        scores.paste(163, (0, 0, 1, 1))
+        self.assertEqual([at(self.run_op("mask_found", {}, Image.new("RGB", (64, 32)), scores), x, 20) > 200 for x in (15, 60)], [True, False])
+        self.assertLess(self.run_op("mask_found", {}, Image.new("RGB", (64, 32)), Image.new("L", (16, 16), 80)).convert("L").getextrema()[1], 10)
 
     def test_pictures_put_together_by_a_mask_and_made_ready_to_paint(self):
         red, blue, half = Image.new("RGB", (64, 32), "red"), Image.new("RGB", (10, 10), "blue"), Image.new("L", (64, 32), 0)
