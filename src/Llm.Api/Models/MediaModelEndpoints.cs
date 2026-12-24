@@ -322,7 +322,7 @@ public static partial class MediaModelEndpoints
             }
             var path = Path.GetRelativePath(root, file).Replace('\\', '/');
             // Laya's checkpoints and the embedding model are other servers' files, never a picture model's.
-            if (!SafePath().IsMatch(path) || path.StartsWith(MediaModels.LayaDir + "/", StringComparison.Ordinal) || path.StartsWith(MediaModels.EmbedDir + "/", StringComparison.Ordinal))
+            if (!SafePath().IsMatch(path) || path.StartsWith(MediaModels.LayaDir + "/", StringComparison.Ordinal) || path.StartsWith(MediaModels.EmbedDir + "/", StringComparison.Ordinal) || path.StartsWith(MediaModels.RerankDir + "/", StringComparison.Ordinal))
             {
                 continue;
             }

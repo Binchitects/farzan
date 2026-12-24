@@ -309,3 +309,6 @@ alone) the chat tests still time out, because the page is heavy to render; that 
 - **Helm entry for the reranker (2026-12-24).** `rerank` Deployment and Service in `deploy/helm/arena/templates/engines.yaml`, values `rerank:` (on with `embed`;
   CPU, `-ngl 0`; waits for `rerank/bge-reranker-v2-m3-Q8_0.gguf` in the library claim, put there by hand), `rerank: { enabled: false }` in `kind-values.yaml`.
   Render test in `tests/deploy/test_chart_render.py`. Not run on a cluster. The app still needs `Knowledge:RerankUrl` = `http://rerank:8080`.
+- **Installer's file fetch for the reranker (2026-12-24).** `MediaModels.Servers` has `rerank`: `gpustack/bge-reranker-v2-m3-GGUF`, `bge-reranker-v2-m3-Q8_0.gguf` into `rerank/` (636 MB; its sha256 equals Hugging Face's `x-linked-etag`, checked with a HEAD request, nothing downloaded). The app fetches it with the other default models
+  when the `rerank` service exists (compose with the knowledge feature, the chart's `rerank`): `DEFAULT_MODELS=download` at first start, or Admin → Models → Default models. **A fresh install with `download` now fetches 636 MB more.** The chart needed no other entry (it has `defaultModels` and the same models claim). Also: disk and storage labels, the picture-model list leaves the folder out. Test `RerankModelTests`.
+  The offline bundle (airgapped) does not carry the file yet.

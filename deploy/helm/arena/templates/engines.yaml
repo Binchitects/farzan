@@ -727,7 +727,7 @@ spec:
   ports: [{ name: http, port: 8080, targetPort: http }]
 ---
 {{- end }}
-{{- /* A reranker for company knowledge, with the knowledge feature, on the CPU. The file is put in the library's rerank folder by hand. */}}
+{{- /* A reranker for company knowledge, with the knowledge feature, on the CPU. The app fetches the file into the library's rerank folder with the default models. */}}
 {{- if and .Values.embed.enabled .Values.rerank.enabled }}
 apiVersion: apps/v1
 kind: Deployment

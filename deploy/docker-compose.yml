@@ -537,7 +537,7 @@ services:
           -ngl 0 -c 2048 -b 2048 -ub 2048 -t 4 --parallel 2 --port 8080
 
   # A reranker for company knowledge (bge-reranker-v2-m3, 636 MB): the best passages are read again with the question. Off until
-  # Knowledge:RerankUrl is http://rerank:8080 (Admin -> Settings). Put bge-reranker-v2-m3-Q8_0.gguf in MODELS_DIR/rerank; it waits for it.
+  # Knowledge:RerankUrl is http://rerank:8080 (Admin -> Settings). The app fetches bge-reranker-v2-m3-Q8_0.gguf (636 MB) into MODELS_DIR/rerank with the default models (DEFAULT_MODELS=download, or Admin -> Models -> Default models); it waits for it.
   # It adds about 0.7 s a search for about +2 points of right-section hits (docs/measurements/knowledge-retrieval.md).
   rerank:
     <<: *service
