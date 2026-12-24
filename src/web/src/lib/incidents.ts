@@ -44,7 +44,8 @@ export const incidentsQuery = {
 export const logIncident = (fields: IncidentFields) => api<Incident>('/api/incidents', { body: fields })
 export const changeIncident = (id: string, fields: IncidentFields) => api<Incident>(`/api/incidents/${id}`, { method: 'PUT', body: fields })
 export const deleteIncident = (id: string) => api(`/api/incidents/${id}`, { method: 'DELETE' })
-export const similarIncidents = (text: string) => api<{ similar: Incident[] }>('/api/incidents/similar', { body: { text } })
+export const similarIncidents = (text: string, link: string) =>
+  api<{ ticket: string | null; similar: Incident[] }>('/api/incidents/similar', { body: { text: text || undefined, link: link || undefined } })
 export const draftPostmortem = (id: string) => api<Incident>(`/api/incidents/${id}/postmortem/draft`, { body: {} })
 export const editPostmortem = (id: string, text: string) => api<Incident>(`/api/incidents/${id}/postmortem`, { method: 'PUT', body: { text } })
 export const signPostmortem = (id: string) => api<Incident>(`/api/incidents/${id}/postmortem/sign`, { body: {} })

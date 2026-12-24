@@ -115,6 +115,7 @@ export function IncidentsPage() {
   const from = (useLocation().state ?? {}) as Partial<{ title: string; severity: string; symptoms: string; sourceRef: string }>
   const [form, setForm] = useState({ title: from.title ?? '', severity: from.severity ?? 'sev3', symptoms: from.symptoms ?? '', cause: '', fix: '', services: '', sourceRef: from.sourceRef ?? '' })
   const [alertText, setAlertText] = useState('')
+  const [ticketLink, setTicketLink] = useState('')
   const [similar, setSimilar] = useState<Incident[] | null>(null)
   const changed = () => queryClient.invalidateQueries({ queryKey: incidentsQuery.queryKey })
   const failed = (e: unknown) => toast.error(errorMessage(e))
@@ -126,7 +127,7 @@ export function IncidentsPage() {
     },
     onError: failed,
   })
-  const look = useMutation({ mutationFn: () => similarIncidents(alertText.trim()), onSuccess: (r) => setSimilar(r.similar), onError: failed })
+  const look = useMutation({ mutationFn: () => similarIncidents(alertText.trim(), ticketLink.trim()), onSuccess: (r) => setSimilar(r.similar), onError: failed })
   if (view.isPending) return <PageSkeleton />
   if (view.error) return <QueryError error={view.error} retry={() => view.refetch()} />
   const v = view.data
@@ -137,12 +138,13 @@ export function IncidentsPage() {
       <Card className="mb-6">
         <CardHeader>
           <CardTitle className="text-base">Has this happened before?</CardTitle>
-          <CardDescription>Paste an alert or a ticket. Only incidents you may read are compared.</CardDescription>
+          <CardDescription>Paste an alert or a ticket, or give a ticket's link when it is in a company knowledge source you may read (it is read from there, never fetched). Only incidents you may read are compared.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2">
           <textarea dir="auto" aria-label="Alert or ticket" className={fieldClass} placeholder="HighLatency: checkout p99 above 8s …" value={alertText} onChange={(e) => setAlertText(e.target.value)} />
+          <Input dir="auto" aria-label="Ticket link" placeholder="Ticket link (optional)" value={ticketLink} onChange={(e) => setTicketLink(e.target.value)} />
           <div>
-            <Button size="sm" loading={look.isPending} disabled={!alertText.trim()} onClick={() => look.mutate()}><Search /> Find similar incidents</Button>
+            <Button size="sm" loading={look.isPending} disabled={!alertText.trim() && !ticketLink.trim()} onClick={() => look.mutate()}><Search /> Find similar incidents</Button>
           </div>
           {similar && (similar.length === 0 ? (
             <p className="text-sm text-muted-foreground">No incident here is like that.</p>

@@ -470,6 +470,7 @@ public static class IdentityWiring
         services.AddScoped<Compliance.Questionnaires.Questionnaires>();
         services.AddSingleton<Compliance.Questionnaires.QuestionnaireDrafter>();
         services.AddScoped<IncidentMemory.IncidentLog>();
+        services.AddScoped<IncidentMemory.TicketReader>();
         services.AddScoped<IncidentMemory.IncidentsTool>();
         services.AddScoped<Decisions.DecisionsTool>();
         services.AddScoped<Experts.ExpertFinder>();

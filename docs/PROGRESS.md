@@ -64,7 +64,7 @@ CHANGELOG.md, whats-new.tsx or the version files).
   New control **DAT-11** with its test. Docs: docs/chat.md "Incident memory".
 - **Measured.** `docs/measurements/incidents.md`: words-only lookup 15/16 first, 15/16 in three, on 16 alerts I labelled myself
   (a sanity check). The by-meaning path is not measured (no embedder in the test host).
-- **Open.** (1) A ticket is pasted, not fetched: no connector pulls it by link yet. (2) ~~No link to the GRC security-incident register~~: done, a security incident's page links to Incidents with its title, summary and severity in the link's state (not its address). (3) Not drafted from a chat or room automatically: the
+- **Open.** (1) ~~A ticket is pasted, not fetched~~: done 2026-12-24 — a ticket's link is read from the knowledge documents the person may read (GitLab/GitHub issues, Jira, Confluence pages already synced), never fetched from the address (no SSRF); not held and not readable give the same answer. A ticket no source holds is still pasted. (2) ~~No link to the GRC security-incident register~~: done, a security incident's page links to Incidents with its title, summary and severity in the link's state (not its address). (3) Not drafted from a chat or room automatically: the
   person asks for it. (4) Company incidents are not capped (decisions are), nothing needed so far.
 - **Tour text.** "Incidents: paste an alert and see whether it has happened before, with the cause and the fix. After it is resolved,
   one press drafts the postmortem; you read it, edit it and sign it."
