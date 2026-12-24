@@ -209,7 +209,7 @@ public static class HuggingFaceEndpoints
             {
                 if (await Models3d.PlanAsync(repo, hf, ct) is not { } plan)
                 {
-                    return AuthEndpoints.Problem(400, "as", $"The studio has no engine for this repository: it runs 3D models in the format of {string.Join(" and ", Models3d.Engines.Select(e => e.Title.Split(' ')[0]))}.");
+                    return AuthEndpoints.Problem(400, "as", $"The studio has no engine for this repository: it runs those in the format of {string.Join(", ", Models3d.Engines.Select(e => e.Title.Split(' ')[0]))}.");
                 }
                 rows = [.. plan.Parts.Select(x => new ModelDownload { Repo = x.Repo, Revision = x.Revision, Dir = plan.Folder, Files = [.. x.Files], CreatedBy = by })];
                 detail = $"3D model {plan.Folder} ({plan.Engine.Id})";
