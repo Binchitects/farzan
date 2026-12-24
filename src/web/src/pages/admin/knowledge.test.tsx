@@ -16,6 +16,12 @@ const page = (sources: KnowledgeSource[], over: object = {}) => ({
   json: { embedder: true, problem: null, gitlabBot: true, folderRoot: '/knowledge', syncEvery: '01:00:00', sources, ...over },
 })
 
+/** Puts a value in a field at once: typing it key by key makes a long form slow, and a test that is slow only under load. */
+async function fill(field: HTMLElement, text: string) {
+  await userEvent.click(field)
+  await userEvent.paste(text)
+}
+
 describe('admin knowledge', () => {
   it('shows each source with its sync, counts and readers, and syncs one now', async () => {
     const calls = fakeApi(admin, {
@@ -101,8 +107,8 @@ describe('admin knowledge', () => {
 
     await userEvent.click(screen.getAllByRole('button', { name: /Add a source/ })[0])
     let dialog = await screen.findByRole('dialog', { name: 'Add a knowledge source' })
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Engineering')
-    await userEvent.type(within(dialog).getByLabelText('Project or group'), 'group')
+    await fill(within(dialog).getByLabelText('Name'), 'Engineering')
+    await fill(within(dialog).getByLabelText('Project or group'), 'group')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /Issues/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Engineering', kind: 'gitlab', location: 'group', wiki: true, issues: false }))
@@ -112,10 +118,10 @@ describe('admin knowledge', () => {
     dialog = await screen.findByRole('dialog', { name: 'Add a knowledge source' })
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kind' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Website' }))
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Docs')
-    await userEvent.type(within(dialog).getByLabelText('First page'), 'https://docs.example.test/')
+    await fill(within(dialog).getByLabelText('Name'), 'Docs')
+    await fill(within(dialog).getByLabelText('First page'), 'https://docs.example.test/')
     await userEvent.clear(within(dialog).getByLabelText('Most pages'))
-    await userEvent.type(within(dialog).getByLabelText('Most pages'), '50')
+    await fill(within(dialog).getByLabelText('Most pages'), '50')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     await waitFor(() =>
       expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toEqual({
@@ -161,7 +167,7 @@ describe('admin knowledge', () => {
     expect(within(dialog).getByLabelText('API token or personal access token')).toHaveValue('')
     expect(within(dialog).getByLabelText('API token or personal access token')).toHaveAttribute('placeholder', 'Saved: leave empty to keep it')
     await userEvent.clear(within(dialog).getByLabelText('Spaces (optional)'))
-    await userEvent.type(within(dialog).getByLabelText('Spaces (optional)'), 'ENG')
+    await fill(within(dialog).getByLabelText('Spaces (optional)'), 'ENG')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
@@ -182,10 +188,10 @@ describe('admin knowledge', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add a knowledge source' })
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kind' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Confluence' }))
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Company wiki')
-    await userEvent.type(within(dialog).getByLabelText('Site address'), 'https://confluence.example.test')
-    await userEvent.type(within(dialog).getByLabelText('API token or personal access token'), 'a-personal-token')
-    await userEvent.type(within(dialog).getByLabelText('Spaces (optional)'), 'ENG, HR')
+    await fill(within(dialog).getByLabelText('Name'), 'Company wiki')
+    await fill(within(dialog).getByLabelText('Site address'), 'https://confluence.example.test')
+    await fill(within(dialog).getByLabelText('API token or personal access token'), 'a-personal-token')
+    await fill(within(dialog).getByLabelText('Spaces (optional)'), 'ENG, HR')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Blog posts too' }))
     // Where Confluence cannot tell: admins only, until the admin says otherwise.
     expect(within(dialog).getByRole('combobox', { name: 'Where Confluence cannot tell' })).toHaveTextContent('Admins only')
@@ -214,11 +220,14 @@ describe('admin knowledge', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add a knowledge source' })
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kind' }))
     await userEvent.click(await screen.findByRole('option', { name: 'SharePoint or OneDrive' }))
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Engineering site')
-    await userEvent.type(within(dialog).getByLabelText('Tenant ID'), 'contoso.onmicrosoft.com')
-    await userEvent.type(within(dialog).getByLabelText('Client ID'), 'app-id')
-    await userEvent.type(within(dialog).getByLabelText('Client secret'), 'the-secret')
-    await userEvent.type(within(dialog).getByLabelText('Sites or libraries'), 'https://contoso.sharepoint.com/sites/eng{Enter}https://contoso.sharepoint.com/sites/eng/Specs')
+    await fill(within(dialog).getByLabelText('Name'), 'Engineering site')
+    await fill(within(dialog).getByLabelText('Tenant ID'), 'contoso.onmicrosoft.com')
+    await fill(within(dialog).getByLabelText('Client ID'), 'app-id')
+    await fill(within(dialog).getByLabelText('Client secret'), 'the-secret')
+    const sites = within(dialog).getByLabelText('Sites or libraries')
+    await fill(sites, 'https://contoso.sharepoint.com/sites/eng')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.paste('https://contoso.sharepoint.com/sites/eng/Specs')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /pages too/ }))
 
     await userEvent.click(within(dialog).getByRole('button', { name: /Test connection/ }))
@@ -249,10 +258,10 @@ describe('admin knowledge', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add a knowledge source' })
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kind' }))
     await userEvent.click(await screen.findByRole('option', { name: /S3 bucket/ }))
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Reports')
-    await userEvent.type(within(dialog).getByLabelText('Endpoint, bucket and prefix'), 'https://minio.example.test:9000/reports/2026/')
-    await userEvent.type(within(dialog).getByLabelText('Access key ID'), 'AKIDTEST')
-    await userEvent.type(within(dialog).getByLabelText('Secret access key'), 'the-key')
+    await fill(within(dialog).getByLabelText('Name'), 'Reports')
+    await fill(within(dialog).getByLabelText('Endpoint, bucket and prefix'), 'https://minio.example.test:9000/reports/2026/')
+    await fill(within(dialog).getByLabelText('Access key ID'), 'AKIDTEST')
+    await fill(within(dialog).getByLabelText('Secret access key'), 'the-key')
     const expected = {
       name: 'Reports', kind: 's3', location: 'https://minio.example.test:9000/reports/2026/', account: 'AKIDTEST', tenant: '', secret: 'the-key', audience: 'Everyone', groups: [],
     }
