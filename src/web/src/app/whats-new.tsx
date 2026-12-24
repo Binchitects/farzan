@@ -72,7 +72,7 @@ const latestTour: Tour = {
     {
       icon: Box,
       title: 'Find any type of model',
-      text: 'Find on Hugging Face searches every type: chat, pictures, LoRAs, upscalers, video, 3D makers and refiners, speech, music. It says what can be done with each here, and a 3D model of an engine the studio has comes with every file it needs, ready to add, test and make the default.',
+      text: 'Find on Hugging Face searches every type: chat, pictures, LoRAs, upscalers, video, 3D makers and refiners, speech, music. It says what can be done with each here, and a 3D model of an engine the studio has comes with every file it needs, ready to add, test and make the default. With the refiner DetailGen3D there, a 3D model in the gallery can be made finer.',
       to: '/admin/models',
       action: 'Open Models',
       permission: 'models.manage',
