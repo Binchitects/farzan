@@ -187,14 +187,30 @@ public sealed class FeedTests(AppFixture app, ITestOutputHelper output) : IDispo
         await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync("/api/studio", new { name = "Bad", flow = bad }));
     }
 
+    /// <summary>A port free for UDP and TCP, as the listener needs both; below those the system gives to outgoing connections, so no other test's takes it meanwhile.</summary>
+    private static int FreePort()
+    {
+        while (true)
+        {
+            var port = Random.Shared.Next(20_000, 32_000);
+            try
+            {
+                using var udp = new System.Net.Sockets.UdpClient(port);
+                using var tcp = new System.Net.Sockets.TcpListener(IPAddress.Any, port);
+                tcp.Start();
+                return port;
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                // Taken: another one.
+            }
+        }
+    }
+
     [Fact]
     public async Task Syslog_from_a_listed_sender_reaches_the_pipelines_and_from_others_is_dropped()
     {
-        int port;
-        using (var probe = new System.Net.Sockets.UdpClient(0))
-        {
-            port = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
-        }
+        var port = FreePort();
         using var f = NewApp(syslog: port);
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         var pipeline = (await admin.JsonAsync(await admin.PostAsync("/api/admin/pipelines", new { name = "Syslog", spec = Rules() }))).GetProperty("id").GetGuid();
