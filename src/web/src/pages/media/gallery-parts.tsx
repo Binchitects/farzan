@@ -177,9 +177,9 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
         {item.kind === 'video' ? (
           <video src={contentUrl(item)} controls autoPlay loop muted playsInline className="max-h-[78vh] w-full object-contain" aria-label={title} />
         ) : item.kind === 'model' ? (
-          <div className="w-full p-3">
-            <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
-              <ModelViewer url={contentUrl(item)} fileName={item.fileName} />
+          <div className="h-[55vh] w-full self-stretch md:h-full">
+            <Suspense fallback={<p className="p-4 text-sm text-neutral-300">Loading the 3D viewer…</p>}>
+              <ModelViewer url={contentUrl(item)} fileName={item.fileName} fill />
             </Suspense>
           </div>
         ) : item.kind === 'sound' ? (
