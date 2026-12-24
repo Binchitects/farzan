@@ -329,10 +329,16 @@ def mask_join(first: Image.Image, second: Image.Image, params: dict) -> Image.Im
 
 
 def mask_found(image: Image.Image, scores: Image.Image, params: dict) -> Image.Image:
-    """White where the finder is this sure: its scores (-10 to 6 as black to white, what /v1/segment gives) as a soft edge around it."""
+    """
+    White where the finder is this sure, against its best point of the picture: its scores (-10 to 6 as black to white, what
+    /v1/segment gives) as a soft edge around it. Its best is often only half sure of a thing that is plainly there; a best
+    under a tenth counts as a tenth, so a thing that is not there stays black.
+    """
     sure = _number(params, "sure", 0.5, 0.01, 0.99)
-    edge = math.log(sure / (1 - sure))
-    return ImageOps.grayscale(scores.convert("RGB")).resize(image.size, RESAMPLE).point(lambda v: round(255 / (1 + math.exp(-2 * (v / 255 * 16 - 10 - edge)))))
+    found = ImageOps.grayscale(scores.convert("RGB"))
+    best = max(0.1, 1 / (1 + math.exp(10 - found.getextrema()[1] / 255 * 16)))
+    edge = math.log(sure * best / (1 - sure * best))
+    return found.resize(image.size, RESAMPLE).point(lambda v: round(255 / (1 + math.exp(-4 * (v / 255 * 16 - 10 - edge)))))
 
 
 def mask_cut(image: Image.Image, mask: Image.Image, params: dict) -> Image.Image:
