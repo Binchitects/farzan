@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './chat/live'
 import type { ChatConfig, Conversation } from './chat/types'
 
@@ -31,6 +31,8 @@ const run = (done: boolean[]) => ({
   id: 'r1', checklistId: 'k1', name: 'Done means done', done: done.filter(Boolean).length, total: 2,
   items: list.items.map((text, n) => ({ number: n + 1, text, done: done[n], note: done[n] ? (n === 0 ? '42 of 42 pass' : null) : null, by: done[n] ? (n === 0 ? 'model' : 'person') : null, doneAt: null })),
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('checklists', () => {
   it('one is written with its items one a line, listed, and deleted after asking', async () => {

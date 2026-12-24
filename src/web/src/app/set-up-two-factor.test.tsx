@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
+
+beforeAll(warmChat, 60_000)
 
 describe('two-factor sign-in the company requires', () => {
   it('is set up first, before anything else, and the app opens once its recovery codes are kept', async () => {

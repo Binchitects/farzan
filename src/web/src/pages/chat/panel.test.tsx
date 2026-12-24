@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { panelView } from './panel-view'
 import type { ChatConfig, Conversation } from './types'
 
@@ -22,6 +22,8 @@ afterEach(() => {
   // The panel a chat shows outlives the page (as it outlives the box made anew): each test starts with none.
   for (const chat of ['c1', 'c9']) panelView.hide(chat)
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('a panel', () => {
   it('seats roles and an assistant, and shows them speaking in turn, then the verdict', async () => {

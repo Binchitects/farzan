@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import type { ChatConfig, Conversation, Message } from './types'
 
@@ -41,6 +41,8 @@ const plan = {
     { number: 2, title: 'Write the summary', status: 'todo', check: null, ...none },
   ],
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('plans in the chat', () => {
   it('a plan the chat proposed is shown under its answer, a step changed and approved there, each answer sent as the next message', async () => {

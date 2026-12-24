@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { ChatConfig, Conversation, Message } from './types'
 
 vi.mock('./api', async (original) => ({
@@ -39,6 +39,8 @@ const desk = {
   composerActions: [{ id: 'pick', title: 'Mention a ticket', entry: 'ui/pick.html' }],
   messageActions: [{ id: 'sum', title: 'Sum it up', run: 'tool:summarize' }],
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('plugins in the chat', () => {
   it('runs a message action from an answer’s own menu, with that answer', async () => {

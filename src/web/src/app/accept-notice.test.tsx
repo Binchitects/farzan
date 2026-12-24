@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { continueTo } from './continue'
+
+beforeAll(warmChat, 60_000)
 
 describe('the sign-in notice', () => {
   it('is accepted in its version before anything else, and the app opens after', async () => {

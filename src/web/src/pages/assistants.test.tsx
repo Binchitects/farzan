@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { Assistant, AssistantSummary, ChatConfig, Conversation } from './chat/types'
 
 const config: ChatConfig = {
@@ -33,6 +33,8 @@ const conversation = (over: Partial<Conversation> = {}): Conversation => ({
   id: 'c1', title: 'New chat', thinking: null, tools: [], useCoreIntel: false, model: null, systemPrompt: null, temperature: null, topP: null, maxTokens: null,
   currentLeafId: null, archivedAt: null, forkedFrom: null, createdAt: '', updatedAt: '', messages: [], ...over,
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('assistants', () => {
   it('the gallery lists what the person may use with its use, finds one, and starts a chat with it from a starter', async () => {

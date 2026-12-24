@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import type { SkillItem, SkillLibrary } from '@/lib/skills'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { ChatConfig, Conversation } from './types'
 
 const config: ChatConfig = {
@@ -74,6 +74,8 @@ function backend() {
     'GET /api/skills': () => ({ json: library }),
   })
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('slash skills', () => {
   it('/review sits above the box with a field for each parameter, and goes with the words as a skill', async () => {

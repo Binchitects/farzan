@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Binchitects
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { saveBlob } from '@/lib/zip'
-import { fakeApi, member, renderApp, type Handler } from '@/test/utils'
+import { fakeApi, member, renderApp, type Handler, warmChat } from '@/test/utils'
 import type { Canvas, CanvasVersion } from './canvas-api'
 import { blank } from './live'
 import type { ChatConfig, Conversation, Message } from './types'
@@ -69,6 +69,8 @@ async function openCanvas() {
   await userEvent.click(await within(panel).findByRole('button', { name: /^Plan/ }))
   return panel
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('canvas', () => {
   it('slides open as their deck draws them, link to it under Decks, and download as PowerPoint', async () => {

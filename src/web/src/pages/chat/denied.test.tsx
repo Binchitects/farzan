@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import type { ChatConfig, Conversation } from './types'
 
 const config: ChatConfig = {
@@ -33,6 +33,8 @@ const chat = (denied: string[]) =>
     'GET /api/chat/conversations': () => ({ json: [] }),
     'GET /api/chat/conversations/c1': () => ({ json: conversation }),
   })
+
+beforeAll(warmChat, 60_000)
 
 describe('what a person may not use', () => {
   it('the chat offers it all to a person who holds every feature', async () => {

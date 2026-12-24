@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from '../chat/live'
 import type { ChatConfig, Conversation } from '../chat/types'
 import type { AppBrief } from './apps-api'
@@ -37,6 +37,8 @@ function chatWithPage() {
   }
   return { config, conversation }
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('apps', () => {
   it('the gallery lists the apps one may open, and Mine only one’s own', async () => {

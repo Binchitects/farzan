@@ -128,3 +128,9 @@ export function fakeApi(me: Me | null, routes: Record<string, Handler> = {}) {
   })
   return calls
 }
+
+/**
+ * Compiles the chat page (its markdown, highlighting and maths) before a file's first test: the first test of a file would pay for it
+ * inside its own timeout, which a busy machine runs out. Call it in a beforeAll.
+ */
+export const warmChat = () => import('@/pages/chat/chat-page').then(() => undefined)

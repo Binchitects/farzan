@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import type { ChatConfig, Conversation } from './types'
 
@@ -27,6 +27,8 @@ const answered = {
     { type: 'done', id: 'a2' },
   ],
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('safeguards in the chat', () => {
   it('a rule that asks for a reason waits for it, and the message goes with it', async () => {

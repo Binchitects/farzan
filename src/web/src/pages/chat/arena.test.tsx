@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank, reduce, type LiveState } from './live'
 import { arenaView, sideMessages } from './quality'
 import { ChatTree } from './tree'
@@ -55,6 +55,8 @@ async function ask(text: string) {
   await userEvent.type(box, text)
   await userEvent.keyboard('{Enter}')
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('arena mode', () => {
   it('Compare sends the question to two models, shows them side by side and blind, and the vote reveals the names', async () => {

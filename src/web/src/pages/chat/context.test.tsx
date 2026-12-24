@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { answerRoom, chatAnswerMost } from './context'
 import { blank } from './live'
 import type { ChatConfig, Conversation, Message } from './types'
@@ -26,6 +26,8 @@ const chat = (over: Partial<Message> = {}): Conversation => ({
     msg('a2', 'q2', 'assistant', { content: 'Done.' }),
   ],
 })
+
+beforeAll(warmChat, 60_000)
 
 describe('what the model reads of a chat', () => {
   it('a question is pinned or left out, and says so', async () => {

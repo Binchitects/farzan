@@ -290,3 +290,12 @@ other test types a string of 70+ characters.
   answers with an unsupported claim). The mode also adds a sentence to the tool's instructions (`KnowledgeTool.RequireSourceText`), and the
   claim check now compares words only (punctuation and markup ignored).
 - **Changelog line.** Added: reranker module for company knowledge (off until `Knowledge:RerankUrl` is set).
+
+### Flaky chat tests (denied, panel)
+
+Cause: the first test of a file that renders the chat paid for compiling the chat page (markdown, highlighting, maths) inside its own
+15 s timeout (2.7 s against 0.6 s for the next test, idle), so on a busy machine it ran out. Fix: `warmChat` (test/utils) is called in
+a `beforeAll` with its own 60 s limit in the 33 files that render `/chat`. Proof: 3 full web runs (195 files, 1,478 tests) clean at a
+load average over 100; the chat directory clean 3 times. Not proof: with 48 busy loops added on 24 cores (load over 100 from my loops
+alone) the chat tests still time out, because the page is heavy to render; that load is harsher than any real run.
+

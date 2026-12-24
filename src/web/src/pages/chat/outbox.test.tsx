@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { sharedText } from '@/lib/shared'
 import type { ChatConfig, Conversation } from './types'
 
@@ -57,6 +57,8 @@ function backend() {
     'POST /api/chat/conversations/c1/messages': () => ({ events: [{ type: 'question', id: 'q1', parentId: null }, { type: 'done', id: 'q1' }] }),
   })
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('the outbox', () => {
   it('keeps what is sent with no connection, and sends it when the connection is back', async () => {

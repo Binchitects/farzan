@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Binchitects
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/lib/theme'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { ContextWindowView, type ContextWindowData } from './context-window'
 import type { ChatConfig, Conversation, Message } from './types'
 
@@ -69,6 +69,8 @@ function backend() {
     'PUT /api/chat/conversations/c1/messages/q1/file-context': () => ({ json: { id: 'q1', leftOutFiles: ['f1'] } }),
   })
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('the Context panel', () => {
   it('/context opens what fills the window, piece by piece, counted by the tokenizer, with what could be freed', async () => {

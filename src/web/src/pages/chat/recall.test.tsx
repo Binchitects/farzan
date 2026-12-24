@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Binchitects
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { SkillLibrary } from '@/lib/skills'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { blank } from './live'
 import { recallList } from './recall'
 import type { ChatConfig, Conversation, Message } from './types'
@@ -64,6 +64,8 @@ async function box() {
   await screen.findByText('Two.')
   return screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('↑ in the message box', () => {
   it('brings back this chat’s messages, newest first, then the person’s others, and ↓ comes back to the draft, kept', async () => {

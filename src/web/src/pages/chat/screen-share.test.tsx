@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Binchitects
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, member, renderApp } from '@/test/utils'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi, member, renderApp, warmChat } from '@/test/utils'
 import { FrameSide, frameName } from './screen'
 import type { ChatConfig, Conversation } from './types'
 
@@ -80,6 +80,8 @@ function backend(vision = true, others: string[] = []) {
     }),
   })
 }
+
+beforeAll(warmChat, 60_000)
 
 describe('show your screen', () => {
   it('each question takes a picture of the shared screen, at most 1600 pixels a side', async () => {
