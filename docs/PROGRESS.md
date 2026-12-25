@@ -380,3 +380,51 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
   holds 1024 users in the live stack is unchecked (the preflight reads it and refuses; `deploy/` sets no `nofile` for the API: the container
   engine's default applies, and nothing was changed there). DCGM/queue readings were not seen on a real GPU host. Power needs
   `nvidia_smi_power_draw_watts` or `DCGM_FI_DEV_POWER_USAGE` in Prometheus.
+
+## 8.13.1, item 4: upgrades of a big database
+
+Pushed. A report: `arenactl upgrade` timed out on a big database and the rollback failed too.
+
+### Causes found (in the code; the user's own logs were not seen)
+
+1. **Npgsql's 30 s command timeout** on the migration. 8.13.0's `KnowledgeFullText` adds stored generated columns, so
+   Postgres writes both knowledge tables again; measured on a scratch Postgres: 90 s for a 1.8 GB table. The migration
+   was cancelled (and rolled back) and began again for ever; `catch (NpgsqlException) when attempt < 30` also retried
+   real errors such as a full disk. No installer timeout could fix that.
+2. **`compose down` gave Postgres 10 s**: SIGKILL in the middle of the rewrite, then a crash recovery on the next start.
+3. **Postgres health check** `pg_isready` with no start period and 3 retries: during that recovery it turned unhealthy
+   and `compose up` (the app depends on it being healthy) failed, in the upgrade and in the rollback.
+4. **The rollback's backup of the data as it is** ran with the stack down: an archive of the whole data folder (with the
+   half-written rewrite in it, the largest copy there could be) instead of a dump; a full disk made it fail and the
+   rollback stopped with nothing restored (exit 5).
+5. **backup.sh restore** waited 120 s for `pg_isready` on the socket (the temporary server of a first start answers
+   there, then goes), ignored a psql that lost its connection ("psql reported errors", then done), and stopped
+   Postgres with the 10 s grace after a bulk load.
+6. The rollback's wait for the stack was the same `--timeout` that ended the upgrade.
+
+### What changed
+
+`StartupDatabase` / `DatabaseBootstrap` (no command timeout, transient errors only, a `migrate` command);
+`installer.sh` (`pg_preflight`, `migrate_database`, `watch_db`, `pg_ready_wait`, `pg_abort_backends`, `rollback_wait`,
+`--stall`, `ARENA_UPGRADE_TIMEOUT/STALL/MIGRATION_MBPS/ROLLBACK_FLOOR`, stop grace, rollback skips the restore when no
+migration committed and the new app never served); `backup.sh` restore; `docker-compose.yml` Postgres health check;
+`deploy/migration-weight`. `KnowledgeFullText` is left as released (the stack is down while it runs, so
+`CREATE INDEX CONCURRENTLY` buys nothing and would leave the transaction the rollback relies on); no migration changed,
+so no upgrade-with-data test was needed.
+
+### Tests
+
+`tests/deploy/test_installer.py` (fake Postgres: `FAKE_DB` in `fake_engine.py`): a migration longer than `--timeout`
+succeeds; the timeout scales with the database; too little disk refuses before any stop; a stalled migration is ended
+and nothing is restored; a failed one is not retried; a committed one with a release that does not come up restores;
+a restore that loses its connection gives exit 5 and `upgrade` again finishes it; recovery waited for by its log, and
+given up on when the log stands still. `tests/Llm.Tests/StartupDatabaseTests.cs`: which errors are retried.
+
+### Unproven
+
+- A real run on a database of hundreds of GB. Measured: the ALTER and the progress signal on a 1.8 GB scratch table
+  (container and volume removed afterwards), the abort of an index build by `pg_terminate_backend`.
+- The cause of the user's own rollback failure is inferred from the code (items 2 to 5); their logs would say which.
+- `docker compose run --name` and `down --timeout` under Podman compose; the Helm chart's probes (Kubernetes) probably
+  loop the same way on a long migration and were not changed.
+
