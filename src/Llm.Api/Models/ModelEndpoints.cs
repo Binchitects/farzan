@@ -1254,9 +1254,9 @@ public static class ModelEndpoints
         (m.File, m.Projector, m.Context, m.MaxOutput, m.Placement, m.GpuLayers, m.CpuMoe, m.KvType, m.Parallel, m.Ubatch, m.Mtp, m.DraftHead, m.DraftMax, m.Yarn, m.LoopPasses, m.LoopAdapter, m.LoopCd) =
             (from.File, from.Projector, from.Context, from.MaxOutput, from.Placement, from.GpuLayers, from.CpuMoe, from.KvType, from.Parallel, from.Ubatch, from.Mtp,
                 from.DraftHead, from.DraftMax, from.Yarn, from.LoopPasses, from.LoopAdapter, from.LoopCd);
-        (m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty, m.ExtraPreset, m.Thinking, m.Tools, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, m.Devices) =
+        (m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty, m.ExtraPreset, m.Thinking, m.Tools, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, m.Devices, m.ThinkingDefault, m.ThinkingLevel) =
             (from.Temperature, from.TopP, from.TopK, from.MinP, from.PresencePenalty, from.ExtraPreset, from.Thinking, from.Tools, from.InputPerMtok, from.CachedInputPerMtok,
-                from.OutputPerMtok, from.Devices);
+                from.OutputPerMtok, from.Devices, from.ThinkingDefault, from.ThinkingLevel);
         (m.EngineKind, m.Engine, m.Replicas, m.GpuMemoryUtilization, m.Quantization, m.SpecDecode, m.KvCpuGb, m.Sleep, m.Fallback, m.KvTier, m.KvDiskGb, m.Left) =
             (from.EngineKind, from.Engine, from.Replicas, from.GpuMemoryUtilization, from.Quantization, from.SpecDecode, from.KvCpuGb, from.Sleep, from.Fallback, from.KvTier,
                 from.KvDiskGb, from.Left);

@@ -27,6 +27,14 @@ public sealed class FakeGateway : IRoutesSource
             {
                 ["mode"] = m.Mode, ["supports_vision"] = m.Vision, ["supports_function_calling"] = m.Tools, ["supports_reasoning"] = m.Thinking, ["supports_audio_input"] = m.Audio,
             };
+            if (m.ThinkingDefault is { } recorded)
+            {
+                info["llm_app_thinking_default"] = recorded;
+            }
+            if (m.ThinkingLevel is { } set)
+            {
+                info["llm_app_thinking_level"] = set;
+            }
             if (m.Context is { } c)
             {
                 info["max_input_tokens"] = c;
