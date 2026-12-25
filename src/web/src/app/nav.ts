@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, Gavel, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, Users, UsersRound, Workflow, Wrench, type LucideIcon, SquareTerminal } from 'lucide-react'
+import { Activity, AppWindow, AudioLines, BadgeCheck, BarChart, BarChart3, Blocks, BookOpenText, Bot, Boxes, Brain, Calculator, Database, FileCode, FileSearch, FlaskConical, FolderKanban, Gauge, Gavel, GitPullRequest, Globe, HardDrive, Home, KeyRound, LayoutDashboard, Library, LineChart, ListChecks, ListOrdered, ListTodo, Logs, Megaphone, MessageSquare, MessageSquareHeart, Package, Palette, Plug, Presentation, Radio, ScanSearch, ScrollText, Settings, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, SquareSlash, Telescope, ThumbsUp, Timer, Trophy, UserCheck, Users, UsersRound, Workflow, Wrench, type LucideIcon, SquareTerminal } from 'lucide-react'
 import { coreIntelName } from '@/lib/brand'
 
 export interface NavItem {
@@ -151,6 +151,7 @@ export const navigation: NavSection[] = [
     items: [
       { title: 'Scorecard', path: '/admin/scorecard', icon: Gauge, keywords: ['kpi', 'kpis', 'metrics', 'score', 'adoption', 'report', 'on track', 'objectives', 'dashboard', 'skills'], permission: 'scorecard.read' },
       { title: 'People', path: '/admin/people', icon: Users, keywords: ['users', 'accounts', 'credit', 'keys'], permission: 'people.read' },
+      { title: 'Logged-on users', path: '/admin/logged-on', icon: UserCheck, keywords: ['sessions', 'online', 'who is signed in', 'active', 'sign out', 'devices'], permission: 'people.read' },
       { title: 'Groups', path: '/admin/groups', icon: UsersRound, keywords: ['teams', 'access', 'directory groups', 'permissions'], permission: 'people.read' },
       { title: 'Access', path: '/admin/access', icon: ShieldCheck, keywords: ['roles', 'permissions', 'rules', 'who may', 'deny', 'allow', 'check'], permission: 'access.read' },
       { title: 'Sign-in', path: '/admin/sign-in', icon: KeyRound, keywords: ['ldap', 'directory', 'active directory', '2fa'], permission: 'settings.read' },

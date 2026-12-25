@@ -95,6 +95,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, ...lazy(() => import('@/pages/admin/overview').then((m) => ({ Component: m.OverviewPage }))) },
               { path: 'people', ...lazy(() => import('@/pages/admin/people').then((m) => ({ Component: m.PeoplePage }))) },
+              { path: 'logged-on', ...lazy(() => import('@/pages/admin/logged-on').then((m) => ({ Component: m.LoggedOnPage }))) },
               { path: 'people/:id', ...lazy(() => import('@/pages/admin/person').then((m) => ({ Component: m.PersonPage }))) },
               { path: 'access', ...lazy(() => import('@/pages/admin/access').then((m) => ({ Component: m.AccessPage }))) },
               { path: 'safeguards', ...lazy(() => import('@/pages/admin/safeguards').then((m) => ({ Component: m.SafeguardsPage }))) },

@@ -478,6 +478,7 @@ export const topics = {
       { name: 'Your data', text: 'A zip of your chats, files, assistants, tasks, settings, skills and pulse answers, and how long chats are kept.' },
       { name: 'Connections', text: 'Your own account at services the chat\'s tools work with (plugins). Only you can use what you connect.' },
       { name: 'Push notifications', text: 'The bell\'s news on this device, even with the app closed. **Turn on for this device**, send a test, or remove a device.' },
+      { name: 'Active sessions', text: 'Where you are signed in: browser, system, address, when it began and was last used, and how you signed in. **Sign out** ends one (at once); **Sign out all other sessions** keeps only this one. Changing your password or two-factor sign-in does the same.' },
       { name: 'Two-factor sign-in and Password', text: 'A code from your phone at every sign-in, and your password. People who sign in with the company directory or company sign-in change these there.' },
     ],
     tasks: [
@@ -563,6 +564,16 @@ export const topics = {
     manual: { doc: 'authentication', section: 'managing-people' },
   },
 
+  'logged-on': {
+    title: 'Logged-on users',
+    about: 'Who is signed in in a browser now, with their sessions. API keys and other apps\' sign-ins are not listed.',
+    admin: true,
+    parts: [
+      { name: 'The list', text: 'Each person with an open session: online (active in the last 5 minutes) or idle, when they were last seen, and each session\'s browser, address, sign-in method, start and last activity. **Signed in** and **Online now** filter; the search finds a name, email or address.' },
+      { name: 'Ending sessions', text: 'With people.passwords: **Sign out** on a session ends that one; **Sign out everywhere** ends all of the person\'s and revokes their other apps\' sign-ins. Each is in the audit log. A session ends at once on this server.' },
+    ],
+    tasks: [{ title: 'End a session you do not recognise', steps: ['Search for the person.', 'Press **Sign out** on that session, and confirm.', 'If the account may be taken over, also reset their password (People → the person).'] }],
+  },
   person: {
     title: 'A person',
     about: 'One person: their profile, access, credit, API key, groups and data.',

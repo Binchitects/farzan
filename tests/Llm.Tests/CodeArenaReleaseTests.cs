@@ -156,7 +156,7 @@ public sealed class CodeArenaReleaseTests(AppFixture app) : IDisposable
     }
 
     [Fact]
-    public async Task Where_this_Arena_signs_only_a_signed_build_is_published_and_offered()
+    public async Task Where_this_Arena_signs_a_signed_version_is_offered_signed_and_one_never_signed_is_published_unsigned()
     {
         await using var f = NewApp();
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
@@ -166,9 +166,14 @@ public sealed class CodeArenaReleaseTests(AppFixture app) : IDisposable
         var packageLine = $"{Convert.ToHexStringLower(SHA256.HashData(package))}  linux-x64/code-arena-3.0.0-linux-x64.tar.gz";
         await StatusAssert.Is(HttpStatusCode.OK, await UploadAsync(admin, "code-arena-3.0.0-linux-x64.tar.gz", package));
 
-        // Another version's signature turns signing on: this one is not signed, so it is not published.
+        // Another version's signature turns signing on: this one was never signed, and is published all the same, offered without a signature.
         Sign("1.0.0", "x  linux-x64/code-arena");
-        await StatusAssert.Is(HttpStatusCode.Conflict, await admin.PutAsync("/api/admin/code-arena/published", new { version = "3.0.0" }));
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync("/api/admin/code-arena/published", new { version = "3.0.0" }));
+        var unsigned = await anyone.JsonAsync(await anyone.GetAsync("/api/downloads/code-arena"));
+        Assert.Equal("3.0.0", unsigned.GetProperty("version").GetString());
+        Assert.True(unsigned.GetProperty("signature").ValueKind is JsonValueKind.Null);
+        await StatusAssert.Is(HttpStatusCode.OK, await anyone.GetAsync("/api/downloads/code-arena/linux-x64"));
+        await StatusAssert.Is(HttpStatusCode.NotFound, await anyone.GetAsync("/api/downloads/code-arena/SHA256SUMS"));
 
         Sign("3.0.0", line, packageLine);
         await StatusAssert.Is(HttpStatusCode.NoContent, await admin.PutAsync("/api/admin/code-arena/published", new { version = "3.0.0" }));

@@ -121,7 +121,7 @@ export function CodeArenaPage() {
                 <CardTitle className="flex items-center gap-2">
                   {r.version}
                   {r.published && <Badge variant="success">Published</Badge>}
-                  {held.data.signing && <Badge variant={r.signed.length === r.builds.length ? 'secondary' : 'warning'}>{r.signed.length === r.builds.length ? 'Signed' : 'Not signed'}</Badge>}
+                  {held.data.signing && <Badge variant={r.signed.length === r.builds.length ? 'secondary' : 'warning'}>{r.signed.length === r.builds.length ? 'Signed' : r.signed.length === 0 ? 'Not signed (offered unsigned)' : 'Partly signed'}</Badge>}
                 </CardTitle>
                 <div className="flex flex-wrap gap-2">
                   {r.published ? (
@@ -149,7 +149,7 @@ export function CodeArenaPage() {
               <CardContent className="grid gap-3">
                 {held.data.signing && r.signed.length < r.builds.length && (
                   <p className="text-sm text-muted-foreground">
-                    Sign it on the host before publishing: <code className="font-mono">sudo arenactl sign {r.version}</code>
+                    Signing is optional: an unsigned version is published and offered without a signature. To sign it, on the host: <code className="font-mono">sudo arenactl sign {r.version}</code>
                   </p>
                 )}
                 <ul className="grid gap-1.5 text-sm">

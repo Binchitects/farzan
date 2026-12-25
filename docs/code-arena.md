@@ -65,9 +65,11 @@ a different one, and prints the packages' SHA-256 to compare with the release's
 `SHA256SUMS` before you confirm. The key stays on the host (`deploy/signing/`);
 the app only reads the signature (`DATA_DIR/code-arena-signature`).
 
-Once a version has been signed, **only signed builds are offered**: publishing an
-unsigned version is refused, and a system added later waits for `sign` to be run
-again. To stop signing, remove `DATA_DIR/code-arena-signature`'s contents.
+Signing is **optional**: a version that was never signed can be published, and is
+offered without a signature (Code Arena then checks it against the SHA-256 this
+server lists). Once a version has been signed, **only its signed builds are
+offered** (a system added later waits for `sign` to be run again, and a list that
+no longer matches its signature offers nothing). To stop signing, remove `DATA_DIR/code-arena-signature`'s contents.
 
 Code Arena checks the signature against `code-arena-signing-ca.pem` beside the
 program when it is there (put the Arena's `ca.crt` there to pin it), else the CA

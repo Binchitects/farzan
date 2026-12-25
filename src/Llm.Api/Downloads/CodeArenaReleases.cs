@@ -93,14 +93,18 @@ public sealed partial class CodeArenaReleases(IConfiguration config, TimeProvide
         }
     }
 
-    /// <summary>What Code Arena is offered: the published version, and where this Arena signs, only its signed builds.</summary>
+    /// <summary>
+    /// What Code Arena is offered: the published version. Where this Arena signs and the version has been signed, only its signed
+    /// builds (a signature that does not hold, offers nothing); a version never signed is offered as it is, with no signature,
+    /// which Code Arena then checks only against the SHA-256 this server lists.
+    /// </summary>
     public (CodeArenaRelease Release, CodeArenaSignature? Signature)? Offered()
     {
         if (PublishedVersion() is not { } v || Get(v) is not { } release)
         {
             return null;
         }
-        if (!Signing)
+        if (!Signing || SignatureFile(v, "SHA256SUMS") is null)
         {
             return (release, null);
         }
@@ -317,10 +321,7 @@ public sealed partial class CodeArenaReleases(IConfiguration config, TimeProvide
                 return;
             }
             var release = Get(version) ?? throw new CodeArenaReleaseException(404, $"There is no Code Arena {version} here.");
-            if (Signing && release.Builds.Select(b => b.Rid).Except(Covered(release).Builds.Select(b => b.Rid)).ToList() is { Count: > 0 } unsigned)
-            {
-                throw new CodeArenaReleaseException(409, $"This Arena signs its builds, and {version} is not signed for {string.Join(", ", unsigned)}. On the host: sudo arenactl sign {version}");
-            }
+            // Signing is optional: a version that was never signed is published, and offered without a signature.
             await File.WriteAllTextAsync(file + ".new", version, ct);
             File.Move(file + ".new", file, overwrite: true);
         }

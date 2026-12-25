@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form'
 import { useOutletContext } from 'react-router'
 import { z } from 'zod'
 import { useChooseColorTheme } from '@/app/color-theme'
+import { ActiveSessions } from '@/components/app/active-sessions'
 import { ApiKey } from '@/components/app/api-key'
 import { OwnKeys } from '@/components/app/own-keys'
 import { YourFeedback } from '@/components/app/your-feedback'
@@ -78,6 +79,7 @@ export function AccountPage() {
           ) : (
             <TwoFactor enabled={me.twoFactorEnabled} />
           )}
+          <ActiveSessions />
           {me.source === 'local' ? (
             <Password />
           ) : (

@@ -66,6 +66,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/help/*': 'manual',
   '/admin': 'overview',
   '/admin/people': 'people',
+  '/admin/logged-on': 'logged-on',
   '/admin/people/:id': 'person',
   '/admin/access': 'access',
   '/admin/safeguards': 'safeguards',
