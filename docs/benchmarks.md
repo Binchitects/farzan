@@ -5,8 +5,10 @@ it on your models to see what each gets right, how fast, and at what cost.
 Admins use it to choose a model, to check one after a change, and to watch it
 over time. It needs the right to manage models.
 
-It is not the quick test under **Admin → Models → Test**, which is a fixed
-check of one model's abilities and capacity.
+Admin → Benchmarks has three kinds of test, in three tabs: the **task
+benchmarks** (this page's start), the **load test** (how many people at once a
+model carries) and the **quick test** (one short check of a model). The last
+two are described [below](#load-test) and have their own sections.
 
 ## Running
 
@@ -36,6 +38,86 @@ people's chats do: one run at a time, and as many requests at once as
 
 Requests go through the gateway like any other, and count to the admin who
 started the run. They carry the tag `benchmark` in the request ledger.
+
+## Load test
+
+A load test asks one model as more and more users at once, and says how the
+answers fared at each step. Use it to find how many people a model, an engine
+or a setting carries before the answers get too slow or start to fail, and to
+compare that before and after a change. It needs the right to manage models.
+
+**Admin → Benchmarks → Load test.** Choose the model, whether to ask through
+the gateway or an engine straight, and set the ramp.
+
+| Setting | Meaning |
+|---|---|
+| Start with, Add each step, Up to | The users of the first step, how many more each step adds, and the most (at most **1024**, at most 64 steps). |
+| Seconds a step | How long each step holds its users. |
+| Think time | What a user waits between an answer and the next question. |
+| Prompts, prompt length | Short questions, stories (long answers) or code, about so many tokens long. Every prompt begins with its own number, so no engine answers one from another's cache. |
+| Answer, most tokens | The most tokens of each answer. |
+| Stream the answers | Whether the answers are streamed (see below). |
+| A request's limit | An answer that takes longer is an error (timeout). |
+| Stop a step at errors | When this share of a step's answers are errors, the step ends at once and the ramp ends with it (weighed once a step has 20 answers). |
+| Knee limits | The latency (the middle, p95 or p99) and the error rate the knee is measured by. |
+
+**Ask through the gateway** goes the way people's chats go: booked in the
+request ledger with the tag `benchmark` (so it does not count as use, and not
+in the scorecard's answered requests), held back when the engine is busy, and
+always streamed. **Straight to the engine** goes past the gateway to one copy
+of the model (a pool's copies are NAME@1, NAME@2 …; the key is sent, never
+shown or kept); it is not booked, and it can ask without streaming.
+
+### Before it starts
+
+**Review and start** shows what the test would take: the users, the steps, how
+long it lasts, at most how many questions and tokens, and the connections and
+open files it needs. Nothing is asked until you press **Start**.
+
+- A big test (32 users or more at once, over 10 minutes, or over two million
+  tokens of answers) needs your **confirm**; the service refuses it without,
+  whoever asks.
+- Every connection is a file descriptor. The service reads its own open-files
+  limit (`Max open files` in `/proc/self/limits`) and what it has open, and
+  refuses a test the limit cannot hold, saying what to raise (the service's
+  `ulimit` for open files, `nofile`, to at least the number shown). Docker and
+  Kubernetes set it per container.
+- One load test runs at a time. It runs in the service (async, a task for each
+  user, its own pool of connections with one for each user), not in your
+  browser: closing the page does not stop it.
+- **Stop** works at any moment, from the list or the test's page. It cuts the
+  answers on their way at once. A test the app stopped in the middle (a
+  restart) is ended as *interrupted*; it never starts again by itself.
+
+### Results
+
+Each step is kept as it ends: users, answers and errors (with the error kinds:
+`timeout`, `http_429`, `http_5xx`, `connection`, `stream_cut`, `empty`; never
+what a server said), the first word and the whole answer at p50, p95 and p99,
+tokens a second all together and for one user, and, where the stack says, the
+GPUs' busy share, memory and power (DCGM or the NVIDIA exporter in
+Prometheus) and the engine's queue. Blank means not known, not zero.
+
+The test's page draws the curves (tokens a second, the waits, the errors)
+against users and marks the **knee**: the most users whose steps all stay
+within the latency and error limits. Change the limits on the page and the knee
+moves, with no new test. Tick two to four tests in the list to put their
+curves side by side: before and after a change, one engine against another.
+
+The knee and the best step (most tokens a second, and with how many users) are
+kept with the test. The dashboards' capacity of a model is its latest of those
+or the quick test's; the scorecard's **Users a model carries** is each model's
+latest load test of four weeks.
+
+## Quick test
+
+**Admin → Benchmarks → Quick test** is one short check of a model, the old
+Test of the Models page: a set of small tests each checked by a rule
+(arithmetic, an instruction, logic, JSON, a tool call, a fact in a long text,
+Persian, code; a picture, video or speech model by what it makes), and its
+capacity, answers at once raised from 1 until more do not make more. It goes
+through the gateway as you, tagged `benchmark`. For a model under real load,
+use the load test.
 
 ## Results
 

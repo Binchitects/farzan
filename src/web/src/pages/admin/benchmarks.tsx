@@ -15,10 +15,13 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { money } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { LoadTestPanel } from './load-test'
+import { QuickTestPanel } from './quick-test'
 
 interface Benchmark {
   id: string
@@ -136,7 +139,7 @@ export function BenchmarksPage() {
     <>
       <PageHeader
         title="Benchmarks"
-        description="Sets of tasks with a rule for each answer. Run one on your models to see what each gets right, how fast, and at what cost; compare them, and watch them over time."
+        description="Sets of tasks with a rule for each answer: run one on your models to see what each gets right, how fast, and at what cost. A load test asks a model as more and more users at once; a quick test is one short check."
         actions={
           <>
             <input
@@ -159,6 +162,13 @@ export function BenchmarksPage() {
         }
       />
 
+      <Tabs defaultValue="benchmarks">
+        <TabsList aria-label="Kind of benchmark">
+          <TabsTrigger value="benchmarks">Task benchmarks</TabsTrigger>
+          <TabsTrigger value="load">Load test</TabsTrigger>
+          <TabsTrigger value="quick">Quick test</TabsTrigger>
+        </TabsList>
+        <TabsContent value="benchmarks">
       <ul className="grid gap-3 lg:grid-cols-2" aria-label="Benchmarks">
         {benchmarks.data.map((b) => (
           <li key={b.id}>
@@ -278,6 +288,14 @@ export function BenchmarksPage() {
       </section>
 
       <Comparison runs={runs.data} names={names} />
+        </TabsContent>
+        <TabsContent value="load">
+          <LoadTestPanel />
+        </TabsContent>
+        <TabsContent value="quick">
+          <QuickTestPanel />
+        </TabsContent>
+      </Tabs>
 
       {starting && <StartDialog benchmark={starting} onClose={() => setStarting(null)} onStarted={refresh} />}
       {opened && <RunDialog id={opened} title={runs.data.find((r) => r.id === opened)} onClose={() => setOpened(null)} />}

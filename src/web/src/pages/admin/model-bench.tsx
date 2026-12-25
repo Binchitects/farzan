@@ -45,10 +45,10 @@ export interface BenchRun {
   results: { tests?: BenchTestResult[]; passed?: number; total?: number; unit?: string; levels?: BenchLevel[]; best?: { atOnce: number; tokensPerSecond?: number; perMinute?: number } }
 }
 
-const runsKey = (model: string) => ['admin', 'models', model, 'bench'] as const
+const runsKey = (model: string) => ['admin', 'benchmarks', 'quick', model] as const
 
 /**
- * Admin → Models → Test: a model's capability (a set of tests, each checked by a rule: arithmetic, an instruction, logic,
+ * Admin → Benchmarks → Quick test: a model's capability (a set of tests, each checked by a rule: arithmetic, an instruction, logic,
  * JSON, a tool call, a fact in a long text, Persian, code) and its capacity (answers at once, raised until more do not make
  * more), each run kept, the last of each shown.
  */
@@ -57,12 +57,12 @@ export function ModelBenchDialog({ model, mode = 'chat', open, onOpenChange }: {
   const queryClient = useQueryClient()
   const runs = useQuery({
     queryKey: runsKey(model),
-    queryFn: ({ signal }) => api<BenchRun[]>(`/api/admin/models/${encodeURIComponent(model)}/bench`, { signal }),
+    queryFn: ({ signal }) => api<BenchRun[]>(`/api/admin/benchmarks/quick/models/${encodeURIComponent(model)}`, { signal }),
     enabled: open,
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'running') ? 1500 : false),
   })
   const start = useMutation({
-    mutationFn: (kind: BenchRun['kind']) => api<{ id: string }>(`/api/admin/models/${encodeURIComponent(model)}/bench`, { body: { kind } }),
+    mutationFn: (kind: BenchRun['kind']) => api<{ id: string }>(`/api/admin/benchmarks/quick/models/${encodeURIComponent(model)}`, { body: { kind } }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: runsKey(model) }),
     onError: (e) => toast.error(errorMessage(e)),
   })

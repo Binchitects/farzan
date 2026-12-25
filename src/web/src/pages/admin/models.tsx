@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRightLeft, AudioLines, Boxes, CircleDot, Clapperboard, Clock, Eye, FlaskConical, Info, Search, HelpCircle, Image as ImageIcon, Loader2, Mic, Moon, Pencil, Pin, Plus, Power, PowerOff, Sparkles, Trash2, TriangleAlert, XCircle } from 'lucide-react'
+import { ArrowRightLeft, AudioLines, Boxes, CircleDot, Clapperboard, Clock, Eye, Info, Search, HelpCircle, Image as ImageIcon, Loader2, Mic, Moon, Pencil, Pin, Plus, Power, PowerOff, Sparkles, Trash2, TriangleAlert, XCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
@@ -25,8 +25,6 @@ import { engineName } from './engine-choice'
 import { EngineProblems, MoveState } from './engine-fields'
 import { engineSlot } from './engine-slot'
 import { ModelDialog, type ModelDialogOpen } from './model-dialog'
-import { ModelBenchDialog } from './model-bench'
-import { testable } from './model-bench-kinds'
 import { EngineActions } from './runtimes'
 import { OnDiskCard } from './model-disk'
 import { Models3dCard } from './models-3d'
@@ -514,7 +512,6 @@ function ModelCard({
 }) {
   const confirm = useConfirm()
   const [detailsOpen, setDetails] = useState(false)
-  const [testing, setTesting] = useState(false)
   const keep = useMutation({
     mutationFn: (on: boolean) => api<{ warning: string | null }>(`/api/admin/models/${encodeURIComponent(m.name)}/keep`, { method: 'PUT', body: { keep: on } }),
     onSuccess: (r, on) => {
@@ -814,15 +811,9 @@ function ModelCard({
               <Trash2 /> Remove
             </Button>
           )}
-          {may.editMedia && testable(m.mode) && (
-            <Button size="sm" variant="outline" onClick={() => setTesting(true)} aria-label={`Test ${m.name}`}>
-              <FlaskConical /> Test
-            </Button>
-          )}
           <Button size="sm" variant="ghost" onClick={() => setDetails(true)} aria-label={`Details of ${m.name}`}>
             <Info /> Details
           </Button>
-          {testing && <ModelBenchDialog model={m.name} mode={m.mode} open={testing} onOpenChange={setTesting} />}
         </div>
       </CardContent>
       <Dialog open={detailsOpen} onOpenChange={setDetails}>

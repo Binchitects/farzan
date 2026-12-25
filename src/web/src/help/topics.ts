@@ -984,8 +984,13 @@ export const topics = {
       { name: 'Load a benchmark', text: 'A YAML file, or a zip with benchmark.yaml and tasks.jsonl. A task is graded by an exact answer, a pattern, code run in the sandbox, or a judge model. A changed benchmark needs a new version.' },
       { name: 'Runs', text: 'Each model\'s score, tasks passed, time, speed, tokens and cost. **Details** shows every task and answer. Stop a run, or go on with one that was stopped, failed or reached its limit. A failed critical task is marked.' },
       { name: 'Compare', text: 'Each model\'s latest run of one version side by side, its earlier scores, and task by task who passed.' },
+      { name: 'Load test', text: 'Asks one model as more and more users at once (up to 1024), step by step: the first word and the whole answer at p50, p95 and p99, errors by kind, tokens a second, and the GPUs and queue where monitoring says. The curves mark the knee, the most users within your latency and error limits. A big test needs your confirm; **Stop** always works.' },
+      { name: 'Quick test', text: 'One short check of a model: small tests each checked by a rule, and its capacity at 1, 2, 4 … answers at once.' },
     ],
-    tasks: [{ title: 'Choose between two models', steps: ['Press **Run** on a benchmark, tick both models, and choose a judge if asked.', 'Wait for both runs to finish.', 'Look under **Compare**: the scores, then the tasks where they differ.'] }],
+    tasks: [
+      { title: 'Choose between two models', steps: ['Press **Run** on a benchmark, tick both models, and choose a judge if asked.', 'Wait for both runs to finish.', 'Look under **Compare**: the scores, then the tasks where they differ.'] },
+      { title: 'Find how many people a model carries', steps: ['Open the **Load test** tab, choose the model, and set the users and the knee\'s limits.', 'Press **Review and start**, read what it would take, confirm if it asks, and press **Start**.', 'Open the test: the knee is the most users within your limits. Tick two tests to compare them.'] },
+    ],
     manual: { doc: 'benchmarks', section: 'running' },
   },
 
