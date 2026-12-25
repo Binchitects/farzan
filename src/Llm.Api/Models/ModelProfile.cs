@@ -79,6 +79,8 @@ public sealed record ModelProfile
     public int MtpLayers { get; init; }
     /// <summary>From its chat template; null when it has none to read.</summary>
     public bool? Thinking { get; init; }
+    /// <summary>How its chat template takes the thinking: "effort" (reasoning_effort: low, medium, high) or "toggle" (enable_thinking: on or off); null when it says neither.</summary>
+    public string? ThinkingStyle { get; init; }
     public bool? Tools { get; init; }
     /// <summary>The sampling its makers recommend, which the engine applies by itself.</summary>
     public SamplingDefaults? Sampling { get; init; }
@@ -354,6 +356,7 @@ public static partial class ModelProfiler
             TrainedContext = trained, SlidingWindow = window is > 0 ? window : null, EmbeddingLength = embd, VocabSize = (int)vocab,
             KvBytesPerToken = kvBytes, RecurrentBytesPerSlot = recurrent, MtpLayers = nextn > 0 && weights.Mtp > 0 ? nextn : 0,
             Thinking = template is null ? null : ThinkingMarks().IsMatch(template),
+            ThinkingStyle = template is null ? null : EffortMark().IsMatch(template) ? "effort" : ToggleMark().IsMatch(template) ? "toggle" : null,
             Tools = template is null ? null : ToolMarks().IsMatch(template),
             Sampling = sampling is { Temperature: null, TopP: null, TopK: null, MinP: null } ? null : sampling,
             RopeScaling = scaling,
@@ -412,6 +415,12 @@ public static partial class ModelProfiler
 
     [GeneratedRegex(@"<think>|\[THINK\]|enable_thinking|reasoning_content|reasoning_effort|<\|channel\|>analysis|thinking", RegexOptions.IgnoreCase)]
     private static partial Regex ThinkingMarks();
+
+    [GeneratedRegex(@"reasoning_effort", RegexOptions.IgnoreCase)]
+    private static partial Regex EffortMark();
+
+    [GeneratedRegex(@"enable_thinking", RegexOptions.IgnoreCase)]
+    private static partial Regex ToggleMark();
 
     [GeneratedRegex(@"tool_call|\[TOOL_CALLS\]|available_tools|<tools>|tools\s*is\s*defined|tools\s*%\}|\btools\b.*\bfunction\b", RegexOptions.Singleline)]
     private static partial Regex ToolMarks();

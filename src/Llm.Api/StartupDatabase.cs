@@ -26,6 +26,8 @@ public static partial class StartupDatabase
                 await using var scope = services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 await DatabaseBootstrap.EnsureReadyAsync(db, logger, limit > 0 ? TimeSpan.FromMinutes(limit) : TimeSpan.Zero, ct);
+                // The models there already are start with the level their family or template says (only where none is recorded).
+                await Models.ThinkingFamilies.FillAsync(db, scope.ServiceProvider.GetService<Models.ModelLibrary>(), ct);
                 LogReady(logger);
                 return;
             }

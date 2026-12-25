@@ -195,7 +195,7 @@ public static class RemoteServerEndpoints
             var before = server.Models.FirstOrDefault(o => o.Remote == remote);
             chosen.Add(new RemoteModel
             {
-                ThinkingDefault = before?.ThinkingDefault, ThinkingLevel = before?.ThinkingLevel,
+                ThinkingDefault = before?.ThinkingDefault ?? ThinkingFamilies.Infer(m.Thinking ?? false, remote, null, null), ThinkingLevel = before?.ThinkingLevel,
                 Remote = remote, Name = as_, Context = m.Context, MaxOutput = m.MaxOutput, Vision = m.Vision ?? false, Tools = m.Tools ?? true,
                 Thinking = m.Thinking ?? false, InputPerMtok = m.InputPerMtok, CachedInputPerMtok = m.CachedInputPerMtok, OutputPerMtok = m.OutputPerMtok, Parallel = m.Parallel,
             });

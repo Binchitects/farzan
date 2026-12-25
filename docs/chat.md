@@ -41,7 +41,7 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
 - **Thinking.** Each chat has a thinking level from the deployment's
   `THINKING_PRESETS`. A chat that chooses none thinks at its model's own level:
   the one an admin set for that model (Administration → Models → Details →
-  **Thinking**), else the one the model's record says, else the company's
+  **Thinking**), else the one the model itself says, else the company's
   default (Settings → Model → **Default thinking**, `MODEL_REASONING_EFFORT`).
   The picker says which: *Default (Quick)*. A model that does not think has no
   picker and is never sent a thinking setting. While the model thinks, its reasoning shows with a timer.

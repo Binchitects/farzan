@@ -402,6 +402,8 @@ public static class ModelEndpoints
         {
             return problem;
         }
+        // Its record starts with the level its family or template says (an admin's level, set later, wins).
+        model.ThinkingDefault ??= ThinkingFamilies.Infer(model.Thinking, model.Name, model.File, library.Find(model.File)?.Profile);
         db.LocalModels.Add(model);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("model.add", name, detail: model.File);
@@ -448,6 +450,7 @@ public static class ModelEndpoints
             state.Forget(name);
             state.Release(name);
         }
+        model.ThinkingDefault ??= ThinkingFamilies.Infer(model.Thinking, model.Name, model.File, library.Find(model.File)?.Profile);
         model.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("model.update", name);

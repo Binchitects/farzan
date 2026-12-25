@@ -26,7 +26,7 @@ const view = (over: object = {}) => ({
     {
       name: 'Big-Model', source: 'local', mode: 'chat', status: 'loaded', file: 'big/Big-Q4.gguf', context: 131072, vision: false, access: everyone, kept: true,
       toolMode: { mode: 'both', set: false, automatic: 'both' },
-      thinkingLevel: { supported: true, level: null, recorded: 'low', effective: 'low', source: 'manifest', levels: LEVELS },
+      thinkingLevel: { supported: true, level: null, recorded: 'low', effective: 'low', source: 'model', levels: LEVELS },
       cache: { slots: 4, sideSlot: 3, pinned: true, keepsIdle: true, checkpoints: 4, checkpointBytes: 117_669_888, ramBytes: 16 * 117_669_888 },
     },
     {
@@ -130,12 +130,12 @@ describe('admin models', () => {
   })
 
   it("a model's thinking says where its level comes from, is set per model, and goes back to its record", async () => {
-    let now: object = { supported: true, level: null, recorded: 'low', effective: 'low', source: 'manifest', levels: LEVELS }
+    let now: object = { supported: true, level: null, recorded: 'low', effective: 'low', source: 'model', levels: LEVELS }
     const calls = fakeApi(admin, {
       'GET /api/admin/models': () => ({ json: { ...view(), models: view().models.map((m) => (m.name === 'Big-Model' ? { ...m, thinkingLevel: now } : m)) } }),
       'PUT /api/admin/models/Big-Model/thinking': (body) => {
         now = (body as { resetLevel?: boolean }).resetLevel
-          ? { supported: true, level: null, recorded: 'low', effective: 'low', source: 'manifest', levels: LEVELS }
+          ? { supported: true, level: null, recorded: 'low', effective: 'low', source: 'model', levels: LEVELS }
           : { supported: true, level: 'xhigh', recorded: 'low', effective: 'xhigh', source: 'set', levels: LEVELS }
         return { json: { thinkingLevel: now } }
       },
@@ -143,15 +143,15 @@ describe('admin models', () => {
     renderApp('/admin/models')
     await screen.findByRole('heading', { name: /Big-Model/ })
     const big = await details('Big-Model')
-    expect(within(big).getByText(/From the model’s record: Quick/)).toBeInTheDocument()
+    expect(within(big).getByText(/From the model: Quick/)).toBeInTheDocument()
     expect(within(big).queryByRole('button', { name: /Reset to/ })).not.toBeInTheDocument()
     await userEvent.click(within(big).getByRole('combobox', { name: 'Thinking' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Deep think' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/admin/models/Big-Model/thinking')?.body).toEqual({ level: 'xhigh' }))
-    expect(await within(big).findByText(/Set by you; its record says Quick/)).toBeInTheDocument()
-    await userEvent.click(within(big).getByRole('button', { name: 'Reset to the model’s record' }))
+    expect(await within(big).findByText(/Set by you; the model says Quick/)).toBeInTheDocument()
+    await userEvent.click(within(big).getByRole('button', { name: 'Reset to the model’s own' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toEqual({ resetLevel: true }))
-    expect(await within(big).findByText(/From the model’s record: Quick/)).toBeInTheDocument()
+    expect(await within(big).findByText(/From the model: Quick/)).toBeInTheDocument()
     // A model that does not think has no control.
     await userEvent.keyboard('{Escape}')
     expect(within(await details('Small-Model')).queryByRole('combobox', { name: 'Thinking' })).not.toBeInTheDocument()

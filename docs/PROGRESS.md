@@ -354,9 +354,12 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
   caller names no thinking; a non-thinking model has the fields stripped), and benchmarks (`BenchmarkRunner`, unless the
   bundle says `off`). `/api/chat/config` has `thinkingDefault` per model (the top-level `defaultThinking` is gone);
   `PUT /api/admin/models/{name}/thinking` writes it; Models → Details → Thinking.
-- **"Manifest".** There is no model manifest file in this repository, so the model's own record (its row) plays that part;
-  no shipped file needed changes. A record's level starts empty, so today every model falls to the global default until an
-  admin sets one (or a future import fills `ThinkingDefault`).
+- **"Manifest".** There is no model manifest file in this repository, so the model's own record (its row) plays that part.
+  `ThinkingFamilies` (Models/) fills `ThinkingDefault` from a small family table (gpt-oss, Qwen3+, DeepSeek R1/V3.x, GLM 4.5+,
+  Kimi K2, MiniMax M2, Nemotron, ...) else from the GGUF template (`ModelProfile.ThinkingStyle`: reasoning_effort or
+  enable_thinking → medium), none for a model that does not think. It runs when a model is added or changed (only if empty),
+  for remote models when their server is saved, and at every start for rows still empty (`StartupDatabase`). The table gives a
+  default only, not a list of supported levels: the picker offers every chat level.
 - **Left alone on purpose.** `ModelBench` (always off for its short tests), `SmallModel.NoThinking`, Hurry, Between-tools
   levels, an assistant's or flow step's own level. The 8.13 tour is not touched (a hotfix does not reopen it).
 

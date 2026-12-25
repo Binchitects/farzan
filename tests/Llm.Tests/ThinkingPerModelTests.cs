@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Llm.Api.Chat;
 using Llm.Api.Gateway;
+using Llm.Api.Models;
 using Llm.Core.Data;
 using Llm.Core.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,7 +26,7 @@ public sealed class ThinkingPerModelTests(AppFixture app)
 
     [Theory]
     [InlineData(true, "low", "off", "low", "set")]
-    [InlineData(true, null, "off", "off", "manifest")]
+    [InlineData(true, null, "off", "off", "model")]
     [InlineData(true, null, null, "xhigh", "global")]
     [InlineData(true, " LOW ", null, "low", "set")]
     [InlineData(true, "ultra", "also-not-a-level", "xhigh", "global")]
@@ -177,14 +178,14 @@ public sealed class ThinkingPerModelTests(AppFixture app)
             .Single(m => m.GetProperty("name").GetString() == model).GetProperty("thinkingLevel");
 
         var start = await ReadAsync("Own-Model");
-        Assert.Equal(("off", "manifest", JsonValueKind.Null), (start.GetProperty("effective").GetString(), start.GetProperty("source").GetString(), start.GetProperty("level").ValueKind));
+        Assert.Equal(("off", "model", JsonValueKind.Null), (start.GetProperty("effective").GetString(), start.GetProperty("source").GetString(), start.GetProperty("level").ValueKind));
         var put = await admin.JsonAsync(await admin.PutAsync("/api/admin/models/Own-Model/thinking", new { level = "low" }));
         Assert.Equal(("low", "set", "off"), (put.GetProperty("thinkingLevel").GetProperty("effective").GetString(), put.GetProperty("thinkingLevel").GetProperty("source").GetString(), put.GetProperty("thinkingLevel").GetProperty("recorded").GetString()));
         Assert.Equal("low", (await ReadAsync("Own-Model")).GetProperty("level").GetString());
         await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PutAsync("/api/admin/models/Own-Model/thinking", new { level = "ultra" }));
         Assert.Equal("low", (await ReadAsync("Own-Model")).GetProperty("level").GetString());
         var reset = await admin.JsonAsync(await admin.PutAsync("/api/admin/models/Own-Model/thinking", new { resetLevel = true }));
-        Assert.Equal(("off", "manifest"), (reset.GetProperty("thinkingLevel").GetProperty("effective").GetString(), reset.GetProperty("thinkingLevel").GetProperty("source").GetString()));
+        Assert.Equal(("off", "model"), (reset.GetProperty("thinkingLevel").GetProperty("effective").GetString(), reset.GetProperty("thinkingLevel").GetProperty("source").GetString()));
 
         // A model of another server keeps its level through the server's own edit; one that does not think has none.
         await admin.PutAsync("/api/admin/models/Far-Model/thinking", new { level = "low" });
@@ -225,5 +226,53 @@ public sealed class ThinkingPerModelTests(AppFixture app)
         await db.Database.MigrateAsync();
         var old = await db.LocalModels.AsNoTracking().SingleAsync(m => m.Name == "Old-Model");
         Assert.Equal((null, null), (old.ThinkingLevel, old.ThinkingDefault));
+    }
+
+    [Theory]
+    [InlineData("Qwen3-8B-Q4_K_M", true, null, "medium")]
+    [InlineData("gpt-oss-120b", true, null, "medium")]
+    [InlineData("DeepSeek-R1-0528", true, null, "medium")]
+    [InlineData("GLM-4.6", true, null, "medium")]
+    [InlineData("Qwen3-8B", false, null, null)]
+    [InlineData("some-new-model", true, null, null)]
+    [InlineData("some-new-model", true, "effort", "medium")]
+    [InlineData("some-new-model", true, "toggle", "medium")]
+    public void A_models_own_level_comes_from_its_family_or_its_template_and_a_model_that_does_not_think_has_none(string name, bool thinks, string? style, string? expected)
+    {
+        var profile = style is null ? null : new ModelProfile { Kind = ModelKind.Language, Thinking = true, ThinkingStyle = style };
+        Assert.Equal(expected, ThinkingFamilies.Infer(thinks, name, name + ".gguf", profile));
+        Assert.Null(ThinkingFamilies.Infer(true, "Qwen3-8B", null, new ModelProfile { Kind = ModelKind.Language, Thinking = false }));
+    }
+
+    [Fact]
+    public async Task The_models_there_already_are_get_their_own_level_once_and_nothing_set_is_touched()
+    {
+        var cs = app.ConnectionStringFor("thinkfill_" + Guid.NewGuid().ToString("N")[..8]);
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseNpgsql(cs);
+        options.UseOpenIddict<Guid>();
+        await using var db = new AppDbContext(options.Options);
+        await db.Database.MigrateAsync();
+        db.LocalModels.AddRange(
+            new LocalModel { Name = "Qwen3-8B", File = "qwen3-8b.gguf", Thinking = true },
+            new LocalModel { Name = "gpt-oss-20b", File = "gpt-oss-20b.gguf", Thinking = true, ThinkingLevel = "low" },
+            new LocalModel { Name = "Qwen3-4B-Instruct", File = "q.gguf", Thinking = false },
+            new LocalModel { Name = "GLM-4.6", File = "glm.gguf", Thinking = true, ThinkingDefault = "off" },
+            new LocalModel { Name = "mystery", File = "m.gguf", Thinking = true });
+        db.RemoteServers.Add(new RemoteServer { Name = "far", BaseUrl = "http://far.invalid", Models = [new RemoteModel { Name = "kimi", Remote = "kimi-k2-thinking", Thinking = true }, new RemoteModel { Name = "plain", Remote = "plain", Thinking = false }] });
+        await db.SaveChangesAsync();
+
+        Assert.Equal(3, await ThinkingFamilies.FillAsync(db, null, default));
+        Assert.Equal(0, await ThinkingFamilies.FillAsync(db, null, default));
+
+        db.ChangeTracker.Clear();
+        var rows = await db.LocalModels.AsNoTracking().ToDictionaryAsync(m => m.Name);
+        Assert.Equal(("medium", null), (rows["Qwen3-8B"].ThinkingDefault, rows["Qwen3-8B"].ThinkingLevel));
+        Assert.Equal(("medium", "low"), (rows["gpt-oss-20b"].ThinkingDefault, rows["gpt-oss-20b"].ThinkingLevel));
+        Assert.Null(rows["Qwen3-4B-Instruct"].ThinkingDefault);
+        Assert.Equal("off", rows["GLM-4.6"].ThinkingDefault);
+        Assert.Null(rows["mystery"].ThinkingDefault);
+        var far = (await db.RemoteServers.AsNoTracking().SingleAsync(x => x.Name == "far")).Models;
+        Assert.Equal(("medium", null), (far.Single(m => m.Name == "kimi").ThinkingDefault, far.Single(m => m.Name == "plain").ThinkingDefault));
     }
 }

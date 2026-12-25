@@ -136,7 +136,7 @@ public static class ThinkingPresets
     /// <summary>
     /// The level a request to this model thinks at when it names none: the one an admin set for the model, else the one its
     /// record says, else <see cref="ChatOptions.DefaultThinking"/>. Null for a model that does not think: no thinking parameter
-    /// is ever sent to it. Source: "set", "manifest", "global" or "none".
+    /// is ever sent to it. Source: "set", "model", "global" or "none".
     /// </summary>
     public static (string? Level, string Source) For(Gateway.GatewayModel? model, ChatOptions o) =>
         Of(model?.Thinking ?? true, model?.ThinkingLevel, model?.ThinkingDefault, o);
@@ -156,7 +156,7 @@ public static class ThinkingPresets
         }
         if (Known(recorded) is { } fromRecord)
         {
-            return (fromRecord, "manifest");
+            return (fromRecord, "model");
         }
         return Known(o.DefaultThinking) is { } global ? (global, "global") : (null, "none");
     }

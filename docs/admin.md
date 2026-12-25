@@ -455,10 +455,15 @@ full the models kept loaded would make it.
   when it starts; without it, the `.env` model is kept.
 - **Thinking** (in each chat model's Details, `PUT /api/admin/models/{name}/thinking`)
   is how hard the model thinks when a chat, an API request, Code Arena or a
-  benchmark names no level: the level set for it, else the one its record says
+  benchmark names no level: the level set for it, else the one the model itself says
   (`thinkingDefault`), else **Settings → Model → Default thinking**. The card
-  says **from the model's record**, **set by you** or **the company's default**;
-  **Reset** takes back the record's level. A model whose record says it does not
+  says **from the model**, **set by you** or **the company's default**;
+  **Reset** takes back the model's own level. The model's own level is filled in
+  when it is added, and once at the start for the models already there, only
+  where none is recorded: from its family (gpt-oss, Qwen3 and later, DeepSeek
+  R1 and V3.x, GLM 4.5 and later, Kimi K2, MiniMax M2, Nemotron and a few more),
+  else from its chat template (reasoning_effort or enable_thinking), else empty,
+  and then the company's default is used. A model that does not think
   think (**Thinks before answering** off) has no control, and nothing is ever
   sent to it, not even what an API caller wrote. A level the caller names itself
   always wins. The setting is per model, local or of another server, and stays
