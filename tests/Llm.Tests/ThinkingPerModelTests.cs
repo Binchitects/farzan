@@ -226,16 +226,29 @@ public sealed class ThinkingPerModelTests(AppFixture app)
         var gpt = new GatewayModel("m", null, null, false, true, true, null, null, null, ThinkingLevels: Gpt);
         var a = Chat(",\"reasoning_effort\":\"xhigh\",\"reasoning\":{\"effort\":\"xhigh\"},\"chat_template_kwargs\":{\"reasoning_effort\":\"xhigh\"}");
         ThinkingPresets.Apply(a, gpt, Options);
-        Assert.Equal(("high", "high", "high"), (a["reasoning_effort"]!.GetValue<string>(), a["reasoning"]!["effort"]!.GetValue<string>(), a["chat_template_kwargs"]!["reasoning_effort"]!.GetValue<string>()));
+        Assert.Equal("high", a["chat_template_kwargs"]!["reasoning_effort"]!.GetValue<string>());
+        Assert.Null(a["reasoning_effort"]);
+        Assert.Null(a["reasoning"]);
         // Thinking off on a model that cannot be turned off: its lowest level.
         var off = Chat(",\"chat_template_kwargs\":{\"enable_thinking\":false}");
         ThinkingPresets.Apply(off, gpt, Options);
         Assert.Equal("low", off["chat_template_kwargs"]!["reasoning_effort"]!.GetValue<string>());
         Assert.Null(off["chat_template_kwargs"]!["enable_thinking"]);
+        // An off/on model takes any of the three spellings as the switch it reads, never an effort of "on".
+        var toggle = new GatewayModel("m", null, null, false, true, true, null, null, null, ThinkingLevels: "off:Off,on:On");
+        foreach (var spelling in new[] { ",\"reasoning_effort\":\"high\"", ",\"reasoning\":{\"effort\":\"high\"}", ",\"chat_template_kwargs\":{\"reasoning_effort\":\"high\"}" })
+        {
+            var t = Chat(spelling);
+            ThinkingPresets.Apply(t, toggle, Options);
+            Assert.True(t["chat_template_kwargs"]!["enable_thinking"]!.GetValue<bool>());
+            Assert.Null(t["chat_template_kwargs"]!["reasoning_effort"]);
+            Assert.Null(t["reasoning_effort"]);
+            Assert.Null(t["reasoning"]);
+        }
         // A level it lists stays.
         var ok = Chat(",\"reasoning_effort\":\"low\"");
         ThinkingPresets.Apply(ok, gpt, Options);
-        Assert.Equal("low", ok["reasoning_effort"]!.GetValue<string>());
+        Assert.Equal("low", ok["chat_template_kwargs"]!["reasoning_effort"]!.GetValue<string>());
     }
 
     [Fact]

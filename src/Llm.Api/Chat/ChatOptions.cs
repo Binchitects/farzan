@@ -265,6 +265,7 @@ public static class ThinkingPresets
             return;
         }
         ClampAsked(chat, kwargs, model, o);
+        kwargs = chat["chat_template_kwargs"] as System.Text.Json.Nodes.JsonObject;
         var asked = kwargs?.ContainsKey("reasoning_effort") == true || kwargs?.ContainsKey("enable_thinking") == true || chat["reasoning_effort"] is not null || chat["reasoning"] is not null;
         if (!asked && TemplateKwargs(For(model, o).Level) is { } own)
         {
@@ -290,23 +291,31 @@ public static class ThinkingPresets
             return;
         }
         static string? Text(System.Text.Json.Nodes.JsonNode? n) => n is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var x) ? x : null;
-        if (Text(kwargs?["reasoning_effort"]) is { } k)
+        var reasoning = chat["reasoning"] as System.Text.Json.Nodes.JsonObject;
+        var asked = Text(kwargs?["reasoning_effort"]) ?? Text(chat["reasoning_effort"]) ?? Text(reasoning?["effort"]);
+        var off = kwargs?["enable_thinking"] is System.Text.Json.Nodes.JsonValue sw && sw.TryGetValue<bool>(out var on) && !on && !Parse(model.ThinkingLevels).Any(p => p.Level == "off");
+        if (asked is null && !off)
         {
-            kwargs!["reasoning_effort"] = Clamp(k, model, o);
+            return;
         }
-        if (Text(chat["reasoning_effort"]) is { } t)
+        // The level as the model takes it, in the switch the model's template reads: on and off are enable_thinking, the rest reasoning_effort.
+        var level = Clamp(off && asked is null ? "off" : asked, model, o);
+        kwargs?.Remove("reasoning_effort");
+        kwargs?.Remove("enable_thinking");
+        chat.Remove("reasoning_effort");
+        reasoning?.Remove("effort");
+        if (reasoning is { Count: 0 })
         {
-            chat["reasoning_effort"] = Clamp(t, model, o);
+            chat.Remove("reasoning");
         }
-        if (chat["reasoning"] is System.Text.Json.Nodes.JsonObject r && Text(r["effort"]) is { } e)
+        if (TemplateKwargs(level) is { } own)
         {
-            r["effort"] = Clamp(e, model, o);
-        }
-        // Thinking switched off on a model that cannot be: it thinks at its lowest level.
-        if (kwargs?["enable_thinking"] is System.Text.Json.Nodes.JsonValue sw && sw.TryGetValue<bool>(out var on) && !on && !Parse(model.ThinkingLevels).Any(p => p.Level == "off"))
-        {
-            kwargs.Remove("enable_thinking");
-            kwargs["reasoning_effort"] = Clamp("off", model, o);
+            var target = kwargs ?? new System.Text.Json.Nodes.JsonObject();
+            foreach (var (k, v) in own)
+            {
+                target[k] = v?.DeepClone();
+            }
+            chat["chat_template_kwargs"] = target;
         }
     }
 
