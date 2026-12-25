@@ -19,7 +19,7 @@ public sealed class CompanyRefusedException(string message, bool conflict = fals
 /// SCIM: made, matched and kept current here. The provider is in charge of their
 /// name, email and (at sign-in) role; their password is never checked here.
 /// </summary>
-public sealed partial class CompanyPeople(UserManager<AppUser> users, PeopleService people, Audit audit, DirectoryFile directory, Access.AccessService access)
+public sealed partial class CompanyPeople(UserManager<AppUser> users, PeopleService people, Audit audit, DirectoryFile directory, Access.AccessService access, UserSessions sessions)
 {
     [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9][a-z0-9._-]{1,63}$")]
     private static partial System.Text.RegularExpressions.Regex UserNamePattern();
@@ -175,6 +175,7 @@ public sealed partial class CompanyPeople(UserManager<AppUser> users, PeopleServ
         }
         await access.SetOwnerAsync(PeopleService.DirectorySync, user, admin);
         await users.UpdateSecurityStampAsync(user);
+        await sessions.EndAllAsync(user.Id, Llm.Core.Identity.UserSession.ByRoles);
         await audit.WriteAsync(admin ? "person.make_admin" : "person.remove_admin", user.UserName, detail: how);
     }
 

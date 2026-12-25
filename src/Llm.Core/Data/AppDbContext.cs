@@ -122,6 +122,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Gateway.AccountEntry> AccountEntries => Set<Gateway.AccountEntry>();
     public DbSet<Gateway.CostRecalculationJob> CostRecalculations => Set<Gateway.CostRecalculationJob>();
     public DbSet<Identity.AddressBan> AddressBans => Set<Identity.AddressBan>();
+    public DbSet<Identity.UserSession> UserSessions => Set<Identity.UserSession>();
     public DbSet<Compliance.ExportMark> ExportMarks => Set<Compliance.ExportMark>();
     public DbSet<ProductFeedback> ProductFeedback => Set<ProductFeedback>();
     public DbSet<ProductFeedbackImage> ProductFeedbackImages => Set<ProductFeedbackImage>();
@@ -1363,6 +1364,19 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Label).HasMaxLength(200);
             e.Property(x => x.Sha256).HasMaxLength(64);
             e.HasIndex(x => x.Sha256);
+            Snake(e.Metadata);
+        });
+        builder.Entity<Identity.UserSession>(e =>
+        {
+            e.ToTable("user_sessions");
+            e.Property(x => x.Method).HasMaxLength(12);
+            e.Property(x => x.IpAddress).HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasMaxLength(512);
+            e.Property(x => x.EndedBy).HasMaxLength(12);
+            e.HasOne<Identity.AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            // A person's list, and the admin's "who is on now".
+            e.HasIndex(x => new { x.UserId, x.EndedAt });
+            e.HasIndex(x => x.LastSeenAt);
             Snake(e.Metadata);
         });
         builder.Entity<Identity.AddressBan>(e =>

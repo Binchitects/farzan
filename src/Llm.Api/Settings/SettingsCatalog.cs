@@ -395,6 +395,8 @@ public static class SettingsCatalog
             { Default = "review\nsecurity\nbug\nidea\nquestion\ndocs", Max = 4000, Lines = 6 },
         new("Retention:ToolCallDays", Retention, "Keep the record of tool calls for", "Which tool was called, how long it took, whether it failed (never what was sent): Admin → Tools reads it. 0: forever.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "180", Unit = "days", Min = 0, Max = 36500, Optional = false },
+        new("Retention:SessionDays", Retention, "Keep the record of ended sessions for", "A session's address and browser (Account → Active sessions, Admin → Users → Logged-on users) are deleted this many days after it ended or ran out. Sessions still open are never deleted. 0: forever.", SettingType.WholeNumber, SettingScope.Live)
+            { Default = "90", Unit = "days", Min = 0, Max = 36500, Optional = false },
         new("Retention:NotificationDays", Retention, "Keep news in the bell for", "People's notifications, read or not. 0: forever.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "180", Unit = "days", Min = 0, Max = 36500, Optional = false },
         new("Retention:Days", Retention, "Keep chats for", "A chat and its files are deleted this many days after its last message, and so are files nobody uses that are as old. A group can set its own (Admin → Groups); the shortest of a person's groups applies. People on legal hold keep everything. Each deletion is audited, with counts. Empty: forever.", SettingType.WholeNumber, SettingScope.Live)

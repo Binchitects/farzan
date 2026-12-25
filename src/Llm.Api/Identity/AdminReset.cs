@@ -85,6 +85,7 @@ public static class AdminReset
         }
         // Every session of theirs signs in again.
         await users.UpdateSecurityStampAsync(user);
+        await scope.ServiceProvider.GetRequiredService<UserSessions>().EndAllAsync(user.Id, UserSession.ByPassword);
         // An admin turned off can sign in again: this is how they get back in.
         if (user.IsDisabled)
         {

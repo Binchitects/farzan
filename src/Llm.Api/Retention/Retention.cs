@@ -33,6 +33,9 @@ public sealed class RetentionOptions
 
     /// <summary>Days the request log keeps an API request's question and answer; 0: forever.</summary>
     public int RequestLogDays { get; set; } = 90;
+
+    /// <summary>Days a browser session's record (address, browser) is kept after it ended or ran out; 0: forever.</summary>
+    public int SessionDays { get; set; } = 90;
 }
 
 /// <summary>What was removed: chats and files.</summary>

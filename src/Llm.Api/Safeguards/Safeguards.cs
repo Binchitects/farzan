@@ -111,7 +111,7 @@ public sealed record RuleResult(string Text)
 /// it, and enough of them in a day suspend the account (when configured).
 /// </summary>
 public sealed partial class Safeguards(AppDbContext db, IOptionsMonitor<SafeguardOptions> options, GatewayChat gateway, Notifier notifier, Audit audit,
-    UserManager<AppUser> users, AccessService access, TimeProvider clock, ILogger<Safeguards> logger)
+    UserManager<AppUser> users, AccessService access, TimeProvider clock, ILogger<Safeguards> logger, Llm.Api.Identity.UserSessions sessions)
 {
     private SafeguardOptions O => options.CurrentValue;
 
@@ -751,6 +751,7 @@ public sealed partial class Safeguards(AppDbContext db, IOptionsMonitor<Safeguar
             user.DisabledReason = $"Suspended by safeguards: {strikes} refused messages in a day.";
             await users.UpdateAsync(user);
             await users.UpdateSecurityStampAsync(user);
+            await sessions.EndAllAsync(user.Id, Llm.Core.Identity.UserSession.ByDisabled);
             await audit.WriteAsync("safeguard.suspended", user.UserName, detail: user.DisabledReason, actor: user);
         }
         if (o.NotifyAdmins || suspended)

@@ -36,6 +36,7 @@ public sealed partial class SignInService(
     IHttpContextAccessor http,
     Access.AccessService access,
     TwoFactorPolicy twoFactor,
+    UserSessions sessions,
     ILogger<SignInService> logger)
 {
     private string? Ip => http.HttpContext?.Connection.RemoteIpAddress?.ToString();
@@ -349,6 +350,7 @@ public sealed partial class SignInService(
         {
             await access.SetOwnerAsync(PeopleService.DirectorySync, user, admin);
             await users.UpdateSecurityStampAsync(user);
+            await sessions.EndAllAsync(user.Id, UserSession.ByRoles);
             await audit.WriteAsync(admin ? "person.make_admin" : "person.remove_admin", user.UserName, detail: "from the directory");
         }
         if (changed)
@@ -379,6 +381,10 @@ public sealed partial class SignInService(
     public async Task SignOutAsync()
     {
         var name = http.HttpContext?.User.Identity?.Name;
+        if (UserSessions.IdOf(http.HttpContext?.User) is { } sid && Guid.TryParse(http.HttpContext!.User.FindFirstValue(ClaimTypes.NameIdentifier), out var person))
+        {
+            await sessions.EndAsync(person, sid, UserSession.BySelf);
+        }
         await signIn.SignOutAsync();
         if (name is not null)
         {

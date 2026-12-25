@@ -26,10 +26,12 @@ public sealed class AppSignInManager(
     : SignInManager<AppUser>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 {
     private string? _carriedAuthTime;
+    private string? _carriedSession;
 
     public override async Task RefreshSignInAsync(AppUser user)
     {
         _carriedAuthTime = Context.User.FindFirstValue(AppClaimsFactory.AuthTime);
+        _carriedSession = Context.User.FindFirstValue(UserSessions.Claim);
         try
         {
             await base.RefreshSignInAsync(user);
@@ -37,12 +39,16 @@ public sealed class AppSignInManager(
         finally
         {
             _carriedAuthTime = null;
+            _carriedSession = null;
         }
     }
 
-    public override Task SignInWithClaimsAsync(AppUser user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
+    public override async Task SignInWithClaimsAsync(AppUser user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
     {
         var at = _carriedAuthTime ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        return base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims.Append(new Claim(AppClaimsFactory.AuthTime, at)));
+        // A real sign-in starts a session record; a refresh keeps the one it has.
+        var session = _carriedSession ?? (await Context.RequestServices.GetRequiredService<UserSessions>()
+            .StartAsync(user, authenticationProperties?.IsPersistent == true)).ToString();
+        await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims.Append(new Claim(AppClaimsFactory.AuthTime, at)).Append(new Claim(UserSessions.Claim, session)));
     }
 }

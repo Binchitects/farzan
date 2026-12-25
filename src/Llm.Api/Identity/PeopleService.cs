@@ -32,7 +32,8 @@ public sealed partial class PeopleService(
     CreditBook book,
     Access.AccessService access,
     Models.KeyAccessWatcher keyWatcher,
-    Plugins.PluginEvents plugins)
+    Plugins.PluginEvents plugins,
+    UserSessions sessions)
 {
     [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9][a-z0-9._-]{1,63}$")]
     private static partial System.Text.RegularExpressions.Regex UserNamePattern();
@@ -147,7 +148,7 @@ public sealed partial class PeopleService(
             throw new PeopleException($"{user.UserName} holds Owner through a group or as the first admin: change it under Admin → Access.");
         }
         // Role changes reach other services through fresh tokens only.
-        await EndSessionsAsync(user);
+        await EndSessionsAsync(user, UserSession.ByRoles);
         await audit.WriteAsync(admin ? "person.make_admin" : "person.remove_admin", user.UserName);
     }
 
@@ -170,7 +171,7 @@ public sealed partial class PeopleService(
         Check(await users.UpdateAsync(user));
         if (disabled)
         {
-            await EndSessionsAsync(user);
+            await EndSessionsAsync(user, UserSession.ByDisabled);
         }
         await SetKeysBlockedAsync(user, disabled || await access.ApiOffAsync(user));
         keyBook.Changed();
@@ -191,7 +192,7 @@ public sealed partial class PeopleService(
         Check(await users.AddPasswordAsync(user, password));
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
-        await EndSessionsAsync(user);
+        await EndSessionsAsync(user, UserSession.ByPassword);
         await audit.WriteAsync("person.reset_password", user.UserName);
         return new Secrets(password, null);
     }
@@ -200,6 +201,7 @@ public sealed partial class PeopleService(
     {
         Check(await users.SetTwoFactorEnabledAsync(user, false));
         Check(await users.ResetAuthenticatorKeyAsync(user));
+        await sessions.EndAllAsync(user.Id, UserSession.ByAccount);
         await audit.WriteAsync("person.reset_2fa", user.UserName);
     }
 
@@ -354,7 +356,7 @@ public sealed partial class PeopleService(
         {
             await EnsureAnotherAdminAsync(user);
         }
-        await EndSessionsAsync(user);
+        await EndSessionsAsync(user, UserSession.ByDeleted);
         await HandOverRoomsAsync(user);
         Check(await users.DeleteAsync(user));
         // Their roles and rules go with them.
@@ -364,9 +366,10 @@ public sealed partial class PeopleService(
     }
 
     /// <summary>Signs the person out everywhere: cookies die at their next check, OIDC grants are revoked.</summary>
-    public async Task EndSessionsAsync(AppUser user)
+    public async Task EndSessionsAsync(AppUser user, string by = UserSession.ByAdmin)
     {
         await users.UpdateSecurityStampAsync(user);
+        await sessions.EndAllAsync(user.Id, by);
         var subject = user.Id.ToString();
         await tokens.RevokeBySubjectAsync(subject);
         await authorizations.RevokeBySubjectAsync(subject);

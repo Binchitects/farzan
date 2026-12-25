@@ -33,6 +33,7 @@ public static class AdminEndpoints
             ["PUT /api/admin/people/{id:guid}/limits"] = Llm.Core.Access.Permissions.PeopleLimits,
             ["POST /api/admin/people/{id:guid}/2fa/reset"] = Llm.Core.Access.Permissions.PeoplePasswords,
             ["POST /api/admin/people/{id:guid}/sign-out"] = Llm.Core.Access.Permissions.PeoplePasswords,
+            ["DELETE /api/admin/people/{id:guid}/sessions/{sid:guid}"] = Llm.Core.Access.Permissions.PeoplePasswords,
             ["DELETE /api/admin/people/{id:guid}"] = Llm.Core.Access.Permissions.PeopleDelete,
             ["GET /api/admin/audit"] = Llm.Core.Access.Permissions.AuditRead,
             ["GET /api/admin/line"] = Llm.Core.Access.Permissions.UsageRead,
@@ -45,6 +46,8 @@ public static class AdminEndpoints
         admin.MapGet("/line", LineAsync);
         // A ticket, not an id: a role held for some groups only may not (ScopedToGroups), as the line is everyone's.
         admin.MapPost("/line/{ticket:guid}/remove", RemoveFromLineAsync);
+        admin.MapGet("/sessions", SessionEndpoints.LoggedOnAsync);
+        admin.MapDelete("/people/{id:guid}/sessions/{sid:guid}", SessionEndpoints.EndForAsync);
         admin.MapGet("/people", ListAsync);
         admin.MapPost("/people", CreateAsync);
         admin.MapGet("/people/{id:guid}", GetAsync);

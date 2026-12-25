@@ -440,6 +440,7 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
         rules.Add(new("The audit log", Kept(r.AuditYears, "years", "Settings → Data retention (HIPAA keeps such records six years); the chain starts again at its oldest entry kept.")));
         rules.Add(new("The ledger of model requests", Kept(r.GatewayLogDays, "days", "Settings → Data retention: usage, credit and the dashboards read it.")));
         rules.Add(new("The record of tool calls", Kept(r.ToolCallDays, "days", "Settings → Data retention.")));
+        rules.Add(new("The record of ended sessions (address, browser)", Kept(r.SessionDays, "days", "Settings → Data retention; counted from the day a session ended or ran out.")));
         rules.Add(new("News in the bell", Kept(r.NotificationDays, "days", "Settings → Data retention.")));
         rules.Add(new("The request log of API requests", answerCache.CurrentValue.LogRequests
             ? Kept(r.RequestLogDays, "days", "Settings → Data retention; Admin → Request log reads it, with requests.review.")

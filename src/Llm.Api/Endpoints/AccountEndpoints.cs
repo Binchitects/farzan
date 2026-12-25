@@ -133,7 +133,7 @@ public static class AccountEndpoints
     };
 
     private static async Task<IResult> ChangePasswordAsync(ChangePasswordRequest body, ClaimsPrincipal p, UserManager<AppUser> users,
-        SignInManager<AppUser> signIn, Audit audit)
+        SignInManager<AppUser> signIn, Audit audit, UserSessions sessions)
     {
         var user = (await users.GetUserAsync(p))!;
         if (user.Source != UserSource.Local)
@@ -152,6 +152,7 @@ public static class AccountEndpoints
         }
         // The new security stamp ends every other session; keep this one.
         await signIn.RefreshSignInAsync(user);
+        await sessions.EndAllAsync(user.Id, UserSession.ByPassword, except: UserSessions.IdOf(p));
         await audit.WriteAsync("account.change_password", user.UserName);
         return Results.NoContent();
     }
@@ -182,7 +183,7 @@ public static class AccountEndpoints
         return Results.Ok(new { sharedKey = Group(key), uri });
     }
 
-    private static async Task<IResult> EnableTwoFactorAsync(CodeRequest body, ClaimsPrincipal p, UserManager<AppUser> users, SignInManager<AppUser> signIn, Audit audit)
+    private static async Task<IResult> EnableTwoFactorAsync(CodeRequest body, ClaimsPrincipal p, UserManager<AppUser> users, SignInManager<AppUser> signIn, Audit audit, UserSessions sessions)
     {
         var user = (await users.GetUserAsync(p))!;
         var code = (body.Code ?? "").Replace(" ", "", StringComparison.Ordinal);
@@ -193,12 +194,13 @@ public static class AccountEndpoints
         await users.SetTwoFactorEnabledAsync(user, true);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
         await signIn.RefreshSignInAsync(user);
+        await sessions.EndAllAsync(user.Id, UserSession.ByAccount, except: UserSessions.IdOf(p));
         await audit.WriteAsync("account.enable_2fa", user.UserName);
         return Results.Ok(new { recoveryCodes = codes });
     }
 
     private static async Task<IResult> DisableTwoFactorAsync(CodeRequest body, ClaimsPrincipal p, UserManager<AppUser> users, SignInManager<AppUser> signIn, Audit audit,
-        TwoFactorPolicy policy)
+        TwoFactorPolicy policy, UserSessions sessions)
     {
         var user = (await users.GetUserAsync(p))!;
         if (await policy.RequiredAsync(user) is { } why)
@@ -216,6 +218,7 @@ public static class AccountEndpoints
         await users.SetTwoFactorEnabledAsync(user, false);
         await users.ResetAuthenticatorKeyAsync(user);
         await signIn.RefreshSignInAsync(user);
+        await sessions.EndAllAsync(user.Id, UserSession.ByAccount, except: UserSessions.IdOf(p));
         await audit.WriteAsync("account.disable_2fa", user.UserName);
         return Results.NoContent();
     }

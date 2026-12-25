@@ -106,6 +106,15 @@ public static class IdentityWiring
                 {
                     return;
                 }
+                // The session's own record: ended, past its cap or unknown (a cookie from before records) is over.
+                if (UserSessions.IdOf(ctx.Principal) is not { } sid
+                    || !Guid.TryParse(ctx.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var person)
+                    || !await ctx.HttpContext.RequestServices.GetRequiredService<UserSessions>().OpenAsync(sid, person))
+                {
+                    ctx.RejectPrincipal();
+                    await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                    return;
+                }
                 // The absolute cap: activity keeps a session alive, but not past this.
                 var limit = ctx.Properties.IsPersistent ? auth.RememberMe : auth.SessionMax;
                 if (AppClaimsFactory.SignedInAt(ctx.Principal) is not { } at || DateTimeOffset.UtcNow - at > limit)
@@ -127,7 +136,7 @@ public static class IdentityWiring
             o.ValidationInterval = auth.SessionRecheck;
             o.OnRefreshingPrincipal = ctx =>
             {
-                foreach (var type in new[] { AppClaimsFactory.AuthTime, "amr", TwoFactorPolicy.EnrolClaim })
+                foreach (var type in new[] { AppClaimsFactory.AuthTime, "amr", TwoFactorPolicy.EnrolClaim, UserSessions.Claim })
                 {
                     var old = ctx.CurrentPrincipal?.FindFirst(type);
                     var id = ctx.NewPrincipal?.Identity as ClaimsIdentity;
@@ -223,6 +232,8 @@ public static class IdentityWiring
         services.AddScoped<Company.SamlReplay>();
         services.AddScoped<Scim.ScimTokens>();
         services.AddScoped<Audit>();
+        services.AddMemoryCache();
+        services.AddScoped<UserSessions>();
         services.Configure<AuditOptions>(config.GetSection("Audit"));
         services.AddSingleton<AuditChainState>();
         services.AddScoped<Scorecard.ScorecardMeasure>();
@@ -692,6 +703,7 @@ public static class IdentityWiring
     {
         app.MapAuth();
         app.MapAccount();
+        app.MapSessions();
         app.MapAdmin();
         Access.GroupEndpoints.MapGroups(app);
         Access.AccessEndpoints.MapAccess(app);

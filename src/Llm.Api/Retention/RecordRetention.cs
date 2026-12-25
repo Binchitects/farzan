@@ -9,9 +9,9 @@ using Npgsql;
 namespace Llm.Api.Retention;
 
 /// <summary>What one sweep of the records removed, kind by kind.</summary>
-public sealed record RecordsSwept(int Audit, int GatewayLog, int ToolCalls, int Notifications, int RequestLog)
+public sealed record RecordsSwept(int Audit, int GatewayLog, int ToolCalls, int Notifications, int RequestLog, int Sessions)
 {
-    public int Total => Audit + GatewayLog + ToolCalls + Notifications + RequestLog;
+    public int Total => Audit + GatewayLog + ToolCalls + Notifications + RequestLog + Sessions;
 }
 
 /// <summary>
@@ -29,6 +29,9 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
         var toolsGone = o.ToolCallDays > 0 ? await db.ToolCalls.Where(c => c.At < now.AddDays(-o.ToolCallDays)).ExecuteDeleteAsync(ct) : 0;
         var newsGone = o.NotificationDays > 0 ? await db.Notifications.Where(n => n.CreatedAt < now.AddDays(-o.NotificationDays)).ExecuteDeleteAsync(ct) : 0;
         var promptsGone = o.RequestLogDays > 0 ? await db.RequestLog.Where(p => p.At < now.AddDays(-o.RequestLogDays)).ExecuteDeleteAsync(ct) : 0;
+        // Open sessions stay; an ended one (or one past its cap) goes after the time, address and browser with it.
+        var sessionsGone = o.SessionDays > 0
+            ? await db.UserSessions.Where(x => (x.EndedAt ?? x.ExpiresAt) < now.AddDays(-o.SessionDays) && (x.EndedAt != null || x.ExpiresAt < now)).ExecuteDeleteAsync(ct) : 0;
         var gatewayGone = 0;
         if (o.GatewayLogDays > 0)
         {
@@ -37,11 +40,11 @@ public sealed partial class RecordRetention(AppDbContext db, Audit audit, IOptio
         }
         await ApiResultsAsync(now - Gateway.KeyJobs.Kept, ct);
         await Gateway.LiveStreams.SweepAsync(db, now, ct);
-        var swept = new RecordsSwept(auditGone, gatewayGone, toolsGone, newsGone, promptsGone);
+        var swept = new RecordsSwept(auditGone, gatewayGone, toolsGone, newsGone, promptsGone, sessionsGone);
         if (swept.Total > 0)
         {
             await audit.WriteAsync("retention.records", detail:
-                $"past their time: {auditGone} audit entries, {gatewayGone} gateway requests, {toolsGone} tool calls, {newsGone} notifications, {promptsGone} API requests in the request log");
+                $"past their time: {auditGone} audit entries, {gatewayGone} gateway requests, {toolsGone} tool calls, {newsGone} notifications, {promptsGone} API requests in the request log, {sessionsGone} ended sessions");
         }
         return swept;
     }
