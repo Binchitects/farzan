@@ -113,11 +113,12 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
             }
             // Built here, a number is an int; read from JSON, any integer.
             int? Int(string k) => d.Info[k] is JsonValue v ? v.TryGetValue<int>(out var i) ? i : v.TryGetValue<long>(out var n) ? (int)Math.Min(n, int.MaxValue) : null : null;
+            string? Text(string k) => d.Info[k] is JsonValue t && t.TryGetValue<string>(out var x) ? x : null;
             bool? Flag(string k) => d.Info[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
             decimal? PerMtok(string k) => d.Params[k] is JsonValue v && v.TryGetValue<decimal>(out var x) ? x * 1_000_000m : null;
             models.Add(new GatewayModel(d.Name, Int("max_input_tokens"), Int("max_output_tokens"), Flag("supports_vision") ?? false, Flag("supports_function_calling") ?? true,
                 Flag("supports_reasoning") ?? true, PerMtok("input_cost_per_token"), PerMtok("cache_read_input_token_cost"), PerMtok("output_cost_per_token"), d.Mode,
-                Flag("supports_audio_input") ?? false));
+                Flag("supports_audio_input") ?? false, Text("llm_app_thinking_default"), Text("llm_app_thinking_level")));
         }
         return models;
     }
@@ -135,6 +136,7 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
             var projector = m.Projector is { Length: > 0 } p ? library.Find(p)?.Profile.Projector ?? new ProjectorInfo(true, false, null, null) : null;
             // The window one conversation really has: its slot's share of the context.
             var info = Info(ModelCatalog.Window(m), ModelCatalog.OutputLimit(m), projector?.Vision == true, m.Tools, m.Thinking, projector?.Audio == true);
+            ThinkingNotes(info, m.ThinkingDefault, m.ThinkingLevel);
             var given = new JsonObject { ["model"] = "openai/" + m.Name, ["api_base"] = "os.environ/ENGINE_API_BASE", ["api_key"] = "os.environ/ENGINE_API_KEY" };
             var price = TokenPrice.Of(m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, defaults);
             Prices(given, price);
@@ -158,6 +160,7 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
             var vision = VllmAdvisor.Read(library.FullPath(m.File))?.Vision == true;
             // Each request may hold the whole context: the answers at once share the cache, not the window.
             var info = Info(ModelCatalog.Window(m), ModelCatalog.OutputLimit(m), vision, m.Tools, m.Thinking);
+            ThinkingNotes(info, m.ThinkingDefault, m.ThinkingLevel);
             if (m.Fallback is { Length: > 0 } fallback)
             {
                 info["llm_app_fallbacks"] = new JsonArray(fallback);
@@ -195,6 +198,7 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
                 // Its window as the admin set it (or its server said), and its longest answer within it.
                 var info = Info(m.Context, m.Context is { } window ? ModelCatalog.OutputLimit(window, m.MaxOutput) : m.MaxOutput, m.Vision, m.Tools, m.Thinking);
                 info["llm_app_server"] = server.Name;
+                ThinkingNotes(info, m.ThinkingDefault, m.ThinkingLevel);
                 var given = new JsonObject { ["model"] = "openai/" + m.Remote, ["api_base"] = server.BaseUrl, ["api_key"] = key ?? "none" };
                 bool? verify = null;
                 if (server.BaseUrl.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
@@ -337,6 +341,19 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
     /// request holds, its prompt and its answer together (max_input_tokens, as the clients name a model's context); its
     /// longest answer (max_output_tokens, and max_tokens, the older name for it); and what it can do.
     /// </summary>
+    /// <summary>The thinking level the model's record says, and the one an admin set: carried in its info so the chat, the API and the benchmarks resolve them (<see cref="Chat.ThinkingPresets.For"/>).</summary>
+    private static void ThinkingNotes(JsonObject info, string? recordDefault, string? set)
+    {
+        if (recordDefault is { Length: > 0 })
+        {
+            info["llm_app_thinking_default"] = recordDefault;
+        }
+        if (set is { Length: > 0 })
+        {
+            info["llm_app_thinking_level"] = set;
+        }
+    }
+
     private static JsonObject Info(int? window, int? maxOutput, bool vision, bool tools, bool thinking, bool audio = false)
     {
         var info = new JsonObject

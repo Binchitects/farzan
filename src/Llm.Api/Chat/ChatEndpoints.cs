@@ -142,10 +142,11 @@ public static partial class ChatEndpoints
             {
                 m.Name, m.Context, m.MaxOutput, m.Vision, m.Tools, m.Thinking, loaded = policy.Loaded(m.Name, onEngine), onRequest = policy.OnRequest(m.Name, onEngine),
                 toolMode = modeOf(m.Name),
+                // The level a chat of this model thinks at when it chooses none (null: it does not think).
+                thinkingDefault = ThinkingPresets.For(m, chat.CurrentValue).Level,
                 prices = new { input = m.InputPerMtok, cachedInput = m.CachedInputPerMtok, output = m.OutputPerMtok },
             }),
             presets = ThinkingPresets.Parse(chat.CurrentValue.ThinkingPresets),
-            defaultThinking = chat.CurrentValue.DefaultThinking,
             coreIntel = tools.Any(t => t.Tool.Id == "core-intel"),
             // The tools this person may use; a chat turns them on and off.
             tools = tools.Select(t => new

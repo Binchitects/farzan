@@ -191,8 +191,11 @@ public static class RemoteServerEndpoints
             {
                 return AuthEndpoints.Problem(400, "models", $"{as_}: it serves 1 to 256 requests at once (its parallel slots), or leave it empty.");
             }
+            // Its thinking level (set, and its record's) is its own, not the form's: it stays through a change of the server.
+            var before = server.Models.FirstOrDefault(o => o.Remote == remote);
             chosen.Add(new RemoteModel
             {
+                ThinkingDefault = before?.ThinkingDefault, ThinkingLevel = before?.ThinkingLevel,
                 Remote = remote, Name = as_, Context = m.Context, MaxOutput = m.MaxOutput, Vision = m.Vision ?? false, Tools = m.Tools ?? true,
                 Thinking = m.Thinking ?? false, InputPerMtok = m.InputPerMtok, CachedInputPerMtok = m.CachedInputPerMtok, OutputPerMtok = m.OutputPerMtok, Parallel = m.Parallel,
             });

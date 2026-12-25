@@ -105,6 +105,10 @@ public sealed class LocalModel
     /// <summary>More preset lines ("key = value", llama-server's long option names), for what the form does not cover.</summary>
     public string? ExtraPreset { get; set; }
     public bool Thinking { get; set; } = true;
+    /// <summary>What the model's own record says its thinking level is when nobody asks (one of the chat's levels); null: it says nothing.</summary>
+    public string? ThinkingDefault { get; set; }
+    /// <summary>The level an admin set for this model; it wins over <see cref="ThinkingDefault"/>; null: not set (back to the record's).</summary>
+    public string? ThinkingLevel { get; set; }
     public bool Tools { get; set; } = true;
     /// <summary>Per million tokens; null: the default price (Settings → Prices).</summary>
     public decimal? InputPerMtok { get; set; }

@@ -718,6 +718,12 @@ public static class AnswerCacheEndpoints
                 http.Abort();
             }
         }
+        // The model's own thinking level when the caller names none; none of it for a model that does not think.
+        if (json is not null && json["model"]?.GetValue<string>() is { } askedModel)
+        {
+            var known = (await http.RequestServices.GetRequiredService<Chat.ChatModels>().ListAsync(ct)).FirstOrDefault(m => m.Name == askedModel);
+            Chat.ThinkingPresets.Apply(json, known, http.RequestServices.GetRequiredService<IOptionsMonitor<Chat.ChatOptions>>().CurrentValue);
+        }
         logged?.Running();
         // The agent's session goes back to the engine slot that holds its start (and its cache, from disk when it lost it),
         // as a chat's conversation does: each turn reads only what is new. A model that cannot be made ready says so (503,

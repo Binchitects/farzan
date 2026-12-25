@@ -7,7 +7,7 @@ namespace Llm.Api.Gateway;
 /// and thinking yes (the engine's template decides), vision no (a model needs a projector to see, and says so when it has
 /// one). Prices are per million tokens. Mode is "chat", or "image_generation" for a picture model, and so on.
 /// </summary>
-public sealed record GatewayModel(string Name, int? Context, int? MaxOutput, bool Vision, bool Tools, bool Thinking, decimal? InputPerMtok, decimal? CachedInputPerMtok, decimal? OutputPerMtok, string Mode = "chat", bool Audio = false);
+public sealed record GatewayModel(string Name, int? Context, int? MaxOutput, bool Vision, bool Tools, bool Thinking, decimal? InputPerMtok, decimal? CachedInputPerMtok, decimal? OutputPerMtok, string Mode = "chat", bool Audio = false, string? ThinkingDefault = null, string? ThinkingLevel = null);
 
 /// <summary>A key as its pages show it (<see cref="ApiKeys.KeysAsync(Llm.Core.Identity.AppUser, CancellationToken)"/>): the hashed token (never the key itself), alias, spend and state.</summary>
 /// <remarks>Models: the models the key may call; empty means every model. Rate: its requests and tokens a minute.</remarks>

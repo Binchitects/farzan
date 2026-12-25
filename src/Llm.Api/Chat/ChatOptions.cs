@@ -134,6 +134,78 @@ public static class ThinkingPresets
     }
 
     /// <summary>
+    /// The level a request to this model thinks at when it names none: the one an admin set for the model, else the one its
+    /// record says, else <see cref="ChatOptions.DefaultThinking"/>. Null for a model that does not think: no thinking parameter
+    /// is ever sent to it. Source: "set", "manifest", "global" or "none".
+    /// </summary>
+    public static (string? Level, string Source) For(Gateway.GatewayModel? model, ChatOptions o) =>
+        Of(model?.Thinking ?? true, model?.ThinkingLevel, model?.ThinkingDefault, o);
+
+    /// <summary>The same from the parts: whether the model thinks, the level set for it, the level its record says.</summary>
+    public static (string? Level, string Source) Of(bool thinks, string? set, string? recorded, ChatOptions o)
+    {
+        if (!thinks)
+        {
+            return (null, "none");
+        }
+        var levels = Parse(o.ThinkingPresets).Select(p => p.Level).ToHashSet(StringComparer.Ordinal);
+        string? Known(string? level) => level?.Trim().ToLowerInvariant() is { Length: > 0 } l && levels.Contains(l) ? l : null;
+        if (Known(set) is { } own)
+        {
+            return (own, "set");
+        }
+        if (Known(recorded) is { } fromRecord)
+        {
+            return (fromRecord, "manifest");
+        }
+        return Known(o.DefaultThinking) is { } global ? (global, "global") : (null, "none");
+    }
+
+    /// <summary>Whether a level is one a model may be given: one of the chat's levels.</summary>
+    public static bool Valid(string? level, ChatOptions o) => level is not null && Parse(o.ThinkingPresets).Any(p => string.Equals(p.Level, level.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A chat completion from the API as the model should get it: a model that does not think gets none of the thinking
+    /// fields the caller sent; for one that does, a request that names no thinking gets the model's level
+    /// (<see cref="For"/>). What the caller asked for stays.
+    /// </summary>
+    public static void Apply(System.Text.Json.Nodes.JsonObject chat, Gateway.GatewayModel? model, ChatOptions o)
+    {
+        if (model is null || chat["messages"] is null)
+        {
+            return;
+        }
+        var kwargs = chat["chat_template_kwargs"] as System.Text.Json.Nodes.JsonObject;
+        if (!model.Thinking)
+        {
+            kwargs?.Remove("reasoning_effort");
+            kwargs?.Remove("enable_thinking");
+            if (kwargs is { Count: 0 })
+            {
+                chat.Remove("chat_template_kwargs");
+            }
+            chat.Remove("reasoning_effort");
+            chat.Remove("reasoning");
+            return;
+        }
+        var asked = kwargs?.ContainsKey("reasoning_effort") == true || kwargs?.ContainsKey("enable_thinking") == true || chat["reasoning_effort"] is not null || chat["reasoning"] is not null;
+        if (!asked && TemplateKwargs(For(model, o).Level) is { } own)
+        {
+            if (kwargs is null)
+            {
+                chat["chat_template_kwargs"] = own;
+            }
+            else
+            {
+                foreach (var (k, v) in own)
+                {
+                    kwargs[k] = v?.DeepClone();
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// What reaches the model's chat template: chat_template_kwargs, which every engine
     /// passes to it (a top-level reasoning_effort was dropped on the way before 8.0).
     /// "off" is the switch that really turns thinking off.

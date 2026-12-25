@@ -212,7 +212,8 @@ public sealed partial class ChatService(
             await emit(new { type = "error", message = refusal });
             return;
         }
-        var thinking = overrides.Thinking ?? route?.Thinking ?? conversation.Thinking;
+        // Nobody chose: this model's own level (set by an admin, else its record's), else the global default; none for a model that does not think.
+        var thinking = overrides.Thinking ?? route?.Thinking ?? conversation.Thinking ?? ThinkingPresets.For(model, chat.CurrentValue).Level;
 
         // Fair use: a place among the few this model serves at once, in turn (AnswerGate); other models' lines are not this one's.
         var inLine = Stopwatch.StartNew();

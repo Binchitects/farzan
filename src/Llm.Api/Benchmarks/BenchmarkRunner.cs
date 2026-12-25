@@ -218,6 +218,15 @@ public sealed partial class BenchmarkRunner(IServiceScopeFactory scopes, TimePro
         {
             request["chat_template_kwargs"] = off;
         }
+        else if (!noThinking)
+        {
+            // The model's own level (set by an admin, else its record's, else the global default); nothing for a model that does not think.
+            var known = (await scope.ServiceProvider.GetRequiredService<ChatModels>().ListAsync(ct)).FirstOrDefault(m => m.Name == model);
+            if (ThinkingPresets.TemplateKwargs(ThinkingPresets.For(known, scope.ServiceProvider.GetRequiredService<IOptionsMonitor<ChatOptions>>().CurrentValue).Level) is { } own && known is not null)
+            {
+                request["chat_template_kwargs"] = own;
+            }
+        }
         var watch = Stopwatch.StartNew();
         int? first = null;
         var text = new StringBuilder();

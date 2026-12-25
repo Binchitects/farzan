@@ -35,6 +35,10 @@ public sealed class RemoteModel
     public bool Vision { get; set; }
     public bool Tools { get; set; } = true;
     public bool Thinking { get; set; }
+    /// <summary>What the model's own record says its thinking level is when nobody asks; null: it says nothing.</summary>
+    public string? ThinkingDefault { get; set; }
+    /// <summary>The level an admin set for this model; it wins over <see cref="ThinkingDefault"/>; null: not set.</summary>
+    public string? ThinkingLevel { get; set; }
     /// <summary>Requests it serves at once (its parallel slots); null: not said. With other servers of the same model, the gateway sends it no more.</summary>
     public int? Parallel { get; set; }
     /// <summary>Per million tokens; null: the default price (Settings → Prices).</summary>
