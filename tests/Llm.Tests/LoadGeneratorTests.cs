@@ -4,10 +4,18 @@ using Llm.Api.Load;
 
 namespace Llm.Tests;
 
+/// <summary>A wait that fails rather than hangs.</summary>
+internal static class Soon
+{
+    public static Task S(this Task task) => task.WaitAsync(TimeSpan.FromSeconds(60));
+}
+
 /// <summary>The load generator against an OpenAI-style server on a real socket, its time a clock the test moves.</summary>
 public sealed class LoadGeneratorTests
 {
     private static readonly TimeSpan Thinking = TimeSpan.FromSeconds(1000);
+    private static readonly TimeSpan StepTime = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Watching = TimeSpan.FromSeconds(1);
 
     private static LoadParams Ramp(int start, int step, int max) => new()
     {
@@ -30,21 +38,24 @@ public sealed class LoadGeneratorTests
         var run = generator.RunAsync(Ramp(4, 4, 8), s => { steps.Add(s); ended[steps.Count - 1].SetResult(); return Task.CompletedTask; }, CancellationToken.None);
 
         // Step one: four users ask at once, the answers come after half a second.
-        await server.HeldAsync(4);
+        await server.HeldAsync(4).S();
         Assert.Equal(4, server.InFlight);
         clock.Advance(TimeSpan.FromMilliseconds(500));
         server.Release();
-        await clock.TimersAsync(Thinking, 4);
+        await clock.TimersAsync(Thinking, 4).S();
+        // The step's own time (10 s) is a timer too: made before time moves past it.
+        await clock.TimersAsync(StepTime, 1).S();
         clock.Advance(TimeSpan.FromSeconds(10));
-        await ended[0].Task;
+        await ended[0].Task.S();
 
         // Step two: eight, held at once, answered after 700 ms.
-        await server.HeldAsync(8);
+        await server.HeldAsync(8).S();
         clock.Advance(TimeSpan.FromMilliseconds(700));
         server.Release();
-        await clock.TimersAsync(Thinking, 12);
+        await clock.TimersAsync(Thinking, 12).S();
+        await clock.TimersAsync(StepTime, 2).S();
         clock.Advance(TimeSpan.FromSeconds(10));
-        await run;
+        await run.S();
 
         Assert.Equal([4, 8], steps.Select(s => s.Users));
         Assert.Equal(8, server.Peak);
@@ -71,10 +82,11 @@ public sealed class LoadGeneratorTests
         var steps = new List<StepResult>();
         var run = generator.RunAsync(Ramp(25, 5, 60), s => { steps.Add(s); return Task.CompletedTask; }, CancellationToken.None);
         // Every user asks once, is refused, and thinks.
-        await clock.TimersAsync(Thinking, 25);
-        // The watch looks each second.
+        await clock.TimersAsync(Thinking, 25).S();
+        // The watch looks each second: its timer exists before time moves.
+        await clock.TimersAsync(Watching, 1).S();
         clock.Advance(TimeSpan.FromSeconds(2));
-        await run;
+        await run.S();
 
         var step = Assert.Single(steps);
         Assert.True(step.StoppedEarly);
@@ -94,11 +106,12 @@ public sealed class LoadGeneratorTests
         var (generator, clock) = Make(server, 3);
         var steps = new List<StepResult>();
         var run = generator.RunAsync(Ramp(3, 1, 3), s => { steps.Add(s); return Task.CompletedTask; }, CancellationToken.None);
-        await server.HeldAsync(3);
+        await server.HeldAsync(3).S();
+        await clock.TimersAsync(StepTime, 1).S();
         // The step ends at 10 s; the answers on their way have 60 s each, and the server holds them.
         clock.Advance(TimeSpan.FromSeconds(10));
         clock.Advance(TimeSpan.FromSeconds(60));
-        await run;
+        await run.S();
         var step = Assert.Single(steps);
         Assert.Equal(3, step.Errors);
         Assert.Equal(3, step.ErrorKinds["timeout"]);
@@ -106,11 +119,11 @@ public sealed class LoadGeneratorTests
         using var stop = new CancellationTokenSource();
         var (generator2, _) = Make(server, 3);
         var stopped = generator2.RunAsync(Ramp(3, 1, 3), _ => Task.CompletedTask, stop.Token);
-        await server.HeldAsync(3);
+        await server.HeldAsync(3).S();
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopped);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopped.S());
         // What was on its way is hung up on at once: the server holds none.
-        await server.HeldAsync(0);
+        await server.DrainedAsync().S();
         server.Holding = false;
         server.Release();
     }
@@ -123,11 +136,12 @@ public sealed class LoadGeneratorTests
         var steps = new List<StepResult>();
         var p = Ramp(2, 1, 2) with { Stream = false };
         var run = generator.RunAsync(p, s => { steps.Add(s); return Task.CompletedTask; }, CancellationToken.None);
-        await server.HeldAsync(2);
+        await server.HeldAsync(2).S();
         server.Release();
-        await clock.TimersAsync(Thinking, 2);
+        await clock.TimersAsync(Thinking, 2).S();
+        await clock.TimersAsync(StepTime, 1).S();
         clock.Advance(TimeSpan.FromSeconds(10));
-        await run;
+        await run.S();
         Assert.Equal(10, steps[0].OutputTokens);
         Assert.Equal(2, steps[0].Ok);
     }
@@ -145,12 +159,13 @@ public sealed class LoadGeneratorTests
         var ended = new TaskCompletionSource();
         var p = Ramp(1024, 1, 1024) with { StepSeconds = 10 };
         var run = generator.RunAsync(p, s => { steps.Add(s); ended.SetResult(); return Task.CompletedTask; }, CancellationToken.None);
-        await server.HeldAsync(1024);
+        await server.HeldAsync(1024).S();
         clock.Advance(TimeSpan.FromSeconds(1));
         server.Release();
-        await clock.TimersAsync(Thinking, 1024);
+        await clock.TimersAsync(Thinking, 1024).S();
+        await clock.TimersAsync(StepTime, 1).S();
         clock.Advance(TimeSpan.FromSeconds(10));
-        await run;
+        await run.S();
         var step = Assert.Single(steps);
         Assert.Equal(1024, server.Peak);
         Assert.Equal(1024, step.PeakInFlight);
@@ -194,7 +209,11 @@ public sealed class LoadArithmeticTests
     [Fact]
     public void The_ramp_is_start_then_step_more_up_to_the_most_and_what_cannot_run_is_said()
     {
-        Assert.Equal([1, 5, 9], new LoadParams { StartUsers = 1, StepUsers = 4, MaxUsers = 10 }.Steps());
+        Assert.Equal([1, 5, 9, 10], new LoadParams { StartUsers = 1, StepUsers = 4, MaxUsers = 10 }.Steps());
+        Assert.Equal([1, 5, 9], new LoadParams { StartUsers = 1, StepUsers = 4, MaxUsers = 9 }.Steps());
+        // The default ramp, and one up to 1024 by 16s from 1009 on, reach the most.
+        Assert.Equal(32, new LoadParams().Steps()[^1]);
+        Assert.Equal(1024, new LoadParams { StartUsers = 1, StepUsers = 16, MaxUsers = 1024 }.Steps()[^1]);
         Assert.Null(new LoadParams { StartUsers = 16, StepUsers = 16, MaxUsers = 1024 }.Problem());
         Assert.Contains("1024", new LoadParams { MaxUsers = 2000 }.Problem(), StringComparison.Ordinal);
         Assert.Contains("steps", new LoadParams { StartUsers = 1, StepUsers = 1, MaxUsers = 200 }.Problem(), StringComparison.Ordinal);

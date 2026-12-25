@@ -3,7 +3,7 @@
 namespace Llm.Core.Models;
 
 /// <summary>
-/// A run of the model test bench (Admin → Models → Test): what a model can do (its capability, a set of tests each checked
+/// A run of the model test bench (Admin → Benchmarks → Quick test): what a model can do (its capability, a set of tests each checked
 /// by a rule) or how much at once (its capacity, answers at once raised until more do not make more), and how it went.
 /// </summary>
 public sealed class ModelBenchRun

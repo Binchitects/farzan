@@ -171,8 +171,8 @@ public sealed partial class ScorecardMeasure(AppDbContext db, PromDatasource pro
             gates.Add(new Gate(KpiCatalog.Safety, $"{r.Model} failed {r.CriticalFailed} critical guardrail {(r.CriticalFailed == 1 ? "test" : "tests")} ({r.BenchmarkKey})."));
         }
 
-        // Load tests: the users each model carried within the limits its latest test of the four weeks was started with.
-        var loaded = (await db.LoadRuns.AsNoTracking().Where(r => r.Status == LoadRun.Done && r.FinishedAt >= since && r.FinishedAt < until)
+        // Load tests (asked as people ask, through the gateway; an engine copy asked straight is not the model): the users each model carried within the limits its latest test of the four weeks was started with.
+        var loaded = (await db.LoadRuns.AsNoTracking().Where(r => r.Status == LoadRun.Done && r.Target == "gateway" && r.FinishedAt >= since && r.FinishedAt < until)
                 .Select(r => new { r.Model, r.FinishedAt, r.KneeUsers }).ToListAsync(ct))
             .GroupBy(r => r.Model).Select(x => x.OrderByDescending(r => r.FinishedAt).First()).ToList();
         if (loaded.Count > 0)

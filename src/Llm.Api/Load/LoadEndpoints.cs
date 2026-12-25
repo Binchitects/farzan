@@ -57,6 +57,11 @@ public static class LoadEndpoints
         {
             return (null, target, null, AuthEndpoints.Problem(400, "stream", "The gateway always streams an answer: to ask without streaming, ask an engine straight."));
         }
+        if (target == LoadTargets.Gateway && p.MaxUsers > LoadParams.MostUsersThroughGateway)
+        {
+            return (null, target, null, AuthEndpoints.Problem(400, "users",
+                $"Through the gateway each answer is booked in the ledger, and that shares the app's database with everyone: at most {LoadParams.MostUsersThroughGateway} users. To ask more, ask an engine straight."));
+        }
         var (route, why) = await LoadRunner.ResolveAsync(gateway, model, target, ct);
         return route is null ? (null, target, null, AuthEndpoints.Problem(400, "model", why!)) : (p, target, route, null);
     }
@@ -84,13 +89,17 @@ public static class LoadEndpoints
         {
             return AuthEndpoints.Problem(409, "confirm", $"This test is big: {string.Join(" ", estimate.Reasons)} Confirm that it may run against {body.Model}.");
         }
-        await runner.ReapAsync(db, ct);
-        if (await db.LoadRuns.AnyAsync(r => r.Status == LoadRun.Running, ct))
+        // A benchmark run holds the GPUs as people do: a load test does not go beside it.
+        if (await db.BenchmarkRuns.AnyAsync(r => r.Status == BenchmarkRun.Running, ct))
         {
-            return AuthEndpoints.Problem(409, "running", "A load test is running: stop it, or wait for it to end.");
+            return AuthEndpoints.Problem(409, "benchmark", "A benchmark run is running: wait for it to end, or stop it.");
         }
         var me = (await users.GetUserAsync(principal))!;
         var id = await runner.StartAsync(body.Model!.Trim(), target, p!, estimate, route!, me.Id, me.Email!, ct);
+        if (id is null)
+        {
+            return AuthEndpoints.Problem(409, "running", "A load test is running: stop it, or wait for it to end.");
+        }
         await audit.WriteAsync("loadtest.started", body.Model, detail: $"{estimate.PeakUsers} users, {estimate.Steps.Count} steps, {target}");
         return Results.Accepted($"/api/admin/benchmarks/load/runs/{id}", new { id });
     }

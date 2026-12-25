@@ -89,6 +89,7 @@ export function LoadTestPanel() {
   })
   const [model, setModel] = useState('')
   const [target, setTarget] = useState<'gateway' | 'engine'>('gateway')
+  const [copy, setCopy] = useState('')
   const [form, setForm] = useState<Form>(initial)
   const [review, setReview] = useState<{ estimate: Estimate; confirmed: boolean } | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
@@ -99,7 +100,8 @@ export function LoadTestPanel() {
   const percentileId = useId()
   const chat = (models.data?.models ?? []).filter((m) => m.mode === 'chat').map((m) => m.name)
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const body = (confirmed: boolean) => ({ model, target, confirm: confirmed, parameters: { ...toParameters(form), stream: target === 'gateway' ? true : form.stream } })
+  const asked = target === 'engine' && Number(copy) >= 1 ? `${model}@${Number(copy)}` : model
+  const body = (confirmed: boolean) => ({ model: asked, target, confirm: confirmed, parameters: { ...toParameters(form), stream: target === 'gateway' ? true : form.stream } })
 
   const estimate = useMutation({
     mutationFn: () => api<Estimate>('/api/admin/benchmarks/load/estimate', { body: body(false) }),
@@ -156,7 +158,11 @@ export function LoadTestPanel() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">A copy of a model of several copies is its name and @1, @2 …</p>
+                {target === 'engine' && (
+                  <Field label="Copy" hint="A model of several copies is asked one copy at a time: its number (1, 2 …). Leave empty for a model with one.">
+                    <Input type="number" min={1} value={copy} onChange={(e) => setCopy(e.target.value)} />
+                  </Field>
+                )}
               </div>
               <div className="grid gap-1.5">
                 <span id={targetId} className="text-sm font-medium">Ask</span>
@@ -170,7 +176,7 @@ export function LoadTestPanel() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  {target === 'gateway' ? 'Booked in the ledger, tagged benchmark, and held back when the engine is busy, as for anyone.' : 'Past the gateway: the engine alone, not booked. One copy of the model.'}
+                  {target === 'gateway' ? 'Booked in the ledger, tagged benchmark, and held back when the engine is busy, as for anyone. At most 128 users: the bookings share the app\'s database.' : 'Past the gateway: the engine alone, not booked. One copy of the model.'}
                 </p>
               </div>
             </div>
@@ -316,7 +322,7 @@ export function LoadTestPanel() {
         <Dialog open onOpenChange={(o) => !o && setReview(null)}>
           <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Start this load test on {model}?</DialogTitle>
+              <DialogTitle>Start this load test on {asked}?</DialogTitle>
               <DialogDescription>What it would take, before anything is asked.</DialogDescription>
             </DialogHeader>
             <ul className="grid gap-1 text-sm" aria-label="What it would take">
@@ -335,7 +341,7 @@ export function LoadTestPanel() {
               <label className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
                 <Checkbox className="mt-0.5" checked={review.confirmed} onCheckedChange={(on) => setReview({ ...review, confirmed: on === true })} />
                 <span>
-                  This is a big test: {review.estimate.reasons.join(' ')} I confirm it may run against {model}, and that it may slow the answers for everyone who uses it meanwhile.
+                  This is a big test: {review.estimate.reasons.join(' ')} I confirm it may run against {asked}, and that it may slow the answers for everyone who uses it meanwhile.
                 </span>
               </label>
             )}

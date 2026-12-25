@@ -75,10 +75,11 @@ export function kneeOf(steps: LoadStep[], latencyMs: number, errorLimit: number,
   return users
 }
 
-/** The users of each step: start, then step more each time, up to the most. */
+/** The users of each step: start, then step more each time, and the most as the last. */
 export function rampOf(p: Pick<LoadParameters, 'startUsers' | 'stepUsers' | 'maxUsers'>): number[] {
   const steps: number[] = []
   for (let u = p.startUsers; u <= p.maxUsers && steps.length <= 64; u += Math.max(1, p.stepUsers)) steps.push(u)
+  if (steps.length > 0 && steps[steps.length - 1]! < p.maxUsers && steps.length <= 64) steps.push(p.maxUsers)
   return steps
 }
 

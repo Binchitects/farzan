@@ -487,7 +487,7 @@ public static class IdentityWiring
         services.AddSingleton<Reports.UsageWatch>();
         services.AddSingleton<Reports.UsageOnSave>();
         services.AddHostedService<Reports.UsageWatchStart>();
-        // The model test bench (Admin → Models → Test): its runs go on in the background.
+        // The quick test (Admin → Benchmarks → Quick test): its runs go on in the background.
         services.AddSingleton<Models.ModelBench>();
         services.AddSingleton<Benchmarks.BenchmarkRunner>();
         services.AddHostedService(sp => sp.GetRequiredService<Benchmarks.BenchmarkRunner>());

@@ -28,7 +28,9 @@ describe('the knee', () => {
 
 describe('the ramp and the words', () => {
   it('goes from the start by the step up to the most', () => {
-    expect(rampOf({ startUsers: 1, stepUsers: 4, maxUsers: 10 })).toEqual([1, 5, 9])
+    expect(rampOf({ startUsers: 1, stepUsers: 4, maxUsers: 10 })).toEqual([1, 5, 9, 10])
+    expect(rampOf({ startUsers: 16, stepUsers: 16, maxUsers: 1024 }).at(-1)).toBe(1024)
+    expect(rampOf({ startUsers: 1, stepUsers: 4, maxUsers: 9 })).toEqual([1, 5, 9])
   })
   it('says times and error kinds plainly', () => {
     expect(ms(null)).toBe('—')

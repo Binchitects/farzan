@@ -22,6 +22,7 @@ public sealed class FakeOpenAi : IAsyncDisposable
     private readonly object _lock = new();
     private TaskCompletionSource _gate = New();
     private readonly List<(int Count, TaskCompletionSource Reached)> _waiters = [];
+    private readonly List<TaskCompletionSource> _drained = [];
     private int _inFlight;
 
     private FakeOpenAi(WebApplication app, string url)
@@ -75,6 +76,21 @@ public sealed class FakeOpenAi : IAsyncDisposable
             var w = (Count: count, Reached: New());
             _waiters.Add(w);
             return w.Reached.Task;
+        }
+    }
+
+    /// <summary>Completes when no answer is held (all that were on their way ended or were hung up on).</summary>
+    public Task DrainedAsync()
+    {
+        lock (_lock)
+        {
+            if (_inFlight == 0)
+            {
+                return Task.CompletedTask;
+            }
+            var drained = New();
+            _drained.Add(drained);
+            return drained.Task;
         }
     }
 
@@ -149,6 +165,14 @@ public sealed class FakeOpenAi : IAsyncDisposable
             lock (_lock)
             {
                 _inFlight--;
+                if (_inFlight == 0)
+                {
+                    foreach (var w in _drained)
+                    {
+                        w.TrySetResult();
+                    }
+                    _drained.Clear();
+                }
             }
         }
     }

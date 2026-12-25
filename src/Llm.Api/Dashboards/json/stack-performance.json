@@ -78,7 +78,7 @@
     {
       "type": "stat",
       "title": "Capacity (tokens a second)",
-      "description": "The loaded models' capacity as their test bench measured it (Admin → Models → a model → Test → Capacity): the most tokens a second each made, added up. A loaded model not yet tested is not in it (see Not tested).",
+      "description": "The loaded models' capacity as a quick test or a load test measured it (Admin → Benchmarks): the most tokens a second each made, added up. A loaded model not yet tested is not in it (see Not tested).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -129,7 +129,7 @@
               }
             ]
           },
-          "noValue": "Not tested: Admin → Models → Test"
+          "noValue": "Not tested: Admin → Benchmarks"
         },
         "overrides": []
       },

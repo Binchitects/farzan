@@ -75,14 +75,14 @@ public static class LineMetrics
     }
 
     /// <summary>
-    /// For each loaded model: its capacity as its test bench measured it (tokens a second at its best, and with how many
+    /// For each loaded model: its capacity as a quick test or a load test measured it (Admin → Benchmarks) (tokens a second at its best, and with how many
     /// answers at once), for a model tested; and its share of each GPU it is on (its bytes there of its bytes on GPUs), so a
     /// model's tokens are told per GPU on the dashboards: <c>sum by (gpu) (rate * on (model) group_right arena_model_gpu_share)</c>.
     /// </summary>
     public static string RenderCapacity(Models.EngineState engine, IReadOnlyDictionary<string, Models.MeasuredCapacity> measured)
     {
         var sb = new StringBuilder();
-        sb.Append("# HELP arena_model_capacity_tokens_per_second The most tokens a second a loaded model made in its test bench's capacity test.\n# TYPE arena_model_capacity_tokens_per_second gauge\n");
+        sb.Append("# HELP arena_model_capacity_tokens_per_second The most tokens a second a loaded model made in its latest quick test's capacity or load test.\n# TYPE arena_model_capacity_tokens_per_second gauge\n");
         var loaded = engine.Now.Models.Where(m => m.Status == "loaded").Select(m => m.Name).Order(StringComparer.Ordinal).ToList();
         foreach (var m in loaded.Where(measured.ContainsKey))
         {

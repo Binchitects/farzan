@@ -23,7 +23,7 @@ public sealed record BenchTest(string Id, string Title, string Skill, Func<int, 
     JsonArray? Tools = null, int MaxTokens = 512);
 
 /// <summary>
-/// The model test bench, for every model: a chat model's (of this stack, another server or the gateway's) capability (a set of tests, each checked by a rule, no judge model: arithmetic, following
+/// The quick test (Admin → Benchmarks), for every model: a chat model's (of this stack, another server or the gateway's) capability (a set of tests, each checked by a rule, no judge model: arithmetic, following
 /// an instruction, logic, JSON, a tool call, a fact found in a long text, Persian, code) and its capacity (answers at once,
 /// 1, 2, 4… raised until more do not make more, or answers fail or wait too long: the tokens a second all together and each
 /// answer's, and the wait for the first token). Through the app's own gateway as the admin who runs it, as any request.

@@ -62,8 +62,8 @@ public sealed class ModelCapacity(IServiceScopeFactory scopes, TimeProvider cloc
                     Newer(known, r.Model, new MeasuredCapacity(tps, best["atOnce"]?.GetValue<int>() ?? 1, r.FinishedAt ?? clock.GetUtcNow()));
                 }
             }
-            // A load test's best step (the most tokens a second all together, and with how many users).
-            var loads = await db.LoadRuns.AsNoTracking().Where(r => r.Status == LoadRun.Done && r.PeakTokensPerSecond > 0 && r.PeakUsers != null)
+            // A load test's best step (through the gateway: the whole model, not one copy asked straight) (the most tokens a second all together, and with how many users).
+            var loads = await db.LoadRuns.AsNoTracking().Where(r => r.Status == LoadRun.Done && r.Target == "gateway" && r.PeakTokensPerSecond > 0 && r.PeakUsers != null)
                 .OrderByDescending(r => r.FinishedAt).Select(r => new { r.Model, r.PeakTokensPerSecond, r.PeakUsers, r.FinishedAt }).Take(500).ToListAsync(ct);
             foreach (var r in loads)
             {

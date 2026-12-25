@@ -47,7 +47,7 @@ public sealed class StackProbe(HardwareProbe hardware, EngineClient engine, stri
 /// own limits, never the browser). A run is kept as each step ends; it never goes on after the app stopped (what an admin
 /// confirmed was one run), and Stop cancels it at once, this copy of the app or another.
 /// </summary>
-public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider clock, ILogger<LoadRunner> logger) : IHostedService
+public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider clock, ILogger<LoadRunner> logger) : IHostedService, IDisposable
 {
     /// <summary>A run whose beat is older than this belongs to no live process.</summary>
     public static readonly TimeSpan Stale = TimeSpan.FromSeconds(30);
@@ -55,6 +55,8 @@ public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider
     private static readonly TimeSpan Beat = TimeSpan.FromSeconds(5);
     private readonly ConcurrentDictionary<Guid, (CancellationTokenSource Cancel, Task Work)> _live = new();
     private bool _stopping;
+
+    public void Dispose() => _starting.Dispose();
 
     public Task Finished(Guid id) => _live.TryGetValue(id, out var l) ? l.Work : Task.CompletedTask;
 
@@ -116,11 +118,31 @@ public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider
             : (routes[0], null);
     }
 
-    /// <summary>Starts a run in the background; its id.</summary>
-    public async Task<Guid> StartAsync(string model, string target, LoadParams p, LoadEstimate estimate, Deployment route, Guid? byId, string byEmail, CancellationToken ct)
+    private readonly SemaphoreSlim _starting = new(1, 1);
+
+    /// <summary>Starts a run in the background; its id, or null when one is running already (checked and started together, so two requests do not both start).</summary>
+    public async Task<Guid?> StartAsync(string model, string target, LoadParams p, LoadEstimate estimate, Deployment route, Guid? byId, string byEmail, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await _starting.WaitAsync(ct);
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await ReapAsync(db, ct);
+            if (await db.LoadRuns.AnyAsync(r => r.Status == LoadRun.Running, ct))
+            {
+                return null;
+            }
+            return await StartRunAsync(db, model, target, p, estimate, route, byId, byEmail, ct);
+        }
+        finally
+        {
+            _starting.Release();
+        }
+    }
+
+    private async Task<Guid> StartRunAsync(AppDbContext db, string model, string target, LoadParams p, LoadEstimate estimate, Deployment route, Guid? byId, string byEmail, CancellationToken ct)
+    {
         var run = new LoadRun
         {
             Model = model, Target = target, Parameters = JsonSerializer.Serialize(p, Json), Preflight = JsonSerializer.Serialize(estimate, Json), ById = byId, ByEmail = byEmail,
@@ -163,7 +185,8 @@ public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider
             else
             {
                 var key = route.EngineKey ? scope.ServiceProvider.GetRequiredService<IOptions<EngineOptions>>().Value.ApiKey : route.Key;
-                var http = new HttpLoadTarget(route.BaseUrl, route.Model, key, route.VerifyTls != false, p.MaxUsers);
+                var ca = scope.ServiceProvider.GetRequiredService<Llm.Api.Operations.CompanyCa>();
+                var http = new HttpLoadTarget(route.BaseUrl, route.Model, key, route.VerifyTls != false, p.MaxUsers, ca.Trusts);
                 owned = http;
                 load = http;
             }

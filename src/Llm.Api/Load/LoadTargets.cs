@@ -80,7 +80,7 @@ public sealed class HttpLoadTarget : ILoadTarget, IDisposable
     private readonly string _url;
     private readonly string _model;
 
-    public HttpLoadTarget(string baseUrl, string model, string? key, bool verifyTls, int connections)
+    public HttpLoadTarget(string baseUrl, string model, string? key, bool verifyTls, int connections, Func<System.Security.Cryptography.X509Certificates.X509Certificate?, System.Net.Security.SslPolicyErrors, bool>? trusts = null)
     {
         var handler = new SocketsHttpHandler
         {
@@ -92,6 +92,11 @@ public sealed class HttpLoadTarget : ILoadTarget, IDisposable
 #pragma warning disable CA5359 // A server the admin chose not to check (Admin → Servers: Check the certificate off).
             handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
 #pragma warning restore CA5359
+        }
+        else if (trusts is not null)
+        {
+            // The system's CAs and the company's, as every other client of the app.
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) => trusts(certificate, errors);
         }
         _client = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestVersion = HttpVersion.Version11, DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower };
         if (key is { Length: > 0 })

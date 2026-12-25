@@ -51,7 +51,7 @@ the gateway or an engine straight, and set the ramp.
 
 | Setting | Meaning |
 |---|---|
-| Start with, Add each step, Up to | The users of the first step, how many more each step adds, and the most (at most **1024**, at most 64 steps). |
+| Start with, Add each step, Up to | The users of the first step, how many more each step adds, and the most (at most **1024**, at most 64 steps). The last step is always the most: 1, +4, up to 10 asks 1, 5, 9 and 10. |
 | Seconds a step | How long each step holds its users. |
 | Think time | What a user waits between an answer and the next question. |
 | Prompts, prompt length | Short questions, stories (long answers) or code, about so many tokens long. Every prompt begins with its own number, so no engine answers one from another's cache. |
@@ -61,12 +61,18 @@ the gateway or an engine straight, and set the ramp.
 | Stop a step at errors | When this share of a step's answers are errors, the step ends at once and the ramp ends with it (weighed once a step has 20 answers). |
 | Knee limits | The latency (the middle, p95 or p99) and the error rate the knee is measured by. |
 
-**Ask through the gateway** goes the way people's chats go: booked in the
+**Through the gateway** goes the way people's chats go: booked in the
 request ledger with the tag `benchmark` (so it does not count as use, and not
 in the scorecard's answered requests), held back when the engine is busy, and
-always streamed. **Straight to the engine** goes past the gateway to one copy
-of the model (a pool's copies are NAME@1, NAME@2 …; the key is sent, never
-shown or kept); it is not booked, and it can ask without streaming.
+always streamed. Every answer is a line in the ledger, written to the
+database the whole app shares, so a test through the gateway has **at most
+128 users**; the service refuses more. **Straight to the engine** goes past
+the gateway to the address of one copy of the model (a model of several
+copies: give the copy's number, so NAME@1, NAME@2 …; a model of another GPU
+server too). The key is sent, never shown or kept, and the company's CAs are
+trusted as for any server. It is not booked, it can ask without streaming, and
+it is the way to the high user counts. "Endpoint" here means a model's own
+route (an engine's, or a remote server's), not a free address.
 
 ### Before it starts
 
@@ -82,7 +88,7 @@ open files it needs. Nothing is asked until you press **Start**.
   refuses a test the limit cannot hold, saying what to raise (the service's
   `ulimit` for open files, `nofile`, to at least the number shown). Docker and
   Kubernetes set it per container.
-- One load test runs at a time. It runs in the service (async, a task for each
+- One load test runs at a time, and not beside a benchmark run (both hold the GPUs). It runs in the service (async, a task for each
   user, its own pool of connections with one for each user), not in your
   browser: closing the page does not stop it.
 - **Stop** works at any moment, from the list or the test's page. It cuts the
@@ -105,9 +111,14 @@ moves, with no new test. Tick two to four tests in the list to put their
 curves side by side: before and after a change, one engine against another.
 
 The knee and the best step (most tokens a second, and with how many users) are
-kept with the test. The dashboards' capacity of a model is its latest of those
-or the quick test's; the scorecard's **Users a model carries** is each model's
-latest load test of four weeks.
+kept with the test. Tokens a second is the answers' tokens over the step's
+time, with the wait for the last answers (so a step of short time and long
+answers reads low). Tests through the gateway count as the model's: the
+dashboards' capacity of a model is its latest of those or the quick test's;
+the scorecard's **Users a model carries** is each model's latest load test of
+four weeks through the gateway. A copy asked straight is not the model, and
+counts to neither. Until a first load test is run, the scorecard has no number
+for it, and the Platform domain is scored on what it has.
 
 ## Quick test
 

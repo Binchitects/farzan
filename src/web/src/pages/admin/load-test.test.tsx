@@ -105,9 +105,11 @@ describe('load test', () => {
     await userEvent.click(stream)
     await userEvent.click(screen.getByRole('combobox', { name: 'Model' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Big' }))
+    // A model of several copies: one copy is asked.
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Copy' }), '2')
     await userEvent.click(screen.getByRole('button', { name: /Review and start/ }))
-    await screen.findByRole('dialog', { name: 'Start this load test on Big?' })
-    expect(calls.find((c) => c.path === '/api/admin/benchmarks/load/estimate')?.body).toMatchObject({ target: 'engine', parameters: { stream: false } })
+    await screen.findByRole('dialog', { name: 'Start this load test on Big@2?' })
+    expect(calls.find((c) => c.path === '/api/admin/benchmarks/load/estimate')?.body).toMatchObject({ model: 'Big@2', target: 'engine', parameters: { stream: false } })
   })
 
   it('lists the tests, stops a running one at once, and opens one with its curves, knee and every step', async () => {

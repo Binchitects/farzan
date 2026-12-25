@@ -10,6 +10,11 @@ public sealed record LoadParams
 {
     public const int MostUsers = 1024;
     public const int MostSteps = 64;
+    /// <summary>
+    /// Through the gateway each answer is booked in the ledger, and those writes share the app's database connections (100 by
+    /// default) with everyone's requests: more users than this ask an engine straight.
+    /// </summary>
+    public const int MostUsersThroughGateway = 128;
 
     public int StartUsers { get; init; } = 1;
     public int StepUsers { get; init; } = 4;
@@ -35,13 +40,17 @@ public sealed record LoadParams
 
     public static readonly string[] PromptSets = ["questions", "stories", "code"];
 
-    /// <summary>The users of each step: start, then step more each time, up to the most.</summary>
+    /// <summary>The users of each step: start, then step more each time, and the most as the last (a ramp that does not land on it still reaches it).</summary>
     public IReadOnlyList<int> Steps()
     {
         var steps = new List<int>();
         for (long u = StartUsers; u <= MaxUsers && steps.Count <= MostSteps; u += Math.Max(1, StepUsers))
         {
             steps.Add((int)u);
+        }
+        if (steps.Count > 0 && steps[^1] < MaxUsers && steps.Count <= MostSteps)
+        {
+            steps.Add(MaxUsers);
         }
         return steps;
     }

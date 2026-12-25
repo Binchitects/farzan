@@ -14,6 +14,9 @@ public sealed class FakeGateway : IRoutesSource
     public List<GatewayModel> Models { get; } =
         [new("Qwen3.8-Flash-Next", 32768, 8192, Vision: false, Tools: true, Thinking: true, 0.20m, 0.02m, 0.80m)];
 
+    /// <summary>Where a model is really served, by name (a real socket a test started); the others are engine.test.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> Urls { get; } = new();
+
     public IEnumerable<Deployment> Routes()
     {
         List<GatewayModel> given;
@@ -43,7 +46,7 @@ public sealed class FakeGateway : IRoutesSource
             {
                 info["max_output_tokens"] = o;
             }
-            var litellm = new System.Text.Json.Nodes.JsonObject { ["model"] = "openai/" + m.Name, ["api_base"] = "http://engine.test/v1", ["api_key"] = "none" };
+            var litellm = new System.Text.Json.Nodes.JsonObject { ["model"] = "openai/" + m.Name, ["api_base"] = Urls.GetValueOrDefault(m.Name) ?? "http://engine.test/v1", ["api_key"] = "none" };
             if (m.InputPerMtok is { } i)
             {
                 litellm["input_cost_per_token"] = i / 1_000_000m;
@@ -58,7 +61,7 @@ public sealed class FakeGateway : IRoutesSource
             }
             yield return new Deployment
             {
-                Name = m.Name, Kind = Deployment.Remote, BaseUrl = "http://engine.test/v1", Model = m.Name, Mode = m.Mode, Info = info, Params = litellm, Fingerprint = "test:" + m.Name,
+                Name = m.Name, Kind = Deployment.Remote, BaseUrl = Urls.GetValueOrDefault(m.Name) ?? "http://engine.test/v1", Model = m.Name, Mode = m.Mode, Info = info, Params = litellm, Fingerprint = "test:" + m.Name,
                 Price = m.InputPerMtok is { } p ? new TokenPrice(p, m.CachedInputPerMtok ?? 0, m.OutputPerMtok ?? 0) : null,
             };
         }
