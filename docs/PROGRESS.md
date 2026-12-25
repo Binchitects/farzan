@@ -326,3 +326,21 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
 - **Reranker in the offline bundle (2026-12-24).** `airgap.sh` lists `reranker rerank/bge-reranker-v2-m3-Q8_0.gguf` (packed with `--models` and `--no-chat-models` when MODELS_DIR has it); `make-installer.sh` carries it
   like the embedding model but optional (MANIFEST `reranker: packed | not on this host | left out`). Tests: `test_airgap.py`, `EmbedModelTests` in `test_installer.py`. The installer does not warn when a host lacks it (the service just waits). The bundle gets 636 MB larger when it is there. The full `test_installer.py` run on a loaded host (load ~22) failed 6 interrupted-upgrade tests
   by timing; each passes alone (pre-existing sensitivity, not fixed here).
+
+## 8.13.1 item 3: the benchmark catalog and the README model list (2026-12-25)
+
+- **What.** `benchmarks/<pack>/<benchmark>.yaml`: 104 manifests in 13 packs, each with the status `runs`, `convertible`,
+  `needs-harness` or `external-score-only` and facts read on 2026-12-25 (licence and size from Hugging Face's and GitHub's APIs,
+  the Artificial Analysis Intelligence Index v5.1.1 from its methodology page). Not a bundle format: nothing in the C# app reads them.
+  `tools/benchmark-catalog.py` (check, `--write` the page `docs/benchmark-catalog.md`, `build --out` one zip a pack),
+  test `tests/deploy/test_benchmark_catalog.py`. Manual page added in `manual.ts`.
+- **Runners.** `tools/public-benchmarks.py` gained mmlu-pro, mmlu-redux, gpqa-diamond, aime, math, arc-challenge, truthfulqa,
+  mgsm, global-mmlu-lite, simpleqa, omni-math. Proof: stand-in rows in the datasets' shapes (`tests/fixtures/public-benchmarks`),
+  committed bundles and reference answers, `tests/deploy/test_public_benchmarks.py` and `PublicBenchmarkTests` (C#, Arena's real
+  scorers: the right answer passes, "No idea." fails; ran 34 tests green with `./tools/dn test`).
+- **Models.** README "Models" table between `<!-- models:start/end -->`, from `tools/model-catalog.json`; `tools/model-catalog.py`
+  fails when the code (MediaModels.cs, Models3d.cs, MODEL in .env.example and the Helm values), the catalog and the README differ;
+  `--refresh` re-reads licences and sizes from Hugging Face. Test `tests/deploy/test_model_catalog.py`. No scores: none measured.
+- **Changelog lines.** In `## v8.13.1` of CHANGELOG.md (three bullets, written by this session as asked).
+- **Not done, on purpose.** No dataset was downloaded (metadata and one methodology page only). Nothing stores an external score
+  in Admin → Benchmarks: the catalog says to type it as a scorecard KPI. The C# app does not read the catalog.

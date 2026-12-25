@@ -15,6 +15,13 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.13.1
+
+### :sparkles: New features & Enhancements
+- **Benchmark catalog.** `benchmarks/` holds a manifest for each of 104 known public benchmarks in 13 packs (knowledge, math, code, agents, instructions and long context, vision, safety, multilingual, embeddings, speech, image and video, preference, and the Artificial Analysis Intelligence Index with the evaluations it runs): task, metric, source, licence, size, harness, and what running it needs. Each says whether Arena runs it (`runs`), could grade it once a converter is written (`convertible`), lacks something to run it (`needs-harness`: SWE-bench and its family, Terminal-Bench, tau-bench, GAIA, OSWorld, BFCL, images, audio, pairwise judging) or can only cite a score (`external-score-only`: AA-Briefcase and the other Artificial Analysis private evaluations, Chatbot Arena Elo). New manual page "Benchmark catalog"; `tools/benchmark-catalog.py` checks the manifests and the page and writes one release zip for each pack.
+- `tools/public-benchmarks.py` makes bundles of 11 more sets (MMLU-Pro, MMLU-Redux 2.0, GPQA Diamond, AIME, MATH-500 and other boxed-answer maths, ARC-Challenge, TruthfulQA, MGSM, Global-MMLU-Lite, SimpleQA, Omni-MATH), reads JSON, JSONL, CSV, TSV and Parquet, a file or a folder, and each set is checked with Arena's own scorers and a stand-in model.
+- README: a table of the Hugging Face models Arena fetches (repository, size, licence, task), kept equal to the code by `tools/model-catalog.py` and a test.
+
 ## v8.13.0 (2026-12-24)
 
 ### :rocket: Epics and highlights

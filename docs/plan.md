@@ -1055,7 +1055,8 @@ archive failed its SHA-256 check three times through the proxy and once direct, 
   resolved in the results. Needs: a grader service allowed to run containers (the sandbox has none and no Docker
   socket is mounted today: a security decision), the images (30 GB prebuilt for the 500 tasks by Epoch AI's figure,
   120 GB of Docker disk by the SWE-bench guide), and hours per model. Start with a 25-task sample.
-- To decide: IFEval (instruction following, needs its own checkers), BigCodeBench, LiveCodeBench, Aider polyglot.
+- Done 2026-12-25 (8.13.1): the [benchmark catalog](benchmark-catalog.md), 104 benchmarks with what each needs; IFEval, BigCodeBench,
+  LiveCodeBench and Aider polyglot are `needs-harness` there, with the reason (checker packages, sandbox libraries, a stdin runner, Docker toolchains).
 
 **Decision pipelines (asked 2026-12-20; 8.11.0 waits for them).** Huge and live streams of logs and tasks
 (audit, forensics) analyzed and reported, as pipelines and as part of automations.
