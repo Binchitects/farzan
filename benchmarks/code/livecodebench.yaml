@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: livecodebench
+name: LiveCodeBench
+pack: code
+status: needs-harness
+summary: Competitive-programming problems from LeetCode, AtCoder and Codeforces, dated so a model's cut-off can
+  be excluded.
+task_type: code generation (stdin/stdout and functions)
+modality: text
+metric: pass@1
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/livecodebench/code_generation_lite
+  licence: CC (the card gives no version)
+  licence_from: dataset card on Hugging Face
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/LiveCodeBench/LiveCodeBench
+  upstream_licence: MIT
+  scorer: code
+  missing: a stdin/stdout test runner for the code scorer, and a choice of release (the set grows; each release
+    is another version); the repository holds every release (46 GB of storage in all), so measure before you download
+needs:
+- sandbox
+notes: 'Size not measured: take one release file.'
+sources:
+- https://huggingface.co/datasets/livecodebench/code_generation_lite
+checked: '2026-12-25'

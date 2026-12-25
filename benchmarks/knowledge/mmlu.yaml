@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmlu
+name: MMLU
+pack: knowledge
+status: runs
+summary: Multiple choice across 57 subjects, from law to anatomy.
+task_type: multiple choice (4 options)
+modality: text
+metric: accuracy of the letter
+tasks: 14042
+dataset:
+  url: https://github.com/hendrycks/test
+  licence: MIT
+  licence_from: repository licence on GitHub (hendrycks/test); the cais/mmlu card says MIT
+  download_bytes: 170000000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py mmlu
+  upstream: https://github.com/hendrycks/test
+  upstream_licence: MIT
+  scorer: regex
+needs: []
+notes: Arena's bundle is a fixed sample (10 tasks a subject, 570 in all) of the 14,042 test questions. data.tar
+  is about 170 MB (figure from docs/benchmarks.md, not re-measured).
+sources:
+- https://huggingface.co/datasets/cais/mmlu
+checked: '2026-12-25'

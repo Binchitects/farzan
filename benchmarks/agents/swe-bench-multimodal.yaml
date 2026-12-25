@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-bench-multimodal
+name: SWE-bench Multimodal (v2)
+pack: agents
+status: needs-harness
+summary: 480 test issues from JavaScript front-end repositories whose reports hold screenshots (100 more for development).
+task_type: repository issue resolution (a patch)
+modality: text
+metric: 'resolved: the share of tasks whose tests pass after the patch'
+tasks: 480
+dataset:
+  url: https://huggingface.co/datasets/SWE-bench/SWE-bench_Multimodal
+  licence: not stated on the card
+  licence_from: the dataset card states none; the code is MIT (SWE-bench/SWE-bench on GitHub)
+  download_bytes: 126000000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/SWE-bench/SWE-bench
+  upstream_licence: MIT
+  missing: 'an agent that works in a checkout of the repository (Code Arena''s loop could), and a grader that runs
+    each task''s tests in its own image: the sandbox has no containers and no Docker socket is mounted; the images
+    are about 30 GB for Verified by Epoch AI''s figure and the SWE-bench guide advises 120 GB of Docker disk; the
+    issues'' images must reach the model, which a bundle cannot carry'
+needs:
+- containers
+- agent loop
+- grader service
+notes: The README of SWE-bench/SWE-bench says (2026-09-01) that v2 is fully open source with 480 tasks for local
+  evaluation; the earlier release graded its test split through the maintainers' cloud tool.
+sources:
+- https://huggingface.co/datasets/SWE-bench/SWE-bench_Multimodal
+- https://github.com/SWE-bench/SWE-bench
+checked: '2026-12-25'

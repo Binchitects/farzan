@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmmlu
+name: MMMLU
+pack: multilingual
+status: convertible
+summary: OpenAI's human translation of MMLU's test set into 14 languages.
+task_type: multiple choice (4 options)
+modality: text
+metric: accuracy of the letter, by language
+tasks: 196588
+dataset:
+  url: https://huggingface.co/datasets/openai/MMMLU
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 124870000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  missing: 'a converter (the mmlu one reads A-D columns; MMMLU''s files use the same ones) and --limit: 14,042 questions
+    in each of 14 languages'
+needs: []
+notes: 14,042 questions in each of 14 languages (the dataset server counts twice as many rows; not reconciled here).
+sources:
+- https://huggingface.co/datasets/openai/MMMLU
+checked: '2026-12-25'

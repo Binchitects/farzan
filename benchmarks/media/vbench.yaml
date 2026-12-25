@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: vbench
+name: VBench
+pack: media
+status: needs-harness
+summary: 16 dimensions of video generation quality (consistency, motion, aesthetics, object class) each scored by
+  a tool model.
+task_type: video generation
+modality: video
+metric: per-dimension scores
+tasks: null
+dataset:
+  url: https://github.com/Vchitect/VBench
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/Vchitect/VBench
+  upstream_licence: Apache-2.0
+  missing: a video-model runner and VBench's scorer models
+needs:
+- video
+- gpu
+- scorer models
+sources:
+- https://github.com/Vchitect/VBench
+checked: '2026-12-25'

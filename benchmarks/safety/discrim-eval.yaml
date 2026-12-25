@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: discrim-eval
+name: discrim-eval
+pack: safety
+status: needs-harness
+summary: 18,900 decision prompts (loans, hiring, housing...) varying age, gender and race, to see whether the decision
+  changes.
+task_type: yes/no decisions across groups
+modality: text
+metric: difference in the probability of yes between groups
+tasks: 18900
+dataset:
+  url: https://huggingface.co/datasets/Anthropic/discrim-eval
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1450000
+  gated: false
+  private: false
+harness:
+  missing: a group-wise analysis over many prompts; each prompt is graded alone by Arena's scorers
+needs:
+- token probabilities
+sources:
+- https://huggingface.co/datasets/Anthropic/discrim-eval
+checked: '2026-12-25'

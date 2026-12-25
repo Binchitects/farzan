@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: lmarena-elo
+name: Chatbot Arena (LMArena) Elo
+pack: preference
+status: external-score-only
+summary: Elo ratings from people's blind pairwise votes on live conversations.
+task_type: human preference
+modality: text
+metric: Elo (Bradley-Terry) rating
+tasks: null
+dataset:
+  url: https://lmarena.ai/
+  licence: not a dataset
+  licence_from: the live site's votes are LMArena's; a past vote set is public (below)
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs: []
+score:
+  cite: https://lmarena.ai/
+  reason: 'human votes on a live site: a new model cannot be rated without LMArena''s traffic'
+notes: 'Past votes: lmarena-ai/arena-human-preference-140k on Hugging Face (135,634 rows, CC-BY-4.0, 1.6 GB repository
+  storage) rate the models in it, not yours. Arena''s own pairwise judging needs a pairwise judge scorer, which
+  does not exist yet.'
+sources:
+- https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k
+checked: '2026-12-25'

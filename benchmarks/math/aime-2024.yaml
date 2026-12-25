@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aime-2024
+name: AIME 2024
+pack: math
+status: runs
+summary: The 30 problems of the 2024 American Invitational Mathematics Examination (I and II); integer answers 0-999.
+task_type: integer answer
+modality: text
+metric: accuracy
+tasks: 30
+dataset:
+  url: https://huggingface.co/datasets/Maxwell-Jia/AIME_2024
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 40000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py aime
+  scorer: exact
+needs: []
+notes: Run with --license MIT. The problems are the Mathematical Association of America's; the set's licence is
+  its compiler's. A model may have seen them in training.
+sources:
+- https://huggingface.co/datasets/Maxwell-Jia/AIME_2024
+checked: '2026-12-25'

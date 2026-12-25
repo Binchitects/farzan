@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: humaneval
+name: HumanEval
+pack: code
+status: runs
+summary: 164 hand-written Python functions with hidden unit tests.
+task_type: code generation
+modality: text
+metric: pass@1 (one try, greedy)
+tasks: 164
+dataset:
+  url: https://huggingface.co/datasets/openai/openai_humaneval
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 80000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py humaneval
+  upstream: https://github.com/openai/human-eval
+  upstream_licence: MIT
+  scorer: code
+needs:
+- sandbox
+notes: Saturated for large models. The sandbox must be on.
+sources:
+- https://huggingface.co/datasets/openai/openai_humaneval
+checked: '2026-12-25'

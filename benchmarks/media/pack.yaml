@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: media
+name: Image and video generation
+description: 'Prompt following and quality of generated pictures and video: GenEval, GenAI-Bench, VBench, Video-MME.'

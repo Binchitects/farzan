@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: genai-bench
+name: GenAI-Bench
+pack: media
+status: needs-harness
+summary: Compositional text-to-image and video prompts with human ratings, used to judge automatic metrics.
+task_type: image and video generation
+modality: image
+metric: agreement with human ratings
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/TIGER-Lab/GenAI-Bench
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 836000000
+  gated: false
+  private: false
+harness:
+  missing: a generation runner and a rating step
+needs:
+- images
+sources:
+- https://huggingface.co/datasets/TIGER-Lab/GenAI-Bench
+checked: '2026-12-25'

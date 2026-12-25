@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: preference
+name: Preference and Elo
+description: 'Which answer people or a judge prefer: Chatbot Arena''s Elo, Arena-Hard-Auto, AlpacaEval.'

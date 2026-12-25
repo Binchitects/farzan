@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mbpp-plus
+name: MBPP+
+pack: code
+status: convertible
+summary: A cleaned MBPP with many more tests (EvalPlus).
+task_type: code generation
+modality: text
+metric: pass@1
+tasks: 378
+dataset:
+  url: https://huggingface.co/datasets/evalplus/mbppplus
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1130000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/evalplus/evalplus
+  upstream_licence: Apache-2.0
+  scorer: code
+  missing: a converter (not written)
+needs:
+- sandbox
+sources:
+- https://huggingface.co/datasets/evalplus/mbppplus
+checked: '2026-12-25'

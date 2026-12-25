@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: chartqa
+name: ChartQA
+pack: vision
+status: needs-harness
+summary: Questions about charts, some needing arithmetic over the values.
+task_type: short answer over images
+modality: image
+metric: relaxed accuracy
+tasks: 32719
+dataset:
+  url: https://huggingface.co/datasets/ahmed-masry/ChartQA
+  licence: GPL-3.0
+  licence_from: dataset card on Hugging Face; the repository vis-nlp/ChartQA is also GPL-3.0
+  download_bytes: 1850000000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/vis-nlp/ChartQA
+  upstream_licence: GPL-3.0
+  missing: 'images in a bundle. Strong copyleft: legal review before the data goes into a distributed bundle'
+needs:
+- images
+sources:
+- https://huggingface.co/datasets/ahmed-masry/ChartQA
+checked: '2026-12-25'

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: bigcodebench
+name: BigCodeBench
+pack: code
+status: needs-harness
+summary: Function-level tasks that call 139 libraries, with unit tests; complete and instruct variants.
+task_type: code generation with libraries
+modality: text
+metric: pass@1
+tasks: 1140
+dataset:
+  url: https://huggingface.co/datasets/bigcode/bigcodebench
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 16580000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/bigcode-project/bigcodebench
+  upstream_licence: Apache-2.0
+  scorer: code
+  missing: 'the sandbox has no network and a fixed set of packages: the tests need numpy, pandas, matplotlib, requests-mock,
+    Django and about 130 more'
+needs:
+- sandbox
+- libraries
+notes: 1,140 is the published size of the full set (the HF repo holds several versions); the upstream repository
+  is archived.
+sources:
+- https://huggingface.co/datasets/bigcode/bigcodebench
+- https://github.com/bigcode-project/bigcodebench
+checked: '2026-12-25'

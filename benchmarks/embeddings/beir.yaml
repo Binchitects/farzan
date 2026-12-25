@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: beir
+name: BEIR
+pack: embeddings
+status: needs-harness
+summary: Zero-shot retrieval over 18 datasets (arguana, scifact, nq, fiqa, trec-covid and others).
+task_type: retrieval
+modality: text
+metric: nDCG@10
+tasks: 18
+dataset:
+  url: https://github.com/beir-cellar/beir
+  licence: Apache-2.0 (the library)
+  licence_from: the library's licence; each dataset keeps its own (scifact on Hugging Face is CC-BY-SA-4.0); some,
+    such as BioASQ, Signal-1M and TREC-NEWS, cannot be redistributed
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/beir-cellar/beir
+  upstream_licence: Apache-2.0
+  missing: a runner that calls the embed and rerank endpoints and computes nDCG@10
+needs:
+- embeddings api
+notes: 18 is the paper's count of datasets, not read here.
+sources:
+- https://github.com/beir-cellar/beir
+- https://huggingface.co/datasets/BeIR/scifact
+checked: '2026-12-25'

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aa-calendarbench
+name: AA-CalendarBench
+pack: aa-index
+status: external-score-only
+summary: 13 calendar and email scenarios.
+task_type: agentic task completion
+modality: text
+metric: see notes
+tasks: 13
+dataset:
+  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: private tasks run by Artificial Analysis
+notes: 'pass^5: every run at least 90% of the points with no hard fail. Artificial Analysis lists it as an additional
+  (or legacy) evaluation, not in the Index v5.1.1.'
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

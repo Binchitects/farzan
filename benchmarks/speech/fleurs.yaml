@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: fleurs
+name: FLEURS
+pack: speech
+status: needs-harness
+summary: Read sentences in 102 languages; recognition and language identification.
+task_type: speech recognition
+modality: audio
+metric: word or character error rate
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/google/fleurs
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  missing: audio input in a bundle and an error-rate scorer
+needs:
+- audio
+notes: The repository holds 891 GB in all; measure one language before downloading.
+sources:
+- https://huggingface.co/datasets/google/fleurs
+checked: '2026-12-25'

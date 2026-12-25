@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: gaia
+name: GAIA
+pack: agents
+status: needs-harness
+summary: 466 questions that need browsing, files and tools; the validation split (165) has answers, the test split's
+  are kept private.
+task_type: general assistant tasks with tools
+modality: text
+metric: exact-match accuracy
+tasks: 466
+dataset:
+  url: https://huggingface.co/datasets/gaia-benchmark/GAIA
+  licence: not stated on the card
+  licence_from: gated; the card text could not be read without signing in
+  download_bytes: 4470000
+  gated: true
+  private: true
+harness:
+  missing: a browsing and file tool loop (Arena's browser agent is not wired to benchmarks); the test split is scored
+    by the leaderboard's server
+needs:
+- network
+- agent loop
+- tools
+- files
+notes: 'The test split''s answers are private: for it, only the leaderboard''s score exists. Gated. 466 is the published
+  total; the dataset text could not be opened here.'
+sources:
+- https://huggingface.co/datasets/gaia-benchmark/GAIA
+checked: '2026-12-25'

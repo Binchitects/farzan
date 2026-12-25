@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: scicode
+name: SciCode
+pack: code
+status: needs-harness
+summary: 80 research problems in 6 science fields, split into 338 sub-problems, each written as code.
+task_type: code generation, scientific
+modality: text
+metric: main-problem and sub-problem pass rate
+tasks: 80
+dataset:
+  url: https://huggingface.co/datasets/SciCode1/SciCode
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1210000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/scicode-bench/SciCode
+  upstream_licence: Apache-2.0
+  scorer: code
+  missing: numpy, scipy and sympy in the sandbox, and the reference-numbers file the tests read (a separate download,
+    not measured)
+needs:
+- sandbox
+- libraries
+- test data file
+notes: Artificial Analysis lists it as legacy.
+sources:
+- https://huggingface.co/datasets/SciCode1/SciCode
+checked: '2026-12-25'

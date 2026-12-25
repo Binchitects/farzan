@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aa-intelligence-index
+name: Artificial Analysis Intelligence Index v5.1.1
+pack: aa-index
+status: external-score-only
+summary: A weighted average over nine evaluations in four categories (Knowledge Work, Coding, Science, General,
+  25% each).
+task_type: composite index
+modality: text
+metric: weighted average of the components' normalised scores
+tasks: 9
+dataset:
+  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  licence: not a dataset
+  licence_from: Artificial Analysis's methodology page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs: []
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: a composite of agentic and private evaluations run by Artificial Analysis; it cannot be re-run offline
+components:
+- benchmark: aa-briefcase
+  weight_percent: 15
+  category: Knowledge Work
+- benchmark: automationbench-aa
+  weight_percent: 5
+  category: Knowledge Work
+- benchmark: gdp-pdf
+  weight_percent: 5
+  category: Knowledge Work
+- benchmark: frontiercode-aa
+  weight_percent: 15
+  category: Coding
+- benchmark: terminal-bench
+  weight_percent: 10
+  category: Coding
+  version: '4.1'
+- benchmark: terminal-bench-science
+  weight_percent: 15
+  category: Science
+- benchmark: frontierphysics
+  weight_percent: 10
+  category: Science
+- benchmark: aa-omniscience
+  weight_percent: 15
+  category: General
+  split: accuracy 10%, non-hallucination rate 5%
+- benchmark: hle-diamond
+  weight_percent: 10
+  category: General
+notes: 'Earlier versions used, by Artificial Analysis''s own list of legacy evaluations: SciCode (scicode), AA-LCR
+  v1.1 (aa-lcr), HLE (hle), CritPt (critpt), GPQA Diamond (gpqa-diamond), tau3-Banking (tau3-banking), FrontierCode
+  1.1 (frontiercode-aa), Terminal-Bench 4.0, 2.1 and Hard (terminal-bench), tau2-Bench Telecom (tau2-bench), MATH-500
+  (math-500), AIME 2025 (aime-2025), MMLU-Pro (mmlu-pro) and LiveCodeBench (livecodebench). Which version used which
+  is on Artificial Analysis''s version history page (not read here). Reported separately, not in the Index: GDPval-AA,
+  Harvey LAB-AA, APEX-Agents-AA, AA-AnalystAgent, EnterpriseOps-Gym-AA, MKA, AA-CalendarBench, ATLAS-Finance-AA,
+  AA-InboxBench, ITBench-AA, TinkerBench-AA, Code2Video-AA, DeepRSI, MLCR-AA, HealthBench (and Professional), CritPt
+  v2, IFBench, Global-MMLU-Lite and MMMU Pro. Score entry in Arena: type it as a KPI of your own in the scorecard
+  (Admin -> Scorecard) and put the page and version in its description; Admin -> Benchmarks has no place for it.'
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

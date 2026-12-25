@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aa-omniscience
+name: AA-Omniscience v1.1
+pack: aa-index
+status: external-score-only
+summary: 3,000 questions in 42 topics that reward knowing and abstaining and punish confident wrong answers.
+task_type: open answer
+modality: text
+metric: Accuracy (10% of the Index) and 1 minus hallucination rate (5%); Net Score = correct minus incorrect, abstention
+  neutral
+tasks: 3000
+dataset:
+  url: https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1
+  licence: Apache-2.0 (the public subset)
+  licence_from: dataset card on Hugging Face
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs: []
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: the 3,000 questions are private; 300 public ones exist (1.1 MB), and scoring needs a three-way verdict
+    (correct, incorrect, abstained) Arena's judge scorer lacks
+intelligence_index:
+  weight_percent: 15
+  category: General
+  version_seen: v5.1.1
+notes: 'Paper: arxiv.org/abs/2511.13029. Public v1.1 subset: 300 rows. The first release''s 600 public questions
+  are separate (ArtificialAnalysis/AA-Omniscience-Public, Apache-2.0). Answer matcher: a named frontier model.'
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

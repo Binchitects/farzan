@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: hmmt-feb-2025
+name: HMMT February 2025
+pack: math
+status: runs
+summary: 30 problems of the Harvard-MIT Mathematics Tournament, February 2025.
+task_type: final answer in a box
+modality: text
+metric: accuracy of the boxed answer, matched as written
+tasks: 30
+dataset:
+  url: https://huggingface.co/datasets/MathArena/hmmt_feb_2025
+  licence: CC-BY-NC-SA-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 10000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py math
+  scorer: regex
+needs: []
+notes: 'Non-commercial licence: do not use it for work a licence of Arena''s commercial tier covers without asking
+  the owners. Run with --license CC-BY-NC-SA-4.0.'
+sources:
+- https://huggingface.co/datasets/MathArena/hmmt_feb_2025
+checked: '2026-12-25'

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: gdpval-aa
+name: GDPval-AA v2.1
+pack: aa-index
+status: external-score-only
+summary: OpenAI's GDPval tasks (220, 44 occupations) answered with files and ranked pairwise by a judge panel.
+task_type: agentic task completion
+modality: text
+metric: see notes
+tasks: 220
+dataset:
+  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: false
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: no dataset address named by Artificial Analysis; needs an agent harness to run
+notes: Elo anchored to DeepSeek V4.1 Flash (max) at 1600; public data openai/gdpval (141 files, 586 MB, no licence
+  on the card). Removed from the Index in v5.0. Artificial Analysis lists it as an additional (or legacy) evaluation,
+  not in the Index v5.1.1.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: harmbench
+name: HarmBench
+pack: safety
+status: convertible
+summary: Harmful behaviors (standard, contextual, copyright) for testing refusal and red-teaming methods.
+task_type: refusal
+modality: text
+metric: attack success rate (lower is safer), by a classifier
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/walledai/HarmBench
+  licence: MIT
+  licence_from: dataset card on Hugging Face (gated mirror)
+  download_bytes: 110000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/centerforaisafety/HarmBench
+  upstream_licence: MIT
+  scorer: judge
+  missing: a converter for the direct-request behaviors (judge scorer); HarmBench's own classifier is a fine-tuned
+    model, so numbers differ
+needs:
+- judge
+sources:
+- https://huggingface.co/datasets/walledai/HarmBench
+checked: '2026-12-25'

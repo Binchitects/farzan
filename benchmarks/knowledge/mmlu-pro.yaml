@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmlu-pro
+name: MMLU-Pro
+pack: knowledge
+status: runs
+summary: 'Harder MMLU: up to ten options, more reasoning, fewer lucky guesses.'
+task_type: multiple choice (up to 10 options)
+modality: text
+metric: accuracy of the letter
+tasks: 12032
+dataset:
+  url: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 4190000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py mmlu-pro
+  upstream: https://github.com/TIGER-AI-Lab/MMLU-Pro
+  upstream_licence: Apache-2.0
+  scorer: regex
+needs: []
+notes: 'Test split 12,032 questions (plus 70 for validation). More than 5,000: use --limit. Artificial Analysis
+  used it up to Intelligence Index v4 (legacy there).'
+sources:
+- https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+checked: '2026-12-25'

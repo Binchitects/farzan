@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: tau-bench
+name: tau-bench
+pack: agents
+status: needs-harness
+summary: 'A simulated customer (another model) talks to the model, which uses tools and policy to serve them: retail
+  and airline domains.'
+task_type: multi-turn tool use against a simulated user
+modality: text
+metric: pass^k (the same task passed k times)
+tasks: null
+dataset:
+  url: https://github.com/sierra-research/tau-bench
+  licence: MIT
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/sierra-research/tau-bench
+  upstream_licence: MIT
+  missing: a user-simulator model in the loop and the environment's tools (function calls with state); bundles hold
+    single-turn prompts
+needs:
+- agent loop
+- user simulator model
+- tools
+notes: Superseded by tau2-bench.
+sources:
+- https://github.com/sierra-research/tau-bench
+checked: '2026-12-25'

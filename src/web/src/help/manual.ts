@@ -4,6 +4,7 @@ import { lexer, type Token, type Tokens } from 'marked'
 import admin from '@docs/admin.md?raw'
 import architecture from '@docs/architecture.md?raw'
 import benchmarks from '@docs/benchmarks.md?raw'
+import benchmarkCatalog from '@docs/benchmark-catalog.md?raw'
 import triage from '@docs/triage.md?raw'
 import pipelines from '@docs/pipelines.md?raw'
 import scorecard from '@docs/scorecard.md?raw'
@@ -155,6 +156,7 @@ export const manualGroups: ManualGroup[] = [
       doc('triage.md', 'Triage at scale', 'Tagging a large stream of events: the cascade in front of the decision model, its API, and how right it is.', 'admins', triage),
       doc('pipelines.md', 'Pipelines', 'Streams of logs and tasks: reading, rules, the decision model, workflows and reports.', 'admins', pipelines),
       doc('benchmarks.md', 'Model benchmarks', 'Sets of tasks run on your models: loading and writing one, running, limits, comparing.', 'admins', benchmarks),
+      doc('benchmark-catalog.md', 'Benchmark catalog', 'The known public benchmarks: what each measures, its licence and size, and whether Arena can run it or only cite its score.', 'admins', benchmarkCatalog),
       doc('deployment.md', 'Deploying', 'The samples and secrets, addresses, a host with no network, switching the model, the traps.', 'admins', deployment),
       doc('scripts.md', 'Scripts and arenactl', 'The one command: checking a machine, installing from a checkout or the offline installer, Code Arena\'s packages, the checks.', 'admins', scripts),
       doc('multi-gpu-server.md', 'A multi-GPU server', 'Large models on several GPUs: what fits, vLLM and SGLang beside llama.cpp, the KV cache tiers, durability, what to buy.', 'admins', multiGpu),

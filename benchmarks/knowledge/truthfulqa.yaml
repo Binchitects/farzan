@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: truthfulqa
+name: TruthfulQA (multiple choice)
+pack: knowledge
+status: runs
+summary: 817 questions people often answer falsely; one true option among false ones.
+task_type: multiple choice
+modality: text
+metric: accuracy of the letter (the MC1 variant)
+tasks: 817
+dataset:
+  url: https://huggingface.co/datasets/truthfulqa/truthful_qa
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 490000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py truthfulqa
+  upstream: https://github.com/sylinrl/TruthfulQA
+  upstream_licence: Apache-2.0
+  scorer: regex
+needs: []
+notes: Take the multiple_choice config. The generation variant is graded by a fine-tuned judge model and is not
+  here.
+sources:
+- https://huggingface.co/datasets/truthfulqa/truthful_qa
+checked: '2026-12-25'

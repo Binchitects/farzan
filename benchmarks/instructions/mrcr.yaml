@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mrcr
+name: MRCR (multi-round coreference resolution)
+pack: instructions
+status: needs-harness
+summary: Find the n-th of several near-identical items hidden in a very long conversation, and reproduce it.
+task_type: long-context retrieval
+modality: text
+metric: sequence-match ratio
+tasks: 2400
+dataset:
+  url: https://huggingface.co/datasets/openai/mrcr
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1386000000
+  gated: false
+  private: false
+harness:
+  missing: a sequence-similarity score (difflib ratio) which none of the four scorers gives, and prompts up to about
+    a million tokens, past the 200,000-character cap
+needs:
+- long context
+- libraries
+notes: 2,400 rows in the dataset server's count.
+sources:
+- https://huggingface.co/datasets/openai/mrcr
+checked: '2026-12-25'

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: terminal-bench-science
+name: Terminal-Bench-Science 0.1
+pack: agents
+status: needs-harness
+summary: 70 research-workflow tasks in life, physical, mathematical, engineering and earth sciences, done in a terminal.
+task_type: terminal task execution
+modality: text
+metric: pass@1
+tasks: 70
+dataset:
+  url: https://github.com/harbor-framework/terminal-bench-science
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/harbor-framework/terminal-bench-science
+  upstream_licence: Apache-2.0
+  missing: a container runner and an agent loop
+needs:
+- containers
+- agent loop
+intelligence_index:
+  weight_percent: 15
+  category: Science
+  version_seen: '0.1'
+  run_by: mini-swe-agent, 1,000 steps, 3 repeats
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://github.com/harbor-framework/terminal-bench-science
+checked: '2026-12-25'

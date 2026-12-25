@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: automationbench-aa
+name: AutomationBench-AA v1.5
+pack: aa-index
+status: external-score-only
+summary: Artificial Analysis's run of Zapier's AutomationBench on a private 100-task held-out set over simulated
+  SaaS apps.
+task_type: agentic task completion
+modality: text
+metric: mean completion over objectives, zero if any guardrail is broken (3 repeats)
+tasks: 100
+dataset:
+  url: https://github.com/zapier/AutomationBench
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: private tasks run by Artificial Analysis
+intelligence_index:
+  weight_percent: 5
+  category: Knowledge Work
+  version_seen: v5.1.1
+notes: 'Public benchmark: automationbench in the agents pack. Programmatic grading, no judge. 50-turn cap.'
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

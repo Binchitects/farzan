@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aa-lcr
+name: AA-LCR (long context reasoning)
+pack: instructions
+status: needs-harness
+summary: 100 questions that need reasoning across several long documents (about 100,000 tokens of input).
+task_type: long-context question answering
+modality: text
+metric: accuracy by a judge
+tasks: 100
+dataset:
+  url: https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 4170000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: the documents are separate files; each prompt is about 100,000 tokens, past the 200,000-character cap
+    of a bundle
+needs:
+- judge
+- long context
+notes: Legacy in Artificial Analysis's Index (v1.1).
+sources:
+- https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR
+checked: '2026-12-25'

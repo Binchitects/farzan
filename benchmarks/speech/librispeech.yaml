@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: librispeech
+name: LibriSpeech
+pack: speech
+status: needs-harness
+summary: Read English audiobooks; test-clean and test-other are the usual recognition tests.
+task_type: speech recognition
+modality: audio
+metric: word error rate
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/openslr/librispeech_asr
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 683000000
+  gated: false
+  private: false
+harness:
+  missing: audio input in a bundle and a word-error-rate scorer; Arena's speech server (Whisper) can transcribe,
+    nothing scores it
+needs:
+- audio
+notes: Download size is the two test files (clean 350 MB, other 333 MB, from the repository tree); the repository
+  holds 218 GB in all.
+sources:
+- https://huggingface.co/datasets/openslr/librispeech_asr
+checked: '2026-12-25'

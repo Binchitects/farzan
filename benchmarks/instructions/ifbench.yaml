@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ifbench
+name: IFBench
+pack: instructions
+status: needs-harness
+summary: Out-of-distribution verifiable constraints (58 of them) to test generalisation beyond IFEval's.
+task_type: instruction following
+modality: text
+metric: prompt-level accuracy
+tasks: 300
+dataset:
+  url: https://huggingface.co/datasets/allenai/IFBench_test
+  licence: not stated on the card
+  licence_from: the dataset card states none; the code repository is Apache-2.0 (allenai/IFBench)
+  download_bytes: 90000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/allenai/IFBench
+  upstream_licence: Apache-2.0
+  scorer: code
+  missing: its constraint checkers (same gap as IFEval)
+needs:
+- sandbox
+- libraries
+notes: The test file has 300 rows; Artificial Analysis counts 294 (5 repeats) in its non-Index set.
+sources:
+- https://huggingface.co/datasets/allenai/IFBench_test
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

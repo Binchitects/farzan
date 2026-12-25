@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: webarena
+name: WebArena
+pack: agents
+status: needs-harness
+summary: Tasks on self-hosted websites (shop, forum, code host, map) checked by programs.
+task_type: web navigation
+modality: text
+metric: task success rate
+tasks: null
+dataset:
+  url: https://github.com/web-arena-x/webarena
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/web-arena-x/webarena
+  upstream_licence: Apache-2.0
+  missing: the five website images and a browser loop
+needs:
+- containers
+- agent loop
+sources:
+- https://github.com/web-arena-x/webarena
+checked: '2026-12-25'

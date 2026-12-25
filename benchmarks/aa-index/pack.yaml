@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: aa-index
+name: Artificial Analysis Intelligence Index
+description: 'The Intelligence Index (v5.1.1, read 2026-12-25) and the evaluations Artificial Analysis runs on its
+  own: its private or agentic tasks cannot be re-run here, so each is an external score to cite. Public benchmarks
+  it uses are listed in their own packs and linked from the index entry.'

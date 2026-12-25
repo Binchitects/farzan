@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: docvqa
+name: DocVQA
+pack: vision
+status: needs-harness
+summary: Questions about scanned documents.
+task_type: short answer over document images
+modality: image
+metric: ANLS
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/lmms-lab/DocVQA
+  licence: Apache-2.0 (the mirror's card)
+  licence_from: the mirror's card; the dataset's own terms are the Robust Reading Competition's and were not read
+  download_bytes: 12100000000
+  gated: false
+  private: false
+harness:
+  upstream: https://www.docvqa.org/
+  missing: images in a bundle and an ANLS scorer; the test split's answers are kept by the competition server
+needs:
+- images
+notes: Download size is the mirror's storage (12 GB).
+sources:
+- https://huggingface.co/datasets/lmms-lab/DocVQA
+checked: '2026-12-25'

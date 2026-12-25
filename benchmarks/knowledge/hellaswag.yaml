@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: hellaswag
+name: HellaSwag
+pack: knowledge
+status: convertible
+summary: 'Commonsense: choose the most plausible ending of a sentence.'
+task_type: multiple choice (4 endings)
+modality: text
+metric: accuracy of the letter
+tasks: 10042
+dataset:
+  url: https://huggingface.co/datasets/Rowan/hellaswag
+  licence: not stated
+  licence_from: the dataset card on Hugging Face states none; the upstream repository could not be read (GitHub
+    answered HTTP 451)
+  download_bytes: 36790000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  missing: a converter (the same shape as arc-challenge, not written); read the licence at the source before use
+needs: []
+notes: Validation split 10,042 (train 39,905 and the unlabeled test split are not used). Saturated for large models.
+sources:
+- https://huggingface.co/datasets/Rowan/hellaswag
+checked: '2026-12-25'

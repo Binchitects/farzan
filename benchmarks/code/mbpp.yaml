@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mbpp
+name: MBPP (sanitized)
+pack: code
+status: runs
+summary: Short Python problems with three assert tests each.
+task_type: code generation
+modality: text
+metric: pass@1
+tasks: 427
+dataset:
+  url: https://huggingface.co/datasets/google-research-datasets/mbpp
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 350000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py mbpp
+  upstream: https://github.com/google-research/google-research
+  upstream_licence: Apache-2.0
+  scorer: code
+needs:
+- sandbox
+notes: Use the sanitized file (427 tasks). The full set is 974 tasks.
+sources:
+- https://huggingface.co/datasets/google-research-datasets/mbpp
+checked: '2026-12-25'

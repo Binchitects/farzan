@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: bfcl
+name: Berkeley Function-Calling Leaderboard (BFCL)
+pack: agents
+status: needs-harness
+summary: 'Does the model call the right function with the right arguments: simple, parallel, multiple, multi-turn,
+  and executable cases.'
+task_type: function calling
+modality: text
+metric: AST match and execution accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/ShishirPatil/gorilla
+  upstream_licence: Apache-2.0
+  missing: function-call parsing and BFCL's AST checker (and live APIs for some categories); no Arena scorer compares
+    a call's structure
+needs:
+- tools
+- libraries
+notes: 'Size and count not measured: the dataset lives in the gorilla repository''s data folder.'
+sources:
+- https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+- https://github.com/ShishirPatil/gorilla
+checked: '2026-12-25'

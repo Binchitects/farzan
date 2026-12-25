@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ifeval
+name: IFEval
+pack: instructions
+status: needs-harness
+summary: 541 prompts with verifiable constraints (length, keywords, format, case), checked by rules.
+task_type: instruction following
+modality: text
+metric: prompt-level and instruction-level accuracy, strict and loose
+tasks: 541
+dataset:
+  url: https://huggingface.co/datasets/google/IFEval
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 210000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/google-research/google-research
+  upstream_licence: Apache-2.0
+  scorer: code
+  missing: 'its 25 rule checkers, which need nltk and langdetect: the sandbox has no network and a fixed set of
+    packages (the checkers could ride in each task''s tests once the packages are there)'
+needs:
+- sandbox
+- libraries
+sources:
+- https://huggingface.co/datasets/google/IFEval
+checked: '2026-12-25'

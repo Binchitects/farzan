@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: alpaca-eval
+name: AlpacaEval
+pack: preference
+status: needs-harness
+summary: 805 instructions; a judge model prefers the model's answer or a reference answer; length-controlled win
+  rate.
+task_type: pairwise judging
+modality: text
+metric: length-controlled win rate
+tasks: 805
+dataset:
+  url: https://huggingface.co/datasets/tatsu-lab/alpaca_eval
+  licence: CC-BY-NC-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1235000000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: a pairwise judge scorer
+needs:
+- judge
+- baseline answers
+notes: Non-commercial licence. The 805 count is the published size; the repository stores 1.2 GB in all.
+sources:
+- https://huggingface.co/datasets/tatsu-lab/alpaca_eval
+checked: '2026-12-25'

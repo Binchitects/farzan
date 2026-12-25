@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: instructions
+name: Instruction following and long context
+description: 'Following precise constraints, and finding and using facts in very long inputs: IFEval, IFBench, LongBench,
+  RULER, MRCR, AA-LCR.'

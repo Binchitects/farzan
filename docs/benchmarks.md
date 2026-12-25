@@ -131,32 +131,43 @@ Code from an answer runs only in the sandbox, which has no network.
 
 ## Known public benchmarks
 
-Arena ships none of their tasks and downloads nothing. Download a set yourself, check its licence, and turn it into a
-bundle with `tools/public-benchmarks.py`, then **Load a benchmark**:
+The [benchmark catalog](benchmark-catalog.md) lists 100 and more known benchmarks, with their licence, size, scoring and
+whether Arena can run them. Arena ships none of their tasks and downloads nothing. Download a set yourself, check its licence,
+and turn it into a bundle with `tools/public-benchmarks.py`, then **Load a benchmark**:
 
 ```bash
 python3 tools/public-benchmarks.py humaneval HumanEval.jsonl.gz --out bench/
 ```
 
-| Set | What it measures | Tasks | Graded by | Licence | From |
-|---|---|---|---|---|---|
-| `humaneval` | writing Python functions | 164 | `code` | MIT | github.com/openai/human-eval |
-| `mbpp` | short Python problems | 427 (sanitized) | `code` | CC-BY-4.0 | github.com/google-research/google-research (mbpp) |
-| `gsm8k` | grade-school math | 1,319 | `exact` number | MIT | github.com/openai/grade-school-math |
-| `mmlu` | knowledge, 57 subjects | 570 by default (10 a subject) | `exact` letter | MIT | github.com/hendrycks/test |
+These sets can be turned into bundles:
 
-Where each file is in its source: `data/HumanEval.jsonl.gz` (human-eval), `grade_school_math/data/test.jsonl`,
-`mbpp/sanitized-mbpp.json`, and MMLU's `data.tar` (about 170 MB, unpack `data/test/`;
-people.eecs.berkeley.edu/~hendrycks/data.tar).
+| Set | What it measures | Graded by | Licence |
+|---|---|---|---|
+| `humaneval`, `mbpp` | writing Python functions (164, 427 sanitized) | `code` | MIT, CC-BY-4.0 |
+| `gsm8k` | grade-school math (1,319) | `exact` number | MIT |
+| `mmlu` | knowledge, 57 subjects (570 by default, 10 a subject) | `regex` letter | MIT |
+| `mmlu-pro`, `mmlu-redux` | harder, and hand-checked, MMLU | `regex` letter | MIT, CC-BY-4.0 |
+| `gpqa-diamond` | graduate-level science (198; gated) | `regex` letter | CC-BY-4.0 |
+| `aime`, `math` | competition math: integer answers, boxed answers | `exact` number, `regex` | by the file: say `--license` |
+| `omni-math`, `simpleqa` | olympiad math, short facts | `judge` | Apache-2.0, MIT |
+| `arc-challenge`, `truthfulqa` | science questions, truthfulness | `regex` letter | CC-BY-SA-4.0, Apache-2.0 |
+| `mgsm`, `global-mmlu-lite` | math and knowledge in 10 and 16 languages | `exact`, `regex` | CC-BY-SA-4.0, Apache-2.0 |
+
+Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet), or a folder of them. MMLU's
+source is `data.tar` (about 170 MB, unpack `data/test/`; people.eecs.berkeley.edu/~hendrycks/data.tar). The other sets are
+under 10 MB each.
 
 A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
-the sample are Arena's. Public tasks may be in a model's training data.
+the sample are Arena's. Public tasks may be in a model's training data. Where the answer is a boxed value, a value written
+another way (1/2 for 0.5) does not pass.
 
-**SWE-bench is not supported yet.** It gives a model a real repository and an issue, and grades the patch by running
-that repository's tests in an image made for that task. It needs an agent that reads and edits the repository, and a
+**SWE-bench and its family are not supported yet.** A task gives a model a real repository and an issue, and grades the patch by
+running that repository's tests in an image made for that task. It needs an agent that reads and edits the repository, and a
 grader that runs containers; none of the four scorers can do it. SWE-bench Verified is 500 such tasks, and its own
-[setup guide](https://swebench.com/SWE-bench/guides/docker_setup) advises at least 120 GB of Docker disk. It is planned
-in [plan.md](plan.md), v8.11.
+[setup guide](https://swebench.com/SWE-bench/guides/docker_setup) advises at least 120 GB of Docker disk. The same goes for
+Terminal-Bench, tau-bench, OSWorld and the other benchmarks where the model acts: the catalog names what each lacks. Benchmarks
+that cannot be run at all (private tasks, a vendor's own grader, human votes) are `external-score-only`: cite their score as a
+number of your own in the [scorecard](scorecard.md).
 
 ## Where benchmarks come from
 

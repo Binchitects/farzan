@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aime-2025
+name: AIME 2025
+pack: math
+status: runs
+summary: The 30 problems of the 2025 AIME (I and II); integer answers 0-999.
+task_type: integer answer
+modality: text
+metric: accuracy
+tasks: 30
+dataset:
+  url: https://huggingface.co/datasets/math-ai/aime25
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 20000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py aime
+  scorer: exact
+needs: []
+notes: Run with --license Apache-2.0. Artificial Analysis lists it as legacy. The 30-problem count is the exam's,
+  not read from the file.
+sources:
+- https://huggingface.co/datasets/math-ai/aime25
+checked: '2026-12-25'

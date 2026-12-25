@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: browsecomp-plus
+name: BrowseComp-Plus
+pack: agents
+status: needs-harness
+summary: BrowseComp queries against a fixed corpus of about 100,000 documents, so runs are repeatable offline.
+task_type: retrieval-backed web research
+modality: text
+metric: accuracy by a judge
+tasks: 830
+dataset:
+  url: https://huggingface.co/datasets/Tevatron/browsecomp-plus
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 2781000000
+  gated: false
+  private: false
+harness:
+  missing: a retrieval tool over the fixed corpus and an agent loop (Arena has a retriever in Core Intel, not wired
+    to benchmarks)
+needs:
+- agent loop
+- retriever
+- judge
+notes: The dataset is 2.8 GB (corpus included). 830 queries. Corpus size figure not read from the card.
+sources:
+- https://huggingface.co/datasets/Tevatron/browsecomp-plus
+checked: '2026-12-25'

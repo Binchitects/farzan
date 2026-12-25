@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: gsm8k
+name: GSM8K
+pack: math
+status: runs
+summary: Grade-school math word problems with a whole-number answer.
+task_type: short numeric answer
+modality: text
+metric: accuracy of the last number
+tasks: 1319
+dataset:
+  url: https://huggingface.co/datasets/openai/gsm8k
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 5890000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py gsm8k
+  upstream: https://github.com/openai/grade-school-math
+  upstream_licence: MIT
+  scorer: exact
+needs: []
+notes: Test split 1,319. Saturated for large models; useful for small ones.
+sources:
+- https://huggingface.co/datasets/openai/gsm8k
+checked: '2026-12-25'

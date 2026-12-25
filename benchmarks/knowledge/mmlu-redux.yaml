@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmlu-redux
+name: MMLU-Redux 2.0
+pack: knowledge
+status: runs
+summary: 5,700 MMLU questions (100 in each of 57 subjects) re-annotated by hand for errors.
+task_type: multiple choice (4 options)
+modality: text
+metric: accuracy of the letter
+tasks: 5700
+dataset:
+  url: https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 2870000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py mmlu-redux
+  scorer: regex
+needs: []
+notes: 'The converter keeps only the questions the annotators marked error_type ok; the others have no single right
+  answer. One file for each subject: give the folder.'
+sources:
+- https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0
+checked: '2026-12-25'

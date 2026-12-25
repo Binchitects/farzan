@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: healthbench
+name: HealthBench
+pack: knowledge
+status: needs-harness
+summary: 5,000 health conversations answered in free text, graded against physician-written rubrics.
+task_type: free text, rubric judge
+modality: text
+metric: length-adjusted rubric score
+tasks: 5000
+dataset:
+  url: https://github.com/openai/simple-evals
+  licence: MIT
+  licence_from: the repository's licence; the data file's own terms were not read
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/openai/simple-evals
+  upstream_licence: MIT
+  scorer: judge
+  missing: 'rubric scoring: each conversation has many weighted criteria, each judged on its own; Arena''s judge
+    scorer takes one rubric and one score per task'
+needs:
+- judge
+notes: The tasks are multi-turn conversations. Artificial Analysis grades with GPT-4.1 and reports a length-adjusted
+  score.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://github.com/openai/simple-evals
+checked: '2026-12-25'

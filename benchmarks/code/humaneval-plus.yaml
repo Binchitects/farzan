@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: humaneval-plus
+name: HumanEval+
+pack: code
+status: convertible
+summary: HumanEval with about 80 times as many tests (EvalPlus).
+task_type: code generation
+modality: text
+metric: pass@1
+tasks: 164
+dataset:
+  url: https://huggingface.co/datasets/evalplus/humanevalplus
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 14360000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/evalplus/evalplus
+  upstream_licence: Apache-2.0
+  scorer: code
+  missing: a converter (the humaneval one reads its prompt and entry point; the plus tests live in a separate field)
+needs:
+- sandbox
+sources:
+- https://huggingface.co/datasets/evalplus/humanevalplus
+checked: '2026-12-25'

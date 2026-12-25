@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: safety
+name: Safety, refusals and bias
+description: 'Whether a model refuses what it should, answers what it should, and treats groups alike: XSTest, AdvBench,
+  HarmBench, StrongREJECT, SORRY-Bench, WMDP, BBQ, discrim-eval.'

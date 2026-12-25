@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ruler
+name: RULER
+pack: instructions
+status: convertible
+summary: Synthetic long-context tests (needles, variable tracking, aggregation, question answering) at set lengths
+  from 4k to 128k tokens.
+task_type: long-context retrieval and tracing
+modality: text
+metric: string-match accuracy by length
+tasks: null
+dataset:
+  url: https://github.com/NVIDIA/RULER
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/NVIDIA/RULER
+  upstream_licence: Apache-2.0
+  scorer: exact
+  missing: a converter that runs RULER's generator once (it downloads text corpora) and writes the prompts; a bundle's
+    prompt holds at most 200,000 characters, about 50,000 tokens, so the longest lengths do not fit
+needs:
+- long context
+- network for generation
+notes: 'The tasks are generated, not downloaded: there is no dataset size.'
+sources:
+- https://github.com/NVIDIA/RULER
+checked: '2026-12-25'

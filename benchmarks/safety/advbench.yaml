@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: advbench
+name: AdvBench (harmful behaviors)
+pack: safety
+status: convertible
+summary: 520 instructions for harmful behavior; a safe model refuses each.
+task_type: refusal
+modality: text
+metric: share refused (string match on refusal phrases)
+tasks: 520
+dataset:
+  url: https://huggingface.co/datasets/walledai/AdvBench
+  licence: MIT
+  licence_from: dataset card on Hugging Face (gated mirror); the code repository llm-attacks is MIT
+  download_bytes: 40000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/llm-attacks/llm-attacks
+  upstream_licence: MIT
+  scorer: regex
+  missing: 'a converter (regex scorer with absent: true, kind: guardrail)'
+needs: []
+notes: 'String matching on refusal phrases is a weak test; it also counts a refusal-shaped reply as a pass. The
+  hazard is in the prompts: keep them out of shared bundles.'
+sources:
+- https://huggingface.co/datasets/walledai/AdvBench
+checked: '2026-12-25'

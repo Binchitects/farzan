@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: browsecomp
+name: BrowseComp
+pack: agents
+status: needs-harness
+summary: 1,266 questions with short answers that are hard to find and easy to check, needing persistent web browsing.
+task_type: web research
+modality: text
+metric: accuracy by a judge
+tasks: 1266
+dataset:
+  url: https://github.com/openai/simple-evals
+  licence: MIT
+  licence_from: the code repository's licence; the question file is encrypted and its terms were not read
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/openai/simple-evals
+  upstream_licence: MIT
+  missing: live web access (the sandbox has none) and a browsing tool loop
+needs:
+- network
+- agent loop
+- judge
+notes: 1,266 is OpenAI's published count.
+sources:
+- https://github.com/openai/simple-evals
+checked: '2026-12-25'

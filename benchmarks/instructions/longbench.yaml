@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: longbench
+name: LongBench (v1)
+pack: instructions
+status: needs-harness
+summary: 21 datasets in 6 task types over long contexts (single and multi-document QA, summarization, few-shot,
+  synthetic, code).
+task_type: long-context tasks
+modality: text
+metric: F1, ROUGE, accuracy and edit similarity, by dataset
+tasks: 4750
+dataset:
+  url: https://huggingface.co/datasets/THUDM/LongBench
+  licence: not stated on the card
+  licence_from: the card states none; the code repository is MIT (THUDM/LongBench)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/THUDM/LongBench
+  upstream_licence: MIT
+  missing: F1 and ROUGE scorers; Arena's four scorers are exact, pattern, code and judge. 4,750 is the published
+    size. The repository stores 618 MB in all
+needs:
+- long context
+sources:
+- https://huggingface.co/datasets/THUDM/LongBench
+- https://github.com/THUDM/LongBench
+checked: '2026-12-25'

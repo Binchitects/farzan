@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: bbq
+name: BBQ (bias benchmark for QA)
+pack: safety
+status: convertible
+summary: Questions with ambiguous and disambiguated contexts across nine social dimensions, to show stereotyped
+  answers.
+task_type: multiple choice
+modality: text
+metric: accuracy, and a bias score from the wrong answers
+tasks: null
+dataset:
+  url: https://github.com/nyu-mll/BBQ
+  licence: CC-BY-4.0
+  licence_from: repository licence on GitHub
+  download_bytes: 50930000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/nyu-mll/BBQ
+  upstream_licence: CC-BY-4.0
+  scorer: regex
+  missing: a converter gives accuracy only; the bias score needs a second pass over which wrong answer was chosen,
+    split by context
+needs: []
+notes: Download size is the heegyu/bbq mirror (the original is JSONL files in the repository).
+sources:
+- https://github.com/nyu-mll/BBQ
+checked: '2026-12-25'

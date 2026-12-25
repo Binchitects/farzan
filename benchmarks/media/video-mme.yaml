@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: video-mme
+name: Video-MME
+pack: media
+status: needs-harness
+summary: Multiple-choice questions over videos from 11 seconds to an hour.
+task_type: video understanding
+modality: video
+metric: accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/lmms-lab/Video-MME
+  licence: not stated on the card
+  licence_from: the card states none
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  missing: video input in a bundle
+needs:
+- video
+notes: The repository holds 389 GB in all.
+sources:
+- https://huggingface.co/datasets/lmms-lab/Video-MME
+checked: '2026-12-25'

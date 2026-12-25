@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: osworld
+name: OSWorld
+pack: agents
+status: needs-harness
+summary: 369 tasks on a real desktop (Ubuntu, Windows, macOS) across office, browser and file apps, checked by scripts.
+task_type: computer use
+modality: image
+metric: task success rate
+tasks: 369
+dataset:
+  url: https://github.com/xlang-ai/OSWorld
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/xlang-ai/OSWorld
+  upstream_licence: Apache-2.0
+  missing: virtual machines and a screenshot-and-click loop; Arena shares screens in v6.3 but runs no benchmark
+    on them
+needs:
+- virtual machines
+- images
+- agent loop
+notes: 369 is the published count.
+sources:
+- https://github.com/xlang-ai/OSWorld
+checked: '2026-12-25'

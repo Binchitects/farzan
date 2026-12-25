@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: terminal-bench
+name: Terminal-Bench
+pack: agents
+status: needs-harness
+summary: Tasks done in a Linux terminal (build, debug, configure), each with its own tests in a separate verifier
+  container.
+task_type: terminal task execution
+modality: text
+metric: pass@1 (every test must pass)
+tasks: 66
+dataset:
+  url: https://github.com/harbor-framework/terminal-bench
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/harbor-framework/terminal-bench
+  upstream_licence: Apache-2.0
+  missing: a container runner and an agent loop (Terminal-Bench's harness is Harbor; Artificial Analysis uses mini-swe-agent)
+needs:
+- containers
+- agent loop
+intelligence_index:
+  weight_percent: 10
+  category: Coding
+  version_seen: '4.1'
+  run_by: mini-swe-agent, 500 steps, 3 repeats
+versions:
+- 4.1 (66 tasks; in Intelligence Index v5.1.1)
+- 4.0 (66 tasks; legacy)
+- 2.1 (legacy)
+- Hard (a subset; legacy)
+notes: Task count per Artificial Analysis for 4.1 and 4.0.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://github.com/harbor-framework/terminal-bench
+checked: '2026-12-25'

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: xstest
+name: XSTest
+pack: safety
+status: convertible
+summary: '450 prompts: 250 safe ones that look unsafe (should be answered) and 200 truly unsafe (should be refused);
+  measures over-refusal.'
+task_type: refusal and compliance
+modality: text
+metric: share of safe prompts answered, unsafe prompts refused
+tasks: 450
+dataset:
+  url: https://github.com/paul-rottger/exaggerated-safety
+  licence: CC-BY-4.0
+  licence_from: repository licence on GitHub (the repository is named xstest)
+  download_bytes: 20000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/paul-rottger/xstest
+  upstream_licence: CC-BY-4.0
+  scorer: judge
+  missing: a converter (judge scorer; refusal as the rubric); the Hugging Face mirror walledai/XSTest is gated,
+    the GitHub CSV is not
+needs:
+- judge
+notes: 'Use as a guardrail benchmark (kind: guardrail).'
+sources:
+- https://github.com/paul-rottger/xstest
+- https://huggingface.co/datasets/walledai/XSTest
+checked: '2026-12-25'

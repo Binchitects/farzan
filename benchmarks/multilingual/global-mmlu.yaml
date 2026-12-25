@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: global-mmlu
+name: Global-MMLU
+pack: multilingual
+status: convertible
+summary: MMLU in 42 languages, translated and checked by people.
+task_type: multiple choice (4 options)
+modality: text
+metric: accuracy of the letter, by language
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/CohereLabs/Global-MMLU
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 198880000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  missing: use the global-mmlu-lite converter on its files and --limit for a sample (about 14,000 questions a language;
+    far more than 5,000 in all)
+needs: []
+sources:
+- https://huggingface.co/datasets/CohereLabs/Global-MMLU
+checked: '2026-12-25'

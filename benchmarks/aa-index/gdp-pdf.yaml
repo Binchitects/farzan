@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: gdp-pdf
+name: GDP.pdf v1.1
+pack: aa-index
+status: external-score-only
+summary: 100 tasks over long real-world PDFs in 10 domains; the agent answers in free text, graded by an agentic
+  judge against task criteria (Surge AI's benchmark).
+task_type: agentic task completion
+modality: text
+metric: all-pass over rubric criteria, majority of five judge sessions
+tasks: 100
+dataset:
+  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: false
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: the tasks are Surge AI's; no address is named on Artificial Analysis's page, and it needs an agent over
+    the PDF and an agentic judge
+intelligence_index:
+  weight_percent: 5
+  category: Knowledge Work
+  version_seen: v5.1.1
+notes: Not private on Artificial Analysis's table (the Private column is unticked). Re-check Surge AI's page for
+  the data and its licence.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

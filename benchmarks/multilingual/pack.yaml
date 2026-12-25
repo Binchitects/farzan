@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: multilingual
+name: Multilingual
+description: 'The same questions in many languages: MGSM, Global-MMLU and its lite set, MMMLU.'

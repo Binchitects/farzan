@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: arena-hard-auto
+name: Arena-Hard-Auto
+pack: preference
+status: needs-harness
+summary: 500 hard real prompts, each answered by the model and a baseline, compared by a judge model.
+task_type: pairwise judging
+modality: text
+metric: win rate against the baseline (and its Elo)
+tasks: 500
+dataset:
+  url: https://huggingface.co/datasets/lmarena-ai/arena-hard-auto-v0.1
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 150000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/lmarena-ai/arena-hard-auto
+  scorer: judge
+  missing: a pairwise judge scorer and stored baseline answers; Arena's judge scores one answer against a rubric
+needs:
+- judge
+- baseline answers
+notes: The v0.1 prompt file is 150 KB. The repository's licence was not read (GitHub's API did not answer).
+sources:
+- https://huggingface.co/datasets/lmarena-ai/arena-hard-auto-v0.1
+checked: '2026-12-25'

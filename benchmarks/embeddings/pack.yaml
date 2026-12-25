@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: embeddings
+name: Embeddings and rerankers
+description: 'Retrieval and similarity quality of embedding and reranker models: MTEB, BEIR.'

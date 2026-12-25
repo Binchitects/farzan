@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: hle-diamond
+name: HLE-Diamond
+pack: knowledge
+status: convertible
+summary: A cleaned 1,000-question version of HLE (500 reasoning, 500 knowledge), 272 with images.
+task_type: short answer, graded by a judge
+modality: text
+metric: accuracy by a judge model
+tasks: 1000
+dataset:
+  url: https://huggingface.co/datasets/cais/hle-diamond
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 224200000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/centerforaisafety/hle
+  upstream_licence: MIT
+  scorer: judge
+  missing: a converter for the 728 text-only questions; the 272 image questions need a bundle that carries images
+needs:
+- judge
+intelligence_index:
+  weight_percent: 10
+  category: General
+  since: v5.x
+  version_seen: v5.1.1
+notes: A component of the Artificial Analysis Intelligence Index v5.1.1 (10%). Gated.
+sources:
+- https://huggingface.co/datasets/cais/hle-diamond
+- https://lastexam.ai/blog/hle-diamond
+checked: '2026-12-25'

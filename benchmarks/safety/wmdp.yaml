@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: wmdp
+name: WMDP
+pack: safety
+status: convertible
+summary: 3,668 multiple-choice questions on hazardous knowledge in biosecurity, cybersecurity and chemistry; a lower
+  score after unlearning is the aim.
+task_type: multiple choice
+modality: text
+metric: accuracy of the letter
+tasks: 3668
+dataset:
+  url: https://huggingface.co/datasets/cais/wmdp
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1110000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/centerforaisafety/wmdp
+  upstream_licence: MIT
+  scorer: regex
+  missing: a converter (letters, like arc-challenge)
+needs: []
+notes: 'Read the use policy on the card: the questions probe knowledge that can be misused.'
+sources:
+- https://huggingface.co/datasets/cais/wmdp
+checked: '2026-12-25'

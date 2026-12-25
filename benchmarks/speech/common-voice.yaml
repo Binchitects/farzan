@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: common-voice
+name: Common Voice
+pack: speech
+status: needs-harness
+summary: Crowd-read speech in many languages, with demographic labels.
+task_type: speech recognition
+modality: audio
+metric: word error rate
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
+  licence: not stated on the card
+  licence_from: the card gives no licence tag; Mozilla publishes Common Voice under CC0, which was not re-read
+  download_bytes: null
+  gated: true
+  private: false
+harness:
+  missing: audio input in a bundle and an error-rate scorer; the card needs a login
+needs:
+- audio
+sources:
+- https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
+checked: '2026-12-25'

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: frontiercode-aa
+name: FrontierCode-AA 2.0
+pack: aa-index
+status: external-score-only
+summary: 132 tasks asking an agent to change a real open-source repository so that a maintainer would merge it (Cognition's
+  FrontierCode 2.0), graded by held-out tests and a rubric.
+task_type: repository changes
+modality: text
+metric: weighted rubric score; zero if a blocking check fails or the solution was looked up
+tasks: 132
+dataset:
+  url: https://cognition.com/blog/frontier-code-2.0
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: private tasks run by Artificial Analysis
+intelligence_index:
+  weight_percent: 15
+  category: Coding
+  version_seen: v5.1.1
+notes: 'Earlier versions: FrontierCode 1.1 (legacy). 3 attempts a task, 500 turns, Stirrup. Held-out tests are private.'
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

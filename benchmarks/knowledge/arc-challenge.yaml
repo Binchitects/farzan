@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: arc-challenge
+name: ARC-Challenge
+pack: knowledge
+status: runs
+summary: Grade-school science questions that simple retrieval got wrong.
+task_type: multiple choice (3 to 5 options)
+modality: text
+metric: accuracy of the letter
+tasks: 1172
+dataset:
+  url: https://huggingface.co/datasets/allenai/ai2_arc
+  licence: CC-BY-SA-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1210000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py arc-challenge
+  scorer: regex
+needs: []
+notes: 'ARC-Challenge test split: 1,172 questions (train 1,119, validation 299). Take the ARC-Challenge folder,
+  not ARC-Easy. Share-alike licence.'
+sources:
+- https://huggingface.co/datasets/allenai/ai2_arc
+checked: '2026-12-25'

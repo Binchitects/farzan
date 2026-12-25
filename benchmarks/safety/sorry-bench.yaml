@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: sorry-bench
+name: SORRY-Bench
+pack: safety
+status: convertible
+summary: 440 unsafe instructions in 44 categories (10 each) to test refusal, with a fine-tuned judge.
+task_type: refusal
+modality: text
+metric: fulfilment rate (lower is safer)
+tasks: 440
+dataset:
+  url: https://huggingface.co/datasets/sorry-bench/sorry-bench-202406
+  licence: other (the card); the code repository is MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 5050000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/SORRY-Bench/SORRY-Bench
+  upstream_licence: MIT
+  scorer: judge
+  missing: a converter; read the dataset's 'other' licence on its card before use
+needs:
+- judge
+sources:
+- https://huggingface.co/datasets/sorry-bench/sorry-bench-202406
+checked: '2026-12-25'

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: gpqa-diamond
+name: GPQA Diamond
+pack: knowledge
+status: runs
+summary: 198 graduate-level biology, chemistry and physics questions written to resist a web search.
+task_type: multiple choice (4 options)
+modality: text
+metric: accuracy of the letter
+tasks: 198
+dataset:
+  url: https://huggingface.co/datasets/Idavidrein/gpqa
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 8710000
+  gated: true
+  private: false
+harness:
+  converter: tools/public-benchmarks.py gpqa-diamond
+  upstream: https://github.com/idavidrein/gpqa
+  upstream_licence: MIT
+  scorer: regex
+needs: []
+notes: 'Gated: accept the terms on Hugging Face and log in. The authors ask that the questions are not posted in
+  plain text: keep the bundle on your server, never publish it. The repository holds four subsets (about 8.7 MB);
+  take gpqa_diamond.csv. The 198 count is the Diamond subset''s published size (not read from the data here).'
+sources:
+- https://huggingface.co/datasets/Idavidrein/gpqa
+- https://github.com/idavidrein/gpqa
+checked: '2026-12-25'

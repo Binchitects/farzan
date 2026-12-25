@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: global-mmlu-lite
+name: Global-MMLU-Lite
+pack: multilingual
+status: runs
+summary: About 400 MMLU questions a language, in 16 languages, marked culturally sensitive or agnostic.
+task_type: multiple choice (4 options)
+modality: text
+metric: accuracy of the letter, by language
+tasks: 6400
+dataset:
+  url: https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 5460000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py global-mmlu-lite
+  scorer: regex
+needs: []
+notes: Artificial Analysis builds its Multilingual Index on it (about 6,000 questions). 400 test questions a language,
+  16 languages.
+sources:
+- https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

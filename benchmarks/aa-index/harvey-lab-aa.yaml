@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: harvey-lab-aa
+name: Harvey LAB-AA v1.1
+pack: aa-index
+status: external-score-only
+summary: 120 private legal deliverable tasks with file outputs.
+task_type: agentic task completion
+modality: text
+metric: see notes
+tasks: 120
+dataset:
+  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: private tasks run by Artificial Analysis
+notes: Hallucination-gated all-pass rate by a three-judge panel. Artificial Analysis lists it as an additional (or
+  legacy) evaluation, not in the Index v5.1.1.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mgsm
+name: MGSM
+pack: multilingual
+status: runs
+summary: 250 GSM8K problems translated into ten languages (and English).
+task_type: short numeric answer
+modality: text
+metric: accuracy of the last number, by language
+tasks: 2750
+dataset:
+  url: https://huggingface.co/datasets/juletxara/mgsm
+  licence: CC-BY-SA-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 610000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py mgsm
+  scorer: exact
+needs: []
+notes: '250 test problems a language, 11 languages = 2,750 (the card also holds 8 few-shot examples a language).
+  One file for each language: give the folder.'
+sources:
+- https://huggingface.co/datasets/juletxara/mgsm
+checked: '2026-12-25'

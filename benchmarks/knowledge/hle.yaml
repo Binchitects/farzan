@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: hle
+name: Humanity's Last Exam (HLE)
+pack: knowledge
+status: convertible
+summary: Expert-written closed-ended questions at the frontier of academic knowledge, some with images.
+task_type: short answer or multiple choice, graded by a judge
+modality: text
+metric: accuracy by a judge model
+tasks: 2500
+dataset:
+  url: https://huggingface.co/datasets/cais/hle
+  licence: MIT
+  licence_from: dataset card on Hugging Face
+  download_bytes: 274280000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/centerforaisafety/hle
+  upstream_licence: MIT
+  scorer: judge
+  missing: a converter for the text-only questions (2,158 by Artificial Analysis's count; the rest need images,
+    which a bundle cannot carry)
+needs:
+- judge
+notes: 'Gated: accept the terms on Hugging Face. The dataset asks not to be posted in plain text; keep any bundle
+  private. The official judge prompt gives a confidence and an exact-match verdict.'
+sources:
+- https://huggingface.co/datasets/cais/hle
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

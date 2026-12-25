@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: tau3-banking
+name: tau3-Banking
+pack: agents
+status: external-score-only
+summary: A banking domain of the tau family; listed by Artificial Analysis as a legacy evaluation.
+task_type: multi-turn tool use against a simulated user
+modality: text
+metric: pass^k
+tasks: null
+dataset:
+  url: null
+  licence: not verified
+  licence_from: 'no source for it was found: Artificial Analysis names none on its methodology page'
+  download_bytes: null
+  gated: false
+  private: false
+harness: {}
+needs: []
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: 'not located: only Artificial Analysis''s page mentions it, with no dataset address'
+notes: Re-check when the sierra-research repositories list it.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

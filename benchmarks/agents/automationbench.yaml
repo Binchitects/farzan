@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: automationbench
+name: AutomationBench
+pack: agents
+status: needs-harness
+summary: Zapier's SaaS workflow tasks across simulated apps (Gmail, Sheets, Salesforce, Slack, Xero, QuickBooks)
+  with objectives and guardrails.
+task_type: multi-app tool use
+modality: text
+metric: completion, zero when a guardrail breaks
+tasks: null
+dataset:
+  url: https://github.com/zapier/AutomationBench
+  licence: no SPDX id on GitHub
+  licence_from: 'GitHub reports NOASSERTION: read the repository''s LICENSE before use'
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/zapier/AutomationBench
+  missing: the simulated apps and REST tool interface
+needs:
+- agent loop
+- tools
+notes: Artificial Analysis runs a private 100-task set of its own (automationbench-aa).
+sources:
+- https://github.com/zapier/AutomationBench
+checked: '2026-12-25'

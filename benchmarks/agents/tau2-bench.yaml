@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: tau2-bench
+name: tau2-bench
+pack: agents
+status: needs-harness
+summary: 'tau-bench''s successor: airline, retail and telecom domains where the user also acts on a shared state.'
+task_type: multi-turn tool use against a simulated user
+modality: text
+metric: pass^k
+tasks: null
+dataset:
+  url: https://github.com/sierra-research/tau2-bench
+  licence: MIT
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/sierra-research/tau2-bench
+  upstream_licence: MIT
+  missing: a user-simulator model in the loop and the environment's tools
+needs:
+- agent loop
+- user simulator model
+- tools
+versions:
+- Telecom domain (Artificial Analysis's tau2-Bench Telecom; legacy in its Index)
+sources:
+- https://github.com/sierra-research/tau2-bench
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

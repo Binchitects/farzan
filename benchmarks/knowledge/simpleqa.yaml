@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: simpleqa
+name: SimpleQA
+pack: knowledge
+status: runs
+summary: 4,326 short fact questions with one verifiable answer; measures hallucination.
+task_type: short answer, graded by a judge
+modality: text
+metric: share judged correct
+tasks: 4326
+dataset:
+  url: https://huggingface.co/datasets/basicv8vc/SimpleQA
+  licence: MIT
+  licence_from: dataset card on Hugging Face (a mirror of OpenAI's file)
+  download_bytes: 2010000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py simpleqa
+  upstream: https://github.com/openai/simple-evals
+  upstream_licence: MIT
+  scorer: judge
+needs:
+- judge
+notes: OpenAI's grader has three outcomes (correct, incorrect, not attempted) and reports them separately; Arena's
+  judge scorer has two, so an abstention counts as a miss. Scores are not comparable with published ones.
+sources:
+- https://huggingface.co/datasets/basicv8vc/SimpleQA
+checked: '2026-12-25'

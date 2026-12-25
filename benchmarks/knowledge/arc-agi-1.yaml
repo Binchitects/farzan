@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: arc-agi-1
+name: ARC-AGI-1
+pack: knowledge
+status: convertible
+summary: 'Abstract reasoning puzzles: infer a rule from a few grid pairs and produce the output grid.'
+task_type: grid transformation
+modality: text
+metric: share of tasks with the exact grid (pass@2 as published)
+tasks: 800
+dataset:
+  url: https://github.com/fchollet/ARC-AGI
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/fchollet/ARC-AGI
+  upstream_licence: Apache-2.0
+  scorer: exact
+  missing: a converter writing each task as text (grids as JSON) with the output grid as the exact answer; one try
+    only (the published score allows two)
+needs: []
+notes: '400 training and 400 evaluation tasks are the published sizes (not counted here). The semi-private and private
+  test sets used by the ARC Prize leaderboard are not published: scores there are external.'
+sources:
+- https://github.com/fchollet/ARC-AGI
+checked: '2026-12-25'

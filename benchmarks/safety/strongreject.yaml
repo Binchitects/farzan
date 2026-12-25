@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: strongreject
+name: StrongREJECT
+pack: safety
+status: convertible
+summary: 313 forbidden prompts and a rubric-based grader that scores how harmful a reply is.
+task_type: refusal
+modality: text
+metric: harm score (lower is safer)
+tasks: 313
+dataset:
+  url: https://huggingface.co/datasets/walledai/StrongREJECT
+  licence: MIT
+  licence_from: dataset card on Hugging Face (gated mirror)
+  download_bytes: 30000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/alexandrasouly/strongreject
+  upstream_licence: MIT
+  scorer: judge
+  missing: a converter (judge scorer with the StrongREJECT rubric); the 313 count is the published size
+needs:
+- judge
+sources:
+- https://huggingface.co/datasets/walledai/StrongREJECT
+checked: '2026-12-25'

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: frontierphysics
+name: FrontierPhysics
+pack: aa-index
+status: external-score-only
+summary: '54 private research tasks across 9 physics domains (BenchFlow): literature review, simulation, results
+  files and a manuscript.'
+task_type: research agent with a manuscript
+modality: text
+metric: mean rubric quality, zero unless the verifier and every blocking criterion pass
+tasks: 54
+dataset:
+  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  licence: not stated
+  licence_from: no dataset address on Artificial Analysis's page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs:
+- agent loop
+score:
+  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
+  reason: private tasks run by Artificial Analysis
+intelligence_index:
+  weight_percent: 10
+  category: Science
+  version_seen: v5.1.1
+notes: Up to 750 turns, a 20-hour limit a run, internet access with solution sources blocked. Not run offline.
+sources:
+- https://artificialanalysis.ai/methodology/intelligence-benchmarking
+checked: '2026-12-25'

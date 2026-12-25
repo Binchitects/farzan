@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: arc-agi-2
+name: ARC-AGI-2
+pack: knowledge
+status: convertible
+summary: A harder successor of ARC-AGI-1, built to need compositional reasoning; public evaluation tasks are open.
+task_type: grid transformation
+modality: text
+metric: share of tasks with the exact grid (pass@2 as published)
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval
+  licence: MIT (the Hugging Face card); Apache-2.0 (the GitHub repository)
+  licence_from: the two sources differ; read both before use
+  download_bytes: 71150000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/arcprize/ARC-AGI-2
+  upstream_licence: Apache-2.0
+  scorer: exact
+  missing: a converter (as arc-agi-1)
+needs: []
+notes: 'The semi-private and private sets behind the ARC Prize leaderboard are not published: scores there are external.
+  Download size is the Hugging Face repository''s data files (893 files).'
+sources:
+- https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval
+- https://github.com/arcprize/ARC-AGI-2
+checked: '2026-12-25'

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: aider-polyglot
+name: Aider polyglot
+pack: code
+status: needs-harness
+summary: 225 Exercism exercises in C++, Go, Java, JavaScript, Python and Rust, edited into a repository with the
+  model's edit format.
+task_type: code editing
+modality: text
+metric: share of exercises solved in two tries
+tasks: 225
+dataset:
+  url: https://github.com/Aider-AI/polyglot-benchmark
+  licence: not stated by GitHub
+  licence_from: GitHub's metadata names no licence for the repository; the exercises come from Exercism
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/Aider-AI/aider
+  upstream_licence: Apache-2.0
+  missing: Aider's own harness (edit formats, two tries) and a Docker image with six toolchains; none of Arena's
+    four scorers runs it
+needs:
+- containers
+- agent loop
+notes: The 225 count is Aider's published figure, not read from the repository.
+sources:
+- https://github.com/Aider-AI/polyglot-benchmark
+checked: '2026-12-25'

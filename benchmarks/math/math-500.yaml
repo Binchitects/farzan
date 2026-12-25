@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: math-500
+name: MATH-500
+pack: math
+status: runs
+summary: A fixed 500-problem subset of the MATH competition set, with a final answer.
+task_type: final answer in a box
+modality: text
+metric: accuracy of the boxed answer, matched as written
+tasks: 500
+dataset:
+  url: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+  licence: MIT
+  licence_from: the card of this subset states no licence; the MATH set it is cut from is MIT (hendrycks/math, GitHub)
+  download_bytes: 450000
+  gated: false
+  private: false
+harness:
+  converter: tools/public-benchmarks.py math
+  upstream: https://github.com/hendrycks/math
+  upstream_licence: MIT
+  scorer: regex
+needs: []
+notes: 'Run the converter with --license MIT. Equal values written another way (1/2, 0.5) do not pass: scores are
+  lower bounds. Artificial Analysis lists it as legacy.'
+sources:
+- https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+checked: '2026-12-25'

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+pack: code
+name: Code generation
+description: 'Writing functions and programs, graded by running tests: HumanEval, MBPP and their plus versions,
+  BigCodeBench, LiveCodeBench, SciCode, Aider polyglot.'

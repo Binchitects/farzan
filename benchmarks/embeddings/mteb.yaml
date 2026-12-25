@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mteb
+name: MTEB (Massive Text Embedding Benchmark)
+pack: embeddings
+status: needs-harness
+summary: Dozens of tasks in eight types (retrieval, classification, clustering, reranking, STS, pair classification,
+  summarization, bitext mining).
+task_type: embedding quality
+modality: text
+metric: 'per type: nDCG@10, accuracy, V-measure, MAP, Spearman'
+tasks: null
+dataset:
+  url: https://github.com/embeddings-benchmark/mteb
+  licence: Apache-2.0 (the library)
+  licence_from: the library's licence on GitHub; each task's dataset has its own licence, set on its Hugging Face
+    card (for example mteb/arguana is CC-BY-SA-4.0)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/embeddings-benchmark/mteb
+  upstream_licence: Apache-2.0
+  missing: a runner that calls Arena's embeddings and rerank endpoints and computes the metrics; no scorer type
+    for vectors. The mteb library does this itself and could be run beside Arena
+needs:
+- embeddings api
+sources:
+- https://github.com/embeddings-benchmark/mteb
+checked: '2026-12-25'

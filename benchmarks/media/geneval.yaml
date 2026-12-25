@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: geneval
+name: GenEval
+pack: media
+status: needs-harness
+summary: Object-focused text-to-image prompts (count, colour, position) checked by object detectors.
+task_type: image generation
+modality: image
+metric: share of prompts with every object right
+tasks: null
+dataset:
+  url: https://github.com/djghosh13/geneval
+  licence: MIT
+  licence_from: repository licence on GitHub
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/djghosh13/geneval
+  upstream_licence: MIT
+  missing: an image-model runner (Arena's studio generates pictures) and the detector that checks them
+needs:
+- images
+- gpu
+- detector model
+sources:
+- https://github.com/djghosh13/geneval
+checked: '2026-12-25'

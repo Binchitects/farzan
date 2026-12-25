@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mathvista
+name: MathVista
+pack: vision
+status: needs-harness
+summary: 'Mathematical reasoning in visual contexts: charts, geometry, puzzles, science figures.'
+task_type: multiple choice and free form over images
+modality: image
+metric: accuracy
+tasks: 6141
+dataset:
+  url: https://huggingface.co/datasets/AI4Math/MathVista
+  licence: CC-BY-SA-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 1754070000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/lupantech/MathVista
+  upstream_licence: CC-BY-SA-4.0
+  missing: images in a bundle; testmini is 1,000 questions with answers, test's answers are withheld
+needs:
+- images
+sources:
+- https://huggingface.co/datasets/AI4Math/MathVista
+checked: '2026-12-25'

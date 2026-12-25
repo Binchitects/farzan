@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-bench-pro
+name: SWE-bench Pro
+pack: agents
+status: needs-harness
+summary: Longer, harder issues from more repositories, with requirements and interface text; Scale AI.
+task_type: repository issue resolution (a patch)
+modality: text
+metric: resolved rate
+tasks: 642
+dataset:
+  url: https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro
+  licence: not stated on the card
+  licence_from: the dataset card states none; read the repository's terms
+  download_bytes: 15130000
+  gated: false
+  private: false
+harness:
+  upstream: https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro
+  missing: 'an agent that works in a checkout of the repository (Code Arena''s loop could), and a grader that runs
+    each task''s tests in its own image: the sandbox has no containers and no Docker socket is mounted; the images
+    are about 30 GB for Verified by Epoch AI''s figure and the SWE-bench guide advises 120 GB of Docker disk; each
+    task names its own Docker Hub image'
+needs:
+- containers
+- agent loop
+- grader service
+notes: The default config has 642 test tasks; a hard subset has 51. A private set exists besides this public one
+  (not read here).
+sources:
+- https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro
+checked: '2026-12-25'
