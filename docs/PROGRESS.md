@@ -360,3 +360,23 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
 - **Left alone on purpose.** `ModelBench` (always off for its short tests), `SmallModel.NoThinking`, Hurry, Between-tools
   levels, an assistant's or flow step's own level. The 8.13 tour is not touched (a hotfix does not reopen it).
 
+
+## Hotfix 8.13.1, item 2 (load test, quick test)
+
+- **What.** The Test button of the Models page is gone; **Admin → Benchmarks** has three tabs: task benchmarks, **Load test**, **Quick test**.
+  Quick test is the old Test (capability and capacity, media models too) moved to `/api/admin/benchmarks/quick/…`; its requests are tagged
+  `benchmark` (they were `model-bench`, which the scorecard did not leave out).
+- **Load test.** New table `load_runs` (migration `LoadTests`; parameters, preflight and steps as JSON, one row a run). Code in `src/Llm.Api/Load/`:
+  `LoadGenerator` (async, a task for each user, the clock's time for steps, think time, limits and latencies), `LoadTargets` (gateway: `GatewayChat`;
+  engine: `HttpLoadTarget`, its own HTTP/1.1 pool with a connection for each user), `FileLimits` (reads `/proc/self/limits`), `LoadEstimate`
+  (size, files, confirm), `LoadRunner` (one at a time, beat, never restarts, stop at once), `LoadEndpoints`. Same permission as benchmarks
+  (`models.manage`). Web: `load-test.tsx`, `load-chart.tsx`, `load-math.ts` (the knee, also in C# as `Knee.Of`), `quick-test.tsx`.
+- **Feeds.** `ModelCapacity` (dashboards' capacity) reads the latest of a quick test's capacity and a load test's best step; the scorecard has a new
+  Platform KPI `load_users` (Users a model carries, company only).
+- **Tests.** `LoadGeneratorTests` (a Kestrel server on a real socket, a clock the test moves: the ramp holds each step's users at once, latencies
+  from the clock, early stop, timeouts, stop, non-streamed, **1024 users over real connections**), `LoadArithmeticTests`, `LoadEndpointTests`
+  (estimate, confirm, a run through the gateway, stop, capacity), scorecard test, web `load-test.test.tsx` and `load-math.test.ts`.
+- **Not done / unproven.** No run on a real model or engine, and no real 1024-user run against one. Whether the app container's open-files limit
+  holds 1024 users in the live stack is unchecked (the preflight reads it and refuses; `deploy/` sets no `nofile` for the API: the container
+  engine's default applies, and nothing was changed there). DCGM/queue readings were not seen on a real GPU host. Power needs
+  `nvidia_smi_power_draw_watts` or `DCGM_FI_DEV_POWER_USAGE` in Prometheus.
