@@ -11,7 +11,6 @@ const config: ChatConfig = {
   model: 'Main-Model',
   models: [{ name: 'Main-Model', context: 32768, maxOutput: 8192, vision: false, tools: true, thinking: true, loaded: true, prices: { input: 0.2, cachedInput: 0.02, output: 0.8 } }],
   presets: [],
-  defaultThinking: null,
   coreIntel: false,
   tools: [],
   gitlabUrl: null,

@@ -17,7 +17,6 @@ const config: ChatConfig = {
   model: 'Eyes-Model',
   models: [{ name: 'Eyes-Model', context: 32768, maxOutput: 4096, vision: true, tools: true, thinking: false, loaded: true, prices: { input: 1, cachedInput: 0.1, output: 2 } }],
   presets: [{ level: 'off', label: 'No thinking' }],
-  defaultThinking: 'off',
   coreIntel: false,
   tools: [],
   gitlabUrl: null,

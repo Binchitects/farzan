@@ -17,7 +17,6 @@ const config: ChatConfig = {
     { name: 'Cold-Model', context: 32768, maxOutput: 4096, vision: false, tools: true, thinking: false, loaded: false, prices: { input: null, cachedInput: null, output: null } },
   ],
   presets: [],
-  defaultThinking: null,
   coreIntel: false,
   tools: [],
   gitlabUrl: null,

@@ -12,7 +12,6 @@ const config: ChatConfig = {
   model: 'Main-Model',
   models: [{ name: 'Main-Model', context: 32768, maxOutput: 8192, vision: false, tools: true, thinking: false, loaded: true, prices: { input: null, cachedInput: null, output: null } }],
   presets: [],
-  defaultThinking: null,
   coreIntel: false,
   tools: [
     { id: 'calculator', title: 'Calculator', description: 'Exact arithmetic.', icon: 'calculator', onByDefault: true, askFirst: false },

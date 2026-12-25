@@ -36,6 +36,7 @@ import { DefaultModelsCard } from './default-models'
 import { DownloadsCard, HuggingFaceBrowser, type Source3d } from './huggingface'
 import { bytes, cacheLine, summary, type ModelProfile, type TokenCache } from './model-profile'
 import { ServersSection } from './servers'
+import { ThinkingLevelPicker, type ModelThinking } from './thinking-level'
 import { ToolModePicker, type ModelTools } from './tool-mode'
 
 interface ModelRow extends SavedModel {
@@ -70,6 +71,8 @@ interface ModelRow extends SavedModel {
   vision: boolean
   /** A chat model: how the chat and Code Arena give it its tools (direct, as code, or both). */
   toolMode?: ModelTools | null
+  /** A chat model: the level it thinks at when nobody asks, and where that comes from. */
+  thinkingLevel?: ModelThinking | null
   atGateway?: boolean
   access: AccessRule
   /** What its file is, when it is in the library. */
@@ -888,6 +891,7 @@ function ModelCard({
           {/* One under the other: the dialog is too narrow for both side by side on a phone. */}
           {may.access && <AccessPicker value={m.access} onChange={(audience, groups) => access.mutate({ audience, groups })} />}
           {m.toolMode && may.edit && <ToolModePicker model={m.name} tools={m.toolMode} onChanged={onChanged} />}
+          {m.thinkingLevel && may.edit && <ThinkingLevelPicker model={m.name} thinking={m.thinkingLevel} onChanged={onChanged} />}
         </DialogContent>
       </Dialog>
     </Card>

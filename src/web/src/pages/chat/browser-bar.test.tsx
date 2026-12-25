@@ -10,7 +10,6 @@ const config: ChatConfig = {
   model: 'Main-Model',
   models: [{ name: 'Main-Model', context: 32768, maxOutput: 8192, vision: true, tools: true, thinking: false, loaded: true, prices: { input: 0.2, cachedInput: 0.02, output: 0.8 } }],
   presets: [{ level: 'off', label: 'No thinking' }],
-  defaultThinking: 'off',
   coreIntel: false,
   tools: [{ id: 'browser', title: 'Browser', description: 'Uses a real browser.', icon: 'globe', onByDefault: false, askFirst: false }],
   gitlabUrl: null,

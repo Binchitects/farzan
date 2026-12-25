@@ -112,7 +112,7 @@ public static class ModelEndpoints
         object Thinks(bool supports, string? set, string? recorded)
         {
             var (level, source) = ThinkingPresets.Of(supports, set, recorded, chatOptions.CurrentValue);
-            return new { supported = supports, level = set, recorded, effective = level, source };
+            return new { supported = supports, level = set, recorded, effective = level, source, levels = ThinkingPresets.Parse(chatOptions.CurrentValue.ThinkingPresets) };
         }
         // How each chat model is given its tools: the admins' choice (set), else the automatic one.
         var modesSet = await toolModes.SetAsync(ct);
@@ -931,7 +931,7 @@ public static class ModelEndpoints
         gatewayModels.Forget();
         await audit.WriteAsync("model.thinking", name, detail: $"set={now ?? "-"} recorded={was ?? "-"}");
         var (level2, source) = ThinkingPresets.Of(supports, now, was, chat.CurrentValue);
-        return Results.Ok(new { thinkingLevel = new { supported = supports, level = now, recorded = was, effective = level2, source } });
+        return Results.Ok(new { thinkingLevel = new { supported = supports, level = now, recorded = was, effective = level2, source, levels = ThinkingPresets.Parse(chat.CurrentValue.ThinkingPresets) } });
     }
 
     /// <summary>

@@ -19,7 +19,6 @@ const config = (vision: boolean, others: string[] = []): ChatConfig => ({
   model: 'Eyes-Model',
   models: [model('Eyes-Model', vision), ...others.map((n) => model(n, true))],
   presets: [{ level: 'off', label: 'No thinking' }],
-  defaultThinking: 'off',
   coreIntel: false,
   tools: [],
   gitlabUrl: null,

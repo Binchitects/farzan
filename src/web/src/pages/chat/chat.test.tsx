@@ -27,7 +27,6 @@ const config: ChatConfig = {
     { name: 'Eyes-Model', context: 32768, maxOutput: 4096, vision: true, tools: true, thinking: false, loaded: true, prices: { input: 1, cachedInput: 0.1, output: 2 } },
   ],
   presets: [{ level: 'xhigh', label: 'Deep think' }, { level: 'off', label: 'No thinking' }],
-  defaultThinking: 'xhigh',
   coreIntel: true,
   tools: [
     { id: 'core-intel', title: 'Core Intel', description: 'Searches the code you can read in GitLab.', icon: 'search-code', onByDefault: true, askFirst: false },

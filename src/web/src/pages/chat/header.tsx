@@ -112,9 +112,12 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
   )
 }
 
-export function ThinkingPicker({ config, value, onChange }: { config: ChatConfig; value: string | null; onChange: (level: string | null) => void }) {
+export function ThinkingPicker({ config, model, value, onChange }: { config: ChatConfig; model?: string | null; value: string | null; onChange: (level: string | null) => void }) {
   if (!config.presets.length) return null
-  const defaultLabel = config.presets.find((p) => p.level === config.defaultThinking)?.label
+  const chosen = chatModel(config, model)
+  // A model that does not think has no control: nothing is sent to it.
+  if (chosen && !chosen.thinking) return null
+  const defaultLabel = config.presets.find((p) => p.level === chosen?.thinkingDefault)?.label
   return (
     <Select value={value ?? DEFAULT} onValueChange={(v) => onChange(v === DEFAULT ? null : v)}>
       <SelectTrigger size="sm" className="h-8 w-auto max-w-40 min-w-0 shrink gap-1.5 border-transparent bg-transparent px-2 shadow-none hover:bg-accent [&>svg:last-child]:hidden @lg:[&>svg:last-child]:block" aria-label="Thinking">
@@ -283,7 +286,7 @@ export function ChatHeader({
       <div className="flex min-w-0 shrink items-center gap-1">
         {/* Without the model choice the company's default answers: no picker. */}
         {mayUse(config, 'feature.model_choice') && <ModelPicker config={config} value={settings.model ?? null} onChange={(model) => onChange({ model: model ?? '' })} />}
-        <ThinkingPicker config={config} value={settings.thinking ?? null} onChange={(thinking) => onChange({ thinking: thinking ?? '' })} />
+        <ThinkingPicker config={config} model={settings.model ?? null} value={settings.thinking ?? null} onChange={(thinking) => onChange({ thinking: thinking ?? '' })} />
       </div>
       {assistant && (
         <Link

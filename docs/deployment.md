@@ -939,7 +939,7 @@ became fixed, or went away:
 | `LLAMACPP_HF_REPO`, `LLAMACPP_HF_FILES`, `LLAMACPP_MODEL_FILE` | `MODEL` (the first model), then Admin → Models → Add, or Hugging Face search |
 | `MODEL_NAME`, `MODEL_CONTEXT`, `MODEL_MAX_OUTPUT`, `LLAMACPP_PARALLEL`, `LLAMACPP_KV_TYPE`, `LLAMACPP_N_GPU_LAYERS`, `LLAMACPP_N_CPU_MOE`, `LLAMACPP_THREADS`, `LLAMACPP_MTP_*`, `LLAMACPP_EXTRA_ARGS`, `LLAMACPP_MLOCK`, `PRICE_*_PER_MTOK` | each model's own form in Admin → Models (any other llama.cpp option in its extra lines) |
 | `LLAMACPP_MODELS_MAX`, `LLAMACPP_PRELOAD` | Settings → Models loaded at once; Keep loaded on each model |
-| `MODEL_ENABLE_THINKING`, `MODEL_REASONING_EFFORT`, `THINKING_PRESETS` | Settings → Chat: default thinking, thinking levels offered |
+| `MODEL_ENABLE_THINKING`, `MODEL_REASONING_EFFORT`, `THINKING_PRESETS` | Settings → Model: the default thinking (used when a model has no level of its own, Administration → Models), thinking levels offered |
 | `LITELLM_DEFAULT_USER_BUDGET`, `LITELLM_BUDGET_DURATION` | gone: each person's and group's credits, one per kind, are the app's (Admin → People, Groups) |
 | `BACKUP_*` | unchanged, still read by `scripts/backup.sh` from `.env` |
 | `COMPOSE_PROFILES` | the list of the features that are on ([Features](#features)) |

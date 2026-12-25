@@ -10,6 +10,8 @@ export interface ChatModel {
   vision: boolean
   tools: boolean
   thinking: boolean
+  /** The level a chat of this model thinks at when it chooses none: the one an admin set for it, else its record's, else the company's default (null: it does not think). */
+  thinkingDefault?: string | null
   /** False for an engine model that is not loaded now. */
   loaded: boolean
   /** Not loaded, but loads when asked for (the engine has a place beside the models that never make room: those kept loaded, the one new chats use, the one for small steps): its first answer waits. */
@@ -38,7 +40,6 @@ export interface ChatConfig {
   /** Auto, offered while a model for small steps is set that the person may use: that model, and whether chats that chose none are on Auto. */
   auto?: { model: string; byDefault: boolean } | null
   presets: { level: string; label: string }[]
-  defaultThinking: string | null
   coreIntel: boolean
   tools: ChatTool[]
   gitlabUrl: string | null

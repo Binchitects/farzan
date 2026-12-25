@@ -344,3 +344,19 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
 - **Changelog lines.** In `## v8.13.1` of CHANGELOG.md (three bullets, written by this session as asked).
 - **Not done, on purpose.** No dataset was downloaded (metadata and one methodology page only). Nothing stores an external score
   in Admin → Benchmarks: the catalog says to type it as a scorecard KPI. The C# app does not read the catalog.
+
+## Hotfix 8.13.1, item 1 (thinking per model)
+
+- **What.** `LocalModel` and `RemoteModel` have `ThinkingDefault` (what the model's record says) and `ThinkingLevel` (set by an
+  admin); migration `ThinkingPerModel` (two nullable columns, no default needed; upgrade test in `ThinkingPerModelTests`).
+  `ThinkingPresets.Of/For` is the one resolver: set, else record, else `Chat:DefaultThinking`, none for a model that does not
+  think. Used by the chat answer and its agents (`ChatService`), the API and Code Arena key path (`AnswerCache`, only when the
+  caller names no thinking; a non-thinking model has the fields stripped), and benchmarks (`BenchmarkRunner`, unless the
+  bundle says `off`). `/api/chat/config` has `thinkingDefault` per model (the top-level `defaultThinking` is gone);
+  `PUT /api/admin/models/{name}/thinking` writes it; Models → Details → Thinking.
+- **"Manifest".** There is no model manifest file in this repository, so the model's own record (its row) plays that part;
+  no shipped file needed changes. A record's level starts empty, so today every model falls to the global default until an
+  admin sets one (or a future import fills `ThinkingDefault`).
+- **Left alone on purpose.** `ModelBench` (always off for its short tests), `SmallModel.NoThinking`, Hurry, Between-tools
+  levels, an assistant's or flow step's own level. The 8.13 tour is not touched (a hotfix does not reopen it).
+
