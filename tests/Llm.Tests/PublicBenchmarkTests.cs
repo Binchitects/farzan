@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+using System.Text.Json;
 using Llm.Api.Benchmarks;
 
 namespace Llm.Tests;
@@ -55,5 +56,40 @@ public class PublicBenchmarkTests
         Assert.StartsWith("def double(x):", program);
         Assert.Contains("def check(candidate):", program);
         Assert.EndsWith("check(double)\n", program);
+    }
+
+    private static readonly string Dir = Path.Combine(AppContext.BaseDirectory, "publicbenchmarks");
+
+    /// <summary>Each set tools/public-benchmarks.py makes (from stand-in rows), with the answer a stand-in model that knows it gives.</summary>
+    public static TheoryData<string> Sets() => [.. Directory.GetFiles(Dir, "*.reference.json").Select(f => Path.GetFileName(f).Replace(".reference.json", "", StringComparison.Ordinal)).Order()];
+
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void A_stand_in_model_that_knows_the_answers_passes_every_task_Arena_grades_by_rule_and_one_that_does_not_fails(string key)
+    {
+        var bundle = Directory.GetFiles(Dir, $"{key}-*.zip").Single(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), $"^{System.Text.RegularExpressions.Regex.Escape(key)}-[0-9.]+\\.zip$"));
+        var content = BenchmarkBundle.Read(File.ReadAllBytes(bundle));
+        var right = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(Dir, $"{key}.reference.json")))!;
+        Assert.Equal(key, content.Benchmark);
+        foreach (var t in content.Tasks)
+        {
+            switch (t.Scorer.Type)
+            {
+                case "exact":
+                    Assert.True(BenchmarkScorers.Exact(right[t.Id], t.Scorer).Passed, $"{t.Id}: the right answer fails");
+                    Assert.False(BenchmarkScorers.Exact("No idea.", t.Scorer).Passed, $"{t.Id}: a wrong answer passes");
+                    break;
+                case "regex":
+                    Assert.True(BenchmarkScorers.Pattern(right[t.Id], t.Scorer).Passed, $"{t.Id}: the right answer fails");
+                    Assert.False(BenchmarkScorers.Pattern("No idea.", t.Scorer).Passed, $"{t.Id}: a wrong answer passes");
+                    break;
+                case "judge":
+                    Assert.Contains("reference", t.Scorer.Rubric, StringComparison.Ordinal);
+                    break;
+                default:
+                    Assert.Equal("code", t.Scorer.Type); // run in the sandbox: BenchmarkRunTests
+                    break;
+            }
+        }
     }
 }

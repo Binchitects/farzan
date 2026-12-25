@@ -1,0 +1,2 @@
+{"id": "Stand_1", "question": "Which one is a liquid at room temperature?", "choices": {"text": ["rock", "water", "iron", "wood"], "label": ["A", "B", "C", "D"]}, "answerKey": "B"}
+{"id": "Stand_2", "question": "How many legs has a stand-in spider?", "choices": {"text": ["six", "eight", "ten"], "label": ["1", "2", "3"]}, "answerKey": "2"}

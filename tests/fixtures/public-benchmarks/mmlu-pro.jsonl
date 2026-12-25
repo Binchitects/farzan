@@ -1,0 +1,2 @@
+{"question_id": 1, "question": "Which planet in the stand-in solar system is called Zed?", "options": ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff", "Gg", "Hh", "Ii", "Jj"], "answer": "I", "answer_index": 8, "cot_content": "", "category": "astronomy", "src": "stand-in"}
+{"question_id": 2, "question": "What is 3 times 3?", "options": ["6", "9", "12"], "answer": "B", "answer_index": 1, "cot_content": "", "category": "math", "src": "stand-in"}

@@ -27,6 +27,7 @@
   <ItemGroup>
     <None Include="Resources/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../fixtures/public-benchmarks/bundles/*.zip" Link="publicbenchmarks/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/public-benchmarks/bundles/*.json" Link="publicbenchmarks/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

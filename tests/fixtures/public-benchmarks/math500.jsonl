@@ -1,0 +1,2 @@
+{"problem": "What is one half plus one half? Give a fraction or an integer.", "solution": "1", "answer": "1", "subject": "Algebra", "level": 1, "unique_id": "test/algebra/1.json"}
+{"problem": "Write three fourths as a fraction.", "solution": "3/4", "answer": "\\frac{3}{4}", "subject": "Algebra", "level": 1, "unique_id": "test/algebra/2.json"}
