@@ -453,21 +453,23 @@ full the models kept loaded would make it.
   by putting layers in RAM (two on one GPU that holds one, say), it is kept
   with that warning. The list is `config/engine/keep`, which the engine reads
   when it starts; without it, the `.env` model is kept.
-- **Thinking** (in each chat model's Details, `PUT /api/admin/models/{name}/thinking`)
-  is how hard the model thinks when a chat, an API request, Code Arena or a
-  benchmark names no level: the level set for it, else the one the model itself says
-  (`thinkingDefault`), else **Settings → Model → Default thinking**. The card
-  says **from the model**, **set by you** or **the company's default**;
-  **Reset** takes back the model's own level. The model's own level is filled in
-  when it is added, and once at the start for the models already there, only
-  where none is recorded: from its family (gpt-oss, Qwen3 and later, DeepSeek
-  R1 and V3.x, GLM 4.5 and later, Kimi K2, MiniMax M2, Nemotron and a few more),
-  else from its chat template (reasoning_effort or enable_thinking), else empty,
-  and then the company's default is used. A model that does not think
-  think (**Thinks before answering** off) has no control, and nothing is ever
-  sent to it, not even what an API caller wrote. A level the caller names itself
-  always wins. The setting is per model, local or of another server, and stays
-  through a change of the server.
+- **Thinking levels** (each chat model's own list; in its **Edit** form, and in the form of a model of another
+  server) are the levels the chat, Code Arena and the API offer for that model, and no others: gpt-oss has low,
+  medium, high; Qwen3 off, on; a model that does not think none; some have off, low, medium, high, xhigh. Each level
+  has a name (lower-case letters, digits, `-` and `_`), an optional label, and one of them is the **default**: what a chat,
+  an API request, Code Arena or a benchmark gets when it names no level. The list is filled in when the model is added
+  and once at the start for the models already there, only where none is recorded: from its family (gpt-oss, Qwen3 and
+  later, DeepSeek R1 and V3.x, GLM 4.5 and later, Kimi K2, MiniMax M2, Nemotron, Magistral, Phi-4 reasoning, SmolLM3,
+  Seed-OSS, Hunyuan), else from its chat template (`reasoning_effort`: low, medium, high; `enable_thinking`: off, on),
+  else none: a model nothing is known about follows the company's levels (**Settings → Model → Thinking levels
+  offered**, `THINKING_PRESETS`), which are then only the labels and that fallback. In the form you add, remove and
+  reorder levels, label them, choose the default, or **Reset to the model's own**; the Models page shows the levels as
+  chips and says **From the model.** or **Set by you.** (`on` and `off` are the switch `enable_thinking`; every other
+  level is `reasoning_effort`.) A list you wrote is never filled in again or overwritten. A level a caller names that the model
+  does not list is taken as the nearest it does (xhigh on a model that stops at high is high; off on one that cannot be
+  turned off is its lowest; any thinking on an off/on model is on); a model that does not think has no control, and nothing is
+  ever sent to it, not even what an API caller wrote. A model of another server keeps its list through a change of the server.
+  The list is also in `/v1/models` (below).
 - **Tools** (in each chat model's Details) is how the chat and Code Arena give
   that model its tools. **Direct**: each tool called on its own, no
   `run_code`. **As code**: `run_code`, and the tools a program may call named

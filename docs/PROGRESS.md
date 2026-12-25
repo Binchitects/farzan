@@ -376,6 +376,27 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
   levels, an assistant's or flow step's own level. The 8.13 tour is not touched (a hotfix does not reopen it).
 
 
+## Hotfix 8.13.3 (thinking levels are a list per model; vLLM v0.36.0)
+
+- **Why.** 8.13.1's "per model" was one default level while the picker still offered the company's list. Now: `LocalModel` and
+  `RemoteModel` have `ThinkingLevels` ("level:Label,..." text; null: none known, follow the company's) and `ThinkingLevelsSet` (an
+  admin wrote it); `ThinkingLevel` is the admin's default and `ThinkingDefault` the record's. Migration `ThinkingLevelsPerModel`.
+- **Code.** `ThinkingFamilies.Known` has the list and default per family (reasoning_effort families: gpt-oss; toggle families:
+  off/on; always-thinking: on); `Infer` gives them (family, else template style); `Check` validates what an admin writes; `Edit`
+  applies a form save (levels, default, reset, or follow the family again while not written); `FillAsync` fills rows with no list
+  at every start (keeps a recorded default the list has; never touches a written list). The one resolver is `ThinkingPresets`:
+  `Levels`, `Of`, `For`, `Clamp` (nearest level; used by the chat answer and, for what a caller asked, by `Apply` in the API
+  path), `Describe` (the shape the Models and servers lists give). `TemplateKwargs("on")` is `enable_thinking: true`.
+- **API.** `/api/chat/config` models have `thinkingLevels` and `thinkingDefault`; `/v1/models`, `/v1/models/{id}` and `/v1/model/info`
+  (`OwnApi`) have `reasoning_levels`, `supported_reasoning_efforts`, `default_reasoning`. The form fields are `thinkingLevels`,
+  `thinkingDefault`, `resetThinking` on `PATCH /api/admin/models/{name}`, `POST /api/admin/models` and each model of
+  `PATCH /api/admin/servers/{id}`. `PUT .../thinking` is gone.
+- **Web.** `thinking-levels.tsx` (editor, chips); the chat picker, "With thinking" and Code Arena read `thinkingLevels`.
+- **Not proven.** The family table's levels are from what each family documents, not tried on each model; Seed-OSS's real knob is
+  a thinking budget (here: off/on only); no request was sent to a real engine with a clamped level.
+- **vLLM pin.** `vllm/vllm-openai:v0.36.0` in the Dockerfile, compose, settings, tests and docs (the release exists on GitHub and
+  PyPI; the Docker Hub tag was not pulled here). The PyPI/ROCm build stays on 0.34.0.
+
 ## Hotfix 8.13.1, item 2 (load test, quick test)
 
 - **What.** The Test button of the Models page is gone; **Admin → Benchmarks** has three tabs: task benchmarks, **Load test**, **Quick test**.

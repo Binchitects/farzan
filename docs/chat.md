@@ -39,11 +39,11 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
   Auto is offered only to people who may use the small model; a chat on Auto
   whose person may no longer use it gets the main model, and the note says so.
 - **Thinking.** Each chat has a thinking level from the deployment's
-  `THINKING_PRESETS`. A chat that chooses none thinks at its model's own level:
-  the one an admin set for that model (Administration → Models → Details →
-  **Thinking**), else the one the model itself says, else the company's
-  default (Settings → Model → **Default thinking**, `MODEL_REASONING_EFFORT`).
-  The picker says which: *Default (Quick)*. A model that does not think has no
+  `THINKING_PRESETS`: the labels, and the levels of a model that has none of its own. The picker offers the
+  levels of the model the chat uses, and only those (gpt-oss: Low, Medium, High; Qwen3: Off, On): the list is set per model
+  (Administration → Models → Edit → **Thinking levels**). A chat that chooses none thinks at that model's default level; a level
+  chosen for another model that this one does not have is taken as the nearest it does.
+  The picker says which: *Default (Medium)*. A model that does not think has no
   picker and is never sent a thinking setting. While the model thinks, its reasoning shows with a timer.
   Afterwards it folds to "Thought for 4.2 s", and can be opened again.
   *No thinking* really turns it off: it sends `enable_thinking: false` to the

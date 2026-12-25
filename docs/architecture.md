@@ -133,7 +133,7 @@ without `/v1`):
 | `/v1/videos`, `/v1/audio/music`, `/v1/3d/generations` (and `/{id}`, `/{id}/content`, `/{id}/events`) | a job: made in the background by the media studio's machinery, asked for or followed as server-sent events, fetched; booked per second to the key | the video or studio server |
 | `/v1/images/edits`, `/v1/images/cutout`, `/v1/images/upscale` | the same, answered with the picture once it is made | the picture or studio server |
 | `/v1/messages/count_tokens` | the key's line; tokens counted by the engine's own tokenizer | the engine |
-| `/v1/models`, `/v1/models/{id}`, `/v1/model/info` | the models the key may use, with each one's window, longest answer, modalities, abilities and prices (under the names OpenAI, OpenRouter, vLLM, Anthropic and Groq give them). The app's own embeddings model is not listed, and `/v1/embeddings` is not served to keys | the app |
+| `/v1/models`, `/v1/models/{id}`, `/v1/model/info` | the models the key may use, with each one's window, longest answer, modalities, abilities, thinking levels (`reasoning_levels` as `[{level, label}]`, `supported_reasoning_efforts`, `default_reasoning`; also in `/v1/model/info`) and prices (under the names OpenAI, OpenRouter, vLLM, Anthropic and Groq give them). The app's own embeddings model is not listed, and `/v1/embeddings` is not served to keys | the app |
 | `/v1/moderations`, `/v1/rerank`, `/v2/rerank`, `/v1/audio/translations`, `/v1/images/variations` | no server here serves them | a 404 `model_not_found` that says so |
 | anything else | the app's other paths answer here too: those it answers on `DOMAIN` (`/api`, `/connect`, `/.well-known`, `/scim`, `/mcp`), and `/healthz` and `/readyz`. Every other path is a plain 404 | |
 

@@ -15,6 +15,22 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.13.3 (2026-12-26)
+
+### :bug: Bugs fixed
+- **Thinking levels are a list per model, as asked.** 8.13.1 gave each model only one default level (set in Models → Details → Thinking) while the chat still offered the company's whole list for every model; that was not what was asked for. Now each model has its own **list of levels** it supports (gpt-oss: low, medium, high; Qwen3, DeepSeek, GLM, Nemotron and others: off, on; Kimi K2, MiniMax M2, Magistral, Phi-4 reasoning: on only; a model that does not think: none), each with an optional label and one default. The list is filled in from the model's family or its chat template, and an admin edits it in the model's **Edit** form (and in the form of a model of another server): add, remove and reorder levels, label them, choose the default, **Reset to the model's own**. The separate Thinking picker in Details and `PUT /api/admin/models/{name}/thinking` are gone.
+- The chat picker and Code Arena (`/api/chat/config`, `/api/code-arena/config`: `models[].thinkingLevels`, beside `thinkingDefault` and the top-level `defaultThinking`) show only the levels of the chosen model. A level a model does not list, from a chat, the API, an agent or a benchmark, is taken as the nearest one it does (xhigh on a model that stops at high is high; off on one that cannot be turned off is its lowest). The company's levels (Settings → Model) are now only the labels, and the list of a model nothing is known about.
+- `/v1/models`, `/v1/models/{id}` and `/v1/model/info` list each model's thinking: `reasoning_levels` (`[{level, label}]`), `supported_reasoning_efforts` (the names) and `default_reasoning`; a model that does not think has an empty list and no default.
+- The Models page shows each model's levels as chips and says **From the model.** or **Set by you.**
+- `on` is now a level the chat can send: it is the switch `enable_thinking: true`, as `off` is `false`; any other level is `reasoning_effort`.
+
+### :sparkles: New features & Enhancements
+- vLLM: the engine image is pinned to the release v0.36.0 (`vllm/vllm-openai:v0.36.0`) instead of the nightly of commit 899943466f2d. Not tried here on a GPU: whether v0.36.0 loads the Qwen 4 and Hy4 models the nightly was chosen for, and whether the GGUF plugin and Arena's rotary patch still apply to it, are still to be checked on a host with the GPUs. The recorded vLLM flag list (`engine-flags/vllm.json`) is still the nightly's.
+
+### :arrow_up: **Upgrading**
+- One migration: `ThinkingLevelsPerModel` (two columns on `local_models`: `ThinkingLevels`, and `ThinkingLevelsSet`, not null, default false). At the first start, models with no list get their family's or template's; the default 8.13.1 recorded is kept when the list has it; a level an admin chose stays, and is used only while the list has it. Models of other servers are filled the same way.
+- The vLLM image is rebuilt on `v0.36.0` at the next build (`./arenactl build`).
+
 ## v8.13.2 (2026-12-26)
 
 ### :sparkles: New features & Enhancements
