@@ -13,7 +13,7 @@ public static partial class DatabaseBootstrap
     /// The shared Postgres only runs its init scripts on an empty volume, so an
     /// existing install would never get a new database from there.
     /// </summary>
-    public static async Task EnsureReadyAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)
+    public static async Task EnsureReadyAsync(AppDbContext db, ILogger logger, TimeSpan? commandTimeout = null, CancellationToken ct = default)
     {
         var cs = new NpgsqlConnectionStringBuilder(db.Database.GetConnectionString());
         var name = cs.Database ?? throw new InvalidOperationException("The connection string names no database.");
@@ -38,8 +38,26 @@ public static partial class DatabaseBootstrap
                 }
             }
         }
+        // Npgsql's default is 30 s a command: a migration that rewrites a big table (a stored generated column) takes
+        // far longer, was cancelled and rolled back, and began again for ever. None by default: the installer watches
+        // the database's progress instead (TimeSpan.Zero = no limit).
+        db.Database.SetCommandTimeout((int)(commandTimeout ?? TimeSpan.Zero).TotalSeconds);
+        var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
+        if (pending.Count == 0)
+        {
+            return;
+        }
+        LogMigrating(logger, pending.Count, pending.Count <= 20 ? string.Join(", ", pending) : $"{pending[0]} ... {pending[^1]}");
+        var started = DateTime.UtcNow;
         await db.Database.MigrateAsync(ct);
+        LogMigrated(logger, pending.Count, (DateTime.UtcNow - started).TotalSeconds);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applying {Count} migration(s), no time limit; a big table takes a while: {Names}")]
+    private static partial void LogMigrating(ILogger logger, int count, string names);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applied {Count} migration(s) in {Seconds:F0} s")]
+    private static partial void LogMigrated(ILogger logger, int count, double seconds);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Creating database {Database}")]
     private static partial void LogCreatingDatabase(ILogger logger, string database);

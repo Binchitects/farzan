@@ -72,6 +72,12 @@ if (args is ["drop-litellm-database", .. var dropArgs])
     return await Llm.Api.Gateway.ImportDrop.RunAsync(app.Services, dropArgs, Console.Out, Console.Error);
 }
 
+// The installer, before it starts the new release: the database migrated with no time limit while it watches.
+if (args is ["migrate"])
+{
+    return await Llm.Api.StartupDatabase.MigrateCommandAsync(app.Services, connectionString, app.Logger, Console.Error);
+}
+
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
