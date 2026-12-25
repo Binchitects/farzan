@@ -246,7 +246,8 @@ These sets can be turned into bundles:
 | `arc-challenge`, `truthfulqa` | science questions, truthfulness | `regex` letter | CC-BY-SA-4.0, Apache-2.0 |
 | `mgsm`, `global-mmlu-lite` | math and knowledge in 10 and 16 languages | `exact`, `regex` | CC-BY-SA-4.0, Apache-2.0 |
 
-Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet), or a folder of them. MMLU's
+Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet or Arrow; those two are untested), or a folder of them
+laid out as Hugging Face lays it out (a folder for each language or subject, the test files only). MMLU's
 source is `data.tar` (about 170 MB, unpack `data/test/`; people.eecs.berkeley.edu/~hendrycks/data.tar). The other sets are
 under 10 MB each.
 

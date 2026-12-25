@@ -3,27 +3,33 @@
 benchmark: enterpriseops-gym-aa
 name: EnterpriseOps-Gym-AA
 pack: aa-index
-status: external-score-only
+status: needs-harness
 summary: 1,117 multi-turn tool-use tasks in 8 enterprise domains on resettable servers, checked by SQL state verifiers.
 task_type: agentic task completion
 modality: text
 metric: see notes
 tasks: 1117
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
-  download_bytes: null
+  url: https://huggingface.co/datasets/ServiceNow-AI/EnterpriseOps-Gym
+  licence: Apache-2.0
+  licence_from: dataset card on Hugging Face (the GitHub repository ServiceNow/EnterpriseOps-Gym is Apache-2.0 too)
+  download_bytes: 4549000
   gated: false
   private: false
-harness: {}
+harness:
+  missing: live, resettable enterprise servers behind tools (MCP) and an agent loop; the dataset holds 2,560 rows
+    and is 4.5 MB, the servers are the cost
+  upstream: https://github.com/ServiceNow/EnterpriseOps-Gym
+  upstream_licence: Apache-2.0
 needs:
 - agent loop
-score:
-  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: no dataset address named by Artificial Analysis; needs an agent harness to run
+- tools
+- containers
 notes: strict pass@1. Not private on the table; its address is not given. Artificial Analysis lists it as an additional
-  (or legacy) evaluation, not in the Index v5.1.1.
+  (or legacy) evaluation, not in the Index v5.1.1. ServiceNow's EnterpriseOps-Gym (paper arxiv.org/abs/2603.13594);
+  Artificial Analysis runs 1,117 oracle tasks in 8 domains.
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://huggingface.co/datasets/ServiceNow-AI/EnterpriseOps-Gym
+- https://arxiv.org/abs/2603.13594
 checked: '2026-12-25'

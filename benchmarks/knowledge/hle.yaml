@@ -25,7 +25,8 @@ harness:
 needs:
 - judge
 notes: 'Gated: accept the terms on Hugging Face. The dataset asks not to be posted in plain text; keep any bundle
-  private. The official judge prompt gives a confidence and an exact-match verdict.'
+  private. The official judge prompt gives a confidence and an exact-match verdict. Removed from Artificial Analysis''s
+  Index in v5.0 (in up to v4.3.2): replaced by HLE-Diamond. It used the 2,158 text-only questions.'
 sources:
 - https://huggingface.co/datasets/cais/hle
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking

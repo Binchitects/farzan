@@ -11,8 +11,8 @@ metric: length-adjusted rubric score
 tasks: 5000
 dataset:
   url: https://github.com/openai/simple-evals
-  licence: MIT
-  licence_from: the repository's licence; the data file's own terms were not read
+  licence: not verified
+  licence_from: the data file's terms were not read (the code repository, openai/simple-evals, is MIT)
   download_bytes: null
   gated: false
   private: false

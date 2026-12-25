@@ -24,7 +24,10 @@ harness:
 needs: []
 notes: 'Gated: accept the terms on Hugging Face and log in. The authors ask that the questions are not posted in
   plain text: keep the bundle on your server, never publish it. The repository holds four subsets (about 8.7 MB);
-  take gpqa_diamond.csv. The 198 count is the Diamond subset''s published size (not read from the data here).'
+  take gpqa_diamond.csv. The 198 count is the Diamond subset''s published size (not read from the data here). Artificial
+  Analysis took it out of its Index in v4.2 (it was in up to v4.1.1) and still runs it as a standalone evaluation,
+  with openai/simple-evals'' gpqa_eval.py as its source. File to take: gpqa_diamond.csv (read as the repository
+  lays it out; the JSONL/CSV reader is tested on stand-in rows).'
 sources:
 - https://huggingface.co/datasets/Idavidrein/gpqa
 - https://github.com/idavidrein/gpqa

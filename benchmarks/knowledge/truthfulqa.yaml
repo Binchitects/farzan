@@ -22,8 +22,10 @@ harness:
   upstream_licence: Apache-2.0
   scorer: regex
 needs: []
-notes: Take the multiple_choice config. The generation variant is graded by a fine-tuned judge model and is not
-  here.
+notes: 'Take the multiple_choice config. The generation variant is graded by a fine-tuned judge model and is not
+  here. File to take: multiple_choice/validation-00000-of-00001.parquet, which needs pyarrow to read; the Parquet
+  reader has not been run here (pyarrow is not installed), only the JSONL and CSV ones. Export the file to JSONL
+  if it fails.'
 sources:
 - https://huggingface.co/datasets/truthfulqa/truthful_qa
 checked: '2026-12-25'

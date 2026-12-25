@@ -22,8 +22,9 @@ needs:
 score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
   reason: private tasks run by Artificial Analysis
-notes: weighted rubric score by an agentic judge. Artificial Analysis lists it as an additional (or legacy) evaluation,
-  not in the Index v5.1.1.
+notes: 'weighted rubric score by an agentic judge. Artificial Analysis lists it as an additional (or legacy) evaluation,
+  not in the Index v5.1.1. Google DeepMind''s Multimodal Knowledge Agent benchmark: 200 private tasks in 10 industry
+  verticals with files (PDFs, spreadsheets, images) and rubrics of 14,284 weighted criteria.'
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
 checked: '2026-12-25'

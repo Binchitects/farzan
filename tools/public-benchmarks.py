@@ -31,6 +31,16 @@ LETTER = r"\A\W*(?:(?:the\s+)?(?:correct\s+)?answer(?:\s+is)?\W*)?(?-i:X)(?![A-Z
 def lines(path):
     path = pathlib.Path(path)
     name = path.name.removesuffix(".gz")
+    if name.endswith(".arrow"):
+        try:
+            import pyarrow
+        except ImportError:
+            sys.exit(f"{path}: Arrow needs pyarrow (pip install pyarrow), or export the file as JSONL or CSV")
+        with pyarrow.memory_map(str(path)) as source:
+            try:
+                return pyarrow.ipc.open_stream(source).read_all().to_pylist()
+            except pyarrow.ArrowInvalid:
+                return pyarrow.ipc.open_file(source).read_all().to_pylist()
     if name.endswith(".parquet"):
         try:
             import pyarrow.parquet as pq
@@ -47,17 +57,26 @@ def lines(path):
     return [json.loads(x) for x in text.splitlines() if x.strip()]
 
 
-FILES = (".jsonl", ".json", ".csv", ".tsv", ".parquet", ".gz")
+FILES = (".jsonl", ".json", ".csv", ".tsv", ".parquet", ".arrow", ".gz")
+SPLIT = re.compile(r"^(test|train|dev|validation|val|data)([-_.].*)?$")  # a Hugging Face data file: <config>/test-00000-of-00001.parquet
 
 
 def groups(src):
-    """(group, rows): one file is one group named by its stem; a folder gives one group for each file in it."""
+    """
+    (group, rows) for each file. One file is one group, named by its stem; in a folder of files, a Hugging Face data file
+    (ar/test-00000-of-00001.parquet) is named by its folder (ar), and where a folder has test files its train, dev and
+    validation files are left out: a bundle is made of the test split.
+    """
     src = pathlib.Path(src)
     files = [src] if src.is_file() else sorted(f for f in src.rglob("*") if f.is_file() and f.suffix in FILES)
     if not files:
         sys.exit(f"no data files in {src}")
+    tested = {f.parent for f in files if f.name.startswith("test")}
     for f in files:
-        yield re.sub(r"(\.gz)?\.[a-z]+$", "", f.name), lines(f)
+        if f.parent in tested and not f.name.startswith("test"):
+            continue
+        stem = re.sub(r"(\.gz)?\.[a-z]+$", "", f.name)
+        yield (f.parent.name if src.is_dir() and SPLIT.match(stem) else stem), lines(f)
 
 
 REFERENCES = {}  # task id -> the answer a perfect model gives, for --reference
@@ -192,6 +211,8 @@ def math_boxed(src):
 
 def arc(src):
     for g, rows in groups(src):
+        if "easy" in g.lower():
+            continue  # the folder of the whole dataset holds ARC-Easy too
         for r in rows:
             c = r["choices"]
             if isinstance(c, str):

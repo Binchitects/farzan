@@ -21,7 +21,9 @@ harness:
   scorer: exact
 needs: []
 notes: '250 test problems a language, 11 languages = 2,750 (the card also holds 8 few-shot examples a language).
-  One file for each language: give the folder.'
+  One file for each language: give the folder. File to take: <language>/test-00000-of-00001.parquet (a folder for
+  each), which needs pyarrow to read; the Parquet reader has not been run here (pyarrow is not installed), only
+  the JSONL and CSV ones. Export the file to JSONL if it fails.'
 sources:
 - https://huggingface.co/datasets/juletxara/mgsm
 checked: '2026-12-25'

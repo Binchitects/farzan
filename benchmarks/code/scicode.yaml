@@ -26,7 +26,8 @@ needs:
 - sandbox
 - libraries
 - test data file
-notes: Artificial Analysis lists it as legacy.
+notes: Artificial Analysis lists it as legacy. Removed from Artificial Analysis's Index in v5.0 (in up to v4.3.2);
+  its page names scicode-bench.github.io as the dataset.
 sources:
 - https://huggingface.co/datasets/SciCode1/SciCode
 checked: '2026-12-25'

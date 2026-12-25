@@ -3,27 +3,31 @@
 benchmark: itbench-aa
 name: ITBench-AA
 pack: aa-index
-status: external-score-only
+status: needs-harness
 summary: '59 offline Kubernetes incident scenarios (public and private): a root-cause diagnosis as JSON.'
 task_type: agentic task completion
 modality: text
 metric: see notes
 tasks: 59
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
-  download_bytes: null
+  url: https://huggingface.co/datasets/ArtificialAnalysis/ITBench-AA
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 6586000000
   gated: false
-  private: true
-harness: {}
+  private: false
+harness:
+  missing: an agent loop with tools over offline Kubernetes incident snapshots (6.6 GB of public data) and a scorer
+    for the structured root-cause answer (average precision at full recall)
 needs:
 - agent loop
-score:
-  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: private tasks run by Artificial Analysis
+- tools
+- judge
 notes: average precision at full recall, entities normalised by an LLM. Artificial Analysis lists it as an additional
-  (or legacy) evaluation, not in the Index v5.1.1.
+  (or legacy) evaluation, not in the Index v5.1.1. IBM's ITBench (paper arxiv.org/abs/2502.05352), SRE incident
+  root-cause analysis. The public repository holds 40 scenarios; Artificial Analysis runs 59 (public and private).
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://huggingface.co/datasets/ArtificialAnalysis/ITBench-AA
+- https://arxiv.org/abs/2502.05352
 checked: '2026-12-25'

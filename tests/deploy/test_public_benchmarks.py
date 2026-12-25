@@ -27,10 +27,10 @@ spec.loader.exec_module(pb)
 CASES = {
     "humaneval": ("humaneval.jsonl", {}), "mbpp": ("mbpp.json", {}), "gsm8k": ("gsm8k.jsonl", {}),
     "mmlu": ("mmlu", {}),
-    "mmlu-pro": ("mmlu-pro.jsonl", {}), "mmlu-redux": ("mmlu-redux", {}), "gpqa-diamond": ("gpqa_diamond.csv", {}),
-    "aime": ("aime.jsonl", {"licence": "MIT"}), "math": ("math500.jsonl", {"licence": "MIT"}), "arc-challenge": ("arc.jsonl", {}),
-    "truthfulqa": ("truthfulqa.jsonl", {}), "mgsm": ("mgsm", {}), "global-mmlu-lite": ("global-mmlu-lite", {}),
-    "simpleqa": ("simpleqa.jsonl", {}), "omni-math": ("omni-math.jsonl", {}),
+    "mmlu-pro": ("mmlu-pro", {}), "mmlu-redux": ("mmlu-redux", {}), "gpqa-diamond": ("gpqa_diamond.csv", {}),
+    "aime": ("aime25", {"licence": "Apache-2.0"}), "math": ("math500", {"licence": "MIT"}), "arc-challenge": ("arc", {}),
+    "truthfulqa": ("truthfulqa", {}), "mgsm": ("mgsm", {}), "global-mmlu-lite": ("global-mmlu-lite", {}),
+    "simpleqa": ("simple_qa_test_set.csv", {}), "omni-math": ("omni-math-set", {}),
 }
 WRONG = "No idea."
 
@@ -88,7 +88,24 @@ class PublicBenchmarks(unittest.TestCase):
 
     def test_a_set_whose_licence_depends_on_the_file_asks_for_it(self):
         with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
-            pb.build("aime", FIX / "aime.jsonl", d)
+            pb.build("aime", FIX / "aime25", d)
+
+    def test_a_folder_laid_out_as_hugging_face_lays_it_out_gives_the_test_split_with_a_group_for_each_folder(self):
+        for kind, groups, left_out in (
+            ("mgsm", {"fr", "de"}, "d'entra\u00eenement"), ("global-mmlu-lite", {"fr", "de"}, "d\u00e9veloppement"), ("arc-challenge", None, "easy stand-in"),
+            ("mmlu-pro", {"astronomy", "math"}, "validation stand-in"),
+        ):
+            with self.subTest(kind), tempfile.TemporaryDirectory() as d:
+                _, tasks = read(make(kind, d)[0])
+                if groups:
+                    self.assertEqual({t["category"] for t in tasks}, groups, kind)
+                self.assertEqual(len({t["id"] for t in tasks}), len(tasks), kind)
+                self.assertFalse([t for t in tasks if left_out in t["prompt"]], kind)
+
+    def test_a_csv_with_a_header_row_is_read_as_the_real_simpleqa_file_is(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, tasks = read(make("simpleqa", d)[0])
+            self.assertIn("1850", tasks[0]["scorer"]["rubric"])
 
     def test_gpqa_options_are_shuffled_the_same_way_every_time(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:

@@ -292,6 +292,8 @@ the files it fetches, as Hugging Face lists them; with every service on they com
 | DINO ViT-B/16 (its settings file only) | [`facebook/dino-vitb16`](https://huggingface.co/facebook/dino-vitb16) | image encoder settings for TripoSR | 454 B | apache-2.0 | the media studio |
 | TripoSG | [`VAST-AI/TripoSG`](https://huggingface.co/VAST-AI/TripoSG) | 3D from a picture, fine shape | 7.9 GB | mit | the media studio |
 | DetailGen3D | [`VAST-AI/DetailGen3D`](https://huggingface.co/VAST-AI/DetailGen3D) | 3D refinement, finer shape | 3.7 GB | mit | the media studio, fetched only when an admin asks * |
+| Qwen3.8-Flash-Next (UD-IQ4_XS quantisation, four parts) | [`unsloth/Qwen3.8-Flash-Next-GGUF`](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF) | chat | 94 GB | qwen-community-1.0 | the standalone Core Intel sample (qwen3.8-flash-next.rtx5090.env) * |
+| Qwen3.8-27B (iMatrix NVFP4, MTP layer built in) | [`cdiamond/Qwen3.8-27B-iMatrix-NVFP4-MTP-GGUF`](https://huggingface.co/cdiamond/Qwen3.8-27B-iMatrix-NVFP4-MTP-GGUF) | chat | 17 GB | apache-2.0 | the standalone Core Intel sample (qwen3.8-27b.rtx5090.env) * |
 
 \* Not among the default models: fetched only when an admin asks.
 

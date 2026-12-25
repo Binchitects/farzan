@@ -10,7 +10,8 @@
                                               licence, revision and the size of the files Arena fetches, and rewrites the catalog
 
 The code names them in src/Llm.Api/Models/MediaModels.cs and Models3d.cs (the file servers and the speech server) and in the
-first chat model, MODEL in deploy/.env.example and `model:` in the Helm values. A model an admin adds under Admin -> Models is
+first chat model, MODEL in deploy/.env.example and `model:` in the Helm values, and the sample files of the standalone Core Intel
+(deploy/core-intel-standalone/env-samples/*.env, LLAMACPP_HF_REPO). A model an admin adds under Admin -> Models is
 not here: any Hugging Face repository can be fetched from there. No benchmark scores are listed: Arena has measured none of
 these models for quality (docs/benchmark-catalog.md says how to measure them).
 """
@@ -43,6 +44,9 @@ def named_in_code():
         for m in re.finditer(rf'ServerFile\("({REPO})"', text):
             repos.add(m.group(1))
         for m in re.finditer(rf'\(\w+,\s*"({REPO})",\s*"audio_', text):
+            repos.add(m.group(1))
+    for f in sorted((ROOT / "deploy/core-intel-standalone/env-samples").glob("*.env")):
+        for m in re.finditer(rf"^LLAMACPP_HF_REPO=({REPO})", f.read_text(), re.M):
             repos.add(m.group(1))
     env = re.search(rf"^MODEL=({REPO})", (ROOT / "deploy/.env.example").read_text(), re.M)
     helm = re.search(rf"^model:\s*({REPO})", (ROOT / "deploy/helm/arena/values.yaml").read_text(), re.M)

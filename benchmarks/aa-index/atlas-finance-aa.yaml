@@ -3,27 +3,31 @@
 benchmark: atlas-finance-aa
 name: ATLAS-Finance-AA
 pack: aa-index
-status: external-score-only
+status: needs-harness
 summary: 100 finance tasks delivered as an Excel workbook with live formulas.
 task_type: agentic task completion
 modality: text
 metric: see notes
 tasks: 100
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
-  download_bytes: null
+  url: https://huggingface.co/datasets/handshake-ai-research/ATLAS-Finance
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 857000000
   gated: false
-  private: true
-harness: {}
+  private: false
+harness:
+  missing: an agent loop inside a simulated firm's apps that delivers an Excel workbook with live formulas, and
+    rubric judging of it; half of Artificial Analysis's 100 tasks are private
 needs:
 - agent loop
-score:
-  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: private tasks run by Artificial Analysis
-notes: pass rate over weighted rubric checks by an agentic judge. Artificial Analysis lists it as an additional
-  (or legacy) evaluation, not in the Index v5.1.1.
+- files out
+- judge
+notes: 'pass rate over weighted rubric checks by an agentic judge. Artificial Analysis lists it as an additional
+  (or legacy) evaluation, not in the Index v5.1.1. Handshake AI''s ATLAS-Finance (paper arxiv.org/abs/2611.22085).
+  Public set: 100 tasks from 13 simulated firms (about 857 MB); Artificial Analysis runs 50 of them and 50 private
+  ones.'
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://huggingface.co/datasets/handshake-ai-research/ATLAS-Finance
 checked: '2026-12-25'

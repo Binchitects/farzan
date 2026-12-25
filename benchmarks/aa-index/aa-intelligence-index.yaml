@@ -52,15 +52,19 @@ components:
 - benchmark: hle-diamond
   weight_percent: 10
   category: General
-notes: 'Earlier versions used, by Artificial Analysis''s own list of legacy evaluations: SciCode (scicode), AA-LCR
-  v1.1 (aa-lcr), HLE (hle), CritPt (critpt), GPQA Diamond (gpqa-diamond), tau3-Banking (tau3-banking), FrontierCode
-  1.1 (frontiercode-aa), Terminal-Bench 4.0, 2.1 and Hard (terminal-bench), tau2-Bench Telecom (tau2-bench), MATH-500
-  (math-500), AIME 2025 (aime-2025), MMLU-Pro (mmlu-pro) and LiveCodeBench (livecodebench). Which version used which
-  is on Artificial Analysis''s version history page (not read here). Reported separately, not in the Index: GDPval-AA,
-  Harvey LAB-AA, APEX-Agents-AA, AA-AnalystAgent, EnterpriseOps-Gym-AA, MKA, AA-CalendarBench, ATLAS-Finance-AA,
-  AA-InboxBench, ITBench-AA, TinkerBench-AA, Code2Video-AA, DeepRSI, MLCR-AA, HealthBench (and Professional), CritPt
-  v2, IFBench, Global-MMLU-Lite and MMMU Pro. Score entry in Arena: type it as a KPI of your own in the scorecard
-  (Admin -> Scorecard) and put the page and version in its description; Admin -> Benchmarks has no place for it.'
+notes: 'Version history (Artificial Analysis, read 2026-12-25): v5.1.1 (December 2026, current) and v5.1 replaced
+  CritPt v2 (Hard Subset) with FrontierPhysics at 10%, upgraded AutomationBench-AA to v1.5 and GDP.pdf to v1.1;
+  v5.0.2 swapped Terminal-Bench 4.0 for 4.1; v5.0 added HLE-Diamond (10%), Terminal-Bench-Science (15%) and FrontierCode-AA
+  2.0 (15%), cut GDP.pdf from 10% to 5%, replaced CritPt with CritPt v2 (Hard Subset) and removed GDPval-AA and,
+  by its own list, SciCode, AA-LCR and HLE (constituents to v4.3.2). Earlier removals: tau3-Banking in v4.3 (and
+  Terminal-Bench 2.1 replaced by 4.0 there), GPQA Diamond in v4.2, IFBench in v4.1. Legacy evaluations Artificial
+  Analysis still lists: MMLU-Pro, LiveCodeBench, AIME 2025, MATH-500, tau2-Bench Telecom (their Index versions are
+  on its version-history page, which lists back to v5.0 only in what was read). Not in the Index, reported beside
+  it: GDPval-AA, Harvey LAB-AA, APEX-Agents-AA, AA-AnalystAgent, EnterpriseOps-Gym-AA, MKA, AA-CalendarBench, ATLAS-Finance-AA,
+  AA-InboxBench, ITBench-AA, TinkerBench-AA, Code2Video-AA, DeepRSI, MLCR-AA, VIALS-AA, HealthBench and Professional,
+  CritPt v2, IFBench, Global-MMLU-Lite (its Multilingual Index) and MMMU Pro. To enter its score in Arena, type
+  it as a KPI of your own in Admin -> Scorecard -> Settings and name the page and version in its description; Admin
+  -> Benchmarks has no place for it.'
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
 checked: '2026-12-25'

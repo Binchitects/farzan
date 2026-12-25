@@ -11,8 +11,8 @@ metric: accuracy by a judge
 tasks: 1266
 dataset:
   url: https://github.com/openai/simple-evals
-  licence: MIT
-  licence_from: the code repository's licence; the question file is encrypted and its terms were not read
+  licence: not verified
+  licence_from: the data file's terms were not read (the code repository, openai/simple-evals, is MIT)
   download_bytes: null
   gated: false
   private: false

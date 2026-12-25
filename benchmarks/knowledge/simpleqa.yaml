@@ -23,8 +23,9 @@ harness:
   scorer: judge
 needs:
 - judge
-notes: OpenAI's grader has three outcomes (correct, incorrect, not attempted) and reports them separately; Arena's
-  judge scorer has two, so an abstention counts as a miss. Scores are not comparable with published ones.
+notes: 'OpenAI''s grader has three outcomes (correct, incorrect, not attempted) and reports them separately; Arena''s
+  judge scorer has two, so an abstention counts as a miss. Scores are not comparable with published ones. File to
+  take: simple_qa_test_set.csv (read as the repository lays it out; the JSONL/CSV reader is tested on stand-in rows).'
 sources:
 - https://huggingface.co/datasets/basicv8vc/SimpleQA
 checked: '2026-12-25'

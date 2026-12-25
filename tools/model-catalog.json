@@ -408,5 +408,40 @@
   ],
   "revision": "ff2fac7768babe768bb73d03e998f80a397a3454",
   "checked": "2026-12-25"
+ },
+ {
+  "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+  "model": "Qwen3.8-Flash-Next (UD-IQ4_XS quantisation, four parts)",
+  "task": "chat",
+  "used_by": "the standalone Core Intel sample (qwen3.8-flash-next.rtx5090.env)",
+  "default_download": false,
+  "licence": "qwen-community-1.0",
+  "licence_from": "model card on Hugging Face (license_name; read the licence before use)",
+  "gated": false,
+  "size_bytes": 93672359738,
+  "files": [
+   "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf",
+   "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf",
+   "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf",
+   "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00004-of-00004.gguf"
+  ],
+  "revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "cdiamond/Qwen3.8-27B-iMatrix-NVFP4-MTP-GGUF",
+  "model": "Qwen3.8-27B (iMatrix NVFP4, MTP layer built in)",
+  "task": "chat",
+  "used_by": "the standalone Core Intel sample (qwen3.8-27b.rtx5090.env)",
+  "default_download": false,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 17125207136,
+  "files": [
+   "Qwen3.8-27B-iMatrix-NVFP4-MTP.gguf"
+  ],
+  "revision": "ac343e8f44caef0896f79d372ecc07ef7ab34ec8",
+  "checked": "2026-12-25"
  }
 ]

@@ -20,8 +20,9 @@ harness:
   converter: tools/public-benchmarks.py aime
   scorer: exact
 needs: []
-notes: Run with --license Apache-2.0. Artificial Analysis lists it as legacy. The 30-problem count is the exam's,
-  not read from the file.
+notes: 'Run with --license Apache-2.0. Artificial Analysis lists it as legacy. The 30-problem count is the exam''s,
+  not read from the file. File to take: test.jsonl (read as the repository lays it out; the JSONL/CSV reader is
+  tested on stand-in rows).'
 sources:
 - https://huggingface.co/datasets/math-ai/aime25
 checked: '2026-12-25'

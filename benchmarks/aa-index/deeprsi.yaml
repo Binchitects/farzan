@@ -23,7 +23,8 @@ score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
   reason: private tasks run by Artificial Analysis
 notes: Elo from per-task wins on a private verifier's reward. Artificial Analysis lists it as an additional (or
-  legacy) evaluation, not in the Index v5.1.1.
+  legacy) evaluation, not in the Index v5.1.1. Hillclimb's DeepRSI v1.1, run and hosted by Artificial Analysis;
+  13 tasks, each run once, with CPU, memory and GPU limits.
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
 checked: '2026-12-25'

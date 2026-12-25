@@ -23,7 +23,8 @@ score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
   reason: private tasks run by Artificial Analysis
 notes: pairwise Elo from a judge model. Artificial Analysis lists it as an additional (or legacy) evaluation, not
-  in the Index v5.1.1.
+  in the Index v5.1.1. HeyGen's Code2Video Bench; Artificial Analysis's briefs are private and a model judges the
+  rendered videos.
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
 checked: '2026-12-25'

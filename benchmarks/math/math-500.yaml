@@ -23,7 +23,8 @@ harness:
   scorer: regex
 needs: []
 notes: 'Run the converter with --license MIT. Equal values written another way (1/2, 0.5) do not pass: scores are
-  lower bounds. Artificial Analysis lists it as legacy.'
+  lower bounds. Artificial Analysis lists it as legacy. File to take: test.jsonl (read as the repository lays it
+  out; the JSONL/CSV reader is tested on stand-in rows).'
 sources:
 - https://huggingface.co/datasets/HuggingFaceH4/MATH-500
 checked: '2026-12-25'

@@ -41,6 +41,7 @@ developers', and Core Intel run alone); a test fails until it is. Only
 | [triage.md](triage.md) | triage at scale: events tagged by a cache, a fast classifier and the Laya decision model; the API and what is measured |
 | [scorecard.md](scorecard.md) | the scorecard and people's skills: what is measured and from what, the scoring, the pulse |
 | [benchmarks.md](benchmarks.md) | model benchmarks: the bundles, writing one, running them, limits, comparing |
+| [benchmark-catalog.md](benchmark-catalog.md) | the known public benchmarks (100 and more) in packs: what each measures, its licence and size, whether Arena can run it or only cite its score |
 | [plugins.md](plugins.md) | plugins and APIs as tools: installing, each person's own account, the manifest, a catalog |
 | [ci.md](ci.md) | the API in CI: a review of each merge request and an explanation of each failed pipeline, from your own GitLab pipeline, with the `arena` CLI |
 | [mcp.md](mcp.md) | Arena MCP: each person's chat tools for their own agent at `/mcp`, signed in with their API key |

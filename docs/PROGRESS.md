@@ -462,3 +462,9 @@ given up on when the log stands still. `tests/Llm.Tests/StartupDatabaseTests.cs`
 - `docker compose run --name` and `down --timeout` under Podman compose; the Helm chart's probes (Kubernetes) probably
   loop the same way on a long migration and were not changed.
 
+### 8.13.1 item 3, review fixes (2026-12-25)
+
+- Converters read Hugging Face's real layouts (a folder for each language or subject, only the test files, Arrow and Parquet next to JSONL and CSV); the fixtures follow those layouts. The Parquet and Arrow readers were not run (no pyarrow here).
+- Every converted set now runs through the runner and the gateway on a stand-in model that knows the answers and one that does not (`PublicBenchmarkRunTests`): 100 and 0, judged sets graded by a stand-in judge.
+- Artificial Analysis entries corrected from its full methodology page (version history, weights, datasets, licences, sizes); VIALS added; the standalone Core Intel sample models are in the model catalog and its check.
+- Found, not fixed (not mine): `qwen3.8-flash-next.rtx5090.env` lists three of the four UD-IQ4_XS files and says 94.1 GB.

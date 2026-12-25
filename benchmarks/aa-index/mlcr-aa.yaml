@@ -23,7 +23,8 @@ score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
   reason: private tasks run by Artificial Analysis
 notes: three-judge majority, pass@1. Artificial Analysis lists it as an additional (or legacy) evaluation, not in
-  the Index v5.1.1.
+  the Index v5.1.1. Wisedocs' open MLCR benchmark on long medical records; Artificial Analysis runs 60 questions.
+  A component of its Healthcare & Medical Index. Its dataset address was not named on the page.
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
 checked: '2026-12-25'

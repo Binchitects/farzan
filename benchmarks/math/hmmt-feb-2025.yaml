@@ -21,7 +21,9 @@ harness:
   scorer: regex
 needs: []
 notes: 'Non-commercial licence: do not use it for work a licence of Arena''s commercial tier covers without asking
-  the owners. Run with --license CC-BY-NC-SA-4.0.'
+  the owners. Run with --license CC-BY-NC-SA-4.0. File to take: data/train-00000-of-00001.parquet, which needs pyarrow
+  to read; the Parquet reader has not been run here (pyarrow is not installed), only the JSONL and CSV ones. Export
+  the file to JSONL if it fails.'
 sources:
 - https://huggingface.co/datasets/MathArena/hmmt_feb_2025
 checked: '2026-12-25'

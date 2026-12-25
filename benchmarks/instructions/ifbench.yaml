@@ -24,7 +24,8 @@ harness:
 needs:
 - sandbox
 - libraries
-notes: The test file has 300 rows; Artificial Analysis counts 294 (5 repeats) in its non-Index set.
+notes: The test file has 300 rows; Artificial Analysis counts 294 (5 repeats) in its non-Index set. Artificial Analysis
+  removed it from its Index in v4.1 and still runs it.
 sources:
 - https://huggingface.co/datasets/allenai/IFBench_test
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking

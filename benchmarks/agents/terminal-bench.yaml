@@ -30,9 +30,9 @@ intelligence_index:
   version_seen: '4.1'
   run_by: mini-swe-agent, 500 steps, 3 repeats
 versions:
-- 4.1 (66 tasks; in Intelligence Index v5.1.1)
-- 4.0 (66 tasks; legacy)
-- 2.1 (legacy)
+- 4.1 (66 tasks; in Index v5.0.2 and later)
+- 4.0 (66 tasks; Index v4.3 to v5.0.1; superseded)
+- 2.1 (89 tasks; Index to v4.2; superseded)
 - Hard (a subset; legacy)
 notes: Task count per Artificial Analysis for 4.1 and 4.0.
 sources:

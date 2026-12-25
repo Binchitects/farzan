@@ -11,20 +11,26 @@ modality: text
 metric: see notes
 tasks: 70
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
-  download_bytes: null
+  url: https://critpt.com/
+  licence: Apache-2.0 (the problems on Hugging Face)
+  licence_from: dataset card of CritPt-Benchmark/CritPt on Hugging Face
+  download_bytes: 177000
   gated: false
-  private: true
+  private: false
 harness: {}
 needs:
 - agent loop
 score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: the grading is done by a server or by private judges; no offline runner
-notes: pass@1 by the official grading server, so the answers are not public. Artificial Analysis lists it as an
-  additional (or legacy) evaluation, not in the Index v5.1.1.
+  reason: graded by the authors' official grading server; the 70 problems are public (CritPt-Benchmark/CritPt, Apache-2.0,
+    177 KB) but their answers are not
+notes: 'pass@1 by the official grading server, so the answers are not public. Artificial Analysis lists it as an
+  additional (or legacy) evaluation, not in the Index v5.1.1. v2 is the authors'' revised set of 70 research-level
+  physics problems; a private list of 40 ''hard'' ones was in Artificial Analysis''s Index v5.0 to v5.0.1 and was
+  replaced by FrontierPhysics in v5.1. The first CritPt: Index v4.3.2 and earlier. Website critpt.com; repository
+  github.com/CritPt-Benchmark/CritPt (no licence named by GitHub).'
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://huggingface.co/datasets/CritPt-Benchmark/CritPt
+- https://critpt.com/
 checked: '2026-12-25'

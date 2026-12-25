@@ -21,7 +21,8 @@ harness:
   scorer: regex
 needs: []
 notes: 'The converter keeps only the questions the annotators marked error_type ok; the others have no single right
-  answer. One file for each subject: give the folder.'
+  answer. One file for each subject: give the folder. The files are Arrow (<subject>/data-00000-of-00001.arrow,
+  57 folders): they need pyarrow, and that reader has not been run here; export each to JSONL if it fails.'
 sources:
 - https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0
 checked: '2026-12-25'

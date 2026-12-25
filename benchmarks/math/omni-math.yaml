@@ -22,7 +22,8 @@ harness:
 needs:
 - judge
 notes: 'The authors grade with a fine-tuned judge model; Arena asks the judge you choose, so numbers differ. Heavy:
-  a reasoning model needs a long output budget.'
+  a reasoning model needs a long output budget. File to take: test.jsonl (read as the repository lays it out; the
+  JSONL/CSV reader is tested on stand-in rows).'
 sources:
 - https://huggingface.co/datasets/KbsdJames/Omni-MATH
 checked: '2026-12-25'

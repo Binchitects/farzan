@@ -28,8 +28,10 @@ python3 tools/public-benchmarks.py mmlu-pro MMLU-Pro-test.parquet --out bench/ -
 python3 tools/public-benchmarks.py aime aime_2025.jsonl --out bench/ --license Apache-2.0
 ```
 
-Then **Admin → Benchmarks → Load a benchmark** and pick the `.zip`. A converter reads JSON, JSONL, CSV, TSV or Parquet (Parquet
-needs `pyarrow`), a file or a folder of files. Sets whose licence depends on which file you took (`aime`, `math`) ask for
+Then **Admin → Benchmarks → Load a benchmark** and pick the `.zip`. A converter reads JSON, JSONL, CSV, TSV, Parquet or Arrow, a file or a folder of files laid out as Hugging Face lays them out
+(`fr/test-00000-of-00001.parquet`: one group for each folder, only the test files when a folder has them). Parquet and Arrow need
+`pyarrow`; those readers have **not been run** (pyarrow is not installed on the machine that wrote them), only the JSONL and CSV ones.
+Each manifest names the file to take, and if a reader fails, export the file to JSONL. Sets whose licence depends on which file you took (`aime`, `math`) ask for
 `--license`. A set with more than 5,000 tasks needs `--limit`.
 
 - **Reasoning sets** (`gpqa-diamond`, `aime`, `math`, `omni-math`) are made with thinking allowed and 16,384 output tokens.
@@ -50,7 +52,7 @@ numbers are all measured by runs.
 
 <!-- catalog:start -->
 
-104 benchmarks in 13 packs: 17 `runs`, 18 `convertible`, 44 `needs-harness`, 25 `external-score-only`.
+105 benchmarks in 13 packs: 17 `runs`, 18 `convertible`, 52 `needs-harness`, 18 `external-score-only`.
 
 ### What to download to run the sets Arena can run
 
@@ -90,20 +92,20 @@ The Intelligence Index (v5.1.1, read 2026-12-25) and the evaluations Artificial 
 | [AA-InboxBench](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 15 | see notes | not stated | agent loop |
 | [Artificial Analysis Intelligence Index v5.1.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 9 | weighted average of the components' normalised scores | not a dataset | - |
 | [AA-Omniscience v1.1](https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1) | `external-score-only` | 3,000 | Accuracy (10% of the Index) and 1 minus hallucination rate (5%); Net Score = correct minus incorrect, abstention neutral | Apache-2.0 (the public subset) | - |
-| [APEX-Agents-AA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 452 | see notes | not stated | agent loop |
-| [ATLAS-Finance-AA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 100 | see notes | not stated | agent loop |
+| [APEX-Agents-AA](https://huggingface.co/datasets/mercor/apex-agents) | `needs-harness` | 452 | see notes | CC-BY-4.0 | agent loop, files, judge |
+| [ATLAS-Finance-AA](https://huggingface.co/datasets/handshake-ai-research/ATLAS-Finance) | `needs-harness` | 100 | see notes | CC-BY-4.0 | agent loop, files out, judge |
 | [AutomationBench-AA v1.5](https://github.com/zapier/AutomationBench) | `external-score-only` | 100 | mean completion over objectives, zero if any guardrail is broken (3 repeats) | not stated | agent loop |
 | [Code2Video-AA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 114 | see notes | not stated | agent loop |
-| [CritPt (v2)](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 70 | see notes | not stated | agent loop |
+| [CritPt (v2)](https://critpt.com/) | `external-score-only` | 70 | see notes | Apache-2.0 (the problems on Hugging Face) | agent loop |
 | [DeepRSI v1.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 13 | see notes | not stated | agent loop |
-| [EnterpriseOps-Gym-AA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 1,117 | see notes | not stated | agent loop |
+| [EnterpriseOps-Gym-AA](https://huggingface.co/datasets/ServiceNow-AI/EnterpriseOps-Gym) | `needs-harness` | 1,117 | see notes | Apache-2.0 | agent loop, tools, containers |
 | [FrontierCode-AA 2.0](https://cognition.com/blog/frontier-code-2.0) | `external-score-only` | 132 | weighted rubric score; zero if a blocking check fails or the solution was looked up | not stated | agent loop |
 | [FrontierPhysics](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 54 | mean rubric quality, zero unless the verifier and every blocking criterion pass | not stated | agent loop |
 | [GDP.pdf v1.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 100 | all-pass over rubric criteria, majority of five judge sessions | not stated | agent loop |
-| [GDPval-AA v2.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 220 | see notes | not stated | agent loop |
-| [Harvey LAB-AA v1.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 120 | see notes | not stated | agent loop |
-| [HealthBench Professional](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 525 | see notes | not stated | agent loop |
-| [ITBench-AA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 59 | see notes | not stated | agent loop |
+| [GDPval-AA v2.1](https://huggingface.co/datasets/openai/gdpval) | `needs-harness` | 220 | see notes | not stated on the card | agent loop, judge, files out |
+| [Harvey LAB-AA v1.1](https://github.com/harveyai/harvey-labs) | `external-score-only` | 120 | see notes | MIT (the repository of five public examples) | agent loop |
+| [HealthBench Professional](https://github.com/openai/simple-evals) | `needs-harness` | 525 | see notes | not verified | judge |
+| [ITBench-AA](https://huggingface.co/datasets/ArtificialAnalysis/ITBench-AA) | `needs-harness` | 59 | see notes | CC-BY-4.0 | agent loop, tools, judge |
 | [MKA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 200 | see notes | not stated | agent loop |
 | [MLCR-AA (Medical Long Context Reasoning)](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 60 | see notes | not stated | agent loop |
 | [TinkerBench-AA](https://artificialanalysis.ai/methodology/intelligence-benchmarking) | `external-score-only` | 20 | see notes | not stated | agent loop |
@@ -116,7 +118,7 @@ Benchmarks where a model works in an environment: repositories (SWE-bench family
 |---|---|---|---|---|---|
 | [AutomationBench](https://github.com/zapier/AutomationBench) | `needs-harness` | - | completion, zero when a guardrail breaks | no SPDX id on GitHub | agent loop, tools |
 | [Berkeley Function-Calling Leaderboard (BFCL)](https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard) | `needs-harness` | - | AST match and execution accuracy | Apache-2.0 | tools, libraries |
-| [BrowseComp](https://github.com/openai/simple-evals) | `needs-harness` | 1,266 | accuracy by a judge | MIT | network, agent loop, judge |
+| [BrowseComp](https://github.com/openai/simple-evals) | `needs-harness` | 1,266 | accuracy by a judge | not verified | network, agent loop, judge |
 | [BrowseComp-Plus](https://huggingface.co/datasets/Tevatron/browsecomp-plus) | `needs-harness` | 830 | accuracy by a judge | MIT | agent loop, retriever, judge |
 | [GAIA](https://huggingface.co/datasets/gaia-benchmark/GAIA) | `needs-harness` | 466 | exact-match accuracy | not stated on the card | network, agent loop, tools, files |
 | [OSWorld](https://github.com/xlang-ai/OSWorld) | `needs-harness` | 369 | task success rate | Apache-2.0 | virtual machines, images, agent loop |
@@ -128,7 +130,7 @@ Benchmarks where a model works in an environment: repositories (SWE-bench family
 | [SWE-bench Verified](https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified) | `needs-harness` | 500 | resolved: the share of tasks whose tests pass after the patch | not stated on the card | containers, agent loop, grader service |
 | [tau-bench](https://github.com/sierra-research/tau-bench) | `needs-harness` | - | pass^k (the same task passed k times) | MIT | agent loop, user simulator model, tools |
 | [tau2-bench](https://github.com/sierra-research/tau2-bench) | `needs-harness` | - | pass^k | MIT | agent loop, user simulator model, tools |
-| tau3-Banking | `external-score-only` | - | pass^k | not verified | - |
+| [tau3-Banking](https://github.com/sierra-research/tau2-bench) | `needs-harness` | - | pass^k | MIT | agent loop, user simulator model, tools |
 | [Terminal-Bench](https://github.com/harbor-framework/terminal-bench) | `needs-harness` | 66 | pass@1 (every test must pass) | Apache-2.0 | containers, agent loop |
 | [Terminal-Bench-Science 0.1](https://github.com/harbor-framework/terminal-bench-science) | `needs-harness` | 70 | pass@1 | Apache-2.0 | containers, agent loop |
 | [WebArena](https://github.com/web-arena-x/webarena) | `needs-harness` | - | task success rate | Apache-2.0 | containers, agent loop |
@@ -181,7 +183,7 @@ Multiple-choice and short-answer tests of what a model knows: MMLU and its harde
 | [ARC-AGI-2](https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval) | `convertible` | - | share of tasks with the exact grid (pass@2 as published) | MIT (the Hugging Face card); Apache-2.0 (the GitHub repository) | - |
 | [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) | `runs` | 1,172 | accuracy of the letter | CC-BY-SA-4.0 | - |
 | [GPQA Diamond](https://huggingface.co/datasets/Idavidrein/gpqa) | `runs` | 198 | accuracy of the letter | CC-BY-4.0 | - |
-| [HealthBench](https://github.com/openai/simple-evals) | `needs-harness` | 5,000 | length-adjusted rubric score | MIT | judge |
+| [HealthBench](https://github.com/openai/simple-evals) | `needs-harness` | 5,000 | length-adjusted rubric score | not verified | judge |
 | [HellaSwag](https://huggingface.co/datasets/Rowan/hellaswag) | `convertible` | 10,042 | accuracy of the letter | not stated | - |
 | [Humanity's Last Exam (HLE)](https://huggingface.co/datasets/cais/hle) | `convertible` | 2,500 | accuracy by a judge model | MIT | judge |
 | [HLE-Diamond](https://huggingface.co/datasets/cais/hle-diamond) | `convertible` | 1,000 | accuracy by a judge model | MIT | judge |
@@ -272,6 +274,7 @@ Questions about images, charts, screenshots and documents. A bundle holds text o
 | [MathVista](https://huggingface.co/datasets/AI4Math/MathVista) | `needs-harness` | 6,141 | accuracy | CC-BY-SA-4.0 | images |
 | [MMMU](https://huggingface.co/datasets/MMMU/MMMU) | `needs-harness` | 11,550 | accuracy | Apache-2.0 | images |
 | [MMMU-Pro](https://huggingface.co/datasets/MMMU/MMMU_Pro) | `needs-harness` | 1,730 | accuracy | Apache-2.0 | images |
+| [VIALS v2](https://huggingface.co/datasets/handshake-ai-research/VIALS) | `needs-harness` | 161 | accuracy by task rubric | CC-BY-4.0 | images, judge |
 
 ### What is missing most
 
@@ -279,24 +282,25 @@ What the sets that are not run yet need, and how many ask for it:
 
 | Needs | Benchmarks |
 |---|---|
-| agent loop | 17: `aider-polyglot`, `automationbench`, `browsecomp`, `browsecomp-plus`, `gaia`, `osworld`, ... |
-| judge | 12: `aa-lcr`, `alpaca-eval`, `arena-hard-auto`, `browsecomp`, `browsecomp-plus`, `harmbench`, ... |
-| containers | 10: `aider-polyglot`, `swe-bench`, `swe-bench-lite`, `swe-bench-multilingual`, `swe-bench-multimodal`, `swe-bench-pro`, ... |
-| images | 8: `chartqa`, `docvqa`, `genai-bench`, `geneval`, `mathvista`, `mmmu`, ... |
+| agent loop | 23: `aider-polyglot`, `apex-agents-aa`, `atlas-finance-aa`, `automationbench`, `browsecomp`, `browsecomp-plus`, ... |
+| judge | 18: `aa-lcr`, `alpaca-eval`, `apex-agents-aa`, `arena-hard-auto`, `atlas-finance-aa`, `browsecomp`, ... |
+| containers | 11: `aider-polyglot`, `enterpriseops-gym-aa`, `swe-bench`, `swe-bench-lite`, `swe-bench-multilingual`, `swe-bench-multimodal`, ... |
+| images | 9: `chartqa`, `docvqa`, `genai-bench`, `geneval`, `mathvista`, `mmmu`, ... |
+| tools | 8: `automationbench`, `bfcl`, `enterpriseops-gym-aa`, `gaia`, `itbench-aa`, `tau-bench`, ... |
 | sandbox | 7: `bigcodebench`, `humaneval-plus`, `ifbench`, `ifeval`, `livecodebench`, `mbpp-plus`, ... |
 | grader service | 6: `swe-bench`, `swe-bench-lite`, `swe-bench-multilingual`, `swe-bench-multimodal`, `swe-bench-pro`, `swe-bench-verified` |
 | libraries | 6: `bfcl`, `bigcodebench`, `ifbench`, `ifeval`, `mrcr`, `scicode` |
 | long context | 5: `aa-lcr`, `longbench`, `longbench-v2`, `mrcr`, `ruler` |
-| tools | 5: `automationbench`, `bfcl`, `gaia`, `tau-bench`, `tau2-bench` |
 | audio | 3: `common-voice`, `fleurs`, `librispeech` |
+| user simulator model | 3: `tau-bench`, `tau2-bench`, `tau3-banking` |
 | baseline answers | 2: `alpaca-eval`, `arena-hard-auto` |
 | embeddings api | 2: `beir`, `mteb` |
+| files | 2: `apex-agents-aa`, `gaia` |
+| files out | 2: `atlas-finance-aa`, `gdpval-aa` |
 | gpu | 2: `geneval`, `vbench` |
 | network | 2: `browsecomp`, `gaia` |
-| user simulator model | 2: `tau-bench`, `tau2-bench` |
 | video | 2: `vbench`, `video-mme` |
 | detector model | 1: `geneval` |
-| files | 1: `gaia` |
 | network for generation | 1: `ruler` |
 | retriever | 1: `browsecomp-plus` |
 | scorer models | 1: `vbench` |

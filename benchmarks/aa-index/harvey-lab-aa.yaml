@@ -10,9 +10,9 @@ modality: text
 metric: see notes
 tasks: 120
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
+  url: https://github.com/harveyai/harvey-labs
+  licence: MIT (the repository of five public examples)
+  licence_from: repository licence on GitHub (harveyai/harvey-labs)
   download_bytes: null
   gated: false
   private: true
@@ -21,9 +21,11 @@ needs:
 - agent loop
 score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: private tasks run by Artificial Analysis
-notes: Hallucination-gated all-pass rate by a three-judge panel. Artificial Analysis lists it as an additional (or
-  legacy) evaluation, not in the Index v5.1.1.
+  reason: Harvey's 120 tasks are private and not released; only five public examples exist (github.com/harveyai/harvey-labs)
+notes: 'Hallucination-gated all-pass rate by a three-judge panel. Artificial Analysis lists it as an additional
+  (or legacy) evaluation, not in the Index v5.1.1. Harvey''s Legal Agent Benchmark (LAB): 120 private tasks in 24
+  legal practice areas. The agent reads case documents and writes legal deliverables.'
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://github.com/harveyai/harvey-labs
 checked: '2026-12-25'

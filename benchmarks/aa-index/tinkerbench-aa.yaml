@@ -22,8 +22,9 @@ needs:
 score:
   cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
   reason: private tasks run by Artificial Analysis
-notes: share of the uncovered performance-versus-efficiency area the trained model covers. Artificial Analysis lists
-  it as an additional (or legacy) evaluation, not in the Index v5.1.1.
+notes: 'share of the uncovered performance-versus-efficiency area the trained model covers. Artificial Analysis
+  lists it as an additional (or legacy) evaluation, not in the Index v5.1.1. Thinking Machines'' TinkerBench v1.2:
+  20 tasks (10 public) where an agent fine-tunes a model; its address was not named on the page.'
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
 checked: '2026-12-25'

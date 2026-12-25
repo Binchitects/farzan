@@ -3,25 +3,33 @@
 benchmark: tau3-banking
 name: tau3-Banking
 pack: agents
-status: external-score-only
-summary: A banking domain of the tau family; listed by Artificial Analysis as a legacy evaluation.
+status: needs-harness
+summary: 'The fintech customer-support domain of Sierra''s tau-Knowledge framework: retrieval from a large knowledge
+  base with multi-step account changes.'
 task_type: multi-turn tool use against a simulated user
 modality: text
 metric: pass^k
 tasks: null
 dataset:
-  url: null
-  licence: not verified
-  licence_from: 'no source for it was found: Artificial Analysis names none on its methodology page'
+  url: https://github.com/sierra-research/tau2-bench
+  licence: MIT
+  licence_from: repository licence on GitHub
   download_bytes: null
   gated: false
   private: false
-harness: {}
-needs: []
-score:
-  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: 'not located: only Artificial Analysis''s page mentions it, with no dataset address'
-notes: Re-check when the sierra-research repositories list it.
+harness:
+  missing: a user-simulator model in the loop, a knowledge base and the environment's tools; bundles hold single-turn
+    prompts
+  upstream: https://github.com/sierra-research/tau2-bench
+  upstream_licence: MIT
+needs:
+- agent loop
+- user simulator model
+- tools
+notes: Paper arxiv.org/abs/2603.04370. Removed from Artificial Analysis's Index in v4.3 (it was in v4.2 and earlier);
+  still run as a standalone evaluation.
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://github.com/sierra-research/tau2-bench
+- https://arxiv.org/abs/2603.04370
 checked: '2026-12-25'

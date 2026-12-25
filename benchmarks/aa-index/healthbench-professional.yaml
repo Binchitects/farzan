@@ -3,27 +3,29 @@
 benchmark: healthbench-professional
 name: HealthBench Professional
 pack: aa-index
-status: external-score-only
+status: needs-harness
 summary: 525 professional health conversations.
 task_type: agentic task completion
 modality: text
 metric: see notes
 tasks: 525
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
+  url: https://github.com/openai/simple-evals
+  licence: not verified
+  licence_from: the data file's terms were not read (simple-evals' code is MIT)
   download_bytes: null
   gated: false
   private: false
-harness: {}
+harness:
+  missing: 'rubric scoring: each of 525 clinician conversations has many criteria, each judged on its own; Arena''s
+    judge scorer takes one rubric and one score per task'
 needs:
-- agent loop
-score:
-  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: no dataset address named by Artificial Analysis; needs an agent harness to run
+- judge
 notes: length-adjusted rubric score by a judge model; its address is not given (HealthBench itself is in the knowledge
-  pack). Artificial Analysis lists it as an additional (or legacy) evaluation, not in the Index v5.1.1.
+  pack). Artificial Analysis lists it as an additional (or legacy) evaluation, not in the Index v5.1.1. Paper arxiv.org/abs/2604.27470.
+  Consult, writing and research use cases.
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://github.com/openai/simple-evals
+- https://arxiv.org/abs/2604.27470
 checked: '2026-12-25'

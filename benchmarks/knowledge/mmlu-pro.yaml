@@ -23,7 +23,9 @@ harness:
   scorer: regex
 needs: []
 notes: 'Test split 12,032 questions (plus 70 for validation). More than 5,000: use --limit. Artificial Analysis
-  used it up to Intelligence Index v4 (legacy there).'
+  used it up to Intelligence Index v4 (legacy there). File to take: data/test-00000-of-00001.parquet, which needs
+  pyarrow to read; the Parquet reader has not been run here (pyarrow is not installed), only the JSONL and CSV ones.
+  Export the file to JSONL if it fails.'
 sources:
 - https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
 checked: '2026-12-25'

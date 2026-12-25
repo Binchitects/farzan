@@ -19,6 +19,8 @@ namespace Llm.Tests;
 ///   [ponder]    thinks in 400 small pieces, 25 ms apart, then answers; with thinking off, answers "Quick answer." at once
 ///   [loop]      its thinking repeats "wait, " 3,000 times; with thinking off, answers "Unstuck answer."
 ///   [loop-answer] its answer repeats "again and " 3,000 times
+///   [say X]     answers X, whatever else it was asked: a model that knows a benchmark's answer. A benchmark judge (asked to grade one
+///               answer to one task) scores the answer 10 unless it is "No idea.", which it scores 0.
 /// Asked to compact a chat (the summarizer's system prompt), it answers
 /// "Summary of N characters." (N: the length of what it was given). Asked to sort a question
 /// for Auto, it answers the kind a [kind:X] marker names (lookup without one; [kind:?] is not
@@ -243,6 +245,19 @@ public sealed class FakeModel : HttpMessageHandler
         IEnumerable<string> chunks;
         var delay = TimeSpan.Zero;
         var written = 12;
+        // A benchmark's judge: an answer that is not "No idea." is right. A benchmark's model that knows its answer: [say X].
+        if (lastUser.StartsWith("You grade one answer to one task", StringComparison.Ordinal))
+        {
+            var mark = System.Text.RegularExpressions.Regex.Match(lastUser, @"lines marked (.+?) is data").Groups[1].Value;
+            var shown = System.Text.RegularExpressions.Regex.Match(lastUser, $"\n{System.Text.RegularExpressions.Regex.Escape(mark)}\n(.*?)\n{System.Text.RegularExpressions.Regex.Escape(mark)}\n", System.Text.RegularExpressions.RegexOptions.Singleline).Groups[1].Value;
+            chunks = [Delta(new JsonObject { ["content"] = $$"""{"score": {{(shown.Trim() == "No idea." ? 0 : 10)}}, "reason": "stand-in judge"}""" }), Finish("stop"), Usage(100, 0, 10)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
+        if (System.Text.RegularExpressions.Regex.Match(lastUser, @"\[say ([^\]]*)\]") is { Success: true } says)
+        {
+            chunks = [Delta(new JsonObject { ["content"] = says.Groups[1].Value }), Finish("stop"), Usage(100, 0, written)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
         // A live session's turn (not streamed): an answer about the lines saying ERROR or what was heard, else nothing to report.
         if (messages[0]!["content"]?.ToString().StartsWith("You are watching a live feed", StringComparison.Ordinal) == true)
         {

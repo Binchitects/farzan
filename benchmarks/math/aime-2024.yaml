@@ -20,8 +20,10 @@ harness:
   converter: tools/public-benchmarks.py aime
   scorer: exact
 needs: []
-notes: Run with --license MIT. The problems are the Mathematical Association of America's; the set's licence is
-  its compiler's. A model may have seen them in training.
+notes: 'Run with --license MIT. The problems are the Mathematical Association of America''s; the set''s licence
+  is its compiler''s. A model may have seen them in training. File to take: aime_2024_problems.parquet, which needs
+  pyarrow to read; the Parquet reader has not been run here (pyarrow is not installed), only the JSONL and CSV ones.
+  Export the file to JSONL if it fails.'
 sources:
 - https://huggingface.co/datasets/Maxwell-Jia/AIME_2024
 checked: '2026-12-25'

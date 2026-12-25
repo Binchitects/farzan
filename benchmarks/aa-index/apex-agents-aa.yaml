@@ -3,27 +3,30 @@
 benchmark: apex-agents-aa
 name: APEX-Agents-AA
 pack: aa-index
-status: external-score-only
+status: needs-harness
 summary: 452 professional-service tasks done by an agent; rubric-based file grading.
 task_type: agentic task completion
 modality: text
 metric: see notes
 tasks: 452
 dataset:
-  url: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  licence: not stated
-  licence_from: no dataset address on Artificial Analysis's page
-  download_bytes: null
-  gated: false
+  url: https://huggingface.co/datasets/mercor/apex-agents
+  licence: CC-BY-4.0
+  licence_from: dataset card on Hugging Face
+  download_bytes: 9042000000
+  gated: true
   private: false
-harness: {}
+harness:
+  missing: an agent loop over long-horizon professional-services environments (investment banking, consulting, law)
+    with file tools, and rubric grading of the files; the data is 9 GB
 needs:
 - agent loop
-score:
-  cite: https://artificialanalysis.ai/methodology/intelligence-benchmarking
-  reason: no dataset address named by Artificial Analysis; needs an agent harness to run
+- files
+- judge
 notes: pass@1, 3 repeats. Not private on Artificial Analysis's table; its address is not given. Artificial Analysis
-  lists it as an additional (or legacy) evaluation, not in the Index v5.1.1.
+  lists it as an additional (or legacy) evaluation, not in the Index v5.1.1. Mercor's APEX-Agents (paper arxiv.org/abs/2601.14242);
+  Artificial Analysis runs 452 tasks, 3 repeats. Gated (auto).
 sources:
 - https://artificialanalysis.ai/methodology/intelligence-benchmarking
+- https://huggingface.co/datasets/mercor/apex-agents
 checked: '2026-12-25'
