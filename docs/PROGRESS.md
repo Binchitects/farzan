@@ -4,6 +4,18 @@ Each session writes its own section here: what is pushed, the tour text and the
 changelog lines the release session takes over (nobody but that session edits
 CHANGELOG.md, whats-new.tsx or the version files).
 
+## Hotfix 8.13.2: active sessions (branch v8.13.2)
+
+- **What.** `user_sessions` table (migration `UserSessions`); `UserSessions` service; sid claim in the cookie; the check in
+  `OnValidatePrincipal` (answer kept 15 s, activity written once a minute); `GET/DELETE /api/account/sessions`,
+  `POST /api/account/sessions/end-others`, `GET /api/admin/sessions`, `DELETE /api/admin/people/{id}/sessions/{sid}`
+  (people.passwords; end-all is the existing `/sign-out`). Retention:SessionDays. Web: Account card, Admin → Logged-on users, help.
+- **Ends a session:** sign-out, own/admin end, password change/reset, 2FA on/off/reset, disable, delete, role change, safeguards suspend.
+- **Not listed:** API keys, OIDC tokens (Code Arena, Core Intel).
+- **Also in 8.13.2:** Code Arena signing optional (publish an unsigned version).
+- **Not proven:** a real browser through Traefik (the address is read as the throttle reads it); multi-replica 15 s lag;
+  the web is checked by vitest only (no Playwright run); the cookie of before the upgrade is refused (one sign-in for everyone).
+
 ## Session C, F, H (experts and decisions, incidents, questionnaires)
 
 ### C. Decisions: pushed

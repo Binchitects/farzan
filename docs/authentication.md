@@ -90,6 +90,31 @@ ten one-time recovery codes), and your password. Changing your password or
 turning two-factor sign-in on or off signs you out on every other device; this
 one stays signed in. Opening two-factor setup and cancelling changes nothing.
 
+### Active sessions
+
+**Your account → Active sessions** lists where you are signed in: browser and
+system (read from the browser's `User-Agent`), IP address, when you signed in,
+when it was last active, how you signed in (password, company directory or
+company sign-in), and which one is this. **Sign out** ends one; **Sign out all
+other sessions** keeps only this one. Changing your password or turning
+two-factor sign-in on or off does the same.
+
+A session is a record on the server that the cookie points to. A session that
+is ended, past its cap or unknown is refused at once on the replica that ended
+it, and within 15 seconds on the others (an answer is kept that long); the
+record's last-activity time is written about once a minute, not at every request.
+A cookie from before this release has no record, so everyone signs in once more
+after the upgrade.
+
+Only browser sessions are listed. **API keys** are listed under Your account →
+API key (and Admin → People), and the tokens other apps get through single
+sign-on (Code Arena, Core Intel) are not sessions here: signing someone out
+everywhere (Admin) revokes those too.
+
+The address and browser are personal data: an ended or expired session's record is
+deleted 90 days after (Settings → Data retention → **Keep the record of ended
+sessions for**; 0 keeps them), and open sessions are never deleted.
+
 ### As a machine client of the engine API
 
 A tool, a script or a pipeline sends an API key to the gateway, the same way a person's tools do, so what it uses is counted against the person who owns that key:
@@ -107,12 +132,21 @@ curl https://gateway.llm.localhost/v1/chat/completions -H "Authorization: Bearer
 - add a person (a password and an API key are generated and shown once),
 - set their credit (empty = unlimited), make a new API key, reset their password
   or their two-factor sign-in,
-- make them an admin, disable them (signed out within a minute, API keys
+- see who is signed in (**Admin → Logged-on users**, with `people.read`: below), make them an admin, disable them (signed out within a minute, API keys
   blocked), sign them out everywhere, or delete them,
 - place them on legal hold, or export their data
   ([admin.md](admin.md#retention-legal-hold-and-exports)).
 
 You cannot remove the last admin, or disable, demote or delete yourself.
+**Logged-on users** lists everyone with an open session: online (active in the last
+five minutes) or idle, when they were last seen, their number of sessions and each
+one's browser, address and method; search by name, email or address, and filter
+to those online now. With `people.passwords`, **Sign out** ends one session and
+**Sign out everywhere** all of a person's (and revokes their other apps' sign-ins);
+both are in the audit log (`session.end`, `person.sign_out`). A role held for some
+groups only sees and ends the sessions of people in those groups, and a person
+without `people.read` sees only their own.
+
 Every sign-in and every change is in **Admin → Audit log**, with who, whom and
 from which address.
 
@@ -545,7 +579,7 @@ set by hand is changed by hand.
 | Guessing from many addresses | 10 failures on an account lock it for 15 minutes, counted atomically so parallel guesses cannot slip past |
 | Floods | 600 sign-in requests per minute per address (Settings → Sign-in and sessions → **Sign-ins a minute from one address**, `Auth:SignInsPerMinute`: an office of 300 behind one address signs in within a minute), the directory's test and try included |
 | Guessing through the directory's checks | a password typed in **Test the settings** for another service account, or in **Try a person's sign-in**, counts as a sign-in does |
-| Sessions | 1 hour idle, 12 hours absolute (no action extends that), 30 days with "keep me signed in"; re-checked against the account every minute |
+| Sessions | 1 hour idle, 12 hours absolute (no action extends that), 30 days with "keep me signed in"; re-checked against the account every minute. Each is a record on the server, so one ended (by the person, an admin, a password change, disabling) stops at once ([below](#active-sessions-and-logged-on-users)) |
 | Two-factor sign-in | an authenticator app's code with the password, and ten recovery codes. **Settings → Sign-in → Require two-factor sign-in**: off, admins (anyone holding an administrative permission) or everyone; a group can require it of its members (Admin → Groups → Policies). Who has none is signed in only to set it up (and to accept the sign-in notice first, when one is due), and the API answers nothing else (`403 enrol_2fa`) until they have; while it is required it cannot be turned off, only reset by an admin (set up again at the next sign-in). Company sign-in uses the provider's own second factor: when one is required of the person, the provider must say it was used (an `amr` or `acr` value in the identity token, or the SAML assertion's `AuthnContextClassRef`, from **Settings → Company sign-in → What counts as a second factor**), or the sign-in is refused and audited with what the provider said; API keys are not affected |
 | Cross-site requests | every state change needs an `X-Requested-With` header, which another site cannot send; the SAML Reply URL, which the provider's page posts to, is guarded by the signature and the request this browser made |
 | Answers | a wrong password and an unknown name get the same answer |

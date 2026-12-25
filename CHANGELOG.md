@@ -15,6 +15,18 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.13.2
+
+### :sparkles: New features & Enhancements
+- **Active sessions and logged-on users.** Each browser sign-in is now a record on the server (the session cookie carries its id). **Your account → Active sessions** lists where you are signed in (browser and system, IP address, sign-in time, last activity, password / company directory / company sign-in, and which is this one) with **Sign out** for each and **Sign out all other sessions**. **Admin → Logged-on users** (with `people.read`) lists who is signed in now (online: active in the last five minutes), their sessions and last seen, with a search and an online filter; with `people.passwords` an admin ends one session or all of a person's, audited (`session.end`, `person.sign_out`). Nobody lists or ends another person's session without those permissions. A session ended by the person, an admin, a password change or reset, turning two-factor sign-in on or off, disabling or deleting them, or a role change stops at once. API keys and other apps' OIDC tokens are not browser sessions and are not listed.
+- Settings → Data retention → **Keep the record of ended sessions for** (default 90 days): an ended or expired session's address and browser are deleted after it; open sessions are kept. IAM-02 and the data-flow table say so.
+- **Code Arena signing is optional.** Where the host signs Code Arena's builds, a version that was never signed can now be published: it is offered without a signature (Code Arena then checks the SHA-256 the server lists). A version that was signed still offers only its signed builds.
+
+### :boom: Breaking changes & Deprecations
+- A session cookie from before this release has no session record and is refused: everyone signs in once more after the upgrade.
+
+Weakened controls: none.
+
 ## v8.13.1 (2026-12-26)
 
 ### :sparkles: New features & Enhancements

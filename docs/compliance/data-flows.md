@@ -28,6 +28,7 @@ company are in **bold**: each is one [Company] turns on and answers for.
 | Answers | model | app, browser | the safeguards on answers | Postgres, with the chat |
 | Code a model writes, sound and video to convert | app | sandbox | no network; limits on CPU, memory and time (OPS-02) | the sandbox volume while the job runs |
 | Company knowledge's passages | the sources | app, embed | each document keeps its readers (IAM-05) | Postgres |
+| Where someone is signed in (address, browser, times) | app | the session record (Account → Active sessions) | the session cookie carries only its id; a person and `people.read` see it (IAM-02) | Postgres, 90 days after the session ended (Settings → Data retention) |
 | Who did what | app | the audit log | a hash chain, anchored daily (LOG-03) | Postgres, six years; anchors on the audit volume |
 | Logs | every service | Loki | personal data masked in the app's lines (DAT-08) | the loki volume, 90 days |
 | Metrics | services | Prometheus | counts and timings by model and service, not what people wrote | the prometheus volume |

@@ -41,7 +41,7 @@ Every person has their own account. Passwords must score 3 or more on zxcvbn, wi
 
 ### IAM-02: Sessions end on their own
 
-A session ends after an hour without activity and after 12 hours in any case (30 days only when the person asks to stay signed in); each one is re-checked against the account every minute, so a disabled person or a reset password ends it at once. The cookie is Secure, HttpOnly and SameSite.
+A session ends after an hour without activity and after 12 hours in any case (30 days only when the person asks to stay signed in); each one is re-checked against the account every minute, so a disabled person or a reset password ends it at once. The cookie is Secure, HttpOnly and SameSite. Each browser sign-in is a record on the server (the cookie carries its id): a session that is ended, past its cap or unknown is refused at once. Every person lists their own sessions (browser, address, sign-in time, last activity, method) and signs out one or all the others; whoever holds people.read sees who is signed in, and people.passwords ends one session or all of a person's, each audited. A password change, a reset, disabling or deleting a person ends their sessions. The address and browser of a session are personal data, deleted 90 days after it ended (Retention:SessionDays).
 
 **Serves**
 
@@ -63,6 +63,10 @@ A session ends after an hour without activity and after 12 hours in any case (30
 - `Llm.Tests/SessionCapTests.Refreshing_a_session_does_not_restart_the_twelve_hour_cap`
 - `Llm.Tests/IdentityTests.A_password_reset_ends_the_persons_sessions_and_only_the_new_password_works`
 - `Llm.Tests/IdentityTests.Disabling_signs_out_and_blocks_keys_and_enabling_undoes_it`
+- `Llm.Tests/ActiveSessionsTests.Nobody_lists_or_ends_another_persons_sessions`
+- `Llm.Tests/ActiveSessionsTests.An_admin_sees_who_is_online_filters_and_ends_one_session_or_all_of_a_persons_with_an_audit_entry`
+- `Llm.Tests/ActiveSessionsTests.Ending_another_session_stops_that_browser_at_once_and_keeps_this_one`
+- `Llm.Tests/ActiveSessionsTests.The_sweep_deletes_ended_and_expired_records_after_the_retention_time_and_keeps_open_ones`
 
 **Watched by** `app:sessions`, `live:cookies` (Admin → Security → GRC, and `./arenactl check compliance`)
 
