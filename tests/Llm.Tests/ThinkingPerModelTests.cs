@@ -106,7 +106,7 @@ public sealed class ThinkingPerModelTests(AppFixture app)
         var b = await new TestBrowser(f).SignedInAsync(name, made.GetProperty("password").GetString()!);
 
         var config = await b.JsonAsync(await b.GetAsync("/api/chat/config"));
-        Assert.False(config.TryGetProperty("defaultThinking", out _));
+        Assert.Equal("xhigh", config.GetProperty("defaultThinking").GetString()); // the company default, for a client that reads one level (Code Arena); each model has its own in thinkingDefault
         var levels = config.GetProperty("models").EnumerateArray().ToDictionary(m => m.GetProperty("name").GetString()!, m => m.GetProperty("thinkingDefault").GetString());
         Assert.Equal(("low", "off", "xhigh", null), (levels["Set-Model"], levels["Record-Model"], levels["Plain-Model"], levels["Mute-Model"]));
 

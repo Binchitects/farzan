@@ -147,6 +147,8 @@ public static partial class ChatEndpoints
                 prices = new { input = m.InputPerMtok, cachedInput = m.CachedInputPerMtok, output = m.OutputPerMtok },
             }),
             presets = ThinkingPresets.Parse(chat.CurrentValue.ThinkingPresets),
+            // The company default, for a client (Code Arena) that reads one level for every model; each model's own is in models[].thinkingDefault.
+            defaultThinking = chat.CurrentValue.DefaultThinking,
             coreIntel = tools.Any(t => t.Tool.Id == "core-intel"),
             // The tools this person may use; a chat turns them on and off.
             tools = tools.Select(t => new
