@@ -716,11 +716,11 @@ public static partial class CodeArenaSync
                 ParentId = parent,
                 Sequence = ++sequence,
                 Role = m.Role,
-                Content = Text(m.Content),
-                Quote = m.Role == "user" && ChatQuotes.Clean(m.Quote) is { } quote ? ChatQuotes.Cut(quote) : null,
+                Content = NoNul(Text(m.Content)),
+                Quote = m.Role == "user" && ChatQuotes.Clean(m.Quote) is { } quote ? ChatQuotes.Cut(NoNul(quote)) : null,
                 AttachmentsJson = m.Role == "user" && (m.Attachments ?? []).Select(a => a.Id).Where(owned.Contains).Distinct().ToArray() is { Length: > 0 } files
                     ? JsonSerializer.Serialize(files) : null,
-                Reasoning = string.IsNullOrEmpty(m.Reasoning) ? null : m.Reasoning,
+                Reasoning = string.IsNullOrEmpty(m.Reasoning) ? null : NoNul(m.Reasoning),
                 ToolCallsJson = m.Role == "assistant" && m.ToolCalls is JsonArray { Count: > 0 } calls ? calls.ToJsonString() : null,
                 ToolCallId = m.Role == "tool" ? Clip(m.ToolCallId, 200) : null,
                 ToolName = m.Role == "tool" ? Clip(m.Name, 200) : null,
@@ -1221,5 +1221,8 @@ public static partial class CodeArenaSync
     }
 
     private static string? Clip(string? value, int most) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim().Length <= most ? value.Trim() : value.Trim()[..most];
+        string.IsNullOrWhiteSpace(value) ? null : NoNul(value.Trim()).Length <= most ? NoNul(value.Trim()) : NoNul(value.Trim())[..most];
+
+    /// <summary>Postgres text cannot hold a NUL (0x00): a tool's output that has one (a binary file read, a terminal's bytes) made the whole append fail and the chat lose its turn.</summary>
+    private static string NoNul(string value) => value.Contains('\0') ? value.Replace("\0", "", StringComparison.Ordinal) : value;
 }

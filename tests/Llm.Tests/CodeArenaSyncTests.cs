@@ -82,6 +82,23 @@ public sealed class CodeArenaSyncTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_tool_s_output_with_a_NUL_byte_is_kept_without_it_and_the_turn_is_not_lost()
+    {
+        await using var f = NewApp();
+        var (browser, key) = await PersonAsync(f);
+        var arena = CodeArena(f, key);
+        var chat = await ChatAsync(arena, "nul-1");
+        await SendAsync(arena, chat, null,
+        [
+            new { role = "user", content = "read it", @ref = "n:0" },
+            new { role = "assistant", content = "a\u0000b", reasoning = "r\u0000s", model = "m", @ref = "n:1" },
+        ]);
+        var read = await browser.JsonAsync(await browser.GetAsync($"/api/chat/conversations/{chat}"));
+        var texts = read.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("content").GetString()).ToList();
+        Assert.Contains("ab", texts);
+    }
+
+    [Fact]
     public async Task Code_Arenas_times_are_counted_the_models_the_tools_and_the_persons_per_answer_per_chat_and_in_accounting()
     {
         await using var f = NewApp();
