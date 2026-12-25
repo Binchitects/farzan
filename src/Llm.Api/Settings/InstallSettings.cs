@@ -131,6 +131,8 @@ public static class InstallSettings
         ["Downloads:Directory"] = "Code Arena's downloads inside the image",
         ["Downloads:SignatureDirectory"] = "Their signatures inside the image",
         ["Database:RootCertificate"] = "The external database's CA file, mounted with the database in a compose override (deployment.md)",
+        ["Database:MigrationTimeoutMinutes"] = "A time limit for one migration command, in minutes; none by default, because a big table's rewrite takes as long as it takes (the installer watches the migration's progress instead)",
+        ["Database:StartWaitMinutes"] = "How long the app waits at start for a database that is starting or recovering, in minutes (30 by default)",
     };
 
     /// <summary>The app's configuration keys an installation setting gives it: shown there, not on the app's own settings.</summary>

@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.13.1
+## v8.13.1 (2026-12-26)
 
 ### :sparkles: New features & Enhancements
 - **Benchmark catalog.** `benchmarks/` holds a manifest for each of 104 known public benchmarks in 13 packs (knowledge, math, code, agents, instructions and long context, vision, safety, multilingual, embeddings, speech, image and video, preference, and the Artificial Analysis Intelligence Index with the evaluations it runs): task, metric, source, licence, size, harness, and what running it needs. Each says whether Arena runs it (`runs`), could grade it once a converter is written (`convertible`), lacks something to run it (`needs-harness`: SWE-bench and its family, Terminal-Bench, tau-bench, GAIA, OSWorld, BFCL, images, audio, pairwise judging) or can only cite a score (`external-score-only`: AA-Briefcase and the other Artificial Analysis private evaluations, Chatbot Arena Elo). New manual page "Benchmark catalog"; `tools/benchmark-catalog.py` checks the manifests and the page and writes one release zip for each pack.
@@ -36,6 +36,15 @@ Sections used:
   - Postgres is started on its own and waited for over TCP while its log moves (a recovery after a cut-off rewrite takes minutes); compose no longer stops the start when the database is still replaying (its health check has a start period and 360 retries); a stop gives it 5 minutes or more to checkpoint, not the engine's 10 seconds, which killed it in the middle of a rewrite.
   - The rollback keeps the data as it is with a dump of the running database (not an archive of a data folder a killed server left), waits for the stack at least twice as long as the upgrade did and 15 minutes (`ARENA_ROLLBACK_FLOOR`), and its restore waits for Postgres for as long as its log moves, fails when its connection is lost half way or the database comes out empty (it said done before), and stops Postgres with time to checkpoint. Run `upgrade` again after a failed rollback and the restore starts over from an empty data folder; the bundle's `backup.sh` replaces the rollback point's older one.
 - A model that does not think no longer gets thinking settings: its chat has no thinking picker, and the API drops the ones a caller sent.
+
+### :arrow_up: **Upgrading**
+- Two migrations: `ThinkingPerModel` (two nullable columns on the model tables) and `LoadTests` (a new table, `load_runs`). Neither rewrites a big table. 8.13.0's `KnowledgeFullText` does, and 8.13.1 is the first release whose installer measures that before it stops anything.
+- **Behaviour change:** the installer's `upgrade` now runs the migrations first in a container of its own, refuses with exit 3 when the disk is too small for what the release rewrites (`--skip-requirements` goes on), and without `--timeout` scales its wait to the database. Postgres gets 5 minutes or more to stop.
+- The Test button of the Models page is gone (see Breaking changes); a script that called `/api/admin/models/{name}/bench` must call the Quick test route.
+- Unverified: a real run on a database of hundreds of GB, a real 1024-user load test against a real model or engine, DCGM readings on a GPU host, the Parquet and Arrow readers of the benchmark converters (no pyarrow here), and the Helm chart's probes on a long migration (not changed).
+
+### :warning: Weakened controls
+- None.
 
 ## v8.13.0 (2026-12-24)
 
