@@ -174,6 +174,10 @@ public static partial class ThinkingFamilies
     [GeneratedRegex("^[a-z][a-z0-9_-]{0,19}$")]
     private static partial Regex LevelName();
 
+    /// <summary>The level already recorded when the new list has it, else the list's own default.</summary>
+    private static string Keep(string? recorded, Own own) =>
+        recorded is { Length: > 0 } && own.Levels.Split(',').Select(p => p.Split(':')[0]).Contains(recorded) ? recorded : own.Default;
+
     /// <summary>
     /// The one fill for the models there already are, at every start: a model with no list gets what <see cref="Infer"/> says
     /// (and, when the level its record recorded in 8.13.1 is none of the list's, the list's default). A list an admin wrote, and a
@@ -199,7 +203,7 @@ public static partial class ThinkingFamilies
             }
             if (Infer(m.Thinking, m.Name, m.File, profile) is { } own)
             {
-                (m.ThinkingLevels, m.ThinkingDefault) = (own.Levels, own.Default);
+                (m.ThinkingLevels, m.ThinkingDefault) = (own.Levels, Keep(m.ThinkingDefault, own));
                 filled++;
             }
         }
@@ -209,7 +213,7 @@ public static partial class ThinkingFamilies
             {
                 if (Infer(m.Thinking, m.Remote, null, null) is { } own)
                 {
-                    (m.ThinkingLevels, m.ThinkingDefault) = (own.Levels, own.Default);
+                    (m.ThinkingLevels, m.ThinkingDefault) = (own.Levels, Keep(m.ThinkingDefault, own));
                     filled++;
                 }
             }

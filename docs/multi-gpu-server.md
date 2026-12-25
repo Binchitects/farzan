@@ -149,7 +149,7 @@
 - **vLLM (add).**
   - Covers the features you asked about: TP, FP8/NVFP4, automatic prefix caching (on by default), chunked prefill, speculative decoding (MTP and EAGLE-3), priority scheduling, `/metrics`, sleep mode, and KV connectors (Offloading, LMCache, NIXL, Mooncake).
   - Has the widest sm_120 field experience.
-  - Pinned at the **nightly of commit 899943466f2d** since 8.5.3, for Qwen 4 MoE and Hy4, which no release has yet (v0.34.0 before; v0.31.0 before 8.1). The PyPI and ROCm builds stay on 0.34.0.
+  - Pinned at the **release v0.36.0** since 8.13.3 (the nightly of commit 899943466f2d from 8.5.3 to 8.13.2, for Qwen 4 MoE and Hy4; v0.34.0 before; v0.31.0 before 8.1). Whether v0.36.0 loads Qwen 4 and Hy4 as the nightly did is checked on a host with the GPUs, not here. The PyPI and ROCm builds stay on 0.34.0.
 - **llama.cpp (keep).**
   - Serves GGUF, the small models, models partly offloaded to RAM (DeepSeek-class Q2/Q3), the embedder, and router mode for many small models.
   - Already supports per-model `device = CUDA0,…` (`ModelCatalog.cs:538`) and per-GPU fit targets.

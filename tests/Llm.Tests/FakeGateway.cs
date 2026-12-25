@@ -34,6 +34,10 @@ public sealed class FakeGateway : IRoutesSource
             {
                 info["llm_app_thinking_default"] = recorded;
             }
+            if (m.ThinkingLevels is { } levels)
+            {
+                info["llm_app_thinking_levels"] = levels;
+            }
             if (m.ThinkingLevel is { } set)
             {
                 info["llm_app_thinking_level"] = set;
