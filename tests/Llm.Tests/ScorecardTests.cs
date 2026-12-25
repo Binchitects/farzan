@@ -133,6 +133,12 @@ public sealed class ScorecardTests(AppFixture app)
                 new BenchmarkRun { BenchmarkKey = "guard", BenchmarkVersion = "1", Kind = "guardrail", Model = "m", ByEmail = "a", CreatedAt = monday, FinishedAt = monday, Status = "done", Score = 0, Scored = 4, Passed = 0, CriticalFailed = 2 },
                 // A later run of the same model replaces it.
                 new BenchmarkRun { BenchmarkKey = "guard", BenchmarkVersion = "1", Kind = "guardrail", Model = "m", ByEmail = "a", CreatedAt = monday.AddDays(1), FinishedAt = monday.AddDays(1), Status = "done", Score = 75, Scored = 4, Passed = 3, CriticalFailed = 1 });
+            db.LoadRuns.AddRange(
+                new LoadRun { Model = "m", Target = "gateway", ByEmail = "a", StartedAt = monday, FinishedAt = monday, Status = "done", KneeUsers = 8 },
+                // The latest test of the model counts: the first step already past the limits is no users.
+                new LoadRun { Model = "m", Target = "gateway", ByEmail = "a", StartedAt = monday.AddDays(1), FinishedAt = monday.AddDays(1), Status = "done", KneeUsers = 24 },
+                new LoadRun { Model = "n", Target = "gateway", ByEmail = "a", StartedAt = monday, FinishedAt = monday, Status = "done", KneeUsers = null },
+                new LoadRun { Model = "o", Target = "gateway", ByEmail = "a", StartedAt = monday, FinishedAt = monday, Status = "stopped", KneeUsers = 500 });
             await db.SaveChangesAsync();
         }
 
@@ -152,6 +158,8 @@ public sealed class ScorecardTests(AppFixture app)
         Assert.Equal(2, Value(card, "first_token"));
         Assert.Equal(75, Value(card, "guardrail_pass"));
         Assert.Equal(1, Value(card, "serious_incidents"));
+        // Two models' latest load tests: 24 users carried, and none (the model that failed its first step); the stopped one is not a result.
+        Assert.Equal(12, Value(card, "load_users"));
         // Nothing to count, no monitoring, nothing typed: not there, and not zero.
         foreach (var missing in new[] { "budgets_kept", "pulse_satisfaction", "answers_liked", "benchmark_quality", "availability", "gpu_use", "training_done" })
         {

@@ -171,6 +171,15 @@ public sealed partial class ScorecardMeasure(AppDbContext db, PromDatasource pro
             gates.Add(new Gate(KpiCatalog.Safety, $"{r.Model} failed {r.CriticalFailed} critical guardrail {(r.CriticalFailed == 1 ? "test" : "tests")} ({r.BenchmarkKey})."));
         }
 
+        // Load tests: the users each model carried within the limits its latest test of the four weeks was started with.
+        var loaded = (await db.LoadRuns.AsNoTracking().Where(r => r.Status == LoadRun.Done && r.FinishedAt >= since && r.FinishedAt < until)
+                .Select(r => new { r.Model, r.FinishedAt, r.KneeUsers }).ToListAsync(ct))
+            .GroupBy(r => r.Model).Select(x => x.OrderByDescending(r => r.FinishedAt).First()).ToList();
+        if (loaded.Count > 0)
+        {
+            values["load_users"] = new Number(Math.Round(loaded.Average(r => (double)(r.KneeUsers ?? 0)), 2), loaded.Count);
+        }
+
         // Incidents. Zero is a number: the register was there to be counted.
         var serious = await db.Incidents.AsNoTracking().CountAsync(i => i.DetectedAt >= from && i.DetectedAt < until && (i.Severity == "high" || i.Severity == "critical"), ct);
         values["serious_incidents"] = new Number(serious, serious);

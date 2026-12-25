@@ -223,7 +223,7 @@ public sealed partial class ModelBench(IServiceScopeFactory scopes, TimeProvider
         var request = new JsonObject
         {
             ["model"] = model, ["messages"] = messages, ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true },
-            ["max_tokens"] = maxTokens, ["temperature"] = 0, ["metadata"] = new JsonObject { ["tags"] = new JsonArray("model-bench") },
+            ["max_tokens"] = maxTokens, ["temperature"] = 0, ["metadata"] = new JsonObject { ["tags"] = new JsonArray("benchmark") },
         };
         // A model that thinks answers the tests without: they are short, and its thinking would take the answer's room.
         if (local?.Thinking == true && ThinkingPresets.TemplateKwargs("off") is { } off)
@@ -310,15 +310,15 @@ public sealed partial class ModelBench(IServiceScopeFactory scopes, TimeProvider
 
 public sealed record BenchRequest(string? Kind = null, int? Most = null);
 
-/// <summary>Admin → Models → Test: a run started, the runs of a model, one run.</summary>
+/// <summary>Admin → Benchmarks → Quick test: a run started, the runs of a model, one run.</summary>
 public static class ModelBenchEndpoints
 {
     public static void MapModelBench(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/admin/models").RequirePermission(Core.Access.Permissions.ModelsManage);
-        g.MapPost("/{name}/bench", StartAsync);
-        g.MapGet("/{name}/bench", ListAsync);
-        g.MapGet("/bench/{id:guid}", GetAsync);
+        var g = app.MapGroup("/api/admin/benchmarks/quick").RequirePermission(Core.Access.Permissions.ModelsManage);
+        g.MapPost("/models/{name}", StartAsync);
+        g.MapGet("/models/{name}", ListAsync);
+        g.MapGet("/runs/{id:guid}", GetAsync);
     }
 
     private static object Shape(ModelBenchRun r) => new
@@ -344,7 +344,7 @@ public static class ModelBenchEndpoints
         }
         var me = (await users.GetUserAsync(p))!;
         var id = await bench.StartAsync(name, kind, me, body.Most ?? 32, ct);
-        return Results.Accepted($"/api/admin/models/bench/{id}", new { id });
+        return Results.Accepted($"/api/admin/benchmarks/quick/runs/{id}", new { id });
     }
 
     private static async Task<IResult> ListAsync(string name, AppDbContext db, CancellationToken ct) =>

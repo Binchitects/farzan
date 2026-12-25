@@ -71,6 +71,7 @@ public static class KpiCatalog
         new("request_success", Platform, "Requests answered", "%", 95, 99.5, Measured, "Share of requests that were answered rather than failed.") { Weight = 2, CompanyOnly = true },
         new("first_token", Platform, "First words, p95", "s", 15, 3, Measured, "19 of 20 chat and API answers began within this."),
         new("availability", Platform, "Services up", "%", 97, 99.9, Measured, "Share of the week the required services were up, from monitoring.") { CompanyOnly = true },
+        new("load_users", Platform, "Users a model carries", "users", 4, 64, Measured, "Average of the users each model carried within its limits in its latest load test of the last four weeks (a test whose first step was past them counts 0).") { CompanyOnly = true },
         new("gpu_use", Platform, "GPUs in use", "%", 2, 40, Measured, "The GPUs' average load over the week, from monitoring.") { CompanyOnly = true },
 
         new("answers_liked", Safety, "Answers rated good", "%", 50, 90, Measured, "Share of rated answers rated good (at least 5 ratings).") { Weight = 2 },
@@ -98,6 +99,7 @@ public static class KpiCatalog
         ["request_success"] = "Look at failed requests in the logs: an engine out of memory and context too long are the usual causes.",
         ["first_token"] = "Keep the models in use loaded in working hours, and check the line under Admin → Line.",
         ["availability"] = "See which service was down under Admin → Dashboards, and why.",
+        ["load_users"] = "Run a load test again after a change, and look at where latency or errors pass the limit: more copies, a smaller context or another engine may carry more.",
         ["gpu_use"] = "Idle GPUs can serve more people or a second model; check what holds them back.",
         ["answers_liked"] = "Read the reasons given with the low ratings, then try the model or instructions against a benchmark.",
         ["benchmark_quality"] = "Compare the models on the tasks they fail, and change the one in use if another does better.",

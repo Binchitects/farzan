@@ -66,6 +66,7 @@ typed it.
 | People | AI training done | typed or imported |
 | Platform | Requests answered, first words | the request ledger |
 | Platform | Services up, GPUs in use | monitoring (Prometheus) |
+| Platform | Users a model carries | each model's latest load test of four weeks: the users it carried within the limits the test was started with |
 | Quality and safety | Answers rated good | thumbs on answers; at least 5 ratings |
 | Quality and safety | Benchmark score, guardrail tests | each model's latest benchmark runs of four weeks |
 | Quality and safety | Serious incidents | the incident register |

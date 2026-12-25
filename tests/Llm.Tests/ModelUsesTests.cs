@@ -54,12 +54,12 @@ public sealed class ModelBenchTests(AppFixture app)
     {
         var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
         const string model = "Qwen3.8-Flash-Next";
-        var started = await admin.JsonAsync(await admin.PostAsync($"/api/admin/models/{model}/bench", new { kind = "capability" }));
+        var started = await admin.JsonAsync(await admin.PostAsync($"/api/admin/benchmarks/quick/models/{model}", new { kind = "capability" }));
         var id = started.GetProperty("id").GetGuid();
         // One test of a model at a time.
-        await StatusAssert.Is(System.Net.HttpStatusCode.Conflict, await admin.PostAsync($"/api/admin/models/{model}/bench", new { kind = "capacity" }));
+        await StatusAssert.Is(System.Net.HttpStatusCode.Conflict, await admin.PostAsync($"/api/admin/benchmarks/quick/models/{model}", new { kind = "capacity" }));
         await app.Factory.Services.GetRequiredService<ModelBench>().Finished(id).WaitAsync(TimeSpan.FromSeconds(60));
-        var run = await admin.JsonAsync(await admin.GetAsync($"/api/admin/models/bench/{id}"));
+        var run = await admin.JsonAsync(await admin.GetAsync($"/api/admin/benchmarks/quick/runs/{id}"));
         Assert.Equal("done", run.GetProperty("status").GetString());
         var tests = run.GetProperty("results").GetProperty("tests").EnumerateArray().ToList();
         Assert.Equal(ModelBench.Tests.Select(t => t.Id), tests.Select(t => t.GetProperty("id").GetString()));
@@ -67,13 +67,13 @@ public sealed class ModelBenchTests(AppFixture app)
         Assert.All(tests.Where(t => !t.GetProperty("passed").GetBoolean()), t => Assert.False(string.IsNullOrEmpty(t.GetProperty("why").GetString())));
         Assert.Equal(ModelBench.Tests.Count, run.GetProperty("results").GetProperty("total").GetInt32());
 
-        var capacity = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/models/{model}/bench", new { kind = "capacity", most = 4 }))).GetProperty("id").GetGuid();
+        var capacity = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/benchmarks/quick/models/{model}", new { kind = "capacity", most = 4 }))).GetProperty("id").GetGuid();
         await app.Factory.Services.GetRequiredService<ModelBench>().Finished(capacity).WaitAsync(TimeSpan.FromSeconds(60));
-        var measured = await admin.JsonAsync(await admin.GetAsync($"/api/admin/models/bench/{capacity}"));
+        var measured = await admin.JsonAsync(await admin.GetAsync($"/api/admin/benchmarks/quick/runs/{capacity}"));
         var levels = measured.GetProperty("results").GetProperty("levels").EnumerateArray().Select(l => l.GetProperty("atOnce").GetInt32()).ToList();
         Assert.Equal(1, levels[0]);
         Assert.True(levels.Count is >= 1 and <= 3, string.Join(",", levels));
-        Assert.Equal(2, (await admin.JsonAsync(await admin.GetAsync($"/api/admin/models/{model}/bench"))).EnumerateArray().Count());
+        Assert.Equal(2, (await admin.JsonAsync(await admin.GetAsync($"/api/admin/benchmarks/quick/models/{model}"))).EnumerateArray().Count());
     }
 
     [Fact]
@@ -86,9 +86,9 @@ public sealed class ModelBenchTests(AppFixture app)
         };
         foreach (var (model, ids) in expected)
         {
-            var id = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/models/{model}/bench", new { kind = "capability" }))).GetProperty("id").GetGuid();
+            var id = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/benchmarks/quick/models/{model}", new { kind = "capability" }))).GetProperty("id").GetGuid();
             await app.Factory.Services.GetRequiredService<ModelBench>().Finished(id).WaitAsync(TimeSpan.FromSeconds(90));
-            var run = await admin.JsonAsync(await admin.GetAsync($"/api/admin/models/bench/{id}"));
+            var run = await admin.JsonAsync(await admin.GetAsync($"/api/admin/benchmarks/quick/runs/{id}"));
             Assert.Equal("done", run.GetProperty("status").GetString());
             var tests = run.GetProperty("results").GetProperty("tests").EnumerateArray().ToList();
             Assert.Equal(ids, tests.Select(t => t.GetProperty("id").GetString()));
@@ -96,9 +96,9 @@ public sealed class ModelBenchTests(AppFixture app)
             Assert.All(tests.Where(t => !t.GetProperty("passed").GetBoolean()), t => Assert.False(string.IsNullOrEmpty(t.GetProperty("why").GetString()), model));
         }
         // Their capacity: so many a minute, by what they make.
-        var speech = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/models/{MediaModels.TextToSpeech}/bench", new { kind = "capacity" }))).GetProperty("id").GetGuid();
+        var speech = (await admin.JsonAsync(await admin.PostAsync($"/api/admin/benchmarks/quick/models/{MediaModels.TextToSpeech}", new { kind = "capacity" }))).GetProperty("id").GetGuid();
         await app.Factory.Services.GetRequiredService<ModelBench>().Finished(speech).WaitAsync(TimeSpan.FromSeconds(90));
-        var measured = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/models/bench/{speech}"))).GetProperty("results");
+        var measured = (await admin.JsonAsync(await admin.GetAsync($"/api/admin/benchmarks/quick/runs/{speech}"))).GetProperty("results");
         Assert.Equal("sentences", measured.GetProperty("unit").GetString());
         Assert.Equal(1, measured.GetProperty("levels")[0].GetProperty("atOnce").GetInt32());
     }

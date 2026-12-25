@@ -60,6 +60,10 @@ public sealed class LoadEndpointTests(AppFixture app)
         Assert.True(run.GetProperty("peakTokensPerSecond").GetDouble() > 0);
         Assert.Equal("gateway", run.GetProperty("target").GetString());
         Assert.Equal(1, run.GetProperty("parameters").GetProperty("startUsers").GetInt32());
+        // Dashboards' capacity of the model is what the test found.
+        var capacity = await new Llm.Api.Models.ModelCapacity(app.Factory.Services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System).GetAsync();
+        Assert.Equal(run.GetProperty("peakTokensPerSecond").GetDouble(), capacity[Model].TokensPerSecond);
+        Assert.Equal(run.GetProperty("peakUsers").GetInt32(), capacity[Model].AtOnce);
         // The list leaves the steps out, and has the run.
         var listed = (await admin.JsonAsync(await admin.GetAsync("/api/admin/benchmarks/load/runs"))).EnumerateArray().First(r => r.GetProperty("id").GetGuid() == id);
         Assert.False(listed.TryGetProperty("steps", out var inList) && inList.ValueKind != JsonValueKind.Null);

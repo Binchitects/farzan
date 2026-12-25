@@ -7,12 +7,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Llm.Api.Models;
 
-/// <summary>A model's capacity as its test bench measured it: the most tokens a second it made, and with how many answers at once.</summary>
+/// <summary>A model's capacity as a benchmark measured it: the most tokens a second it made, and with how many answers at once.</summary>
 public sealed record MeasuredCapacity(double TokensPerSecond, int AtOnce, DateTimeOffset At);
 
 /// <summary>
-/// Each model's capacity, from its latest finished capacity test (Admin → Models → Test): what the dashboards' capacity
-/// is, measured rather than guessed from the busiest minute. Read again at most once a minute.
+/// Each model's capacity, from its latest finished capacity measurement (Admin → Benchmarks: a quick test's capacity, or a load test's
+/// best step): what the dashboards' capacity is, measured rather than guessed from the busiest minute. Read again at most once a minute.
 /// </summary>
 public sealed class ModelCapacity(IServiceScopeFactory scopes, TimeProvider clock) : IDisposable
 {
@@ -22,6 +22,15 @@ public sealed class ModelCapacity(IServiceScopeFactory scopes, TimeProvider cloc
     private DateTimeOffset _read = DateTimeOffset.MinValue;
 
     public void Dispose() => _one.Dispose();
+
+    /// <summary>The model's latest measurement, whichever test made it.</summary>
+    private static void Newer(Dictionary<string, MeasuredCapacity> known, string model, MeasuredCapacity found)
+    {
+        if (!known.TryGetValue(model, out var had) || found.At > had.At)
+        {
+            known[model] = found;
+        }
+    }
 
     public async Task<IReadOnlyDictionary<string, MeasuredCapacity>> GetAsync(CancellationToken ct = default)
     {
@@ -43,15 +52,22 @@ public sealed class ModelCapacity(IServiceScopeFactory scopes, TimeProvider cloc
             var known = new Dictionary<string, MeasuredCapacity>(StringComparer.Ordinal);
             foreach (var r in runs.Where(r => !string.IsNullOrEmpty(r.Model)))
             {
-                if (known.ContainsKey(r.Model) || JsonNode.Parse(r.Results)?["best"] is not JsonObject best)
+                if (JsonNode.Parse(r.Results)?["best"] is not JsonObject best)
                 {
                     continue;
                 }
                 var tps = best["tokensPerSecond"]?.GetValue<double>() ?? 0;
                 if (tps > 0)
                 {
-                    known[r.Model] = new MeasuredCapacity(tps, best["atOnce"]?.GetValue<int>() ?? 1, r.FinishedAt ?? clock.GetUtcNow());
+                    Newer(known, r.Model, new MeasuredCapacity(tps, best["atOnce"]?.GetValue<int>() ?? 1, r.FinishedAt ?? clock.GetUtcNow()));
                 }
+            }
+            // A load test's best step (the most tokens a second all together, and with how many users).
+            var loads = await db.LoadRuns.AsNoTracking().Where(r => r.Status == LoadRun.Done && r.PeakTokensPerSecond > 0 && r.PeakUsers != null)
+                .OrderByDescending(r => r.FinishedAt).Select(r => new { r.Model, r.PeakTokensPerSecond, r.PeakUsers, r.FinishedAt }).Take(500).ToListAsync(ct);
+            foreach (var r in loads)
+            {
+                Newer(known, r.Model, new MeasuredCapacity(r.PeakTokensPerSecond!.Value, r.PeakUsers!.Value, r.FinishedAt ?? clock.GetUtcNow()));
             }
             (_known, _read) = (known, clock.GetUtcNow());
             return known;
