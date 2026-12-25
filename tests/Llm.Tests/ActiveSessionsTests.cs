@@ -75,6 +75,7 @@ public sealed class ActiveSessionsTests(AppFixture app)
     }
 
     [Fact]
+    [Trait("Control", "IAM-02")]
     public async Task Ending_another_session_stops_that_browser_at_once_and_keeps_this_one()
     {
         var admin = await AdminAsync();
@@ -139,6 +140,7 @@ public sealed class ActiveSessionsTests(AppFixture app)
     }
 
     [Fact]
+    [Trait("Control", "IAM-02")]
     public async Task Nobody_lists_or_ends_another_persons_sessions()
     {
         var admin = await AdminAsync();
@@ -182,6 +184,7 @@ public sealed class ActiveSessionsTests(AppFixture app)
     }
 
     [Fact]
+    [Trait("Control", "IAM-02")]
     public async Task An_admin_sees_who_is_online_filters_and_ends_one_session_or_all_of_a_persons_with_an_audit_entry()
     {
         var admin = await AdminAsync();
@@ -295,6 +298,7 @@ public sealed class ActiveSessionsTests(AppFixture app)
     }
 
     [Fact]
+    [Trait("Control", "IAM-02")]
     public async Task The_sweep_deletes_ended_and_expired_records_after_the_retention_time_and_keeps_open_ones()
     {
         var admin = await AdminAsync();
