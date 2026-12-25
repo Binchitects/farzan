@@ -37,7 +37,7 @@ public sealed class ThinkingPerModelTests(AppFixture app)
     [Fact]
     public void A_global_default_that_is_no_level_gives_none()
     {
-        Assert.Equal((null, "none"), ThinkingPresets.Of(true, null, null, new ChatOptions { ThinkingPresets = "low:Quick", DefaultThinking = "medium" }));
+        Assert.Equal((null, "none"), ThinkingPresets.Of(true, null, null, null, new ChatOptions { ThinkingPresets = "low:Quick", DefaultThinking = "medium" }));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class ThinkingPerModelTests(AppFixture app)
         Assert.Equal(["xhigh", "low", "off"], ThinkingPresets.Levels(true, null, Options).Select(l => l.Level));
         Assert.Empty(ThinkingPresets.Levels(false, Gpt, Options));
         // A level without a label of its own takes the company's.
-        Assert.Equal("Quick", ThinkingPresets.Levels(true, "low,off", Options).First().Label);
+        Assert.Equal("Quick", ThinkingPresets.Levels(true, "low,off", Options)[0].Label);
         // Its level: the one set, the record's, else medium or on or its first: never one it does not list.
         Assert.Equal(("medium", "model"), ThinkingPresets.Of(true, "xhigh", "ultra", Gpt, Options));
         Assert.Equal(("high", "set"), ThinkingPresets.Of(true, "high", "medium", Gpt, Options));
@@ -343,52 +343,66 @@ public sealed class ThinkingPerModelTests(AppFixture app)
     [Fact]
     public async Task An_admin_edits_a_models_levels_in_its_form_and_resets_them_to_the_models_own()
     {
-        await using var f = NewApp();
+        var dir = Directory.CreateTempSubdirectory("llm-thinking-").FullName;
+        var library = Path.Combine(dir, "library");
+        var config = Path.Combine(dir, "config");
+        Directory.CreateDirectory(config);
+        GgufFile.Language("qwen3", name: "Tiny").Write(Path.Combine(library, "tiny", "gpt-oss-tiny-Q4_K_M.gguf"));
+        app.Engine.Reset(Path.Combine(config, "models.ini"));
+        await using var f = app.Create(app.ConnectionStringFor("thinkedit_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), new Dictionary<string, string?>
+        {
+            ["Engine:Enabled"] = "true", ["Engine:ApiKey"] = FakeEngine.Key, ["Engine:ConfigDir"] = config, ["Engine:LibraryDir"] = library, ["Chat:DefaultThinking"] = "xhigh",
+            ["Chat:ThinkingPresets"] = "xhigh:Deep,low:Quick,off:None",
+        });
         using (var scope = f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.LocalModels.Add(new LocalModel { Name = "Own-Model", File = "own/gpt-oss-20b.gguf", Thinking = true, ThinkingLevels = Gpt, ThinkingDefault = "medium" });
+            db.LocalModels.Add(new LocalModel { Name = "Own-Model", File = "tiny/gpt-oss-tiny-Q4_K_M.gguf", Thinking = true, ThinkingLevels = Gpt, ThinkingDefault = "medium" });
             db.RemoteServers.Add(new RemoteServer { Name = "far", BaseUrl = "https://far.test/v1", Models = [new RemoteModel { Remote = "qwen3-far", Name = "Far-Model", Thinking = true }, new RemoteModel { Remote = "r2", Name = "Far-Mute" }] });
             await db.SaveChangesAsync();
         }
         var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
         async Task<JsonElement> ReadAsync(string model) => (await admin.JsonAsync(await admin.GetAsync("/api/admin/models"))).GetProperty("models").EnumerateArray()
             .Single(m => m.GetProperty("name").GetString() == model).GetProperty("thinkingLevel");
-        static string[] Of(JsonElement t) => [.. t.GetProperty("levels").EnumerateArray().Select(l => l.GetProperty("level").GetString()!)];
+        static string Of(JsonElement t) => string.Join(",", t.GetProperty("levels").EnumerateArray().Select(l => l.GetProperty("level").GetString()!));
 
         var start = await ReadAsync("Own-Model");
-        Assert.Equal((["low", "medium", "high"], "medium", true, false), (Of(start), start.GetProperty("default").GetString(), start.GetProperty("own").GetBoolean(), start.GetProperty("written").GetBoolean()));
+        Assert.Equal(("low,medium,high", "medium", true, false), (Of(start), start.GetProperty("default").GetString(), start.GetProperty("own").GetBoolean(), start.GetProperty("written").GetBoolean()));
 
         // The edit form: a list with labels, and its default.
-        var put = await admin.PutAsync("/api/admin/models/Own-Model", new { thinkingLevels = "high:Hard,low:Quick", thinkingDefault = "low" });
+        var put = await admin.PatchAsync("/api/admin/models/Own-Model", new { thinkingLevels = "high:Hard,low:Quick", thinkingDefault = "low" });
         Assert.True(put.IsSuccessStatusCode, await put.Content.ReadAsStringAsync());
         var edited = await ReadAsync("Own-Model");
-        Assert.Equal((["high", "low"], "low", "set", true), (Of(edited), edited.GetProperty("default").GetString(), edited.GetProperty("source").GetString(), edited.GetProperty("written").GetBoolean()));
+        Assert.Equal(("high,low", "low", "set", true), (Of(edited), edited.GetProperty("default").GetString(), edited.GetProperty("source").GetString(), edited.GetProperty("written").GetBoolean()));
         Assert.Equal("Hard", edited.GetProperty("levels")[0].GetProperty("label").GetString());
 
         // A default that is not in the list, a twice-named and a misspelt level are refused, and nothing changes.
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PutAsync("/api/admin/models/Own-Model", new { thinkingLevels = "high,low", thinkingDefault = "medium" }));
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PutAsync("/api/admin/models/Own-Model", new { thinkingLevels = "high,high" }));
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PutAsync("/api/admin/models/Own-Model", new { thinkingLevels = "Very Hard" }));
-        Assert.Equal(["high", "low"], Of(await ReadAsync("Own-Model")));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PatchAsync("/api/admin/models/Own-Model", new { thinkingLevels = "high,low", thinkingDefault = "medium" }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PatchAsync("/api/admin/models/Own-Model", new { thinkingLevels = "high,high" }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PatchAsync("/api/admin/models/Own-Model", new { thinkingLevels = "Very Hard" }));
+        Assert.Equal("high,low", Of(await ReadAsync("Own-Model")));
         // Another save of the form leaves the written list as it is.
-        await StatusAssert.Is(HttpStatusCode.OK, await admin.PutAsync("/api/admin/models/Own-Model", new { context = 8192 }));
-        Assert.Equal(["high", "low"], Of(await ReadAsync("Own-Model")));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PatchAsync("/api/admin/models/Own-Model", new { context = 8192 }));
+        Assert.Equal("high,low", Of(await ReadAsync("Own-Model")));
 
         // Reset to the model's own: its family's list again.
-        await StatusAssert.Is(HttpStatusCode.OK, await admin.PutAsync("/api/admin/models/Own-Model", new { resetThinking = true }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PatchAsync("/api/admin/models/Own-Model", new { resetThinking = true }));
         var reset = await ReadAsync("Own-Model");
-        Assert.Equal((["low", "medium", "high"], "medium", false), (Of(reset), reset.GetProperty("default").GetString(), reset.GetProperty("written").GetBoolean()));
+        Assert.Equal(("low,medium,high", "medium", false), (Of(reset), reset.GetProperty("default").GetString(), reset.GetProperty("written").GetBoolean()));
 
         // A model that does not think has no list.
-        await StatusAssert.Is(HttpStatusCode.OK, await admin.PutAsync("/api/admin/models/Own-Model", new { thinking = false }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PatchAsync("/api/admin/models/Own-Model", new { thinking = false }));
         var mute = await ReadAsync("Own-Model");
-        Assert.Equal((false, 0), (mute.GetProperty("supported").GetBoolean(), Of(mute).Length));
+        Assert.Equal((false, ""), (mute.GetProperty("supported").GetBoolean(), Of(mute)));
 
         // A model of another server: its list is the family's from its id, and the server's form writes its own.
-        Assert.Equal(["off", "on"], Of(await ReadAsync("Far-Model")));
+        Assert.Equal(("xhigh,low,off", false), (Of(await ReadAsync("Far-Model")), (await ReadAsync("Far-Model")).GetProperty("own").GetBoolean()));
+        var server0 = (await admin.JsonAsync(await admin.GetAsync("/api/admin/servers"))).EnumerateArray().Single(s => s.GetProperty("name").GetString() == "far");
+        // The server's form saved with no list: the model takes its family's (qwen3: off, on).
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.PatchAsync($"/api/admin/servers/{server0.GetProperty("id").GetGuid()}", new { name = "far" }));
+        Assert.Equal("off,on", Of(await ReadAsync("Far-Model")));
         var server = (await admin.JsonAsync(await admin.GetAsync("/api/admin/servers"))).EnumerateArray().Single(s => s.GetProperty("name").GetString() == "far");
-        var send = await admin.PutAsync($"/api/admin/servers/{server.GetProperty("id").GetGuid()}", new
+        var send = await admin.PatchAsync($"/api/admin/servers/{server.GetProperty("id").GetGuid()}", new
         {
             models = new object[]
             {
@@ -398,8 +412,8 @@ public sealed class ThinkingPerModelTests(AppFixture app)
         });
         Assert.True(send.IsSuccessStatusCode, await send.Content.ReadAsStringAsync());
         var far = await ReadAsync("Far-Model");
-        Assert.Equal((["off", "low", "high"], "low", true), (Of(far), far.GetProperty("default").GetString(), far.GetProperty("written").GetBoolean()));
-        Assert.Empty(Of(await ReadAsync("Far-Mute")));
+        Assert.Equal(("off,low,high", "low", true), (Of(far), far.GetProperty("default").GetString(), far.GetProperty("written").GetBoolean()));
+        Assert.Equal("", Of(await ReadAsync("Far-Mute")));
     }
 
     [Fact]
