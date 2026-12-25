@@ -81,6 +81,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Benchmark> Benchmarks => Set<Benchmark>();
     public DbSet<BenchmarkRun> BenchmarkRuns => Set<BenchmarkRun>();
     public DbSet<BenchmarkResult> BenchmarkResults => Set<BenchmarkResult>();
+    public DbSet<LoadRun> LoadRuns => Set<LoadRun>();
     public DbSet<Scorecard.ScorecardKpi> ScorecardKpis => Set<Scorecard.ScorecardKpi>();
     public DbSet<Scorecard.ScorecardSettings> ScorecardSettings => Set<Scorecard.ScorecardSettings>();
     public DbSet<Scorecard.ScorecardWeek> ScorecardWeeks => Set<Scorecard.ScorecardWeek>();
@@ -617,6 +618,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         QualityModel.Configure(builder);
         BenchmarkModel.Configure(builder);
+        LoadModel.Configure(builder);
         Scorecard.ScorecardModel.Configure(builder);
         CanvasTables.Configure(builder);
 

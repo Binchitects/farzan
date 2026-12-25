@@ -491,6 +491,8 @@ public static class IdentityWiring
         services.AddSingleton<Models.ModelBench>();
         services.AddSingleton<Benchmarks.BenchmarkRunner>();
         services.AddHostedService(sp => sp.GetRequiredService<Benchmarks.BenchmarkRunner>());
+        services.AddSingleton<Load.LoadRunner>();
+        services.AddHostedService(sp => sp.GetRequiredService<Load.LoadRunner>());
         services.AddSingleton<Models.ModelCapacity>();
         services.Configure<Chat.RoomCallOptions>(config.GetSection("Rooms:Calls"));
         services.AddSingleton<Chat.RoomCaptions>();
@@ -776,6 +778,7 @@ public static class IdentityWiring
         Code.CodeArenaAutomation.MapCodeArenaAutomation(app);
         Models.ModelBenchEndpoints.MapModelBench(app);
         Benchmarks.BenchmarkEndpoints.MapBenchmarks(app);
+        Load.LoadEndpoints.MapLoad(app);
         Scorecard.ScorecardEndpoints.MapScorecard(app);
         Chat.CanvasEndpoints.MapCanvases(app);
         Chat.QueuedMessages.MapQueue(app);

@@ -70,6 +70,27 @@ public sealed class HardwareProbe(IHttpClientFactory http, IOptions<StackOptions
         return value;
     }
 
+    /// <summary>
+    /// What all the GPUs draw now, in watts: the NVIDIA exporter's (nvidia_smi_power_draw_watts), else DCGM's
+    /// (DCGM_FI_DEV_POWER_USAGE). Null when neither says (no monitoring, or no NVIDIA GPU).
+    /// </summary>
+    public async Task<double?> PowerAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var rows = await QueryAsync("nvidia_smi_power_draw_watts", ct);
+            if (rows.Count == 0)
+            {
+                rows = await QueryAsync("DCGM_FI_DEV_POWER_USAGE", ct);
+            }
+            return rows.Count == 0 ? null : rows.Sum(r => r.Value);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The NVIDIA exporter's rows as each GPU's load, by its index (nvidia_smi_index, matched by its uuid; a GPU without one is left out).</summary>
     public static Dictionary<int, GpuLoad> Loads(IReadOnlyList<(Dictionary<string, string> Labels, double Value)> index,
         IReadOnlyList<(Dictionary<string, string> Labels, double Value)> busy, IReadOnlyList<(Dictionary<string, string> Labels, double Value)> used)
