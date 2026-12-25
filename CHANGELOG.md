@@ -25,10 +25,6 @@ Sections used:
 ### :boom: Breaking changes & Deprecations
 - A session cookie from before this release has no session record and is refused: everyone signs in once more after the upgrade.
 
-### :bug: Bugs fixed
-- Code Arena's sync no longer fails (and loses the chat's turn) when a tool's output or an answer holds a NUL byte, which Postgres text cannot store: the byte is dropped.
-- The chat's config keeps the company's `defaultThinking` for a client that reads one level (Code Arena); each model's own is in `models[].thinkingDefault`.
-
 ### :arrow_up: **Upgrading**
 - One migration: `UserSessions` (a new table, `user_sessions`, with its indexes; no existing table changes). A session cookie from before this release is refused, so everyone signs in once more.
 - The release scan lists the same findings as 8.13.0 (4 high, none critical: lightgbm, pypdf, transformers; pillow medium; torch low), in the Python images, still to be fixed.
