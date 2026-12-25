@@ -376,6 +376,12 @@ Ran the script against the stack's `embed` container (nomic-embed-text, read-onl
 - **Tests.** `LoadGeneratorTests` (a Kestrel server on a real socket, a clock the test moves: the ramp holds each step's users at once, latencies
   from the clock, early stop, timeouts, stop, non-streamed, **1024 users over real connections**), `LoadArithmeticTests`, `LoadEndpointTests`
   (estimate, confirm, a run through the gateway, stop, capacity), scorecard test, web `load-test.test.tsx` and `load-math.test.ts`.
+- **Limits on purpose.** Through the gateway at most 128 users (each answer is a ledger line written to the app's database, whose pool is 100
+  connections by default and shared with everyone); more users ask an engine copy straight (`target: engine`, own HTTP/1.1 pool, company CAs
+  trusted, copy NAME@i chosen in the page). The ramp always ends at the most users. One load test at a time, never beside a benchmark run.
+  Scorecard and dashboards' capacity count tests through the gateway only (a copy is not the model). The full-suite run showed one failure that
+  is not this item's: `SettingsCoverageTests` (docs name `Database:MigrationTimeoutMinutes` and `Database:StartWaitMinutes` with no place in
+  Settings: the upgrade-timeouts item).
 - **Not done / unproven.** No run on a real model or engine, and no real 1024-user run against one. Whether the app container's open-files limit
   holds 1024 users in the live stack is unchecked (the preflight reads it and refuses; `deploy/` sets no `nofile` for the API: the container
   engine's default applies, and nothing was changed there). DCGM/queue readings were not seen on a real GPU host. Power needs
