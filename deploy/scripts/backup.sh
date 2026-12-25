@@ -608,6 +608,10 @@ if [[ $ACTION == restore ]]; then
     if (( rcs[0] != 0 || rcs[1] != 0 )); then
       die "restoring postgres failed (reading the dump: ${rcs[0]}, psql: ${rcs[1]}; see $FROM/.restore-psql.log): the data folder is part way, and the restore run again starts it over from empty"
     fi
+    # psql goes on after a statement fails and exits 0: a COPY that ran out of disk leaves the table short and the tables there.
+    if grep -E -q 'CONTEXT: +COPY|No space left on device|could not (extend|write)|out of memory|server closed the connection|connection to server was lost|terminating connection' "$FROM/.restore-psql.log" 2>/dev/null; then
+      die "restoring postgres met an error that leaves data out ($(grep -E -m1 'No space left|could not|out of memory|COPY|terminating|closed|lost' "$FROM/.restore-psql.log" | cut -c1-160)): see $FROM/.restore-psql.log; run the restore again, it starts over from an empty data folder"
+    fi
     tables="$("$ENGINE" compose exec -T postgres psql -X -qAt -U "$PG_USER" -d llmapp -c "select count(*) from pg_tables where schemaname = 'public'" 2>/dev/null | head -n1)"
     [[ "$tables" == 0 ]] && die "restoring postgres ended with no tables in the app's database (see $FROM/.restore-psql.log): run the restore again"
     # A stop that gives it time to write its checkpoint after a big load: killed, the next start replays the whole load.

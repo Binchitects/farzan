@@ -388,7 +388,8 @@ Pushed. A report: `arenactl upgrade` timed out on a big database and the rollbac
 ### Causes found (in the code; the user's own logs were not seen)
 
 1. **Npgsql's 30 s command timeout** on the migration. 8.13.0's `KnowledgeFullText` adds stored generated columns, so
-   Postgres writes both knowledge tables again; measured on a scratch Postgres: 90 s for a 1.8 GB table. The migration
+   Postgres writes both knowledge tables again; measured on a scratch Postgres: 90 s for a 1.8 GB table by hand, and 145 s for
+   the real migration on 4M rows (3.5 GB) through the new `migrate` command. The migration
    was cancelled (and rolled back) and began again for ever; `catch (NpgsqlException) when attempt < 30` also retried
    real errors such as a full disk. No installer timeout could fix that.
 2. **`compose down` gave Postgres 10 s**: SIGKILL in the middle of the rewrite, then a crash recovery on the next start.
@@ -420,8 +421,41 @@ and nothing is restored; a failed one is not retried; a committed one with a rel
 a restore that loses its connection gives exit 5 and `upgrade` again finishes it; recovery waited for by its log, and
 given up on when the log stands still. `tests/Llm.Tests/StartupDatabaseTests.cs`: which errors are retried.
 
+### The timeout map (before, then now)
+
+| Where | Before | Now |
+| --- | --- | --- |
+| Npgsql command timeout of a migration | 30 s (the default) | none; `Database:MigrationTimeoutMinutes` |
+| App start waiting for Postgres | 30 tries of 2 s, any `NpgsqlException` (a full disk too) | connection errors only, 30 min (`Database:StartWaitMinutes`) |
+| App image `HEALTHCHECK` | 30 s start period, 10 s, 5 retries | same; the migration no longer runs inside it |
+| Postgres compose health | `pg_isready` on the socket, 10 s, 3 retries, no start period | TCP, start period 30 s, 360 retries |
+| `compose stop`/`down` grace | the engine's 10 s | Postgres 300 s+ (scaled by size), the rest 30 s |
+| `installer.sh --timeout` (wait for the stack) | 15 min | 15 min or twice the estimate unless given; `ARENA_UPGRADE_TIMEOUT` |
+| The migration itself | inside that wait | its own step: no limit while it shows work, `--stall` 30 min without (`ARENA_UPGRADE_STALL`) |
+| `answer_until` (version check) | 90 s | same |
+| `drop-litellm-database --wait` | 600 s | same |
+| backup.sh `pg_dumpall`, restore's `psql` | none | none (the dump is checked afterwards) |
+| backup.sh restore waiting for Postgres | 60 x 2 s on the socket | TCP, while its log moves, `ARENA_PG_STALL` 30 min |
+| Rollback's wait for the stack | the upgrade's `--timeout` | at least twice it, and 15 min (`ARENA_ROLLBACK_FLOOR`) + the database / 50 MB/s |
+| arenactl `output()` | 120 s | same (status probes, not the upgrade) |
+
+### Also checked
+
+- `migrate` run with `tools/dn run` on an empty scratch Postgres (213 migrations, 12 s); then 4M rows in
+  `knowledge_chunks`, `KnowledgeFullText` removed again and migrated: 145 s, exit 0, the progress signal (WAL position,
+  one busy statement) matched EF's `ALTER TABLE ... ADD "Search" ... GENERATED` all along. An index build was ended with
+  `pg_terminate_backend`: nothing left behind. The scratch container and volume are removed.
+- `Dockerfile` ENTRYPOINT is `dotnet Llm.Api.dll`: the installer replaces it (`--entrypoint dotnet`), or `migrate`
+  would have been an argument of the app.
+- The rollback skips the restore only when this installer's record says, in so many words, that the migration committed
+  nothing, the new app never served, no volumes were moved and no `--from-backup` restore ran.
+- The deploy suite (625 tests): the only errors are `test_traefik_routes` (`docker network create` fails on this host) and
+  tests that need the whole checkout, which pass in it (`test_release_scan`, `test_licence_check`, `test_images_for`).
+
 ### Unproven
 
+- No real engine ran the installer path (the fake engine and fake Postgres did); the offline scenarios (tools/offline-e2e)
+  were not run though the installer and compose changed.
 - A real run on a database of hundreds of GB. Measured: the ALTER and the progress signal on a 1.8 GB scratch table
   (container and volume removed afterwards), the abort of an index build by `pg_terminate_backend`.
 - The cause of the user's own rollback failure is inferred from the code (items 2 to 5); their logs would say which.

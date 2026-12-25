@@ -462,7 +462,11 @@ ensure_cert() {   # ensure_cert plan|do
 # A stop gives Postgres time to end a statement and write its checkpoint (STOP_SECS, more for a big database): the
 # engine's 10 s kills it in the middle of one, and the next start replays its log for as long as that took to write.
 STOP_SECS=300
-dc_down() { dc down --timeout "$STOP_SECS" "$@" >/dev/null 2>&1 || { sleep 3; dc down --timeout "$STOP_SECS" "$@" >/dev/null 2>&1; }; }
+dc_down() {
+  # The long grace is Postgres's (a checkpoint, a statement to end); the rest keeps the engine's short one.
+  pg_running && dc stop --timeout "$STOP_SECS" postgres >/dev/null 2>&1
+  dc down --timeout 30 "$@" >/dev/null 2>&1 || { sleep 3; dc down --timeout 30 "$@" >/dev/null 2>&1; }
+}
 # The same compose command, for a person to type in DEPLOY.
 dc_hint() {
   local cf; cf="$(compose_files)"
@@ -2477,7 +2481,7 @@ pg_tables_bytes() {   # pg_tables_bytes TABLE...: their size with indexes and TO
 pg_history() { pg_q "$PG_DB" 'select count(*) || chr(124) || coalesce(max("MigrationId"), chr(45)) from "__EFMigrationsHistory"'; }
 # A string that changes while the database works: its log position, its size, the statements running and an index build's counters.
 pg_work() {
-  pg_q "$PG_DB" "select pg_current_wal_lsn() || chr(124) || (select coalesce(sum(pg_database_size(datname)), 0) from pg_database) || chr(124) || (select count(*) from pg_stat_activity where state = 'active' and pid <> pg_backend_pid() and datname = '$PG_DB' and query ~* '^[[:space:]]*(alter|create|reindex|cluster|vacuum)') || chr(124) || coalesce((select sum(coalesce(blocks_done, 0) + coalesce(tuples_done, 0)) from pg_stat_progress_create_index), 0)"
+  pg_q "$PG_DB" "select pg_current_wal_lsn() || chr(124) || (select coalesce(sum(pg_database_size(datname)), 0) from pg_database) || chr(124) || (select count(*) from pg_stat_activity where state = 'active' and pid <> pg_backend_pid() and datname = '$PG_DB' and (query ~* '^[[:space:]]*(alter|create|reindex|cluster|vacuum)' or now() - query_start > interval '10 seconds')) || chr(124) || coalesce((select sum(coalesce(blocks_done, 0) + coalesce(tuples_done, 0)) from pg_stat_progress_create_index), 0)"
 }
 pg_busy() { local w; w="$(pg_work)"; w="$(cut -d'|' -f3 <<<"$w")"; echo "${w:-0}"; }
 mb_per_s() { echo "${ARENA_MIGRATION_MBPS:-40}"; }
@@ -2538,10 +2542,12 @@ pg_ready_wait() {   # pg_ready_wait WHAT -> 0 when it answers
   fi
   while :; do
     now=$(date +%s)
-    if dc exec -T postgres pg_isready -h 127.0.0.1 -U "$PG_USER" -d postgres >/dev/null 2>&1; then
+    st="$(container_rows | awk -F'|' '$1 == "postgres" { print $3 "|" $4 }' | head -n1)"
+    # Answering is not enough: the engine's own health check must say so too, or compose stops the start that depends on it.
+    if dc exec -T postgres pg_isready -h 127.0.0.1 -U "$PG_USER" -d postgres >/dev/null 2>&1 && [[ "${st#*|}" == healthy || "${st#*|}" == "" ]]; then
       ok "postgres accepts connections ($what$([[ $((now - start)) -ge 3 ]] && echo ", after $((now - start)) s"))"; return 0
     fi
-    st="$(container_rows | awk -F'|' '$1 == "postgres" { print $3 }' | head -n1)"
+    st="${st%%|*}"
     # Its own log without our probes' refusals (each logs a line of its own): what it writes while it recovers.
     line="$(dc logs --no-color --tail 40 postgres 2>/dev/null | grep -v -e FATAL -e 'starting up' -e 'in recovery mode' | tail -n1 | sed -E 's/^[0-9-]+ [0-9:.]+ [A-Z]+ \[[0-9]+\] //')"
     if [[ "$st" != running && "$st" != restarting && "$st" != created ]]; then
@@ -2564,7 +2570,7 @@ pg_abort_backends() {
   n="$(pg_busy)"; [[ "$n" =~ ^[0-9]+$ && $n -gt 0 ]] || return 0
   stall="$(stall_secs)"
   note "$n statement(s) of a migration still run in the database: ended (each is one transaction, so it rolls back whole and nothing stays half done)"
-  pg_q postgres "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = '$PG_DB' and pid <> pg_backend_pid() and state = 'active' and query ~* '^[[:space:]]*(alter|create|reindex|cluster|vacuum)'" >/dev/null
+  pg_q postgres "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = '$PG_DB' and pid <> pg_backend_pid() and state = 'active' and (query ~* '^[[:space:]]*(alter|create|reindex|cluster|vacuum)' or now() - query_start > interval '10 seconds')" >/dev/null
   while [[ "$(pg_busy)" =~ ^[1-9] && $w -lt $stall ]]; do sleep 2; w=$((w + 2)); done
   [[ "$(pg_busy)" =~ ^[1-9] ]] && { bad "a statement of the migration still runs after $w s"; return 1; }
   ok "nothing of the migration runs any more"
@@ -2611,7 +2617,8 @@ migrate_database() {
   else note "the database is not this stack's: migrated, but not watched"; fi
   E rm -f "$name" >/dev/null 2>&1 || :
   t0=$(date +%s)
-  ( dc run --rm --no-deps -T --name "$name" app dotnet Llm.Api.dll migrate > "$STATE/migrate.log" 2>&1 ) &
+  # The image's entrypoint is `dotnet Llm.Api.dll`: replaced, so what runs is the same command whatever the image says.
+  ( dc run --rm --no-deps -T --name "$name" --entrypoint dotnet app Llm.Api.dll migrate > "$STATE/migrate.log" 2>&1 ) &
   pid=$!
   if pg_service; then
     if ! watch_db "migrating" "$pid"; then
@@ -3471,7 +3478,9 @@ rollback() {   # rollback STARTED -> 0 when FROM runs again
   # Whatever failed before, this is not bound by the limit that stopped the upgrade: its own wait, its own stop grace.
   # Nothing was committed by a migration that failed, and the new app never served: FROM runs on the very data the
   # backup holds, and nothing is restored over it (a restore of a big database is the longest, riskiest step there is).
-  if [[ $started -eq 1 && "$(marker_get migration-clean)" == 1 && "$(marker_get served)" != 1 && "$(marker_get restored)" != 1 ]]; then
+  # Only on this installer's own record, each key said outright: a record an earlier installer left (a cut-off 8.13.0 run)
+  # has none of them, and what its app committed or served is not known.
+  if [[ $started -eq 1 && "$(marker_get migration-clean)" == 1 && "$(marker_get served)" == 0 && "$(marker_get restored)" == 0 && "$(marker_get moved)" == 0 ]]; then
     skip_data=1
     note "the migration committed nothing and the new release never served: the data is as the backup holds it, nothing is restored"
   fi
@@ -3491,7 +3500,7 @@ rollback() {   # rollback STARTED -> 0 when FROM runs again
       if backup_sh --out "$SNAP/data-before-rollback" > "$out" 2>&1; then
         marker_set kept 1
         ok "the data as it was: $SNAP/data-before-rollback"
-      elif [[ "$(marker_get served)" != 1 ]]; then
+      elif [[ "$(marker_get served)" == 0 ]]; then
         # The new app never started: what the database holds beyond the backup is a migration that did not finish.
         tail -n 5 "$out" | sed 's/^/    /'
         note "that backup failed (disk full?), and the new release never served: nothing was written but the migration that did not finish, which the backup before it does not need; going on"
@@ -3852,7 +3861,7 @@ cmd_upgrade() {
     snapshot_deploy
     EXCUSED="$(not_up_now)"
     [[ -n "$EXCUSED" ]] && note "not up before the upgrade: $EXCUSED(the upgrade does not wait for them)"
-    marker_set from "$FROM" to "$BVERSION" backup "" started 0 excused "$EXCUSED" dbbytes "$PG_DB_BYTES" hist-before "" migration-clean 0 served 0 restored 0
+    marker_set from "$FROM" to "$BVERSION" backup "" started 0 excused "$EXCUSED" dbbytes "$PG_DB_BYTES" hist-before "" migration-clean 0 served 0 restored 0 moved 0
     [[ $NO_ROLLBACK -eq 1 ]] && marker_set norollback 1
   fi
   state_set status upgrading target "$BVERSION"
@@ -3903,6 +3912,8 @@ cmd_upgrade() {
     if [[ -n "$(move_volumes plan 2>/dev/null)" ]]; then
       dc_down
       move_volumes do
+      # The data now lives in other folders: a rollback must restore it from the backup, never start FROM on what is not there.
+      marker_set moved 1
     else ok "the data is in $DATA_DIR already"; fi
     step "models"
     place_models do

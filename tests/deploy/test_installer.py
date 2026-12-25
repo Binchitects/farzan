@@ -2058,6 +2058,13 @@ class InstallerTests(unittest.TestCase):
         self.fake_db_file = path
         return {"FAKE_DB": str(path), "FAKE_FREE_KB": str(10 ** 10), "ARENA_ROLLBACK_FLOOR": "0"}
 
+    def data_in_place(self) -> None:
+        """The data in DATA_DIR already, as a release this installer put it there: no volume is moved."""
+        store = self.r.store()
+        for v in ("postgres", "engine"):
+            store["volumes"][f"arena_{v}"]["device"] = str(self.dir / "data" / v)
+        self.r.state.write_text(json.dumps(store))
+
     def restored(self) -> bool:
         return any("find /target -mindepth 1 -delete" in " ".join(c) for c in self.r.calls())
 
@@ -2080,6 +2087,9 @@ class InstallerTests(unittest.TestCase):
         calls = self.r.calls()
         migrate = self.migrate_calls()
         self.assertEqual(len(migrate), 1)
+        # The image's entrypoint is `dotnet Llm.Api.dll`: replaced, or `migrate` would be an argument of the app.
+        self.assertIn("--entrypoint", calls[migrate[0]])
+        self.assertEqual(calls[migrate[0]][-3:], ["app", "Llm.Api.dll", "migrate"])
         first_up = next(i for i, c in enumerate(calls) if "up" in c and "--remove-orphans" in c)
         self.assertLess(migrate[0], first_up)
         # Postgres alone was started and waited for first, over TCP.
@@ -2117,6 +2127,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_A_migration_that_shows_no_work_is_ended_and_nothing_is_restored(self):
         deploy = self.old_install()
+        self.data_in_place()
         old_app = next(c for c in self.containers() if c["service"] == "app")["image_id"]
         env = self.fake_db(migrate={"seconds": 60, "result": "stall", "commits": False})
         started = time.time()
@@ -2134,8 +2145,43 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(next(c for c in self.containers() if c["service"] == "app")["image_id"], old_app)
         self.assertFalse((self.dir / ".arena-install" / "upgrade").exists())
 
+    def test_A_stalled_migration_after_the_data_was_moved_into_its_folders_still_restores_the_backup(self):
+        # 5.2.0's volumes were copied into DATA_DIR in this run: FROM would start on folders that are not its own.
+        self.old_install()
+        env = self.fake_db(migrate={"seconds": 60, "result": "stall", "commits": False})
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertIn("no migration was committed", r.stdout)
+        self.assertNotIn("nothing is restored", r.stdout)
+        self.assertTrue(self.restored())
+
+    def test_A_record_without_what_this_installer_writes_never_skips_the_restore(self):
+        # The stuck 8.13.0 run, carried on by this bundle: its record has no served, restored or moved. Even with
+        # "migration-clean=1" (which a hand or a bug could leave) the restore is made, as what its app committed is not known.
+        deploy = self.old_install()
+        self.data_in_place()
+        env = self.fake_db(migrate={"seconds": 1, "result": "ok", "commits": True})
+        env["FAKE_UNHEALTHY"] = "arena-app:9.9.9"
+        snap = self.dir / ".arena-install" / "rollback" / "5.2.0"
+        snap.mkdir(parents=True)
+        (snap / "data-before-rollback").write_text("in the way\n")
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 5, self.output(r))
+        marker = self.dir / ".arena-install" / "upgrade"
+        keep = [x for x in marker.read_text().splitlines() if x.split("=")[0] not in ("served", "restored", "moved", "migration-clean")]
+        marker.write_text("\n".join(keep + ["migration-clean=1"]) + "\n")
+        (snap / "data-before-rollback").unlink()
+        before = len([c for c in self.r.calls() if "find /target -mindepth 1 -delete" in " ".join(c)])
+        env.pop("FAKE_UNHEALTHY")
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertNotIn("nothing is restored", r.stdout)
+        self.assertGreater(len([c for c in self.r.calls() if "find /target -mindepth 1 -delete" in " ".join(c)]), before)
+        self.assertEqual((deploy / "docker-compose.yml").read_text(), COMPOSE_OLD)
+
     def test_A_migration_that_failed_with_its_error_is_not_tried_again_and_rolls_back(self):
         self.old_install()
+        self.data_in_place()
         env = self.fake_db(migrate={"seconds": 1, "result": "fail", "commits": False})
         r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
         self.assertEqual(r.returncode, 4, self.output(r))
@@ -2173,6 +2219,18 @@ class InstallerTests(unittest.TestCase):
         # And once more, the rollback as a command, is a plain refusal: there is nothing left to roll back.
         r = self.r.run("upgrade", "--rollback", "--dir", str(self.dir), "--yes", extra=env)
         self.assertNotEqual(r.returncode, 5, self.output(r))
+
+    def test_A_restore_whose_copy_ran_out_of_disk_is_not_done_even_though_psql_exits_0(self):
+        deploy = self.old_install()
+        env = self.fake_db(migrate={"seconds": 1, "result": "ok", "commits": True}, restore_copy_errors=1)
+        env["FAKE_UNHEALTHY"] = "arena-app:9.9.9"
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 5, self.output(r))
+        self.assertIn("met an error that leaves data out", self.output(r))
+        env.pop("FAKE_UNHEALTHY")
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertEqual((deploy / "docker-compose.yml").read_text(), COMPOSE_OLD)
 
     def test_A_database_still_recovering_is_waited_for_by_its_log_and_not_given_up_on_while_it_moves(self):
         self.old_install()

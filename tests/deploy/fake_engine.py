@@ -551,6 +551,7 @@ def fake_db(args: list[str]):
       migrate                {"seconds": S, "result": ok|fail|stall, "commits": bool}: `app ... migrate` runs S seconds; a
                              stall writes nothing and moves nothing (WAL position, size), as a hung statement does
       recovery               seconds Postgres answers "starting up" after a start (its log moves; "recovery_stall": it does not)
+      restore_copy_errors    how many times the next restore's psql prints a failed COPY (disk full) and exits 0
       restore_failures       how many times the next restore's psql loses its connection
       leftover_seconds       a statement of a cut-off migration that runs this long, until ended
     State in the same file: backend_until, mig_started, mig_killed, pg_started, running.
@@ -634,6 +635,10 @@ def fake_db(args: list[str]):
                     save()
                     print("psql: error: connection to server was lost", file=sys.stderr)
                     return 2
+                if db.get("restore_copy_errors", 0) > 0:
+                    db["restore_copy_errors"] -= 1
+                    save()
+                    print('ERROR:  could not extend file "base/16384/16400": No space left on device\nCONTEXT:  COPY knowledge_chunks, line 40000', file=sys.stderr)
                 return 0
             sql = rest[rest.index("-c") + 1]
             if "pg_terminate_backend" in sql:
