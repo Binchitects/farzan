@@ -156,7 +156,8 @@ written report that cites its events come with it.
 <td valign="top">
 
 ### 📈 Measured, and accounted for
-Score any model on tasks of your own or on HumanEval, MBPP, GSM8K and MMLU, and
+Score any model on tasks of your own or on known public sets (HumanEval, MMLU-Pro, GPQA, AIME and more; a
+[catalog](docs/benchmark-catalog.md) of 100 benchmarks says which Arena can run), and
 read one scorecard of how the company is doing, week by week. Accounts for
 people and groups take payments and refunds, keep a ledger, and refuse new
 requests when a prepaid balance runs out.
@@ -259,6 +260,43 @@ upgrades. For a large team or for availability, `./arenactl kube install`
 checks a cluster first and installs the
 [Helm chart](docs/deployment.md#helm). **Core Intel alone**, without the platform, is in
 [deploy/core-intel-standalone/](deploy/core-intel-standalone/README.md).
+
+## Models
+
+<!-- models:start -->
+These are the models Arena fetches from Hugging Face by itself: the first chat model and the models of the media, speech, knowledge and
+decision services you switch on, once at the first start (`DEFAULT_MODELS=download`) or from **Admin → Models → Default models**. Size is
+the files it fetches, as Hugging Face lists them; with every service on they come to about 59 GB. Any other repository can be added under **Admin → Models**.
+
+| Model | Hugging Face repository | Task | Size | Licence | Used for |
+|---|---|---|---|---|---|
+| Qwen3.8-27B (UD-Q4_K_XL quantisation, with its vision projector) | [`unsloth/Qwen3.8-27B-GGUF`](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF) | chat, vision input | 19 GB | apache-2.0 | the first chat model (MODEL in .env) |
+| nomic-embed-text v1.5 (f16) | [`nomic-ai/nomic-embed-text-v1.5-GGUF`](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) | text embeddings | 274 MB | apache-2.0 | search and company knowledge (the embed service) |
+| bge-reranker-v2-m3 (Q8_0) | [`gpustack/bge-reranker-v2-m3-GGUF`](https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF) | reranking | 636 MB | apache-2.0 | company knowledge (the rerank service, off until switched on) |
+| FLUX.2 klein 4B (Q4_0) | [`leejet/FLUX.2-klein-4B-GGUF`](https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF) | image generation | 2.5 GB | apache-2.0 | the picture server |
+| Qwen3-4B (Q4_K_M) | [`unsloth/Qwen3-4B-GGUF`](https://huggingface.co/unsloth/Qwen3-4B-GGUF) | text encoder of the picture model | 2.5 GB | apache-2.0 | the picture server |
+| FLUX.2 VAE | [`Comfy-Org/flux2-klein-4B`](https://huggingface.co/Comfy-Org/flux2-klein-4B) | image decoder | 336 MB | apache-2.0 | the picture server |
+| Real-ESRGAN x4plus | [`Comfy-Org/Real-ESRGAN_repackaged`](https://huggingface.co/Comfy-Org/Real-ESRGAN_repackaged) | image upscaling | 67 MB | bsd-3-clause | the studio's Enlarge |
+| Wan2.2 TI2V 5B (Q4_K_M) | [`unsloth/Wan2.2-TI2V-5B-GGUF`](https://huggingface.co/unsloth/Wan2.2-TI2V-5B-GGUF) | video generation | 3.4 GB | apache-2.0 | the video server |
+| UMT5-XXL encoder (Q4_K_M) | [`city96/umt5-xxl-encoder-gguf`](https://huggingface.co/city96/umt5-xxl-encoder-gguf) | text encoder of the video model | 3.7 GB | apache-2.0 | the video server |
+| Wan2.2 VAE | [`Comfy-Org/Wan_2.2_ComfyUI_Repackaged`](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged) | video decoder | 1.4 GB | apache-2.0 | the video server |
+| Whisper large-v3-turbo (CTranslate2) | [`deepdml/faster-whisper-large-v3-turbo-ct2`](https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2) | speech to text | 1.6 GB | mit | the speech server, meetings and calls |
+| Kokoro 82M v1.0 (ONNX) | [`speaches-ai/Kokoro-82M-v1.0-ONNX`](https://huggingface.co/speaches-ai/Kokoro-82M-v1.0-ONNX) | text to speech | 354 MB | Apache-2.0 (the original model; this copy states none) | the speech server |
+| Piper fa_IR gyro medium | [`speaches-ai/piper-fa_IR-gyro-medium`](https://huggingface.co/speaches-ai/piper-fa_IR-gyro-medium) | text to speech, Persian | 63 MB | not stated | the speech server |
+| Laya (English and multilingual checkpoints) | [`convaiinnovations/laya`](https://huggingface.co/convaiinnovations/laya) | decision model: tagging and triage | 1.5 GB | apache-2.0 | the laya module (off by default) |
+| BiRefNet lite | [`ZhengPeng7/BiRefNet_lite`](https://huggingface.co/ZhengPeng7/BiRefNet_lite) | background removal | 178 MB | mit | the media studio |
+| Chatterbox (English) | [`ResembleAI/chatterbox`](https://huggingface.co/ResembleAI/chatterbox) | voice cloning, text to speech | 3.2 GB | mit | the media studio |
+| ACE-Step v1 3.5B | [`ACE-Step/ACE-Step-v1-3.5B`](https://huggingface.co/ACE-Step/ACE-Step-v1-3.5B) | music generation | 8.3 GB | apache-2.0 | the media studio |
+| CLIPSeg rd64 refined | [`CIDAS/clipseg-rd64-refined`](https://huggingface.co/CIDAS/clipseg-rd64-refined) | text-prompted segmentation | 605 MB | apache-2.0 | the media studio (traced drawings' parts) |
+| TripoSR | [`stabilityai/TripoSR`](https://huggingface.co/stabilityai/TripoSR) | 3D from a picture, quick, in colour | 1.7 GB | mit | the media studio |
+| DINO ViT-B/16 (its settings file only) | [`facebook/dino-vitb16`](https://huggingface.co/facebook/dino-vitb16) | image encoder settings for TripoSR | 454 B | apache-2.0 | the media studio |
+| TripoSG | [`VAST-AI/TripoSG`](https://huggingface.co/VAST-AI/TripoSG) | 3D from a picture, fine shape | 7.9 GB | mit | the media studio |
+| DetailGen3D | [`VAST-AI/DetailGen3D`](https://huggingface.co/VAST-AI/DetailGen3D) | 3D refinement, finer shape | 3.7 GB | mit | the media studio, fetched only when an admin asks * |
+
+\* Not among the default models: fetched only when an admin asks.
+
+Licences are those on each model's card, read on the date in [`tools/model-catalog.json`](tools/model-catalog.json); check them before you rely on a model, and the card of any model you add. No benchmark scores are listed: Arena has not measured these models for quality. Score yours under **Admin → Benchmarks** ([benchmark catalog](docs/benchmark-catalog.md)). `python3 tools/model-catalog.py` keeps this table, the catalog and the code the same.
+<!-- models:end -->
 
 ## Under the hood
 

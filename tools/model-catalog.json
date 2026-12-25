@@ -1,0 +1,412 @@
+[
+ {
+  "repo": "unsloth/Qwen3.8-27B-GGUF",
+  "model": "Qwen3.8-27B (UD-Q4_K_XL quantisation, with its vision projector)",
+  "task": "chat, vision input",
+  "used_by": "the first chat model (MODEL in .env)",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 18587014752,
+  "files": [
+   "Qwen3.8-27B-UD-Q4_K_XL.gguf",
+   "mmproj-F16.gguf"
+  ],
+  "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "nomic-ai/nomic-embed-text-v1.5-GGUF",
+  "model": "nomic-embed-text v1.5 (f16)",
+  "task": "text embeddings",
+  "used_by": "search and company knowledge (the embed service)",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 274290560,
+  "files": [
+   "nomic-embed-text-v1.5.f16.gguf"
+  ],
+  "revision": "0188c9bf409793f810680a5a431e7b899c46104c",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "gpustack/bge-reranker-v2-m3-GGUF",
+  "model": "bge-reranker-v2-m3 (Q8_0)",
+  "task": "reranking",
+  "used_by": "company knowledge (the rerank service, off until switched on)",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 635676416,
+  "files": [
+   "bge-reranker-v2-m3-Q8_0.gguf"
+  ],
+  "revision": "3093af03b1a635e67b084b1d8c03c5f5e020fd05",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "leejet/FLUX.2-klein-4B-GGUF",
+  "model": "FLUX.2 klein 4B (Q4_0)",
+  "task": "image generation",
+  "used_by": "the picture server",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 2460378560,
+  "files": [
+   "flux-2-klein-4b-Q4_0.gguf"
+  ],
+  "revision": "3b1f5a9dc3abb32238b053aeb3d823c30afdacbd",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "unsloth/Qwen3-4B-GGUF",
+  "model": "Qwen3-4B (Q4_K_M)",
+  "task": "text encoder of the picture model",
+  "used_by": "the picture server",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 2497281312,
+  "files": [
+   "Qwen3-4B-Q4_K_M.gguf"
+  ],
+  "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "Comfy-Org/flux2-klein-4B",
+  "model": "FLUX.2 VAE",
+  "task": "image decoder",
+  "used_by": "the picture server",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 336211292,
+  "files": [
+   "split_files/vae/flux2-vae.safetensors"
+  ],
+  "revision": "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "Comfy-Org/Real-ESRGAN_repackaged",
+  "model": "Real-ESRGAN x4plus",
+  "task": "image upscaling",
+  "used_by": "the studio's Enlarge",
+  "default_download": true,
+  "licence": "bsd-3-clause",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 66857836,
+  "files": [
+   "RealESRGAN_x4plus.safetensors"
+  ],
+  "revision": "5fd49b7b278836f48af63ecd314d0f98ab336105",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "unsloth/Wan2.2-TI2V-5B-GGUF",
+  "model": "Wan2.2 TI2V 5B (Q4_K_M)",
+  "task": "video generation",
+  "used_by": "the video server",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 3433116000,
+  "files": [
+   "Wan2.2-TI2V-5B-Q4_K_M.gguf"
+  ],
+  "revision": "b5c2a3816e7056e57e200f6be726fb36ce523b49",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "city96/umt5-xxl-encoder-gguf",
+  "model": "UMT5-XXL encoder (Q4_K_M)",
+  "task": "text encoder of the video model",
+  "used_by": "the video server",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 3655145312,
+  "files": [
+   "umt5-xxl-encoder-Q4_K_M.gguf"
+  ],
+  "revision": "b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+  "model": "Wan2.2 VAE",
+  "task": "video decoder",
+  "used_by": "the video server",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 1409400960,
+  "files": [
+   "split_files/vae/wan2.2_vae.safetensors"
+  ],
+  "revision": "5df3a4a3ed0628002308022198249dbbbd045d09",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "deepdml/faster-whisper-large-v3-turbo-ct2",
+  "model": "Whisper large-v3-turbo (CTranslate2)",
+  "task": "speech to text",
+  "used_by": "the speech server, meetings and calls",
+  "default_download": true,
+  "licence": "mit",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 1621665983,
+  "files": [
+   "config.json",
+   "model.bin",
+   "preprocessor_config.json",
+   "tokenizer.json",
+   "vocabulary.json"
+  ],
+  "revision": "4df90f75321148c3a29a9e2351b7ddf8f5b115a8",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "speaches-ai/Kokoro-82M-v1.0-ONNX",
+  "model": "Kokoro 82M v1.0 (ONNX)",
+  "task": "text to speech",
+  "used_by": "the speech server",
+  "default_download": true,
+  "licence": "not stated on this card; the original hexgrad/Kokoro-82M is Apache-2.0",
+  "licence_from": "the card of speaches-ai's ONNX copy states none",
+  "gated": false,
+  "size_bytes": 353746785,
+  "files": [
+   "model.onnx",
+   "voices.bin"
+  ],
+  "revision": "dc196c76d64fed9203906231372bcb98135815df",
+  "checked": "2026-12-25",
+  "licence_table": "Apache-2.0 (the original model; this copy states none)"
+ },
+ {
+  "repo": "speaches-ai/piper-fa_IR-gyro-medium",
+  "model": "Piper fa_IR gyro medium",
+  "task": "text to speech, Persian",
+  "used_by": "the speech server",
+  "default_download": true,
+  "licence": "not stated on this card",
+  "licence_from": "the card states none; the voice's own terms were not read",
+  "gated": false,
+  "size_bytes": 63129519,
+  "files": [
+   "config.json",
+   "model.onnx"
+  ],
+  "revision": "f5c686673f371463b63eb0fe1e0c16cee944d86c",
+  "checked": "2026-12-25",
+  "licence_table": "not stated"
+ },
+ {
+  "repo": "convaiinnovations/laya",
+  "model": "Laya (English and multilingual checkpoints)",
+  "task": "decision model: tagging and triage",
+  "used_by": "the laya module (off by default)",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 1524397210,
+  "files": [
+   "encoder/config.json",
+   "model.safetensors",
+   "multilingual/encoder/config.json",
+   "multilingual/model.safetensors",
+   "multilingual/rl_agent_config.json",
+   "multilingual/tokenizer/tokenizer.json",
+   "multilingual/tokenizer/tokenizer_config.json",
+   "rl_agent_config.json",
+   "tokenizer/tokenizer.json",
+   "tokenizer/tokenizer_config.json"
+  ],
+  "revision": "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "ZhengPeng7/BiRefNet_lite",
+  "model": "BiRefNet lite",
+  "task": "background removal",
+  "used_by": "the media studio",
+  "default_download": true,
+  "licence": "mit",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 177727234,
+  "files": [
+   "BiRefNet_config.py",
+   "birefnet.py",
+   "config.json",
+   "model.safetensors"
+  ],
+  "revision": "2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "ResembleAI/chatterbox",
+  "model": "Chatterbox (English)",
+  "task": "voice cloning, text to speech",
+  "used_by": "the media studio",
+  "default_download": true,
+  "licence": "mit",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 3191966992,
+  "files": [
+   "conds.pt",
+   "s3gen.safetensors",
+   "t3_cfg.safetensors",
+   "tokenizer.json",
+   "ve.safetensors"
+  ],
+  "revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "ACE-Step/ACE-Step-v1-3.5B",
+  "model": "ACE-Step v1 3.5B",
+  "task": "music generation",
+  "used_by": "the media studio",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 8275790846,
+  "files": [
+   "ace_step_transformer/config.json",
+   "ace_step_transformer/diffusion_pytorch_model.safetensors",
+   "config.json",
+   "music_dcae_f8c8/config.json",
+   "music_dcae_f8c8/diffusion_pytorch_model.safetensors",
+   "music_vocoder/config.json",
+   "music_vocoder/diffusion_pytorch_model.safetensors",
+   "umt5-base/config.json",
+   "umt5-base/model.safetensors",
+   "umt5-base/special_tokens_map.json",
+   "umt5-base/tokenizer.json",
+   "umt5-base/tokenizer_config.json"
+  ],
+  "revision": "82cd0d7b6322bd28cd4e830fe675ddb6180ce36c",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "CIDAS/clipseg-rd64-refined",
+  "model": "CLIPSeg rd64 refined",
+  "task": "text-prompted segmentation",
+  "used_by": "the media studio (traced drawings' parts)",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 604640635,
+  "files": [
+   "config.json",
+   "merges.txt",
+   "model.safetensors",
+   "preprocessor_config.json",
+   "special_tokens_map.json",
+   "tokenizer_config.json",
+   "vocab.json"
+  ],
+  "revision": "999e0328d9e10b484360c477313983f9afdd7050",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "stabilityai/TripoSR",
+  "model": "TripoSR",
+  "task": "3D from a picture, quick, in colour",
+  "used_by": "the media studio",
+  "default_download": true,
+  "licence": "mit",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 1677247729,
+  "files": [
+   "config.yaml",
+   "model.ckpt"
+  ],
+  "revision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "facebook/dino-vitb16",
+  "model": "DINO ViT-B/16 (its settings file only)",
+  "task": "image encoder settings for TripoSR",
+  "used_by": "the media studio",
+  "default_download": true,
+  "licence": "apache-2.0",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 454,
+  "files": [
+   "config.json"
+  ],
+  "revision": "f205d5d8e640a89a2b8ef0369670dfc37cc07fc2",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "VAST-AI/TripoSG",
+  "model": "TripoSG",
+  "task": "3D from a picture, fine shape",
+  "used_by": "the media studio",
+  "default_download": true,
+  "licence": "mit",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 7946491209,
+  "files": [
+   "feature_extractor_dinov2/preprocessor_config.json",
+   "image_encoder_dinov2/config.json",
+   "image_encoder_dinov2/model.safetensors",
+   "model_index.json",
+   "scheduler/scheduler_config.json",
+   "transformer/config.json",
+   "transformer/diffusion_pytorch_model.safetensors",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors"
+  ],
+  "revision": "2c1c516d22d58db486a058d98d31bb6177344e06",
+  "checked": "2026-12-25"
+ },
+ {
+  "repo": "VAST-AI/DetailGen3D",
+  "model": "DetailGen3D",
+  "task": "3D refinement, finer shape",
+  "used_by": "the media studio, fetched only when an admin asks",
+  "default_download": false,
+  "licence": "mit",
+  "licence_from": "model card on Hugging Face",
+  "gated": false,
+  "size_bytes": 3662505375,
+  "files": [
+   "feature_extractor_1/preprocessor_config.json",
+   "image_encoder_1/config.json",
+   "image_encoder_1/model.safetensors",
+   "model_index.json",
+   "transformer/config.json",
+   "transformer/diffusion_pytorch_model.safetensors",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors"
+  ],
+  "revision": "ff2fac7768babe768bb73d03e998f80a397a3454",
+  "checked": "2026-12-25"
+ }
+]

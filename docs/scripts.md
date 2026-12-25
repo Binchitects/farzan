@@ -275,6 +275,9 @@ the web's need `npm ci` in `src/web` once. [testing.md](testing.md) says more.
 | `dev-docs-packs.py` | the rust, golang and virtualization packs' pages, from openly licensed documentation it fetches ([knowledge-packs.md](core-intel/knowledge-packs.md#rust-go-and-virtualization-the-rust-golang-and-virtualization-packs)) |
 | `release-scan.py` | a release's software bill of materials and known vulnerabilities: the release gate |
 | `licence-check.py` | the licensing guard: SPDX and copyright lines on every source file (`--fix` adds them), every shipped package's licence against `docs/compliance/licence-policy.yaml`, `THIRD-PARTY-NOTICES.md` (`--write`), the licence labels and metadata, and who wrote each commit ([LICENSING.md](../LICENSING.md)) |
+| `public-benchmarks.py` | turns a downloaded public benchmark set (HumanEval, MBPP, GSM8K, MMLU, MMLU-Pro, GPQA, AIME, MATH-500 and others) into a bundle for Admin → Benchmarks ([benchmark catalog](benchmark-catalog.md)); fetches nothing |
+| `benchmark-catalog.py` | checks the benchmark catalog (`benchmarks/`) and that its manual page is current (`--write` renews it); `build --out DIR` writes one release zip for each pack |
+| `model-catalog.py` | checks that the README's table of Hugging Face models, `tools/model-catalog.json` and the code that fetches them agree (`--write` renews the table; `--refresh` reads licences and sizes from Hugging Face) |
 | `smoke_test.py` | Core Intel's MCP acceptance check (`arenactl check core-intel`) |
 | `agent_client_example.py` | an example agent loop against Core Intel's MCP ([core-intel/clients.md](core-intel/clients.md)) |
 
