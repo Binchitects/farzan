@@ -17,6 +17,13 @@ export const configQuery = {
 export const chatModel = (config: ChatConfig, chosen: string | null | undefined) =>
   config.models.find((m) => m.name === chosen) ?? config.models.find((m) => m.name === config.model) ?? config.models[0]
 
+/** The thinking levels a chat offers for a model: that model's own list, else the company's; none for a model that does not think. */
+export const thinkingLevels = (config: ChatConfig, model: string | null | undefined) => {
+  const chosen = chatModel(config, model)
+  if (chosen && !chosen.thinking) return []
+  return chosen?.thinkingLevels ?? config.presets
+}
+
 /** What a chat that chose Auto has as its model. */
 export const AUTO = 'auto'
 

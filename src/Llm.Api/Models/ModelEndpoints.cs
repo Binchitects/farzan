@@ -107,17 +107,7 @@ public static class ModelEndpoints
     {
         var e = engine.Value;
         // The levels each model has and how hard it thinks when nobody asks: the level set for it, else its record's, else the usual of its list, else the global default.
-        object Thinks(bool thinks, string? set, string? recorded, string? ownList, bool written)
-        {
-            var (level, source) = ThinkingPresets.Of(thinks, set, recorded, ownList, chatOptions.CurrentValue);
-            return new
-            {
-                supported = thinks, levels = ThinkingPresets.Levels(thinks, ownList, chatOptions.CurrentValue), @default = level, source,
-                // Whether the list is the model's own (its family's, or one an admin wrote: written) or the company's, which a model nothing is known about follows.
-                own = ownList is { Length: > 0 }, written, text = ownList,
-                effective = level, level = set, recorded,
-            };
-        }
+        object Thinks(bool thinks, string? set, string? recorded, string? ownList, bool written) => ThinkingPresets.Describe(thinks, set, recorded, ownList, written, chatOptions.CurrentValue);
         // How each chat model is given its tools: the admins' choice (set), else the automatic one.
         var modesSet = await toolModes.SetAsync(ct);
         object ToolMode(string model) => new

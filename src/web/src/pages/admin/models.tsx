@@ -34,7 +34,7 @@ import { DefaultModelsCard } from './default-models'
 import { DownloadsCard, HuggingFaceBrowser, type Source3d } from './huggingface'
 import { bytes, cacheLine, summary, type ModelProfile, type TokenCache } from './model-profile'
 import { ServersSection } from './servers'
-import { ThinkingLevelPicker, type ModelThinking } from './thinking-level'
+import { ThinkingChips, type ModelThinking } from './thinking-levels'
 import { ToolModePicker, type ModelTools } from './tool-mode'
 
 interface ModelRow extends SavedModel {
@@ -882,7 +882,12 @@ function ModelCard({
           {/* One under the other: the dialog is too narrow for both side by side on a phone. */}
           {may.access && <AccessPicker value={m.access} onChange={(audience, groups) => access.mutate({ audience, groups })} />}
           {m.toolMode && may.edit && <ToolModePicker model={m.name} tools={m.toolMode} onChanged={onChanged} />}
-          {m.thinkingLevel && may.edit && <ThinkingLevelPicker model={m.name} thinking={m.thinkingLevel} onChanged={onChanged} />}
+          {m.thinkingLevel?.supported && (
+            <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start sm:gap-3">
+              <span className="text-muted-foreground">Thinking levels</span>
+              <ThinkingChips thinking={m.thinkingLevel} />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </Card>

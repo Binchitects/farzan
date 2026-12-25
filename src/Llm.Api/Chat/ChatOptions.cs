@@ -187,6 +187,18 @@ public static class ThinkingPresets
         return Parse(own).Count > 0 ? (Known("medium") ?? Known("on") ?? list[0].Level, "model") : (null, "none");
     }
 
+    /// <summary>A model's levels as the models pages and the servers' list give them: the levels, the default, where each comes from, and whether an admin wrote the list.</summary>
+    public static object Describe(bool thinks, string? set, string? recorded, string? own, bool written, ChatOptions o)
+    {
+        var (level, source) = Of(thinks, set, recorded, own, o);
+        return new
+        {
+            supported = thinks, levels = Levels(thinks, own, o), @default = level, source,
+            // Whether the list is the model's own (its family's, or one an admin wrote: written) or the company's, which a model nothing is known about follows.
+            own = own is { Length: > 0 }, written, text = own, effective = level, level = set, recorded,
+        };
+    }
+
     /// <summary>Whether a level is one a model may be given: one of the chat's levels, or the on and off of a toggle.</summary>
     public static bool Valid(string? level, ChatOptions o) =>
         level is not null && (level.Trim().ToLowerInvariant() is "off" or "on" || Parse(o.ThinkingPresets).Any(p => string.Equals(p.Level, level.Trim(), StringComparison.OrdinalIgnoreCase)));

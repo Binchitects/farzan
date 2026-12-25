@@ -12,7 +12,7 @@ import { MediaPlayer, ReadAloud } from './media'
 import { isMedia } from './sound'
 import { formatValue, money } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { attachmentUrl } from './api'
+import { attachmentUrl, thinkingLevels } from './api'
 import { attachedOf, typedOf } from './attached'
 import { ImageViewer } from './image-viewer'
 import { asViewerImages } from './viewer-images'
@@ -354,7 +354,7 @@ export interface AgainChange {
  * Answer again, as the chat offers it under an answer: the same, Shorter or Longer (<code>lengths</code>: the answer had
  * words), with another model loaded, or with other thinking. <code>more</code>: items of the caller's own, at the end.
  */
-export function AnswerAgainMenu({ config, busy, lengths, onAgain, more }: { config: ChatConfig; busy: boolean; lengths: boolean; onAgain: (change?: AgainChange) => void; more?: ReactNode }) {
+export function AnswerAgainMenu({ config, model, busy, lengths, onAgain, more }: { config: ChatConfig; model?: string | null; busy: boolean; lengths: boolean; onAgain: (change?: AgainChange) => void; more?: ReactNode }) {
   return (
     <DropdownMenu>
       <Tooltip content="Answer again">
@@ -389,11 +389,11 @@ export function AnswerAgainMenu({ config, busy, lengths, onAgain, more }: { conf
             ))}
           </>
         )}
-        {config.presets.length > 0 && (
+        {thinkingLevels(config, model).length > 0 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>With thinking</DropdownMenuLabel>
-            {config.presets.map((p) => (
+            {thinkingLevels(config, model).map((p) => (
               <DropdownMenuItem key={p.level} onSelect={() => onAgain({ thinking: p.level })}>
                 {p.label}
               </DropdownMenuItem>
@@ -530,7 +530,7 @@ export function AnswerTurn({
         {feedbackIn && last && !last.id.startsWith('local-') && <FeedbackButtons key={last.id} chatId={feedbackIn} message={last} />}
         {text && <ReadAloud text={text} />}
         {text && last && !last.id.startsWith('local-') && <PluginAnswerMenu message={{ id: last.id, content: text }} />}
-        {onRegenerate && question && <AnswerAgainMenu config={config} busy={busy} lengths={!!(last && text)} onAgain={(o) => onRegenerate(question, o?.length && last ? { ...o, answerId: last.id } : o)} />}
+        {onRegenerate && question && <AnswerAgainMenu config={config} model={last?.model} busy={busy} lengths={!!(last && text)} onAgain={(o) => onRegenerate(question, o?.length && last ? { ...o, answerId: last.id } : o)} />}
         {onFork && last && !last.toolCalls?.length && !last.id.startsWith('local-') && (
           <Tooltip content="Fork into a new chat from here">
             <Button variant="ghost" size="icon-sm" className="size-7" disabled={busy} onClick={() => onFork(last.id)} aria-label="Fork from here">

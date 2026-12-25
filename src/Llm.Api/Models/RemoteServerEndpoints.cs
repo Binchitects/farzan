@@ -45,7 +45,7 @@ public static class RemoteServerEndpoints
         g.MapDelete("/{id:guid}", RemoveAsync);
     }
 
-    private static async Task<IResult> ListAsync(AppDbContext db, RemoteHealth health, CancellationToken ct)
+    private static async Task<IResult> ListAsync(AppDbContext db, RemoteHealth health, Microsoft.Extensions.Options.IOptionsMonitor<Llm.Api.Chat.ChatOptions> chat, CancellationToken ct)
     {
         var servers = await db.RemoteServers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
         var statuses = await Task.WhenAll(servers.Select(s => health.StatusAsync(s, ct)));
@@ -56,6 +56,7 @@ public static class RemoteServerEndpoints
             models = s.Models.Select(m => new
             {
                 m.Remote, m.Name, m.Context, m.MaxOutput, m.Vision, m.Tools, m.Thinking, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, m.Parallel,
+                thinkingLevel = Llm.Api.Chat.ThinkingPresets.Describe(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, m.ThinkingLevelsSet, chat.CurrentValue),
                 // Listed by the server: a model it no longer has cannot answer.
                 listed = !st.Up || st.Models.Any(o => o.Id == m.Remote),
             }),

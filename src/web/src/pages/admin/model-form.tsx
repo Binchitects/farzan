@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+import { ThinkingLevelsEditor, draftBody, draftOf, type ModelThinking } from './thinking-levels'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Cpu, Info, Sparkles, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -121,6 +122,8 @@ export interface SavedModel {
   presencePenalty?: number | null
   extraPreset?: string | null
   thinking?: boolean
+  /** Its thinking levels, where they come from and the default (the models list). */
+  thinkingLevel?: ModelThinking | null
   tools?: boolean
   inputPerMtok?: number | null
   cachedInputPerMtok?: number | null
@@ -197,6 +200,7 @@ function initial(saved: SavedModel | null, moving = false) {
     inputPerMtok: s(saved?.inputPerMtok),
     cachedInputPerMtok: s(saved?.cachedInputPerMtok),
     outputPerMtok: s(saved?.outputPerMtok),
+    levels: draftOf(saved?.thinkingLevel),
   }
 }
 
@@ -233,6 +237,7 @@ function body(form: FormState) {
     inputPerMtok: n(form.inputPerMtok),
     cachedInputPerMtok: n(form.cachedInputPerMtok),
     outputPerMtok: n(form.outputPerMtok),
+    ...draftBody(form.levels),
     clear: clearable.filter((k) => form[k].trim() === ''),
   }
 }
@@ -619,6 +624,7 @@ export function ChatModelSection({
                 {profile?.tools === false && <span className="text-muted-foreground">(its template has no tool calls)</span>}
               </Label>
             </div>
+            {form.thinking && <ThinkingLevelsEditor saved={saved?.thinkingLevel} draft={form.levels} onChange={(levels) => set('levels', levels)} />}
             {(errors.thinking || errors.tools) && <p className="text-xs font-medium text-destructive">{errors.thinking ?? errors.tools}</p>}
 
             <Section title="Sampling" description={samplingHint}>

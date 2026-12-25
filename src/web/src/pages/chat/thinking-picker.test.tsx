@@ -2,35 +2,49 @@
 // Copyright (C) 2026 Binchitects
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ThinkingPicker } from './header'
 import type { ChatConfig } from './types'
 
-const price = { input: 1, cachedInput: 0.1, output: 2 }
+const prices = { input: null, cachedInput: null, output: null }
+const base = { context: 32768, maxOutput: 8192, vision: false, tools: true, loaded: true, prices }
 const config = {
-  model: 'Quick-Model',
+  model: 'Gpt-Like',
   models: [
-    { name: 'Quick-Model', context: 32768, maxOutput: 8192, vision: false, tools: true, thinking: true, thinkingDefault: 'low', loaded: true, prices: price },
-    { name: 'Deep-Model', context: 32768, maxOutput: 8192, vision: false, tools: true, thinking: true, thinkingDefault: 'xhigh', loaded: true, prices: price },
-    { name: 'Mute-Model', context: 32768, maxOutput: 8192, vision: false, tools: true, thinking: false, thinkingDefault: null, loaded: true, prices: price },
+    { ...base, name: 'Gpt-Like', thinking: true, thinkingDefault: 'medium', thinkingLevels: [{ level: 'low', label: 'Low' }, { level: 'medium', label: 'Medium' }, { level: 'high', label: 'High' }] },
+    { ...base, name: 'Toggle-Like', thinking: true, thinkingDefault: 'on', thinkingLevels: [{ level: 'off', label: 'Off' }, { level: 'on', label: 'On' }] },
+    { ...base, name: 'Plain', thinking: true, thinkingDefault: 'xhigh' },
+    { ...base, name: 'Mute', thinking: false, thinkingDefault: null, thinkingLevels: [] },
   ],
-  presets: [{ level: 'xhigh', label: 'Deep think' }, { level: 'low', label: 'Quick' }, { level: 'off', label: 'No thinking' }],
-  coreIntel: false, tools: [], gitlabUrl: null, maxUploadBytes: 1, imageTypes: [],
-} as ChatConfig
+  presets: [{ level: 'xhigh', label: 'Deep think' }, { level: 'off', label: 'No thinking' }],
+} as unknown as ChatConfig
+
+const options = async (model: string, value: string | null = null) => {
+  render(<ThinkingPicker config={config} model={model} value={value} onChange={vi.fn()} />)
+  await userEvent.click(screen.getByRole('combobox', { name: 'Thinking' }))
+  return screen.getAllByRole('option').map((o) => o.textContent)
+}
 
 describe('the thinking picker', () => {
-  it('names the level the chat model thinks at when nothing is chosen', async () => {
-    const { rerender } = render(<ThinkingPicker config={config} model="Quick-Model" value={null} onChange={() => {}} />)
-    await userEvent.click(screen.getByRole('combobox', { name: 'Thinking' }))
-    expect(await screen.findByRole('option', { name: 'Default (Quick)' })).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
-    rerender(<ThinkingPicker config={config} model="Deep-Model" value={null} onChange={() => {}} />)
-    await userEvent.click(screen.getByRole('combobox', { name: 'Thinking' }))
-    expect(await screen.findByRole('option', { name: 'Default (Deep think)' })).toBeInTheDocument()
+  it('offers only the levels of the chosen model, with its default marked', async () => {
+    expect(await options('Gpt-Like')).toEqual(['Default (Medium)', 'Low', 'Medium', 'High'])
   })
 
-  it('is not there for a model that does not think', () => {
-    render(<ThinkingPicker config={config} model="Mute-Model" value={null} onChange={() => {}} />)
+  it('offers on and off to a model that has just those', async () => {
+    expect(await options('Toggle-Like')).toEqual(['Default (On)', 'Off', 'On'])
+  })
+
+  it('offers the company’s levels to a model that lists none, and nothing to one that does not think', async () => {
+    expect(await options('Plain')).toEqual(['Default (Deep think)', 'Deep think', 'No thinking'])
+  })
+
+  it('has no control for a model that does not think', () => {
+    render(<ThinkingPicker config={config} model="Mute" value={null} onChange={vi.fn()} />)
     expect(screen.queryByRole('combobox', { name: 'Thinking' })).not.toBeInTheDocument()
+  })
+
+  it('shows the default when the chat’s level is one this model does not have', () => {
+    render(<ThinkingPicker config={config} model="Gpt-Like" value="xhigh" onChange={vi.fn()} />)
+    expect(screen.getByRole('combobox', { name: 'Thinking' })).toHaveTextContent(/Default/)
   })
 })

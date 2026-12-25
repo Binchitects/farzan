@@ -12,6 +12,8 @@ export interface ChatModel {
   thinking: boolean
   /** The level a chat of this model thinks at when it chooses none: the one an admin set for it, else its record's, else the company's default (null: it does not think). */
   thinkingDefault?: string | null
+  /** The levels this model has, in the order it offers them: its own list (its family's, or an admin's), else the company's; none for a model that does not think. */
+  thinkingLevels?: { level: string; label: string }[]
   /** False for an engine model that is not loaded now. */
   loaded: boolean
   /** Not loaded, but loads when asked for (the engine has a place beside the models that never make room: those kept loaded, the one new chats use, the one for small steps): its first answer waits. */

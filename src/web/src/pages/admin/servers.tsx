@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ThinkingLevelsEditor, draftBody, draftOf, type LevelsDraft, type ModelThinking } from './thinking-levels'
 import { defaultMaxOutput, outputBounds, tokens } from './model-profile'
 
 export interface RemoteModel {
@@ -35,6 +36,8 @@ export interface RemoteModel {
   outputPerMtok?: number | null
   /** The server lists it (false: it no longer has it, and it cannot answer). */
   listed?: boolean
+  /** Its thinking levels and where they come from (the servers' list). */
+  thinkingLevel?: ModelThinking | null
 }
 
 export interface RemoteServer {
@@ -168,6 +171,8 @@ const priceKeys = ['inputPerMtok', 'cachedInputPerMtok', 'outputPerMtok'] as con
 
 interface Pick extends RemoteModel {
   on: boolean
+  /** What the form keeps of its thinking levels. */
+  levels: LevelsDraft
   /** The prices as typed ("" for the default). */
   prices: Record<(typeof priceKeys)[number], string>
 }
@@ -219,7 +224,7 @@ function ServerForm({ saved, onDone }: { saved: RemoteServer | null; onDone: () 
   const [baseUrl, setBaseUrl] = useState(saved?.baseUrl ?? '')
   const [apiKey, setApiKey] = useState('')
   const [verifyTls, setVerifyTls] = useState(saved?.verifyTls ?? true)
-  const [picks, setPicks] = useState<Pick[]>(() => (saved?.models ?? []).map((m) => ({ ...m, on: true, prices: typed(m) })))
+  const [picks, setPicks] = useState<Pick[]>(() => (saved?.models ?? []).map((m) => ({ ...m, on: true, prices: typed(m), levels: draftOf(m.thinkingLevel) })))
   const probe = useMutation({
     mutationFn: () =>
       api<{ models: { id: string; context: number | null }[] }>('/api/admin/servers/probe', { body: { baseUrl, apiKey: apiKey || null, verifyTls, id: saved?.id ?? null } }),
@@ -230,7 +235,7 @@ function ServerForm({ saved, onDone }: { saved: RemoteServer | null; onDone: () 
           .filter((o) => !now.some((p) => p.remote === o.id))
           .map((o) => ({
             remote: o.id, name: o.id.split('/').pop()!.replace(/[^A-Za-z0-9._:-]/g, '-'), context: o.context, maxOutput: null, vision: false, tools: true, thinking: false, parallel: null,
-            on: false, prices: { inputPerMtok: '', cachedInputPerMtok: '', outputPerMtok: '' },
+            on: false, levels: draftOf(null), prices: { inputPerMtok: '', cachedInputPerMtok: '', outputPerMtok: '' },
           })),
       ]),
   })
@@ -245,7 +250,7 @@ function ServerForm({ saved, onDone }: { saved: RemoteServer | null; onDone: () 
           .filter((p) => p.on)
           .map((p) => ({
             remote: p.remote, name: p.name, context: p.context, maxOutput: p.maxOutput, vision: p.vision, tools: p.tools, thinking: p.thinking, parallel: p.parallel ?? null,
-            inputPerMtok: price(p.prices.inputPerMtok), cachedInputPerMtok: price(p.prices.cachedInputPerMtok), outputPerMtok: price(p.prices.outputPerMtok),
+            ...draftBody(p.levels), inputPerMtok: price(p.prices.inputPerMtok), cachedInputPerMtok: price(p.prices.cachedInputPerMtok), outputPerMtok: price(p.prices.outputPerMtok),
           })),
       }
       return saved ? api<{ warning: string | null }>(`/api/admin/servers/${saved.id}`, { method: 'PATCH', body }) : api<{ warning: string | null }>('/api/admin/servers', { body })
@@ -369,6 +374,7 @@ function ServerForm({ saved, onDone }: { saved: RemoteServer | null; onDone: () 
                       </Label>
                     ))}
                   </div>
+                  {p.thinking && <div className="sm:col-span-4"><ThinkingLevelsEditor saved={p.thinkingLevel} draft={p.levels} onChange={(levels) => set(i, { levels })} /></div>}
                 </div>
               )}
             </div>

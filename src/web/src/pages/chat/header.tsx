@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip } from '@/components/ui/tooltip'
 import { api, mayUse } from '@/lib/api'
 import { formatValue } from '@/lib/format'
-import { AUTO, assistantsQuery, chatModel, onAuto } from './api'
+import { AUTO, assistantsQuery, chatModel, onAuto, thinkingLevels } from './api'
 import { chatAnswerMost } from './context'
 import { AssistantIcon } from './assistant-icon'
 import { seconds } from './format'
@@ -113,13 +113,15 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
 }
 
 export function ThinkingPicker({ config, model, value, onChange }: { config: ChatConfig; model?: string | null; value: string | null; onChange: (level: string | null) => void }) {
-  if (!config.presets.length) return null
   const chosen = chatModel(config, model)
-  // A model that does not think has no control: nothing is sent to it.
-  if (chosen && !chosen.thinking) return null
-  const defaultLabel = config.presets.find((p) => p.level === chosen?.thinkingDefault)?.label
+  // The levels of this model only; a model that does not think has no control: nothing is sent to it.
+  const levels = thinkingLevels(config, model)
+  if (!levels.length) return null
+  const defaultLabel = levels.find((p) => p.level === chosen?.thinkingDefault)?.label
+  // A level the chat chose for another model, which this one does not have: the default (the answer clamps it anyway).
+  const shown = value && levels.some((p) => p.level === value) ? value : DEFAULT
   return (
-    <Select value={value ?? DEFAULT} onValueChange={(v) => onChange(v === DEFAULT ? null : v)}>
+    <Select value={shown} onValueChange={(v) => onChange(v === DEFAULT ? null : v)}>
       <SelectTrigger size="sm" className="h-8 w-auto max-w-40 min-w-0 shrink gap-1.5 border-transparent bg-transparent px-2 shadow-none hover:bg-accent [&>svg:last-child]:hidden @lg:[&>svg:last-child]:block" aria-label="Thinking">
         <Brain className="size-4 text-muted-foreground" aria-hidden="true" />
         {/* In a narrow header (a phone, Code Arena's chat beside the editor) the icon alone: the model's name keeps its room, and the choice shows when the list opens. */}
@@ -129,7 +131,7 @@ export function ThinkingPicker({ config, model, value, onChange }: { config: Cha
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={DEFAULT}>Default{defaultLabel ? ` (${defaultLabel})` : ''}</SelectItem>
-        {config.presets.map((p) => (
+        {levels.map((p) => (
           <SelectItem key={p.level} value={p.level}>
             {p.label}
           </SelectItem>
