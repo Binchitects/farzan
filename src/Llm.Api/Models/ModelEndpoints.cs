@@ -25,7 +25,8 @@ public sealed record LocalModelRequest(
     string? ExtraPreset, bool? Thinking, bool? Tools, decimal? InputPerMtok, decimal? OutputPerMtok, string[]? Clear = null, string? Devices = null,
     decimal? CachedInputPerMtok = null, string? EngineKind = null, string? Engine = null, int? Replicas = null, double? GpuMemoryUtilization = null,
     string? Quantization = null, string? SpecDecode = null, int? KvCpuGb = null, bool? Sleep = null, string? Fallback = null, string? KvTier = null, int? KvDiskGb = null,
-    string? ToolParser = null, string? ReasoningParser = null, int? LoopPasses = null, string? LoopAdapter = null, bool? LoopCd = null)
+    string? ToolParser = null, string? ReasoningParser = null, int? LoopPasses = null, string? LoopAdapter = null, bool? LoopCd = null,
+    string? ThinkingLevels = null, string? ThinkingDefault = null, bool? ResetThinking = null)
 {
     /// <summary>A value to empty: a missing one is left as it is.</summary>
     public bool Clears(string field) => Clear?.Contains(field, StringComparer.OrdinalIgnoreCase) == true;
@@ -35,8 +36,6 @@ public sealed record ModelAccessRequest(Audience Audience, Guid[]? Groups);
 
 public sealed record KeepRequest(bool Keep);
 
-/// <summary>A model's thinking level: Level is the admin's (null: back to what the model's record says), Recorded what its record says (null: nothing); a missing field is left as it is.</summary>
-public sealed record ThinkingRequest(string? Level = null, string? Recorded = null, bool ResetLevel = false, bool ResetRecorded = false);
 
 /// <summary>How a chat model is given its tools: direct, code or both; null for the automatic choice.</summary>
 public sealed record ToolModeRequest(string? Mode);
@@ -100,7 +99,6 @@ public static class ModelEndpoints
         g.MapPut("/{name}/keep", KeepAsync);
         g.MapPut("/{name}/access", AccessAsync);
         g.MapPut("/{name}/tools", ToolModeAsync);
-        g.MapPut("/{name}/thinking", ThinkingAsync);
     }
 
     private static async Task<IResult> ListAsync(AppDbContext db, ChatModels gatewayModels, EngineState state, ModelCatalog catalog, ModelLibrary library,
@@ -108,11 +106,17 @@ public static class ModelEndpoints
         AccessService access, EngineClient engines, ToolModeBook toolModes, Operations.Features features, IOptionsMonitor<ChatOptions> chatOptions, CancellationToken ct)
     {
         var e = engine.Value;
-        // How hard each model thinks when nobody asks: the level set for it, else its record's, else the global default.
-        object Thinks(bool supports, string? set, string? recorded)
+        // The levels each model has and how hard it thinks when nobody asks: the level set for it, else its record's, else the usual of its list, else the global default.
+        object Thinks(bool thinks, string? set, string? recorded, string? ownList, bool written)
         {
-            var (level, source) = ThinkingPresets.Of(supports, set, recorded, chatOptions.CurrentValue);
-            return new { supported = supports, level = set, recorded, effective = level, source, levels = ThinkingPresets.Parse(chatOptions.CurrentValue.ThinkingPresets) };
+            var (level, source) = ThinkingPresets.Of(thinks, set, recorded, ownList, chatOptions.CurrentValue);
+            return new
+            {
+                supported = thinks, levels = ThinkingPresets.Levels(thinks, ownList, chatOptions.CurrentValue), @default = level, source,
+                // Whether the list is the model's own (its family's, or one an admin wrote: written) or the company's, which a model nothing is known about follows.
+                own = ownList is { Length: > 0 }, written, text = ownList,
+                effective = level, level = set, recorded,
+            };
         }
         // How each chat model is given its tools: the admins' choice (set), else the automatic one.
         var modesSet = await toolModes.SetAsync(ct);
@@ -162,7 +166,7 @@ public static class ModelEndpoints
         {
             rows.Add(new
             {
-                name = m.Name, source = "local", mode = "chat", toolMode = ToolMode(m.Name), thinkingLevel = Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault),
+                name = m.Name, source = "local", mode = "chat", toolMode = ToolMode(m.Name), thinkingLevel = Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, m.ThinkingLevelsSet),
                 // Not in the engine's list although it answered: not read yet (it restarts), or its preset refused.
                 status = state.StatusOf(m.Name) ?? (now is { Error: null, At: not null } ? "missing" : null), kept = pinned.Contains(m.Name), keptNow = kept.Contains(m.Name), m.Devices,
                 // Failed to load: when it is tried again.
@@ -212,7 +216,7 @@ public static class ModelEndpoints
             {
                 rows.Add(new
                 {
-                    name = m.Name, source = "remote", server = s.Name, remote = m.Remote, mode = "chat", toolMode = ToolMode(m.Name), thinkingLevel = Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault), status = (string?)null, context = m.Context,
+                    name = m.Name, source = "remote", server = s.Name, remote = m.Remote, mode = "chat", toolMode = ToolMode(m.Name), thinkingLevel = Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, m.ThinkingLevelsSet), status = (string?)null, context = m.Context,
                     output = m.Context is { } held ? ModelCatalog.OutputLimit(held, m.MaxOutput) : m.MaxOutput, maxOutput = m.MaxOutput, vision = m.Vision,
                     atGateway = At(m.Name) is not null, access = Access(m.Name),
                     price = Price(m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok),
@@ -244,7 +248,7 @@ public static class ModelEndpoints
         {
             rows.Add(new
             {
-                name = m.Name, source = "gateway", mode = m.Mode, toolMode = m.Mode == "chat" ? ToolMode(m.Name) : null, thinkingLevel = m.Mode == "chat" ? Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault) : null, status = (string?)null, context = m.Context,
+                name = m.Name, source = "gateway", mode = m.Mode, toolMode = m.Mode == "chat" ? ToolMode(m.Name) : null, thinkingLevel = m.Mode == "chat" ? Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, false) : null, status = (string?)null, context = m.Context,
                 output = m.MaxOutput, vision = m.Vision, access = Access(m.Name),
             });
         }
@@ -403,7 +407,10 @@ public static class ModelEndpoints
             return problem;
         }
         // Its record starts with the level its family or template says (an admin's level, set later, wins).
-        model.ThinkingDefault ??= ThinkingFamilies.Infer(model.Thinking, model.Name, model.File, library.Find(model.File)?.Profile);
+        if (ThinkingFamilies.Edit(model, body.ThinkingLevels, body.ThinkingDefault, body.ResetThinking == true, model.Name, model.File, library.Find(model.File)?.Profile) is { } thinkingProblem)
+        {
+            return AuthEndpoints.Problem(400, "thinkingLevels", thinkingProblem);
+        }
         db.LocalModels.Add(model);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("model.add", name, detail: model.File);
@@ -450,7 +457,10 @@ public static class ModelEndpoints
             state.Forget(name);
             state.Release(name);
         }
-        model.ThinkingDefault ??= ThinkingFamilies.Infer(model.Thinking, model.Name, model.File, library.Find(model.File)?.Profile);
+        if (ThinkingFamilies.Edit(model, body.ThinkingLevels, body.ThinkingDefault, body.ResetThinking == true, model.Name, model.File, library.Find(model.File)?.Profile) is { } thinkingProblem)
+        {
+            return AuthEndpoints.Problem(400, "thinkingLevels", thinkingProblem);
+        }
         model.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("model.update", name);
@@ -887,56 +897,6 @@ public static class ModelEndpoints
         return Results.Ok(new { toolMode = await modes.OfAsync(name, ct), toolModeSet = body.Mode is not null });
     }
 
-    /// <summary>A model's thinking level (set by an admin, or its record's), local or of another server; the chat, the API and the benchmarks read it at once.</summary>
-    private static async Task<IResult> ThinkingAsync(string name, ThinkingRequest body, AppDbContext db, ChatModels gatewayModels, IOptionsMonitor<ChatOptions> chat, Audit audit,
-        CancellationToken ct)
-    {
-        foreach (var level in new[] { body.Level, body.Recorded })
-        {
-            if (level is { Length: > 0 } && !ThinkingPresets.Valid(level, chat.CurrentValue))
-            {
-                return AuthEndpoints.Problem(400, "level", "A level is one the chat offers: " + string.Join(", ", ThinkingPresets.Parse(chat.CurrentValue.ThinkingPresets).Select(p => p.Level)) + ".");
-            }
-        }
-        static string? Fix(string? v) => v is { Length: > 0 } ? v.Trim().ToLowerInvariant() : null;
-        var (set, recorded) = (body.ResetLevel ? null : Fix(body.Level), body.ResetRecorded ? null : Fix(body.Recorded));
-        bool supports;
-        string? now, was;
-        if (await db.LocalModels.SingleOrDefaultAsync(m => m.Name == name, ct) is { } local)
-        {
-            if (body.ResetLevel || body.Level is not null) { local.ThinkingLevel = set; }
-            if (body.ResetRecorded || body.Recorded is not null) { local.ThinkingDefault = recorded; }
-            local.UpdatedAt = DateTimeOffset.UtcNow;
-            (supports, now, was) = (local.Thinking, local.ThinkingLevel, local.ThinkingDefault);
-        }
-        else
-        {
-            RemoteModel? remote = null;
-            RemoteServer? server = null;
-            foreach (var s in await db.RemoteServers.ToListAsync(ct))
-            {
-                if (s.Models.FirstOrDefault(m => m.Name == name) is { } found)
-                {
-                    (server, remote) = (s, found);
-                    break;
-                }
-            }
-            if (server is null || remote is null)
-            {
-                return Results.NotFound();
-            }
-            if (body.ResetLevel || body.Level is not null) { remote.ThinkingLevel = set; }
-            if (body.ResetRecorded || body.Recorded is not null) { remote.ThinkingDefault = recorded; }
-            server.UpdatedAt = DateTimeOffset.UtcNow;
-            (supports, now, was) = (remote.Thinking, remote.ThinkingLevel, remote.ThinkingDefault);
-        }
-        await db.SaveChangesAsync(ct);
-        gatewayModels.Forget();
-        await audit.WriteAsync("model.thinking", name, detail: $"set={now ?? "-"} recorded={was ?? "-"}");
-        var (level2, source) = ThinkingPresets.Of(supports, now, was, chat.CurrentValue);
-        return Results.Ok(new { thinkingLevel = new { supported = supports, level = now, recorded = was, effective = level2, source, levels = ThinkingPresets.Parse(chat.CurrentValue.ThinkingPresets) } });
-    }
-
     /// <summary>
     /// Checks and applies a model's settings (the name is set by the caller): the file must be a
     /// language model, and every setting inside what that model and this machine allow. The
@@ -1257,9 +1217,9 @@ public static class ModelEndpoints
         (m.File, m.Projector, m.Context, m.MaxOutput, m.Placement, m.GpuLayers, m.CpuMoe, m.KvType, m.Parallel, m.Ubatch, m.Mtp, m.DraftHead, m.DraftMax, m.Yarn, m.LoopPasses, m.LoopAdapter, m.LoopCd) =
             (from.File, from.Projector, from.Context, from.MaxOutput, from.Placement, from.GpuLayers, from.CpuMoe, from.KvType, from.Parallel, from.Ubatch, from.Mtp,
                 from.DraftHead, from.DraftMax, from.Yarn, from.LoopPasses, from.LoopAdapter, from.LoopCd);
-        (m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty, m.ExtraPreset, m.Thinking, m.Tools, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, m.Devices, m.ThinkingDefault, m.ThinkingLevel) =
+        (m.Temperature, m.TopP, m.TopK, m.MinP, m.PresencePenalty, m.ExtraPreset, m.Thinking, m.Tools, m.InputPerMtok, m.CachedInputPerMtok, m.OutputPerMtok, m.Devices, m.ThinkingDefault, m.ThinkingLevel, m.ThinkingLevels, m.ThinkingLevelsSet) =
             (from.Temperature, from.TopP, from.TopK, from.MinP, from.PresencePenalty, from.ExtraPreset, from.Thinking, from.Tools, from.InputPerMtok, from.CachedInputPerMtok,
-                from.OutputPerMtok, from.Devices, from.ThinkingDefault, from.ThinkingLevel);
+                from.OutputPerMtok, from.Devices, from.ThinkingDefault, from.ThinkingLevel, from.ThinkingLevels, from.ThinkingLevelsSet);
         (m.EngineKind, m.Engine, m.Replicas, m.GpuMemoryUtilization, m.Quantization, m.SpecDecode, m.KvCpuGb, m.Sleep, m.Fallback, m.KvTier, m.KvDiskGb, m.Left) =
             (from.EngineKind, from.Engine, from.Replicas, from.GpuMemoryUtilization, from.Quantization, from.SpecDecode, from.KvCpuGb, from.Sleep, from.Fallback, from.KvTier,
                 from.KvDiskGb, from.Left);

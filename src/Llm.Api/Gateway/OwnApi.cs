@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Llm.Api.Chat;
+using Microsoft.Extensions.Options;
 
 namespace Llm.Api.Gateway;
 
@@ -60,7 +61,7 @@ public static class OwnApi
         if (HttpMethods.IsGet(http.Request.Method) && (path.EndsWith("/models", StringComparison.Ordinal)))
         {
             // The last three are Anthropic's list's: it is never paged here.
-            await http.Response.WriteAsJsonAsync(new { @object = "list", data = routes.Select(Model), has_more = false, first_id = routes.FirstOrDefault()?.Name, last_id = routes.LastOrDefault()?.Name }, ct);
+            await http.Response.WriteAsJsonAsync(new { @object = "list", data = routes.Select(r => Model(r, Levels(http))), has_more = false, first_id = routes.FirstOrDefault()?.Name, last_id = routes.LastOrDefault()?.Name }, ct);
             return true;
         }
         if (HttpMethods.IsGet(http.Request.Method) && path.Contains("/models/", StringComparison.Ordinal))
@@ -68,7 +69,7 @@ public static class OwnApi
             var id = Uri.UnescapeDataString(path[(path.IndexOf("/models/", StringComparison.Ordinal) + 8)..]);
             if (routes.FirstOrDefault(r => r.Name == id) is { } one)
             {
-                await http.Response.WriteAsJsonAsync(Model(one), ct);
+                await http.Response.WriteAsJsonAsync(Model(one, Levels(http)), ct);
             }
             else
             {
@@ -78,7 +79,7 @@ public static class OwnApi
         }
         if (HttpMethods.IsGet(http.Request.Method) && path.EndsWith("/model/info", StringComparison.Ordinal))
         {
-            await http.Response.WriteAsJsonAsync(new { data = routes.Select(Info) }, ct);
+            await http.Response.WriteAsJsonAsync(new { data = routes.Select(r => Info(r, Levels(http))) }, ct);
             return true;
         }
         if (HttpMethods.IsPost(http.Request.Method) && path.EndsWith("/messages/count_tokens", StringComparison.Ordinal))
@@ -121,13 +122,31 @@ public static class OwnApi
         await http.Response.WriteAsJsonAsync(new { input_tokens = counted ?? (int)Math.Ceiling((chat["messages"]!.ToJsonString().Length + (chat["tools"]?.ToJsonString().Length ?? 0)) / 4.0) }, ct);
     }
 
+    private static Chat.ChatOptions Levels(HttpContext http) => http.RequestServices.GetRequiredService<IOptionsMonitor<Chat.ChatOptions>>().CurrentValue;
+
+    /// <summary>
+    /// The thinking a model takes, as the API lists it: reasoning_levels ([{level, label}] in the order the model offers them),
+    /// supported_reasoning_efforts (the levels alone) and default_reasoning (the level a request that names none gets). A model that
+    /// does not think has an empty list and no default. The list is the model's own (its family, or an admin's), else the company's.
+    /// </summary>
+    private static void Reasoning(JsonObject target, Deployment d, Chat.ChatOptions company)
+    {
+        string? Text(string k) => d.Info[k] is JsonValue t && t.TryGetValue<string>(out var x) ? x : null;
+        var thinks = d.Info["supports_reasoning"] is not JsonValue v || !v.TryGetValue<bool>(out var b) || b;
+        var levels = Chat.ThinkingPresets.Levels(thinks, Text("llm_app_thinking_levels"), company);
+        var (level, _) = Chat.ThinkingPresets.Of(thinks, Text("llm_app_thinking_level"), Text("llm_app_thinking_default"), Text("llm_app_thinking_levels"), company);
+        target["reasoning_levels"] = new JsonArray([.. levels.Select(l => (JsonNode)new JsonObject { ["level"] = l.Level, ["label"] = l.Label })]);
+        target["supported_reasoning_efforts"] = new JsonArray([.. levels.Select(l => (JsonNode)l.Level)]);
+        target["default_reasoning"] = level;
+    }
+
     /// <summary>
     /// A model as /v1/models gives it: OpenAI's four fields, and what other vendors add to them, under their own names so
     /// that a client reads it whichever it knows: the window (context_length, context_window, max_model_len,
     /// max_input_tokens), the longest answer (max_output_tokens, max_completion_tokens, max_tokens), what goes in and comes
     /// out, what it can do, and its price per token in dollars (as strings, as OpenRouter writes them).
     /// </summary>
-    private static JsonObject Model(Deployment d)
+    private static JsonObject Model(Deployment d, Chat.ChatOptions company)
     {
         long? Number(string k) => d.Info[k] is JsonValue v && long.TryParse(v.ToJsonString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
         bool Can(string k, bool otherwise = false) => d.Info[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : otherwise;
@@ -185,6 +204,7 @@ public static class OwnApi
                 parameters.Add("reasoning");
             }
             model["supported_parameters"] = List(parameters);
+            Reasoning(model, d, company);
         }
         static string Dollars(decimal v) => v.ToString("0.############", CultureInfo.InvariantCulture);
         if (chat && d.Price is { } p)
@@ -213,10 +233,14 @@ public static class OwnApi
     }
 
     /// <summary>A model as /v1/model/info gives it (LiteLLM's shape, which Code Arena reads): its window, longest answer, what it reads and does, its prices.</summary>
-    private static JsonObject Info(Deployment d)
+    private static JsonObject Info(Deployment d, Chat.ChatOptions company)
     {
         var info = (JsonObject)d.Info.DeepClone();
         info["mode"] ??= d.Mode;
+        if (d.Mode == "chat")
+        {
+            Reasoning(info, d, company);
+        }
         if (d.Price is { } p)
         {
             info["input_cost_per_token"] = p.Input / 1_000_000m;

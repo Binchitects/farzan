@@ -827,6 +827,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.ExtraPreset).HasMaxLength(4000);
             e.Property(m => m.ThinkingDefault).HasMaxLength(20);
             e.Property(m => m.ThinkingLevel).HasMaxLength(20);
+            e.Property(m => m.ThinkingLevels).HasMaxLength(600);
+            e.Property(m => m.ThinkingLevelsSet).HasDefaultValue(false);
             e.Property(m => m.Left).HasColumnType("jsonb");
             e.OwnsOne(m => m.Move, mv => mv.ToJson());
         });

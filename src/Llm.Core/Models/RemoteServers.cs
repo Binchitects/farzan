@@ -24,7 +24,7 @@ public sealed class RemoteServer
 }
 
 /// <summary>A model of a remote server, as the gateway offers it.</summary>
-public sealed class RemoteModel
+public sealed class RemoteModel : IThinkingLevels
 {
     /// <summary>Its id at the server.</summary>
     public required string Remote { get; set; }
@@ -39,6 +39,10 @@ public sealed class RemoteModel
     public string? ThinkingDefault { get; set; }
     /// <summary>The level an admin set for this model; it wins over <see cref="ThinkingDefault"/>; null: not set.</summary>
     public string? ThinkingLevel { get; set; }
+    /// <summary>The thinking levels this model has, "level:Label" pairs, comma-separated; null: none known (the company's levels).</summary>
+    public string? ThinkingLevels { get; set; }
+    /// <summary>True when an admin wrote <see cref="ThinkingLevels"/>: the start never fills it again.</summary>
+    public bool ThinkingLevelsSet { get; set; }
     /// <summary>Requests it serves at once (its parallel slots); null: not said. With other servers of the same model, the gateway sends it no more.</summary>
     public int? Parallel { get; set; }
     /// <summary>Per million tokens; null: the default price (Settings → Prices).</summary>
@@ -46,4 +50,14 @@ public sealed class RemoteModel
     /// <summary>Per million prompt tokens read from the server's cache; null: the default, never above <see cref="InputPerMtok"/>.</summary>
     public decimal? CachedInputPerMtok { get; set; }
     public decimal? OutputPerMtok { get; set; }
+}
+
+/// <summary>What a model records of its thinking: whether it thinks, the levels it has (its family's or an admin's), the level it ships with, and the level an admin chose.</summary>
+public interface IThinkingLevels
+{
+    bool Thinking { get; }
+    string? ThinkingDefault { get; set; }
+    string? ThinkingLevel { get; set; }
+    string? ThinkingLevels { get; set; }
+    bool ThinkingLevelsSet { get; set; }
 }

@@ -134,35 +134,99 @@ public static class ThinkingPresets
     }
 
     /// <summary>
+    /// The levels a model has: its own list (<see cref="Models.ThinkingFamilies"/>, or the admin's), else the company's
+    /// (<see cref="ChatOptions.ThinkingPresets"/>) for a model that has none; none for a model that does not think. A level of its own list
+    /// takes the company's label when it has one and its own list gives none.
+    /// </summary>
+    public static IReadOnlyList<ThinkingPreset> Levels(bool thinks, string? own, ChatOptions o)
+    {
+        if (!thinks)
+        {
+            return [];
+        }
+        var company = Parse(o.ThinkingPresets);
+        var mine = Parse(own);
+        return mine.Count == 0 ? company : [.. mine.Select(p => p.Label == p.Level && company.FirstOrDefault(c => c.Level == p.Level) is { } named ? named : p)];
+    }
+
+    /// <summary>The levels of this model (<see cref="Levels"/>); every level when the gateway does not list it.</summary>
+    public static IReadOnlyList<ThinkingPreset> Levels(Gateway.GatewayModel? model, ChatOptions o) => Levels(model?.Thinking ?? true, model?.ThinkingLevels, o);
+
+    /// <summary>
     /// The level a request to this model thinks at when it names none: the one an admin set for the model, else the one its
-    /// record says, else <see cref="ChatOptions.DefaultThinking"/>. Null for a model that does not think: no thinking parameter
+    /// record says (each only when it is one of the model's levels), else the model's own list's usual (medium, on, or its first),
+    /// else <see cref="ChatOptions.DefaultThinking"/>. Null for a model that does not think: no thinking parameter
     /// is ever sent to it. Source: "set", "model", "global" or "none".
     /// </summary>
     public static (string? Level, string Source) For(Gateway.GatewayModel? model, ChatOptions o) =>
-        Of(model?.Thinking ?? true, model?.ThinkingLevel, model?.ThinkingDefault, o);
+        Of(model?.Thinking ?? true, model?.ThinkingLevel, model?.ThinkingDefault, model?.ThinkingLevels, o);
 
-    /// <summary>The same from the parts: whether the model thinks, the level set for it, the level its record says.</summary>
-    public static (string? Level, string Source) Of(bool thinks, string? set, string? recorded, ChatOptions o)
+    /// <summary>The same from the parts: whether the model thinks, the level set for it, the level its record says, its own list.</summary>
+    public static (string? Level, string Source) Of(bool thinks, string? set, string? recorded, string? own, ChatOptions o)
     {
         if (!thinks)
         {
             return (null, "none");
         }
-        var levels = Parse(o.ThinkingPresets).Select(p => p.Level).ToHashSet(StringComparer.Ordinal);
+        var list = Levels(true, own, o);
+        var levels = list.Select(p => p.Level).ToHashSet(StringComparer.Ordinal);
         string? Known(string? level) => level?.Trim().ToLowerInvariant() is { Length: > 0 } l && levels.Contains(l) ? l : null;
-        if (Known(set) is { } own)
+        if (Known(set) is { } chosen)
         {
-            return (own, "set");
+            return (chosen, "set");
         }
         if (Known(recorded) is { } fromRecord)
         {
             return (fromRecord, "model");
         }
-        return Known(o.DefaultThinking) is { } global ? (global, "global") : (null, "none");
+        if (Known(o.DefaultThinking) is { } global)
+        {
+            return (global, "global");
+        }
+        // A model with a list of its own is never left without a level.
+        return Parse(own).Count > 0 ? (Known("medium") ?? Known("on") ?? list[0].Level, "model") : (null, "none");
     }
 
-    /// <summary>Whether a level is one a model may be given: one of the chat's levels.</summary>
-    public static bool Valid(string? level, ChatOptions o) => level is not null && Parse(o.ThinkingPresets).Any(p => string.Equals(p.Level, level.Trim(), StringComparison.OrdinalIgnoreCase));
+    /// <summary>Whether a level is one a model may be given: one of the chat's levels, or the on and off of a toggle.</summary>
+    public static bool Valid(string? level, ChatOptions o) =>
+        level is not null && (level.Trim().ToLowerInvariant() is "off" or "on" || Parse(o.ThinkingPresets).Any(p => string.Equals(p.Level, level.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private static int Rank(string level) => level switch { "off" => 0, "minimal" or "low" => 1, "on" or "medium" => 2, "high" => 3, "xhigh" or "max" => 4, _ => -1 };
+
+    /// <summary>
+    /// A level as this model can take it: itself when it is one of the model's own list; else the nearest of the list (off:
+    /// the lowest, for a model that cannot be turned off; xhigh on a model that stops at high: high; any thinking on an off/on
+    /// model: on); the model's own level when the one asked is none the words rank. A model with no list of its own takes what
+    /// it is given, as before; a model that does not think is given none.
+    /// </summary>
+    public static string? Clamp(string? level, Gateway.GatewayModel? model, ChatOptions o)
+    {
+        if (level is null || model is null)
+        {
+            return level;
+        }
+        if (!model.Thinking)
+        {
+            return null;
+        }
+        var own = Parse(model.ThinkingLevels);
+        var l = level.Trim().ToLowerInvariant();
+        if (own.Count == 0 || own.Any(p => p.Level == l))
+        {
+            return own.Count == 0 ? level : l;
+        }
+        if (Rank(l) is var asked && asked < 0)
+        {
+            return For(model, o).Level;
+        }
+        var ranked = own.Select(p => (p.Level, Rank: Rank(p.Level))).Where(p => p.Rank >= 0).ToList();
+        if (ranked.Count == 0)
+        {
+            return For(model, o).Level;
+        }
+        var pool = asked == 0 ? ranked : ranked.Where(p => p.Rank > 0).DefaultIfEmpty(ranked[0]).ToList();
+        return pool.OrderBy(p => Math.Abs(p.Rank - asked)).ThenBy(p => p.Rank).First().Level;
+    }
 
     /// <summary>
     /// A chat completion from the API as the model should get it: a model that does not think gets none of the thinking
@@ -188,6 +252,7 @@ public static class ThinkingPresets
             chat.Remove("reasoning");
             return;
         }
+        ClampAsked(chat, kwargs, model, o);
         var asked = kwargs?.ContainsKey("reasoning_effort") == true || kwargs?.ContainsKey("enable_thinking") == true || chat["reasoning_effort"] is not null || chat["reasoning"] is not null;
         if (!asked && TemplateKwargs(For(model, o).Level) is { } own)
         {
@@ -205,6 +270,34 @@ public static class ThinkingPresets
         }
     }
 
+    /// <summary>What the caller asked, as the model can take it: an effort it does not list is the nearest it does; "off" on a model that cannot be turned off is its lowest level.</summary>
+    private static void ClampAsked(System.Text.Json.Nodes.JsonObject chat, System.Text.Json.Nodes.JsonObject? kwargs, Gateway.GatewayModel model, ChatOptions o)
+    {
+        if (Parse(model.ThinkingLevels).Count == 0)
+        {
+            return;
+        }
+        static string? Text(System.Text.Json.Nodes.JsonNode? n) => n is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var x) ? x : null;
+        if (Text(kwargs?["reasoning_effort"]) is { } k)
+        {
+            kwargs!["reasoning_effort"] = Clamp(k, model, o);
+        }
+        if (Text(chat["reasoning_effort"]) is { } t)
+        {
+            chat["reasoning_effort"] = Clamp(t, model, o);
+        }
+        if (chat["reasoning"] is System.Text.Json.Nodes.JsonObject r && Text(r["effort"]) is { } e)
+        {
+            r["effort"] = Clamp(e, model, o);
+        }
+        // Thinking switched off on a model that cannot be: it thinks at its lowest level.
+        if (kwargs?["enable_thinking"] is System.Text.Json.Nodes.JsonValue sw && sw.TryGetValue<bool>(out var on) && !on && !Parse(model.ThinkingLevels).Any(p => p.Level == "off"))
+        {
+            kwargs.Remove("enable_thinking");
+            kwargs["reasoning_effort"] = Clamp("off", model, o);
+        }
+    }
+
     /// <summary>
     /// What reaches the model's chat template: chat_template_kwargs, which every engine
     /// passes to it (a top-level reasoning_effort was dropped on the way before 8.0).
@@ -214,6 +307,7 @@ public static class ThinkingPresets
     {
         null or "" => null,
         "off" => new() { ["enable_thinking"] = false },
+        "on" => new() { ["enable_thinking"] = true },
         _ => new() { ["reasoning_effort"] = level },
     };
 }

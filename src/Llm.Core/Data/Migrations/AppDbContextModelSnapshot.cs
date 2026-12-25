@@ -8516,6 +8516,15 @@ namespace Llm.Core.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("ThinkingLevels")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.Property<bool>("ThinkingLevelsSet")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ToolParser")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -12177,6 +12186,10 @@ namespace Llm.Core.Data.Migrations
                             b1.Property<string>("ThinkingDefault");
 
                             b1.Property<string>("ThinkingLevel");
+
+                            b1.Property<string>("ThinkingLevels");
+
+                            b1.Property<bool>("ThinkingLevelsSet");
 
                             b1.Property<bool>("Tools");
 

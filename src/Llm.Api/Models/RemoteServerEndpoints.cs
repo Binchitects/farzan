@@ -14,7 +14,8 @@ namespace Llm.Api.Models;
 /// <param name="Parallel">Requests it serves at once (its parallel slots); with other servers of the same model, the gateway sends it no more.</param>
 /// <param name="InputPerMtok">Its prices per million tokens; null: the default (Settings → Prices).</param>
 public sealed record RemoteModelRequest(string? Remote, string? Name, int? Context, int? MaxOutput, bool? Vision, bool? Tools, bool? Thinking,
-    decimal? InputPerMtok, decimal? OutputPerMtok, int? Parallel = null, decimal? CachedInputPerMtok = null);
+    decimal? InputPerMtok, decimal? OutputPerMtok, int? Parallel = null, decimal? CachedInputPerMtok = null,
+    string? ThinkingLevels = null, string? ThinkingDefault = null, bool? ResetThinking = null);
 
 /// <summary>A server to add or change: a key of "" removes it, a missing one is kept.</summary>
 public sealed record RemoteServerRequest(string? Name, string? BaseUrl, string? ApiKey, bool? VerifyTls, RemoteModelRequest[]? Models);
@@ -154,7 +155,7 @@ public static class RemoteServerEndpoints
             return AuthEndpoints.Problem(400, "baseUrl", bad);
         }
         var models = body.Models ?? [.. server.Models.Select(m => new RemoteModelRequest(m.Remote, m.Name, m.Context, m.MaxOutput, m.Vision, m.Tools, m.Thinking, m.InputPerMtok, m.OutputPerMtok, m.Parallel,
-            m.CachedInputPerMtok))];
+            m.CachedInputPerMtok, m.ThinkingLevelsSet ? m.ThinkingLevels : null, m.ThinkingLevelsSet ? m.ThinkingLevel : null))];
         if (models.Length == 0)
         {
             return AuthEndpoints.Problem(400, "models", "Choose at least one of its models.");
@@ -191,14 +192,19 @@ public static class RemoteServerEndpoints
             {
                 return AuthEndpoints.Problem(400, "models", $"{as_}: it serves 1 to 256 requests at once (its parallel slots), or leave it empty.");
             }
-            // Its thinking level (set, and its record's) is its own, not the form's: it stays through a change of the server.
+            // Its thinking levels are its own: what the form sends (null: not sent) over what it had, which stays through a change of the server.
             var before = server.Models.FirstOrDefault(o => o.Remote == remote);
-            chosen.Add(new RemoteModel
+            var added = new RemoteModel
             {
-                ThinkingDefault = before?.ThinkingDefault ?? ThinkingFamilies.Infer(m.Thinking ?? false, remote, null, null), ThinkingLevel = before?.ThinkingLevel,
+                ThinkingDefault = before?.ThinkingDefault, ThinkingLevel = before?.ThinkingLevel, ThinkingLevels = before?.ThinkingLevels, ThinkingLevelsSet = before?.ThinkingLevelsSet ?? false,
                 Remote = remote, Name = as_, Context = m.Context, MaxOutput = m.MaxOutput, Vision = m.Vision ?? false, Tools = m.Tools ?? true,
                 Thinking = m.Thinking ?? false, InputPerMtok = m.InputPerMtok, CachedInputPerMtok = m.CachedInputPerMtok, OutputPerMtok = m.OutputPerMtok, Parallel = m.Parallel,
-            });
+            };
+            if (ThinkingFamilies.Edit(added, m.ThinkingLevels, m.ThinkingDefault, m.ResetThinking == true, remote, null, null) is { } thinkingProblem)
+            {
+                return AuthEndpoints.Problem(400, "models", $"{as_}: {char.ToLowerInvariant(thinkingProblem[0])}{thinkingProblem[1..]}");
+            }
+            chosen.Add(added);
         }
         server.Name = name;
         server.BaseUrl = RemoteServerClient.Normalize(url);

@@ -349,8 +349,8 @@ public sealed partial class Provisioning(IServiceScopeFactory scopes, Modules mo
         {
             (draft.Context, draft.MaxOutput, draft.Parallel, draft.KvType, draft.Ubatch) = (r.Context, r.MaxOutput, r.Parallel, r.KvType, r.Ubatch);
             (draft.Projector, draft.Thinking, draft.Tools) = (draft.Projector ?? r.Projector, r.Thinking, r.Tools);
-            draft.ThinkingDefault = ThinkingFamilies.Infer(draft.Thinking, name, file, entry.Profile);
         }
+        ThinkingFamilies.Edit(draft, null, null, true, name, file, entry.Profile);
         db.LocalModels.Add(draft);
         await db.SaveChangesAsync(ct);
         var catalog = services.GetRequiredService<ModelCatalog>();

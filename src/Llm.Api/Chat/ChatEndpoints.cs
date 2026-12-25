@@ -144,6 +144,8 @@ public static partial class ChatEndpoints
                 toolMode = modeOf(m.Name),
                 // The level a chat of this model thinks at when it chooses none (null: it does not think).
                 thinkingDefault = ThinkingPresets.For(m, chat.CurrentValue).Level,
+                // The levels this model has (its own list, else the company's; none for a model that does not think): the picker shows these and no others.
+                thinkingLevels = ThinkingPresets.Levels(m, chat.CurrentValue),
                 prices = new { input = m.InputPerMtok, cachedInput = m.CachedInputPerMtok, output = m.OutputPerMtok },
             }),
             presets = ThinkingPresets.Parse(chat.CurrentValue.ThinkingPresets),
@@ -305,7 +307,7 @@ public static partial class ChatEndpoints
     {
         if (body.Thinking is { } t)
         {
-            if (t != "" && !ValidThinking(t, chat))
+            if (t != "" && !ValidThinking(t, chat, await models.ListAsync()))
             {
                 return AuthEndpoints.Problem(400, "thinking", "Unknown thinking level.");
             }
@@ -372,8 +374,9 @@ public static partial class ChatEndpoints
         return null;
     }
 
-    internal static bool ValidThinking(string level, ChatOptions chat) =>
-        level == "off" || ThinkingPresets.Parse(chat.ThinkingPresets).Any(p => p.Level == level);
+    /// <summary>A level a chat may name: one of the company's, on or off, or one some model lists (the one that answers clamps it to its own).</summary>
+    internal static bool ValidThinking(string level, ChatOptions chat, IEnumerable<Gateway.GatewayModel>? models = null) =>
+        level == "off" || ThinkingPresets.Valid(level, chat) || models?.Any(m => ThinkingPresets.Levels(m, chat).Any(p => p.Level == level)) == true;
 
     /// <summary>The fewest messages a window of a long chat holds (?last=).</summary>
     internal const int FewestShown = 50;
@@ -801,7 +804,7 @@ public static partial class ChatEndpoints
         // Writing in an archived chat brings it back to the list.
         c.ArchivedAt = null;
         var body = await ReadBodyAsync<Regenerate>(http) ?? new Regenerate();
-        if (body.Thinking is { Length: > 0 } t && !ValidThinking(t, chat.CurrentValue))
+        if (body.Thinking is { Length: > 0 } t && !ValidThinking(t, chat.CurrentValue, await models.ListAsync()))
         {
             await Problem(http, 400, "thinking", "Unknown thinking level.");
             return;

@@ -9,7 +9,7 @@ namespace Llm.Core.Models;
 /// model (a GGUF file) is written to that engine's presets; a vLLM model (a Hugging Face snapshot folder) to the vLLM
 /// supervisor's desired state. Each is registered at the gateway.
 /// </summary>
-public sealed class LocalModel
+public sealed class LocalModel : IThinkingLevels
 {
     /// <summary>Its name at the engine, the gateway and in the chat.</summary>
     public required string Name { get; set; }
@@ -109,6 +109,10 @@ public sealed class LocalModel
     public string? ThinkingDefault { get; set; }
     /// <summary>The level an admin set for this model; it wins over <see cref="ThinkingDefault"/>; null: not set (back to the record's).</summary>
     public string? ThinkingLevel { get; set; }
+    /// <summary>The thinking levels this model has, "level:Label" pairs, comma-separated, as its family or chat template gives them or as an admin wrote them; null: none known (the company's levels).</summary>
+    public string? ThinkingLevels { get; set; }
+    /// <summary>True when an admin wrote <see cref="ThinkingLevels"/>: the start never fills it again.</summary>
+    public bool ThinkingLevelsSet { get; set; }
     public bool Tools { get; set; } = true;
     /// <summary>Per million tokens; null: the default price (Settings → Prices).</summary>
     public decimal? InputPerMtok { get; set; }
