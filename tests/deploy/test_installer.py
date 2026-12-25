@@ -173,7 +173,9 @@ class Release:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "FAKE_"))}
         # The app's uid is the tests' own: the folders they make are theirs (uid 1001 on GitHub's runners, not 1000).
         env.update({"PATH": f"{self.s.bin}:{env.get('PATH', '/usr/bin:/bin')}", "FAKE_LOG": str(self.s.log), "TMPDIR": str(self.s.dir),
-                    "XDG_RUNTIME_DIR": str(self.s.runtime), "ARENA_APP_UID": str(os.getuid())})
+                    "XDG_RUNTIME_DIR": str(self.s.runtime), "ARENA_APP_UID": str(os.getuid()),
+                    # A rollback waits at least 15 minutes for the stack (the upgrade's limit never ends it): not in a test.
+                    "ARENA_ROLLBACK_FLOOR": "0"})
         env.update(self.s.env)
         env.update(extra or {})
         return env
@@ -2041,6 +2043,152 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(f"COMPOSE_PROJECT_NAME=arena COMPOSE_FILE=docker-compose.yml:podman.yml bash {snap}/backup.sh --deploy {deploy} --podman --restore", r.stdout)
         # 5.2.0's files and .env by hand, never over the certificates and the override.
         self.assertIn(f"tar -xpf {snap}/deploy.tar -C {deploy} --exclude=./certs --exclude=./docker-compose.override.yml", r.stdout)
+
+    # ------------------------------------------------ a big database: long migrations, recovery, rollback
+
+    GIB = 2 ** 30
+
+    def fake_db(self, **kw) -> dict[str, str]:
+        """A fake Postgres (fake_engine.fake_db) of 50 GiB whose migration rewrites 12 GiB; the environment that uses it."""
+        db = {"bytes": 50 * self.GIB, "rewrite_bytes": 12 * self.GIB, "history": "10|20261101_Before", "history_after": "11|20261223_KnowledgeFullText",
+              "migrate": {"seconds": 0, "result": "ok", "commits": True}}
+        db.update(kw)
+        path = self.dir / "fake-db.json"
+        path.write_text(json.dumps(db))
+        self.fake_db_file = path
+        return {"FAKE_DB": str(path), "FAKE_FREE_KB": str(10 ** 10), "ARENA_ROLLBACK_FLOOR": "0"}
+
+    def restored(self) -> bool:
+        return any("find /target -mindepth 1 -delete" in " ".join(c) for c in self.r.calls())
+
+    def migrate_calls(self) -> list[int]:
+        return [i for i, c in enumerate(self.r.calls()) if "run" in c and "migrate" in c and "dotnet" in c]
+
+    def test_A_migration_that_takes_longer_than_the_timeout_is_waited_for_and_watched(self):
+        deploy = self.old_install()
+        env = self.fake_db(migrate={"seconds": 6, "result": "ok", "commits": True})
+        # 6 s of migration under a wait of 3 s and a stall limit of 3 s: it shows work all the time, so it is not given up on.
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
+        self.assertEqual(r.returncode, 0, self.output(r))
+        self.assertIn("the databases hold 50.0 GB", r.stdout)
+        self.assertIn("the migrations rewrite knowledge_chunks, knowledge_documents (12.0 GB", r.stdout)
+        self.assertIn("min at 40 MB/s", r.stdout)
+        self.assertIn("migrated in", r.stdout)
+        self.assertIn("(11 applied; the last: 20261223_KnowledgeFullText)", r.stdout)
+        self.assertFalse(self.restored())
+        # The migration ran in its own container, before the services started.
+        calls = self.r.calls()
+        migrate = self.migrate_calls()
+        self.assertEqual(len(migrate), 1)
+        first_up = next(i for i, c in enumerate(calls) if "up" in c and "--remove-orphans" in c)
+        self.assertLess(migrate[0], first_up)
+        # Postgres alone was started and waited for first, over TCP.
+        self.assertTrue(any("pg_isready" in c and "127.0.0.1" in c for c in calls))
+        # A stop gives Postgres time to checkpoint.
+        self.assertTrue(any("down" in c and "--timeout" in c for c in calls))
+        self.assertEqual((deploy / "docker-compose.yml").read_text(), COMPOSE_NEW)
+
+    def test_The_timeout_is_scaled_to_the_database_unless_it_is_given(self):
+        self.old_install()
+        env = self.fake_db(rewrite_bytes=400 * self.GIB)
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--dry-run", extra=env)
+        self.assertIn("migrate the database before the services start", r.stdout)
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", extra=env)
+        self.assertEqual(r.returncode, 0, self.output(r))
+        # 400 GiB at 40 MB/s is about 2.9 hours: the wait for the stack is twice that and ten minutes.
+        self.assertRegex(r.stdout, r"the wait for the stack to be healthy: \d{3} min \(scaled to the database")
+        self.assertIn("about 171 min at 40 MB/s", r.stdout)
+
+    def test_A_database_with_too_little_room_refuses_before_anything_is_stopped(self):
+        self.old_install()
+        env = self.fake_db()
+        env["FAKE_FREE_KB"] = str(20 * self.GIB // 1024)
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 3, self.output(r))
+        self.assertIn("free where the database lives; the migration needs about", self.output(r))
+        self.assertIn("nothing was changed", self.output(r))
+        calls = self.r.calls()
+        self.assertFalse([c for c in calls if "down" in c or "stop" in c or "pg_dumpall" in c], calls)
+        self.assertFalse(self.migrate_calls())
+        # Told to go on, it does.
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--skip-requirements", extra=env)
+        self.assertEqual(r.returncode, 0, self.output(r))
+        self.assertIn("going on (--skip-requirements)", r.stdout)
+
+    def test_A_migration_that_shows_no_work_is_ended_and_nothing_is_restored(self):
+        deploy = self.old_install()
+        old_app = next(c for c in self.containers() if c["service"] == "app")["image_id"]
+        env = self.fake_db(migrate={"seconds": 60, "result": "stall", "commits": False})
+        started = time.time()
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
+        self.assertLess(time.time() - started, 40)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertIn("migrating: the database shows no work for 0 min 3 s", r.stdout)
+        # The statement the cut client left is ended with care, and the history is as it was: no restore.
+        self.assertIn("statement(s) of a migration still run in the database: ended", r.stdout)
+        self.assertIn("no migration was committed (still 10", r.stdout)
+        self.assertIn("the migration committed nothing and the new release never served", r.stdout)
+        self.assertFalse(self.restored())
+        self.assertIn("Rolled back: 5.2.0 runs again", r.stdout)
+        self.assertEqual((deploy / "docker-compose.yml").read_text(), COMPOSE_OLD)
+        self.assertEqual(next(c for c in self.containers() if c["service"] == "app")["image_id"], old_app)
+        self.assertFalse((self.dir / ".arena-install" / "upgrade").exists())
+
+    def test_A_migration_that_failed_with_its_error_is_not_tried_again_and_rolls_back(self):
+        self.old_install()
+        env = self.fake_db(migrate={"seconds": 1, "result": "fail", "commits": False})
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertIn("No space left on device", r.stdout)
+        self.assertEqual(len(self.migrate_calls()), 1)
+        self.assertFalse(self.restored())
+
+    def test_A_migration_that_committed_and_a_release_that_does_not_come_up_restores_the_data(self):
+        self.old_install()
+        env = self.fake_db(migrate={"seconds": 1, "result": "ok", "commits": True})
+        env["FAKE_UNHEALTHY"] = "arena-app:9.9.9"
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertTrue(self.restored())
+        self.assertNotIn("nothing is restored", r.stdout)
+        # The rollback's own wait is not the 3 s that ended the upgrade (it is at least twice that).
+        self.assertIn("Rolled back: 5.2.0 runs again, with the data of", r.stdout)
+
+    def test_A_restore_that_loses_its_connection_fails_the_rollback_and_run_again_it_is_finished(self):
+        deploy = self.old_install()
+        env = self.fake_db(migrate={"seconds": 1, "result": "ok", "commits": True}, restore_failures=1)
+        env["FAKE_UNHEALTHY"] = "arena-app:9.9.9"
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 5, self.output(r))
+        self.assertIn("restoring postgres failed (reading the dump:", self.output(r))
+        self.assertIn("run the same upgrade again: it finishes", r.stdout)
+        self.assertIn("rolling-back=1\n", (self.dir / ".arena-install" / "upgrade").read_text())
+        # Run again (the connection holds now): the rollback is finished from the backup, whatever the first one left.
+        env.pop("FAKE_UNHEALTHY")
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertIn("is finished now", r.stdout)
+        self.assertEqual((deploy / "docker-compose.yml").read_text(), COMPOSE_OLD)
+        self.assertFalse((self.dir / ".arena-install" / "upgrade").exists())
+        # And once more, the rollback as a command, is a plain refusal: there is nothing left to roll back.
+        r = self.r.run("upgrade", "--rollback", "--dir", str(self.dir), "--yes", extra=env)
+        self.assertNotEqual(r.returncode, 5, self.output(r))
+
+    def test_A_database_still_recovering_is_waited_for_by_its_log_and_not_given_up_on_while_it_moves(self):
+        self.old_install()
+        env = self.fake_db(recovery=4)
+        env["FAKE_UNHEALTHY"] = "arena-app:9.9.9"
+        # Postgres is down when the rollback starts it: it answers "starting up" for 4 s, its log moving.
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
+        self.assertEqual(r.returncode, 4, self.output(r))
+        self.assertRegex(r.stdout, r"postgres accepts connections \(.*after \d+ s\)")
+
+    def test_A_database_whose_log_stands_still_in_recovery_is_given_up_on_after_the_stall_limit(self):
+        self.old_install()
+        env = self.fake_db(recovery=100, recovery_stall=True)
+        r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
+        self.assertNotEqual(r.returncode, 0, self.output(r))
+        self.assertIn("postgres shows no sign of work for 0 min 3 s", self.output(r))
 
     # ------------------------------------------------ remove and the helper
 

@@ -69,6 +69,7 @@ class Sandbox:
         self.write("features", FEATURES)
         # The settings an operator chooses: the release's own list.
         self.write("settings", (REPO / "deploy" / "settings").read_text())
+        self.write("migration-weight", (REPO / "deploy" / "migration-weight").read_text())
         self.write("podman.yml", "services: {}\n")
         self.bin = self.dir / "bin"
         self.bin.mkdir()
@@ -76,6 +77,10 @@ class Sandbox:
             target = self.bin / name
             shutil.copy2(Path(__file__).with_name("fake_engine.py"), target)
             target.chmod(target.stat().st_mode | stat.S_IXUSR)
+        # df, with the free space a test says (FAKE_FREE_KB), else the host's.
+        df = self.bin / "df"
+        df.write_text('#!/bin/sh\nif [ -n "${FAKE_FREE_KB:-}" ]; then printf \'Filesystem 1024-blocks Used Available Capacity Mounted\\nfake 0 0 %s 0%% /\\n\' "$FAKE_FREE_KB"; else exec /usr/bin/df "$@"; fi\n')
+        df.chmod(0o755)
         if curl:
             target = self.bin / "curl"
             shutil.copy2(Path(__file__).with_name("fake_curl.py"), target)

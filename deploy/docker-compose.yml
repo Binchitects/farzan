@@ -181,7 +181,9 @@ services:
     # Room for parallel queries' shared memory: Docker's 64 MB fails a large sort or hash join with "could not resize
     # shared memory segment ... No space left on device".
     shm_size: 1g
-    healthcheck: { test: [CMD, pg_isready, -U, arena, -d, postgres], interval: 10s }
+    # Over TCP (the temporary server a first start runs has no address), and patient: a server that replays its log after a big
+    # migration was cut off answers "starting up" for many minutes, and a dependent's start fails once this says unhealthy.
+    healthcheck: { test: [CMD, pg_isready, -h, 127.0.0.1, -U, arena, -d, postgres], interval: 10s, timeout: 5s, start_period: 30s, retries: 360 }
 
   # Valkey: LMCache's shared store for the vLLM models' token cache (LMCACHE_REMOTE). Off until
   # asked for: COMPOSE_PROFILES=valkey (its image comes from Valkey's own registry on ECR, not

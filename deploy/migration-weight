@@ -1,0 +1,5 @@
+# The tables a release's migrations rewrite or index, which a big database takes long to do: SINCE | tables.
+# installer.sh upgrade reads it before it stops anything: the size of those tables (when the installed release is older than SINCE)
+# is what it estimates the time and the disk of the migrations from. A release that rewrites no big table adds nothing.
+# 8.13.0: KnowledgeFullText adds stored generated tsvector columns (Postgres writes the whole table again) and GIN indexes.
+8.13.0 | knowledge_documents knowledge_chunks

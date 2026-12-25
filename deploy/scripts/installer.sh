@@ -84,8 +84,12 @@
 #   --dry-run            the plan; nothing is written, loaded, started or removed
 #   --log FILE           the log (default DIR/.arena-install/logs/COMMAND-TIME.log; status and
 #                        verify keep one only beside an installation; a dry run, none)
-#   --timeout MIN        how long to wait for the stack to be healthy, in minutes (default 15;
-#                        30s: seconds)
+#   --timeout MIN        how long to wait for the stack to be healthy, in minutes (default 15, and for an
+#                        upgrade more when the database is big: scaled from its measured size; 30s: seconds;
+#                        ARENA_UPGRADE_TIMEOUT in the environment is the same)
+#   --stall MIN          upgrade: how long the database may show no sign of work (no log written, no growth)
+#                        while it migrates or recovers before the upgrade gives up and rolls back (default 30;
+#                        30s: seconds; ARENA_UPGRADE_STALL). A migration that shows progress has no other limit
 # install:
 #   --domain NAME  --admin-email ADDRESS  --models-dir DIR  --model FILE|REPO:QUANT  --acme-email ADDRESS
 #   --data-dir DIR       where the stack's data lives, on the host (default DIR/data); install and upgrade
@@ -250,7 +254,8 @@ case "$CMD" in
   *) usage_error "unknown command: $CMD" ;;
 esac
 SETS=()
-DIR="" BUNDLE_ARG="" ENGINE="" PROJECT_ARG="" YES=0 DRY=0 LOG_ARG="" TIMEOUT=15
+DIR="" BUNDLE_ARG="" ENGINE="" PROJECT_ARG="" YES=0 DRY=0 LOG_ARG="" TIMEOUT="${ARENA_UPGRADE_TIMEOUT:-15}" TIMEOUT_SET=0 STALL="${ARENA_UPGRADE_STALL:-}"
+[[ -n "${ARENA_UPGRADE_TIMEOUT:-}" ]] && TIMEOUT_SET=1
 DOMAIN_ARG="" EMAIL_ARG="" MODELS_ARG="" DATA_ARG="" MODEL_ARG="" HTTP_ARG="" HTTPS_ARG="" ACME_ARG="" GITLAB_ARG="" GITLAB_TOKEN_FILE=""
 POS=() MESSAGE_ARG="" ALL_ARG=0
 CPU_ONLY=0 WITH_ARG="" WITHOUT_ARG="" KEEP_IMAGES=0 KEEP_FAILED=0 NO_CERT=0 HOSTS=0 SKIP_REQ=0 FIX_REQ=0 PURGE=0 CONFIRM_ARG="" FINAL_BACKUP="" ROLLBACK=0 DEFAULTS_ARG="" NO_ROLLBACK=0 NO_MAINT=0 HARD=0 FROM_BACKUP=""
@@ -267,7 +272,8 @@ while [[ $# -gt 0 ]]; do
     --yes|-y) YES=1 ;;
     --dry-run) DRY=1 ;;
     --log) value "$1" $#; LOG_ARG="$2"; shift ;;
-    --timeout) value "$1" $#; TIMEOUT="$2"; shift; [[ "$TIMEOUT" =~ ^[1-9][0-9]*s?$ ]] || usage_error "--timeout is minutes (15), or seconds (90s)" ;;
+    --timeout) value "$1" $#; TIMEOUT="$2"; TIMEOUT_SET=1; shift ;;
+    --stall) only "$1" upgrade repair; value "$1" $#; STALL="$2"; shift ;;
     --domain) only "$1" install; value "$1" $#; DOMAIN_ARG="$2"; shift ;;
     --admin-email) only "$1" install; value "$1" $#; EMAIL_ARG="$2"; shift ;;
     --models-dir) only "$1" install; value "$1" $#; MODELS_ARG="$2"; shift ;;
@@ -311,6 +317,8 @@ if [[ $CMD == maintenance ]]; then
   [[ ${#POS[@]} -eq 1 && ( ${POS[0]} == on || ${POS[0]} == off || ${POS[0]} == status ) ]] || usage_error "maintenance on, off or status"
 fi
 [[ ${#MESSAGE_ARG} -le 500 ]] || usage_error "--message has at most 500 characters"
+[[ "$TIMEOUT" =~ ^[1-9][0-9]*s?$ ]] || usage_error "--timeout is minutes (15), or seconds (90s)"
+[[ -z "$STALL" || "$STALL" =~ ^[1-9][0-9]*s?$ ]] || usage_error "--stall is minutes (30), or seconds (90s)"
 for p in "$HTTP_ARG" "$HTTPS_ARG"; do
   [[ -z "$p" || ( "$p" =~ ^[0-9]+$ && $p -ge 1 && $p -le 65535 ) ]] || usage_error "a port is a number from 1 to 65535: $p"
 done
@@ -451,14 +459,17 @@ ensure_cert() {   # ensure_cert plan|do
   fi
 }
 # Down, once more if the first fails (rootless Podman's network teardown sometimes does).
-dc_down() { dc down "$@" >/dev/null 2>&1 || { sleep 3; dc down "$@" >/dev/null 2>&1; }; }
+# A stop gives Postgres time to end a statement and write its checkpoint (STOP_SECS, more for a big database): the
+# engine's 10 s kills it in the middle of one, and the next start replays its log for as long as that took to write.
+STOP_SECS=300
+dc_down() { dc down --timeout "$STOP_SECS" "$@" >/dev/null 2>&1 || { sleep 3; dc down --timeout "$STOP_SECS" "$@" >/dev/null 2>&1; }; }
 # The same compose command, for a person to type in DEPLOY.
 dc_hint() {
   local cf; cf="$(compose_files)"
   printf '%s compose -p %s%s' "$ENGINE" "$PROJECT" "${cf:+ -f ${cf//:/ -f }}"
 }
 # The environment backup.sh needs to aim at this project with these compose files.
-backup_env() { local cf; cf="$(compose_files)"; env COMPOSE_PROJECT_NAME="$PROJECT" ${cf:+COMPOSE_FILE="$cf"} "$@"; }
+backup_env() { local cf; cf="$(compose_files)"; env COMPOSE_PROJECT_NAME="$PROJECT" ARENA_PG_STALL="$(stall_secs)" ARENA_PG_STOP_SECS="$STOP_SECS" ${cf:+COMPOSE_FILE="$cf"} "$@"; }
 env_hint() { local cf; cf="$(compose_files)"; printf 'COMPOSE_PROJECT_NAME=%s%s' "$PROJECT" "${cf:+ COMPOSE_FILE=$cf}"; }
 # backup.sh: the bundle's or a rollback's copy where one is set, else the one installed.
 BACKUP_SCRIPT=""
@@ -2443,10 +2454,207 @@ cmd_config() {
 }
 
 # ============================================================== start and check
+# ================================================== the database: its size, a long migration, recovery
+# A migration that rewrites a big table (8.13's stored generated columns on the knowledge tables) takes as long as the
+# disk needs to write the table again: minutes to hours. Nothing here has a fixed limit on it: the database is watched,
+# and only a database that shows no work for STALL (default 30 min) is given up on. Measured before anything is stopped.
+PG_USER=arena PG_DB=llmapp
+PG_DB_BYTES=0 PG_REWRITE_BYTES=0 PG_EST_SECS=0
+secs_of() { case "$1" in *s) echo "${1%s}" ;; *) echo $(( $1 * 60 )) ;; esac; }
+stall_secs() { secs_of "${STALL:-30}"; }
+pg_service() { dc config --services 2>/dev/null | grep -qx postgres; }
+pg_running() { container_rows | awk -F'|' '$1 == "postgres" && $3 == "running" { f = 1 } END { exit !f }'; }
+pg_q() {   # pg_q DATABASE SQL: the first line it answers; empty when it cannot be asked
+  dc exec -T postgres psql -X -qAt -U "$PG_USER" -d "$1" -c "$2" 2>/dev/null | head -n1
+}
+pg_db_bytes() { pg_q postgres "select coalesce(sum(pg_database_size(datname)), 0) from pg_database"; }
+pg_tables_bytes() {   # pg_tables_bytes TABLE...: their size with indexes and TOAST
+  local list="" t
+  for t in "$@"; do [[ "$t" =~ ^[a-z_][a-z0-9_]*$ ]] && list+="${list:+,}'$t'"; done
+  [[ -n "$list" ]] || { echo 0; return; }
+  pg_q "$PG_DB" "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in ($list)"
+}
+pg_history() { pg_q "$PG_DB" 'select count(*) || chr(124) || coalesce(max("MigrationId"), chr(45)) from "__EFMigrationsHistory"'; }
+# A string that changes while the database works: its log position, its size, the statements running and an index build's counters.
+pg_work() {
+  pg_q "$PG_DB" "select pg_current_wal_lsn() || chr(124) || (select coalesce(sum(pg_database_size(datname)), 0) from pg_database) || chr(124) || (select count(*) from pg_stat_activity where state = 'active' and pid <> pg_backend_pid() and datname = '$PG_DB' and query ~* '^[[:space:]]*(alter|create|reindex|cluster|vacuum)') || chr(124) || coalesce((select sum(coalesce(blocks_done, 0) + coalesce(tuples_done, 0)) from pg_stat_progress_create_index), 0)"
+}
+pg_busy() { local w; w="$(pg_work)"; w="$(cut -d'|' -f3 <<<"$w")"; echo "${w:-0}"; }
+mb_per_s() { echo "${ARENA_MIGRATION_MBPS:-40}"; }
+# The tables a release's migrations rewrite (deploy/migration-weight: SINCE | tables): those of every release after FROM.
+migration_tables() {   # migration_tables FROM -> table names; "*" when the bundle does not say
+  local f="$BUNDLE/deploy/migration-weight" since tables
+  [[ -f "$f" ]] || { echo '*'; return; }
+  while IFS='|' read -r since tables; do
+    since="${since//[[:space:]]/}"; [[ -z "$since" || "$since" == \#* ]] && continue
+    [[ "$(vercmp "$1" "$since")" == -1 ]] && printf '%s\n' $tables
+  done < "$f" | sort -u
+}
+# Measured before anything is stopped: how big the database is, what the migrations will rewrite, how long that takes
+# and the disk it needs (a copy of those tables and their indexes, and WAL: bounded at a checkpoint, unless it is archived).
+pg_preflight() {   # pg_preflight FROM
+  local from=$1 tables rw free need wal why="" data_fs backup_fs mbps est
+  step "the database: its size, and what the migrations will cost"
+  if ! pg_service; then note "the database is not this stack's (an external Postgres): its size and a long migration's time are not measured"; return 0; fi
+  if ! pg_running; then note "postgres is not running: its size is not measured (a long migration is watched all the same)"; return 0; fi
+  PG_DB_BYTES="$(pg_db_bytes)"
+  if ! [[ "$PG_DB_BYTES" =~ ^[0-9]+$ ]]; then PG_DB_BYTES=0; note "postgres did not answer a question about its size: not measured (a long migration is watched all the same)"; return 0; fi
+  tables="$(migration_tables "$from")"
+  if [[ "$tables" == '*' ]]; then PG_REWRITE_BYTES=$PG_DB_BYTES; why="this release does not say which tables its migrations rewrite: counted as all"
+  elif [[ -z "$tables" ]]; then PG_REWRITE_BYTES=0
+  else PG_REWRITE_BYTES="$(pg_tables_bytes $tables)"; [[ "$PG_REWRITE_BYTES" =~ ^[0-9]+$ ]] || PG_REWRITE_BYTES=0; fi
+  mbps="$(mb_per_s)"
+  PG_EST_SECS=$(( PG_REWRITE_BYTES / (mbps * 1048576) ))
+  ok "the databases hold $(human "$PG_DB_BYTES")"
+  if [[ $PG_REWRITE_BYTES -eq 0 ]]; then ok "the migrations of this release rewrite no big table: nothing long to wait for"
+  else
+    say "  the migrations rewrite $(echo $tables | tr ' ' ',' | sed 's/,/, /g') ($(human "$PG_REWRITE_BYTES")${why:+; $why}): about $(( PG_EST_SECS / 60 + 1 )) min at $mbps MB/s (a guess: ARENA_MIGRATION_MBPS=N is what this disk does)"
+    wal=1073741824; [[ ":$(compose_files):" == *":pitr.yml:"* ]] && wal=$PG_REWRITE_BYTES
+    need=$(( PG_REWRITE_BYTES + PG_REWRITE_BYTES * 3 / 10 + wal ))
+    free="$(free_kb "$(existing_parent "${DATA_DIR:-$DIR}/postgres")")"
+    if [[ -n "$free" ]]; then
+      # The dumps this upgrade takes (the backup before, and a rollback's own) sit on the same disk when BACKUP_DIR is there.
+      data_fs="$(stat -c %d "$(existing_parent "${DATA_DIR:-$DIR}/postgres")" 2>/dev/null)"; backup_fs="$(stat -c %d "$(existing_parent "$BACKUP_DIR")" 2>/dev/null)"
+      [[ -n "$data_fs" && "$data_fs" == "$backup_fs" ]] && need=$(( need + PG_DB_BYTES * 2 / 3 ))
+      if [[ $(( free * 1024 )) -lt $need ]]; then
+        if [[ $SKIP_REQ -eq 1 ]]; then note "only $(human $((free * 1024))) free where the database lives; the migration needs about $(human "$need") (a copy of what it rewrites, WAL, the dumps): going on (--skip-requirements)"
+        else refuse "only $(human $((free * 1024))) free where the database lives; the migration needs about $(human "$need") (a copy of what it rewrites$([[ $wal -gt 1073741824 ]] && echo ", its archived WAL")$([[ -n "$data_fs" && "$data_fs" == "$backup_fs" ]] && echo ", the dumps"), room to finish): make room, or --skip-requirements; nothing was changed"; fi
+      elif [[ $(( free * 1024 )) -lt $(( need * 5 / 4 )) ]]; then note "$(human $((free * 1024))) free where the database lives, and the migration needs about $(human "$need"): tight"
+      else ok "$(human $((free * 1024))) free where the database lives, for about $(human "$need") the migration needs"; fi
+    fi
+  fi
+  # Scaled, unless the operator chose: the wait for the stack to be healthy, and a stop's grace.
+  est=$(( PG_EST_SECS * 2 + 600 ))
+  if [[ $TIMEOUT_SET -eq 0 && $est -gt $(secs_of "$TIMEOUT") ]]; then TIMEOUT="${est}s"; ok "the wait for the stack to be healthy: $(( est / 60 )) min (scaled to the database; --timeout sets it)"; fi
+  STOP_SECS=$(( 300 + PG_DB_BYTES / (200 * 1048576) )); [[ $STOP_SECS -gt 1800 ]] && STOP_SECS=1800
+}
+# Postgres up and accepting connections (over TCP: the temporary server a first start runs listens on its socket only),
+# however long its recovery takes: waited for while its log moves, given up on after STALL without a line of it.
+pg_ready_wait() {   # pg_ready_wait WHAT -> 0 when it answers
+  local what=$1 start now last prev="" sig line st shown=0 stall
+  stall="$(stall_secs)"; start=$(date +%s); last=$start
+  if ! pg_running; then
+    dc up -d --no-build --pull never postgres >> "$STATE/up.log" 2>&1 || { tail -n 10 "$STATE/up.log" | sed 's/^/    /'; bad "starting postgres failed"; return 1; }
+  fi
+  while :; do
+    now=$(date +%s)
+    if dc exec -T postgres pg_isready -h 127.0.0.1 -U "$PG_USER" -d postgres >/dev/null 2>&1; then
+      ok "postgres accepts connections ($what$([[ $((now - start)) -ge 3 ]] && echo ", after $((now - start)) s"))"; return 0
+    fi
+    st="$(container_rows | awk -F'|' '$1 == "postgres" { print $3 }' | head -n1)"
+    # Its own log without our probes' refusals (each logs a line of its own): what it writes while it recovers.
+    line="$(dc logs --no-color --tail 40 postgres 2>/dev/null | grep -v -e FATAL -e 'starting up' -e 'in recovery mode' | tail -n1 | sed -E 's/^[0-9-]+ [0-9:.]+ [A-Z]+ \[[0-9]+\] //')"
+    if [[ "$st" != running && "$st" != restarting && "$st" != created ]]; then
+      dc logs --no-color --tail 15 postgres 2>/dev/null | sed 's/^/    /'
+      bad "postgres is $st${st:+, not running}: its log is above"; return 1
+    fi
+    sig="$st|$line"
+    if [[ "$sig" != "$prev" ]]; then prev=$sig; last=$now; fi
+    if [[ $((now - last)) -ge $stall ]]; then
+      bad "postgres shows no sign of work for $((stall / 60)) min $((stall % 60)) s (its last line: ${line:-none}); --stall or ARENA_UPGRADE_STALL waits longer"; return 1
+    fi
+    if [[ $((now - shown)) -ge 30 ]]; then say "  postgres is not accepting connections yet ($((now - start)) s; it is $st${line:+: ${line:0:140}})"; shown=$now; fi
+    sleep $(( stall < 30 ? 1 : 3 ))
+  done
+}
+# What a cut-off migration leaves in the database: its statement, still running, until the server notices the client went.
+# Ended with care: only this database's ALTER, CREATE, REINDEX, CLUSTER or VACUUM, and its transaction rolls back whole.
+pg_abort_backends() {
+  local n w=0 stall
+  n="$(pg_busy)"; [[ "$n" =~ ^[0-9]+$ && $n -gt 0 ]] || return 0
+  stall="$(stall_secs)"
+  note "$n statement(s) of a migration still run in the database: ended (each is one transaction, so it rolls back whole and nothing stays half done)"
+  pg_q postgres "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = '$PG_DB' and pid <> pg_backend_pid() and state = 'active' and query ~* '^[[:space:]]*(alter|create|reindex|cluster|vacuum)'" >/dev/null
+  while [[ "$(pg_busy)" =~ ^[1-9] && $w -lt $stall ]]; do sleep 2; w=$((w + 2)); done
+  [[ "$(pg_busy)" =~ ^[1-9] ]] && { bad "a statement of the migration still runs after $w s"; return 1; }
+  ok "nothing of the migration runs any more"
+}
+# Watches the database while it works: PID is the migration (a process of this run), or empty to wait for one a cut-off
+# run left. Prints how it goes; returns 1 when the database shows no work for STALL.
+watch_db() {   # watch_db WHAT PID
+  local what=$1 pid=$2 t0 now last shown sig prev="" stall size0="" size busy w
+  t0=$(date +%s); last=$t0; shown=$t0; stall="$(stall_secs)"
+  while :; do
+    if [[ -n "$pid" ]]; then kill -0 "$pid" 2>/dev/null || return 0
+    else [[ "$(pg_busy)" =~ ^[1-9] ]] || return 0; fi
+    now=$(date +%s)
+    w="$(pg_work)"; sig="${w:-no-answer}"
+    # The database is not answering questions: the migration's own output is all there is to go by.
+    [[ -z "$w" ]] && sig="no-answer|$(stat -c %s "$STATE/migrate.log" 2>/dev/null)"
+    if [[ "$sig" != "$prev" ]]; then prev=$sig; last=$now; fi
+    if [[ -n "$w" ]]; then size="$(cut -d'|' -f2 <<<"$w")"; busy="$(cut -d'|' -f3 <<<"$w")"; [[ -z "$size0" ]] && size0=$size; fi
+    if [[ $((now - last)) -ge $stall ]]; then
+      bad "$what: the database shows no work for $((stall / 60)) min $((stall % 60)) s (no log written, no growth, no index built); --stall or ARENA_UPGRADE_STALL waits longer"
+      return 1
+    fi
+    if [[ $((now - shown)) -ge 30 ]]; then
+      shown=$now
+      say "  $what: $(( (now - t0) / 60 )) min $(( (now - t0) % 60 )) s$([[ -n "$w" ]] && echo ", $busy statement(s) running, the databases $(human "$size") ($(human $(( size - size0 ))) more than at the start)")$([[ $PG_EST_SECS -gt 0 ]] && echo "; about $(( PG_EST_SECS / 60 + 1 )) min were expected, a guess that no limit rests on")"
+    fi
+    sleep $(( stall < 30 ? 1 : 5 ))
+  done
+}
+# The migrations, run before the services start, in a container of the app's image that does nothing else: no time
+# limit, watched; the services that stay up are not the ones that migrate. Nothing here needs the new app to be healthy.
+migrate_database() {
+  local name="${PROJECT}-migrate" pid rc t0 before after
+  step "the database: migrations (no time limit while it shows work)"
+  if pg_service; then
+    pg_ready_wait "before the migrations" || return 1
+    before="$(pg_history)"
+    [[ -n "$(marker_get hist-before)" || -z "$before" ]] || marker_set hist-before "$before"
+    # A statement an earlier, cut-off run left is waited for first (it commits, or the server ends it).
+    if [[ "$(pg_busy)" =~ ^[1-9] ]]; then
+      note "a migration of a cut-off run is still running in the database: waited for"
+      watch_db "that migration" "" || { pg_abort_backends; return 1; }
+    fi
+  else note "the database is not this stack's: migrated, but not watched"; fi
+  E rm -f "$name" >/dev/null 2>&1 || :
+  t0=$(date +%s)
+  ( dc run --rm --no-deps -T --name "$name" app dotnet Llm.Api.dll migrate > "$STATE/migrate.log" 2>&1 ) &
+  pid=$!
+  if pg_service; then
+    if ! watch_db "migrating" "$pid"; then
+      E rm -f "$name" >/dev/null 2>&1 || :; kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+      pg_abort_backends
+      migration_state_clean
+      return 1
+    fi
+  fi
+  wait "$pid"; rc=$?
+  if [[ $rc -ne 0 ]]; then
+    tail -n 15 "$STATE/migrate.log" | sed 's/^/    /'
+    bad "the migrations failed (exit $rc; the log: $STATE/migrate.log)"
+    pg_service && { pg_abort_backends; migration_state_clean; }
+    return 1
+  fi
+  after="$(pg_history)"
+  ok "migrated in $(( $(date +%s) - t0 )) s${after:+ ($(cut -d'|' -f1 <<<"$after") applied; the last: $(cut -d'|' -f2 <<<"$after"))}"
+}
+# After a failed migration: nothing was committed and nothing runs, so the data is what the backup holds (the rollback
+# then restores nothing, as nothing was changed).
+migration_state_clean() {
+  local was now
+  was="$(marker_get hist-before)"; now="$(pg_history)"
+  if [[ -n "$was" && "$now" == "$was" && ! "$(pg_busy)" =~ ^[1-9] ]]; then
+    marker_set migration-clean 1
+    note "no migration was committed (still $(cut -d'|' -f1 <<<"$now"), the last $(cut -d'|' -f2 <<<"$now")): the data is as the backup holds it"
+  else marker_set migration-clean 0; fi
+}
+# A rollback waits at least twice as long as the upgrade did, and as the database needs to start: never the limit that stopped it.
+rollback_wait() {
+  local cur floor scaled
+  cur=$(secs_of "$TIMEOUT"); floor="${ARENA_ROLLBACK_FLOOR:-900}"
+  scaled=$(( floor + PG_DB_BYTES / (50 * 1048576) ))
+  [[ $((cur * 2)) -gt $scaled ]] && scaled=$((cur * 2))
+  echo "${scaled}s"
+}
 start_stack() {
   local svc img ref id stale=()
   step "starting $PROJECT ($ENGINE compose up; nothing pulled or built)"
   images_present || return 1
+  # The database first, and waited for as long as its recovery takes: compose stops a start whose database turns unhealthy.
+  if pg_service; then pg_ready_wait "before the services" || return 1; fi
   dc up -d --no-build --pull never --remove-orphans > "$STATE/up.log" 2>&1 || { tail -n 20 "$STATE/up.log" | sed 's/^/    /'; bad "$ENGINE compose up failed"; return 1; }
   # A container left on an image its reference no longer names: compose keeps one whose image has the same content under
   # another id (a release's unchanged image, packed again), and the versions are checked by id. It is made again from it.
@@ -3256,27 +3464,48 @@ restore_files() {
 # already). Without that backup nothing is restored over the data. Recorded in the marker first:
 # a rollback cut off is finished when upgrade runs again, never taken for the upgrade.
 rollback() {   # rollback STARTED -> 0 when FROM runs again
-  local started=$1 ref id tag rc=0 out
+  local started=$1 ref id tag rc=0 out skip_data=0
   step "rolling back to $FROM"
   marker_set rolling-back 1 started "$started"
+  load_pg_scale
+  # Whatever failed before, this is not bound by the limit that stopped the upgrade: its own wait, its own stop grace.
+  # Nothing was committed by a migration that failed, and the new app never served: FROM runs on the very data the
+  # backup holds, and nothing is restored over it (a restore of a big database is the longest, riskiest step there is).
+  if [[ $started -eq 1 && "$(marker_get migration-clean)" == 1 && "$(marker_get served)" != 1 && "$(marker_get restored)" != 1 ]]; then
+    skip_data=1
+    note "the migration committed nothing and the new release never served: the data is as the backup holds it, nothing is restored"
+  fi
   # Once the new release had started, it goes, and the data it has is backed up with the files
   # and .env that open it, before anything is put back; before that, FROM still runs on what it had.
-  if [[ $started -eq 1 ]]; then
-    dc_down --remove-orphans
-    maint_remove_container
-    [[ -n "$BACKUP" && -d "$BACKUP" ]] || { bad "no backup to restore (${BACKUP:-none})"; return 1; }
+  if [[ $started -eq 1 && $skip_data -eq 0 ]]; then
+    [[ -n "$BACKUP" && -d "$BACKUP" ]] || { dc_down --remove-orphans; maint_remove_container; bad "no backup to restore (${BACKUP:-none})"; return 1; }
     if [[ "$(marker_get kept)" != 1 ]]; then
       say "  a backup of the data as it is now, before the restore replaces it"
+      # The database up and recovered, its half-done migration ended: a dump of it, not an archive of a data folder
+      # a killed server left (with the rewrite's half-written files in it, the largest copy there could be).
+      if pg_service; then
+        stop_writers
+        pg_ready_wait "for the backup of the data as it is" && pg_abort_backends || note "postgres is not answering: its data folder is archived as it is"
+      fi
       out="$SNAP/data-before-rollback.log"
       if backup_sh --out "$SNAP/data-before-rollback" > "$out" 2>&1; then
         marker_set kept 1
         ok "the data as it was: $SNAP/data-before-rollback"
+      elif [[ "$(marker_get served)" != 1 ]]; then
+        # The new app never started: what the database holds beyond the backup is a migration that did not finish.
+        tail -n 5 "$out" | sed 's/^/    /'
+        note "that backup failed (disk full?), and the new release never served: nothing was written but the migration that did not finish, which the backup before it does not need; going on"
+        marker_set kept 1
       else
         tail -n 5 "$out" | sed 's/^/    /'
         bad "that backup failed (disk full?): nothing is put back or restored over the data, which would be lost"
         return 1
       fi
     fi
+  fi
+  if [[ $started -eq 1 ]]; then
+    dc_down --remove-orphans
+    maint_remove_container
   fi
   restore_files || return 1
   uncarry_data || return 1
@@ -3285,16 +3514,25 @@ rollback() {   # rollback STARTED -> 0 when FROM runs again
     E tag "$tag" "$ref" >/dev/null 2>&1 || { bad "the old image of $ref ($tag) is gone"; rc=1; }
   done < "$SNAP/IMAGES"
   ok "$FROM's images tagged back"
-  if [[ $started -eq 1 ]]; then
-    backup_sh --restore --from "$BACKUP" --yes || { bad "restoring $BACKUP failed"; return 1; }
+  if [[ $started -eq 1 && $skip_data -eq 0 ]]; then
+    backup_sh --restore --from "$BACKUP" --yes || { bad "restoring $BACKUP failed (run the same upgrade again: the restore starts over from the backup)"; return 1; }
     ok "the data from $BACKUP"
   fi
   start_stack || return 1
+  local rb_wait; rb_wait="$(rollback_wait)"
+  local TIMEOUT=$rb_wait
   wait_healthy || return 1
   local v; read_settings; v="$(answer_until "$FROM" app_version)"
   if [[ -n "$v" && "$v" != "$FROM" ]]; then bad "the app says $v after the rollback, not $FROM"; return 1; fi
   ok "$FROM runs again${v:+ (the app says $v)}"
   return $rc
+}
+# The database's size at the upgrade (the marker's, or the rollback point's): the rollback's waits and stops scale with it.
+load_pg_scale() {
+  local b
+  b="$(marker_get dbbytes)"; [[ "$b" =~ ^[0-9]+$ ]] || b="$(sed -n 's/^dbbytes=//p' "$SNAP/info" 2>/dev/null)"
+  [[ "$b" =~ ^[0-9]+$ ]] && PG_DB_BYTES=$b
+  STOP_SECS=$(( 300 + PG_DB_BYTES / (200 * 1048576) )); [[ $STOP_SECS -gt 1800 ]] && STOP_SECS=1800
 }
 # What to type when the rollback failed too.
 by_hand() {
@@ -3377,6 +3615,9 @@ finish_rollback() {
   lock; start_log
   [[ -f "$SNAP/deploy.tar" && -f "$SNAP/IMAGES" ]] || die "the rollback copy is not in $SNAP: put $FROM back by hand (docs/deployment.md, Upgrades)" 5
   BACKUP_SCRIPT="$SNAP/backup.sh"
+  # This release's restore, whatever wrote the rollback point: the one in it may be the one that failed (a restore that
+  # waited a fixed two minutes for Postgres, and called a lost connection done).
+  [[ -f "$BUNDLE/deploy/scripts/backup.sh" ]] && cp -p "$BUNDLE/deploy/scripts/backup.sh" "$BACKUP_SCRIPT" 2>/dev/null
   [[ -f "$BACKUP_SCRIPT" ]] || BACKUP_SCRIPT=""
   run_rollback "$started"
 }
@@ -3447,6 +3688,9 @@ rollback_cut_off() {
   lock; start_log
   [[ -f "$SNAP/deploy.tar" && -f "$SNAP/IMAGES" ]] || die "the rollback copy is not in $SNAP: put $FROM back by hand (docs/deployment.md, Upgrades)" 5
   BACKUP_SCRIPT="$SNAP/backup.sh"
+  # This release's restore, whatever wrote the rollback point: the one in it may be the one that failed (a restore that
+  # waited a fixed two minutes for Postgres, and called a lost connection done).
+  [[ -f "$BUNDLE/deploy/scripts/backup.sh" ]] && cp -p "$BUNDLE/deploy/scripts/backup.sh" "$BACKUP_SCRIPT" 2>/dev/null
   [[ -f "$BACKUP_SCRIPT" ]] || BACKUP_SCRIPT=""
   # The images the cut-off run loaded stay on the host (an upgrade again finds them): remove knows them.
   record_images
@@ -3563,7 +3807,8 @@ cmd_upgrade() {
     place_models plan
     fill_audio plan
     ensure_cert plan
-    would "start $BVERSION (the app and core-intel migrate their data as they start), wait until every service is healthy, check every service's version"
+    would "measure the database (its size, the tables the migrations rewrite, the disk it needs) and refuse before anything is stopped when the disk is too small"
+    would "migrate the database before the services start (no time limit while it shows work; --stall MIN for how long it may show none), then start $BVERSION (core-intel migrates its data as it starts), wait until every service is healthy, check every service's version"
     drop_litellm_db plan "$FROM"
     would "on a failure: roll back by itself to $FROM (its files, its images, and the data from the backup, the data as it is kept first)"
     return 0
@@ -3578,6 +3823,7 @@ cmd_upgrade() {
   if [[ -f "$MARKER" ]]; then
     BACKUP="$(marker_get backup)"; started="$(marker_get started)"; started="${started:-0}"
     EXCUSED="$(marker_get excused)"
+    load_pg_scale
     note "carrying on the upgrade from $FROM that was interrupted: ${BACKUP:+its backup $BACKUP, }its rollback copy $SNAP"
     [[ -f "$SNAP/deploy.tar" && -f "$SNAP/IMAGES" ]] || die "the interrupted upgrade's rollback copy is not in $SNAP"
     if [[ -n "$TAKEOVER" ]]; then
@@ -3596,6 +3842,8 @@ cmd_upgrade() {
     fi
     if [[ -n "$free" && $free -lt $need ]]; then note "$(human $((free * 1024))) free in $BACKUP_DIR for volumes of $(human $((need * 1024))): tight, if they do not compress"
     else ok "$(human $(( ${free:-0} * 1024 ))) free in $BACKUP_DIR, for volumes of $(human $((need * 1024)))"; fi
+    # Measured before anything is stopped or written: a disk too small for the migration refuses here, nothing changed.
+    pg_preflight "$FROM"
     step "a rollback point"
     mkdir -p "$SNAP" && chmod 700 "$STATE/rollback" "$SNAP" || die "cannot write $SNAP"
     rm -f "$SNAP/added" "$SNAP/env-added" "$SNAP/env-changed" "$SNAP/env-carried" "$SNAP/env-sha" "$SNAP/reapply" "$SNAP/kept" "$SNAP/beside" "$SNAP/info"
@@ -3604,7 +3852,7 @@ cmd_upgrade() {
     snapshot_deploy
     EXCUSED="$(not_up_now)"
     [[ -n "$EXCUSED" ]] && note "not up before the upgrade: $EXCUSED(the upgrade does not wait for them)"
-    marker_set from "$FROM" to "$BVERSION" backup "" started 0 excused "$EXCUSED"
+    marker_set from "$FROM" to "$BVERSION" backup "" started 0 excused "$EXCUSED" dbbytes "$PG_DB_BYTES" hist-before "" migration-clean 0 served 0 restored 0
     [[ $NO_ROLLBACK -eq 1 ]] && marker_set norollback 1
   fi
   state_set status upgrading target "$BVERSION"
@@ -3625,7 +3873,7 @@ cmd_upgrade() {
       BACKUP="$(ls -1d "$BACKUP_DIR"/20[0-9][0-9]-*_* 2>/dev/null | grep -v '\.part$' | sort | tail -n1)"
       [[ -n "$BACKUP" && "$(cat "$BACKUP/RESULT" 2>/dev/null)" == ok ]] || { bad "the backup did not finish ok${BACKUP:+: $BACKUP}"; return 1; }
       marker_set backup "$BACKUP"
-      printf 'from=%s\nto=%s\nbackup=%s\nwhen=%s\n' "$FROM" "$BVERSION" "$BACKUP" "$(date '+%Y-%m-%d %H:%M:%S')" > "$SNAP/info"
+      printf 'from=%s\nto=%s\nbackup=%s\nwhen=%s\ndbbytes=%s\n' "$FROM" "$BVERSION" "$BACKUP" "$(date '+%Y-%m-%d %H:%M:%S')" "$PG_DB_BYTES" > "$SNAP/info"
       ok "backup: $BACKUP"
       note "a rollback (by itself on a failure, or upgrade --rollback later) puts back $FROM's images, the files this upgrade changes and the data of this backup; what is written after it is kept in a backup of its own first"
     fi
@@ -3668,8 +3916,12 @@ cmd_upgrade() {
       maint_remove_container
       backup_sh --restore --from "$FROM_BACKUP" --yes || { bad "restoring $FROM_BACKUP failed"; return 1; }
       carry_restored || return 1
+      marker_set restored 1
     fi
     maint_auto_on "Arena is being upgraded and will be back soon."
+    # The database migrated on its own first, watched: the new app then finds nothing to do as it starts.
+    migrate_database || return 1
+    marker_set served 1
     start_stack || return 1
     fix_started
     remove_off_containers do

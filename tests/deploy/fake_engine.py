@@ -19,6 +19,8 @@ make with small fake files, so they run with no container engine at all.
     FAKE_STANZA_FAIL  pgBackRest's stanza-create fails, saying what a stanza of another cluster's does
     FAKE_REQUIRED_ENV keys `compose config` needs a value for, as the compose file's ${KEY:?} (from --env-file, else .env)
 
+    FAKE_DB           a JSON file: a fake Postgres for the database watching of installer.sh and backup.sh (fake_db below)
+
 (With FAKE_STATE, compose config reads the compose files themselves, below.)
 
 With FAKE_STATE (a JSON file) docker (or FAKE_STATE_ENGINE) keeps a store, for installer.sh: images by
@@ -541,6 +543,122 @@ def compose(st: Store, args: list[str], project: str) -> int:
     return 0
 
 
+def fake_db(args: list[str]):
+    """
+    A Postgres that answers installer.sh's questions (FAKE_DB, a JSON file the test writes and reads):
+      bytes, rewrite_bytes   the databases' size, and that of the tables the migrations rewrite
+      history, history_after "COUNT|LAST" of __EFMigrationsHistory before, and after a migration that committed
+      migrate                {"seconds": S, "result": ok|fail|stall, "commits": bool}: `app ... migrate` runs S seconds; a
+                             stall writes nothing and moves nothing (WAL position, size), as a hung statement does
+      recovery               seconds Postgres answers "starting up" after a start (its log moves; "recovery_stall": it does not)
+      restore_failures       how many times the next restore's psql loses its connection
+      leftover_seconds       a statement of a cut-off migration that runs this long, until ended
+    State in the same file: backend_until, mig_started, mig_killed, pg_started, running.
+    Returns None for what is not its to answer (the store goes on with it).
+    """
+    path = os.environ["FAKE_DB"]
+    with open(path) as f:
+        db = json.load(f)
+    now = time.time()
+
+    def save():
+        with open(path, "w") as f:
+            json.dump(db, f)
+
+    def migrating() -> bool:
+        return bool(db.get("backend_until", 0) > now)
+
+    if args[:1] == ["rm"] and args[-1].endswith("-migrate"):
+        db["mig_killed"] = True
+        save()
+        return 0
+    if args[:1] != ["compose"]:
+        return None
+    verbs = [a for a in args if a in ("exec", "run", "logs", "up", "stop", "down")]
+    verb = verbs[0] if verbs else ""
+    if verb in ("up", "stop", "down"):
+        named = [x for x in args[args.index(verb) + 1:] if not x.startswith("-") and not x.isdigit() and x != "never"]
+        if not named or "postgres" in named:
+            if verb == "up":
+                if not db.get("running", True) or "pg_started" not in db:
+                    db["pg_started"] = now
+                db["running"] = True
+            else:
+                db["running"] = False
+            save()
+        return None
+    in_recovery = now < db.get("pg_started", 0) + db.get("recovery", 0)
+    if verb == "logs":
+        if in_recovery:
+            n = 0 if db.get("recovery_stall") else int((now - db["pg_started"]) * 10)
+            print(f"2026-12-25 10:00:00.000 UTC [1] LOG:  redo in progress, elapsed time: {n}.00 s, current LSN: 0/{n}")
+            print("2026-12-25 10:00:00.100 UTC [77] FATAL:  the database system is starting up")
+        return 0
+    if verb == "run" and "migrate" in args:
+        m = db.get("migrate", {"seconds": 0, "result": "ok", "commits": True})
+        db["mig_started"] = now
+        db["mig_killed"] = False
+        db["backend_until"] = now + m["seconds"] + 600 if m["result"] == "stall" else now + m["seconds"]
+        save()
+        end = now + m["seconds"]
+        while time.time() < end:
+            time.sleep(0.1)
+            with open(path) as f:
+                if json.load(f).get("mig_killed"):
+                    print("killed", file=sys.stderr)
+                    return 137
+        with open(path) as f:
+            db = json.load(f)
+        if db.get("mig_killed"):
+            return 137
+        if m["result"] == "ok":
+            db["backend_until"] = 0
+            db["migrated"] = True
+        elif m["result"] == "fail":
+            db["backend_until"] = 0
+            db["migrated"] = bool(m.get("commits"))
+            print("migrate: PostgresException: 53100: could not extend file: No space left on device", file=sys.stderr)
+            save()
+            return 1
+        save()
+        return 0 if m["result"] != "stall" else 1
+    if verb == "exec" and "postgres" in args:
+        rest = args[args.index("postgres") + 1:]
+        if rest[:1] == ["pg_isready"]:
+            return 1 if in_recovery or not db.get("running", True) else 0
+        if rest[:1] == ["psql"]:
+            if "-c" not in rest:
+                sys.stdin.buffer.read()
+                if db.get("restore_failures", 0) > 0:
+                    db["restore_failures"] -= 1
+                    save()
+                    print("psql: error: connection to server was lost", file=sys.stderr)
+                    return 2
+                return 0
+            sql = rest[rest.index("-c") + 1]
+            if "pg_terminate_backend" in sql:
+                n = 1 if migrating() else 0
+                db["backend_until"] = 0
+                db["mig_killed"] = True
+                save()
+                print(n)
+            elif "pg_current_wal_lsn" in sql:
+                busy = 1 if migrating() else 0
+                moving = busy and not (db.get("migrate", {}).get("result") == "stall" and db.get("mig_started"))
+                pos = int((now - db.get("mig_started", now)) * 1000) if moving else 0
+                print(f"0/{pos}|{db.get('bytes', 0) + pos}|{busy}|0")
+            elif "__EFMigrationsHistory" in sql:
+                print(db.get("history_after") if db.get("migrated") else db.get("history", "10|20261101000000_Before"))
+            elif "pg_total_relation_size" in sql:
+                print(db.get("rewrite_bytes", 0))
+            elif "pg_database_size" in sql:
+                print(db.get("bytes", 0))
+            elif "pg_tables" in sql:
+                print(db.get("tables", 5))
+            return 0
+    return None
+
+
 def main() -> int:
     args = sys.argv[1:]
     with open(os.environ["FAKE_LOG"], "a") as log:
@@ -551,6 +669,10 @@ def main() -> int:
             clog.write(json.dumps({"args": args, "files": os.environ.get("COMPOSE_FILE") or env_compose_file()}) + "\n")
     if not args:
         return 0
+    if os.environ.get("FAKE_DB"):
+        rc = fake_db(args)
+        if rc is not None:
+            return rc
     if os.environ.get("FAKE_STANZA_FAIL") and "stanza-create" in args:
         print("P00   INFO: stanza-create command begin\nP00  ERROR: [028]: backup and archive info files exist but do not match the database", file=sys.stderr)
         return 28

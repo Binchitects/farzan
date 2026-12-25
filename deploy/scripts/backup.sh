@@ -574,6 +574,20 @@ if [[ $ACTION == restore ]]; then
 
   if [[ -f "$FROM/postgres.sql.gz" ]]; then
     say "==> the databases"
+    # Postgres up, over TCP (the temporary server a first start runs listens on its socket only, and is shut down
+    # when its setup is done: a restore into it is lost), however long its start takes: waited for while its log moves,
+    # given up on after ARENA_PG_STALL seconds (default 30 min) without a new line.
+    pg_wait() {
+      local stall="${ARENA_PG_STALL:-1800}" last=$SECONDS prev="" line
+      while :; do
+        "$ENGINE" compose exec -T postgres pg_isready -h 127.0.0.1 -U "$PG_USER" -d postgres >/dev/null 2>&1 && return 0
+        line="$("$ENGINE" compose logs --no-color --tail 40 postgres 2>/dev/null | grep -v -e FATAL -e 'starting up' -e 'in recovery mode' | tail -n1)"
+        line="${line#* UTC \[*\] }"
+        if [[ "$line" != "$prev" ]]; then prev=$line; last=$SECONDS; fi
+        (( SECONDS - last >= stall )) && return 1
+        sleep 2
+      done
+    }
     "$ENGINE" run --rm --pull never --network none --label arena.helper=1 -v "${PROJECT}_postgres:/target" "$HELPER" sh -c "find /target -mindepth 1 -delete"
     # With pitr.yml, Postgres archives its WAL through pgBackRest, whose stanza is the old cluster's: a restore makes a new
     # one, pgBackRest refuses its WAL, and its archiver brought Postgres down half way through. Restored without pitr.yml
@@ -586,11 +600,18 @@ if [[ $ACTION == restore ]]; then
     fi
     "$ENGINE" compose up -d --no-build --pull never postgres >/dev/null 2>&1 || die "postgres did not start"
     # Through compose: the project's own postgres, whatever the project is called.
-    for _ in $(seq 1 60); do "$ENGINE" compose exec -T postgres pg_isready -U "$PG_USER" -d postgres >/dev/null 2>&1 && break; sleep 2; done
-    sleep 3
-    zcat "$FROM/postgres.sql.gz" | "$ENGINE" compose exec -T postgres psql -q -U "$PG_USER" -d postgres >/dev/null 2>"$FROM/.restore-psql.log" \
-      || say "  psql reported errors; see $FROM/.restore-psql.log"
-    "$ENGINE" compose stop postgres >/dev/null 2>&1
+    pg_wait || die "postgres did not come up in the emptied data folder (its log: $ENGINE compose logs postgres): run the restore again, it starts from an empty folder"
+    zcat "$FROM/postgres.sql.gz" | "$ENGINE" compose exec -T postgres psql -q -U "$PG_USER" -d postgres >/dev/null 2>"$FROM/.restore-psql.log"
+    rcs=("${PIPESTATUS[@]}")
+    # SQL errors are not fatal (the dump's roles exist already in a new cluster: psql goes on and exits 0); a connection
+    # that went away half way, or a dump that cannot be read, is: the data is not all there, and the restore is not done.
+    if (( rcs[0] != 0 || rcs[1] != 0 )); then
+      die "restoring postgres failed (reading the dump: ${rcs[0]}, psql: ${rcs[1]}; see $FROM/.restore-psql.log): the data folder is part way, and the restore run again starts it over from empty"
+    fi
+    tables="$("$ENGINE" compose exec -T postgres psql -X -qAt -U "$PG_USER" -d llmapp -c "select count(*) from pg_tables where schemaname = 'public'" 2>/dev/null | head -n1)"
+    [[ "$tables" == 0 ]] && die "restoring postgres ended with no tables in the app's database (see $FROM/.restore-psql.log): run the restore again"
+    # A stop that gives it time to write its checkpoint after a big load: killed, the next start replays the whole load.
+    "$ENGINE" compose stop -t "${ARENA_PG_STOP_SECS:-600}" postgres >/dev/null 2>&1
     say "  restored  postgres (people, chats, keys, credit, the ledger)"
     if [[ $PITR -eq 1 ]]; then
       # The archive of the cluster before is kept beside, never removed: its backups restore that cluster.
@@ -604,7 +625,7 @@ if [[ $ACTION == restore ]]; then
       fi
       COMPOSE_FILE="$CF_NOW"; export COMPOSE_FILE
       "$ENGINE" compose up -d --no-build --pull never postgres >/dev/null 2>&1 || die "postgres did not start with pitr.yml"
-      for _ in $(seq 1 60); do "$ENGINE" compose exec -T postgres pg_isready -U "$PG_USER" -d postgres >/dev/null 2>&1 && break; sleep 2; done
+      pg_wait || die "postgres did not come up with pitr.yml"
       "$ENGINE" compose exec -T -u root postgres chown postgres:postgres /pgbackrest >/dev/null 2>&1
       if why="$("$ENGINE" compose exec -T -u postgres postgres pgbackrest --stanza=arena stanza-create 2>&1)"; then
         say "  pgBackRest: a new stanza for the restored cluster (take a full backup: backup.sh --pitr full)"
@@ -613,7 +634,7 @@ if [[ $ACTION == restore ]]; then
         grep -E 'ERROR|HINT|[Ee]rror' <<<"$why" | head -n 4 | sed 's/^/    /'
         say "    put that right (its log: /var/log/pgbackrest in the postgres container), then: backup.sh --pitr full"
       fi
-      "$ENGINE" compose stop postgres >/dev/null 2>&1
+      "$ENGINE" compose stop -t "${ARENA_PG_STOP_SECS:-600}" postgres >/dev/null 2>&1
     fi
   fi
   # The files are not the ones the last backup listed: the next backup is a full one.

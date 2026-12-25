@@ -1371,6 +1371,16 @@ terminal, and left off unattended, named with the `repair --with` that turns it
 on. `--with` and `--without` change them in the same run, and a rollback puts
 back the list there was.
 
+0. **The database is measured** before anything is stopped or written:
+   its size, the size of the tables the release's migrations rewrite
+   (`deploy/migration-weight` lists them: 8.13's full-text columns rewrite the
+   knowledge tables), an estimate of the time (at 40 MB/s, which
+   `ARENA_MIGRATION_MBPS` corrects to what the disk does) and of the disk it
+   needs (a copy of those tables with their indexes, WAL, and the dumps when the
+   backups are on the same disk). A disk too small refuses here with exit 3
+   (`--skip-requirements` goes on), nothing changed. Without `--timeout`, the
+   wait for the stack is scaled to the estimate. An external Postgres is not
+   measured and not watched.
 1. **A rollback point.** The images the stack runs are tagged
    `arena-rollback:5.2.0-...` and `deploy/` is copied.
 2. **The new images load** while the old release still serves: the longest
@@ -1395,8 +1405,22 @@ back the list there was.
    change is listed. `.env` gets each new key with its default (a new secret is
    generated), listed; nothing is removed, and the keys the release no longer
    reads are named.
-5. **The new release starts.** The app and Core Intel migrate their data as they
-   start. Every service must be up and healthy (one that was down before the
+5. **The database is migrated, then the new release starts.** The migrations
+   run in a container of the new app's image (`dotnet Llm.Api.dll migrate`)
+   before any service starts, with no time limit of their own (Npgsql's 30
+   seconds a command, which no table rewrite fits in, is gone): the installer
+   watches the database instead (its log position, its size, the statements
+   running, an index build's counters), prints how it goes every 30 seconds, and
+   gives up only when it shows no work for `--stall` (30 minutes by default;
+   `ARENA_UPGRADE_STALL` in the environment). It then ends the migration's
+   statement (one transaction: it rolls back whole), and if no migration was
+   committed the rollback restores nothing, as the data is what the backup
+   holds. A migration of a cut-off run still running is waited for. Postgres is
+   started on its own first and waited for over TCP for as long as its log moves
+   (a recovery after a big migration was cut off takes minutes), and a stop gives
+   it time to checkpoint (`--timeout` of `docker stop`: 5 minutes, more for a
+   big database) instead of the engine's 10 seconds. Then the stack starts: Core
+   Intel migrates its data as it starts. Every service must be up and healthy (one that was down before the
    upgrade is named and not waited for, and the embedding server without its
    model is waiting for models), and the app, Core Intel and every container must
    run the new release.
@@ -1414,9 +1438,19 @@ back the list there was.
 7. **On a failure it rolls back by itself**: the old images, the files the
    upgrade changed, and, once the new release had started, the data from the
    backup. The data as it is, with the files and `.env` that open it, goes into
-   a backup of its own first; if that backup fails (a full disk), nothing is put
-   back or restored over the data and it stops with exit 5 and the steps to
-   take. It says what failed and exits 4 when the old release runs again.
+   a backup of its own first (a dump taken with Postgres up, the statement of a
+   failed migration ended; never an archive of a data folder a killed server
+   left); if that backup fails (a full disk) and the new release had served,
+   nothing is put back or restored over the data and it stops with exit 5 and
+   the steps to take (if it never served, nothing but the failed migration was
+   written and the rollback goes on). The restore waits for Postgres over TCP
+   for as long as its log moves, and fails, saying so, when its connection is
+   lost half way or the database comes out empty; run `upgrade` again and it
+   starts from the empty data folder. The rollback's own wait for the stack
+   is at least twice the upgrade's and 15 minutes (`ARENA_ROLLBACK_FLOOR`
+   seconds), more for a big database, never the limit that ended the upgrade. It
+   says what failed and exits 4 when the old release runs again. The bundle's
+   newer `backup.sh` is the one a cut-off rollback uses.
 
 An upgrade cut off half way (Ctrl-C, a lost session, a crash, a power cut)
 carries on where it was when it is run again: at once, as the image loads stop

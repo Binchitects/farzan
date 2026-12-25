@@ -247,6 +247,15 @@ A release is a tag, `vX.Y.Z`, on a commit of `main` whose suites all pass.
    `ARENA_PUBLISH_TMP` or `--work-dir` (vLLM's needs about 40 GB). A new
    package starts private: make it public once, in its settings on GitHub.
 
+A migration that rewrites or indexes a big table (an `AddColumn` with a stored generated column, a new index on a
+big table) takes as long as the disk needs to write it again, minutes to hours on a big database. The command
+timeout of the migration is none (`StartupDatabase`, `Database:MigrationTimeoutMinutes` sets one), and the installer
+watches the database instead. Add the release and the tables to `deploy/migration-weight` (`SINCE | tables`) so the
+installer measures them before it stops anything, estimates the time and the disk, and refuses when the disk is too
+small. A migration is one transaction (never `suppressTransaction`): a failed or cut-off one rolls back whole, and the
+installer's rollback relies on that (no migration committed means nothing to restore). The upgrade's tests with a big
+database are `test_installer.py` (the fake Postgres in `fake_engine.py`, `FAKE_DB`).
+
 When a release can no longer upgrade from 5.2.0 (a migration or a file that
 needs a release in between), raise `UPGRADES_FROM` in
 `deploy/scripts/make-installer.sh`: the installer then refuses anything older
