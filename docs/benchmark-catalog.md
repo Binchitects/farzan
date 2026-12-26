@@ -73,7 +73,7 @@ Sizes are the data files on the source's main branch (read 2026-12-25), not the 
 | [HMMT February 2025](https://huggingface.co/datasets/MathArena/hmmt_feb_2025) | `math` | 10 KB | CC-BY-NC-SA-4.0 | no |
 | [HumanEval](https://huggingface.co/datasets/openai/openai_humaneval) | `humaneval` | 80 KB | MIT | no |
 | [HumanEval+](https://huggingface.co/datasets/evalplus/humanevalplus) | `humaneval-plus` | 14 MB | Apache-2.0 | no |
-| [LongBench v2](https://huggingface.co/datasets/THUDM/LongBench-v2) | `longbench-v2` | 465 MB | Apache-2.0 | no |
+| [LongBench v2](https://huggingface.co/datasets/zai-org/LongBench-v2) | `longbench-v2` | 465 MB | Apache-2.0 | no |
 | [MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500) | `math` | 450 KB | MIT | no |
 | [MBPP (sanitized)](https://huggingface.co/datasets/google-research-datasets/mbpp) | `mbpp` | 350 KB | CC-BY-4.0 | no |
 | [MBPP+](https://huggingface.co/datasets/evalplus/mbppplus) | `mbpp-plus` | 1.1 MB | Apache-2.0 | no |
@@ -179,7 +179,7 @@ Following precise constraints, and finding and using facts in very long inputs: 
 | [IFBench](https://huggingface.co/datasets/allenai/IFBench_test) | `needs-harness` | 300 | prompt-level accuracy | not stated on the card | sandbox, libraries |
 | [IFEval](https://huggingface.co/datasets/google/IFEval) | `needs-harness` | 541 | prompt-level and instruction-level accuracy, strict and loose | Apache-2.0 | sandbox, libraries |
 | [LongBench (v1)](https://huggingface.co/datasets/THUDM/LongBench) | `needs-harness` | 4,750 | F1, ROUGE, accuracy and edit similarity, by dataset | not stated on the card | long context |
-| [LongBench v2](https://huggingface.co/datasets/THUDM/LongBench-v2) | `runs` | 503 | accuracy of the letter | Apache-2.0 | long context |
+| [LongBench v2](https://huggingface.co/datasets/zai-org/LongBench-v2) | `runs` | 503 | accuracy of the letter | Apache-2.0 | long context |
 | [MRCR (multi-round coreference resolution)](https://huggingface.co/datasets/openai/mrcr) | `needs-harness` | 2,400 | sequence-match ratio | MIT | long context, libraries |
 | [RULER](https://github.com/NVIDIA/RULER) | `convertible` | - | string-match accuracy by length | Apache-2.0 | long context, network for generation |
 

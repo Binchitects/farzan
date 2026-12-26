@@ -10,7 +10,7 @@ modality: text
 metric: accuracy of the letter
 tasks: 503
 dataset:
-  url: https://huggingface.co/datasets/THUDM/LongBench-v2
+  url: https://huggingface.co/datasets/zai-org/LongBench-v2
   licence: Apache-2.0
   licence_from: dataset card on Hugging Face
   download_bytes: 465490000
@@ -21,7 +21,7 @@ harness:
   scorer: regex
 needs:
 - long context
-notes: '503 is the published size. The converter leaves out the questions whose document does not fit a bundle (200,000 characters a prompt, 8 MB a bundle), which is most of them, so a bundle is a short-context subset: not comparable with published LongBench v2 scores. No bundle is released: the source is 465 MB and was not downloaded.'
+notes: '503 is the published size. Arena''s bundle holds the 159 questions whose prompt fits 200,000 characters (a short-context subset, read from data.json of the Hugging Face dataset on 2026-12-26: 465 MB, now at zai-org/LongBench-v2), not comparable with published LongBench v2 scores. 73 are single-document and 50 multi-document questions.'
 sources:
-- https://huggingface.co/datasets/THUDM/LongBench-v2
-checked: '2026-12-25'
+- https://huggingface.co/datasets/zai-org/LongBench-v2
+checked: '2026-12-26'

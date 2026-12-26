@@ -386,7 +386,7 @@ def longbench_v2(src, max_chars=190000):
         for r in rows:
             prompt = (f"Read the document, then answer the question.\n\nDocument:\n{r['context']}\n\nQuestion: {r['question']}\n"
                       + letters([r[f"choice_{c}"] for c in "ABCD"]) + ONLY_LETTER)
-            if len(prompt) > max_chars:
+            if len(prompt) > max_chars or CORRUPT.search(r["question"] + "".join(r[f"choice_{c}"] for c in "ABCD")):
                 continue
             letter = str(r["answer"]).strip()
             yield task(f"longbench-v2-{r['_id']}", str(r.get("domain") or "longbench")[:60], prompt, letter_scorer(letter), right=letter, max_tokens=16384)
@@ -448,7 +448,7 @@ CORRUPT = re.compile(r"\ufffd|[\x00-\x08\x0b\x0c\x0e-\x1f]|\t(?:imes|ext|heta|ri
 def build(kind, src, out, limit=0, per_subject=10, licence=None, reference=None):
     REFERENCES.clear()
     tasks = list(mmlu(src, per_subject) if kind == "mmlu" else READERS[kind](src))
-    kept = [t for t in tasks if not CORRUPT.search(t["prompt"])]
+    kept = [t for t in tasks if kind == "longbench-v2" or not CORRUPT.search(t["prompt"])]  # a long document is raw text: its own control characters are its own
     if len(kept) != len(tasks):
         print(f"skipped {len(tasks) - len(kept)} task(s) whose text the source has damaged (U+FFFD, control characters, a lost backslash before t or f)", file=sys.stderr)
     tasks = kept
