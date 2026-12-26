@@ -259,8 +259,8 @@ source is `data.tar` (about 170 MB, unpack `data/test/`; people.eecs.berkeley.ed
 under 10 MB each, except Global-MMLU (about 190 MB), MMMLU (about 120 MB) and BBQ (about 50 MB).
 
 **Ready-made bundles.** The GitHub release of Arena that holds them lists them as assets (`benchmark-data-*.zip`, with a
-`benchmark-data-README.md` that names each source, its revision and its licence, and `benchmark-data-SHA256SUMS`): 21 of the sets above,
-loaded as they are with **Load a benchmark**. A set that is gated, non-commercial or without a stated licence is not among them; make
+`benchmark-data-README.md` that names each source, its revision and its licence, and `benchmark-data-SHA256SUMS`): 25 of the sets above,
+loaded as they are with **Load a benchmark**. Gated sets and sets without a stated licence are not among them, and HMMT is non-commercial; make
 that one yourself from your own download.
 
 A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
