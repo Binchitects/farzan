@@ -25,6 +25,7 @@ Sections used:
 - `on` is now a level the chat can send: it is the switch `enable_thinking: true`, as `off` is `false`; any other level is `reasoning_effort`.
 
 ### :sparkles: New features & Enhancements
+- Benchmarks: six more public sets become bundles (HumanEval+, MBPP+, Global-MMLU, MMMLU, WMDP, BBQ); the converter skips damaged source rows, and CSV rows keep embedded line separators; the ARC-AGI-2 catalog entry points to the real tasks.
 - vLLM: the engine image is pinned to the release v0.36.0 (`vllm/vllm-openai:v0.36.0`) instead of the nightly of commit 899943466f2d. Not tried here on a GPU: whether v0.36.0 loads the Qwen 4 and Hy4 models the nightly was chosen for, and whether the GGUF plugin and Arena's rotary patch still apply to it, are still to be checked on a host with the GPUs. The recorded vLLM flag list (`engine-flags/vllm.json`) is still the nightly's.
 
 ### :arrow_up: **Upgrading**
