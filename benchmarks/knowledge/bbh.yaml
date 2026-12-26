@@ -3,7 +3,7 @@
 benchmark: bbh
 name: BIG-Bench Hard (BBH)
 pack: knowledge
-status: convertible
+status: runs
 summary: 27 hard BIG-Bench reasoning tasks (23 core plus subtasks) with short exact answers.
 task_type: reasoning, short answer / multiple-choice
 modality: text
@@ -17,10 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  scorer: regex
+  converter: tools/public-benchmarks.py bbh
 needs: []
-notes: Mirror shows 27 subsets, single test split, 659 kB. Upstream suzgunmirac/BIG-Bench-Hard licence was not checked.
+notes: 'Mirror shows 27 subsets, single test split, 659 kB. Upstream suzgunmirac/BIG-Bench-Hard licence was not checked. Arena
+  bundle: 5000 tasks (4617 regex, 383 exact scoring) , a fixed sample; made by `tools/public-benchmarks.py bbh`, renewed weekly
+  by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/lukaemon/bbh
 checked: '2026-12-26'

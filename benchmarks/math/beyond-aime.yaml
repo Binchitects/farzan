@@ -3,7 +3,7 @@
 benchmark: beyond-aime
 name: BeyondAIME (ByteDance Seed)
 pack: math
-status: convertible
+status: runs
 summary: 100 new problems harder than AIME with integer answers, built to avoid contamination.
 task_type: competition math, integer final answer
 modality: text
@@ -18,9 +18,10 @@ dataset:
   private: false
 harness:
   scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  converter: tools/public-benchmarks.py beyond-aime
 needs: []
-notes: Single test split in test.parquet; columns problem and integer answer.
+notes: 'Single test split in test.parquet; columns problem and integer answer. Arena bundle: 100 tasks (100 exact scoring);
+  made by `tools/public-benchmarks.py beyond-aime`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/ByteDance-Seed/BeyondAIME/blob/main/README.md
 checked: '2026-12-26'

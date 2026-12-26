@@ -3,7 +3,7 @@
 benchmark: afrimmlu
 name: AfriMMLU (IrokoBench)
 pack: multilingual
-status: convertible
+status: runs
 summary: MMLU-style multiple-choice questions translated into 17 African languages plus English and French.
 task_type: multiple-choice knowledge QA
 modality: text
@@ -17,11 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter
+  scorer: regex
+  converter: tools/public-benchmarks.py afrimmlu
 needs: []
-notes: 608 rows per language (500 test, 25 dev, 83 validation), 18 subsets; test rows = 18 x 500 = 9,000 (my calculation).
-  Card says 17 languages but lists 18 subsets.
+notes: '608 rows per language (500 test, 25 dev, 83 validation), 18 subsets; test rows = 18 x 500 = 9,000 (my calculation).
+  Card says 17 languages but lists 18 subsets. Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py
+  afrimmlu`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/masakhane/afrimmlu
 checked: '2026-12-26'

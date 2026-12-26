@@ -3,7 +3,7 @@
 benchmark: hmmt-feb-2026
 name: HMMT February 2026 (MathArena)
 pack: math
-status: convertible
+status: runs
 summary: 33 problems from HMMT February 2026 with final answers.
 task_type: competition math, final answer
 modality: text
@@ -17,10 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
-needs: []
-notes: Answers can be LaTeX expressions, so numeric or symbolic equivalence is needed, not plain string match.
+  scorer: judge
+  converter: tools/public-benchmarks.py hmmt-feb-2026
+needs:
+- judge
+notes: 'Answers can be LaTeX expressions, so numeric or symbolic equivalence is needed, not plain string match. Arena bundle:
+  33 tasks (17 judge, 16 regex scoring); made by `tools/public-benchmarks.py hmmt-feb-2026`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/MathArena/hmmt_feb_2026/blob/main/README.md
 checked: '2026-12-26'

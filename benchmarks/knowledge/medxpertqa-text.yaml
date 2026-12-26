@@ -3,7 +3,7 @@
 benchmark: medxpertqa-text
 name: MedXpertQA (Text)
 pack: knowledge
-status: convertible
+status: runs
 summary: Expert-level medical exam questions across specialties; Text subset is text-only, harder than MedQA.
 task_type: multiple-choice QA (medicine, expert)
 modality: text
@@ -17,11 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter not written for the Text config (MM config needs images and is excluded)
+  scorer: regex
+  converter: tools/public-benchmarks.py medxpertqa-text
 needs: []
-notes: Text config 2,455 rows (test 2,450 + dev 5); MM config 2,005 rows. Text download is about 4.2 MB (Text/test.jsonl 4,163,223
-  B plus dev 13 KB); the 523 MB figure is the MM images.zip and is not needed.
+notes: 'Text config 2,455 rows (test 2,450 + dev 5); MM config 2,005 rows. Text download is about 4.2 MB (Text/test.jsonl
+  4,163,223 B plus dev 13 KB); the 523 MB figure is the MM images.zip and is not needed. Arena bundle: 2450 tasks (2450 regex
+  scoring); made by `tools/public-benchmarks.py medxpertqa-text`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/TsinghuaC3I/MedXpertQA
 checked: '2026-12-26'

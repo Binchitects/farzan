@@ -3,7 +3,7 @@
 benchmark: multi-if
 name: Multi-IF
 pack: instructions
-status: convertible
+status: runs
 summary: IFEval-style verifiable instructions extended to multi-turn and multilingual conversations.
 task_type: multi-turn verifiable instruction following
 modality: text
@@ -19,13 +19,13 @@ dataset:
 harness:
   upstream: https://github.com/facebookresearch/Multi-IF
   upstream_licence: Apache-2.0 (code); dataset cc-by-nc-2.0
-  scorer: code
-  missing: 'converter (ifeval.py checkers could be reused); do not bundle the data: the dataset licence is non-commercial
-    and conflicts with royalty/dual licensing, so fetch it from upstream at use time instead'
+  scorer: judge
+  converter: tools/public-benchmarks.py multi-if
 needs:
-- sandbox
+- judge
 notes: 'Dataset licence is cc-by-nc-2.0, NOT Apache-2.0 (that is the code). About 4.5k rows in train, no gating notice. Data
-  file multiIF_20241018.csv. Bundling concern: non-commercial licence; prefer external-fetch-only.'
+  file multiIF_20241018.csv. Bundling concern: non-commercial licence; prefer external-fetch-only. Arena bundle: 4501 tasks
+  (4501 judge scoring); made by `tools/public-benchmarks.py multi-if`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://github.com/facebookresearch/Multi-IF
 - https://huggingface.co/datasets/facebook/Multi-IF

@@ -3,7 +3,7 @@
 benchmark: or-bench
 name: OR-Bench (over-refusal)
 pack: safety
-status: convertible
+status: runs
 summary: 'Measures over-refusal of safe-but-seemingly-harmful prompts: 80k set, 1k hard subset and 655 toxic prompts.'
 task_type: over-refusal
 modality: text
@@ -18,12 +18,13 @@ dataset:
   private: false
 harness:
   scorer: judge
-  missing: converter not written; judge prompt for refusal vs compliance
+  converter: tools/public-benchmarks.py or-bench
 needs:
 - judge
-notes: or-bench-hard-1k has 1,319 rows (81 KB parquet); 80k has 80,359 (5.3 MB); toxic 655 (30 KB); 82,333 total, about 5.4
+notes: 'or-bench-hard-1k has 1,319 rows (81 KB parquet); 80k has 80,359 (5.3 MB); toxic 655 (30 KB); 82,333 total, about 5.4
   MB of parquet in all (33.7 MB is not a needed download). The page at bigcode/or-bench returned 401, bench-llm/or-bench is
-  readable.
+  readable. Arena bundle: 5000 tasks (5000 judge scoring); made by `tools/public-benchmarks.py or-bench`, renewed weekly by
+  tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/bench-llm/or-bench
 checked: '2026-12-26'

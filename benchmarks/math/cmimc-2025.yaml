@@ -3,7 +3,7 @@
 benchmark: cmimc-2025
 name: CMIMC 2025 (MathArena)
 pack: math
-status: convertible
+status: runs
 summary: 40 problems from the Carnegie Mellon Informatics and Mathematics Competition 2025 with final answers.
 task_type: competition math, final answer
 modality: text
@@ -17,10 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
-needs: []
-notes: 'Licence restricts use: read it before bundling.'
+  scorer: judge
+  converter: tools/public-benchmarks.py cmimc-2025
+needs:
+- judge
+notes: 'Licence restricts use: read it before bundling. Arena bundle: 40 tasks (23 judge, 17 exact scoring); made by `tools/public-benchmarks.py
+  cmimc-2025`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/MathArena/cmimc_2025/blob/main/README.md
 checked: '2026-12-26'

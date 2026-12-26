@@ -3,7 +3,7 @@
 benchmark: seaexam
 name: SeaExam
 pack: multilingual
-status: convertible
+status: runs
 summary: Exam-style multiple-choice questions in five languages (English, Chinese, Thai, Vietnamese, Indonesian) from two
   sources (M3Exam, MMLU), from SeaLLMs.
 task_type: multiple-choice exam QA
@@ -18,11 +18,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter not written
+  scorer: regex
+  converter: tools/public-benchmarks.py seaexam
 needs: []
 notes: 'Test split only: 22,253 rows (m3exam 8,003 + mmlu 14,250). Dev adds 1,560 (23,813 combined). 5 languages (en, zh,
-  th, vi, id) x 2 sources = 10 configs. Repo size 26.4 MB. Ungated.'
+  th, vi, id) x 2 sources = 10 configs. Repo size 26.4 MB. Ungated. Arena bundle: 5000 tasks (5000 regex scoring) , a fixed
+  sample; made by `tools/public-benchmarks.py seaexam`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/SeaLLMs/SeaExam
 - https://huggingface.co/datasets/SeaLLMs/SeaExam/raw/main/README.md

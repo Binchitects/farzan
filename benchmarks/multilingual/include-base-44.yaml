@@ -3,7 +3,7 @@
 benchmark: include-base-44
 name: INCLUDE (base, 44 languages)
 pack: multilingual
-status: convertible
+status: runs
 summary: Multiple-choice exam questions collected from local regional exams in 44 languages, testing regionally grounded knowledge.
 task_type: multiple-choice exam QA
 modality: text
@@ -17,10 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter
+  scorer: regex
+  converter: tools/public-benchmarks.py include-base-44
 needs: []
-notes: Viewer shows 23,529 rows but the card summary says 22,637 questions; used the card figure. No gating notice seen.
+notes: 'Viewer shows 23,529 rows but the card summary says 22,637 questions; used the card figure. No gating notice seen.
+  Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py include-base-44`, renewed
+  weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/CohereLabs/include-base-44
 checked: '2026-12-26'

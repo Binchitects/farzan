@@ -3,7 +3,7 @@
 benchmark: mmlu-prox
 name: MMLU-ProX
 pack: multilingual
-status: convertible
+status: runs
 summary: MMLU-Pro translated into 29 languages, with about 11.8k test questions per language.
 task_type: multiple-choice QA (multilingual, up to 10 options)
 modality: text
@@ -17,11 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  scorer: regex
+  converter: tools/public-benchmarks.py mmlu-prox
 needs: []
-notes: Task count is per language; roughly 340k test rows across 29 languages. Derived from MMLU-Pro, whose licence terms
-  may also apply. Size not shown.
+notes: 'Task count is per language; roughly 340k test rows across 29 languages. Derived from MMLU-Pro, whose licence terms
+  may also apply. Size not shown. Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py
+  mmlu-prox`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/li-lab/MMLU-ProX
 checked: '2026-12-26'

@@ -263,6 +263,8 @@ under 10 MB each, except Global-MMLU (about 190 MB), MMMLU (about 120 MB) and BB
 loaded as they are with **Load a benchmark**. Gated sets and sets without a stated licence are not among them, and HMMT is non-commercial; make
 that one yourself from your own download.
 
+**More sets, renewed weekly.** 44 more sets (the MathArena competitions of 2025-26, IMO-AnswerBench and -ProofBench, BBH, BBEH, MuSR, SuperGPQA, MMLU-CF, the medical, finance and multilingual sets, CRUXEval, JailbreakBench and others; each `runs` entry of the [catalog](benchmark-catalog.md)) are made and released by `tools/benchmarks-weekly.py`, a systemd timer (`tools/systemd/arena-benchmarks-weekly.timer`, Saturdays 03:00) that looks at each source's revision, rebuilds only what changed and publishes a `benchmarks-DATE` release with `index.json`, `SHA256SUMS` and a README of licences; `--drift` writes a report of catalog addresses that died, became gated or changed licence. Sets under a no-derivatives licence (JMMLU, KMMLU) are never published: make them yourself with `tools/public-benchmarks.py`. Non-commercial and share-alike sets keep those terms.
+
 A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
 the sample are Arena's. Public tasks may be in a model's training data. Where the answer is a boxed value, a value written
 another way (1/2 for 0.5) does not pass.

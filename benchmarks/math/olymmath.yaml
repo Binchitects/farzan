@@ -3,7 +3,7 @@
 benchmark: olymmath
 name: OlymMATH
 pack: math
-status: convertible
+status: runs
 summary: Bilingual (English/Chinese) olympiad-level problems in easy and hard sets, plus a Lean config, graded by boxed final
   answer.
 task_type: olympiad math, final answer
@@ -18,11 +18,13 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
-needs: []
-notes: Configs en-hard, zh-hard, en-easy, zh-easy, lean. Pages read only say under 1K rows per config; exact counts not stated,
-  so tasks is null.
+  scorer: judge
+  converter: tools/public-benchmarks.py olymmath
+needs:
+- judge
+notes: 'Configs en-hard, zh-hard, en-easy, zh-easy, lean. Pages read only say under 1K rows per config; exact counts not stated,
+  so tasks is null. Arena bundle: 400 tasks (194 exact, 206 judge scoring); made by `tools/public-benchmarks.py olymmath`,
+  renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/RUC-AIBOX/OlymMATH/blob/main/README.md
 - https://github.com/RUCAIBox/OlymMATH

@@ -3,7 +3,7 @@
 benchmark: belebele
 name: Belebele
 pack: multilingual
-status: convertible
+status: runs
 summary: Multiple-choice reading comprehension (passage, question, four answers) across 122 language-script variants, parallel
   across languages.
 task_type: multiple-choice reading comprehension
@@ -18,10 +18,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter (answer index to letter exact match)
+  scorer: regex
+  converter: tools/public-benchmarks.py belebele
 needs: []
-notes: 900 test rows per subset x 122 subsets (total is my calculation). Page lists 96 languages. Download size not shown.
+notes: '900 test rows per subset x 122 subsets (total is my calculation). Page lists 96 languages. Download size not shown.
+  Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py belebele`, renewed weekly
+  by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/facebook/belebele
 checked: '2026-12-26'

@@ -3,7 +3,7 @@
 benchmark: mmlu-cf
 name: MMLU-CF
 pack: knowledge
-status: convertible
+status: runs
 summary: Contamination-free MMLU-style multiple-choice set; only the validation half is public.
 task_type: multiple-choice QA
 modality: text
@@ -17,10 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  scorer: regex
+  converter: tools/public-benchmarks.py mmlu-cf
 needs: []
-notes: Validation 10,000 public; the 10,000-question test set is closed (leaderboard-only). Size is about 12.9 MB per page.
+notes: 'Validation 10,000 public; the 10,000-question test set is closed (leaderboard-only). Size is about 12.9 MB per page.
+  Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py mmlu-cf`, renewed weekly
+  by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/microsoft/MMLU-CF
 checked: '2026-12-26'

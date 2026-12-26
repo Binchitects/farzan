@@ -3,7 +3,7 @@
 benchmark: cmmlu
 name: CMMLU
 pack: multilingual
-status: convertible
+status: runs
 summary: Chinese MMLU-style benchmark with 67 subjects, 4-option multiple choice.
 task_type: multiple-choice QA (Chinese)
 modality: text
@@ -17,13 +17,13 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: Converter not written; data ships as a loader script plus cmmlu_v1_0_1.zip (no parquet), so the converter must
-    unzip the archive.
+  scorer: regex
+  converter: tools/public-benchmarks.py cmmlu
 needs: []
 notes: 'Repo renamed: haonan-li/cmmlu now redirects to lmlmcat/cmmlu. Ungated, public. 67 subjects, 5 dev and 100+ test questions
   each; the datasets-server cannot report row counts, so the task count stays null (the paper reportedly gives about 11.5k
-  test questions, unverified). Non-commercial.'
+  test questions, unverified). Non-commercial. Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py
+  cmmlu`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/lmlmcat/cmmlu
 - https://huggingface.co/datasets/haonan-li/cmmlu

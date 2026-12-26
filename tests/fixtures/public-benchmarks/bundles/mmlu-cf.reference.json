@@ -1,0 +1,9 @@
+{
+ "mmlu-cf-law-0": "D",
+ "mmlu-cf-law-1": "C",
+ "mmlu-cf-law-2": "B",
+ "mmlu-cf-math-0": "B",
+ "mmlu-cf-math-1": "D",
+ "mmlu-cf-math-2": "A",
+ "mmlu-cf-math-3": "B"
+}

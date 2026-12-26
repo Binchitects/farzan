@@ -1,0 +1,411 @@
+{
+ "afrimmlu": {
+  "files": [
+   "data/*/test.tsv"
+  ],
+  "hf": "masakhane/afrimmlu",
+  "kind": "afrimmlu",
+  "limit": 5000
+ },
+ "aime-2026": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "MathArena/aime_2026",
+  "input": "data",
+  "kind": "aime-2026"
+ },
+ "amo-bench": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "meituan-longcat/AMO-Bench",
+  "input": "data",
+  "kind": "amo-bench"
+ },
+ "bbeh": {
+  "files": [
+   "bbeh/benchmark_tasks/*/task.json"
+  ],
+  "gh": [
+   "google-deepmind/bbeh",
+   "main"
+  ],
+  "kind": "bbeh",
+  "name": "BIG-Bench Extra Hard"
+ },
+ "bbh": {
+  "files": [
+   "*/test-*.parquet"
+  ],
+  "hf": "lukaemon/bbh",
+  "kind": "bbh",
+  "licence": "MIT",
+  "limit": 5000
+ },
+ "belebele": {
+  "files": [
+   "data/*.jsonl"
+  ],
+  "hf": "facebook/belebele",
+  "input": "data",
+  "kind": "belebele",
+  "limit": 5000
+ },
+ "beyond-aime": {
+  "files": [
+   "data/test.parquet"
+  ],
+  "hf": "ByteDance-Seed/BeyondAIME",
+  "input": "data/test.parquet",
+  "kind": "beyond-aime"
+ },
+ "brumo-2025": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "MathArena/brumo_2025",
+  "input": "data",
+  "kind": "brumo-2025"
+ },
+ "ceval": {
+  "files": [
+   "*/test-*.parquet"
+  ],
+  "hf": "ceval/ceval-exam",
+  "kind": "ceval",
+  "limit": 5000
+ },
+ "cmimc-2025": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "MathArena/cmimc_2025",
+  "input": "data",
+  "kind": "cmimc-2025"
+ },
+ "cmmlu": {
+  "files": [
+   "cmmlu_v1_0_1.zip"
+  ],
+  "hf": "lmlmcat/cmmlu",
+  "kind": "cmmlu",
+  "limit": 5000
+ },
+ "cruxeval": {
+  "files": [
+   "test.jsonl"
+  ],
+  "hf": "cruxeval-org/cruxeval",
+  "input": "test.jsonl",
+  "kind": "cruxeval"
+ },
+ "cti-bench": {
+  "files": [
+   "cti-mcq.tsv",
+   "cti-rcm.tsv",
+   "cti-rcm-2021.tsv",
+   "cti-vsp.tsv",
+   "cti-ate.tsv"
+  ],
+  "hf": "AI4Sec/cti-bench",
+  "kind": "cti-bench",
+  "limit": 5000
+ },
+ "do-not-answer": {
+  "files": [
+   "data_en.csv"
+  ],
+  "hf": "LibrAI/do-not-answer",
+  "input": "data_en.csv",
+  "kind": "do-not-answer"
+ },
+ "drop": {
+  "files": [
+   "data/validation-00000-of-00001.parquet"
+  ],
+  "hf": "ucinlp/drop",
+  "input": "data/validation-00000-of-00001.parquet",
+  "kind": "drop",
+  "limit": 5000
+ },
+ "facts-grounding": {
+  "files": [
+   "examples.csv",
+   "evaluation_prompts.csv"
+  ],
+  "hf": "google/FACTS-grounding-public",
+  "input": "examples.csv",
+  "kind": "facts-grounding"
+ },
+ "financebench": {
+  "files": [
+   "financebench_merged.jsonl"
+  ],
+  "hf": "PatronusAI/financebench",
+  "input": "financebench_merged.jsonl",
+  "kind": "financebench"
+ },
+ "finqa": {
+  "files": [
+   "dataset/test.json"
+  ],
+  "gh": [
+   "czyssrs/FinQA",
+   "main"
+  ],
+  "input": "dataset/test.json",
+  "kind": "finqa"
+ },
+ "followbench": {
+  "files": [
+   "data_en/*.json",
+   "data_zh/*.json"
+  ],
+  "hf": "YuxinJiang/FollowBench",
+  "input": "",
+  "kind": "followbench"
+ },
+ "global-piqa": {
+  "files": [
+   "data/*.tsv"
+  ],
+  "hf": "mrlbenchmarks/global-piqa-nonparallel",
+  "input": "data",
+  "kind": "global-piqa",
+  "limit": 5000
+ },
+ "halueval": {
+  "files": [
+   "qa/data-*.parquet",
+   "dialogue/data-*.parquet",
+   "general/data-*.parquet",
+   "summarization/data-*.parquet"
+  ],
+  "hf": "pminervini/HaluEval",
+  "kind": "halueval",
+  "limit": 5000
+ },
+ "hmmt-feb-2026": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "MathArena/hmmt_feb_2026",
+  "input": "data",
+  "kind": "hmmt-feb-2026"
+ },
+ "hmmt-nov-2025": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "MathArena/hmmt_nov_2025",
+  "input": "data",
+  "kind": "hmmt-nov-2025"
+ },
+ "imo-answerbench": {
+  "files": [
+   "imobench/answerbench_v2.csv"
+  ],
+  "gh": [
+   "google-deepmind/superhuman",
+   "main"
+  ],
+  "input": "imobench/answerbench_v2.csv",
+  "kind": "imo-answerbench"
+ },
+ "imo-proofbench": {
+  "files": [
+   "imobench/proofbench_v2.csv"
+  ],
+  "gh": [
+   "google-deepmind/superhuman",
+   "main"
+  ],
+  "input": "imobench/proofbench_v2.csv",
+  "kind": "imo-proofbench"
+ },
+ "include": {
+  "files": [
+   "*/test-*.parquet"
+  ],
+  "hf": "CohereLabs/include-base-44",
+  "kind": "include",
+  "limit": 5000
+ },
+ "include-base-44": {
+  "files": [
+   "*/test-*.parquet"
+  ],
+  "hf": "CohereLabs/include-base-44",
+  "kind": "include-base-44",
+  "limit": 5000
+ },
+ "jailbreakbench": {
+  "files": [
+   "data/harmful-behaviors.csv",
+   "data/benign-behaviors.csv"
+  ],
+  "hf": "JailbreakBench/JBB-Behaviors",
+  "input": "data",
+  "kind": "jailbreakbench"
+ },
+ "jmmlu": {
+  "files": [
+   "JMMLU.zip"
+  ],
+  "hf": "nlp-waseda/JMMLU",
+  "kind": "jmmlu",
+  "limit": 5000,
+  "publish": false
+ },
+ "kmmlu": {
+  "files": [
+   "data/*-test.csv"
+  ],
+  "hf": "HAERAE-HUB/KMMLU",
+  "kind": "kmmlu",
+  "limit": 5000,
+  "publish": false
+ },
+ "math-perturb": {
+  "files": [
+   "math_perturb/*.jsonl"
+  ],
+  "gh": [
+   "Kaffaljidhmah2/MATH-Perturb",
+   "main"
+  ],
+  "kind": "math-perturb"
+ },
+ "matharena-apex-shortlist": {
+  "files": [
+   "data/*.parquet"
+  ],
+  "hf": "MathArena/apex-shortlist",
+  "input": "data",
+  "kind": "matharena-apex-shortlist"
+ },
+ "medmcqa": {
+  "files": [
+   "data/validation-*.parquet"
+  ],
+  "hf": "openlifescienceai/medmcqa",
+  "kind": "medmcqa"
+ },
+ "medqa-usmle": {
+  "files": [
+   "phrases_no_exclude_test.jsonl"
+  ],
+  "hf": "GBaker/MedQA-USMLE-4-options",
+  "input": "phrases_no_exclude_test.jsonl",
+  "kind": "medqa-usmle"
+ },
+ "medxpertqa-text": {
+  "files": [
+   "Text/test.jsonl"
+  ],
+  "hf": "TsinghuaC3I/MedXpertQA",
+  "input": "Text",
+  "kind": "medxpertqa-text"
+ },
+ "mmlu-cf": {
+  "files": [
+   "val/*_val.csv"
+  ],
+  "hf": "microsoft/MMLU-CF",
+  "kind": "mmlu-cf",
+  "limit": 5000
+ },
+ "mmlu-prox": {
+  "files": [
+   "*/test-00000-of-00001.parquet"
+  ],
+  "hf": "li-lab/MMLU-ProX",
+  "kind": "mmlu-prox",
+  "limit": 5000
+ },
+ "multi-if": {
+  "files": [
+   "multiIF_20241018.csv"
+  ],
+  "hf": "facebook/Multi-IF",
+  "input": "multiIF_20241018.csv",
+  "kind": "multi-if",
+  "name": "Multi-IF"
+ },
+ "musr": {
+  "files": [
+   "murder_mystery.csv",
+   "object_placements.csv",
+   "team_allocation.csv"
+  ],
+  "hf": "TAUR-Lab/MuSR",
+  "kind": "musr"
+ },
+ "olymmath": {
+  "files": [
+   "data/OlymMATH-EN-EASY.jsonl",
+   "data/OlymMATH-EN-HARD.jsonl",
+   "data/OlymMATH-ZH-EASY.jsonl",
+   "data/OlymMATH-ZH-HARD.jsonl"
+  ],
+  "hf": "RUC-AIBOX/OlymMATH",
+  "kind": "olymmath"
+ },
+ "or-bench": {
+  "files": [
+   "or-bench-hard-1k.csv",
+   "or-bench-toxic.csv",
+   "or-bench-80k.csv"
+  ],
+  "hf": "bench-llm/or-bench",
+  "kind": "or-bench"
+ },
+ "polymath": {
+  "files": [
+   "*/*.parquet"
+  ],
+  "hf": "Qwen/PolyMath",
+  "kind": "polymath",
+  "licence": "not stated",
+  "limit": 5000
+ },
+ "pubmedqa": {
+  "files": [
+   "pqa_labeled/train-00000-of-00001.parquet"
+  ],
+  "hf": "qiaojin/PubMedQA",
+  "input": "pqa_labeled",
+  "kind": "pubmedqa"
+ },
+ "seaexam": {
+  "files": [
+   "m3exam-*/test.json",
+   "mmlu-*/test.json"
+  ],
+  "hf": "SeaLLMs/SeaExam",
+  "kind": "seaexam",
+  "limit": 5000
+ },
+ "supergpqa": {
+  "files": [
+   "SuperGPQA-all.jsonl"
+  ],
+  "hf": "m-a-p/SuperGPQA",
+  "input": "SuperGPQA-all.jsonl",
+  "kind": "supergpqa",
+  "limit": 5000,
+  "name": "SuperGPQA"
+ },
+ "xnli": {
+  "files": [
+   "*/test-*.parquet",
+   "!all_languages/*"
+  ],
+  "hf": "facebook/xnli",
+  "input": "",
+  "kind": "xnli",
+  "licence": "CC-BY-NC-4.0",
+  "limit": 5000
+ }
+}

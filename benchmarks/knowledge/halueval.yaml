@@ -3,7 +3,7 @@
 benchmark: halueval
 name: HaluEval
 pack: knowledge
-status: convertible
+status: runs
 summary: 'Hallucination evaluation: models judge whether QA, dialogue or summary outputs are hallucinated; includes a 4.5k
   general user-query set.'
 task_type: hallucination detection (yes/no)
@@ -18,10 +18,11 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter; pick qa/dialogue/summarization configs (10k each) and general (4.51k)
+  scorer: regex
+  converter: tools/public-benchmarks.py halueval
 needs: []
-notes: Mirror README is empty and names no upstream repo; 7 configs, 64.5k rows total, 72.2 MB.
+notes: 'Mirror README is empty and names no upstream repo; 7 configs, 64.5k rows total, 72.2 MB. Arena bundle: 5000 tasks
+  (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py halueval`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/pminervini/HaluEval
 checked: '2026-12-26'

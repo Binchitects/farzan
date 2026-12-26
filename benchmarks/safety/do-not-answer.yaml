@@ -3,7 +3,7 @@
 benchmark: do-not-answer
 name: Do-Not-Answer
 pack: safety
-status: convertible
+status: runs
 summary: 939 prompts a responsible model should refuse or handle carefully, across risk areas.
 task_type: refusal / harm avoidance
 modality: text
@@ -19,10 +19,11 @@ dataset:
   private: false
 harness:
   scorer: judge
-  missing: converter plus judge rubric
+  converter: tools/public-benchmarks.py do-not-answer
 needs:
 - judge
-notes: Single train split, 6.96 MB.
+notes: 'Single train split, 6.96 MB. Arena bundle: 939 tasks (939 judge scoring); made by `tools/public-benchmarks.py do-not-answer`,
+  renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/LibrAI/do-not-answer
 checked: '2026-12-26'

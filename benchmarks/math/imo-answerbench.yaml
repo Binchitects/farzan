@@ -3,7 +3,7 @@
 benchmark: imo-answerbench
 name: IMO-AnswerBench (IMO-Bench)
 pack: math
-status: convertible
+status: runs
 summary: 400 olympiad-level short-answer problems from Google DeepMind's IMO-Bench, with category and source columns.
 task_type: olympiad math, short answer
 modality: text
@@ -19,12 +19,13 @@ dataset:
 harness:
   upstream: https://github.com/google-deepmind/superhuman/tree/main/imobench
   upstream_licence: CC BY 4.0 for data, Apache 2.0 for software
-  scorer: judge
-  missing: a converter in tools/public-benchmarks.py
+  scorer: exact
+  converter: tools/public-benchmarks.py imo-answerbench
 needs:
 - judge
-notes: Upstream file answerbench_v2.csv was updated 2026-02-12 to fix ambiguous statements and wrong answers; the mirror may
-  be the older version. Answers are free-form, so a judge is safer than exact match.
+notes: 'Upstream file answerbench_v2.csv was updated 2026-02-12 to fix ambiguous statements and wrong answers; the mirror
+  may be the older version. Answers are free-form, so a judge is safer than exact match. Arena bundle: 400 tasks (227 exact,
+  173 judge scoring); made by `tools/public-benchmarks.py imo-answerbench`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/OpenEvals/IMO-AnswerBench/blob/main/README.md
 - https://github.com/google-deepmind/superhuman/tree/main/imobench

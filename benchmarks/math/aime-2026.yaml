@@ -3,7 +3,7 @@
 benchmark: aime-2026
 name: AIME 2026 (MathArena)
 pack: math
-status: convertible
+status: runs
 summary: 30 problems from AIME 2026 I and II with integer answers 0-999, packaged by MathArena.
 task_type: competition math, integer final answer
 modality: text
@@ -18,9 +18,10 @@ dataset:
   private: false
 harness:
   scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  converter: tools/public-benchmarks.py aime-2026
 needs: []
-notes: Non-commercial licence; columns problem_idx, answer, problem.
+notes: 'Non-commercial licence; columns problem_idx, answer, problem. Arena bundle: 30 tasks (30 exact scoring); made by `tools/public-benchmarks.py
+  aime-2026`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/MathArena/aime_2026/blob/main/README.md
 checked: '2026-12-26'

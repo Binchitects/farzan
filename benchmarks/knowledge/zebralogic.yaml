@@ -3,7 +3,7 @@
 benchmark: zebralogic
 name: ZebraLogic
 pack: knowledge
-status: convertible
+status: needs-harness
 summary: Logic grid puzzles (zebra puzzles) of scalable size; tests constraint-satisfaction reasoning.
 task_type: logic puzzle, structured JSON answer
 modality: text
@@ -17,14 +17,13 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: code
-  missing: 'converter not written (grid_mode only: compare the solution header/rows cell by cell in code). mc_mode (3,259
-    rows) is not gradable from public data: it has no answer field, the answers sit in the gated repo allenai/ZebraLogicBench-private
-    (gated:auto), so it is not convertible for the public. Licence not stated, so redistribution is not cleared.'
+  missing: the public rows hold no solutions (every cell of the solution column is a placeholder); the answers are in the
+    gated repository allenai/ZebraLogicBench-private, so it cannot be graded from public data
 needs:
 - sandbox
-notes: Public grid_mode has 1,000 puzzles with a solution struct (header, rows), graded by code cell comparison, not exact
-  string match. mc_mode has 3,259 rows (not 3,260) with only puzzle, question and choices. Repo storage 1.14 MB.
+notes: 'Public grid_mode has 1,000 puzzles with a solution struct (header, rows), graded by code cell comparison, not exact
+  string match. mc_mode has 3,259 rows (not 3,260) with only puzzle, question and choices. Repo storage 1.14 MB. Checked 2026-12-26
+  by downloading grid_mode: 1,000 puzzles, solutions withheld.'
 sources:
 - https://huggingface.co/datasets/allenai/ZebraLogicBench
 - https://huggingface.co/datasets/allenai/ZebraLogicBench/raw/main/README.md

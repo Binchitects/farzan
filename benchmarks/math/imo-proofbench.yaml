@@ -3,7 +3,7 @@
 benchmark: imo-proofbench
 name: IMO-ProofBench (IMO-Bench)
 pack: math
-status: convertible
+status: runs
 summary: 60 proof-writing problems (basic and advanced) from IMO-Bench, with reference solutions and grading guidelines.
 task_type: olympiad proof writing
 modality: text
@@ -20,11 +20,12 @@ harness:
   upstream: https://github.com/google-deepmind/superhuman/tree/main/imobench
   upstream_licence: CC BY 4.0
   scorer: judge
-  missing: a converter in tools/public-benchmarks.py
+  converter: tools/public-benchmarks.py imo-proofbench
 needs:
 - judge
-notes: File proofbench_v2.csv. download_bytes is from the lm-provers mirror (its card states no licence); the 60 count comes
-  from the mirror and secondary sources, the DeepMind page does not state it.
+notes: 'File proofbench_v2.csv. download_bytes is from the lm-provers mirror (its card states no licence); the 60 count comes
+  from the mirror and secondary sources, the DeepMind page does not state it. Arena bundle: 60 tasks (60 judge scoring); made
+  by `tools/public-benchmarks.py imo-proofbench`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://github.com/google-deepmind/superhuman/tree/main/imobench
 - https://huggingface.co/datasets/lm-provers/IMOProofBench/blob/main/README.md

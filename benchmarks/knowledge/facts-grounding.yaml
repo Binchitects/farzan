@@ -3,7 +3,7 @@
 benchmark: facts-grounding
 name: FACTS Grounding (public)
 pack: knowledge
-status: convertible
+status: runs
 summary: 'Long-context grounded answering: answer a user request using only a supplied document; tests factual grounding.'
 task_type: grounded long-document QA
 modality: text
@@ -18,12 +18,12 @@ dataset:
   private: false
 harness:
   scorer: judge
-  missing: converter plus judge prompts (the card's evaluation_prompts subset holds them); the private half of the benchmark
-    is not published
+  converter: tools/public-benchmarks.py facts-grounding
 needs:
-- judge
 - long context
-notes: Public split 860 rows (page footer lists 868 incl. 8 evaluation prompt rows). Download 19.7 MB.
+- judge
+notes: 'Public split 860 rows (page footer lists 868 incl. 8 evaluation prompt rows). Download 19.7 MB. Arena bundle: 766
+  tasks (766 judge scoring); made by `tools/public-benchmarks.py facts-grounding`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/google/FACTS-grounding-public
 checked: '2026-12-26'

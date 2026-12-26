@@ -3,7 +3,7 @@
 benchmark: followbench
 name: FollowBench
 pack: instructions
-status: convertible
+status: runs
 summary: Multi-level fine-grained constraint following (content, situation, style, format, example), each instruction at increasing
   constraint levels (0-5, six levels); English and Chinese.
 task_type: constraint following
@@ -21,11 +21,12 @@ harness:
   upstream: https://github.com/YJiangcm/FollowBench
   upstream_licence: Apache-2.0
   scorer: judge
-  missing: converter; rule-based part can be exact, the rest needs a judge
+  converter: tools/public-benchmarks.py followbench
 needs:
 - judge
-notes: About 1,850 rows (English and Chinese), levels 0-5 (six levels, not five). Data also in repo data/ and data_zh/. Rule-based
-  plus LLM judge scoring, so scorer stays judge.
+notes: 'About 1,850 rows (English and Chinese), levels 0-5 (six levels, not five). Data also in repo data/ and data_zh/. Rule-based
+  plus LLM judge scoring, so scorer stays judge. Arena bundle: 1820 tasks (1820 judge scoring); made by `tools/public-benchmarks.py
+  followbench`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://github.com/YJiangcm/FollowBench
 - https://huggingface.co/datasets/YuxinJiang/FollowBench

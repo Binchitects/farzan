@@ -3,7 +3,7 @@
 benchmark: drop
 name: DROP
 pack: knowledge
-status: convertible
+status: runs
 summary: 'Discrete reasoning over paragraphs: reading questions needing counting, arithmetic and sorting.'
 task_type: reading comprehension, short answer
 modality: text
@@ -18,10 +18,12 @@ dataset:
   private: false
 harness:
   scorer: exact
-  missing: a converter in tools/public-benchmarks.py
-needs: []
-notes: Evaluate on validation (9,536); train 77,409. Answers are number/date/span; F1 needs normalisation, exact/contains
-  is stricter. 8.30 MB is the downloaded file size shown.
+  converter: tools/public-benchmarks.py drop
+needs:
+- judge
+notes: 'Evaluate on validation (9,536); train 77,409. Answers are number/date/span; F1 needs normalisation, exact/contains
+  is stricter. 8.30 MB is the downloaded file size shown. Arena bundle: 5000 tasks (2207 judge, 2793 exact scoring) , a fixed
+  sample; made by `tools/public-benchmarks.py drop`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/ucinlp/drop
 checked: '2026-12-26'

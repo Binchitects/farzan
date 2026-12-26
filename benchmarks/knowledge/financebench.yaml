@@ -3,7 +3,7 @@
 benchmark: financebench
 name: FinanceBench
 pack: knowledge
-status: convertible
+status: runs
 summary: Open-book financial QA over public company filings (10-K, 10-Q, 8-K, earnings).
 task_type: financial QA with evidence
 modality: text
@@ -18,11 +18,11 @@ dataset:
   private: false
 harness:
   scorer: judge
-  missing: converter; non-commercial licence limits bundling; full-filing retrieval not needed if evidence text in rows is
-    used
+  converter: tools/public-benchmarks.py financebench
 needs:
 - judge
-notes: 150-row sample; 962 kB.
+notes: '150-row sample; 962 kB. Arena bundle: 150 tasks (150 judge scoring); made by `tools/public-benchmarks.py financebench`,
+  renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/PatronusAI/financebench
 checked: '2026-12-26'

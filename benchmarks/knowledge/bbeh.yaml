@@ -3,7 +3,7 @@
 benchmark: bbeh
 name: BIG-Bench Extra Hard (BBEH)
 pack: knowledge
-status: convertible
+status: runs
 summary: Harder replacement for every BBH task, from Google DeepMind; full 4,520 examples and a 460-example mini set.
 task_type: reasoning, short answer
 modality: text
@@ -17,11 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  scorer: regex
+  converter: tools/public-benchmarks.py bbeh
 needs: []
-notes: Data in the bbeh folder of the repo (archived); evaluate.py supplies answer normalisation. Task count not stated on
-  the page.
+notes: 'Data in the bbeh folder of the repo (archived); evaluate.py supplies answer normalisation. Task count not stated on
+  the page. Arena bundle: 4520 tasks (3236 regex, 1284 exact scoring); made by `tools/public-benchmarks.py bbeh`, renewed
+  weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://github.com/google-deepmind/bbeh
 checked: '2026-12-26'

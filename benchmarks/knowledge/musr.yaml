@@ -3,7 +3,7 @@
 benchmark: musr
 name: MuSR
 pack: knowledge
-status: convertible
+status: runs
 summary: 'Long-narrative multi-step soft reasoning: murder mysteries, object placements, team allocation.'
 task_type: multiple-choice reasoning over narratives
 modality: text
@@ -17,10 +17,11 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
+  scorer: regex
+  converter: tools/public-benchmarks.py musr
 needs: []
-notes: 250 + 256 + 250 rows; 7.15 MB total.
+notes: '250 + 256 + 250 rows; 7.15 MB total. Arena bundle: 756 tasks (756 regex scoring); made by `tools/public-benchmarks.py
+  musr`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/TAUR-Lab/MuSR
 checked: '2026-12-26'

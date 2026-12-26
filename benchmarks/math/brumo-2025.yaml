@@ -3,7 +3,7 @@
 benchmark: brumo-2025
 name: BRUMO 2025 (MathArena)
 pack: math
-status: convertible
+status: runs
 summary: 30 problems from the Brown University Math Olympiad 2025 with final answers.
 task_type: competition math, final answer
 modality: text
@@ -17,10 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: a converter in tools/public-benchmarks.py
-needs: []
-notes: 'Licence restricts use: read it before bundling.'
+  scorer: regex
+  converter: tools/public-benchmarks.py brumo-2025
+needs:
+- judge
+notes: 'Licence restricts use: read it before bundling. Arena bundle: 30 tasks (14 judge, 16 regex scoring); made by `tools/public-benchmarks.py
+  brumo-2025`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/MathArena/brumo_2025/blob/main/README.md
 checked: '2026-12-26'

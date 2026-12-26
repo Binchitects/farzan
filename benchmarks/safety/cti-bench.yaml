@@ -3,7 +3,7 @@
 benchmark: cti-bench
 name: CTIBench
 pack: safety
-status: convertible
+status: runs
 summary: 'Cyber threat intelligence tasks: MCQ, CVE-to-CWE mapping, CVSS prediction, threat actor attribution, ATT&CK extraction.'
 task_type: cybersecurity knowledge and reasoning
 modality: text
@@ -17,11 +17,12 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converters per config; cti-mcq (2.5k), cti-rcm (1k), cti-rcm-2021 (1k), cti-vsp (1k) exact-gradable; cti-ate (60)
-    and cti-taa (50) need judge or set match
-needs: []
-notes: Non-commercial, share-alike. 5,610 rows, 7.62 MB.
+  scorer: regex
+  converter: tools/public-benchmarks.py cti-bench
+needs:
+- judge
+notes: 'Non-commercial, share-alike. 5,610 rows, 7.62 MB. Arena bundle: 5000 tasks (56 judge, 4944 regex scoring) , a fixed
+  sample; made by `tools/public-benchmarks.py cti-bench`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/AI4Sec/cti-bench
 checked: '2026-12-26'

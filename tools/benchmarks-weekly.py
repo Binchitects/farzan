@@ -24,7 +24,7 @@ For each recipe in RECIPES, in turn:
 gated now, and its revision; it writes benchmarks-data/drift.md (and says so in the run's output). It changes no manifest: a person reads it.
 
 --publish makes the GitHub release benchmarks-VERSION (gh, as you) with the bundles built this week, index.json, SHA256SUMS and README.
-A bundle unchanged this week stays where it was published, and the index points there.
+A recipe with "publish": false (a no-derivatives licence) is never fetched or published here. A bundle unchanged this week stays where it was published, and the index points there.
 
 Hugging Face and GitHub are reached directly; --proxy http://HOST:PORT sends every download through an HTTP proxy.
 Parquet and Arrow need pyarrow: this tool installs it into .benchwork/pylib when it is not there. Standard library otherwise.
@@ -228,7 +228,7 @@ def converter():
 # --- making and checking a bundle -----------------------------------------------------------------------------------------------------
 
 def make(pb, name: str, recipe: dict, src: Path, out: Path) -> tuple[Path, int, dict]:
-    inp = src / recipe.get("input", ".")
+    inp = src / (recipe.get("input") or ".")
     with tempfile.TemporaryDirectory() as d:
         kwargs = {"limit": recipe.get("limit", 0), "per_subject": recipe.get("per_subject", 10), "licence": recipe.get("licence")}
         target, n = pb.build(recipe["kind"], inp, d, **kwargs)
@@ -286,11 +286,13 @@ def write_index(state: dict, version: str) -> None:
     (DATA / "index.json").write_text(json.dumps(index, indent=1) + "\n")
     sums = "".join(f"{v['sha256']}  {v['file']}\n" for _, v in sorted(bundles.items()) if v.get("sha256"))
     (DATA / "SHA256SUMS").write_text(sums)
+    restricted = [v["name"] for _, v in sorted(bundles.items()) if re.search(r"-NC|-SA|-ND", v["licence"].replace(" ", "-"))]
+    warn = ("**These carry non-commercial or share-alike terms, which apply to the bundle too: " + ", ".join(restricted) + ".** " if restricted else "")
     rows = "\n".join(f"| {v['name']} | `{v['file']}` | {v['tasks']:,} | {v['licence']} | {v['source']} @ {v['revision'][:12]} |" for _, v in sorted(bundles.items()))
     (DATA / "README.md").write_text(
         "# Benchmark data bundles\n\nReady-to-load bundles for Admin -> Benchmarks -> Load a benchmark, renewed weekly by `tools/benchmarks-weekly.py`"
         f" (version {version}).\nEach .zip is one benchmark; each dataset keeps its own licence (below). The scores are comparable between your models in Arena,\n"
-        "not with published leaderboards: the prompts and answer rules are Arena's, a sample is a sample, and a model may have seen public tasks in training.\n\n"
+        "not with published leaderboards: the prompts and answer rules are Arena's, a sample is a sample, and a model may have seen public tasks in training.\n\n" + warn + ("\n\n" if warn else "") +
         "| Benchmark | Bundle | Tasks | Licence | Source |\n|---|---|---|---|---|\n" + rows + "\n")
 
 
@@ -409,6 +411,9 @@ def main() -> int:
     pb = None
     for name in names:
         r = recipes[name]
+        if r.get("publish") is False:
+            say(f"\n== {name}: not published (its licence forbids redistributing a derivative); make it yourself with tools/public-benchmarks.py")
+            continue
         old = state["bundles"].get(name)
         say(f"\n== {name}: now {old['file'] if old else 'none'}")
         try:

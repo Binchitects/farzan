@@ -3,7 +3,7 @@
 benchmark: polymath
 name: PolyMath
 pack: multilingual
-status: convertible
+status: runs
 summary: Multilingual mathematical reasoning in 18 languages and 4 difficulty levels, 125 problems per level per language.
 task_type: math reasoning, final-answer
 modality: text
@@ -18,9 +18,11 @@ dataset:
   private: false
 harness:
   scorer: exact
-  missing: converter; licence unclear
-needs: []
-notes: 500 problems per language x 18. No gating notice seen.
+  converter: tools/public-benchmarks.py polymath
+needs:
+- judge
+notes: '500 problems per language x 18. No gating notice seen. Arena bundle: 5000 tasks (2960 exact, 2040 judge scoring) ,
+  a fixed sample; made by `tools/public-benchmarks.py polymath`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/Qwen/PolyMath
 checked: '2026-12-26'

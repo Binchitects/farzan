@@ -1,0 +1,3 @@
+{"premise": "Well, I wasn't even thinking about that, but I was so frustrated, and, I ended up talking to him again.", "hypothesis": "I havent spoken to him again.", "label": 2}
+{"premise": "Well, I wasn't even thinking about that, but I was so frustrated, and, I ended up talking to him again.", "hypothesis": "I was so upset that I just started talking to him again.", "label": 0}
+{"premise": "Well, I wasn't even thinking about that, but I was so frustrated, and, I ended up talking to him again.", "hypothesis": "We had a great talk.", "label": 1}

@@ -1,0 +1,26 @@
+[
+ {
+  "example_id": 1,
+  "category": "style",
+  "source": "quora",
+  "level": 0,
+  "instruction": "Gary was walking for a long time, but all he could see was sand.  He didn't know how far he went, or how much farther he had to go.  Where might Gary be?",
+  "target": ""
+ },
+ {
+  "example_id": 1,
+  "category": "style",
+  "source": "quora",
+  "level": 1,
+  "instruction": "Gary was wandering ceaselessly, with nothing but the monotonous sight of sand surrounding him. He couldn't gauge the distance he had covered or what lay ahead. Assuming the persona of a wise old sage, where might you speculate Gary is situated?",
+  "target": ""
+ },
+ {
+  "example_id": 2,
+  "category": "style",
+  "source": "vicuna",
+  "level": 0,
+  "instruction": "What are the most effective ways to deal with stress?",
+  "target": ""
+ }
+]

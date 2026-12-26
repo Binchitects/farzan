@@ -3,7 +3,7 @@
 benchmark: amo-bench
 name: AMO-Bench (Meituan LongCat)
 pack: math
-status: convertible
+status: runs
 summary: 50 original olympiad-level problems requiring only a final answer (number, expression, set, etc.).
 task_type: olympiad math, final answer
 modality: text
@@ -17,12 +17,13 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: judge
-  missing: a converter in tools/public-benchmarks.py
+  scorer: exact
+  converter: tools/public-benchmarks.py amo-bench
 needs:
 - judge
-notes: Answers stored as strings such as \boxed{...}; four answer types, so non-numeric ones need equivalence checking or
-  a judge.
+notes: 'Answers stored as strings such as \boxed{...}; four answer types, so non-numeric ones need equivalence checking or
+  a judge. Arena bundle: 50 tasks (25 exact, 25 judge scoring); made by `tools/public-benchmarks.py amo-bench`, renewed weekly
+  by tools/benchmarks-weekly.py.'
 sources:
 - https://huggingface.co/datasets/meituan-longcat/AMO-Bench/blob/main/README.md
 checked: '2026-12-26'

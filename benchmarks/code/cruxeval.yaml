@@ -3,7 +3,7 @@
 benchmark: cruxeval
 name: CRUXEval
 pack: code
-status: convertible
+status: runs
 summary: 800 short Python functions; predict the output for an input (O) or an input for an output (I).
 task_type: code reasoning (input/output prediction)
 modality: text
@@ -17,10 +17,11 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: exact
-  missing: converter; I-task needs running the function in a sandbox
+  scorer: code
+  converter: tools/public-benchmarks.py cruxeval
 needs:
 - sandbox
 sources:
 - https://huggingface.co/datasets/cruxeval-org/cruxeval
 checked: '2026-12-26'
+notes: 'Arena bundle: 1584 tasks (1584 code scoring); made by `tools/public-benchmarks.py cruxeval`, renewed weekly by tools/benchmarks-weekly.py.'

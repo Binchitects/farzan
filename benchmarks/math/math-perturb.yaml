@@ -3,7 +3,7 @@
 benchmark: math-perturb
 name: MATH-Perturb
 pack: math
-status: convertible
+status: runs
 summary: Two sets (MATH-P-Simple and MATH-P-Hard) of 279 perturbed Level-5 MATH problems each, testing robustness of math
   reasoning.
 task_type: perturbed competition math, final answer
@@ -19,10 +19,12 @@ dataset:
   private: false
 harness:
   scorer: exact
-  missing: a converter in tools/public-benchmarks.py
-needs: []
-notes: Count 279 per set comes from the project page and paper (558 total); jsonl files in math_perturb/, keys problem_id,
-  problem, answer, level, type, original_split. The problems derive from MATH, whose own licence was not checked.
+  converter: tools/public-benchmarks.py math-perturb
+needs:
+- judge
+notes: 'Count 279 per set comes from the project page and paper (558 total); jsonl files in math_perturb/, keys problem_id,
+  problem, answer, level, type, original_split. The problems derive from MATH, whose own licence was not checked. Arena bundle:
+  553 tasks (349 exact, 204 judge scoring); made by `tools/public-benchmarks.py math-perturb`, renewed weekly by tools/benchmarks-weekly.py.'
 sources:
 - https://github.com/Kaffaljidhmah2/MATH-Perturb
 - https://math-perturb.github.io/
