@@ -46,7 +46,7 @@ class Checks(unittest.TestCase):
             self.assertIn("does not load", bw.check_bundle(d / "f.zip", None))
 
     def test_recipes_use_known_sets(self):
-        for name, r in bw.RECIPES.items():
+        for name, r in bw.load_recipes().items():
             self.assertIn(r["kind"], pb.SETS, name)
             self.assertEqual(1, sum(k in r for k in ("hf", "gh", "url")), name)
             if "hf" in r:

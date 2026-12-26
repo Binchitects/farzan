@@ -253,7 +253,7 @@ public sealed class FakeModel : HttpMessageHandler
             chunks = [Delta(new JsonObject { ["content"] = $$"""{"score": {{(shown.Trim() == "No idea." ? 0 : 10)}}, "reason": "stand-in judge"}""" }), Finish("stop"), Usage(100, 0, 10)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
-        if (System.Text.RegularExpressions.Regex.Match(lastUser, @"\[say ([^\]]*)\]") is { Success: true } says)
+        if (System.Text.RegularExpressions.Regex.Match(lastUser, @"\[say ([\s\S]*)\]") is { Success: true } says)
         {
             chunks = [Delta(new JsonObject { ["content"] = says.Groups[1].Value }), Finish("stop"), Usage(100, 0, written)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };

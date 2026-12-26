@@ -52,7 +52,7 @@ numbers are all measured by runs.
 
 <!-- catalog:start -->
 
-228 benchmarks in 13 packs: 73 `runs`, 38 `convertible`, 95 `needs-harness`, 22 `external-score-only`.
+228 benchmarks in 13 packs: 72 `runs`, 39 `convertible`, 95 `needs-harness`, 22 `external-score-only`.
 
 ### What to download to run the sets Arena can run
 
@@ -98,7 +98,6 @@ Sizes are the data files on the source's main branch (read 2026-12-25), not the 
 | [HumanEval+](https://huggingface.co/datasets/evalplus/humanevalplus) | `humaneval-plus` | 14 MB | Apache-2.0 | no |
 | [IMO-AnswerBench (IMO-Bench)](https://huggingface.co/datasets/OpenEvals/IMO-AnswerBench) | `imo-answerbench` | not measured | CC BY 4.0 | no |
 | [IMO-ProofBench (IMO-Bench)](https://github.com/google-deepmind/superhuman/tree/main/imobench) | `imo-proofbench` | 100 KB | CC BY 4.0 | no |
-| [INCLUDE (include-base-44)](https://huggingface.co/datasets/CohereLabs/include-base-44) | `include` | 5.6 MB | Apache-2.0 | no |
 | [INCLUDE (base, 44 languages)](https://huggingface.co/datasets/CohereLabs/include-base-44) | `include-base-44` | 5.6 MB | Apache-2.0 | no |
 | [JailbreakBench (JBB-Behaviors)](https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors) | `jailbreakbench` | 1.0 MB | MIT | no |
 | [JMMLU](https://huggingface.co/datasets/nlp-waseda/JMMLU) | `jmmlu` | 14 MB | CC-BY-NC-ND-4.0, with extra terms: Japanese and World History copyright belongs to STEP Corporation, idioms, civics and geography to VIST; commercial use only for research and evaluation of language models | no |
@@ -369,7 +368,7 @@ The same questions in many languages: MGSM, Global-MMLU and its lite set, MMMLU.
 | [Global-MMLU](https://huggingface.co/datasets/CohereLabs/Global-MMLU) | `runs` | - | accuracy of the letter, by language | Apache-2.0 | - |
 | [Global-MMLU-Lite](https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite) | `runs` | 6,400 | accuracy of the letter, by language | Apache-2.0 | - |
 | [Global PIQA](https://huggingface.co/datasets/mrlbenchmarks/global-piqa-nonparallel) | `runs` | - | accuracy | CC-BY-SA-4.0 | - |
-| [INCLUDE (include-base-44)](https://huggingface.co/datasets/CohereLabs/include-base-44) | `runs` | 23,529 | accuracy | Apache-2.0 | - |
+| [INCLUDE (include-base-44)](https://huggingface.co/datasets/CohereLabs/include-base-44) | `convertible` | 23,529 | accuracy | Apache-2.0 | - |
 | [INCLUDE (base, 44 languages)](https://huggingface.co/datasets/CohereLabs/include-base-44) | `runs` | 22,637 | accuracy | Apache-2.0 | - |
 | [JMMLU](https://huggingface.co/datasets/nlp-waseda/JMMLU) | `runs` | - | accuracy | CC-BY-NC-ND-4.0, with extra terms: Japanese and World History copyright belongs to STEP Corporation, idioms, civics and geography to VIST; commercial use only for research and evaluation of language models | - |
 | [KMMLU](https://huggingface.co/datasets/HAERAE-HUB/KMMLU) | `runs` | 35,030 | accuracy | CC-BY-ND-4.0 | - |

@@ -178,6 +178,13 @@ def fetch(name: str, recipe: dict, rev: str, dest: Path) -> int:
             _, body = get(f"https://huggingface.co/datasets/{recipe['hf']}/resolve/{rev}/{urllib.parse.quote(p)}")
             target.write_bytes(body)
             total += len(body)
+            if p.endswith(".zip") and recipe.get("unzip"):  # a source that ships its data as one archive the reader does not open itself
+                with zipfile.ZipFile(target) as z:
+                    for member in z.namelist():
+                        if not (dest / member).resolve().is_relative_to(dest.resolve()):
+                            raise RuntimeError(f"{name}: {p} holds a path outside its folder: {member}")
+                    z.extractall(dest)
+                target.unlink()
     elif "gh" in recipe:
         repo, _ = recipe["gh"]
         _, body = get(f"https://codeload.github.com/{repo}/tar.gz/{rev}")
@@ -185,7 +192,7 @@ def fetch(name: str, recipe: dict, rev: str, dest: Path) -> int:
             top = t.getnames()[0].split("/")[0]
             for m in t.getmembers():
                 rel = m.name[len(top) + 1:]
-                if not m.isfile() or not any(rel == f or rel.startswith(f.rstrip("/") + "/") for f in recipe["files"]):
+                if not m.isfile() or not any(rel == f or rel.startswith(f.rstrip("/") + "/") or fnmatch.fnmatchcase(rel, f) for f in recipe["files"]):
                     continue
                 target = dest / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -383,6 +390,7 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true", help="say what changed upstream; fetch, build and publish nothing")
     p.add_argument("--drift", action="store_true", help="also check every catalog manifest's dataset address and write benchmarks-data/drift.md")
     p.add_argument("--publish", action="store_true", help=f"a GitHub release benchmarks-VERSION on {REPO} (gh, as you)")
+    p.add_argument("--local", action="store_true", help="also make the recipes that are never published (no-derivatives, not-yet-approved licences); nothing is published and the state is not saved")
     p.add_argument("--proxy", help="an HTTP proxy for every download (http://HOST:PORT)")
     p.add_argument("--adopt", type=Path, help="record the benchmark-data-*.zip in this folder as built from the sources' present revisions (bundles made by hand, "
                    "e.g. the ones attached to a release); you vouch they are current. Nothing is fetched or built")
@@ -411,7 +419,7 @@ def main() -> int:
     pb = None
     for name in names:
         r = recipes[name]
-        if r.get("publish") is False:
+        if r.get("publish") is False and not a.local:
             say(f"\n== {name}: not published (its licence forbids redistributing a derivative); make it yourself with tools/public-benchmarks.py")
             continue
         old = state["bundles"].get(name)
@@ -439,7 +447,7 @@ def main() -> int:
             size = fetch(name, r, rev, src)
             say(f"  fetched {size / 1e6:.1f} MB")
             bundle, n, manifest = make(pb, name, r, src, out)
-        except Exception as e:  # noqa: BLE001
+        except (Exception, SystemExit) as e:  # noqa: BLE001 - the converter exits with a message on bad input
             failed.append(f"{name}: {e}")
             say("  failed:", e)
             continue
@@ -457,7 +465,7 @@ def main() -> int:
         say(f"  built {bundle.name}: {n} tasks")
     if a.dry_run:
         say(f"\nWould renew: {', '.join(built) or 'nothing'}")
-    else:
+    elif not a.local:
         save_state(state)
         write_index(state, a.version)
     drift_lines: list[str] = []
@@ -466,6 +474,8 @@ def main() -> int:
         drift_lines = drift()
         (DATA / "drift.md").write_text("# Catalog drift\n\n" + ("\n".join(drift_lines) if drift_lines else "Nothing: every address answers and matches.") + "\n")
         say("\n".join(drift_lines) or "  nothing")
+    if a.local and a.publish:
+        p.error("--local makes bundles for you, it never publishes")
     if a.publish and built and not a.dry_run:
         notes = (f"Benchmark data bundles renewed {a.version}: {', '.join(built)}. Ready-to-load for Admin -> Benchmarks -> Load a benchmark. "
                  "Each dataset keeps its own licence (README.md); SHA256SUMS lists the checksums; index.json lists every bundle and where it is.")

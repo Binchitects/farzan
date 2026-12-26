@@ -1,6 +1,4 @@
 question,A,B,C,D,answer
-述語論理への最適な翻訳を選べ。デービッドはクリスに教える。(c: クリス、d: デービッド、Txy: xがyを教える),Tdc,Tcd,Tcc,dTc,A
-次の翻訳キーを使用して、与えられた命題の最適な英語の解釈を選択せよ。Ax: xはアパート、Hx: xは家、Lx: xは大きい、Bxy: xはyより大きい (∃x)[(Ax • Lx) • (∃y)(Hy • Bxy)],大きな家の中には、アパートよりも大きいものもある。,すべての大きなアパートより大きな家もある。,大きなアパートの中には、家よりも大きいものもある。,家には、大きなアパートよりも大きいものもある。,C
-"次の引数について完全な真理値表を作成せよ。次に、真理値表を用いて、その引数が有効か無効かを判断せよ。引数が無効な場合は、反例を示す選択肢を選べ。(他にも反例がある可能性がある。）
-~G⊃H
-~H/G",有効,無効。GとHが真の場合の反例,無効。Gが真でHが偽の場合の反例,無効。Hが真でGが偽の場合の反例,A
+Synthetic question 0: pick option B or the option the answer column names.,option A0,option B0,option C0,option D0,A
+Synthetic question 1: pick option B or the option the answer column names.,option A1,option B1,option C1,option D1,C
+Synthetic question 2: pick option B or the option the answer column names.,option A2,option B2,option C2,option D2,A

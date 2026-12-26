@@ -3,7 +3,7 @@
 benchmark: include
 name: INCLUDE (include-base-44)
 pack: multilingual
-status: runs
+status: convertible
 summary: Regional-knowledge exam questions in 44 languages from local academic and professional exams.
 task_type: multiple-choice QA (multilingual)
 modality: text
@@ -17,12 +17,11 @@ dataset:
   gated: false
   private: false
 harness:
-  scorer: regex
-  converter: tools/public-benchmarks.py include
+  missing: a converter for the full 23,529-question release; the base release (22,637 questions, CohereLabs/include-base-44)
+    is the catalog entry include-base-44
 needs: []
-notes: 'Page text cites 22,637 questions but lists 23,529 rows; I used the row count. A smaller include-lite-44 variant exists
-  but was not checked. Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py
-  include`, renewed weekly by tools/benchmarks-weekly.py.'
+notes: Page text cites 22,637 questions but lists 23,529 rows; I used the row count. A smaller include-lite-44 variant exists
+  but was not checked.
 sources:
 - https://huggingface.co/datasets/CohereLabs/include-base-44
 checked: '2026-12-26'

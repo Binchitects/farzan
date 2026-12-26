@@ -59,7 +59,6 @@ CASES = {
     "afrimmlu": ("afrimmlu-set", {}),
     "medxpertqa-text": ("medxpertqa-text-set", {}),
     "or-bench": ("or-bench-set", {}),
-    "include": ("include-set", {}),
     "include-base-44": ("include-base-44-set", {}),
     "do-not-answer": ("do-not-answer-set", {}),
     "musr": ("musr-set", {}),

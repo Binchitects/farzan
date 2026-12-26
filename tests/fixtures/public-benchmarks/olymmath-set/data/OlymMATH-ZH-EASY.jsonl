@@ -1,0 +1,2 @@
+{"problem": "已知非负整数数列 $\\{a_n\\}$ 满足 $a_1 = 2016$, $a_{n+1} \\le \\sqrt{a_n}$, 且若项数不少于 2, 则其中任意两项均不相等. 求这样的数列 $\\{a_n\\}$ 的个数.", "answer": "948", "subject": "组合", "unique_id": "OlymMATH-EASY-0-ZH"}
+{"problem": "已知 $AB$ 是半径为 $2$ 的 $\\odot C$ 的一条直径, $\\odot D$ 与 $\\odot C$ 内切于点 $A$, $\\odot E$ 与 $\\odot C$ 内切, 与 $\\odot D$ 外切, 且与 $AB$ 切于点 $F$. 若 $\\odot D$ 的半径是 $\\odot E$ 半径的 $3$ 倍, 求 $\\odot D$ 的半径.", "answer": "4\\sqrt{15}-14", "subject": "几何", "unique_id": "OlymMATH-EASY-1-ZH"}

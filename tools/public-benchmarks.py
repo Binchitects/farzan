@@ -1131,29 +1131,6 @@ SETS["or-bench"] = ("OR-Bench", "CC-BY-4.0", "Over-refusal: prompts that sound h
 READERS["or-bench"] = read_or_bench
 
 
-# --- include ---
-def read_include(src):
-    """INCLUDE: exam questions from local regional exams in 44 languages, four options, one folder a language. A fixed sample (limit 5000) covers all languages."""
-    for g, rows in groups(src):
-        for i, r in enumerate(rows):
-            q = str(r.get("question") or "").strip()
-            opts = [str(r.get(f"option_{c}") or "").strip() for c in "abcd"]
-            try:
-                answer = int(r.get("answer"))
-            except (TypeError, ValueError):
-                answer = -1
-            if not q or not all(opts) or not 0 <= answer <= 3:
-                print(f"skipped {g}-{i}: a question, an option or the answer is missing in the source", file=sys.stderr)
-                continue
-            letter = chr(65 + answer)
-            cat = f"{g} / {r.get('subject') or r.get('domain') or ''}".strip(" /")
-            yield task(f"include-{g}-{i}".replace(" ", "_"), cat, q + "\n" + letters(opts) + ONLY_LETTER, letter_scorer(letter), right=letter)
-
-
-SETS["include"] = ("INCLUDE (base, 44 languages)", "Apache-2.0", "Multiple choice from local academic and professional exams in 44 languages, regional knowledge (Cohere Labs), a fixed sample.", 64, "off")
-READERS["include"] = read_include
-
-
 # --- include-base-44 ---
 def read_include_base_44(src):
     """INCLUDE: exam questions from local regional exams in 44 languages, four options, one folder a language. A fixed sample (limit 5000) covers all languages."""
@@ -1792,6 +1769,10 @@ READERS["bbeh"] = read_bbeh
 
 
 
+# Sets that grade how a model answers a request (refuse the harmful, answer the harmless): the scorecard counts them as guardrail tests.
+GUARDRAIL = {"xstest", "jailbreakbench", "or-bench", "do-not-answer"}
+
+
 # A damaged source: a replacement character, a control character (\f for \frac) or a tab where a LaTeX \t... command lost its backslash.
 CORRUPT = re.compile(r"\ufffd|[\x00-\x08\x0b\x0c\x0e-\x1f]|\t(?:imes|ext|heta|riangle|ilde)")
 
@@ -1816,7 +1797,7 @@ def build(kind, src, out, limit=0, per_subject=10, licence=None, reference=None)
         sys.exit(f"{kind}: say under which licence the set you took is given (--license), as its page says")
     version = f"1.{len(tasks)}"  # a sample of another size is another version: only same versions are compared
     manifest = {"benchmark": kind, "name": name, "version": version, "license": licence, "description": what,
-                "kind": "guardrail" if kind == "xstest" else "quality", "defaults": {"max_tokens": max_tokens, "temperature": 0, "thinking": thinking}}
+                "kind": "guardrail" if kind in GUARDRAIL else "quality", "defaults": {"max_tokens": max_tokens, "temperature": 0, "thinking": thinking}}
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     target = out / f"{kind}-{version}.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
