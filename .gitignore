@@ -82,3 +82,7 @@ evals/.cache/
 /.arena-install/
 .plugin-dev/
 .cov/
+
+# Benchmark data bundles: made weekly by tools/benchmarks-weekly.py, published as release assets.
+/benchmarks-data/
+.benchwork/

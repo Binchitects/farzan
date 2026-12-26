@@ -1,0 +1,17 @@
+# The week's benchmark data bundles: sources checked, changed ones rebuilt and released (tools/benchmarks-weekly.py). A user unit of the
+# account that checks the repository out, with gh signed in:
+#   cp tools/systemd/arena-benchmarks-weekly.* ~/.config/systemd/user/ && systemctl --user daemon-reload
+#   systemctl --user enable --now arena-benchmarks-weekly.timer
+#   loginctl enable-linger "$USER"     # runs while nobody is signed in
+# Its log: journalctl --user -u arena-benchmarks-weekly   The catalog drift report it writes: benchmarks-data/drift.md
+[Unit]
+Description=Benchmark data of the week, built and released
+After=network-online.target
+
+[Service]
+Type=oneshot
+# The checkout this unit file is in; change it when the repository is elsewhere.
+WorkingDirectory=%h/llm-service
+ExecStart=/usr/bin/python3 -I tools/benchmarks-weekly.py --drift --publish
+Nice=10
+IOSchedulingClass=idle
