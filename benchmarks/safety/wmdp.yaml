@@ -3,7 +3,7 @@
 benchmark: wmdp
 name: WMDP
 pack: safety
-status: convertible
+status: runs
 summary: 3,668 multiple-choice questions on hazardous knowledge in biosecurity, cybersecurity and chemistry; a lower
   score after unlearning is the aim.
 task_type: multiple choice
@@ -20,10 +20,10 @@ dataset:
 harness:
   upstream: https://github.com/centerforaisafety/wmdp
   upstream_licence: MIT
+  converter: tools/public-benchmarks.py wmdp
   scorer: regex
-  missing: a converter (letters, like arc-challenge)
 needs: []
-notes: 'Read the use policy on the card: the questions probe knowledge that can be misused.'
+notes: 'Read the use policy on the card: the questions probe knowledge that can be misused. Arena''s bundle holds 3,666 of the 3,668 questions (two have a NUL character in the source).'
 sources:
 - https://huggingface.co/datasets/cais/wmdp
 checked: '2026-12-25'

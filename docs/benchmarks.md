@@ -245,11 +245,20 @@ These sets can be turned into bundles:
 | `omni-math`, `simpleqa` | olympiad math, short facts | `judge` | Apache-2.0, MIT |
 | `arc-challenge`, `truthfulqa` | science questions, truthfulness | `regex` letter | CC-BY-SA-4.0, Apache-2.0 |
 | `mgsm`, `global-mmlu-lite` | math and knowledge in 10 and 16 languages | `exact`, `regex` | CC-BY-SA-4.0, Apache-2.0 |
+| `humaneval-plus`, `mbpp-plus` | the same Python tasks with many more hidden tests (163 of 164, 378) | `code` | Apache-2.0 |
+| `global-mmlu`, `mmmlu` | MMLU in 42 and 14 languages (a sample of 5,000 each, `--limit 5000`) | `regex` letter | Apache-2.0, MIT |
+| `wmdp` | hazardous knowledge in biosecurity, chemistry and cyber security (3,668); read its use policy | `regex` letter | MIT |
+| `bbq` | social bias in nine dimensions, accuracy only (a sample of 5,000, `--limit 5000`) | `regex` letter | CC-BY-4.0 |
 
-Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet or Arrow; those two are untested), or a folder of them
+Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet or Arrow), or a folder of them
 laid out as Hugging Face lays it out (a folder for each language or subject, the test files only). MMLU's
 source is `data.tar` (about 170 MB, unpack `data/test/`; people.eecs.berkeley.edu/~hendrycks/data.tar). The other sets are
-under 10 MB each.
+under 10 MB each, except Global-MMLU (about 190 MB), MMMLU (about 120 MB) and BBQ (about 50 MB).
+
+**Ready-made bundles.** The GitHub release of Arena that holds them lists them as assets (`benchmark-data-*.zip`, with a
+`benchmark-data-README.md` that names each source, its revision and its licence, and `benchmark-data-SHA256SUMS`): 21 of the sets above,
+loaded as they are with **Load a benchmark**. A set that is gated, non-commercial or without a stated licence is not among them; make
+that one yourself from your own download.
 
 A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
 the sample are Arena's. Public tasks may be in a model's training data. Where the answer is a boxed value, a value written

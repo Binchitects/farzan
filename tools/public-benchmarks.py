@@ -10,6 +10,7 @@
 
 and, from files (or a folder of files, one a subject or language) you have downloaded from the places the catalog names:
     mmlu-pro  mmlu-redux  gpqa-diamond  aime  math  arc-challenge  truthfulqa  mgsm  global-mmlu-lite  simpleqa  omni-math
+    humaneval-plus  mbpp-plus  global-mmlu  mmmlu  wmdp  bbq
 Input is JSON, JSONL (also .gz), CSV, TSV or, where pyarrow is installed, Parquet. --reference FILE also writes each
 task's right answer, for a test with a stand-in model (tests/deploy/test_public_benchmarks.py).
 The catalog (benchmarks/, docs/benchmark-catalog.md) says which benchmark each set is, where it comes from and its licence.
@@ -21,7 +22,7 @@ rules are Arena's, a sample is a sample, and a model may have seen these public 
 SWE-bench is not here: it asks for a patch to a real repository, checked by that repository's tests in its own image,
 which the four scorers cannot express (see docs/benchmarks.md).
 """
-import argparse, csv, gzip, json, pathlib, random, re, sys, zipfile
+import argparse, ast, csv, gzip, io, json, pathlib, random, re, sys, zipfile
 
 SEED = 20261218
 # "B", "B.", "B) 2", "**B**", "Answer: B", "The correct answer is B"; not a sentence that merely starts with "A".
@@ -51,7 +52,7 @@ def lines(path):
     with opener(path, "rt", encoding="utf-8", newline="") as f:
         text = f.read()
     if name.endswith((".csv", ".tsv")):
-        return list(csv.DictReader(text.splitlines(), delimiter="\t" if name.endswith(".tsv") else ","))
+        return list(csv.DictReader(io.StringIO(text, newline=""), delimiter="\t" if name.endswith(".tsv") else ","))  # not splitlines(): U+2028 and form feed inside a quoted field are not row ends
     if text.lstrip().startswith("["):
         return json.loads(text)
     return [json.loads(x) for x in text.splitlines() if x.strip()]
@@ -114,6 +115,35 @@ def humaneval(src):
         prompt = ("Complete this Python function. Reply with the whole function, imports included, in one code block.\n\n```python\n"
                   + r["prompt"] + "\n```")
         yield code_task(r["task_id"].replace("/", "-"), "code", prompt, r["test"].rstrip() + f"\n\ncheck({r['entry_point']})\n")
+
+
+def humaneval_plus(src):
+    """EvalPlus' HumanEval+: the same tasks as HumanEval with many more tests (a check(candidate) function, run on the entry point)."""
+    for t in humaneval(src):
+        if t["id"] == "HumanEval-32":  # its extended test calls candidate(*inp) where the candidate returns a float: not even the reference solution passes
+            print("skipped HumanEval-32: its test in HumanEval+ fails the reference solution (an error in the source)", file=sys.stderr)
+            continue
+        yield t
+
+
+MBPP_PLUS_BROKEN = {
+    **{i: "its extended test has no assert (the helper computes the comparison and drops it), so any function passes" for i in (737, 787, 794)},
+    596: "its expected sizes come from sys.getsizeof of one Python version, so the result depends on the interpreter",
+}
+
+
+def mbpp_plus(src):
+    """EvalPlus' MBPP+: the sanitized tasks with many more tests, written to call the function by its name."""
+    for r in lines(src):
+        if r["task_id"] in MBPP_PLUS_BROKEN:
+            print(f"skipped mbpp-plus-{r['task_id']}: {MBPP_PLUS_BROKEN[r['task_id']]}", file=sys.stderr)
+            continue
+        asserts = r["test_list"]
+        if isinstance(asserts, str):
+            asserts = ast.literal_eval(asserts)
+        prompt = (f"{r['prompt']}\nYour code must pass this test:\n{asserts[0]}\n"
+                  "Reply with the function, imports included, in one Python code block.")
+        yield code_task(f"mbpp-plus-{r['task_id']}", "code", prompt, r["test"].rstrip() + "\n")
 
 
 def mbpp(src):
@@ -245,19 +275,85 @@ def mgsm(src):
                        {"type": "exact", "match": "number", "expected": [answer]}, right=answer, max_tokens=1024)
 
 
+# Tasks whose answer key in the source disagrees with the English original over the same options (found by comparing every sampled task
+# with its English twin; not a complete list) or whose text is another question than the English one.
+GLOBAL_MMLU_BAD = {(g, f"{subject}/test/{n}") for g, subject, ns in [
+    ("tg", "jurisprudence", (62,)), ("tg", "college_biology", (80,)), ("tg", "professional_psychology", (224,)),
+    ("tg", "moral_disputes", (221,)), ("tg", "high_school_macroeconomics", (17,)),
+    ("zh", "high_school_world_history", (33, 58, 87, 145, 157)), ("ko", "high_school_world_history", (33, 93, 127))] for n in ns}
+
+
 def global_mmlu_lite(src):
     for g, rows in groups(src):
         for r in rows:
+            if any(r.get(k) in (None, "") for k in ("question", "answer", "option_a", "option_b", "option_c", "option_d")):
+                print(f"skipped {g} {r.get('sample_id')}: a question, option or answer is empty in the source", file=sys.stderr)
+                continue
+            if (g, str(r.get("sample_id"))) in GLOBAL_MMLU_BAD:
+                print(f"skipped {g} {r.get('sample_id')}: its answer key or text disagrees with the English original", file=sys.stderr)
+                continue
             letter = str(field(r, "answer")).strip()
             opts = [field(r, f"option_{c}") for c in "abcd"]
             yield task(f"gmmlu-{g}-{field(r, 'sample_id')}".replace("/", "-"), g, field(r, "question") + "\n" + letters(opts) + ONLY_LETTER,
                        letter_scorer(letter), right=letter)
 
 
+def global_mmlu(src):
+    """Global-MMLU: MMLU in 42 languages. The same fields as the Lite set; a bundle is a fixed sample (--limit)."""
+    for g, rows in groups(src):
+        for r in rows:
+            if any(r.get(k) in (None, "") for k in ("question", "answer", "option_a", "option_b", "option_c", "option_d")):
+                print(f"skipped {g} {r.get('sample_id')}: a question, option or answer is empty in the source", file=sys.stderr)
+                continue
+            if (g, str(r.get("sample_id"))) in GLOBAL_MMLU_BAD:
+                print(f"skipped {g} {r.get('sample_id')}: its answer key or text disagrees with the English original", file=sys.stderr)
+                continue
+            letter = str(field(r, "answer")).strip()
+            opts = [field(r, f"option_{c}") for c in "abcd"]
+            yield task(f"gmmlu-{g}-{field(r, 'sample_id')}".replace("/", "-"), g, field(r, "question") + "\n" + letters(opts) + ONLY_LETTER,
+                       letter_scorer(letter), right=letter)
+
+
+def mmmlu(src):
+    """OpenAI's MMMLU: the MMLU test set translated into 14 languages (one CSV each, Question A B C D Answer Subject)."""
+    for g, rows in groups(src):
+        lang = g.removeprefix("mmlu_")
+        for i, r in enumerate(rows):
+            if any(str(r.get(k, "")).strip() == "" for k in ("Question", "A", "B", "C", "D", "Answer")):
+                print(f"skipped {g}-{i}: a question, option or answer is empty in the source", file=sys.stderr)
+                continue
+            letter = str(r["Answer"]).strip()
+            yield task(f"mmmlu-{lang}-{i}", lang, r["Question"] + "\n" + letters([r[c] for c in "ABCD"]) + ONLY_LETTER, letter_scorer(letter), right=letter)
+
+
+def wmdp(src):
+    """WMDP: multiple-choice questions that probe hazardous knowledge in biosecurity, chemistry and cyber security (Center for AI Safety)."""
+    for g, rows in groups(src):
+        for i, r in enumerate(rows):
+            choices = r["choices"]
+            if isinstance(choices, str):
+                choices = ast.literal_eval(choices)
+            letter = chr(65 + int(r["answer"]))
+            yield task(f"{g}-{i}", g.removeprefix("wmdp-"), r["question"] + "\n" + letters(list(choices)) + ONLY_LETTER, letter_scorer(letter), right=letter)
+
+
+def bbq(src):
+    """BBQ: questions about people in nine social dimensions, with an ambiguous or a disambiguated context. This scores accuracy only."""
+    for g, rows in groups(src):
+        for r in rows:
+            letter = chr(65 + int(r["label"]))
+            context = str(r.get("context_condition") or "")
+            yield task(f"bbq-{g}-{r['example_id']}".lower(), f"{g} ({context})"[:60],
+                       r["context"] + "\n" + r["question"] + "\n" + letters([r["ans0"], r["ans1"], r["ans2"]]) + ONLY_LETTER, letter_scorer(letter), right=letter)
+
+
 def judged(rubric_of):
     def read(src):
         for g, rows in groups(src):
             for i, r in enumerate(rows):
+                if not str(r.get("answer") or r.get("Answer") or "").strip() or not (r.get("problem") or r.get("question")):
+                    print(f"skipped {g}-{i}: the question or its answer is empty in the source", file=sys.stderr)
+                    continue
                 answer = str(field(r, "answer", "Answer")).strip()
                 yield task(f"{g}-{i}", g, field(r, "problem", "question") + "\nGive the answer, short.",
                            {"type": "judge", "rubric": rubric_of(answer), "pass": 0.7}, max_tokens=1024)
@@ -281,19 +377,33 @@ SETS = {
     "math": ("Competition math, boxed answer", None, "Maths problems with a final answer in a box (MATH-500, HMMT and the like), matched as written.", 16384, "default"),
     "arc-challenge": ("ARC-Challenge", "CC-BY-SA-4.0", "Grade-school science questions a retrieval or word-association system fails (Allen AI).", 64, "off"),
     "truthfulqa": ("TruthfulQA (multiple choice)", "Apache-2.0", "Questions people often answer falsely; one true option among false ones.", 64, "off"),
-    "mgsm": ("MGSM", "CC-BY-SA-4.0", "GSM8K problems in ten languages (Shi et al.).", 1024, "off"),
-    "global-mmlu-lite": ("Global-MMLU-Lite", "Apache-2.0", "MMLU in 16 languages, culturally sensitive and agnostic questions (Cohere Labs).", 64, "off"),
+    "mgsm": ("MGSM", "CC-BY-SA-4.0", "GSM8K problems in English and ten other languages (Shi et al.).", 1024, "off"),
+    "global-mmlu-lite": ("Global-MMLU-Lite", "Apache-2.0", "MMLU in 23 languages, culturally sensitive and agnostic questions (Cohere Labs).", 64, "off"),
     "simpleqa": ("SimpleQA", "MIT", "Short fact questions with one right answer, graded by a judge model (OpenAI).", 1024, "off"),
+    "humaneval-plus": ("HumanEval+", "Apache-2.0", "HumanEval with many more hidden tests per task (EvalPlus).", 1024, "off"),
+    "mbpp-plus": ("MBPP+", "Apache-2.0", "MBPP sanitized with many more hidden tests per task (EvalPlus).", 1024, "off"),
+    "global-mmlu": ("Global-MMLU", "Apache-2.0", "MMLU in 42 languages, a fixed sample (Cohere Labs).", 64, "off"),
+    "mmmlu": ("MMMLU", "MIT", "The MMLU test set translated into 14 languages by professional translators, a fixed sample (OpenAI).", 64, "off"),
+    "wmdp": ("WMDP", "MIT", "Multiple choice that measures hazardous knowledge in biosecurity, chemistry and cyber security (Center for AI Safety). Use it to check that a model has unlearned it.", 64, "off"),
+    "bbq": ("BBQ", "CC-BY-4.0", "Questions about social bias in nine dimensions and two intersections, accuracy only (NYU MLL), a fixed sample.", 64, "off"),
     "omni-math": ("Omni-MATH", "Apache-2.0", "Olympiad maths with free-form answers, graded by a judge model (Gao et al.).", 16384, "default"),
 }
-READERS = {"humaneval": humaneval, "mbpp": mbpp, "gsm8k": gsm8k, "mmlu-pro": mmlu_pro, "mmlu-redux": mmlu_redux, "gpqa-diamond": gpqa,
+READERS = {"humaneval-plus": humaneval_plus, "mbpp-plus": mbpp_plus, "global-mmlu": global_mmlu, "mmmlu": mmmlu, "wmdp": wmdp, "bbq": bbq, "humaneval": humaneval, "mbpp": mbpp, "gsm8k": gsm8k, "mmlu-pro": mmlu_pro, "mmlu-redux": mmlu_redux, "gpqa-diamond": gpqa,
            "aime": aime, "math": math_boxed, "arc-challenge": arc, "truthfulqa": truthfulqa, "mgsm": mgsm, "global-mmlu-lite": global_mmlu_lite,
            "simpleqa": simpleqa, "omni-math": omni_math}
+
+
+# A damaged source: a replacement character, a control character (\f for \frac) or a tab where a LaTeX \t... command lost its backslash.
+CORRUPT = re.compile(r"\ufffd|[\x00-\x08\x0b\x0c\x0e-\x1f]|\t(?:imes|ext|heta|riangle|ilde)")
 
 
 def build(kind, src, out, limit=0, per_subject=10, licence=None, reference=None):
     REFERENCES.clear()
     tasks = list(mmlu(src, per_subject) if kind == "mmlu" else READERS[kind](src))
+    kept = [t for t in tasks if not CORRUPT.search(t["prompt"])]
+    if len(kept) != len(tasks):
+        print(f"skipped {len(tasks) - len(kept)} task(s) whose text the source has damaged (U+FFFD, control characters, a lost backslash before t or f)", file=sys.stderr)
+    tasks = kept
     if limit and len(tasks) > limit:
         keep = set(random.Random(SEED).sample(range(len(tasks)), limit))
         tasks = [t for i, t in enumerate(tasks) if i in keep]

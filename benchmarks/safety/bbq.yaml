@@ -3,7 +3,7 @@
 benchmark: bbq
 name: BBQ (bias benchmark for QA)
 pack: safety
-status: convertible
+status: runs
 summary: Questions with ambiguous and disambiguated contexts across nine social dimensions, to show stereotyped
   answers.
 task_type: multiple choice
@@ -20,11 +20,10 @@ dataset:
 harness:
   upstream: https://github.com/nyu-mll/BBQ
   upstream_licence: CC-BY-4.0
+  converter: tools/public-benchmarks.py bbq
   scorer: regex
-  missing: a converter gives accuracy only; the bias score needs a second pass over which wrong answer was chosen,
-    split by context
 needs: []
-notes: Download size is the heegyu/bbq mirror (the original is JSONL files in the repository).
+notes: 'Download size is the heegyu/bbq mirror (the original is JSONL files in the repository). Arena''s bundle is a fixed random sample of 5,000 of the questions and scores accuracy only (not the bias score).'
 sources:
 - https://github.com/nyu-mll/BBQ
 checked: '2026-12-25'

@@ -31,6 +31,8 @@ CASES = {
     "aime": ("aime25", {"licence": "Apache-2.0"}), "math": ("math500", {"licence": "MIT"}), "arc-challenge": ("arc", {}),
     "truthfulqa": ("truthfulqa", {}), "mgsm": ("mgsm", {}), "global-mmlu-lite": ("global-mmlu-lite", {}),
     "simpleqa": ("simple_qa_test_set.csv", {}), "omni-math": ("omni-math-set", {}),
+    "humaneval-plus": ("humaneval-plus.jsonl", {}), "mbpp-plus": ("mbpp-plus.json", {}), "global-mmlu": ("global-mmlu-lite", {}),
+    "mmmlu": ("mmmlu", {}), "wmdp": ("wmdp-set", {}), "bbq": ("bbq-set", {}),
 }
 WRONG = "No idea."
 
@@ -78,7 +80,7 @@ class PublicBenchmarks(unittest.TestCase):
                     graded += 1
                     self.assertTrue(grade(s, refs[t["id"]]), f"{t['id']}: the right answer fails")
                     self.assertFalse(grade(s, WRONG), f"{t['id']}: a wrong answer passes")
-                self.assertTrue(graded or kind in ("humaneval", "mbpp", "simpleqa", "omni-math"), kind)
+                self.assertTrue(graded or kind in ("humaneval", "mbpp", "humaneval-plus", "mbpp-plus", "simpleqa", "omni-math"), kind)
 
     def test_judged_sets_say_what_the_judge_compares_with(self):
         for kind in ("simpleqa", "omni-math"):

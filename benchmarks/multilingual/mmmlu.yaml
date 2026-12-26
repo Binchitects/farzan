@@ -3,7 +3,7 @@
 benchmark: mmmlu
 name: MMMLU
 pack: multilingual
-status: convertible
+status: runs
 summary: OpenAI's human translation of MMLU's test set into 14 languages.
 task_type: multiple choice (4 options)
 modality: text
@@ -17,11 +17,10 @@ dataset:
   gated: false
   private: false
 harness:
+  converter: tools/public-benchmarks.py mmmlu
   scorer: regex
-  missing: 'a converter (the mmlu one reads A-D columns; MMMLU''s files use the same ones) and --limit: 14,042 questions
-    in each of 14 languages'
 needs: []
-notes: 14,042 questions in each of 14 languages (the dataset server counts twice as many rows; not reconciled here).
+notes: '14,042 questions in each of 14 languages (the dataset server counts twice as many rows; not reconciled here). Arena''s bundle is a fixed random sample of 5,000 questions across the 14 languages; a bundle holds at most 5,000 tasks.'
 sources:
 - https://huggingface.co/datasets/openai/MMMLU
 checked: '2026-12-25'

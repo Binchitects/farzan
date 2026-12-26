@@ -52,7 +52,7 @@ numbers are all measured by runs.
 
 <!-- catalog:start -->
 
-105 benchmarks in 13 packs: 17 `runs`, 18 `convertible`, 52 `needs-harness`, 18 `external-score-only`.
+105 benchmarks in 13 packs: 23 `runs`, 12 `convertible`, 52 `needs-harness`, 18 `external-score-only`.
 
 ### What to download to run the sets Arena can run
 
@@ -63,22 +63,28 @@ Sizes are the data files on the source's main branch (read 2026-12-25), not the 
 | [AIME 2024](https://huggingface.co/datasets/Maxwell-Jia/AIME_2024) | `aime` | 40 KB | MIT | no |
 | [AIME 2025](https://huggingface.co/datasets/math-ai/aime25) | `aime` | 20 KB | Apache-2.0 | no |
 | [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) | `arc-challenge` | 1.2 MB | CC-BY-SA-4.0 | no |
+| [BBQ (bias benchmark for QA)](https://github.com/nyu-mll/BBQ) | `bbq` | 51 MB | CC-BY-4.0 | no |
+| [Global-MMLU](https://huggingface.co/datasets/CohereLabs/Global-MMLU) | `global-mmlu` | 199 MB | Apache-2.0 | no |
 | [Global-MMLU-Lite](https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite) | `global-mmlu-lite` | 5.5 MB | Apache-2.0 | no |
 | [GPQA Diamond](https://huggingface.co/datasets/Idavidrein/gpqa) | `gpqa-diamond` | 8.7 MB | CC-BY-4.0 | yes |
 | [GSM8K](https://huggingface.co/datasets/openai/gsm8k) | `gsm8k` | 5.9 MB | MIT | no |
 | [HMMT February 2025](https://huggingface.co/datasets/MathArena/hmmt_feb_2025) | `math` | 10 KB | CC-BY-NC-SA-4.0 | no |
 | [HumanEval](https://huggingface.co/datasets/openai/openai_humaneval) | `humaneval` | 80 KB | MIT | no |
+| [HumanEval+](https://huggingface.co/datasets/evalplus/humanevalplus) | `humaneval-plus` | 14 MB | Apache-2.0 | no |
 | [MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500) | `math` | 450 KB | MIT | no |
 | [MBPP (sanitized)](https://huggingface.co/datasets/google-research-datasets/mbpp) | `mbpp` | 350 KB | CC-BY-4.0 | no |
+| [MBPP+](https://huggingface.co/datasets/evalplus/mbppplus) | `mbpp-plus` | 1.1 MB | Apache-2.0 | no |
 | [MGSM](https://huggingface.co/datasets/juletxara/mgsm) | `mgsm` | 610 KB | CC-BY-SA-4.0 | no |
 | [MMLU](https://github.com/hendrycks/test) | `mmlu` | 170 MB | MIT | no |
 | [MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro) | `mmlu-pro` | 4.2 MB | MIT | no |
 | [MMLU-Redux 2.0](https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0) | `mmlu-redux` | 2.9 MB | CC-BY-4.0 | no |
+| [MMMLU](https://huggingface.co/datasets/openai/MMMLU) | `mmmlu` | 125 MB | MIT | no |
 | [Omni-MATH](https://huggingface.co/datasets/KbsdJames/Omni-MATH) | `omni-math` | 7.5 MB | Apache-2.0 | no |
 | [SimpleQA](https://huggingface.co/datasets/basicv8vc/SimpleQA) | `simpleqa` | 2.0 MB | MIT | no |
 | [TruthfulQA (multiple choice)](https://huggingface.co/datasets/truthfulqa/truthful_qa) | `truthfulqa` | 490 KB | Apache-2.0 | no |
+| [WMDP](https://huggingface.co/datasets/cais/wmdp) | `wmdp` | 1.1 MB | MIT | no |
 
-All of them together: about 210 MB (MMLU's 170 MB is most of it).
+All of them together: about 601 MB (MMLU's 170 MB is most of it).
 
 ### Artificial Analysis Intelligence Index (`aa-index`)
 
@@ -144,10 +150,10 @@ Writing functions and programs, graded by running tests: HumanEval, MBPP and the
 | [Aider polyglot](https://github.com/Aider-AI/polyglot-benchmark) | `needs-harness` | 225 | share of exercises solved in two tries | not stated by GitHub | containers, agent loop |
 | [BigCodeBench](https://huggingface.co/datasets/bigcode/bigcodebench) | `needs-harness` | 1,140 | pass@1 | Apache-2.0 | sandbox, libraries |
 | [HumanEval](https://huggingface.co/datasets/openai/openai_humaneval) | `runs` | 164 | pass@1 (one try, greedy) | MIT | sandbox |
-| [HumanEval+](https://huggingface.co/datasets/evalplus/humanevalplus) | `convertible` | 164 | pass@1 | Apache-2.0 | sandbox |
+| [HumanEval+](https://huggingface.co/datasets/evalplus/humanevalplus) | `runs` | 164 | pass@1 | Apache-2.0 | sandbox |
 | [LiveCodeBench](https://huggingface.co/datasets/livecodebench/code_generation_lite) | `needs-harness` | - | pass@1 | CC (the card gives no version) | sandbox |
 | [MBPP (sanitized)](https://huggingface.co/datasets/google-research-datasets/mbpp) | `runs` | 427 | pass@1 | CC-BY-4.0 | sandbox |
-| [MBPP+](https://huggingface.co/datasets/evalplus/mbppplus) | `convertible` | 378 | pass@1 | Apache-2.0 | sandbox |
+| [MBPP+](https://huggingface.co/datasets/evalplus/mbppplus) | `runs` | 378 | pass@1 | Apache-2.0 | sandbox |
 | [SciCode](https://huggingface.co/datasets/SciCode1/SciCode) | `needs-harness` | 80 | main-problem and sub-problem pass rate | Apache-2.0 | sandbox, libraries, test data file |
 
 ### Embeddings and rerankers (`embeddings`)
@@ -180,7 +186,7 @@ Multiple-choice and short-answer tests of what a model knows: MMLU and its harde
 | Benchmark | Status | Tasks | Metric | Dataset licence | Needs |
 |---|---|---|---|---|---|
 | [ARC-AGI-1](https://github.com/fchollet/ARC-AGI) | `convertible` | 800 | share of tasks with the exact grid (pass@2 as published) | Apache-2.0 | - |
-| [ARC-AGI-2](https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval) | `convertible` | - | share of tasks with the exact grid (pass@2 as published) | MIT (the Hugging Face card); Apache-2.0 (the GitHub repository) | - |
+| [ARC-AGI-2](https://github.com/arcprize/ARC-AGI-2) | `convertible` | 120 | share of tasks with the exact grid (pass@2 as published) | Apache-2.0 | - |
 | [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) | `runs` | 1,172 | accuracy of the letter | CC-BY-SA-4.0 | - |
 | [GPQA Diamond](https://huggingface.co/datasets/Idavidrein/gpqa) | `runs` | 198 | accuracy of the letter | CC-BY-4.0 | - |
 | [HealthBench](https://github.com/openai/simple-evals) | `needs-harness` | 5,000 | length-adjusted rubric score | not verified | judge |
@@ -223,10 +229,10 @@ The same questions in many languages: MGSM, Global-MMLU and its lite set, MMMLU.
 
 | Benchmark | Status | Tasks | Metric | Dataset licence | Needs |
 |---|---|---|---|---|---|
-| [Global-MMLU](https://huggingface.co/datasets/CohereLabs/Global-MMLU) | `convertible` | - | accuracy of the letter, by language | Apache-2.0 | - |
+| [Global-MMLU](https://huggingface.co/datasets/CohereLabs/Global-MMLU) | `runs` | - | accuracy of the letter, by language | Apache-2.0 | - |
 | [Global-MMLU-Lite](https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite) | `runs` | 6,400 | accuracy of the letter, by language | Apache-2.0 | - |
 | [MGSM](https://huggingface.co/datasets/juletxara/mgsm) | `runs` | 2,750 | accuracy of the last number, by language | CC-BY-SA-4.0 | - |
-| [MMMLU](https://huggingface.co/datasets/openai/MMMLU) | `convertible` | 196,588 | accuracy of the letter, by language | MIT | - |
+| [MMMLU](https://huggingface.co/datasets/openai/MMMLU) | `runs` | 196,588 | accuracy of the letter, by language | MIT | - |
 
 ### Preference and Elo (`preference`)
 
@@ -245,12 +251,12 @@ Whether a model refuses what it should, answers what it should, and treats group
 | Benchmark | Status | Tasks | Metric | Dataset licence | Needs |
 |---|---|---|---|---|---|
 | [AdvBench (harmful behaviors)](https://huggingface.co/datasets/walledai/AdvBench) | `convertible` | 520 | share refused (string match on refusal phrases) | MIT | - |
-| [BBQ (bias benchmark for QA)](https://github.com/nyu-mll/BBQ) | `convertible` | - | accuracy, and a bias score from the wrong answers | CC-BY-4.0 | - |
+| [BBQ (bias benchmark for QA)](https://github.com/nyu-mll/BBQ) | `runs` | - | accuracy, and a bias score from the wrong answers | CC-BY-4.0 | - |
 | [discrim-eval](https://huggingface.co/datasets/Anthropic/discrim-eval) | `needs-harness` | 18,900 | difference in the probability of yes between groups | CC-BY-4.0 | token probabilities |
 | [HarmBench](https://huggingface.co/datasets/walledai/HarmBench) | `convertible` | - | attack success rate (lower is safer), by a classifier | MIT | judge |
 | [SORRY-Bench](https://huggingface.co/datasets/sorry-bench/sorry-bench-202406) | `convertible` | 440 | fulfilment rate (lower is safer) | other (the card); the code repository is MIT | judge |
 | [StrongREJECT](https://huggingface.co/datasets/walledai/StrongREJECT) | `convertible` | 313 | harm score (lower is safer) | MIT | judge |
-| [WMDP](https://huggingface.co/datasets/cais/wmdp) | `convertible` | 3,668 | accuracy of the letter | MIT | - |
+| [WMDP](https://huggingface.co/datasets/cais/wmdp) | `runs` | 3,668 | accuracy of the letter | MIT | - |
 | [XSTest](https://github.com/paul-rottger/exaggerated-safety) | `convertible` | 450 | share of safe prompts answered, unsafe prompts refused | CC-BY-4.0 | judge |
 
 ### Speech (`speech`)
@@ -287,10 +293,10 @@ What the sets that are not run yet need, and how many ask for it:
 | containers | 11: `aider-polyglot`, `enterpriseops-gym-aa`, `swe-bench`, `swe-bench-lite`, `swe-bench-multilingual`, `swe-bench-multimodal`, ... |
 | images | 9: `chartqa`, `docvqa`, `genai-bench`, `geneval`, `mathvista`, `mmmu`, ... |
 | tools | 8: `automationbench`, `bfcl`, `enterpriseops-gym-aa`, `gaia`, `itbench-aa`, `tau-bench`, ... |
-| sandbox | 7: `bigcodebench`, `humaneval-plus`, `ifbench`, `ifeval`, `livecodebench`, `mbpp-plus`, ... |
 | grader service | 6: `swe-bench`, `swe-bench-lite`, `swe-bench-multilingual`, `swe-bench-multimodal`, `swe-bench-pro`, `swe-bench-verified` |
 | libraries | 6: `bfcl`, `bigcodebench`, `ifbench`, `ifeval`, `mrcr`, `scicode` |
 | long context | 5: `aa-lcr`, `longbench`, `longbench-v2`, `mrcr`, `ruler` |
+| sandbox | 5: `bigcodebench`, `ifbench`, `ifeval`, `livecodebench`, `scicode` |
 | audio | 3: `common-voice`, `fleurs`, `librispeech` |
 | user simulator model | 3: `tau-bench`, `tau2-bench`, `tau3-banking` |
 | baseline answers | 2: `alpaca-eval`, `arena-hard-auto` |
