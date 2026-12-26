@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: afrimmlu
+name: AfriMMLU (IrokoBench)
+pack: multilingual
+status: convertible
+summary: MMLU-style multiple-choice questions translated into 17 African languages plus English and French.
+task_type: multiple-choice knowledge QA
+modality: text
+metric: accuracy
+tasks: 9000
+dataset:
+  url: https://huggingface.co/datasets/masakhane/afrimmlu
+  licence: Apache-2.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 3470000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter
+needs: []
+notes: 608 rows per language (500 test, 25 dev, 83 validation), 18 subsets; test rows = 18 x 500 = 9,000 (my calculation).
+  Card says 17 languages but lists 18 subsets.
+sources:
+- https://huggingface.co/datasets/masakhane/afrimmlu
+checked: '2026-12-26'

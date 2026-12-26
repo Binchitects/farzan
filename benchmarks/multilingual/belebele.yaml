@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: belebele
+name: Belebele
+pack: multilingual
+status: convertible
+summary: Multiple-choice reading comprehension (passage, question, four answers) across 122 language-script variants, parallel
+  across languages.
+task_type: multiple-choice reading comprehension
+modality: text
+metric: accuracy
+tasks: 109800
+dataset:
+  url: https://huggingface.co/datasets/facebook/belebele
+  licence: CC-BY-SA-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter (answer index to letter exact match)
+needs: []
+notes: 900 test rows per subset x 122 subsets (total is my calculation). Page lists 96 languages. Download size not shown.
+sources:
+- https://huggingface.co/datasets/facebook/belebele
+checked: '2026-12-26'

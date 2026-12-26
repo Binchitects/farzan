@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: deepswe
+name: DeepSWE
+pack: agents
+status: needs-harness
+summary: Datacurve benchmark of 113 original long-horizon software engineering tasks across 91 open-source repos (TypeScript,
+  Go, Python, JavaScript, Rust). Agents work in sandboxed containers without internet, graded by hidden hand-written functional
+  verifiers. Dataset is gated (held-out evaluation data). Epoch AI's review rated v1.1 'Flawed' (issues in at least 23 tasks).
+task_type: repository-level coding agent tasks
+modality: text
+metric: task resolve rate (pass hidden verifier)
+tasks: 113
+dataset:
+  url: https://huggingface.co/datasets/datacurve/deep-swe
+  licence: not stated
+  licence_from: HF dataset page (gated; page shows no licence); arXiv page links only the paper's arXiv distribution licence
+  download_bytes: 9876000
+  gated: true
+  private: false
+harness:
+  upstream: https://github.com/datacurve-ai/deep-swe
+  upstream_licence: not stated
+  scorer: code
+  missing: agent loop (mini-swe-agent style) plus per-repo containers and the hidden verifiers; data is gated so it cannot
+    be fetched ungated
+needs:
+- containers
+- agent loop
+- sandbox
+notes: 'HF page shows total file size 9.42 MB (about 9,876,000 bytes). Paper arXiv:2607.07946 (2026-07-08). Name collisions:
+  DeepSWE-Gym (MoreThought training set) and Together AI''s DeepSWE agent are different things.'
+sources:
+- https://huggingface.co/datasets/datacurve/deep-swe
+- https://arxiv.org/abs/2607.07946
+- https://epoch.ai/benchmarks/deepswe
+- https://epoch.ai/benchmarks/deepswe/review
+checked: '2026-12-26'

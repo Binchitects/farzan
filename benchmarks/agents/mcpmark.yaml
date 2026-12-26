@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mcpmark
+name: MCPMark
+pack: agents
+status: needs-harness
+summary: 'Stress-testing MCP benchmark: 127 tasks over Notion, GitHub, Filesystem, Postgres and Playwright, each with an automated
+  verify.py.'
+task_type: MCP tool use with state verification
+modality: text
+metric: pass@1 / pass@k
+tasks: 127
+dataset:
+  url: https://github.com/eval-sys/mcpmark
+  licence: Apache-2.0
+  licence_from: GitHub README (code licence; no separate task data licence stated)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: Live Notion and GitHub accounts with tokens, Docker Postgres, Playwright browsers, and an agent loop.
+needs:
+- containers
+- agent loop
+- sandbox
+notes: Filesystem service needs no setup; others need credentials.
+sources:
+- https://github.com/eval-sys/mcpmark
+checked: '2026-12-26'

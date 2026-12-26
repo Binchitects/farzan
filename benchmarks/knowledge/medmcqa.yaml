@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: medmcqa
+name: MedMCQA
+pack: knowledge
+status: convertible
+summary: Indian medical entrance exam (AIIMS, NEET PG) questions across 21 subjects, four options with explanations.
+task_type: multiple-choice QA (medicine)
+modality: text
+metric: accuracy
+tasks: 4183
+dataset:
+  url: https://huggingface.co/datasets/openlifescienceai/medmcqa
+  licence: apache-2.0
+  licence_from: dataset card
+  download_bytes: 88300000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter; validation split (4,183) is the usual eval set because test (6,150) labels may be hidden (not verified)
+needs: []
+notes: Train 182,822 / validation 4,183 / test 6,150.
+sources:
+- https://huggingface.co/datasets/openlifescienceai/medmcqa
+checked: '2026-12-26'

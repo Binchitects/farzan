@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: work360
+name: Work360
+pack: agents
+status: external-score-only
+summary: Qwen team's internal 'built-in' benchmark for model capability across industrial and professional workflows, reported
+  only in the Qwen4-35B-A3B model card. No public dataset, paper or task count is published.
+task_type: professional workflow tasks (productivity, reasoning, agents)
+modality: text
+metric: score on a 0-1 scale (grading method not stated)
+tasks: null
+dataset:
+  url: not stated
+  licence: not stated
+  licence_from: no dataset page; the Qwen4-35B-A3B model card (apache-2.0) covers the model only, not Work360
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs: []
+score:
+  cite: https://huggingface.co/Qwen/Qwen4-35B-A3B
+  reason: No public dataset exists; the data is internal to Qwen and only its published scores are available.
+notes: 'Only score found: Qwen4-35B-A3B 0.429, self-reported and unverified (llm-stats.com). The llm-stats dataset link points
+  to the model card, not a dataset. Searches of Hugging Face found no Work360 dataset. Not the same as WorkBench (690 tasks,
+  arXiv 2405.00823).'
+sources:
+- https://huggingface.co/Qwen/Qwen4-35B-A3B
+- https://llm-stats.com/benchmarks/work360
+checked: '2026-12-26'

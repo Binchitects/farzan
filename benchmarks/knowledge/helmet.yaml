@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: helmet
+name: HELMET
+pack: knowledge
+status: convertible
+summary: 'Seven-category long-context benchmark: recall, RAG, re-ranking, citation generation, long QA, summarization, many-shot
+  ICL.'
+task_type: long-context mixed
+modality: text
+metric: EM/F1, ROUGE, recall, nDCG; model-based for LongQA and summarization
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/princeton-nlp/HELMET
+  licence: MIT (GitHub code only); the HF dataset card states no licence and per-source dataset licences are unknown
+  licence_from: GitHub README (princeton-nlp/HELMET) for the code; HF dataset card (no licence in metadata)
+  download_bytes: 20100000000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/princeton-nlp/HELMET
+  upstream_licence: MIT
+  scorer: exact
+  missing: converter not written; only the exact-gradable subsets (recall, RAG, many-shot ICL) are convertible; LongQA and
+    summarization need a judge; per-source dataset licences unknown
+needs:
+- long context
+- judge
+notes: HF repo total size is 20.1 GB (the README's 34 GB is the preprocessed figure). No gating notice on HF; one default
+  config with one train split. Example counts not stated.
+sources:
+- https://github.com/princeton-nlp/HELMET
+- https://huggingface.co/datasets/princeton-nlp/HELMET
+checked: '2026-12-26'

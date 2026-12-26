@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: imo-proofbench
+name: IMO-ProofBench (IMO-Bench)
+pack: math
+status: convertible
+summary: 60 proof-writing problems (basic and advanced) from IMO-Bench, with reference solutions and grading guidelines.
+task_type: olympiad proof writing
+modality: text
+metric: rubric score from a judge model (0-7 style)
+tasks: 60
+dataset:
+  url: https://github.com/google-deepmind/superhuman/tree/main/imobench
+  licence: CC BY 4.0
+  licence_from: DeepMind repo README (all other materials CC-BY); a community mirror card also says cc-by-4.0
+  download_bytes: 100423
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/google-deepmind/superhuman/tree/main/imobench
+  upstream_licence: CC BY 4.0
+  scorer: judge
+  missing: a converter in tools/public-benchmarks.py
+needs:
+- judge
+notes: File proofbench_v2.csv. download_bytes is from the lm-provers mirror (its card states no licence); the 60 count comes
+  from the mirror and secondary sources, the DeepMind page does not state it.
+sources:
+- https://github.com/google-deepmind/superhuman/tree/main/imobench
+- https://huggingface.co/datasets/lm-provers/IMOProofBench/blob/main/README.md
+- https://huggingface.co/datasets/Hwilner/imo-proofbench/blob/main/README.md
+checked: '2026-12-26'

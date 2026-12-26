@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: seaexam
+name: SeaExam
+pack: multilingual
+status: convertible
+summary: Exam-style multiple-choice questions in five languages (English, Chinese, Thai, Vietnamese, Indonesian) from two
+  sources (M3Exam, MMLU), from SeaLLMs.
+task_type: multiple-choice exam QA
+modality: text
+metric: accuracy
+tasks: 22253
+dataset:
+  url: https://huggingface.co/datasets/SeaLLMs/SeaExam
+  licence: Apache-2.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 26400000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter not written
+needs: []
+notes: 'Test split only: 22,253 rows (m3exam 8,003 + mmlu 14,250). Dev adds 1,560 (23,813 combined). 5 languages (en, zh,
+  th, vi, id) x 2 sources = 10 configs. Repo size 26.4 MB. Ungated.'
+sources:
+- https://huggingface.co/datasets/SeaLLMs/SeaExam
+- https://huggingface.co/datasets/SeaLLMs/SeaExam/raw/main/README.md
+checked: '2026-12-26'

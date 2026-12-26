@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: multichallenge
+name: MultiChallenge
+pack: instructions
+status: convertible
+summary: Multi-turn conversations testing instruction retention, inference memory, versioned editing and self-coherence; each
+  graded by a rubric question.
+task_type: multi-turn instruction following
+modality: text
+metric: percent of conversations passing rubric (judge)
+tasks: 266
+dataset:
+  url: https://huggingface.co/datasets/ScaleAI/MultiChallenge
+  licence: CC-BY-4.0
+  licence_from: HF dataset card (ScaleAI/MultiChallenge); the GitHub repo has no licence file
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/ekwinox117/multi-challenge
+  upstream_licence: not stated (no licence file in the GitHub repo)
+  scorer: judge
+  missing: converter not written (HF test split, or data/benchmark_questions.jsonl in the GitHub repo)
+needs:
+- judge
+notes: 'HF page: CC-BY-4.0, not gated, 266 rows (test split). Judge scoring is correct.'
+sources:
+- https://huggingface.co/datasets/ScaleAI/MultiChallenge
+- https://github.com/ekwinox117/multi-challenge
+checked: '2026-12-26'

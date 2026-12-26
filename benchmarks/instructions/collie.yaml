@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: collie
+name: COLLIE
+pack: instructions
+status: convertible
+summary: Compositional constraint generation (sentence/word/character-level constraints) with programmatic checkers over Wikipedia
+  and Gutenberg-based prompts.
+task_type: constrained text generation
+modality: text
+metric: constraint satisfaction rate (binary per instance)
+tasks: null
+dataset:
+  url: https://github.com/princeton-nlp/Collie
+  licence: MIT (code); each data source keeps its own licence
+  licence_from: GitHub README (princeton-nlp/Collie)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/princeton-nlp/Collie
+  upstream_licence: MIT
+  scorer: code
+  missing: converter; data in data/all_data.dill (pickle-like, needs safe conversion); some source corpora fetched via download.sh
+needs:
+- sandbox
+notes: Total instance count not stated on the page. Scoring via c.check(text, target).
+sources:
+- https://github.com/princeton-nlp/Collie
+checked: '2026-12-26'

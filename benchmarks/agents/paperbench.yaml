@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: paperbench
+name: PaperBench
+pack: agents
+status: needs-harness
+summary: 20 ICML 2024 papers an agent must replicate, graded against rubrics by a judge.
+task_type: paper replication
+modality: text
+metric: rubric replication score
+tasks: 20
+dataset:
+  url: https://github.com/openai/preparedness/tree/main/project/paperbench
+  licence: not stated
+  licence_from: GitHub page shows no licence
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: containers, agent loop, GPU, judge
+needs:
+- containers
+- agent loop
+- gpu
+- judge
+notes: Data via Git-LFS; some papers need a HF token; GPU reproduction step optional (Code-Dev variant skips it).
+sources:
+- https://github.com/openai/preparedness/tree/main/project/paperbench
+checked: '2026-12-26'

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: eq-bench
+name: EQ-Bench
+pack: preference
+status: convertible
+summary: 'Emotional intelligence test: model rates intensity of emotions of a character in a dialogue; scored against reference
+  numbers, no judge needed.'
+task_type: emotion intensity rating
+modality: text
+metric: EQ-Bench score (0 random, 100 reference match)
+tasks: 171
+dataset:
+  url: https://github.com/EQ-bench/EQ-Bench
+  licence: MIT
+  licence_from: GitHub README (EQ-bench/EQ-Bench)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/EQ-bench/EQ-Bench
+  upstream_licence: MIT
+  scorer: code
+  missing: converter plus the difference-from-reference formula
+needs:
+- sandbox
+notes: v2 has 171 questions (60 in v1). Prompt files eq_bench_prompts_v1/v2.txt; the data folder contents were not described.
+sources:
+- https://github.com/EQ-bench/EQ-Bench
+checked: '2026-12-26'

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: blink
+name: BLINK
+pack: vision
+status: needs-harness
+summary: Core visual perception tasks (depth, correspondence, art style, multi-view reasoning) that humans solve quickly;
+  14 configs, multiple choice.
+task_type: visual perception multiple choice
+modality: multimodal
+metric: accuracy
+tasks: 1901
+dataset:
+  url: https://huggingface.co/datasets/BLINK-Benchmark/BLINK
+  licence: apache-2.0
+  licence_from: HF dataset card
+  download_bytes: 834000000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: vision-model path and multi-image input harness plus a converter; only the 1,901 val rows have public answers,
+    the 1,906 test rows are external-score-only (answers hidden)
+needs:
+- vision model
+notes: 3,807 rows in total = 1,901 val + 1,906 test. Test answers are hidden (answer='hidden' in the datasets-server rows),
+  so only val can be graded locally; task count is val only. Download is about 834 MB (sum of config download_size); stored
+  size 1.35 GB.
+sources:
+- https://huggingface.co/datasets/BLINK-Benchmark/BLINK
+- https://huggingface.co/api/datasets/BLINK-Benchmark/BLINK
+checked: '2026-12-26'

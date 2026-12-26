@@ -517,3 +517,9 @@ given up on when the log stands still. `tests/Llm.Tests/StartupDatabaseTests.cs`
 - Converter: six new readers; skips damaged source rows with a message (U+FFFD, control characters, empty answers, MBPP+ 737/787/794/596, HumanEval+ 32, known wrong Tajik/zh/ko Global-MMLU keys); CSV is no longer split at U+2028/form feed inside a quoted field (MMMLU rows were split in three languages).
 - Checked: all 22 bundles load in `BenchmarkBundle.Read`; right answers pass and wrong ones fail; canonical solutions pass their hidden tests in the sandbox image; five independent reviewers compared every task with its source.
 - Open: MATH-500 and the letter scorer match literally (`\$18.90`, `90^\circ`, lowercase letters fail); ARC-AGI-2 tasks are on GitHub (120 files, 1.4 MB), the catalog URL was a model-outputs repo and is fixed, no converter yet.
+
+### Benchmark catalog 228 + weekly renewal (2026-12-26)
+
+- 123 new manifests (DeepSWE, NL2Repo, Work360, Chartography, VideoIndex, SWE-Sweep, THU-ResearchMath and about 115 more), found and cross-checked by two research passes (a verifier per batch, then corrections applied). 85 are `convertible` (a converter is the only thing missing), 94 `needs-harness`, 22 external. Facts are from the pages named in each manifest; nothing was downloaded.
+- `tools/benchmarks-weekly.py` + `arena-benchmarks-weekly.timer` (Saturdays 03:00, installed for this account): reads each bundle source's revision, rebuilds what changed, checks it, publishes `benchmarks-DATE`; `--drift` writes `benchmarks-data/drift.md` (dead, gated or relicensed addresses). `--adopt` recorded the 26 shipped bundles; a forced rebuild of gsm8k, xstest, arc-agi-2 matched them exactly.
+- Next: converters (and a yes for the downloads) for the ungated text sets, then they join the weekly recipes via `tools/benchmarks-weekly.d/*.json`.

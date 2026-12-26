@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: cmimc-2025
+name: CMIMC 2025 (MathArena)
+pack: math
+status: convertible
+summary: 40 problems from the Carnegie Mellon Informatics and Mathematics Competition 2025 with final answers.
+task_type: competition math, final answer
+modality: text
+metric: accuracy (answer equivalence)
+tasks: 40
+dataset:
+  url: https://huggingface.co/datasets/MathArena/cmimc_2025
+  licence: CC BY-NC-SA 4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 13652
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: 'Licence restricts use: read it before bundling.'
+sources:
+- https://huggingface.co/datasets/MathArena/cmimc_2025/blob/main/README.md
+checked: '2026-12-26'

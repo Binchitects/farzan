@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: longvideobench
+name: LongVideoBench
+pack: vision
+status: needs-harness
+summary: Long video-language QA over 3,763 videos up to an hour long with subtitles (referring reasoning questions).
+task_type: long video multiple choice
+modality: video
+metric: accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/longvideobench/LongVideoBench
+  licence: cc-by-nc-sa-4.0
+  licence_from: HF dataset card
+  download_bytes: 161685578701
+  gated: true
+  private: false
+harness:
+  scorer: exact
+  missing: video pipeline; gated (auto-approval, accept terms incl. non-commercial use); 161.7 GB
+needs:
+- vision model
+- long context
+- gpu
+notes: 3,763 is the video count; QA item count not stated. Non-commercial licence.
+sources:
+- https://huggingface.co/datasets/longvideobench/LongVideoBench
+- https://huggingface.co/api/datasets/longvideobench/LongVideoBench
+checked: '2026-12-26'

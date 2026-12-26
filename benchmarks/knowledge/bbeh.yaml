@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: bbeh
+name: BIG-Bench Extra Hard (BBEH)
+pack: knowledge
+status: convertible
+summary: Harder replacement for every BBH task, from Google DeepMind; full 4,520 examples and a 460-example mini set.
+task_type: reasoning, short answer
+modality: text
+metric: accuracy (harmonic mean in paper)
+tasks: 4520
+dataset:
+  url: https://github.com/google-deepmind/bbeh
+  licence: CC-BY-4.0 for data, Apache-2.0 for code
+  licence_from: GitHub README
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Data in the bbeh folder of the repo (archived); evaluate.py supplies answer normalisation. Task count not stated on
+  the page.
+sources:
+- https://github.com/google-deepmind/bbeh
+checked: '2026-12-26'

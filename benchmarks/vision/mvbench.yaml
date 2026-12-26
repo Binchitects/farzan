@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mvbench
+name: MVBench
+pack: vision
+status: needs-harness
+summary: Multi-choice video understanding across 20 temporal tasks (action, order, counting, etc.).
+task_type: video multiple choice
+modality: video
+metric: accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/OpenGVLab/MVBench
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 34697598562
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: video frame sampling and a video-capable model path; 34.7 GB stored
+needs:
+- vision model
+- gpu
+notes: Card has an extra_gated_prompt though the gated flag is false. 20 task configs; question count not stated.
+sources:
+- https://huggingface.co/datasets/OpenGVLab/MVBench
+- https://huggingface.co/api/datasets/OpenGVLab/MVBench
+checked: '2026-12-26'

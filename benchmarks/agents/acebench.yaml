@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: acebench
+name: ACEBench
+pack: agents
+status: convertible
+summary: Tool-use benchmark with Normal, Special (ambiguous or infeasible calls) and Agent (multi-turn) categories, 4,538
+  APIs in 8 domains, English and Chinese.
+task_type: function calling
+modality: text
+metric: accuracy per category (score 0 to 1)
+tasks: null
+dataset:
+  url: https://github.com/chenchen0103/ACEBench
+  licence: MIT
+  licence_from: GitHub repository
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: Converter for the Normal and Special JSON files (call-match grading, no LLM judge); the Agent category needs a
+    multi-turn simulator.
+needs: []
+notes: Test item count not stated on the page; JSON data in data_all, with possible_answer files. Hugging Face mirror I tried
+  returned 401.
+sources:
+- https://github.com/chenchen0103/ACEBench
+checked: '2026-12-26'

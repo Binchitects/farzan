@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: wildbench
+name: WildBench
+pack: preference
+status: convertible
+summary: 1,024 real user tasks from WildChat with per-task checklists; judged by WB-Score (1-10) and pairwise WB-Reward.
+task_type: open-ended chat, judged
+modality: text
+metric: WB-Score (rescaled (Y-5)*2) and WB-Reward
+tasks: 1024
+dataset:
+  url: https://huggingface.co/datasets/allenai/WildBench
+  licence: CC-BY-4.0 (research/educational use per Ai2 guidelines)
+  licence_from: Hugging Face dataset card (allenai/WildBench); the GitHub repo code is Apache-2.0
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/allenai/WildBench
+  upstream_licence: Apache-2.0 (code)
+  scorer: judge
+  missing: converter plus judge prompt with checklists
+needs:
+- judge
+notes: 'Dataset card read: CC BY 4.0, ungated. Configs: v1-legacy (1.02k), v2 (1.02k), v2-hard (256); 1024 tasks is the main
+  config (v2).'
+sources:
+- https://github.com/allenai/WildBench
+- https://huggingface.co/datasets/allenai/WildBench
+checked: '2026-12-26'

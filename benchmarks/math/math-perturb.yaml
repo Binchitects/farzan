@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: math-perturb
+name: MATH-Perturb
+pack: math
+status: convertible
+summary: Two sets (MATH-P-Simple and MATH-P-Hard) of 279 perturbed Level-5 MATH problems each, testing robustness of math
+  reasoning.
+task_type: perturbed competition math, final answer
+modality: text
+metric: accuracy and drop versus the original problems
+tasks: 558
+dataset:
+  url: https://github.com/Kaffaljidhmah2/MATH-Perturb
+  licence: Apache-2.0
+  licence_from: GitHub repository LICENSE (the project page states no licence)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Count 279 per set comes from the project page and paper (558 total); jsonl files in math_perturb/, keys problem_id,
+  problem, answer, level, type, original_split. The problems derive from MATH, whose own licence was not checked.
+sources:
+- https://github.com/Kaffaljidhmah2/MATH-Perturb
+- https://math-perturb.github.io/
+- https://arxiv.org/abs/2502.06453
+checked: '2026-12-26'

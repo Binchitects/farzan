@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: amo-bench
+name: AMO-Bench (Meituan LongCat)
+pack: math
+status: convertible
+summary: 50 original olympiad-level problems requiring only a final answer (number, expression, set, etc.).
+task_type: olympiad math, final answer
+modality: text
+metric: accuracy (answer equivalence)
+tasks: 50
+dataset:
+  url: https://huggingface.co/datasets/meituan-longcat/AMO-Bench
+  licence: MIT
+  licence_from: Hugging Face dataset card
+  download_bytes: 100150
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: a converter in tools/public-benchmarks.py
+needs:
+- judge
+notes: Answers stored as strings such as \boxed{...}; four answer types, so non-numeric ones need equivalence checking or
+  a judge.
+sources:
+- https://huggingface.co/datasets/meituan-longcat/AMO-Bench/blob/main/README.md
+checked: '2026-12-26'

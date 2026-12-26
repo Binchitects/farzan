@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: brumo-2025
+name: BRUMO 2025 (MathArena)
+pack: math
+status: convertible
+summary: 30 problems from the Brown University Math Olympiad 2025 with final answers.
+task_type: competition math, final answer
+modality: text
+metric: accuracy (answer equivalence)
+tasks: 30
+dataset:
+  url: https://huggingface.co/datasets/MathArena/brumo_2025
+  licence: CC BY-NC-SA 4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 9586
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: 'Licence restricts use: read it before bundling.'
+sources:
+- https://huggingface.co/datasets/MathArena/brumo_2025/blob/main/README.md
+checked: '2026-12-26'

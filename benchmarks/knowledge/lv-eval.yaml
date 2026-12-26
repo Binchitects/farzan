@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: lv-eval
+name: LV-Eval
+pack: knowledge
+status: convertible
+summary: Bilingual long-context QA at five lengths (16k to 256k words) with confusing-fact insertion and keyword replacement
+  to reduce leakage.
+task_type: long-context QA
+modality: text
+metric: keyword-recall gate then F1
+tasks: 1331
+dataset:
+  url: https://huggingface.co/datasets/Infinigence/LVEval
+  licence: MIT for most datasets; CC-BY-SA-4.0 for cmrc-mixup and lic-mixup
+  licence_from: GitHub README (infinigence/LVEval)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/infinigence/LVEval
+  upstream_licence: MIT / CC-BY-SA-4.0
+  scorer: regex
+  missing: converter plus keyword-recall scorer
+needs:
+- long context
+notes: 11 datasets, 5 length levels; 1,331 QA pairs is my sum of the README tables, per-dataset counts seem to cover all five
+  lengths.
+sources:
+- https://github.com/infinigence/LVEval
+checked: '2026-12-26'

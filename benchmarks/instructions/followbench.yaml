@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: followbench
+name: FollowBench
+pack: instructions
+status: convertible
+summary: Multi-level fine-grained constraint following (content, situation, style, format, example), each instruction at increasing
+  constraint levels (0-5, six levels); English and Chinese.
+task_type: constraint following
+modality: text
+metric: HSR, SSR, CSL
+tasks: 1850
+dataset:
+  url: https://huggingface.co/datasets/YuxinJiang/FollowBench
+  licence: Apache-2.0
+  licence_from: Hugging Face dataset card (YuxinJiang/FollowBench) and GitHub README (YJiangcm/FollowBench)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/YJiangcm/FollowBench
+  upstream_licence: Apache-2.0
+  scorer: judge
+  missing: converter; rule-based part can be exact, the rest needs a judge
+needs:
+- judge
+notes: About 1,850 rows (English and Chinese), levels 0-5 (six levels, not five). Data also in repo data/ and data_zh/. Rule-based
+  plus LLM judge scoring, so scorer stays judge.
+sources:
+- https://github.com/YJiangcm/FollowBench
+- https://huggingface.co/datasets/YuxinJiang/FollowBench
+checked: '2026-12-26'

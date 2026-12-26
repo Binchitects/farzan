@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: livecodebench-pro
+name: LiveCodeBench Pro
+pack: code
+status: needs-harness
+summary: Hard competitive programming problems; a community copy on HF is gated and its card is empty.
+task_type: competitive programming
+modality: text
+metric: Elo / pass rate (official site)
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/QAQAQAQAQ/LiveCodeBench-Pro
+  licence: Apache-2.0
+  licence_from: HF dataset card
+  download_bytes: 1580000
+  gated: true
+  private: false
+harness:
+  scorer: code
+  missing: gated access and hidden judging
+needs:
+- sandbox
+notes: Task count not stated (size category 1K-10K). Not confirmed that this repo is the official one.
+sources:
+- https://huggingface.co/datasets/QAQAQAQAQ/LiveCodeBench-Pro
+checked: '2026-12-26'

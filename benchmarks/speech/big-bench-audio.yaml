@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: big-bench-audio
+name: Big Bench Audio
+pack: speech
+status: needs-harness
+summary: 1,000 spoken versions of Big Bench Hard questions (formal fallacies, navigation, object counting, web of lies) testing
+  reasoning of audio-input models.
+task_type: spoken reasoning QA
+modality: audio
+metric: accuracy
+tasks: 1000
+dataset:
+  url: https://huggingface.co/datasets/ArtificialAnalysis/big_bench_audio
+  licence: MIT
+  licence_from: Hugging Face dataset card
+  download_bytes: 319000000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: audio-input model path
+needs:
+- audio model
+notes: Page shows 319 MB. No gating notice seen. Needs an audio-input model; text transcripts could be graded exact/judge.
+sources:
+- https://huggingface.co/datasets/ArtificialAnalysis/big_bench_audio
+checked: '2026-12-26'

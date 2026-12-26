@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: chartography
+name: Chartography (Surge AI)
+pack: vision
+status: external-score-only
+summary: Expert-written questions about real-world professional chart images across 12 domains (finance, healthcare, manufacturing,
+  STEM). The full set is 100 tasks, but only a 2-task sample is in the GitHub repo and a sample on Hugging Face (surgeai/Chartography-v1.1).
+  The full set is not public. The model reads the chart image and gives a final answer. Evaluation only, no train split.
+task_type: chart question answering (vision)
+modality: multimodal
+metric: 'accuracy: mean over tasks of the per-task mean binary score over 10 attempts'
+tasks: 100
+dataset:
+  url: https://huggingface.co/datasets/surgeai/Chartography-v1.1
+  licence: No dataset licence stated on the GitHub page. Code is Apache-2.0. The Hugging Face card could not be read (401),
+    so the dataset licence is unconfirmed; per the earlier snippet, Expert-created images are CC-BY-4.0 and third-party images
+    are not covered. Evaluation use only, no training.
+  licence_from: GitHub README (Apache-2.0 for the harness; no dataset licence stated); Hugging Face card seen only as a search
+    snippet
+  download_bytes: null
+  gated: true
+  private: true
+harness: {}
+needs:
+- vision model
+- judge
+score:
+  cite: https://huggingface.co/datasets/surgeai/chartography
+  reason: Only a sample (2 tasks in the repo, a sample on Hugging Face) is public; the full 100-task set is likely held back
+    and available by request only. It also needs image input and an LLM judge (Gemini 3.5 Flash in the README), so Arena's
+    text-only converters cannot run it. Gating was not confirmed because the HF page returned 401 (unconfirmed).
+notes: 'gated and private are set to true as ''likely, full set by request'', not confirmed: the HF card and API returned
+  401 to automated fetch. Judge is Gemini 3.5 Flash, answer in answer.md, 10 attempts per task. Do not train on it.'
+sources:
+- https://huggingface.co/datasets/surgeai/chartography
+- https://raw.githubusercontent.com/surge-ai/chartography/main/README.md
+- https://github.com/surge-ai/chartography
+checked: '2026-12-26'

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: medqa-usmle
+name: MedQA (USMLE, 4 options)
+pack: knowledge
+status: convertible
+summary: US medical licensing exam multiple-choice questions, 4 options.
+task_type: multiple-choice QA (medicine)
+modality: text
+metric: accuracy
+tasks: 1270
+dataset:
+  url: https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options
+  licence: cc-by-4.0
+  licence_from: dataset card (HF mirror GBaker/MedQA-USMLE-4-options)
+  download_bytes: 18300000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter (letter match)
+needs: []
+notes: Test split shown as 1.27k rows, train 10.2k. Upstream paper Jin et al. 2020 (arXiv 2009.13081); upstream licence not
+  stated on the page.
+sources:
+- https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options
+checked: '2026-12-26'

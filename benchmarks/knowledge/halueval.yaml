@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: halueval
+name: HaluEval
+pack: knowledge
+status: convertible
+summary: 'Hallucination evaluation: models judge whether QA, dialogue or summary outputs are hallucinated; includes a 4.5k
+  general user-query set.'
+task_type: hallucination detection (yes/no)
+modality: text
+metric: accuracy
+tasks: 10000
+dataset:
+  url: https://huggingface.co/datasets/pminervini/HaluEval
+  licence: apache-2.0
+  licence_from: dataset card (HF mirror pminervini/HaluEval)
+  download_bytes: 72200000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter; pick qa/dialogue/summarization configs (10k each) and general (4.51k)
+needs: []
+notes: Mirror README is empty and names no upstream repo; 7 configs, 64.5k rows total, 72.2 MB.
+sources:
+- https://huggingface.co/datasets/pminervini/HaluEval
+checked: '2026-12-26'

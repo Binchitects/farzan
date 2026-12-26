@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: supergpqa
+name: SuperGPQA
+pack: knowledge
+status: convertible
+summary: Graduate-level multiple-choice questions across 285 disciplines, 10 options each.
+task_type: multiple-choice QA
+modality: text
+metric: accuracy
+tasks: 26500
+dataset:
+  url: https://huggingface.co/datasets/m-a-p/SuperGPQA
+  licence: odc-by
+  licence_from: Hugging Face dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Single train split, rows have answer_letter; page shows no gating notice; size not shown. Discipline count (285) is
+  not on the fetched page excerpt.
+sources:
+- https://huggingface.co/datasets/m-a-p/SuperGPQA
+checked: '2026-12-26'

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: bigcodebench-hard
+name: BigCodeBench-Hard
+pack: code
+status: convertible
+summary: 148-task hard subset of BigCodeBench (rows shown across five versions, 740 total).
+task_type: code generation
+modality: text
+metric: pass@1
+tasks: 148
+dataset:
+  url: https://huggingface.co/datasets/bigcode/bigcodebench-hard
+  licence: not stated
+  licence_from: HF dataset card shows none
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: converter; many third-party libraries in the sandbox
+needs:
+- sandbox
+notes: Subset of the skipped BigCodeBench; the card gives 148 rows per version.
+sources:
+- https://huggingface.co/datasets/bigcode/bigcodebench-hard
+checked: '2026-12-26'

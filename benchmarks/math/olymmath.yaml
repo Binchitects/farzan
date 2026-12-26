@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: olymmath
+name: OlymMATH
+pack: math
+status: convertible
+summary: Bilingual (English/Chinese) olympiad-level problems in easy and hard sets, plus a Lean config, graded by boxed final
+  answer.
+task_type: olympiad math, final answer
+modality: text
+metric: accuracy (Math-Verify equivalence)
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/RUC-AIBOX/OlymMATH
+  licence: MIT
+  licence_from: Hugging Face dataset card and GitHub repo
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Configs en-hard, zh-hard, en-easy, zh-easy, lean. Pages read only say under 1K rows per config; exact counts not stated,
+  so tasks is null.
+sources:
+- https://huggingface.co/datasets/RUC-AIBOX/OlymMATH/blob/main/README.md
+- https://github.com/RUCAIBox/OlymMATH
+checked: '2026-12-26'

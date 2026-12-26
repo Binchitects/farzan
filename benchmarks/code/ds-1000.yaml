@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ds-1000
+name: DS-1000
+pack: code
+status: convertible
+summary: 1,000 data-science code problems over seven Python libraries (NumPy, Pandas, etc.).
+task_type: code generation
+modality: text
+metric: pass@1 on hidden tests
+tasks: 1000
+dataset:
+  url: https://huggingface.co/datasets/xlangai/DS-1000
+  licence: CC-BY-SA-4.0
+  licence_from: HF dataset card
+  download_bytes: 3440000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: converter; sandbox with pinned numpy/pandas/scipy/sklearn/tensorflow/torch/matplotlib versions
+needs:
+- sandbox
+sources:
+- https://huggingface.co/datasets/xlangai/DS-1000
+checked: '2026-12-26'

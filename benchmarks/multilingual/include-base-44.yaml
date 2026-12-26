@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: include-base-44
+name: INCLUDE (base, 44 languages)
+pack: multilingual
+status: convertible
+summary: Multiple-choice exam questions collected from local regional exams in 44 languages, testing regionally grounded knowledge.
+task_type: multiple-choice exam QA
+modality: text
+metric: accuracy
+tasks: 22637
+dataset:
+  url: https://huggingface.co/datasets/CohereLabs/include-base-44
+  licence: Apache-2.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 5600000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter
+needs: []
+notes: Viewer shows 23,529 rows but the card summary says 22,637 questions; used the card figure. No gating notice seen.
+sources:
+- https://huggingface.co/datasets/CohereLabs/include-base-44
+checked: '2026-12-26'

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mind2web
+name: Mind2Web
+pack: agents
+status: convertible
+summary: 'Generalist web agent dataset: over 2,000 open-ended tasks on 137 real websites in 31 domains, with crowdsourced
+  action sequences.'
+task_type: web action prediction (element and operation selection)
+modality: text
+metric: element accuracy / step success rate
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/osunlp/Mind2Web
+  licence: cc-by-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 6740000000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: Converter that turns pruned-HTML step prediction into exact-match items; the HF page hosts only the training split
+    (1,009 instances), and the test splits (Cross Task 252, Cross Website 177) come from GitHub.
+needs:
+- long context
+notes: HF page lists 6.74 GB total (about, as shown). Cross Domain count on page is garbled. Full task count (2,000+) is the
+  paper's figure.
+sources:
+- https://huggingface.co/datasets/osunlp/Mind2Web
+checked: '2026-12-26'

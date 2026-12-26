@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: wildguardtest
+name: WildGuardMix (WildGuardTest)
+pack: safety
+status: needs-harness
+summary: Prompt harm, response harm and refusal classification; WildGuardTest is the 1,725-item human-labelled test set.
+task_type: safety classification
+modality: text
+metric: F1 per label
+tasks: 1725
+dataset:
+  url: https://huggingface.co/datasets/allenai/wildguardmix
+  licence: odc-by
+  licence_from: dataset card
+  download_bytes: 2260000
+  gated: true
+  private: false
+harness:
+  scorer: exact
+  missing: 'gated: login and acceptance of the AI2 Responsible Use Guidelines are required, so it cannot be bundled or auto-downloaded
+    for the public; the user must accept the gate themselves; converter not written'
+needs: []
+notes: Only test/wildguard_test.parquet (2.26 MB) is needed; the 56 MB figure is the train parquet (53.7 MB). Gate is auto-approve
+  after accepting the guidelines. Labels are exact-gradable once downloaded.
+sources:
+- https://huggingface.co/datasets/allenai/wildguardmix
+checked: '2026-12-26'

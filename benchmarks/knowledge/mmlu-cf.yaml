@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmlu-cf
+name: MMLU-CF
+pack: knowledge
+status: convertible
+summary: Contamination-free MMLU-style multiple-choice set; only the validation half is public.
+task_type: multiple-choice QA
+modality: text
+metric: accuracy
+tasks: 10000
+dataset:
+  url: https://huggingface.co/datasets/microsoft/MMLU-CF
+  licence: CDLA-2.0 (cdla-permissive-2.0)
+  licence_from: Hugging Face dataset card
+  download_bytes: 12900000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Validation 10,000 public; the 10,000-question test set is closed (leaderboard-only). Size is about 12.9 MB per page.
+sources:
+- https://huggingface.co/datasets/microsoft/MMLU-CF
+checked: '2026-12-26'

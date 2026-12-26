@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: codecontests
+name: CodeContests
+pack: code
+status: convertible
+summary: Competitive programming problems with public, private and generated tests (13,610 rows; 165 in test split).
+task_type: code generation
+modality: text
+metric: pass@k / solve rate on hidden tests
+tasks: 165
+dataset:
+  url: https://huggingface.co/datasets/deepmind/code_contests
+  licence: CC-BY-4.0 (some source material under MIT and Apache-2.0)
+  licence_from: HF dataset card
+  download_bytes: 7620000000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: converter; stdin/stdout test runner with time limits
+needs:
+- sandbox
+notes: Task count is the test split; the download is large (7.62 GB, all splits).
+sources:
+- https://huggingface.co/datasets/deepmind/code_contests
+checked: '2026-12-26'

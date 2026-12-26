@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: nl2repo-pro
+name: NL2Repo Pro (Tokenwave-AI)
+pack: agents
+status: needs-harness
+summary: A later, separate benchmark that extends the NL2Repo idea to Python, Go, Rust, Java and JavaScript. An agent builds
+  a repository, and the score is the share of features whose graded tests all pass.
+task_type: multi-language repository generation by an agent, graded by feature tests
+modality: text
+metric: reward = share of features accepted (0 to 1)
+tasks: 150
+dataset:
+  url: https://huggingface.co/datasets/Tokenwave-AI/NL2Repo-Pro
+  licence: Apache-2.0 for the authors' parts; each task keeps its source repo's licence (named in task.toml). Three tasks
+    restrict commercial use and six have no licence, for evaluation only.
+  licence_from: Hugging Face dataset card
+  download_bytes: 93747404391
+  gated: false
+  private: false
+harness:
+  upstream: https://huggingface.co/datasets/Tokenwave-AI/NL2Repo-Pro
+  upstream_licence: mixed, per task
+  scorer: code
+  missing: An agent loop and per-task Docker images (83 GB of images in the dataset) to run the feature tests.
+needs:
+- agent loop
+- containers
+- sandbox
+notes: The card lists a total of 87.3 GB (task directories 4.3 GB, Docker images 83 GB); download_bytes is 87.3 GB converted
+  at 1 GB = 10^9 bytes. The 150 tasks split as Python 70 and Go, Rust, Java and JavaScript 20 each. The card does not describe
+  gating. It is a different project from NL2Repo-Bench.
+sources:
+- https://huggingface.co/datasets/Tokenwave-AI/NL2Repo-Pro
+checked: '2026-12-26'

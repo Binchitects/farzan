@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: multi-swe-bench
+name: Multi-SWE-bench
+pack: agents
+status: needs-harness
+summary: 'ByteDance multilingual SWE benchmark with 1,632 instances (from 2,456 candidates) across 7 languages: Java, TypeScript,
+  JavaScript, Go, Rust, C and C++.'
+task_type: multilingual repository-level issue fixing
+modality: text
+metric: resolve rate
+tasks: 1632
+dataset:
+  url: https://huggingface.co/datasets/ByteDance-Seed/Multi-SWE-bench
+  licence: HF licence tag is 'other'. The card's License section says CC0, subject to ByteDance IP rights and to the licences
+    of the underlying source projects (upstream-repo licences apply).
+  licence_from: HF dataset card (README License section)
+  download_bytes: 5500000000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: A converter is not written; running it needs per-task containers, an agent loop and a sandbox.
+needs:
+- containers
+- agent loop
+- sandbox
+notes: Public and ungated. No row count in metadata; 1,632 instances confirmed by the card. Total repo storage is about 5.5
+  GB (the earlier 1.8 GB was wrong). Respect the licences of the underlying source projects.
+sources:
+- https://huggingface.co/datasets/ByteDance-Seed/Multi-SWE-bench
+- https://huggingface.co/datasets/ByteDance-Seed/Multi-SWE-bench/blob/main/README.md
+checked: '2026-12-26'

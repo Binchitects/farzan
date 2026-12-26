@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: screenspot-pro
+name: ScreenSpot-Pro
+pack: agents
+status: convertible
+summary: GUI grounding on high-resolution professional-software screenshots with small targets.
+task_type: GUI grounding
+modality: multimodal
+metric: click accuracy (point inside target box)
+tasks: 1581
+dataset:
+  url: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro
+  licence: MIT
+  licence_from: HF dataset card (likaixin mirror); the Voxel51 copy states no licence
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: converter plus vision-model path; code scorer for point-in-box
+needs:
+- vision model
+- sandbox
+notes: 1,581 samples read on the Voxel51 copy; the likaixin card gave only the 1K-10K size band. Byte size of the likaixin
+  copy not read; Voxel51 copy stores 3.35 GB.
+sources:
+- https://huggingface.co/datasets/likaixin/ScreenSpot-Pro
+- https://huggingface.co/api/datasets/likaixin/ScreenSpot-Pro
+- https://huggingface.co/api/datasets/Voxel51/ScreenSpot-Pro
+checked: '2026-12-26'

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: babilong
+name: BABILong
+pack: knowledge
+status: convertible
+summary: bAbI reasoning facts hidden in PG-19 book text, lengths up to 10M tokens, 20 tasks.
+task_type: long-context reasoning QA
+modality: text
+metric: accuracy (short exact answers)
+tasks: 25000
+dataset:
+  url: https://huggingface.co/datasets/RMT-team/babilong
+  licence: Apache-2.0 (code and PG-19 background); bAbI under BSD
+  licence_from: GitHub README (booydar/babilong); HF dataset page (RMT-team/babilong)
+  download_bytes: 28200000000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/booydar/babilong
+  upstream_licence: Apache-2.0
+  scorer: exact
+  missing: converter not written
+needs:
+- long context
+notes: 'HF page: 25,000 rows, 28.2 GB total, size category 10K-100K; gating not stated. Eval sets are 100 samples per task
+  and length (RMT-team/babilong) or 1,000 (RMT-team/babilong-1k-samples); the 1k-sample variants are a smaller practical download.'
+sources:
+- https://github.com/booydar/babilong
+- https://huggingface.co/datasets/RMT-team/babilong
+checked: '2026-12-26'

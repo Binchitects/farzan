@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-sweep
+name: 'SWE-sweep: Can Agents Autonomously Find and Fix Bugs?'
+pack: agents
+status: needs-harness
+summary: 100 repositories (22 languages) with 4,068 bugs. The agent gets a repo at a base commit with no hints, finds and
+  fixes as many bugs as it can. A bug counts as resolved only if its hidden fail-to-pass tests pass and the base test suite
+  still passes.
+task_type: autonomous bug finding and fixing in repositories
+modality: text
+metric: percent of bugs resolved across all repositories
+tasks: 4068
+dataset:
+  url: https://anonymous.4open.science/r/swe-sweep-iclr-2027-C504/README.md
+  licence: not stated (the paper page shows CC BY 4.0 for the paper only; no dataset licence read)
+  licence_from: arXiv paper page https://arxiv.org/html/2611.35250v1 (paper licence only)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: a harness
+needs:
+- containers
+- agent loop
+- sandbox
+- long context
+notes: The data is in an anonymous review repository, not on Hugging Face or GitHub. The runs used a mini-SWE-agent bash loop
+  in Docker (16 vCPU, 64 GiB, no internet, 1,000 steps, 12 h limit). Best reported score is 4.7%. I read only the first 100k
+  of 201k characters of the paper page. The unit count is 4,068 bugs over 100 repos, not 4,068 independent prompts.
+sources:
+- https://arxiv.org/html/2611.35250v1
+- https://arxiv.org/pdf/2611.35250
+checked: '2026-12-26'

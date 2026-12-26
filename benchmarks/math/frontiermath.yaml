@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: frontiermath
+name: FrontierMath (Epoch AI)
+pack: math
+status: external-score-only
+summary: Several hundred unpublished research-level math problems with automatically checkable answers; only a small sample
+  is public.
+task_type: research-level math, final answer
+modality: text
+metric: accuracy on the private set, run by Epoch
+tasks: null
+dataset:
+  url: https://epoch.ai/frontiermath/tiers-1-4/the-benchmark
+  licence: not stated for the dataset; Epoch's site work is under a Creative Commons Attribution licence
+  licence_from: Epoch AI benchmark page
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs: []
+score:
+  cite: https://epoch.ai/benchmarks/frontiermath-tiers-1-3-v2
+  reason: no public dataset
+notes: Epoch's benchmark page says 295 Tiers 1-3 and 43 Tier 4 problems, with 12 public (10 + 2); the other page reads five
+  released samples as a downloadable zip. The two do not agree, so the public count is uncertain. OpenAI owns 300 of the questions.
+  Scores are published by Epoch on the private set.
+sources:
+- https://epoch.ai/frontiermath/tiers-1-4/the-benchmark
+- https://epoch.ai/benchmarks/frontiermath-tiers-1-3-v2
+checked: '2026-12-26'

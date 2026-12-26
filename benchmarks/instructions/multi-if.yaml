@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: multi-if
+name: Multi-IF
+pack: instructions
+status: convertible
+summary: IFEval-style verifiable instructions extended to multi-turn and multilingual conversations.
+task_type: multi-turn verifiable instruction following
+modality: text
+metric: IFEval-style accuracy per turn
+tasks: 4500
+dataset:
+  url: https://huggingface.co/datasets/facebook/Multi-IF
+  licence: cc-by-nc-2.0 (non-commercial)
+  licence_from: Hugging Face dataset card (facebook/Multi-IF); the GitHub code (facebookresearch/Multi-IF) is Apache-2.0
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/facebookresearch/Multi-IF
+  upstream_licence: Apache-2.0 (code); dataset cc-by-nc-2.0
+  scorer: code
+  missing: 'converter (ifeval.py checkers could be reused); do not bundle the data: the dataset licence is non-commercial
+    and conflicts with royalty/dual licensing, so fetch it from upstream at use time instead'
+needs:
+- sandbox
+notes: 'Dataset licence is cc-by-nc-2.0, NOT Apache-2.0 (that is the code). About 4.5k rows in train, no gating notice. Data
+  file multiIF_20241018.csv. Bundling concern: non-commercial licence; prefer external-fetch-only.'
+sources:
+- https://github.com/facebookresearch/Multi-IF
+- https://huggingface.co/datasets/facebook/Multi-IF
+checked: '2026-12-26'

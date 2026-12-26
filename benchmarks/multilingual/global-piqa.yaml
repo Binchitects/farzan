@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: global-piqa
+name: Global PIQA
+pack: multilingual
+status: convertible
+summary: Physical commonsense multiple-choice reasoning built natively across about 100+ languages and varieties.
+task_type: multiple-choice commonsense
+modality: text
+metric: accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/mrlbenchmarks/global-piqa-nonparallel
+  licence: CC-BY-SA-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter
+needs: []
+notes: Page shows 100 test rows per subset and 136 subsets (about 13,600 by my reading, total not stated). Language count
+  on page unclear (about 213 listed). Gating not stated.
+sources:
+- https://huggingface.co/datasets/mrlbenchmarks/global-piqa-nonparallel
+checked: '2026-12-26'

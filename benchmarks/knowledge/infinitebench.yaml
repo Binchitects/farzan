@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: infinitebench
+name: InfiniteBench
+pack: knowledge
+status: convertible
+summary: 'Long-context tasks beyond 100K tokens: book QA/summary/dialogue, code debug/run, math, passkey/number/KV retrieval.'
+task_type: long-context mixed
+modality: text
+metric: accuracy (most tasks); ROUGE for QA and summary
+tasks: 3932
+dataset:
+  url: https://huggingface.co/datasets/xinrongzhang2022/InfiniteBench
+  licence: Apache-2.0 (HF dataset card); MIT (GitHub repo code)
+  licence_from: HF dataset card metadata (xinrongzhang2022/InfiniteBench); GitHub README (OpenBMB/InfiniteBench) for code
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/OpenBMB/InfiniteBench
+  upstream_licence: MIT
+  scorer: exact
+  missing: converter not written; 8 of 12 tasks are accuracy-graded, QA/summary use ROUGE; includes a Chinese split (longbook_qa_chn)
+needs:
+- long context
+notes: '3,932 is the sum of per-task counts in the GitHub README table; the HF viewer is broken and gives no counts. HF has
+  12 splits: passkey, passkey_kv_retrieval, number_string, code_run, code_debug, math_find, math_calc, longdialogue_qa_eng,
+  longbook_qa_eng, longbook_sum_eng, longbook_choice_eng, longbook_qa_chn. No gating notice.'
+sources:
+- https://github.com/OpenBMB/InfiniteBench
+- https://huggingface.co/datasets/xinrongzhang2022/InfiniteBench
+checked: '2026-12-26'

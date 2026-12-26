@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ceval
+name: C-Eval
+pack: multilingual
+status: convertible
+summary: Chinese multiple-choice exam benchmark across 52 subjects.
+task_type: multiple-choice QA (Chinese)
+modality: text
+metric: accuracy
+tasks: 13948
+dataset:
+  url: https://huggingface.co/datasets/ceval/ceval-exam
+  licence: CC-BY-NC-SA-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 3740000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Non-commercial licence. A 2025-07-27 card note says the full test set (with answers) was released. 52 subjects per
+  paper, not on fetched excerpt.
+sources:
+- https://huggingface.co/datasets/ceval/ceval-exam
+checked: '2026-12-26'

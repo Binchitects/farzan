@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ocrbench-v2
+name: OCRBench v2
+pack: vision
+status: convertible
+summary: Larger OCR benchmark with 10,000 items over many text-centric tasks (localization, parsing, reasoning, counting).
+task_type: OCR and document understanding
+modality: multimodal
+metric: per-task score
+tasks: 10000
+dataset:
+  url: https://huggingface.co/datasets/ling99/OCRBench_v2
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 988604314
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: converter plus vision-model path; mixed metrics (some need IoU/edit distance), so only part is exact-gradable
+needs:
+- vision model
+- judge
+notes: Test split only; download 989 MB.
+sources:
+- https://huggingface.co/datasets/ling99/OCRBench_v2
+- https://huggingface.co/api/datasets/ling99/OCRBench_v2
+checked: '2026-12-26'

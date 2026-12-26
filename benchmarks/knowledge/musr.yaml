@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: musr
+name: MuSR
+pack: knowledge
+status: convertible
+summary: 'Long-narrative multi-step soft reasoning: murder mysteries, object placements, team allocation.'
+task_type: multiple-choice reasoning over narratives
+modality: text
+metric: accuracy
+tasks: 756
+dataset:
+  url: https://huggingface.co/datasets/TAUR-Lab/MuSR
+  licence: CC-BY-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 7150000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: 250 + 256 + 250 rows; 7.15 MB total.
+sources:
+- https://huggingface.co/datasets/TAUR-Lab/MuSR
+checked: '2026-12-26'

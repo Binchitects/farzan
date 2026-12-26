@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-smith
+name: SWE-smith
+pack: agents
+status: needs-harness
+summary: Synthetic SWE training task instances (50,137 across 128 repos per the card) with Docker environments; the viewer
+  lists 59,136 rows.
+task_type: repository-level bug fixing (SWE agent)
+modality: text
+metric: resolve rate (tests pass)
+tasks: 59136
+dataset:
+  url: https://huggingface.co/datasets/SWE-bench/SWE-smith
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 278000000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: a harness
+needs:
+- containers
+- agent loop
+- sandbox
+notes: Card cites 50,137 instances; viewer shows 59.1k rows. Size shown as 278 MB. No gating notice.
+sources:
+- https://huggingface.co/datasets/SWE-bench/SWE-smith
+checked: '2026-12-26'

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmlu-prox
+name: MMLU-ProX
+pack: multilingual
+status: convertible
+summary: MMLU-Pro translated into 29 languages, with about 11.8k test questions per language.
+task_type: multiple-choice QA (multilingual, up to 10 options)
+modality: text
+metric: accuracy
+tasks: 11800
+dataset:
+  url: https://huggingface.co/datasets/li-lab/MMLU-ProX
+  licence: MIT
+  licence_from: Hugging Face dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: a converter in tools/public-benchmarks.py
+needs: []
+notes: Task count is per language; roughly 340k test rows across 29 languages. Derived from MMLU-Pro, whose licence terms
+  may also apply. Size not shown.
+sources:
+- https://huggingface.co/datasets/li-lab/MMLU-ProX
+checked: '2026-12-26'
