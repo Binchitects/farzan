@@ -13,8 +13,7 @@
   ],
   "hf": "MathArena/aime_2026",
   "input": "data",
-  "kind": "aime-2026",
-  "publish": false
+  "kind": "aime-2026"
  },
  "amo-bench": {
   "files": [
@@ -42,8 +41,7 @@
   "hf": "lukaemon/bbh",
   "kind": "bbh",
   "licence": "MIT",
-  "limit": 5000,
-  "publish": false
+  "limit": 5000
  },
  "belebele": {
   "files": [
@@ -68,8 +66,7 @@
   ],
   "hf": "MathArena/brumo_2025",
   "input": "data",
-  "kind": "brumo-2025",
-  "publish": false
+  "kind": "brumo-2025"
  },
  "ceval": {
   "files": [
@@ -77,8 +74,7 @@
   ],
   "hf": "ceval/ceval-exam",
   "kind": "ceval",
-  "limit": 5000,
-  "publish": false
+  "limit": 5000
  },
  "cmimc-2025": {
   "files": [
@@ -86,8 +82,7 @@
   ],
   "hf": "MathArena/cmimc_2025",
   "input": "data",
-  "kind": "cmimc-2025",
-  "publish": false
+  "kind": "cmimc-2025"
  },
  "cmmlu": {
   "files": [
@@ -95,8 +90,7 @@
   ],
   "hf": "lmlmcat/cmmlu",
   "kind": "cmmlu",
-  "limit": 5000,
-  "publish": false
+  "limit": 5000
  },
  "cruxeval": {
   "files": [
@@ -116,8 +110,7 @@
   ],
   "hf": "AI4Sec/cti-bench",
   "kind": "cti-bench",
-  "limit": 5000,
-  "publish": false
+  "limit": 5000
  },
  "do-not-answer": {
   "files": [
@@ -125,8 +118,7 @@
   ],
   "hf": "LibrAI/do-not-answer",
   "input": "data_en.csv",
-  "kind": "do-not-answer",
-  "publish": false
+  "kind": "do-not-answer"
  },
  "drop": {
   "files": [
@@ -152,8 +144,7 @@
   ],
   "hf": "PatronusAI/financebench",
   "input": "financebench_merged.jsonl",
-  "kind": "financebench",
-  "publish": false
+  "kind": "financebench"
  },
  "finqa": {
   "files": [
@@ -201,8 +192,7 @@
   ],
   "hf": "MathArena/hmmt_feb_2026",
   "input": "data",
-  "kind": "hmmt-feb-2026",
-  "publish": false
+  "kind": "hmmt-feb-2026"
  },
  "hmmt-nov-2025": {
   "files": [
@@ -210,8 +200,7 @@
   ],
   "hf": "MathArena/hmmt_nov_2025",
   "input": "data",
-  "kind": "hmmt-nov-2025",
-  "publish": false
+  "kind": "hmmt-nov-2025"
  },
  "imo-answerbench": {
   "files": [
@@ -286,8 +275,7 @@
   ],
   "hf": "MathArena/apex-shortlist",
   "input": "data",
-  "kind": "matharena-apex-shortlist",
-  "publish": false
+  "kind": "matharena-apex-shortlist"
  },
  "medmcqa": {
   "files": [
@@ -335,8 +323,7 @@
   "hf": "facebook/Multi-IF",
   "input": "multiIF_20241018.csv",
   "kind": "multi-if",
-  "name": "Multi-IF",
-  "publish": false
+  "name": "Multi-IF"
  },
  "musr": {
   "files": [
@@ -373,8 +360,7 @@
   "hf": "Qwen/PolyMath",
   "kind": "polymath",
   "licence": "not stated",
-  "limit": 5000,
-  "publish": false
+  "limit": 5000
  },
  "pubmedqa": {
   "files": [
@@ -412,7 +398,6 @@
   "input": "",
   "kind": "xnli",
   "licence": "CC-BY-NC-4.0",
-  "limit": 5000,
-  "publish": false
+  "limit": 5000
  }
 }
