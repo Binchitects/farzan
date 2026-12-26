@@ -8,12 +8,12 @@ summary: A harder successor of ARC-AGI-1, built to need compositional reasoning;
 task_type: grid transformation
 modality: text
 metric: share of tasks with the exact grid (pass@2 as published)
-tasks: null
+tasks: 120
 dataset:
-  url: https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval
-  licence: MIT (the Hugging Face card); Apache-2.0 (the GitHub repository)
-  licence_from: the two sources differ; read both before use
-  download_bytes: 71150000
+  url: https://github.com/arcprize/ARC-AGI-2
+  licence: Apache-2.0
+  licence_from: repository licence on GitHub (arcprize/ARC-AGI-2)
+  download_bytes: 1364679
   gated: false
   private: false
 harness:
@@ -22,9 +22,7 @@ harness:
   scorer: exact
   missing: a converter (as arc-agi-1)
 needs: []
-notes: 'The semi-private and private sets behind the ARC Prize leaderboard are not published: scores there are external.
-  Download size is the Hugging Face repository''s data files (893 files).'
+notes: 'The 120 public evaluation tasks are the JSON files in data/evaluation of the GitHub repository (1.4 MB, read from the API on 2026-12-26). The Hugging Face repository arcprize/arc_agi_v2_public_eval named here before holds models'' outputs (893 files, 71 MB), not the tasks. The semi-private and private sets behind the ARC Prize leaderboard are not published: scores there are external.'
 sources:
-- https://huggingface.co/datasets/arcprize/arc_agi_v2_public_eval
 - https://github.com/arcprize/ARC-AGI-2
-checked: '2026-12-25'
+checked: '2026-12-26'

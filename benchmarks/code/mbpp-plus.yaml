@@ -3,7 +3,7 @@
 benchmark: mbpp-plus
 name: MBPP+
 pack: code
-status: convertible
+status: runs
 summary: A cleaned MBPP with many more tests (EvalPlus).
 task_type: code generation
 modality: text
@@ -19,10 +19,11 @@ dataset:
 harness:
   upstream: https://github.com/evalplus/evalplus
   upstream_licence: Apache-2.0
+  converter: tools/public-benchmarks.py mbpp-plus
   scorer: code
-  missing: a converter (not written)
 needs:
 - sandbox
+notes: 'Arena''s bundle holds 374 of the 378 tasks: three have an extended test with no assert (any function passes) and one depends on the Python version, so they are left out. The extended tests use numpy, which the Python sandbox has.'
 sources:
 - https://huggingface.co/datasets/evalplus/mbppplus
 checked: '2026-12-25'

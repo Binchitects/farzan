@@ -510,3 +510,10 @@ given up on when the log stands still. `tests/Llm.Tests/StartupDatabaseTests.cs`
 - Every converted set now runs through the runner and the gateway on a stand-in model that knows the answers and one that does not (`PublicBenchmarkRunTests`): 100 and 0, judged sets graded by a stand-in judge.
 - Artificial Analysis entries corrected from its full methodology page (version history, weights, datasets, licences, sizes); VIALS added; the standalone Core Intel sample models are in the model catalog and its check.
 - Found, not fixed (not mine): `qwen3.8-flash-next.rtx5090.env` lists three of the four UD-IQ4_XS files and says 94.1 GB.
+
+### Benchmark data bundles (2026-12-26)
+
+- 21 real bundles (MMLU, MMLU-Pro/Redux, GSM8K, MATH-500, AIME 24/25, Omni-MATH, SimpleQA, ARC-C, TruthfulQA, HumanEval/+, MBPP/+, MGSM, Global-MMLU/Lite, MMMLU, WMDP, BBQ) made from the sources' own files (no proxy), attached to the v8.13.2 release as `benchmark-data-*.zip` with README (sources, revisions, licences) and SHA256SUMS. Not shipped: gated sets, HMMT (NC), HellaSwag (no licence), ARC-AGI-1/2, XSTest, LongBench v2, RULER (no converter).
+- Converter: six new readers; skips damaged source rows with a message (U+FFFD, control characters, empty answers, MBPP+ 737/787/794/596, HumanEval+ 32, known wrong Tajik/zh/ko Global-MMLU keys); CSV is no longer split at U+2028/form feed inside a quoted field (MMMLU rows were split in three languages).
+- Checked: all 22 bundles load in `BenchmarkBundle.Read`; right answers pass and wrong ones fail; canonical solutions pass their hidden tests in the sandbox image; five independent reviewers compared every task with its source.
+- Open: MATH-500 and the letter scorer match literally (`\$18.90`, `90^\circ`, lowercase letters fail); ARC-AGI-2 tasks are on GitHub (120 files, 1.4 MB), the catalog URL was a model-outputs repo and is fixed, no converter yet.

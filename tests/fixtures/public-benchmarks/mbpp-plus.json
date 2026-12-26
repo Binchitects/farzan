@@ -1,0 +1,1 @@
+[{"task_id": 2, "prompt": "Write a function add(a, b) that adds.", "test_list": "[\"assert add(1, 2) == 3\"]", "test_imports": [], "code": "x", "test": "for a, b in [(1, 2), (0, 0)]:\n    assert add(a, b) == a + b\n"}]
