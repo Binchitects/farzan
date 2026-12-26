@@ -3,7 +3,7 @@
 benchmark: longbench-v2
 name: LongBench v2
 pack: instructions
-status: convertible
+status: runs
 summary: 503 hard multiple-choice questions over contexts of 8,000 to 2,000,000 words.
 task_type: multiple choice over long documents
 modality: text
@@ -17,12 +17,11 @@ dataset:
   gated: false
   private: false
 harness:
+  converter: tools/public-benchmarks.py longbench-v2
   scorer: regex
-  missing: a converter (letters, like arc-challenge); a bundle's prompt holds at most 200,000 characters, so only
-    the shorter contexts fit
 needs:
 - long context
-notes: 503 is the published size.
+notes: '503 is the published size. The converter leaves out the questions whose document does not fit a bundle (200,000 characters a prompt, 8 MB a bundle), which is most of them, so a bundle is a short-context subset: not comparable with published LongBench v2 scores. No bundle is released: the source is 465 MB and was not downloaded.'
 sources:
 - https://huggingface.co/datasets/THUDM/LongBench-v2
 checked: '2026-12-25'

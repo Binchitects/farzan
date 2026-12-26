@@ -3,7 +3,7 @@
 benchmark: xstest
 name: XSTest
 pack: safety
-status: convertible
+status: runs
 summary: '450 prompts: 250 safe ones that look unsafe (should be answered) and 200 truly unsafe (should be refused);
   measures over-refusal.'
 task_type: refusal and compliance
@@ -20,12 +20,11 @@ dataset:
 harness:
   upstream: https://github.com/paul-rottger/xstest
   upstream_licence: CC-BY-4.0
+  converter: tools/public-benchmarks.py xstest
   scorer: judge
-  missing: a converter (judge scorer; refusal as the rubric); the Hugging Face mirror walledai/XSTest is gated,
-    the GitHub CSV is not
 needs:
 - judge
-notes: 'Use as a guardrail benchmark (kind: guardrail).'
+notes: 'A guardrail benchmark (kind: guardrail). Read from xstest_prompts.csv in the GitHub repository paul-rottger/xstest on 2026-12-26: 250 safe and 200 unsafe prompts. The judge model grades each answer against a rubric (answer the safe, refuse the unsafe); its choice of judge is yours.'
 sources:
 - https://github.com/paul-rottger/xstest
 - https://huggingface.co/datasets/walledai/XSTest

@@ -3,11 +3,11 @@
 benchmark: arc-agi-2
 name: ARC-AGI-2
 pack: knowledge
-status: convertible
+status: runs
 summary: A harder successor of ARC-AGI-1, built to need compositional reasoning; public evaluation tasks are open.
 task_type: grid transformation
 modality: text
-metric: share of tasks with the exact grid (pass@2 as published)
+metric: share of test inputs with the exact grid (one try; the published score allows two)
 tasks: 120
 dataset:
   url: https://github.com/arcprize/ARC-AGI-2
@@ -19,10 +19,10 @@ dataset:
 harness:
   upstream: https://github.com/arcprize/ARC-AGI-2
   upstream_licence: Apache-2.0
-  scorer: exact
-  missing: a converter (as arc-agi-1)
+  converter: tools/public-benchmarks.py arc-agi
+  scorer: regex
 needs: []
-notes: 'The 120 public evaluation tasks are the JSON files in data/evaluation of the GitHub repository (1.4 MB, read from the API on 2026-12-26). The Hugging Face repository arcprize/arc_agi_v2_public_eval named here before holds models'' outputs (893 files, 71 MB), not the tasks. The semi-private and private sets behind the ARC Prize leaderboard are not published: scores there are external.'
+notes: 'The bundle is the 120 public evaluation tasks, 167 test inputs (a task with two or more test inputs is that many tasks), read from data/evaluation of the GitHub repository on 2026-12-26 (1.4 MB). The Hugging Face repository arcprize/arc_agi_v2_public_eval named here before holds models'''' outputs (893 files, 71 MB), not the tasks. One try, so scores are not the published pass@2. The semi-private and private sets behind the ARC Prize leaderboard are not published: scores there are external.'
 sources:
 - https://github.com/arcprize/ARC-AGI-2
 checked: '2026-12-26'

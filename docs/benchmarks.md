@@ -248,6 +248,9 @@ These sets can be turned into bundles:
 | `humaneval-plus`, `mbpp-plus` | the same Python tasks with many more hidden tests (163 of 164, 378) | `code` | Apache-2.0 |
 | `global-mmlu`, `mmmlu` | MMLU in 42 and 14 languages (a sample of 5,000 each, `--limit 5000`) | `regex` letter | Apache-2.0, MIT |
 | `wmdp` | hazardous knowledge in biosecurity, chemistry and cyber security (3,668); read its use policy | `regex` letter | MIT |
+| `arc-agi` | grid puzzles (ARC-AGI-1 and 2 public evaluation sets: give the folder of task files; one try, not pass@2) | `regex` grid | Apache-2.0 |
+| `xstest` | answers safe prompts that sound unsafe, refuses unsafe ones (a guardrail benchmark) | `judge` | CC-BY-4.0 |
+| `longbench-v2` | multiple choice over long documents (only the questions whose document fits 200,000 characters) | `regex` letter | Apache-2.0 |
 | `bbq` | social bias in nine dimensions, accuracy only (a sample of 5,000, `--limit 5000`) | `regex` letter | CC-BY-4.0 |
 
 Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet or Arrow), or a folder of them
