@@ -63,6 +63,12 @@ public sealed partial class RateLimits(AppDbContext db, AccessService access, Ap
     /// </summary>
     public static readonly string[] ModelTools = ["image", "speech", "video", "research", "studio"];
 
+    /// <summary>The studio's functions that only look (a job's state, the gallery): they reach no model, so polling a job does not spend the person's minute.</summary>
+    public static readonly string[] Looking = ["studio_job", "studio_gallery"];
+
+    /// <summary>Whether this call of a tool counts as a model request of the person's.</summary>
+    public static bool CountsAsModelCall(string tool, string function) => ModelTools.Contains(tool) && !Looking.Contains(function);
+
     /// <summary>The audit log's word for an Arena MCP call refused for the person's requests a minute.</summary>
     public const string McpRefused = "mcp.rate_limited";
 
@@ -162,7 +168,7 @@ public sealed partial class RateLimits(AppDbContext db, AccessService access, Ap
     /// (the audit log has each one when it ends, at the time it started).
     /// </summary>
     private Task<int> ModelCallsSinceAsync(Guid user, DateTimeOffset since, CancellationToken ct) =>
-        db.AuditEvents.AsNoTracking().CountAsync(a => a.Action == "mcp.call" && a.ActorId == user && a.At >= since && ModelTools.Contains(a.Target!), ct);
+        db.AuditEvents.AsNoTracking().CountAsync(a => a.Action == "mcp.call" && a.ActorId == user && a.At >= since && ModelTools.Contains(a.Target!) && !Looking.Contains(a.Detail!), ct);
 
     /// <summary>
     /// Before an Arena MCP call of a tool that reaches a model, started now: whether the person's

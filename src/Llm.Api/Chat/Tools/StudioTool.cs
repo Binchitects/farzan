@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Llm.Api.Access;
 using Llm.Api.Media;
+using Llm.Core.Chat;
 using Llm.Core.Data;
 using Llm.Core.Media;
 using Llm.Core.Models;
@@ -28,6 +29,9 @@ public sealed class StudioTool(AppDbContext db, MediaJobs jobs, Operations.Modul
     public string Title => "Media studio";
     public string Description => "The studio's work as tools: change or paint over a picture, make it different, enlarge it, cut a subject out, trace or animate a drawing, make music or 3D models. Jobs run in the background.";
     public string Icon => "image";
+
+    /// <summary>Not in new chats (the chat has its picture, video and speech tools): an agent at Arena MCP is given it, and a person turns it on in a chat's tools.</summary>
+    public ToolSetting Defaults() => new() { ToolId = Id, OnByDefault = false };
 
     public async Task<string?> UnavailableAsync(CancellationToken ct) =>
         await modules.HasAsync("studio", ct) || await modules.HasAsync("imagegen", ct) ? null : "The studio and the picture server do not run here (the studio and imagegen modules).";
@@ -174,6 +178,8 @@ public sealed class BenchmarksTool(AppDbContext db) : IChatTool
     public string Title => "Benchmarks";
     public string Description => "The benchmarks loaded here and the scores their runs gave each model (for those who manage models).";
     public string Icon => "chart";
+
+    public ToolSetting Defaults() => new() { ToolId = Id, OnByDefault = false };
 
     public Task<string?> UnavailableAsync(CancellationToken ct) => Task.FromResult<string?>(null);
 

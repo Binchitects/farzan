@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Cpu, ExternalLink, Gavel, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Boxes, Cpu, ExternalLink, Gavel, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -97,6 +97,14 @@ const latestTour: Tour = {
       to: '/admin/models',
       action: 'Open Models',
       permission: 'models.manage',
+    },
+    {
+      icon: Boxes,
+      title: 'Scopes are a table',
+      text: 'Each scope has its own page, and a source is added in steps: the type, a search of what is there, then one branch (another branch is another line). Knowledge packs can be uploaded in Admin → Packs, and Admin → Storage lists everything that grows, the conversations’ caches too.',
+      to: '/admin/scopes',
+      action: 'Open Scopes',
+      permission: 'core-intel.scopes',
     },
   ],
 }

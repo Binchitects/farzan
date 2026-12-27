@@ -329,7 +329,7 @@ public sealed partial class McpTools(
         // A call counts, and is audited, at its start: the gateway counts a request when it starts too.
         var started = clock.GetUtcNow();
         IDisposable? slot = null;
-        if (Gateway.RateLimits.ModelTools.Contains(found.Choice.Tool.Id))
+        if (Gateway.RateLimits.CountsAsModelCall(found.Choice.Tool.Id, function))
         {
             // Its model requests go with the chat's key: the person's requests a minute are checked here instead.
             (slot, var refusal) = await rateLimits.StartModelCallAsync(user, started, ct);

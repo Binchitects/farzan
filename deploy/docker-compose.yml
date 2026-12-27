@@ -152,8 +152,17 @@ services:
       # The audit log's daily anchors, kept apart from the database (docs/compliance).
       - audit:/audit
       # The engines' caches on disk, read only: Admin -> Storage measures them (the engines' own scripts remove what an admin asks).
-      - ${KV_CACHE_DIR:-${DATA_DIR:?set DATA_DIR in .env}/kvcache}:/kvcache/llamacpp:ro
-      - ${KVCACHE_DIR:-./kvcache}:/kvcache/vllm:ro
+      # Written out as binds that make the folder when it is not there (vLLM is off on most hosts: its folder then stays empty).
+      - type: bind
+        source: ${KV_CACHE_DIR:-${DATA_DIR:?set DATA_DIR in .env}/kvcache}
+        target: /kvcache/llamacpp
+        read_only: true
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${KVCACHE_DIR:-./kvcache}
+        target: /kvcache/vllm
+        read_only: true
+        bind: { create_host_path: true }
       # GitLab's CA (GITLAB_CA_FILE), read only; none given: an empty file.
       - ${GITLAB_CA_FILE:-/dev/null}:/etc/arena/company-ca.pem:ro
       # scripts/backup.sh's backups, for Admin -> Storage: their sizes and how each ended.

@@ -164,11 +164,18 @@ public sealed class ArenaMcpTests(AppFixture app)
         Assert.Equal("bearer", found.GetProperty("authentication").GetProperty("type").GetString());
     }
 
+    private static async Task<int> CountAttachmentsAsync(WebApplicationFactory<Program> f)
+    {
+        await using var scope = f.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().ChatAttachments.CountAsync();
+    }
+
+
     [Fact]
     public async Task The_studio_s_work_is_served_to_those_who_may_make_pictures_audited_and_benchmarks_only_to_those_who_manage_models()
     {
         await using var f = NewApp(settings: new() { ["Modules:studio"] = "true", ["Modules:imagegen"] = "true" });
-        var (_, _, _, key) = await PersonAsync(f);
+        var (_, personId, _, key) = await PersonAsync(f);
         var session = await ConnectAsync(f, key);
         var names = Names(await session.ToolsAsync(CancellationToken.None));
         Assert.Contains("studio_start", names);
@@ -193,9 +200,39 @@ public sealed class ArenaMcpTests(AppFixture app)
         (text, isError) = await session.CallAsync("studio_job", new JsonObject { ["job_id"] = Guid.NewGuid().ToString(), ["wait_seconds"] = 0 }, null, CancellationToken.None);
         Assert.True(isError);
 
+        // A job that is done: its file comes back as the person's own file (no new one is made), by a link and inline.
+        Guid attachment, job;
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var file = new Llm.Core.Chat.ChatAttachment { UserId = personId, FileName = "night.png", ContentType = "image/png", Size = 4, Kind = "image", Data = [137, 80, 78, 71], Text = "" };
+            db.ChatAttachments.Add(file);
+            var item = new Llm.Core.Media.MediaItem { OwnerId = personId, AttachmentId = file.Id, Kind = Llm.Core.Media.MediaItem.Picture, Action = Llm.Core.Media.MediaJob.Edit };
+            db.MediaItems.Add(item);
+            var done = new Llm.Core.Media.MediaJob { OwnerId = personId, Action = Llm.Core.Media.MediaJob.Edit, Status = Llm.Core.Media.MediaJob.Done, Items = JsonSerializer.Serialize(new[] { item.Id }) };
+            db.MediaJobs.Add(done);
+            await db.SaveChangesAsync();
+            (attachment, job) = (file.Id, done.Id);
+        }
+        var before = await CountAttachmentsAsync(f);
+        (text, isError) = await session.CallAsync("studio_job", new JsonObject { ["job_id"] = job.ToString(), ["wait_seconds"] = 0 }, null, CancellationToken.None);
+        Assert.False(isError);
+        var finished = JsonNode.Parse(text)!;
+        Assert.Equal("done", finished["status"]!.GetValue<string>());
+        Assert.Equal("night.png", finished["files"]![0]!["file"]!.GetValue<string>());
+        Assert.Equal(before, await CountAttachmentsAsync(f));
+        (text, _) = await session.CallAsync("studio_gallery", new JsonObject { ["kind"] = "picture" }, null, CancellationToken.None);
+        Assert.Contains("\"action\":\"edit\"", text, StringComparison.Ordinal);
+        Assert.NotEqual(Guid.Empty, attachment);
+
         // Each call is audited as the person's, and counts as a model call for their requests a minute.
         var calls = (await AuditAsync(f)).Where(e => e.GetProperty("action").GetString() == "mcp.call" && e.GetProperty("target").GetString() == "studio").Select(e => e.GetProperty("detail").GetString()).ToList();
-        Assert.Equal(["studio_gallery", "studio_job", "studio_start", "studio_start"], calls.Order(StringComparer.Ordinal));
+        Assert.Equal(["studio_gallery", "studio_gallery", "studio_job", "studio_job", "studio_start", "studio_start"], calls.Order(StringComparer.Ordinal));
+        // Only a start spends the minute: looking at a job or the gallery does not.
+        Assert.True(Llm.Api.Gateway.RateLimits.CountsAsModelCall("studio", "studio_start"));
+        Assert.False(Llm.Api.Gateway.RateLimits.CountsAsModelCall("studio", "studio_job"));
+        Assert.False(Llm.Api.Gateway.RateLimits.CountsAsModelCall("studio", "studio_gallery"));
+        Assert.True(Llm.Api.Gateway.RateLimits.CountsAsModelCall("image", "generate_image"));
         Assert.Contains("studio", Llm.Api.Gateway.RateLimits.ModelTools);
     }
 
