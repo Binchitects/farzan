@@ -15,6 +15,33 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.13.4 (2026-12-27)
+
+### :rocket: Epics and highlights
+- **Arena's tools reach Code Arena by MCP.** `GET /api/code-arena/config` now has `mcp` (where Arena MCP is, how it signs in, and the tools it serves that person), and a new **Media studio** tool (`studio_start`, `studio_job`, `studio_gallery`) puts the studio's work behind it: change or paint over a picture, enlarge, cut out, trace, animate, music, 3D models. A read-only **Benchmarks** tool is served to those who manage models. The tool names and what each needs are in [docs/mcp.md](docs/mcp.md#the-internal-tools-by-name).
+- **Admin → Storage lists everything that grows**, with where it is, its size, how long it is kept and the clean-up that takes from it, now with the conversations' caches (KV cache) and a **Clean up** for them.
+- **`/v1/models`, `/v1/models/{id}` and `/v1/model/info` say much more of each model**, and **Scopes** are a table with a page for each and a step by step way to add a source; **knowledge packs can be uploaded** in Admin → Packs.
+
+### :sparkles: New features & Enhancements
+- **Scopes (Admin → Scopes, Your scopes).** A table (people, repositories, branches, documents, data and packs counts for admins), derived scopes under their parent, and a page for each scope with one line per source and branch. Add a source in steps: the type, a search of what is there, the one branch (another branch is another line), then look. The data and the API are unchanged: an item keeps its list of branches.
+- **Upload a knowledge pack (Admin → Packs → Upload a file).** A `.kpack`, a zip of packs or a release's files (`SHA256SUMS`, `index.json`): Core Intel detects what each is, checks it (checksum, size, readable, the same embedding model, not far fewer pages than the one installed) and the page shows new, newer, the same, older or refused for each; an admin chooses which to install. Installs and uploads are audited (`core-intel.packs.upload`, `core-intel.packs.upload_apply`). Uploads wait a day in Core Intel's `.uploads` folder; the size limit is `CORE_INTEL_PACK_UPLOAD_MAX_MB` (4096).
+- **Storage.** The report has `areas`: chats' files, the model library, both engines' KV caches, tool jobs, plugins, Code Arena, Core Intel, backups, databases, logs, metrics, and what lives on the host only (Strata, Ollama, FreeToken, Basalt, speech models, Docker), each with its retention and its clean-up or host command. New clean-up **Conversations' caches** (llama.cpp): the preview counts the caches not used for the days chosen; the run asks the engine, whose script removes them (the app mounts the folder read only). **Leftovers on disk** also take 3D and proof-checker jobs left behind. Two settings: **Files in no chat** (`Storage:UnusedFileDays`, 7) and **Old conversation caches** (`Storage:KvCacheCleanDays`, 30).
+- **Model pages.** Besides what they had: `family`/`architecture`, `parameters`, `active_parameters`, `size_label`, `quantization`, `trained_context`, `default_sampling`, `engine`, `server`, `replicas`, `status`, `limits`, `structured_output`/`supports_response_schema` and `cost`, on all three endpoints (in `model_info` for `/v1/model/info`). Only what Arena knows is written; a server's key and address are never in a page.
+- **Tools by MCP.** `studio` counts as a model tool for the minute's request limit; each call is audited as before.
+
+### :arrow_up: **Upgrading**
+- No migration. `deploy/docker-compose.yml` gives the app two read-only mounts of the engines' cache folders (`/kvcache/llamacpp`, `/kvcache/vllm`); the llama.cpp engine image's `router.sh` changed (the clean-up), so rebuild it (`./arenactl build`). The Helm chart does not mount them: Storage says "not mounted" there.
+
+### :warning: Weakened controls
+- None.
+
+### Not proven
+- The conversations' cache clean-up is proven against the router script with a fake llama-server and against the app's preview and request file, not with a real engine on a GPU host. vLLM's KV tier has no age clean-up (a host command is shown).
+- A pack of several GB uploaded through Traefik and a browser was not tried (no limit is set in `deploy/config/traefik`; the entrypoint's own were not checked).
+- GitHub and Gitea repositories as scope sources are not delivered: Core Intel indexes GitLab only, so the wizard offers the hosts that appear in its list.
+- Licence and languages of a model are not stored in Arena, so they are not in the model pages; no embeddings model is listed to keys, so no embedding size. There is no VM tool in Arena (it is Code Arena's).
+- The offline scenarios (`tools/offline-e2e`) were not run for this release although `docker-compose.yml` changed. On this host the installer tests (`test_installer`) fail where port 18080 is taken by another program; they were not run clean.
+
 ## v8.13.3 (2026-12-26)
 
 ### :bug: Bugs fixed

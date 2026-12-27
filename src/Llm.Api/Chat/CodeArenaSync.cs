@@ -8,6 +8,7 @@ using Llm.Api.ArenaMcp;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Endpoints;
 using Llm.Api.Gateway;
+using Llm.Api.Identity;
 using Llm.Api.Models;
 using Llm.Api.Operations;
 using Llm.Core.Chat;
@@ -409,10 +410,35 @@ public static partial class CodeArenaSync
     /// shows which models are loaded and see pictures, the deployment's thinking levels and default, and its links to GitLab.
     /// </summary>
     private static async Task<IResult> ConfigAsync(HttpContext http, McpPeople people, ToolRegistry registry, AccessService access, ModelPolicy policy,
-        IOptions<CoreIntelOptions> coreIntelOptions, CoreIntelMcp coreIntel, ChatModels models, SmallModel small, IOptionsMonitor<ChatOptions> chat, Models.ToolModeBook toolModes)
+        IOptions<CoreIntelOptions> coreIntelOptions, CoreIntelMcp coreIntel, ChatModels models, SmallModel small, IOptionsMonitor<ChatOptions> chat, Models.ToolModeBook toolModes,
+        McpTools mcpTools, IOptionsMonitor<McpOptions> mcpOptions, IOptions<AuthOptions> auth, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json)
     {
         var (me, refusal) = await CallerAsync(http, people);
-        return me is null ? refusal! : Results.Ok(await ChatEndpoints.ConfigForAsync(me, registry, access, policy, coreIntelOptions, coreIntel, models, small, chat, toolModes, http.RequestAborted));
+        if (me is null)
+        {
+            return refusal!;
+        }
+        var config = await ChatEndpoints.ConfigForAsync(me, registry, access, policy, coreIntelOptions, coreIntel, models, small, chat, toolModes, http.RequestAborted);
+        // Where Arena MCP is and which tools it serves this person (the person's permissions and groups decide, the same key signs in): Code Arena
+        // connects to it by default. The functions and their schemas are what the server's tools/list answers; listing them here would start
+        // every tool, some of them over the network.
+        var page = JsonSerializer.SerializeToNode(config, json.Value.SerializerOptions) as JsonObject ?? [];
+        var enabled = mcpOptions.CurrentValue.Enabled;
+        var served = enabled ? await mcpTools.ServedAsync(me, http.RequestAborted) : [];
+        page["mcp"] = new JsonObject
+        {
+            ["enabled"] = enabled,
+            ["url"] = auth.Value.Origin + McpEndpoints.Path,
+            ["codeUrl"] = served.Any(t => t.Tool.Id == CodeTool.ToolId) ? auth.Value.Origin + McpEndpoints.CodePath : null,
+            ["transport"] = "streamable-http",
+            ["authentication"] = "Authorization: Bearer <the API key Code Arena already uses>",
+            ["protocolVersions"] = new JsonArray([.. McpEndpoints.Versions.Select(v => (JsonNode)v)]),
+            ["tools"] = new JsonArray([.. served.Select(t => (JsonNode)new JsonObject
+            {
+                ["id"] = t.Tool.Id, ["title"] = ToolRegistry.TitleOf(t), ["description"] = ToolRegistry.DescriptionOf(t), ["askFirst"] = t.Setting.AskFirst,
+            })]),
+        };
+        return Results.Json(page, json.Value.SerializerOptions);
     }
 
     /// <summary>

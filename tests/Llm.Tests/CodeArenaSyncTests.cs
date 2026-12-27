@@ -320,6 +320,16 @@ public sealed class CodeArenaSyncTests(AppFixture app)
         Assert.Equal(signedIn.GetProperty("presets").ToString(), config.GetProperty("presets").ToString());
         Assert.Equal("medium", config.GetProperty("defaultThinking").GetString());
         Assert.True(config.GetProperty("models").EnumerateArray().First().TryGetProperty("loaded", out _));
+        // Where Arena MCP is, and the tools it serves this person, so that Code Arena connects to it with the key it already has.
+        var mcp = config.GetProperty("mcp");
+        Assert.True(mcp.GetProperty("enabled").GetBoolean());
+        Assert.EndsWith("/mcp", mcp.GetProperty("url").GetString(), StringComparison.Ordinal);
+        Assert.Equal("streamable-http", mcp.GetProperty("transport").GetString());
+        var served = mcp.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("id").GetString()).ToList();
+        Assert.Contains("calculator", served);
+        // The chat's own tools are not served there.
+        Assert.DoesNotContain("files", served);
+        Assert.DoesNotContain("ask", served);
     }
 
     [Fact]

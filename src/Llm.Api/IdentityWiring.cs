@@ -324,6 +324,8 @@ public static class IdentityWiring
         services.AddScoped<Vector.VectorSandbox>();
         services.AddScoped<Vector.VectorStore>();
         services.AddScoped<Chat.Tools.VectorTool>();
+        services.AddScoped<Chat.Tools.StudioTool>();
+        services.AddScoped<Chat.Tools.BenchmarksTool>();
         services.AddSingleton<Chat.Tools.CalculatorTool>();
         services.AddSingleton<Chat.Tools.TimeTool>();
         services.AddSingleton<Chat.Tools.AskTool>();

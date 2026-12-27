@@ -550,6 +550,7 @@ how). **no**: missing, with the reason.
 | `acme`, the certificates | Traefik's | the same | differs: the TLS Secret (`ingress.tlsSecret`) |
 | the pack library | `packs/` or `CORE_INTEL_PACK_LIBRARY_DIR` | the same | `core-intel.packLibraryClaim` (empty: none) |
 | `/backups` in the app | `BACKUP_DIR`, read only | the same | no: backups are the cluster's |
+| `/kvcache/llamacpp`, `/kvcache/vllm` in the app | `KV_CACHE_DIR` and `KVCACHE_DIR`, read only: Admin → Storage measures the caches; the clean-up asks the engine (`/presets/kvpurge`) | the same | no: each engine's cache is its own volume (often one only that pod may mount); Admin → Storage says "not mounted" and the engine's own limits (`Engine:KvCacheGb`, `Engine:KvCacheDays`) and its clean-up still work |
 | **Configuration and scripts** | | | |
 | `core-intel.yaml`, `searxng.yml`, `alertmanager.yml`, `loki.yml`, `prometheus/` and its rules | mounted from `config/` | the same | the same files, from the chart's copies |
 | `services/llamacpp/router.sh` (the engine key by `LLAMA_API_KEY`), `services/sd-serve.sh`, `services/cpu-temp-exporter`, `services/vllm/` (the key by `VLLM_API_KEY`), `services/sglang/serve.py` (the key by `SGLANG_API_KEY`, handed to SGLang inside its process), `services/lmdeploy/serve.py` and `services/strata/serve.py` (the key by `VLLM_API_KEY`, handed over inside the process or by Strata's `--api-key-env`), `services/gpu-probe.py`, `tools/fake-vllm` | mounted | the same | the same files, from the chart's copies |

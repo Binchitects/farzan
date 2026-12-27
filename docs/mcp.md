@@ -120,6 +120,44 @@ with the tools direct at `/mcp`.
   is an argument; `prompts/get` returns the instructions filled in, as one
   user message. A name in two places is theirs first, as in the menu.
 
+## The internal tools, by name
+
+Every internal tool of the chat is served here as the person, by the tool's own `arena/tool` id, so Code Arena and other
+agents get them by default (Code Arena reads where Arena MCP is, and which tools it serves the person, in `mcp` of
+`GET /api/code-arena/config`: `enabled`, `url`, `codeUrl`, `transport`, `protocolVersions`, and `tools` as
+`{id, title, description, askFirst}`; the functions and their JSON schemas are `tools/list`'s). A tool is served only while the
+person may use it (Admin → Tools, and the feature it needs under Admin → Access), its module runs and, for pictures,
+video and speech, they have credit left.
+
+| Tool (`arena/tool`) | Functions | Needs |
+|---|---|---|
+| `image` | `generate_image` | Pictures; picture credit |
+| `studio` | `studio_start` (`action`: make, edit, vary, enlarge, move, cutout, speak, music, draw, trace, reshape, animate, export, model3d, refine3d, with `prompt`, `source_id`, and for painting over `picture` and `mask`), `studio_job` (waits up to 60 s), `studio_gallery` | Pictures (speech and music: Speech; 3D: 3D; video: Video) |
+| `vector` | `draw_svg`, `animate_svg` | Pictures |
+| `video` | `generate_video` | Video; video credit |
+| `speech` | `speak` | Speech; speech credit |
+| `model3d` | `make_3d_model` | 3D |
+| `3d` | `make_3d_parts`, `make_texture`, `make_3d` | 3D |
+| `web`, `research` | `web_search`, `fetch_page`, `deep_research` | Web search, Research |
+| `core-intel` | `find_symbol`, `find_api`, `search`, `read`, … | Code read |
+| `knowledge`, `data` | knowledge search, `data_tables`, `data_query` | Knowledge, Data |
+| `python`, `code` | `run_python`, `run_code`, `run_tests` | Python |
+| `lab`, `chemistry`, `biology`, `quantum`, `proofs` | `math_*`, `chem_*`, `bio_*`, `quantum_*`, `qec_sample`, `qubit_dynamics` | Python |
+| `browser` | `browser_open`, `browser_read`, `browser_click`, `browser_type`, … | Browser |
+| `plans`, `reviews` | `plan_make`, `plan_show`, `plan_change`, `review_branch`, `review_get`, `review_merge_request` | Plans, Review |
+| `memory`, `decisions`, `experts`, `incidents`, `skills`, `laya` | the person's own memory, decisions, experts, incidents, skills, `decide` | Memory, Wiki |
+| `benchmarks` | `benchmark_list`, `benchmark_scores` (read only) | Manage models |
+| `calculator`, `time` | `calculate`, `units_convert`, `current_time`, `days_between` | none |
+
+**The studio** works on the person's gallery: `studio_start` begins a job as Studio's page does (the same checks: what they may
+do, what runs here, at most three going) and answers its `job_id`; `studio_job` follows it and, when it is done, brings the
+files as any tool does. A painted change sends `picture` and `mask` as PNG data URLs the same size (a multiple of 16, at most
+1024 a side). The VM of Code Arena is Code Arena's own, on the person's machine, and is not an Arena tool.
+
+**Limits and audit are the person's**: each call is audited (`mcp.call`, tool and function) at the time it started, a call of a
+tool that reaches a model (`image`, `studio`, `speech`, `video`, `research`) counts as one request of theirs in the minute
+(**Settings → Rate limits**; refused calls are audited `mcp.rate_limited`), and what costs is paid from their credit.
+
 ## Who it runs as
 
 - The key is checked at the gateway by its SHA-256: the key itself never leaves

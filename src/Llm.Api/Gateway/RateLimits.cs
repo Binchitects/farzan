@@ -61,7 +61,7 @@ public sealed partial class RateLimits(AppDbContext db, AccessService access, Ap
     /// counts each call as one request of theirs a minute (<see cref="StartModelCallAsync"/>). The
     /// requests a deep research run makes are the chat's: the research a day and the fair line hold them.
     /// </summary>
-    public static readonly string[] ModelTools = ["image", "speech", "video", "research"];
+    public static readonly string[] ModelTools = ["image", "speech", "video", "research", "studio"];
 
     /// <summary>The audit log's word for an Arena MCP call refused for the person's requests a minute.</summary>
     public const string McpRefused = "mcp.rate_limited";

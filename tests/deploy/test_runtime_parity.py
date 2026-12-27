@@ -54,6 +54,8 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("env", "plugins", "PLUGINS_KEY"): "as PluginRuntime__Tcp",
     ("env", "plugins", "PLUGINS_SOCKET_GID"): "compose: the socket's group is the app's; the chart has no socket",
     # Mounts.
+    ("mount", "app", "/kvcache/llamacpp"): "the engines' caches are their volumes (one pod's claim): Admin -> Storage says they are not mounted; the engine's own limits and clean-up work",
+    ("mount", "app", "/kvcache/vllm"): "the engines' caches are their volumes (one pod's claim): Admin -> Storage says they are not mounted",
     ("mount", "app", "/backups"): "backup.sh's backups, for Admin -> Storage: compose only",
     ("mount", "app", "/code-arena-signature"): "Code Arena signing runs on a compose host, with the CA key there; on Kubernetes the builds are unsigned",
     ("mount", "app", "/plugin-runtime"): "the plugin runtime's socket (compose); the chart reaches it over TCP",

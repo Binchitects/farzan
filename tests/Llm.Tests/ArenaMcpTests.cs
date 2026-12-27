@@ -165,6 +165,41 @@ public sealed class ArenaMcpTests(AppFixture app)
     }
 
     [Fact]
+    public async Task The_studio_s_work_is_served_to_those_who_may_make_pictures_audited_and_benchmarks_only_to_those_who_manage_models()
+    {
+        await using var f = NewApp(settings: new() { ["Modules:studio"] = "true", ["Modules:imagegen"] = "true" });
+        var (_, _, _, key) = await PersonAsync(f);
+        var session = await ConnectAsync(f, key);
+        var names = Names(await session.ToolsAsync(CancellationToken.None));
+        Assert.Contains("studio_start", names);
+        Assert.Contains("studio_job", names);
+        Assert.Contains("studio_gallery", names);
+        // Read by those who manage models, as Admin -> Benchmarks is.
+        Assert.DoesNotContain("benchmark_scores", names);
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var adminTools = (await admin.JsonAsync(await admin.GetAsync("/api/chat/config"))).GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("id").GetString()).ToList();
+        Assert.Contains("benchmarks", adminTools);
+
+        // The studio's own checks answer: a job that is not one, and a gallery that is the person's own and empty.
+        var (text, isError) = await session.CallAsync("studio_start", new JsonObject { ["action"] = "juggle" }, null, CancellationToken.None);
+        Assert.True(isError);
+        Assert.Contains("Choose what to do", text, StringComparison.Ordinal);
+        (text, isError) = await session.CallAsync("studio_start", new JsonObject { ["action"] = "edit", ["prompt"] = "make it night", ["source_id"] = Guid.NewGuid().ToString() }, null, CancellationToken.None);
+        Assert.True(isError);
+        Assert.Contains("Choose the picture", text, StringComparison.Ordinal);
+        (text, isError) = await session.CallAsync("studio_gallery", new JsonObject(), null, CancellationToken.None);
+        Assert.False(isError);
+        Assert.Equal("[]", text);
+        (text, isError) = await session.CallAsync("studio_job", new JsonObject { ["job_id"] = Guid.NewGuid().ToString(), ["wait_seconds"] = 0 }, null, CancellationToken.None);
+        Assert.True(isError);
+
+        // Each call is audited as the person's, and counts as a model call for their requests a minute.
+        var calls = (await AuditAsync(f)).Where(e => e.GetProperty("action").GetString() == "mcp.call" && e.GetProperty("target").GetString() == "studio").Select(e => e.GetProperty("detail").GetString()).ToList();
+        Assert.Equal(["studio_gallery", "studio_job", "studio_start", "studio_start"], calls.Order(StringComparer.Ordinal));
+        Assert.Contains("studio", Llm.Api.Gateway.RateLimits.ModelTools);
+    }
+
+    [Fact]
     public async Task No_key_a_wrong_key_a_revoked_key_and_a_disabled_person_are_all_refused()
     {
         var gateway = new FakeGateway();

@@ -350,8 +350,8 @@ public sealed class RateLimitTests(AppFixture app)
     public void Each_deep_research_an_agent_starts_at_Arena_MCP_counts_as_a_request()
     {
         // Deep research (the "research" tool) runs as a chat of the person's own, with the chat's key, which carries no limit:
-        // its start is counted against the person's requests a minute, as pictures, speech and video are.
-        Assert.Equal(["image", "speech", "video", "research"], RateLimits.ModelTools);
+        // its start is counted against the person's requests a minute, as pictures, speech, video and the studio's jobs are.
+        Assert.Equal(["image", "speech", "video", "research", "studio"], RateLimits.ModelTools);
     }
 
     [Fact]
