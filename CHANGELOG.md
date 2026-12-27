@@ -41,7 +41,7 @@ Sections used:
 - A pack of several GB uploaded through Traefik and a browser was not tried (no limit is set in `deploy/config/traefik`; the entrypoint's own were not checked).
 - GitHub and Gitea repositories as scope sources are not delivered: Core Intel indexes GitLab only, so the wizard offers the hosts that appear in its list.
 - Licence and languages of a model are not stored in Arena, so they are not in the model pages; no embeddings model is listed to keys, so no embedding size. There is no VM tool in Arena (it is Code Arena's).
-- The offline scenarios (`tools/offline-e2e`) were not run for this release although `docker-compose.yml` changed. On this host the installer tests (`test_installer`) fail where port 18080 is taken by another program; they were not run clean.
+- The offline scenarios (`tools/offline-e2e`) were not run for this release although `docker-compose.yml` changed (the app's two cache folders are binds that make their folder): the offline bundle needs about 120 GB free and this host has 114 GB. The compose file is read by the runtime-parity tests and `docker compose config`, and the installer's own tests pass (113 in `test_installer`, the full set once alone), but a fresh offline install and upgrade with it were not tried.
 
 ## v8.13.3 (2026-12-26)
 
