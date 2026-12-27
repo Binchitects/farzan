@@ -342,6 +342,31 @@ public static class Registry
         return new JsonObject { ["schema"] = 1, ["packs"] = entries, ["skipped"] = skipped };
     }
 
+    /// <summary>A pack file read for what it is, wherever it lies (an upload's staging): its name, version, model and whether this server can search it.</summary>
+    public static InstalledPack Inspect(string path)
+    {
+        var meta = ReadPackMeta(path);
+        var name = RequireName(meta.GetValueOrDefault("source_name", ""));
+        var (compatible, reason) = Compatibility(meta);
+        return new InstalledPack(name, meta.GetValueOrDefault("pack_version", ""), path, meta.GetValueOrDefault("embedding_model", ""),
+            meta.GetValueOrDefault("embedding_dim", ""), new FileInfo(path).Length, meta.GetValueOrDefault("license", ""),
+            meta.GetValueOrDefault("attribution", ""), meta.GetValueOrDefault("source_commit", ""), compatible, reason, meta);
+    }
+
+    /// <summary>How many pages (documents) a pack holds; 0 when it cannot be read.</summary>
+    public static long PageCount(string path)
+    {
+        try
+        {
+            using var conn = PackFormat.OpenPack(path);
+            return Convert.ToInt64(Sql.Scalar(conn, "SELECT COUNT(*) FROM docs"));
+        }
+        catch (Exception exc) when (exc is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException)
+        {
+            return 0;
+        }
+    }
+
     public static string Sha256File(string path)
     {
         using var stream = File.OpenRead(path);

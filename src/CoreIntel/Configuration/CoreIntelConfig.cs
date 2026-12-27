@@ -91,6 +91,8 @@ public sealed record CoreIntelConfig
     public string? PacksDirSetting { get; init; }
     /// <summary>A read-only folder of built packs to load from (CORE_INTEL_PACK_LIBRARY, packs.library); null: none.</summary>
     public string? PackLibrary { get; init; }
+    /// <summary>The most one upload of packs from the browser may take, in MB (CORE_INTEL_PACK_UPLOAD_MAX_MB; default 4096).</summary>
+    public long PackUploadMaxMb { get; init; } = 4096;
     /// <summary>The file this was loaded from, so a spawned indexer can be handed the same one.</summary>
     public string? SourcePath { get; init; }
 
@@ -197,6 +199,7 @@ public sealed record CoreIntelConfig
             },
             PacksDirSetting = string.IsNullOrEmpty(packsDir) ? Path.Combine(dataDir, "packs") : packsDir,
             PackLibrary = Env("CORE_INTEL_PACK_LIBRARY") ?? Scalar(pk, "library"),
+            PackUploadMaxMb = long.TryParse(Env("CORE_INTEL_PACK_UPLOAD_MAX_MB"), out var uploadMb) && uploadMb is > 0 and <= 65536 ? uploadMb : 4096,
             SourcePath = Path.GetFullPath(path),
         };
     }

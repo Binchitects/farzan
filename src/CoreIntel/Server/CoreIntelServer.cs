@@ -901,6 +901,65 @@ public static partial class CoreIntelServer
             catch (Exception exc) when (exc is IOException or UnauthorizedAccessException) { return Json(new JsonObject { ["error"] = Short(exc) }, 500); }
         });
 
+        // Packs from the browser: staged, read, compared with what is installed, applied only for the ones chosen.
+        // The body is the file itself (a .kpack, a zip of packs, a SHA256SUMS, an index.json); ?upload= adds it to an upload begun.
+        app.MapPost(AdminPrefix + "packs/upload", async (HttpRequest request) =>
+        {
+            if (!Authorised(request)) return Forbidden();
+            if (jobs.PackJobRunning()) return Json(new JsonObject { ["error"] = "a pack operation is running; wait for it to finish" }, 409);
+            var room = cfg.PackUploadMaxMb << 20;
+            if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = room;
+            var id = Q(request, "upload");
+            var fresh = id.Length == 0;
+            try
+            {
+                if (fresh) id = PackUploads.Begin(cfg.PacksDir);
+                else if (!PackUploads.ValidId(id)) return Json(new JsonObject { ["error"] = "no such upload" }, 404);
+                var used = Directory.Exists(PackUploads.Folder(cfg.PacksDir, id)) ? new DirectoryInfo(PackUploads.Folder(cfg.PacksDir, id)).EnumerateFiles().Sum(f => f.Length) : 0;
+                // Reading the body is the long part: off the request's thread, as the file may be gigabytes.
+                await Task.Run(() => PackUploads.Accept(cfg.PacksDir, id, Q(request, "filename"), request.Body, room - used));
+                return Json(PackUploads.Analyse(cfg.PacksDir, id));
+            }
+            catch (RegistryError exc)
+            {
+                if (fresh && id.Length > 0) PackUploads.Discard(cfg.PacksDir, id);
+                return Json(new JsonObject { ["error"] = exc.Message }, exc.Message.StartsWith("too big", StringComparison.Ordinal) ? 413 : 400);
+            }
+            catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or BadHttpRequestException)
+            {
+                if (fresh && id.Length > 0) PackUploads.Discard(cfg.PacksDir, id);
+                return Json(new JsonObject { ["error"] = Short(exc) }, exc is BadHttpRequestException ? 413 : 500);
+            }
+        });
+        app.MapGet(AdminPrefix + "packs/upload/{id}", (HttpRequest request, string id) =>
+        {
+            if (!Authorised(request)) return Forbidden();
+            try { return Json(PackUploads.Analyse(cfg.PacksDir, id)); }
+            catch (RegistryError exc) { return Json(new JsonObject { ["error"] = exc.Message }, 404); }
+        });
+        app.MapPost(AdminPrefix + "packs/upload/{id}/apply", async (HttpRequest request, string id) =>
+        {
+            if (!Authorised(request)) return Forbidden();
+            var body = await BodyOrEmpty(request);
+            var names = (body["names"] as JsonArray ?? []).Select(n => n?.ToString() ?? "").Where(n => n.Length > 0).ToList();
+            if (names.Count == 0) return Json(new JsonObject { ["error"] = "choose at least one pack" }, 400);
+            if (jobs.PackJobRunning()) return Json(new JsonObject { ["error"] = "a pack operation is running; wait for it to finish" }, 409);
+            try
+            {
+                var done = await Task.Run(() => PackUploads.Apply(cfg.PacksDir, id, names, body["allow_older"]?.GetValue<bool>() ?? false, body["allow_fewer_pages"]?.GetValue<bool>() ?? false));
+                PackUploads.Discard(cfg.PacksDir, id);
+                return Json(new JsonObject { ["status"] = "installed", ["installed"] = done });
+            }
+            catch (RegistryError exc) { return Json(new JsonObject { ["error"] = exc.Message }, exc.Message.Contains("no such upload", StringComparison.Ordinal) ? 404 : 400); }
+            catch (Exception exc) when (exc is IOException or UnauthorizedAccessException) { return Json(new JsonObject { ["error"] = Short(exc) }, 500); }
+        });
+        app.MapPost(AdminPrefix + "packs/upload/{id}/discard", (HttpRequest request, string id) =>
+        {
+            if (!Authorised(request)) return Forbidden();
+            PackUploads.Discard(cfg.PacksDir, id);
+            return Json(new JsonObject { ["status"] = "discarded" });
+        });
+
         app.MapPost(AdminPrefix + "packs/remove", async (HttpRequest request) =>
         {
             if (!Authorised(request)) return Forbidden();
