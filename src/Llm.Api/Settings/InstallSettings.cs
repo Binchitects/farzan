@@ -127,6 +127,8 @@ public static class InstallSettings
         ["Stack:PrometheusUrl"] = "Prometheus on the stack's network",
         ["Storage:BackupDir"] = "The backups volume as the app mounts it (BACKUP_DIR is the installation's)",
         ["Storage:DockerDir"] = "Where Docker's own disk is mounted into the app",
+        ["Storage:KvLlamaDir"] = "Where llama.cpp's conversation caches are mounted into the app, read only (KV_CACHE_DIR is the installation's)",
+        ["Storage:KvVllmDir"] = "Where vLLM's KV tier is mounted into the app, read only (KVCACHE_DIR is the installation's)",
         ["Keys:Watch"] = "Off only in tests that run its checks themselves: off, a disabled person's API keys would keep working",
         ["Downloads:Directory"] = "Code Arena's downloads inside the image",
         ["Downloads:SignatureDirectory"] = "Their signatures inside the image",
