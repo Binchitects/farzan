@@ -699,8 +699,8 @@ installing would do before anything changes:
 | Not a pack / Checksum differs | not a SQLite pack, or its SHA-256 is not the one `SHA256SUMS` or `index.json` lists: never installed |
 
 A zip is read for its `.kpack`, `SHA256SUMS` and `index.json` only, by base name (a path in it is never used), at most 500
-entries; sizes are counted as it is unpacked. One upload takes 4096 MB at most
-(`CORE_INTEL_PACK_UPLOAD_MAX_MB` on the core-intel service; the app's side is the same by default). An upload not applied
+entries; sizes are counted as it is unpacked. One upload takes 4096 MB at most (the app's limit; the core-intel service's own is the same by default and
+`CORE_INTEL_PACK_UPLOAD_MAX_MB` there only lowers it) An upload not applied
 is taken away after a day. Installing goes through the same code as installing from a URL (`Registry.Install`: a checksum
 is checked when one is listed); each upload and each install is in the audit log (`core-intel.packs.upload`,
 `core-intel.packs.upload_apply`, with the old and new version). The API: `POST /api/admin/core-intel/packs/upload?filename=…&upload=…`

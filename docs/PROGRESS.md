@@ -517,3 +517,10 @@ given up on when the log stands still. `tests/Llm.Tests/StartupDatabaseTests.cs`
 - Converter: six new readers; skips damaged source rows with a message (U+FFFD, control characters, empty answers, MBPP+ 737/787/794/596, HumanEval+ 32, known wrong Tajik/zh/ko Global-MMLU keys); CSV is no longer split at U+2028/form feed inside a quoted field (MMMLU rows were split in three languages).
 - Checked: all 22 bundles load in `BenchmarkBundle.Read`; right answers pass and wrong ones fail; canonical solutions pass their hidden tests in the sandbox image; five independent reviewers compared every task with its source.
 - Open: MATH-500 and the letter scorer match literally (`\$18.90`, `90^\circ`, lowercase letters fail); ARC-AGI-2 tasks are on GitHub (120 files, 1.4 MB), the catalog URL was a model-outputs repo and is fixed, no converter yet.
+
+### 8.13.4 (branch v8.13.4 from v8.13.3, started 2026-12-27)
+
+Five requests: scopes UI, pack upload, storage areas and clean-up, full `/v1/models`, MCP of the internal tools for Code Arena.
+
+- **Item 1, scopes UI (done).** Table of scopes (counts for admins only, derived scopes under their parent), a page for each (`/admin/scopes/:id`, `/scopes/:id`), Add a source in steps (type, search, ONE branch, look). Decision: the data model is unchanged (an item keeps `refs[]`); the UI shows one line per branch and saves them together, so there is no migration and no upgrade test is owed. Not delivered: GitHub and Gitea repositories as scope sources: `SourceRegistry` registers only the repositories Core Intel indexes, all "gitlab:"; the wizard lists hosts from the source key, so they appear when the registry emits them.
+- **Item 2, pack upload (done).** Core Intel stages uploads in `<packs>/.uploads/<id>` (`PackUploads`), reads packs with `Registry.Inspect`, compares with installed, installs through `Registry.Install`; the app streams the file through (`core-intel-upload` client, 2 h timeout) and audits upload and apply. Unproven: a multi-GB upload through Traefik and a browser (no timeout or size limit is set in `deploy/config/traefik`, the entrypoint's own are not checked).

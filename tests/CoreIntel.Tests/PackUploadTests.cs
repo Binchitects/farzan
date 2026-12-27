@@ -24,7 +24,7 @@ public class PackUploadTests
     static string Send(string packs, string? id, string name, byte[] bytes, long room = 1L << 30)
     {
         id ??= PackUploads.Begin(packs);
-        PackUploads.Accept(packs, id, name, new MemoryStream(bytes), room);
+        PackUploads.AcceptAsync(packs, id, name, new MemoryStream(bytes), room).GetAwaiter().GetResult();
         return id;
     }
 
@@ -128,7 +128,7 @@ public class PackUploadTests
         Assert.True(junk["blocked"]!.GetValue<bool>());
         var big = Assert.Throws<RegistryError>(() => Send(packs, null, "big.kpack", new byte[2048], room: 1024));
         Assert.StartsWith("too big", big.Message, StringComparison.Ordinal);
-        Assert.Throws<RegistryError>(() => Send(packs, null, "../x.kpack/..", [1]));
+        Assert.Throws<RegistryError>(() => Send(packs, null, "x y?.kpack", [1]));
         Assert.Throws<RegistryError>(() => PackUploads.Analyse(packs, "../etc"));
         Assert.Throws<RegistryError>(() => Send(packs, null, "empty.kpack", []));
     }

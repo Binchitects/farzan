@@ -62,7 +62,7 @@ public static partial class PackUploads
     /// Takes one uploaded file into the upload: a pack, the checksums or the index as they are, a zip unpacked to the files it
     /// holds of those kinds. <paramref name="room"/> is what the upload may still take, in bytes. Returns the names kept.
     /// </summary>
-    public static List<string> Accept(string packsDir, string id, string filename, Stream body, long room)
+    public static async Task<List<string>> AcceptAsync(string packsDir, string id, string filename, Stream body, long room, CancellationToken ct = default)
     {
         if (!ValidId(id)) throw new RegistryError("no such upload");
         var dir = Folder(packsDir, id);
@@ -73,7 +73,7 @@ public static partial class PackUploads
         long size;
         try
         {
-            using (var dst = File.Create(tmp)) size = CopyCapped(body, dst, room);
+            await using (var dst = File.Create(tmp)) size = await CopyCappedAsync(body, dst, room, ct);
             if (size == 0) throw new RegistryError("the file is empty");
             var kept = new List<string>();
             if (IsZip(tmp))
@@ -97,6 +97,21 @@ public static partial class PackUploads
         }
     }
 
+    static async Task<long> CopyCappedAsync(Stream src, Stream dst, long room, CancellationToken ct)
+    {
+        var buffer = new byte[1 << 20];
+        long total = 0;
+        int n;
+        while ((n = await src.ReadAsync(buffer, ct)) > 0)
+        {
+            total += n;
+            if (total > room) throw new RegistryError($"too big: an upload takes {Math.Max(0, room) >> 20} MB at most (CORE_INTEL_PACK_UPLOAD_MAX_MB)");
+            await dst.WriteAsync(buffer.AsMemory(0, n), ct);
+        }
+        return total;
+    }
+
+    /// <summary>A zip's entry copied with the same cap; the zip is a file here already, so its reading is not the request's.</summary>
     static long CopyCapped(Stream src, Stream dst, long room)
     {
         var buffer = new byte[1 << 20];
@@ -105,7 +120,7 @@ public static partial class PackUploads
         while ((n = src.Read(buffer, 0, buffer.Length)) > 0)
         {
             total += n;
-            if (total > room) throw new RegistryError($"too big: an upload takes {room >> 20} MB at most (CORE_INTEL_PACK_UPLOAD_MAX_MB)");
+            if (total > room) throw new RegistryError($"too big: an upload takes {Math.Max(0, room) >> 20} MB at most (CORE_INTEL_PACK_UPLOAD_MAX_MB)");
             dst.Write(buffer, 0, n);
         }
         return total;

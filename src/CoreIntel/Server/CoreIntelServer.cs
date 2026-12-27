@@ -916,8 +916,9 @@ public static partial class CoreIntelServer
                 if (fresh) id = PackUploads.Begin(cfg.PacksDir);
                 else if (!PackUploads.ValidId(id)) return Json(new JsonObject { ["error"] = "no such upload" }, 404);
                 var used = Directory.Exists(PackUploads.Folder(cfg.PacksDir, id)) ? new DirectoryInfo(PackUploads.Folder(cfg.PacksDir, id)).EnumerateFiles().Sum(f => f.Length) : 0;
-                // Reading the body is the long part: off the request's thread, as the file may be gigabytes.
-                await Task.Run(() => PackUploads.Accept(cfg.PacksDir, id, Q(request, "filename"), request.Body, room - used));
+                var kept = await PackUploads.AcceptAsync(cfg.PacksDir, id, Q(request, "filename"), request.Body, room - used, request.HttpContext.RequestAborted);
+                // Read once, when the last file is in (more=1: more files follow): reading hashes every pack of the upload.
+                if (Q(request, "more") == "1") return Json(new JsonObject { ["upload"] = id, ["kept"] = new JsonArray([.. kept.Select(k => JsonValue.Create(k))]) });
                 return Json(PackUploads.Analyse(cfg.PacksDir, id));
             }
             catch (RegistryError exc)
@@ -925,7 +926,7 @@ public static partial class CoreIntelServer
                 if (fresh && id.Length > 0) PackUploads.Discard(cfg.PacksDir, id);
                 return Json(new JsonObject { ["error"] = exc.Message }, exc.Message.StartsWith("too big", StringComparison.Ordinal) ? 413 : 400);
             }
-            catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or BadHttpRequestException)
+            catch (Exception exc) when (exc is IOException or UnauthorizedAccessException or BadHttpRequestException or InvalidOperationException)
             {
                 if (fresh && id.Length > 0) PackUploads.Discard(cfg.PacksDir, id);
                 return Json(new JsonObject { ["error"] = Short(exc) }, exc is BadHttpRequestException ? 413 : 500);

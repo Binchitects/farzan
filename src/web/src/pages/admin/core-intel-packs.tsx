@@ -369,8 +369,10 @@ function UploadPack({ onDone }: { onDone: () => void }) {
     mutationFn: async () => {
       let id = ''
       let last: UploadRead | null = null
-      for (const f of files) {
-        last = await api<UploadRead>(`/api/admin/core-intel/packs/upload?filename=${encodeURIComponent(f.name)}${id ? `&upload=${id}` : ''}`, { body: f })
+      for (const [n, f] of files.entries()) {
+        // The server reads what was sent once, with the last file (more=1: another follows).
+        const more = n < files.length - 1 ? '&more=1' : ''
+        last = await api<UploadRead>(`/api/admin/core-intel/packs/upload?filename=${encodeURIComponent(f.name)}${id ? `&upload=${id}` : ''}${more}`, { body: f })
         id = last.upload
       }
       return last!

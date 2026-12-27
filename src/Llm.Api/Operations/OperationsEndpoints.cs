@@ -220,14 +220,14 @@ public static class OperationsEndpoints
             return res;
         }, a));
         // Packs from the browser: the file goes on to core-intel as it arrives; core-intel reads it and says what each pack would do.
-        coreIntel.MapPost("/packs/upload", (HttpRequest request, string? upload, string filename, IHttpClientFactory f, IOptions<CoreIntelOptions> o, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        coreIntel.MapPost("/packs/upload", (HttpRequest request, string? upload, string filename, string? more, IHttpClientFactory f, IOptions<CoreIntelOptions> o, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
         {
             if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
             {
                 limit.MaxRequestBodySize = PackUploadMaxMb << 20;
             }
             var big = new CoreIntelAdmin(f.CreateClient(CoreIntelAdmin.UploadClient), o);
-            var res = await big.UploadAsync($"packs/upload?upload={Uri.EscapeDataString(upload ?? "")}&filename={Uri.EscapeDataString(filename)}", request.Body, ct);
+            var res = await big.UploadAsync($"packs/upload?upload={Uri.EscapeDataString(upload ?? "")}&filename={Uri.EscapeDataString(filename)}{(more == "1" ? "&more=1" : "")}", request.Body, ct);
             await audit.WriteAsync("core-intel.packs.upload", filename, detail: $"{request.ContentLength?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"} bytes");
             return res;
         }, a));

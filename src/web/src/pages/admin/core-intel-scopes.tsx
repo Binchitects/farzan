@@ -208,7 +208,7 @@ function ScopePage({ id, manage, back }: { id: string; manage: boolean; back: ()
           <ArrowLeft /> All scopes
         </Button>
       </div>
-      {detail.isPending ? <PageSkeleton /> : detail.isError ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> : <ScopeForm id={id} d={detail.data} manage={manage} onDeleted={back} />}
+      {detail.isPending ? <PageSkeleton /> : detail.isError ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> : <ScopeForm id={detail.data.scope.id} d={detail.data} manage={manage} onDeleted={back} />}
     </div>
   )
 }
@@ -243,6 +243,8 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
   const all = sources.data?.sources ?? []
   const byId = new Map(all.map((s) => [s.id, s]))
   const patch = (key: string, change: Partial<Entry>) => setEntries((list) => list.map((x) => (x.key === key ? { ...x, ...change } : x)))
+  // "Taken out" is of the source, however many branches of it are listed.
+  const takeOut = (source: string, excluded: boolean) => setEntries((list) => list.map((x) => (x.source === source ? { ...x, excluded } : x)))
   const columns: ColumnDef<Entry>[] = [
     {
       id: 'source',
@@ -290,7 +292,7 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
         <div className="flex items-center justify-end gap-2">
           {d.scope.parent && (
             <span className="flex items-center gap-1 text-xs">
-              <Checkbox id={`${checkId}-${e.key}`} checked={e.excluded} disabled={!admin} onCheckedChange={(v) => patch(e.key, { excluded: v === true })} />
+              <Checkbox id={`${checkId}-${e.key}`} checked={e.excluded} disabled={!admin} onCheckedChange={(v) => takeOut(e.source, v === true)} />
               <label htmlFor={`${checkId}-${e.key}`}>taken out</label>
             </span>
           )}

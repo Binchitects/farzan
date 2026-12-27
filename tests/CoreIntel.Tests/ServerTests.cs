@@ -563,6 +563,52 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pack_posted_to_the_server_is_read_compared_and_installed_over_http_and_a_failed_upload_leaves_nothing()
+    {
+        var packsDir = _ix.Config().PacksDir;
+        var built = Path.Combine(Path.GetTempPath(), "upload-" + Guid.NewGuid().ToString("N") + ".kpack");
+        try
+        {
+            CoreIntel.Packs.PackBuilder.BuildPack(new CoreIntel.Packs.Sources.WebDocs(), Path.Combine(AppContext.BaseDirectory, "packfixtures", "web"), built, "2026.12.20", FakeEmbedder.Embed,
+                sourceCommit: "x", log: TextWriter.Null);
+            async Task<HttpResponseMessage> Post(string path, byte[] bytes, string token = "admin-secret")
+            {
+                var req = new HttpRequestMessage(HttpMethod.Post, path) { Content = new ByteArrayContent(bytes) { Headers = { ContentType = new("application/octet-stream") } } };
+                req.Headers.Add("x-core-intel-admin-token", token);
+                return await _http.SendAsync(req);
+            }
+            // The body is read as it arrives (no synchronous reads of a request), the pack read for what it is, nothing installed yet.
+            var res = await Post("/admin/packs/upload?filename=web.kpack", await File.ReadAllBytesAsync(built));
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            var read = JsonNode.Parse(await res.Content.ReadAsStringAsync())!;
+            var id = read["upload"]!.GetValue<string>();
+            var item = read["packs"]!.AsArray().Single()!;
+            Assert.Equal("new", item["change"]!.GetValue<string>());
+            Assert.Equal("web", item["name"]!.GetValue<string>());
+            Assert.Empty(Directory.Exists(packsDir) ? Directory.EnumerateFiles(packsDir, "*.kpack") : []);
+            // Without the admin token: nothing is taken in.
+            Assert.Equal(HttpStatusCode.Forbidden, (await Post("/admin/packs/upload?filename=web.kpack", [1, 2, 3], "wrong")).StatusCode);
+            // Another file into the same upload; the last one says what the whole holds.
+            var more = await Post($"/admin/packs/upload?upload={id}&filename=SHA256SUMS&more=1", Encoding.UTF8.GetBytes($"{CoreIntel.Packs.Registry.Sha256File(built)}  web.kpack\n"));
+            Assert.Equal(id, JsonNode.Parse(await more.Content.ReadAsStringAsync())!["upload"]!.GetValue<string>());
+            var applied = await _http.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/admin/packs/upload/{id}/apply")
+            {
+                Content = new StringContent("""{"names":["web"]}""", Encoding.UTF8, "application/json"), Headers = { { "x-core-intel-admin-token", "admin-secret" } },
+            });
+            Assert.Equal(HttpStatusCode.OK, applied.StatusCode);
+            Assert.Equal("2026.12.20", CoreIntel.Packs.Registry.ListInstalled(packsDir).Single().Version);
+            Assert.False(Directory.Exists(CoreIntel.Packs.PackUploads.Folder(packsDir, id)));
+            // Not a pack: refused as unreadable, and a name that is not a file name leaves no upload folder behind.
+            var junk = JsonNode.Parse(await (await Post("/admin/packs/upload?filename=junk.kpack", "no pack"u8.ToArray())).Content.ReadAsStringAsync())!;
+            Assert.Equal("unreadable", junk["packs"]!.AsArray().Single()!["change"]!.GetValue<string>());
+            var before = Directory.GetDirectories(Path.Combine(packsDir, CoreIntel.Packs.PackUploads.FolderName)).Length;
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post("/admin/packs/upload?filename=bad%3Fname", [1])).StatusCode);
+            Assert.Equal(before, Directory.GetDirectories(Path.Combine(packsDir, CoreIntel.Packs.PackUploads.FolderName)).Length);
+        }
+        finally { File.Delete(built); }
+    }
+
+    [Fact]
     public async Task The_webhook_ignores_what_it_should_and_refuses_a_bad_token()
     {
         async Task<(HttpStatusCode, JsonNode)> Hook(string token, object body)

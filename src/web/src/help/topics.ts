@@ -1401,7 +1401,7 @@ export const topics = {
     admin: true,
     parts: [
       { name: 'The packs', text: 'Each pack, whether it is searched, its version and licence. **Update** gets a newer one; **Update all** does every pack.' },
-      { name: 'Add a pack', text: `**From the library** (built packs on the host) or **From a URL** with its SHA-256. Only a pack built with ${coreIntelName}'s embedding model can be searched.` },
+      { name: 'Add a pack', text: `**From the library** (built packs on the host), **From a URL** with its SHA-256, or **Upload a file**: a .kpack, a zip of packs, or a release's files (the packs, SHA256SUMS, index.json) from your computer; you see what each would change (new, newer, the same, older) before anything is installed. Only a pack built with ${coreIntelName}'s embedding model can be searched.` },
       { name: 'Last pack operation', text: 'What the last install or update did, with its log.' },
     ],
     tasks: [{ title: 'Add a pack', steps: ['Press **Add a pack**.', 'Choose one from the library (or give its URL and SHA-256).', 'Press **Install**: the chat\'s next question can use it.'] }],
@@ -1413,12 +1413,13 @@ export const topics = {
     about: `Named sets of ${coreIntelName}'s sources: repositories at their branches or tags, document sources, data connections and packs, each with its own people. A chat, a project or a coding session locked to a scope answers only from it.`,
     admin: true,
     parts: [
-      { name: 'Sources', text: 'What the scope holds. A repository takes its branches and tags (one a line, globs like release/3.* too); paths narrow a document source to the start of its documents\' keys, and a data connection to its tables. A derived scope has its parent\'s sources, and its own replace them or take them out.' },
+      { name: 'The table', text: 'Every scope you may use, with what it holds (repositories and branches, documents, data, packs, people; only its admins see the counts), what it derives from, and when it changed. Search, sort, and open one by its row.' },
+      { name: 'Sources', text: 'What the scope holds, a line for each source (a repository: one branch or tag a line). **Add a source** asks where it lives, which one (search), and for a repository one branch (one of its indexed ones, a tag or pattern you type, or every indexed one); add the repository again, or press **Another branch**, for more. Paths narrow a document source to the start of its documents\' keys, and a data connection to its tables. A derived scope has its parent\'s sources, and its own replace them or take them out. **Save sources** keeps them.' },
       { name: 'People', text: 'Who may use it (read) and change it (admin): people and groups, the directory\'s and the company sign-in\'s included. Each still sees only what each source lets them read: a scope only narrows.' },
       { name: 'Refresh sources', text: `Brings the list of sources up to date with ${coreIntelName}'s repositories, the knowledge sources, the data connections and the packs (it is done every five minutes too).` },
     ],
     tasks: [
-      { title: 'Make a scope for a product version', steps: ['Press **New scope**, give it a key (product-v3.5) and a name; derive it from the version before if it has one.', 'Add its repositories with their branches or tags, its document sources and its data connections, then **Save sources**.', 'Add its people and groups, then **Save people**.'] },
+      { title: 'Make a scope for a product version', steps: ['Press **New scope**, give it a key (product-v3.5) and a name; derive it from the version before if it has one.', 'On its page press **Add a source**: choose where it lives, search for it, choose one branch for a repository, and add; again for each more, then **Save sources**.', 'Add its people and groups, then **Save people**.'] },
       { title: 'Lock a chat to a scope', steps: ['In the chat, open the scope menu at the top, or type **/scope product-v3.5**.', 'Answers come from that scope only; **/scope none** takes the lock off.'] },
     ],
     manual: { doc: 'core-intel/scopes', section: 'scopes' },
