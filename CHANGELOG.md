@@ -30,7 +30,7 @@ Sections used:
 - **Tools by MCP.** `studio_start` counts as a model request for the minute's limit (looking at a job or the gallery does not); each call is audited as before. The studio and benchmarks tools are off in new chats (an agent at Arena MCP gets them; a person turns them on in a chat).
 
 ### :arrow_up: **Upgrading**
-- No migration. `deploy/docker-compose.yml` gives the app two read-only mounts of the engines' cache folders (`/kvcache/llamacpp`, `/kvcache/vllm`); the llama.cpp engine image's `router.sh` changed (the clean-up), so rebuild it (`./arenactl build`). The Helm chart does not mount them: Storage says "not mounted" there.
+- No migration. `deploy/docker-compose.yml` gives the app two read-only mounts of the engines' cache folders (`/kvcache/llamacpp`, `/kvcache/vllm`); the llama.cpp engine's `router.sh` (mounted from `deploy/services/llamacpp/`, not in an image) has the cache clean-up: the engine reads it when it starts, so restart the engine once after the upgrade (`docker compose restart llamacpp`; its loaded models reload on the next request). The Helm chart does not mount them: Storage says "not mounted" there.
 
 ### :warning: Weakened controls
 - None.
