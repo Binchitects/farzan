@@ -36,6 +36,8 @@ Sections used:
 - None.
 
 ### Not proven
+- The release scan (SBOM `dist/arena-8.13.4.cdx.json`) lists advisories in dependencies this release does not change: high in `lightgbm` 4.7.0, `pypdf` 6.21.4 and `transformers` 5.17.0/5.18.0; medium in `pillow` 13.0.0; low in `torch` 2.11.0 (Python packages of the optional images). They are not fixed here.
+- vLLM's image is not rebuilt for 8.13.3's pin to v0.36.0: `arena-vllm:8.13.4` is the 8.13.2 image (the vLLM feature is off on the live host).
 - The conversations' cache clean-up is proven against the router script with a fake llama-server and against the app's preview and request file, not with a real engine on a GPU host. vLLM's KV tier has no age clean-up (a host command is shown).
 - Whether Code Arena (its own repository) reads `mcp` from its config and connects to Arena MCP by it: the config and the server are tested here, not Code Arena.
 - A pack of several GB uploaded through Traefik and a browser was not tried (no limit is set in `deploy/config/traefik`; the entrypoint's own were not checked).
