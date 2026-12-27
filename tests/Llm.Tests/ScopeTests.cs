@@ -68,6 +68,13 @@ public sealed class ScopeTests(AppFixture app)
         // Hanna may use it; Ivan sees no scope at all, and the scope answers him as one that does not exist.
         Assert.Contains((await hanna.JsonAsync(await hanna.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray(), s => s.GetProperty("id").GetGuid() == scope);
         Assert.Empty((await ivan.JsonAsync(await ivan.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray());
+        // What it holds is counted for its admins (a documents source, and its two people) and not for a reader: how much a
+        // scope keeps from them is not theirs to learn.
+        var counted = (await admin.JsonAsync(await admin.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray().Single(s => s.GetProperty("id").GetGuid() == scope).GetProperty("counts");
+        Assert.Equal(1, counted.GetProperty("documents").GetInt32());
+        Assert.Equal(0, counted.GetProperty("repos").GetInt32());
+        Assert.Equal(2, counted.GetProperty("people").GetInt32());
+        Assert.Equal(JsonValueKind.Null, (await hanna.JsonAsync(await hanna.GetAsync("/api/core-intel/scopes"))).GetProperty("scopes").EnumerateArray().Single(s => s.GetProperty("id").GetGuid() == scope).GetProperty("counts").ValueKind);
         var hidden = await ivan.GetAsync($"/api/core-intel/scopes/prod-v3.3-{tag}");
         var none = await ivan.GetAsync("/api/core-intel/scopes/no-such-scope");
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);

@@ -62,15 +62,39 @@ public static class ScopeEndpoints
         new { s.Id, s.Key, s.Name, s.Description, parent = parentKey, role, s.CreatedAt, s.UpdatedAt };
 
     /// <summary>The scopes the person may use, and their role on each. A parent is named only when they may use it too.</summary>
-    private static async Task<IResult> ListAsync(ClaimsPrincipal p, UserManager<AppUser> users, ScopeService scopes, CancellationToken ct)
+    private static async Task<IResult> ListAsync(ClaimsPrincipal p, UserManager<AppUser> users, ScopeService scopes, AppDbContext db, CancellationToken ct)
     {
         var me = await Me(p, users);
         var roles = await scopes.RolesAsync(me, ct);
         var list = await scopes.ReadableAsync(me, ct);
         var keys = list.ToDictionary(s => s.Id, s => s.Key);
+        // What each holds of its own, for its admins only: a reader is told the names of only the sources they may read, so
+        // never how many there are (the count would say what the scope keeps from them).
+        var adminOf = list.Where(s => roles[s.Id] != ScopeMember.Read).Select(s => s.Id).ToList();
+        var held = (await db.ScopeItems.AsNoTracking().Where(i => adminOf.Contains(i.ScopeId) && !i.Excluded)
+            .Join(db.CoreIntelSources.AsNoTracking(), i => i.SourceId, s => s.Id, (i, s) => new { i.ScopeId, s.Kind, Refs = i.Refs.Count })
+            .ToListAsync(ct)).GroupBy(i => i.ScopeId).ToDictionary(g => g.Key, g => g.ToList());
+        var people = await db.ScopeMembers.AsNoTracking().Where(m => adminOf.Contains(m.ScopeId)).GroupBy(m => m.ScopeId)
+            .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, ct);
+        object? Counts(Guid id) => !held.TryGetValue(id, out var rows)
+            ? (adminOf.Contains(id) ? new { repos = 0, branches = 0, documents = 0, data = 0, packs = 0, people = people.GetValueOrDefault(id) } : null)
+            : new
+            {
+                repos = rows.Count(r => r.Kind == SourceKinds.Repo),
+                // A repository with no refs named holds every ref it is indexed at: one entry, however many.
+                branches = rows.Where(r => r.Kind == SourceKinds.Repo).Sum(r => Math.Max(1, r.Refs)),
+                documents = rows.Count(r => r.Kind == SourceKinds.Documents),
+                data = rows.Count(r => r.Kind == SourceKinds.Data),
+                packs = rows.Count(r => r.Kind == SourceKinds.Pack),
+                people = people.GetValueOrDefault(id),
+            };
         return Results.Ok(new
         {
-            scopes = list.Select(s => View(s, roles[s.Id], s.ParentId is { } pid && keys.TryGetValue(pid, out var k) ? k : null)),
+            scopes = list.Select(s => new
+            {
+                s.Id, s.Key, s.Name, s.Description, parent = s.ParentId is { } pid && keys.TryGetValue(pid, out var k) ? k : null, role = roles[s.Id], s.CreatedAt, s.UpdatedAt,
+                counts = Counts(s.Id),
+            }),
             manage = await scopes.ManagesAllAsync(me, ct),
         });
     }

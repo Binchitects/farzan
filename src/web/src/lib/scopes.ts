@@ -13,6 +13,18 @@ export interface ScopeSummary {
   role: 'read' | 'admin' | 'manager'
   createdAt: string
   updatedAt: string
+  /** What it holds of its own and who may use it: for its admins only (a reader is not told how much it keeps from them). */
+  counts?: ScopeCounts | null
+}
+
+export interface ScopeCounts {
+  repos: number
+  /** Branch entries of its repositories (a repository with no refs named counts one: every ref). */
+  branches: number
+  documents: number
+  data: number
+  packs: number
+  people: number
 }
 
 export type SourceKind = 'repo' | 'documents' | 'data' | 'pack'
@@ -60,6 +72,21 @@ export interface ScopeDetail {
   hidden?: number
 }
 
+/** The branches a repository is indexed at, as its source names them (the detail lists them, comma and space between). */
+export const indexedRefs = (detail: string | null) =>
+  (detail ?? '')
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean)
+
+/** Where a repository lives, from its key ("gitlab:group/project"). */
+export const hostOf = (ref: string) => {
+  const i = ref.indexOf(':')
+  return i > 0 ? ref.slice(0, i) : 'gitlab'
+}
+
+export const hostTitle: Record<string, string> = { github: 'GitHub', gitea: 'Gitea', gitlab: 'GitLab' }
+
 export const kindTitle: Record<SourceKind, string> = { repo: 'Repository', documents: 'Documents', data: 'Data', pack: 'Pack' }
 
 export const scopesQuery = {
@@ -94,3 +121,66 @@ export const lines = (text: string) =>
 export async function setChatScope(chatId: string, scope: string | null) {
   return api<{ scopeId: string | null; scope: string | null; name: string | null }>(`/api/core-intel/chats/${chatId}/scope`, { method: 'PUT', body: { scope } })
 }
+
+/**
+ * One entry of a scope: a source, and for a repository ONE branch or tag (null: every ref it is indexed at). A scope holds
+ * its repository's several branches as several entries; they are saved together as the one item the server keeps.
+ */
+export interface Entry {
+  key: string
+  source: string
+  kind: SourceKind
+  name: string
+  present: boolean
+  ref: string | null
+  paths: string
+  excluded: boolean
+}
+
+/** A scope's items as entries: a repository with three refs is three entries, one with none is one ("every ref"). */
+export function entriesOf(items: ScopeDetail['items']): Entry[] {
+  return items.flatMap<Entry>((i) => {
+    const base = { source: i.source, kind: i.kind, name: i.name, present: i.present, paths: i.paths.join('\n'), excluded: i.excluded }
+    if (i.kind !== 'repo' || i.refs.length === 0) return [{ ...base, key: `${i.source}|`, ref: null }]
+    return i.refs.map((r) => ({ ...base, key: `${i.source}|${r}`, ref: r }))
+  })
+}
+
+/** Entries as the server's items: the entries of one repository are one item with their refs; an "every ref" entry wins. */
+export function itemsOf(entries: Entry[]) {
+  const out = new Map<string, { sourceId: string; refs: string[]; paths: string[]; excluded: boolean; all: boolean }>()
+  for (const e of entries) {
+    const item = out.get(e.source) ?? { sourceId: e.source, refs: [], paths: lines(e.paths), excluded: e.excluded, all: false }
+    if (e.kind === 'repo') {
+      if (e.ref === null) item.all = true
+      else if (!item.refs.includes(e.ref)) item.refs.push(e.ref)
+    }
+    out.set(e.source, item)
+  }
+  return [...out.values()].map(({ all, ...i }) => ({ ...i, refs: all ? [] : i.refs }))
+}
+
+export interface ScopeRow extends ScopeSummary {
+  depth: number
+}
+
+/** The scopes in the order of their family: each one's derived scopes right under it. */
+export function inFamilies(scopes: ScopeSummary[]): ScopeRow[] {
+  const byKey = new Map(scopes.map((s) => [s.key, s]))
+  const kids = new Map<string, ScopeSummary[]>()
+  const roots: ScopeSummary[] = []
+  for (const s of scopes) {
+    if (s.parent && byKey.has(s.parent)) kids.set(s.parent, [...(kids.get(s.parent) ?? []), s])
+    else roots.push(s)
+  }
+  const out: ScopeRow[] = []
+  const walk = (s: ScopeSummary, depth: number, seen: Set<string>) => {
+    if (seen.has(s.key)) return
+    seen.add(s.key)
+    out.push({ ...s, depth })
+    for (const k of kids.get(s.key) ?? []) walk(k, depth + 1, seen)
+  }
+  for (const r of roots.sort((a, b) => a.name.localeCompare(b.name))) walk(r, 0, new Set())
+  return out
+}
+

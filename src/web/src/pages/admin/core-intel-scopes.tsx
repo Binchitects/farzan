@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Boxes, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ArrowLeft, Boxes, GitBranch, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Alert } from '@/components/ui/alert'
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useConfirm } from '@/components/ui/confirm'
+import { DataTable, SortHeader, type ColumnDef } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Field } from '@/components/ui/field'
@@ -19,28 +21,44 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { coreIntelName } from '@/lib/brand'
-import { kindTitle, lines, scopeQuery, scopesQuery, sourcesQuery, type ScopeDetail, type ScopeMemberRow, type ScopeSummary, type SourceKind } from '@/lib/scopes'
-import { cn } from '@/lib/utils'
-
-interface EditItem {
-  source: string
-  refs: string
-  paths: string
-  excluded: boolean
-}
+import {
+  entriesOf,
+  hostOf,
+  hostTitle,
+  indexedRefs,
+  inFamilies,
+  itemsOf,
+  kindTitle,
+  lines,
+  scopeQuery,
+  scopesQuery,
+  sourcesQuery,
+  type CoreIntelSource,
+  type Entry,
+  type ScopeDetail,
+  type ScopeMemberRow,
+  type ScopeRow,
+  type ScopeSummary,
+  type SourceKind,
+} from '@/lib/scopes'
 
 const textArea = 'min-h-16 w-full rounded-md border bg-background px-2 py-1 font-mono text-xs'
 
+const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString() : '')
+
 /**
  * Admin → Core Intel → Scopes: named sets of repositories at their branches or tags, document sources, data connections and
- * packs, each with who may use it (read) and change it (admin). A scope may derive from another. Someone who manages every
- * scope (core-intel.scopes) makes and deletes them; a scope's admins change it and choose its people.
+ * packs, each with who may use it (read) and change it (admin). A scope may derive from another. A table of them; a row opens
+ * the scope's own page. Someone who manages every scope (core-intel.scopes) makes and deletes them; a scope's admins change it.
  */
 export function ScopesPage() {
+  const { id } = useParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const list = useQuery(scopesQuery)
-  const [chosen, setChosen] = useState<string | null>(null)
   const [making, setMaking] = useState(false)
+  const base = pathname.replace(/\/scopes(\/.*)?$/, '/scopes')
   const sync = useMutation({
     mutationFn: () => api<{ present: number }>('/api/core-intel/sources/sync', { method: 'POST' }),
     onSuccess: (r) => {
@@ -49,16 +67,37 @@ export function ScopesPage() {
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
+  const rows = useMemo(() => inFamilies(list.data?.scopes ?? []), [list.data])
 
   if (list.isPending) return <PageSkeleton />
   if (list.isError) return <QueryError error={list.error} retry={() => void list.refetch()} />
-  const scopes = list.data.scopes
-  const current = chosen ?? scopes[0]?.id ?? null
+  if (id) return <ScopePage id={id} manage={list.data.manage} back={() => navigate(base)} />
+  const columns: ColumnDef<ScopeRow>[] = [
+    {
+      id: 'name',
+      accessorFn: (r) => `${r.name} ${r.key}`,
+      header: ({ column }) => <SortHeader column={column} title="Scope" />,
+      cell: ({ row: { original: r } }) => (
+        <div style={{ paddingLeft: `${r.depth * 1.25}rem` }} className="min-w-0">
+          <div className="truncate font-medium">{r.depth > 0 && <span aria-hidden className="mr-1 text-muted-foreground">↳</span>}{r.name}</div>
+          <code className="text-xs text-muted-foreground">{r.key}</code>
+        </div>
+      ),
+    },
+    { id: 'parent', header: 'Derives from', accessorFn: (r) => r.parent ?? '', cell: ({ row: { original: r } }) => r.parent ?? <span className="text-muted-foreground">—</span> },
+    { id: 'repos', header: 'Repositories', accessorFn: (r) => r.counts?.repos ?? -1, cell: ({ row: { original: r } }) => count(r.counts && `${r.counts.repos}${r.counts.branches ? ` · ${r.counts.branches} ${r.counts.branches === 1 ? 'branch' : 'branches'}` : ''}`) },
+    { id: 'documents', header: 'Documents', accessorFn: (r) => r.counts?.documents ?? -1, cell: ({ row: { original: r } }) => count(r.counts?.documents) },
+    { id: 'data', header: 'Data', accessorFn: (r) => r.counts?.data ?? -1, cell: ({ row: { original: r } }) => count(r.counts?.data) },
+    { id: 'packs', header: 'Packs', accessorFn: (r) => r.counts?.packs ?? -1, cell: ({ row: { original: r } }) => count(r.counts?.packs) },
+    { id: 'people', header: 'People', accessorFn: (r) => r.counts?.people ?? -1, cell: ({ row: { original: r } }) => count(r.counts?.people) },
+    { id: 'role', header: 'You', accessorFn: (r) => r.role, cell: ({ row: { original: r } }) => <Badge variant="outline">{r.role}</Badge> },
+    { id: 'updated', accessorFn: (r) => r.updatedAt, header: ({ column }) => <SortHeader column={column} title="Changed" />, cell: ({ row: { original: r } }) => <span className="tabular-nums">{when(r.updatedAt)}</span> },
+  ]
   return (
     <div>
       <PageHeader
         title="Scopes"
-        description={`Named sets of ${coreIntelName}'s sources (repositories at their branches or tags, documents, data and packs), each with its own people. A chat, a project or a coding session locked to one answers only from it, and only from what each person may read there.`}
+        description={`Named sets of ${coreIntelName}'s sources (repositories at their branches or tags, documents, data and packs), each with its own people. A chat, a project or a coding session locked to one answers only from it, and only from what each person may read there. Open one to change it.`}
         actions={
           list.data.manage && (
             <div className="flex gap-2">
@@ -72,37 +111,28 @@ export function ScopesPage() {
           )
         }
       />
-      {scopes.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState icon={Boxes} title="No scopes yet">
           {list.data.manage ? 'Make one: a product version, its repositories at its branches, its documents and its data.' : 'None you may use.'}
         </EmptyState>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <nav aria-label="Scopes" className="flex flex-col gap-1">
-            {scopes.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setChosen(s.id)}
-                aria-current={s.id === current ? 'true' : undefined}
-                className={cn('rounded-md border px-3 py-2 text-left text-sm hover:bg-accent', s.id === current && 'border-primary bg-accent')}
-              >
-                <div className="font-medium">{s.name}</div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <code>{s.key}</code>
-                  {s.parent && <span>from {s.parent}</span>}
-                  <Badge variant="outline">{s.role}</Badge>
-                </div>
-              </button>
-            ))}
-          </nav>
-          {current && <ScopeEditor key={current} id={current} manage={list.data.manage} onDeleted={() => setChosen(null)} />}
-        </div>
+        <DataTable
+          columns={columns}
+          data={rows}
+          noun="scopes"
+          label="Scopes"
+          getRowId={(r) => r.id}
+          searchPlaceholder="Find a scope"
+          onRowClick={(r) => navigate(`${base}/${r.id}`)}
+          initialSorting={[]}
+        />
       )}
-      <NewScope open={making} scopes={scopes} onClose={() => setMaking(false)} onMade={(id) => setChosen(id)} />
+      <NewScope open={making} scopes={list.data.scopes} onClose={() => setMaking(false)} onMade={(sid) => navigate(`${base}/${sid}`)} />
     </div>
   )
 }
+
+const count = (n: number | string | null | undefined) => (n === null || n === undefined ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums">{n}</span>)
 
 function NewScope({ open, scopes, onClose, onMade }: { open: boolean; scopes: ScopeSummary[]; onClose: () => void; onMade: (id: string) => void }) {
   const queryClient = useQueryClient()
@@ -169,11 +199,18 @@ function NewScope({ open, scopes, onClose, onMade }: { open: boolean; scopes: Sc
   )
 }
 
-function ScopeEditor({ id, manage, onDeleted }: { id: string; manage: boolean; onDeleted: () => void }) {
+function ScopePage({ id, manage, back }: { id: string; manage: boolean; back: () => void }) {
   const detail = useQuery(scopeQuery(id))
-  if (detail.isPending) return <PageSkeleton />
-  if (detail.isError) return <QueryError error={detail.error} retry={() => void detail.refetch()} />
-  return <ScopeForm id={id} d={detail.data} manage={manage} onDeleted={onDeleted} />
+  return (
+    <div className="grid gap-4">
+      <div>
+        <Button variant="ghost" size="sm" onClick={back}>
+          <ArrowLeft /> All scopes
+        </Button>
+      </div>
+      {detail.isPending ? <PageSkeleton /> : detail.isError ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> : <ScopeForm id={id} d={detail.data} manage={manage} onDeleted={back} />}
+    </div>
+  )
 }
 
 function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; manage: boolean; onDeleted: () => void }) {
@@ -182,15 +219,13 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
   const checkId = useId()
   const admin = d.scope.role === 'admin' || d.scope.role === 'manager'
   const sources = useQuery({ ...sourcesQuery, enabled: admin })
-  const [items, setItems] = useState<EditItem[]>(() => d.items.map((i) => ({ source: i.source, refs: i.refs.join('\n'), paths: i.paths.join('\n'), excluded: i.excluded })))
-  const [adding, setAdding] = useState('')
+  const first = useMemo(() => entriesOf(d.items), [d.items])
+  const [entries, setEntries] = useState<Entry[]>(first)
+  const [adding, setAdding] = useState<{ source?: string } | null>(null)
+  const dirty = JSON.stringify(itemsOf(entries)) !== JSON.stringify(itemsOf(first))
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['core-intel', 'scopes'] })
   const save = useMutation({
-    mutationFn: () =>
-      api(`/api/core-intel/scopes/${id}`, {
-        method: 'PATCH',
-        body: { items: items.map((i) => ({ sourceId: i.source, refs: lines(i.refs), paths: lines(i.paths), excluded: i.excluded })) },
-      }),
+    mutationFn: () => api(`/api/core-intel/scopes/${id}`, { method: 'PATCH', body: { items: itemsOf(entries).map((i) => ({ sourceId: i.sourceId, refs: i.refs, paths: i.paths, excluded: i.excluded })) } }),
     onSuccess: () => {
       toast.success('Saved')
       refresh()
@@ -207,9 +242,72 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
   })
   const all = sources.data?.sources ?? []
   const byId = new Map(all.map((s) => [s.id, s]))
-  const named = new Map(d.items.map((i) => [i.source, i]))
-  const sourceOf = (sid: string) => byId.get(sid) ?? (named.get(sid) && { id: sid, kind: named.get(sid)!.kind, name: named.get(sid)!.name, present: named.get(sid)!.present, ref: '', detail: null, seenAt: '' })
-  const unused = all.filter((s) => !items.some((i) => i.source === s.id))
+  const patch = (key: string, change: Partial<Entry>) => setEntries((list) => list.map((x) => (x.key === key ? { ...x, ...change } : x)))
+  const columns: ColumnDef<Entry>[] = [
+    {
+      id: 'source',
+      accessorFn: (e) => e.name,
+      header: ({ column }) => <SortHeader column={column} title="Source" />,
+      cell: ({ row: { original: e } }) => {
+        const s = byId.get(e.source)
+        return (
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{e.kind === 'repo' && s ? (hostTitle[hostOf(s.ref)] ?? 'Repository') : kindTitle[e.kind]}</Badge>
+              <span className="truncate font-medium" title={e.name}>
+                {e.name}
+              </span>
+              {(!e.present || (s && !s.present)) && <Badge variant="warning">gone</Badge>}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      id: 'part',
+      header: 'Branch or paths',
+      accessorFn: (e) => e.ref ?? e.paths,
+      cell: ({ row: { original: e } }) =>
+        e.kind === 'repo' ? (
+          e.ref === null ? (
+            <span className="text-muted-foreground">every indexed branch</span>
+          ) : (
+            <span className="inline-flex items-center gap-1 font-mono text-xs">
+              <GitBranch className="size-3" /> {e.ref}
+            </span>
+          )
+        ) : e.kind === 'documents' || e.kind === 'data' ? (
+          <textarea aria-label={`Paths of ${e.name}`} className={textArea} disabled={!admin} value={e.paths} onChange={(ev) => patch(e.key, { paths: ev.target.value })} placeholder="all of it" />
+        ) : (
+          <span className="text-muted-foreground">the whole pack</span>
+        ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      enableSorting: false,
+      cell: ({ row: { original: e } }) => (
+        <div className="flex items-center justify-end gap-2">
+          {d.scope.parent && (
+            <span className="flex items-center gap-1 text-xs">
+              <Checkbox id={`${checkId}-${e.key}`} checked={e.excluded} disabled={!admin} onCheckedChange={(v) => patch(e.key, { excluded: v === true })} />
+              <label htmlFor={`${checkId}-${e.key}`}>taken out</label>
+            </span>
+          )}
+          {admin && e.kind === 'repo' && (
+            <Button variant="ghost" size="sm" onClick={() => setAdding({ source: e.source })}>
+              <Plus /> Another branch
+            </Button>
+          )}
+          {admin && (
+            <Button variant="ghost" size="icon" aria-label={`Remove ${e.name}${e.ref ? ` at ${e.ref}` : ''}`} onClick={() => setEntries((list) => list.filter((x) => x.key !== e.key))}>
+              <Trash2 />
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ]
   return (
     <div className="grid gap-4">
       <Card>
@@ -247,79 +345,49 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
       <Card>
         <CardHeader>
           <CardTitle>Sources</CardTitle>
-          <CardDescription>A repository's refs are branches or tags, one a line (v3.3, release/3.*); none: every ref it is indexed at. Paths narrow documents and data: the start of a document's key (a space, a folder), a connection's tables.</CardDescription>
+          <CardDescription>
+            A repository is in a scope at one branch or tag a line here; to hold several, add it again. Paths narrow documents and data: the start of a document's key (a space, a folder), a connection's tables.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
-          {items.length === 0 && <p className="text-sm text-muted-foreground">No sources of its own{d.scope.parent ? ': its parent\'s apply' : ''}.</p>}
-          {items.map((item, n) => {
-            const s = sourceOf(item.source)
-            return (
-              <div key={item.source} className="grid gap-2 rounded-md border p-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-start">
-                <div className="min-w-0">
-                  <Badge variant="secondary">{s ? kindTitle[s.kind as SourceKind] : 'Source'}</Badge>
-                  <div className="truncate font-medium" title={s?.name}>
-                    {s?.name ?? item.source}
-                  </div>
-                  {s && !s.present && <Badge variant="warning">gone</Badge>}
-                </div>
-                {s?.kind === 'repo' ? (
-                  <textarea aria-label={`Refs of ${s.name}`} className={textArea} disabled={!admin} value={item.refs} onChange={(e) => setItems((list) => list.map((x, i) => (i === n ? { ...x, refs: e.target.value } : x)))} placeholder="every indexed ref" />
-                ) : (
-                  <div />
-                )}
-                {s?.kind === 'documents' || s?.kind === 'data' ? (
-                  <textarea aria-label={`Paths of ${s?.name ?? item.source}`} className={textArea} disabled={!admin} value={item.paths} onChange={(e) => setItems((list) => list.map((x, i) => (i === n ? { ...x, paths: e.target.value } : x)))} placeholder="all of it" />
-                ) : (
-                  <div />
-                )}
+          <DataTable
+            columns={columns}
+            data={entries}
+            noun="sources"
+            label="Sources of the scope"
+            compact
+            pageSize={50}
+            getRowId={(e) => e.key}
+            searchPlaceholder="Filter its sources"
+            empty={`No sources of its own${d.scope.parent ? ": its parent's apply" : ''}.`}
+            toolbar={
+              admin && (
                 <div className="flex items-center gap-2">
-                  {d.scope.parent && (
-                    <span className="flex items-center gap-1 text-xs">
-                      <Checkbox id={`${checkId}-${n}`} checked={item.excluded} disabled={!admin} onCheckedChange={(v) => setItems((list) => list.map((x, i) => (i === n ? { ...x, excluded: v === true } : x)))} />
-                      <label htmlFor={`${checkId}-${n}`}>taken out</label>
-                    </span>
-                  )}
-                  {admin && (
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${s?.name ?? 'source'}`} onClick={() => setItems((list) => list.filter((_, i) => i !== n))}>
-                      <Trash2 />
-                    </Button>
-                  )}
+                  <Button variant="outline" onClick={() => setAdding({})}>
+                    <Plus /> Add a source
+                  </Button>
+                  <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>
+                    Save sources
+                  </Button>
+                  {dirty && <span className="text-xs text-muted-foreground">Not saved yet</span>}
                 </div>
-              </div>
-            )
-          })}
-          {admin && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Select value={adding} onValueChange={setAdding}>
-                <SelectTrigger className="w-80" aria-label="A source to add">
-                  <SelectValue placeholder="Add a source" />
-                </SelectTrigger>
-                <SelectContent>
-                  {unused.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {kindTitle[s.kind]}: {s.name}
-                      {s.detail ? ` (${s.detail})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                variant="outline"
-                disabled={!adding}
-                onClick={() => {
-                  setItems((list) => [...list, { source: adding, refs: '', paths: '', excluded: false }])
-                  setAdding('')
-                }}
-              >
-                <Plus /> Add
-              </Button>
-              <Button onClick={() => save.mutate()} disabled={save.isPending}>
-                Save sources
-              </Button>
-            </div>
-          )}
+              )
+            }
+          />
         </CardContent>
       </Card>
+      {adding && (
+        <AddSource
+          sources={all}
+          entries={entries}
+          start={adding.source}
+          onClose={() => setAdding(null)}
+          onAdd={(e) => {
+            setEntries((list) => [...list.filter((x) => !(x.source === e.source && e.kind === 'repo' && x.ref === null)), e])
+            setAdding(null)
+          }}
+        />
+      )}
 
       {d.members && <Members id={id} members={d.members} onSaved={refresh} />}
       {!admin && <p className="text-sm text-muted-foreground">You may use this scope; its admins change it.</p>}
@@ -329,6 +397,172 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
         </p>
       )}
     </div>
+  )
+}
+
+type Step = 'type' | 'source' | 'part' | 'confirm'
+const most = 100
+
+/**
+ * Adding a source, one question at a time: where it lives (GitHub, Gitea, GitLab, documents, data, packs), then which one (a
+ * search over what is there), then, for a repository, ONE branch (or tag, or every indexed one), then a look at what is added.
+ * Several branches of a repository are added one after the other.
+ */
+function AddSource({ sources, entries, start, onClose, onAdd }: { sources: CoreIntelSource[]; entries: Entry[]; start?: string; onClose: () => void; onAdd: (e: Entry) => void }) {
+  const first = sources.find((s) => s.id === start)
+  const typeOf = (s: CoreIntelSource) => (s.kind === 'repo' ? hostOf(s.ref) : s.kind)
+  const [step, setStep] = useState<Step>(first ? 'part' : 'type')
+  const [type, setType] = useState<string | null>(first ? typeOf(first) : null)
+  const [q, setQ] = useState('')
+  const [chosen, setChosen] = useState<CoreIntelSource | null>(first ?? null)
+  const [mode, setMode] = useState<'indexed' | 'any' | 'typed'>('indexed')
+  const [picked, setPicked] = useState('')
+  const [typed, setTyped] = useState('')
+  const [paths, setPaths] = useState('')
+  const titleOf = (t: string) => hostTitle[t] ?? kindTitle[t as SourceKind] ?? t
+  const types = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const s of sources) if (s.present) n.set(typeOf(s), (n.get(typeOf(s)) ?? 0) + 1)
+    return [...n.entries()].sort(([a], [b]) => a.localeCompare(b))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sources])
+  const taken = (s: CoreIntelSource) => s.kind !== 'repo' && entries.some((e) => e.source === s.id)
+  const found = useMemo(() => {
+    const w = q.trim().toLowerCase()
+    return sources.filter((s) => s.present && typeOf(s) === type && !taken(s) && (!w || `${s.name} ${s.detail ?? ''}`.toLowerCase().includes(w)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sources, type, q, entries])
+  const refs = indexedRefs(chosen?.detail ?? null)
+  const used = new Set(entries.filter((e) => e.source === chosen?.id && e.ref).map((e) => e.ref))
+  const ref = mode === 'any' ? null : mode === 'typed' ? typed.trim() : picked
+  const partOk = !chosen ? false : chosen.kind !== 'repo' ? true : mode === 'any' ? true : !!ref && !used.has(ref)
+  const hasAll = !!chosen && entries.some((e) => e.source === chosen.id && e.ref === null)
+  const next = () => setStep(step === 'type' ? 'source' : step === 'source' ? (chosen?.kind === 'pack' ? 'confirm' : 'part') : 'confirm')
+  const canNext = step === 'type' ? !!type : step === 'source' ? !!chosen : step === 'part' ? partOk : false
+  const make = (): Entry => ({
+    key: `${chosen!.id}|${ref ?? ''}`,
+    source: chosen!.id,
+    kind: chosen!.kind,
+    name: chosen!.name,
+    present: true,
+    ref: chosen!.kind === 'repo' ? ref : null,
+    paths: chosen!.kind === 'documents' || chosen!.kind === 'data' ? paths : '',
+    excluded: false,
+  })
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Add a source</DialogTitle>
+          <DialogDescription>
+            {step === 'type' && 'Where does it live?'}
+            {step === 'source' && `Find the ${type ? titleOf(type) : ''} source: search, then choose one.`}
+            {step === 'part' && (chosen?.kind === 'repo' ? 'Which branch? One at a time: add the repository again for another.' : 'Which part of it? Leave empty for all of it.')}
+            {step === 'confirm' && 'This is what is added. It is saved with Save sources.'}
+          </DialogDescription>
+        </DialogHeader>
+        {step === 'type' && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {types.length === 0 && <p className="text-sm text-muted-foreground">Nothing to add yet: refresh the sources, or index a repository first.</p>}
+            {types.map(([t, n]) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={type === t}
+                onClick={() => setType(t)}
+                className={`rounded-md border px-3 py-2 text-left text-sm hover:bg-accent ${type === t ? 'border-primary bg-accent' : ''}`}
+              >
+                <div className="font-medium">{titleOf(t)}</div>
+                <div className="text-xs text-muted-foreground">{n} to choose from</div>
+              </button>
+            ))}
+          </div>
+        )}
+        {step === 'source' && (
+          <div className="grid gap-2">
+            <Input aria-label="Search sources" placeholder="Search by name" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+            <div role="radiogroup" aria-label="Sources" className="grid max-h-72 gap-1 overflow-y-auto">
+              {found.slice(0, most).map((s) => (
+                <label key={s.id} className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent ${chosen?.id === s.id ? 'border-primary bg-accent' : ''}`}>
+                  <input type="radio" name="source" checked={chosen?.id === s.id} onChange={() => setChosen(s)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{s.name}</span>
+                    {s.detail && <span className="block truncate text-xs text-muted-foreground">{s.detail}</span>}
+                  </span>
+                </label>
+              ))}
+              {found.length === 0 && <p className="text-sm text-muted-foreground">None found.</p>}
+              {found.length > most && <p className="text-xs text-muted-foreground">The first {most} of {found.length}: search to narrow them.</p>}
+            </div>
+          </div>
+        )}
+        {step === 'part' && chosen?.kind === 'repo' && (
+          <div className="grid gap-2">
+            <div className="text-sm font-medium">{chosen.name}</div>
+            <div role="radiogroup" aria-label="Branch" className="grid max-h-60 gap-1 overflow-y-auto">
+              {refs.map((r) => (
+                <label key={r} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${used.has(r) ? 'opacity-50' : 'cursor-pointer hover:bg-accent'}`}>
+                  <input type="radio" name="branch" disabled={used.has(r)} checked={mode === 'indexed' && picked === r} onChange={() => { setMode('indexed'); setPicked(r) }} />
+                  <span className="font-mono text-xs">{r}</span>
+                  {used.has(r) && <span className="text-xs text-muted-foreground">already in</span>}
+                </label>
+              ))}
+              {refs.length === 0 && <p className="text-xs text-muted-foreground">No branch is indexed yet: type the one that will be.</p>}
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-accent">
+                <input type="radio" name="branch" checked={mode === 'typed'} onChange={() => setMode('typed')} />
+                <Input aria-label="Another branch or tag" className="h-7 font-mono text-xs" placeholder="another branch or tag, or a pattern (release/3.*)" value={typed} onFocus={() => setMode('typed')} onChange={(e) => { setTyped(e.target.value); setMode('typed') }} />
+              </label>
+              <label className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${hasAll ? 'opacity-50' : 'cursor-pointer hover:bg-accent'}`}>
+                <input type="radio" name="branch" disabled={hasAll} checked={mode === 'any'} onChange={() => setMode('any')} />
+                Every branch it is indexed at
+              </label>
+            </div>
+          </div>
+        )}
+        {step === 'part' && chosen && chosen.kind !== 'repo' && (
+          <Field label={`Paths of ${chosen.name}`} hint="One a line: the start of a document's key, or a connection's tables.">
+            <textarea aria-label={`Paths of ${chosen.name}`} className={textArea} value={paths} onChange={(e) => setPaths(e.target.value)} placeholder="all of it" />
+          </Field>
+        )}
+        {step === 'confirm' && chosen && (
+          <dl className="grid grid-cols-[6rem_1fr] gap-1 text-sm">
+            <dt className="text-muted-foreground">Type</dt>
+            <dd>{titleOf(type ?? chosen.kind)}</dd>
+            <dt className="text-muted-foreground">Source</dt>
+            <dd className="font-medium">{chosen.name}</dd>
+            {chosen.kind === 'repo' && (
+              <>
+                <dt className="text-muted-foreground">Branch</dt>
+                <dd className="font-mono text-xs">{ref ?? 'every indexed branch'}</dd>
+              </>
+            )}
+            {(chosen.kind === 'documents' || chosen.kind === 'data') && (
+              <>
+                <dt className="text-muted-foreground">Paths</dt>
+                <dd>{paths.trim() ? lines(paths).join(', ') : 'all of it'}</dd>
+              </>
+            )}
+          </dl>
+        )}
+        <DialogFooter>
+          {step !== 'type' && !(first && step === 'part') && (
+            <Button variant="outline" onClick={() => setStep(step === 'confirm' ? (chosen?.kind === 'pack' ? 'source' : 'part') : step === 'part' ? 'source' : 'type')}>
+              Back
+            </Button>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          {step === 'confirm' ? (
+            <Button onClick={() => onAdd(make())}>Add to scope</Button>
+          ) : (
+            <Button onClick={next} disabled={!canNext}>
+              Next
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

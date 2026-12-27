@@ -3,45 +3,102 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { entriesOf, inFamilies, itemsOf, type ScopeSummary } from '@/lib/scopes'
 import { admin, fakeApi, member, renderApp } from '@/test/utils'
 
-const scope = { id: 'sc1', key: 'product-v3.3', name: 'Product 3.3', description: '', parent: null, role: 'manager', createdAt: '', updatedAt: '' }
+const counts = { repos: 1, branches: 2, documents: 0, data: 0, packs: 0, people: 1 }
+const scope = { id: 'sc1', key: 'product-v3.3', name: 'Product 3.3', description: '', parent: null, role: 'manager', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-02T00:00:00Z', counts }
 const sources = [
-  { id: 'r1', kind: 'repo', ref: 'gitlab:shop/api', name: 'shop/api', detail: 'main, v3.3', present: true, seenAt: '' },
+  { id: 'r1', kind: 'repo', ref: 'gitlab:shop/api', name: 'shop/api', detail: 'main, v3.3, v3.4', present: true, seenAt: '' },
+  { id: 'r2', kind: 'repo', ref: 'gitlab:shop/web', name: 'shop/web', detail: 'main', present: true, seenAt: '' },
+  { id: 'r3', kind: 'repo', ref: 'github:acme/tool', name: 'acme/tool', detail: 'trunk', present: true, seenAt: '' },
   { id: 'd1', kind: 'documents', ref: 'k1', name: 'Product docs', detail: 'confluence', present: true, seenAt: '' },
 ]
+// One item with two refs: shown as two entries, one branch each.
 const detail = {
   scope,
-  items: [{ source: 'r1', kind: 'repo', name: 'shop/api', present: true, refs: ['v3.3'], paths: [], excluded: false }],
-  resolved: { repos: [{ key: 'gitlab:shop/api', path: 'shop/api', refs: ['v3.3'], paths: [] }], documents: [], data: [], packs: [], missing: [] },
+  items: [{ source: 'r1', kind: 'repo', name: 'shop/api', present: true, refs: ['v3.3', 'v3.4'], paths: [], excluded: false }],
+  resolved: { repos: [{ key: 'gitlab:shop/api', path: 'shop/api', refs: ['v3.3', 'v3.4'], paths: [] }], documents: [], data: [], packs: [], missing: [] },
   members: [{ kind: 'person', id: 'u1', role: 'admin', name: 'Ana' }],
+}
+const api = {
+  'GET /api/core-intel/scopes': () => ({ json: { scopes: [scope], manage: true } }),
+  'GET /api/core-intel/scopes/sc1': () => ({ json: detail }),
+  'GET /api/core-intel/sources': () => ({ json: { sources } }),
+  'PATCH /api/core-intel/scopes/sc1': () => ({ json: scope }),
+  'PUT /api/core-intel/scopes/sc1/members': () => ({ status: 204 }),
+  'GET /api/core-intel/principals': () => ({ json: { people: [], groups: [{ id: 'g1', name: 'Shop team', kind: 'directory' }] } }),
 }
 
 describe('scopes', () => {
-  it('shows a scope with its sources and people, adds a source and saves both', async () => {
-    const calls = fakeApi(admin, {
-      'GET /api/core-intel/scopes': () => ({ json: { scopes: [scope], manage: true } }),
-      'GET /api/core-intel/scopes/sc1': () => ({ json: detail }),
-      'GET /api/core-intel/sources': () => ({ json: { sources } }),
-      'PATCH /api/core-intel/scopes/sc1': () => ({ json: scope }),
-      'PUT /api/core-intel/scopes/sc1/members': () => ({ status: 204 }),
-      'GET /api/core-intel/principals': () => ({ json: { people: [], groups: [{ id: 'g1', name: 'Shop team', kind: 'directory' }] } }),
-    })
+  it('lists scopes in a table with what each holds; a row opens its own page', async () => {
+    fakeApi(admin, api)
     renderApp('/admin/scopes')
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Product 3.3')).toBeInTheDocument()
+    expect(within(table).getByText('1 · 2 branches')).toBeInTheDocument()
+    await userEvent.click(within(table).getByText('Product 3.3'))
     expect(await screen.findByRole('heading', { name: 'Product 3.3' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Refs of shop/api')).toHaveValue('v3.3')
-    // A repository is narrowed by its refs only: no paths for it.
-    expect(screen.queryByLabelText('Paths of shop/api')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /All scopes/ })).toBeInTheDocument()
+  })
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'A source to add' }))
-    await userEvent.click(await screen.findByRole('option', { name: /Documents: Product docs/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
-    await userEvent.type(screen.getByLabelText('Paths of Product docs'), 'SHOP')
+  it('shows one branch to a line, adds a source by type, search and one branch, and saves them as items', async () => {
+    const calls = fakeApi(admin, api)
+    renderApp('/admin/scopes/sc1')
+    expect(await screen.findByRole('heading', { name: 'Product 3.3' })).toBeInTheDocument()
+    // The item's two refs are two lines.
+    expect(screen.getByRole('button', { name: 'Remove shop/api at v3.3' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove shop/api at v3.4' })).toBeInTheDocument()
+
+    // GitHub, search, one repository, one branch, look, add.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a source' }))
+    expect(await screen.findByRole('button', { name: /GitHub/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /GitLab/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search sources' }), 'web')
+    expect(within(screen.getByRole('radiogroup', { name: 'Sources' })).queryByText('shop/api')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /shop\/web/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'main' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('Branch')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add to scope' }))
+
+    // A second branch of a repository is added again, beside the first: a branch it already holds is not offered.
+    await userEvent.click(screen.getAllByRole('button', { name: /Another branch/ })[0]!)
+    expect(await screen.findByRole('radio', { name: /v3\.3/ })).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: 'main' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add to scope' }))
+
     await userEvent.click(screen.getByRole('button', { name: 'Save sources' }))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
         items: [
-          { sourceId: 'r1', refs: ['v3.3'], paths: [], excluded: false },
+          { sourceId: 'r1', refs: ['v3.3', 'v3.4', 'main'], paths: [], excluded: false },
+          { sourceId: 'r2', refs: ['main'], paths: [], excluded: false },
+        ],
+      }),
+    )
+  })
+
+  it('adds a documents source with paths, and edits the people', async () => {
+    const calls = fakeApi(admin, api)
+    renderApp('/admin/scopes/sc1')
+    await screen.findByRole('heading', { name: 'Product 3.3' })
+    await userEvent.click(screen.getByRole('button', { name: 'Add a source' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Documents/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('radio', { name: /Product docs/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Paths of Product docs/ }), 'SHOP')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add to scope' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save sources' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+        items: [
+          { sourceId: 'r1', refs: ['v3.3', 'v3.4'], paths: [], excluded: false },
           { sourceId: 'd1', refs: [], paths: ['SHOP'], excluded: false },
         ],
       }),
@@ -60,14 +117,37 @@ describe('scopes', () => {
 
   it('a reader sees what the scope holds but cannot change it', async () => {
     fakeApi(member, {
-      'GET /api/core-intel/scopes': () => ({ json: { scopes: [{ ...scope, role: 'read' }], manage: false } }),
+      'GET /api/core-intel/scopes': () => ({ json: { scopes: [{ ...scope, role: 'read', counts: null }], manage: false } }),
       'GET /api/core-intel/scopes/sc1': () => ({ json: { ...detail, scope: { ...scope, role: 'read' }, members: null, hidden: 2 } }),
     })
     renderApp('/scopes')
+    // No counts for a reader: what the scope keeps from them is not theirs to learn.
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('read')).toBeInTheDocument()
+    expect(within(table).queryByText(/branch/)).not.toBeInTheDocument()
+    await userEvent.click(within(table).getByText('Product 3.3'))
     expect(await screen.findByText('You may use this scope; its admins change it.')).toBeInTheDocument()
     expect(screen.getByText(/2 more sources are in it that you may not read yourself/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save sources' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a source' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New scope' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Scopes' })).getByText('read')).toBeInTheDocument()
+  })
+})
+
+describe('scope entries', () => {
+  it('splits an item with several refs into one entry each and joins them back; "every ref" wins', () => {
+    const items = [{ source: 'r1', kind: 'repo' as const, name: 'a', present: true, refs: ['x', 'y'], paths: [], excluded: false }, { source: 'r2', kind: 'repo' as const, name: 'b', present: true, refs: [], paths: [], excluded: false }]
+    const entries = entriesOf(items)
+    expect(entries.map((e) => [e.source, e.ref])).toEqual([['r1', 'x'], ['r1', 'y'], ['r2', null]])
+    expect(itemsOf(entries)).toEqual([
+      { sourceId: 'r1', refs: ['x', 'y'], paths: [], excluded: false },
+      { sourceId: 'r2', refs: [], paths: [], excluded: false },
+    ])
+    expect(itemsOf([...entries.slice(0, 2), { ...entries[0]!, key: 'r1|', ref: null }])).toEqual([{ sourceId: 'r1', refs: [], paths: [], excluded: false }])
+  })
+
+  it('orders scopes in families: a derived scope right under its parent', () => {
+    const s = (key: string, parent: string | null) => ({ id: key, key, name: key, description: '', parent, role: 'read', createdAt: '', updatedAt: '' }) as ScopeSummary
+    expect(inFamilies([s('b-1', 'b'), s('a', null), s('b', null), s('b-1-1', 'b-1')]).map((r) => [r.key, r.depth])).toEqual([['a', 0], ['b', 0], ['b-1', 1], ['b-1-1', 2]])
   })
 })

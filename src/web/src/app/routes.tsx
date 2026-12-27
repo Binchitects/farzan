@@ -43,6 +43,7 @@ export const routes: RouteObject[] = [
           { path: 'projects', ...lazy(() => import('@/pages/projects/projects').then((m) => ({ Component: m.ProjectsPage }))) },
           // A scope's own admins (not admins of the app) change it here; the admin space's Scopes page is the same.
           { path: 'scopes', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
+          { path: 'scopes/:id', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
           { path: 'projects/:id', ...lazy(() => import('@/pages/projects/project').then((m) => ({ Component: m.ProjectPage }))) },
           { path: 'assistants', ...lazy(() => import('@/pages/assistants').then((m) => ({ Component: m.AssistantsPage }))) },
           { path: 'skills', ...lazy(() => import('@/pages/skills').then((m) => ({ Component: m.SkillsPage }))) },
@@ -146,6 +147,7 @@ export const routes: RouteObject[] = [
               { path: 'quality', ...lazy(() => import('@/pages/admin/quality').then((m) => ({ Component: m.QualityPage }))) },
               { path: 'packs', ...lazy(() => import('@/pages/admin/core-intel-packs').then((m) => ({ Component: m.PacksPage }))) },
               { path: 'scopes', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
+              { path: 'scopes/:id', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },
               { path: 'monitoring', ...lazy(() => import('@/pages/admin/monitoring').then((m) => ({ Component: m.MonitoringPage }))) },
               { path: 'line', ...lazy(() => import('@/pages/admin/line').then((m) => ({ Component: m.LinePage }))) },
               { path: 'accounting', ...lazy(() => import('@/pages/admin/accounting').then((m) => ({ Component: m.AccountingPage }))) },
