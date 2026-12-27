@@ -248,6 +248,16 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     // The copies that refused a connection, and until when they are passed over.
     private readonly ConcurrentDictionary<string, DateTimeOffset> _down = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Whether a model's copies answer: "available", or "unavailable" while every copy refused a connection lately (a request then goes to
+    /// its fallback if it has one). Only what the gateway already holds: no engine is asked.
+    /// </summary>
+    public string StatusOf(IEnumerable<Deployment> copies)
+    {
+        var now = clock.GetUtcNow();
+        return copies.Any(d => !(_down.TryGetValue(Key(d), out var until) && until > now)) ? "available" : "unavailable";
+    }
+
     private void Down(Deployment d) => _down[Key(d)] = clock.GetUtcNow() + DownFor;
 
     /// <summary>A wait as people read it: "16 minutes", "45 seconds".</summary>

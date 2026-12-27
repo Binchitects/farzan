@@ -77,6 +77,13 @@ public sealed record Deployment
     /// <summary>Its window, longest answer and what it reads and does, as /v1/model/info tells it.</summary>
     public required JsonObject Info { get; init; }
 
+    /// <summary>
+    /// What the app knows of the model besides its window and prices, for the API pages (OwnApi): family, size, quantisation, the sampling its makers
+    /// recommend, its engine and server. Built here from the model's record and its file, kept out of <see cref="Info"/> (which is part of the
+    /// fingerprint) and never from <see cref="Params"/> (which holds a server's key and address).
+    /// </summary>
+    public JsonObject? Facts { get; init; }
+
     /// <summary>What the model is given and costs, by OpenAI's and the clients' field names (model, api_base, input_cost_per_token…): the prices are read from here.</summary>
     public required JsonObject Params { get; init; }
 
@@ -142,6 +149,7 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
             Prices(given, price);
             var d = new Deployment
             {
+                Facts = FactsOf(m, library.Find(m.File)?.Profile),
                 Name = m.Name, Kind = Deployment.LlamaCpp, BaseUrl = engine.Value.Url.TrimEnd('/') + "/v1", Model = m.Name, EngineKey = true, Mode = "chat", Price = price, Info = info, Params = given, Fingerprint = "",
             };
             deployments.Add((d, ["local", m.Name, m.File, m.Context, m.Parallel, m.MaxOutput, m.Projector, projector?.Audio, m.Tools, m.Thinking, price.Input, price.CachedInput, price.Output,
@@ -178,6 +186,7 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
                     price.Input, price.CachedInput, price.Output, info.ToJsonString()];
                 var d = new Deployment
                 {
+                    Facts = FactsOf(m, library.Find(m.File)?.Profile),
                     Name = m.Name, Kind = m.EngineKind, BaseUrl = url, Model = e.Name, EngineKey = true, MaxParallel = Math.Max(1, m.Parallel), Fallback = m.Fallback, Mode = "chat",
                     Price = price, Info = (JsonObject)info.DeepClone(), Params = given, Fingerprint = "",
                 };
@@ -357,6 +366,51 @@ public sealed class GatewayRoutes(AppDbContext db, ModelLibrary library, RemoteS
         {
             info["llm_app_thinking_levels"] = levels;
         }
+    }
+
+    /// <summary>What the API pages add for a local model: only what is known, by its record first and its file's header after.</summary>
+    private static JsonObject FactsOf(LocalModel m, ModelProfile? p)
+    {
+        var facts = new JsonObject { ["engine"] = m.EngineKind, ["replicas"] = Math.Max(1, m.Replicas) };
+        void Put(string key, JsonNode? value)
+        {
+            if (value is not null)
+            {
+                facts[key] = value;
+            }
+        }
+        if (p?.Architecture is { Length: > 0 } arch)
+        {
+            facts["family"] = arch;
+            facts["architecture"] = arch;
+        }
+        Put("parameters", p?.Parameters is { } n ? JsonValue.Create(n) : null);
+        Put("active_parameters", p?.ActiveParameters is { } a ? JsonValue.Create(a) : null);
+        Put("size_label", p?.SizeLabel is { Length: > 0 } label ? JsonValue.Create(label) : null);
+        Put("structure", p?.Structure is { Length: > 0 } st ? JsonValue.Create(st) : null);
+        Put("trained_context", p?.TrainedContext is { } tc ? JsonValue.Create(tc) : null);
+        Put("quantization", m.Quantization is { Length: > 0 } q ? JsonValue.Create(q) : p?.Quant is { Length: > 0 } pq ? JsonValue.Create(pq) : null);
+        var sampling = new JsonObject();
+        void Sample(string key, double? set, double? recommended)
+        {
+            if ((set ?? recommended) is { } v)
+            {
+                sampling[key] = v;
+            }
+        }
+        Sample("temperature", m.Temperature, p?.Sampling?.Temperature);
+        Sample("top_p", m.TopP, p?.Sampling?.TopP);
+        Sample("top_k", m.TopK, p?.Sampling?.TopK);
+        Sample("min_p", m.MinP, p?.Sampling?.MinP);
+        if (m.PresencePenalty is { } pp)
+        {
+            sampling["presence_penalty"] = pp;
+        }
+        if (sampling.Count > 0)
+        {
+            facts["default_sampling"] = sampling;
+        }
+        return facts;
     }
 
     private static JsonObject Info(int? window, int? maxOutput, bool vision, bool tools, bool thinking, bool audio = false)

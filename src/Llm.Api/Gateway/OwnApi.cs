@@ -55,13 +55,14 @@ public static class OwnApi
             await ErrorAsync(http, 403, "permission_denied", elsewhere);
             return true;
         }
-        var routes = (await own.AllRoutesAsync(ct)).Where(r => r.CopyOf is null && Listed.Contains(r.Mode)).GroupBy(r => r.Name).Select(g => g.First())
+        var table = await own.AllRoutesAsync(ct);
+        var routes = table.Where(r => r.CopyOf is null && Listed.Contains(r.Mode)).GroupBy(r => r.Name).Select(g => g.First())
             .Where(r => holder.Models.Count == 0 || holder.Models.Contains(r.Name, StringComparer.Ordinal)).ToList();
 
         if (HttpMethods.IsGet(http.Request.Method) && (path.EndsWith("/models", StringComparison.Ordinal)))
         {
             // The last three are Anthropic's list's: it is never paged here.
-            await http.Response.WriteAsJsonAsync(new { @object = "list", data = routes.Select(r => Model(r, Levels(http))), has_more = false, first_id = routes.FirstOrDefault()?.Name, last_id = routes.LastOrDefault()?.Name }, ct);
+            await http.Response.WriteAsJsonAsync(new { @object = "list", data = routes.Select(r => Decorated(Model(r, Levels(http)), r, holder, own, table)), has_more = false, first_id = routes.FirstOrDefault()?.Name, last_id = routes.LastOrDefault()?.Name }, ct);
             return true;
         }
         if (HttpMethods.IsGet(http.Request.Method) && path.Contains("/models/", StringComparison.Ordinal))
@@ -69,7 +70,7 @@ public static class OwnApi
             var id = Uri.UnescapeDataString(path[(path.IndexOf("/models/", StringComparison.Ordinal) + 8)..]);
             if (routes.FirstOrDefault(r => r.Name == id) is { } one)
             {
-                await http.Response.WriteAsJsonAsync(Model(one, Levels(http)), ct);
+                await http.Response.WriteAsJsonAsync(Decorated(Model(one, Levels(http)), one, holder, own, table), ct);
             }
             else
             {
@@ -79,7 +80,7 @@ public static class OwnApi
         }
         if (HttpMethods.IsGet(http.Request.Method) && path.EndsWith("/model/info", StringComparison.Ordinal))
         {
-            await http.Response.WriteAsJsonAsync(new { data = routes.Select(r => Info(r, Levels(http))) }, ct);
+            await http.Response.WriteAsJsonAsync(new { data = routes.Select(r => Info(r, Levels(http), holder, own, table)) }, ct);
             return true;
         }
         if (HttpMethods.IsPost(http.Request.Method) && path.EndsWith("/messages/count_tokens", StringComparison.Ordinal))
@@ -120,6 +121,54 @@ public static class OwnApi
         }
         var counted = await http.RequestServices.GetRequiredService<ModelGateway>().CountPromptAsync(d, chat, ct);
         await http.Response.WriteAsJsonAsync(new { input_tokens = counted ?? (int)Math.Ceiling((chat["messages"]!.ToJsonString().Length + (chat["tools"]?.ToJsonString().Length ?? 0)) / 4.0) }, ct);
+    }
+
+    /// <summary>
+    /// What else the app knows of a model, added to its page: who serves it (server, engine), its family, size and quantisation, the sampling
+    /// its makers recommend, whether it is answering now, what one caller may ask at once, its cost per million tokens, and whether it takes
+    /// a response schema. Only what is known is written, from <see cref="Deployment.Facts"/> and the deployment's own fields (never its
+    /// key or address), so a client reads the same names on /v1/models and in /v1/model/info.
+    /// </summary>
+    private static JsonObject Decorated(JsonObject page, Deployment d, KeyHolder holder, ModelGateway own, IReadOnlyList<Deployment> table)
+    {
+        foreach (var (name, value) in d.Facts ?? [])
+        {
+            page[name] = value?.DeepClone();
+        }
+        page["engine"] ??= d.Kind;
+        if (d.Server is { Length: > 0 } server)
+        {
+            page["server"] = server;
+        }
+        page["status"] = own.StatusOf(table.Where(r => r.Name == d.Name && r.CopyOf is null));
+        var limits = new JsonObject { ["copies"] = d.Copies };
+        if (d.MaxParallel is { } most)
+        {
+            limits["max_parallel_requests"] = most;
+        }
+        if (holder.Parallel is { } theirs)
+        {
+            limits["key_parallel_requests"] = theirs;
+        }
+        if ((page["context_length"] ?? page["max_input_tokens"]) is { } window)
+        {
+            limits["context_tokens"] = window.DeepClone();
+        }
+        page["limits"] = limits;
+        if (d.Mode == "chat")
+        {
+            // The three engines of this stack take response_format (json_schema) as the gateway passes it; another server's own is not known.
+            if (d.Kind is Deployment.LlamaCpp or Llm.Core.Models.EngineKinds.Vllm or Llm.Core.Models.EngineKinds.Sglang)
+            {
+                page["structured_output"] = true;
+                page["supports_response_schema"] = true;
+            }
+            if (d.Price is { } p)
+            {
+                page["cost"] = new JsonObject { ["currency"] = "USD", ["per"] = "1M tokens", ["input"] = p.Input, ["cached_input"] = p.CachedInput, ["output"] = p.Output };
+            }
+        }
+        return page;
     }
 
     private static Chat.ChatOptions Levels(HttpContext http) => http.RequestServices.GetRequiredService<IOptionsMonitor<Chat.ChatOptions>>().CurrentValue;
@@ -233,7 +282,7 @@ public static class OwnApi
     }
 
     /// <summary>A model as /v1/model/info gives it (LiteLLM's shape, which Code Arena reads): its window, longest answer, what it reads and does, its prices.</summary>
-    private static JsonObject Info(Deployment d, Chat.ChatOptions company)
+    private static JsonObject Info(Deployment d, Chat.ChatOptions company, KeyHolder holder, ModelGateway own, IReadOnlyList<Deployment> table)
     {
         var info = (JsonObject)d.Info.DeepClone();
         info["mode"] ??= d.Mode;
@@ -254,6 +303,6 @@ public static class OwnApi
                 info[k] = v.DeepClone();
             }
         }
-        return new JsonObject { ["model_name"] = d.Name, ["model_info"] = info };
+        return new JsonObject { ["model_name"] = d.Name, ["model_info"] = Decorated(info, d, holder, own, table) };
     }
 }

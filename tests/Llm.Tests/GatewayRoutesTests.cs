@@ -27,7 +27,7 @@ public sealed class GatewayRoutesTests(AppFixture app)
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var protect = scope.ServiceProvider.GetRequiredService<RemoteServerClient>();
-            db.LocalModels.Add(new LocalModel { Name = "tiny", File = "tiny.gguf", Context = 8192, Parallel = 4 });
+            db.LocalModels.Add(new LocalModel { Name = "tiny", File = "tiny.gguf", Context = 8192, Parallel = 4, Quantization = "Q4_K_M", Temperature = 0.6 });
             db.LocalModels.Add(new LocalModel { Name = "shared", File = "shared.gguf", Context = 16384, Parallel = 2 });
             // Its longest answer saved for one slot of 16,384; four slots now hold 4,096 each.
             db.LocalModels.Add(new LocalModel { Name = "crowded", File = "crowded.gguf", Context = 4096, Parallel = 4, MaxOutput = 8192 });
@@ -53,6 +53,9 @@ public sealed class GatewayRoutesTests(AppFixture app)
         var tiny = Assert.Single(routes, r => r.Name == "tiny");
         Assert.Equal((Deployment.LlamaCpp, "http://llamacpp:8080/v1", "tiny", true, (string?)null, 1), (tiny.Kind, tiny.BaseUrl, tiny.Model, tiny.EngineKey, tiny.Key, tiny.Copies));
         Assert.Equal(8192, tiny.Info["max_input_tokens"]!.GetValue<int>());
+        // What the API pages add: from the record (its file is not a model here), kept out of what is fingerprinted.
+        Assert.Equal(("llamacpp", "Q4_K_M", 0.6), (tiny.Facts!["engine"]!.GetValue<string>(), tiny.Facts["quantization"]!.GetValue<string>(), tiny.Facts["default_sampling"]!["temperature"]!.GetValue<double>()));
+        Assert.DoesNotContain("Q4_K_M", tiny.Info.ToJsonString(), StringComparison.Ordinal);
         // Its longest answer, half the window when it sets none, under both of LiteLLM's names: max_tokens is not the window.
         Assert.Equal((4096, 4096), (tiny.Info["max_output_tokens"]!.GetValue<int>(), tiny.Info["max_tokens"]!.GetValue<int>()));
         // A longest answer the window no longer holds is half the window, as when none is set: never all the window but a

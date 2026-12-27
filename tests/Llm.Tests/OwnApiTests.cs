@@ -90,4 +90,73 @@ public sealed class OwnApiTests(AppFixture app)
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Post, "/v1/rerank", "{}")).Item1);
         Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/v1/models", bearer: "sk-nobody")).Item1);
     }
+
+    [Fact]
+    public async Task A_model_page_gives_what_the_app_knows_of_it_and_never_a_servers_key_or_address()
+    {
+        var local = new Deployment
+        {
+            Name = "Facts-Local", Kind = "llamacpp", BaseUrl = "http://engine.test/v1", Model = "facts", Mode = "chat", MaxParallel = 4, Price = new TokenPrice(0.2m, 0.05m, 0.8m),
+            Info = new JsonObject { ["mode"] = "chat", ["max_input_tokens"] = 32768, ["max_output_tokens"] = 8192, ["supports_vision"] = true, ["supports_function_calling"] = true, ["supports_reasoning"] = true },
+            Params = [], Fingerprint = "facts-local",
+            Facts = new JsonObject
+            {
+                ["engine"] = "llamacpp", ["family"] = "qwen3", ["architecture"] = "qwen3", ["parameters"] = 30_000_000_000, ["active_parameters"] = 3_000_000_000, ["quantization"] = "Q4_K_M",
+                ["default_sampling"] = new JsonObject { ["temperature"] = 0.7, ["top_p"] = 0.8, ["top_k"] = 20 }, ["replicas"] = 1,
+            },
+        };
+        var remote = new Deployment
+        {
+            Name = "Facts-Remote", Kind = "remote", BaseUrl = "https://secret-host.test/v1", Model = "far", Key = "sk-remote-secret-1", Server = "gpu-box", Mode = "chat",
+            Info = new JsonObject { ["mode"] = "chat", ["max_input_tokens"] = 8192 }, Params = new JsonObject { ["api_base"] = "https://secret-host.test/v1", ["api_key"] = "sk-remote-secret-1" },
+            Fingerprint = "facts-remote",
+        };
+        await using var f = app.Create(app.ConnectionStringFor("ownapi_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(), null, s => s.AddSingleton<IRoutesSource>(new Given(local, remote)));
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var name = "oa" + Guid.NewGuid().ToString("N")[..8];
+        var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = name, email = $"{name}@example.test" }));
+        var client = f.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"https://gateway.{AppFixture.Domain}"), HandleCookies = false });
+        async Task<string> GetAsync(string path)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", made.GetProperty("apiKey").GetString());
+            var res = await client.SendAsync(req);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            return await res.Content.ReadAsStringAsync();
+        }
+
+        var list = await GetAsync("/v1/models");
+        var one = JsonNode.Parse(await GetAsync("/v1/models/Facts-Local"))!;
+        var info = JsonNode.Parse(await GetAsync("/v1/model/info"))!["data"]!.AsArray().Single(m => m!["model_name"]!.GetValue<string>() == "Facts-Local")!["model_info"]!;
+        foreach (var page in new[] { one, info })
+        {
+            Assert.Equal("qwen3", page["family"]!.GetValue<string>());
+            Assert.Equal(30_000_000_000, page["parameters"]!.GetValue<long>());
+            Assert.Equal(3_000_000_000, page["active_parameters"]!.GetValue<long>());
+            Assert.Equal("Q4_K_M", page["quantization"]!.GetValue<string>());
+            Assert.Equal(0.7, page["default_sampling"]!["temperature"]!.GetValue<double>());
+            Assert.Equal("available", page["status"]!.GetValue<string>());
+            Assert.Equal(4, page["limits"]!["max_parallel_requests"]!.GetValue<int>());
+            Assert.Equal(32768, page["limits"]!["context_tokens"]!.GetValue<int>());
+            Assert.True(page["structured_output"]!.GetValue<bool>());
+            Assert.Equal(0.8m, page["cost"]!["output"]!.GetValue<decimal>());
+            Assert.Equal("llamacpp", page["engine"]!.GetValue<string>());
+        }
+        // Still what it was: OpenAI's four fields, the window under each name, the reasoning levels.
+        Assert.Equal("model", one["object"]!.GetValue<string>());
+        Assert.Equal("arena", one["owned_by"]!.GetValue<string>());
+        Assert.Equal(32768, one["context_window"]!.GetValue<int>());
+        Assert.NotNull(one["reasoning_levels"]);
+        // A model on another server says which, and nothing of how to reach it; what is not known is not written.
+        var far = JsonNode.Parse(await GetAsync("/v1/models/Facts-Remote"))!;
+        Assert.Equal("gpu-box", far["server"]!.GetValue<string>());
+        Assert.Null(far["structured_output"]);
+        Assert.Null(far["family"]);
+        foreach (var text in new[] { list, far.ToJsonString(), await GetAsync("/v1/model/info") })
+        {
+            Assert.DoesNotContain("sk-remote-secret-1", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret-host.test", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("engine.test", text, StringComparison.Ordinal);
+        }
+    }
 }
