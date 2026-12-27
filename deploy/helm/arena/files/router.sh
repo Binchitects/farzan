@@ -54,15 +54,15 @@ kv_keep() {
   done
 }
 # An admin's clean-up (Admin -> Storage): /presets/kvpurge says "id=..." (new for each request) and "days=N"; the caches not used
-# for N days go, once for each id. The app mounts the folder read only: the files are this container's to remove.
+# for N days go, once for each id (the id done is kept beside the caches, so a restart does not do an old ask again). The app mounts the folder read only: the files are this container's to remove.
 kv_purge() {
   [ -d /kvcache ] || return 0
   id=$(sed -n 's/^id=//p' /presets/kvpurge 2>/dev/null); days=$(sed -n 's/^days=//p' /presets/kvpurge 2>/dev/null)
-  [ -n "$id" ] && [ "$id" != "$(cat /tmp/kvpurged 2>/dev/null)" ] || return 0
+  [ -n "$id" ] && [ "$id" != "$(cat /kvcache/.kvpurged 2>/dev/null)" ] || return 0
   # Never the day's own: at least one day.
   [ "${days:-0}" -ge 1 ] 2>/dev/null || return 0
   find /kvcache -type f -name '*.bin' -mtime +"$((days - 1))" -atime +"$((days - 1))" -delete 2>/dev/null
-  echo "$id" > /tmp/kvpurged
+  echo "$id" > /kvcache/.kvpurged
   echo "router: removed the conversations' caches not used for $days days (request $id)"
 }
 ( while true; do kv_keep; kv_purge; sleep 600; done ) &
