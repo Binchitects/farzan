@@ -288,6 +288,8 @@ public sealed partial class SettingsTests(AppFixture app)
             ["Mcp:ListWaitSeconds"] = new Llm.Api.ArenaMcp.McpOptions().ListWaitSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["Storage:AlertPercent"] = new Llm.Api.Storage.StorageOptions().AlertPercent.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["Storage:MediaDays"] = new Llm.Api.Storage.StorageOptions().MediaDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Storage:UnusedFileDays"] = new Llm.Api.Storage.StorageOptions().UnusedFileDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Storage:KvCacheCleanDays"] = new Llm.Api.Storage.StorageOptions().KvCacheCleanDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
         var prices = new Llm.Api.Gateway.PriceOptions();
         foreach (var (key, price) in new Dictionary<string, decimal>

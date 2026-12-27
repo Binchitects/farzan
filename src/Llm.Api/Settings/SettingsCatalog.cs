@@ -409,6 +409,10 @@ public static class SettingsCatalog
             { Unit = "MB", Min = 1, Max = 100_000_000 },
         new("Storage:MediaDays", StorageGroup, "Old generated media", "The clean-up of old pictures, videos and speech the tools made (Admin → Storage) takes them as old after this many days, unless you choose another age there. Nothing is deleted by itself.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "90", Unit = "days", Min = 1, Max = 36500, Optional = false },
+        new("Storage:UnusedFileDays", StorageGroup, "Files in no chat", "The clean-up of files that belong to no chat (Admin → Storage) takes them as leftovers after this many days, unless you choose another age there: a younger one may be being written. Nothing is deleted by itself.", SettingType.WholeNumber, SettingScope.Live)
+            { Default = "7", Unit = "days", Min = 1, Max = 36500, Optional = false },
+        new("Storage:KvCacheCleanDays", StorageGroup, "Old conversation caches", "The clean-up of conversations' caches on the engine's disk (Admin → Storage) takes those not used for this many days, when the engine's own age (Models → Engine, Keep conversations' caches for) is 0, unless you choose another age there. The engine removes them. Nothing is deleted by itself.", SettingType.WholeNumber, SettingScope.Live)
+            { Default = "30", Unit = "days", Min = 1, Max = 36500, Optional = false },
         new("Schedules:Enabled", Schedules, "Schedules", "Workflows may run on a schedule (a daily digest, a weekly report), as their owners, with their model, tools and credit. Off: no schedule runs, and none can be set.", SettingType.Boolean, SettingScope.Live)
             { Default = "true" },
         new("Schedules:PerPerson", Schedules, "Scheduled workflows per person", "How many workflows on a schedule one person may have.", SettingType.WholeNumber, SettingScope.Live)

@@ -11,7 +11,7 @@ const MB = 1024 ** 2
 
 const report: StorageReport = {
   at: '2026-10-09T10:00:00Z',
-  settings: { alertPercent: 80, personMegabytes: 500, mediaDays: 90, backupsKept: 14 },
+  settings: { alertPercent: 80, personMegabytes: 500, mediaDays: 90, backupsKept: 14, unusedFileDays: 7, kvCacheCleanDays: 30 },
   disks: {
     alertPercent: 80,
     problem: null,
@@ -57,6 +57,10 @@ const report: StorageReport = {
   metrics: { bytes: 2 * GB, keeps: '30 days', maxSize: null, oldest: null, problem: null },
   unseen: ["Docker's images and its build cache: `docker system df -v` on the host lists them."],
   rules: [{ what: 'Legal hold', rule: 'Nobody is on legal hold.' }],
+  areas: [
+    { id: 'kv-llamacpp', title: "Conversations' caches (llama.cpp)", holds: "What a conversation's slot held.", where: 'KV_CACHE_DIR', bytes: 40 * GB, files: 120, note: null, keep: { rule: 'At most 200 GB', setting: 'Engine:KvCacheGb' }, cleanups: ['kv-cache'], command: null },
+    { id: 'kv-vllm', title: "Models' KV tier (vLLM, LMCache)", holds: 'A model token cache on disk.', where: 'KVCACHE_DIR', bytes: null, files: null, note: 'Not measured: /kvcache/vllm is not mounted in the app (KVCACHE_DIR).', keep: { rule: "Each model's own size", setting: null }, cleanups: [], command: 'rm -rf $KVCACHE_DIR/<model>' },
+  ],
   trends: { 'db:llmapp': [[1, 2 * GB], [2, 3 * GB]] },
 }
 
@@ -104,6 +108,20 @@ describe('Admin → Storage', () => {
     expect(within(screen.getByRole('table', { name: 'Model files' })).getByText('Nothing uses it')).toBeInTheDocument()
     expect(screen.getByText('Nobody is on legal hold.')).toBeInTheDocument()
     expect(screen.getByText('docker system df -v')).toBeInTheDocument()
+  })
+
+  it('lists everything that grows: its size, how long it is kept, the clean-up that takes from it or the command for the host', async () => {
+    fakeApi(admin, routes)
+    renderApp('/admin/storage')
+    const table = await screen.findByRole('table', { name: 'Everything that grows' })
+    const kv = within(table).getByText("Conversations' caches (llama.cpp)").closest('tr')!
+    expect(within(kv).getByText('40.0 GiB')).toBeInTheDocument()
+    expect(within(kv).getByRole('link', { name: 'Engine:KvCacheGb' })).toBeInTheDocument()
+    expect(within(kv).getByRole('link', { name: "Conversations' caches on the engine's disk" })).toHaveAttribute('href', '/admin/storage?tab=cleanups#kv-cache')
+    // What the app cannot measure says why, and the command to run on the host stands where a clean-up would.
+    const tier = within(table).getByText("Models' KV tier (vLLM, LMCache)").closest('tr')!
+    expect(within(tier).getByText(/is not mounted in the app/)).toBeInTheDocument()
+    expect(within(tier).getByText('rm -rf $KVCACHE_DIR/<model>')).toBeInTheDocument()
   })
 
   it('Measure again measures the folders now', async () => {

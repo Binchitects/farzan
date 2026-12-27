@@ -97,9 +97,23 @@ export interface CoreIntelPack {
   source?: 'installed' | 'library'
 }
 
+/** A place the stack's data grows in (bytes null: the app cannot measure it; note says where to look). */
+export interface StorageArea {
+  id: string
+  title: string
+  holds: string
+  where: string
+  bytes: number | null
+  files: number | null
+  note: string | null
+  keep: { rule: string; setting: string | null }
+  cleanups: string[]
+  command: string | null
+}
+
 export interface StorageReport {
   at: string
-  settings: { alertPercent: number; personMegabytes: number | null; mediaDays: number; backupsKept: number }
+  settings: { alertPercent: number; personMegabytes: number | null; mediaDays: number; backupsKept: number; unusedFileDays: number; kvCacheCleanDays: number }
   disks: { alertPercent: number; problem: string | null; list: Disk[] }
   databases: {
     list: { name: string; bytes: number; what: string | null }[]
@@ -114,6 +128,8 @@ export interface StorageReport {
   metrics: { bytes: number | null; keeps: string | null; maxSize: string | null; oldest: string | null; problem: string | null }
   unseen: string[]
   rules: { what: string; rule: string }[]
+  /** Everything that grows: where, what, how much, how long it is kept, and which clean-up takes from it. */
+  areas: StorageArea[]
   /** Each thing measured, a point a day: [epoch ms, bytes]. */
   trends: Record<string, number[][]>
 }
@@ -144,7 +160,7 @@ export interface FileList {
   capped: boolean
 }
 
-export type CleanupKind = 'deleted-chats' | 'unused-files' | 'old-media' | 'disk-orphans' | 'old-backups' | 'unused-models'
+export type CleanupKind = 'deleted-chats' | 'unused-files' | 'old-media' | 'disk-orphans' | 'old-backups' | 'unused-models' | 'kv-cache'
 
 export interface CleanupItem {
   id: string
@@ -307,8 +323,15 @@ export const cleanupKinds: CleanupType[] = [
   {
     kind: 'disk-orphans',
     title: 'Leftovers on disk',
-    about: "Files no database row owns: downloads' parts no download will finish, and Python sandbox jobs left behind.",
+    about: "Files no database row owns: downloads' parts no download will finish, and jobs of the Python sandbox, the 3D sandbox and the proof checker left behind.",
     noun: ['leftover', 'leftovers'],
+  },
+  {
+    kind: 'kv-cache',
+    title: "Conversations' caches on the engine's disk",
+    about: "llama.cpp's saved caches (KV_CACHE_DIR) not used for the days chosen. The engine removes them (the app only reads that folder), within ten minutes; a conversation whose cache is gone reads its history again when it returns.",
+    param: 'days',
+    noun: ['cache', 'caches'],
   },
   {
     kind: 'old-backups',

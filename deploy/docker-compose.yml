@@ -151,6 +151,9 @@ services:
       - code-arena-signature:/code-arena-signature:ro
       # The audit log's daily anchors, kept apart from the database (docs/compliance).
       - audit:/audit
+      # The engines' caches on disk, read only: Admin -> Storage measures them (the engines' own scripts remove what an admin asks).
+      - ${KV_CACHE_DIR:-${DATA_DIR:?set DATA_DIR in .env}/kvcache}:/kvcache/llamacpp:ro
+      - ${KVCACHE_DIR:-./kvcache}:/kvcache/vllm:ro
       # GitLab's CA (GITLAB_CA_FILE), read only; none given: an empty file.
       - ${GITLAB_CA_FILE:-/dev/null}:/etc/arena/company-ca.pem:ro
       # scripts/backup.sh's backups, for Admin -> Storage: their sizes and how each ended.

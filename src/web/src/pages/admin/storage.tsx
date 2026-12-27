@@ -18,7 +18,7 @@ import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { ago, when } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { growth, origins, plural, size, states, storageQuery, uses, type Disk, type LibraryUse, type StorageReport } from './storage-api'
+import { cleanupKinds, growth, origins, plural, size, states, storageQuery, uses, type Disk, type LibraryUse, type StorageArea, type StorageReport } from './storage-api'
 import { Cleanups } from './storage-cleanups'
 import { StorageFiles } from './storage-files'
 import { StoragePeople } from './storage-people'
@@ -120,6 +120,7 @@ function Room({ r }: { r: StorageReport }) {
       {r.disks.problem && <Alert variant="warning">{r.disks.problem}</Alert>}
       <Disks disks={r.disks.list} threshold={r.disks.alertPercent} />
       <WhatTakesRoom r={r} />
+      <Areas r={r} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Tables r={r} />
         <FilesByKind r={r} />
@@ -150,6 +151,87 @@ function Room({ r }: { r: StorageReport }) {
       </Card>
       <p className="text-xs text-muted-foreground">Measured {ago(r.at)}. Folders are measured again at most every two minutes, or now with Measure again.</p>
     </div>
+  )
+}
+
+const areaColumns: ColumnDef<StorageArea>[] = [
+  {
+    id: 'title',
+    accessorFn: (a) => a.title,
+    header: 'What grows',
+    cell: ({ row: { original: a } }) => (
+      <div className="min-w-0 max-w-sm">
+        <div className="font-medium">{a.title}</div>
+        <div className="text-xs text-muted-foreground">{a.holds}</div>
+      </div>
+    ),
+  },
+  { id: 'where', header: 'Where', accessorFn: (a) => a.where, cell: ({ row: { original: a } }) => <span className="text-xs [overflow-wrap:anywhere]">{a.where}</span> },
+  {
+    id: 'size',
+    header: 'Size',
+    accessorFn: (a) => a.bytes ?? -1,
+    cell: ({ row: { original: a } }) =>
+      a.bytes === null ? (
+        <span className="text-xs text-muted-foreground">{a.note ?? 'not measured'}</span>
+      ) : (
+        <span className="tabular-nums">
+          {size(a.bytes)}
+          {a.files !== null && <span className="block text-xs text-muted-foreground">{plural(a.files, 'file')}</span>}
+        </span>
+      ),
+  },
+  {
+    id: 'keeps',
+    header: 'How long it is kept',
+    accessorFn: (a) => a.keep.rule,
+    cell: ({ row: { original: a } }) => (
+      <div className="max-w-xs text-xs">
+        {a.keep.rule}
+        {a.keep.setting && (
+          <div className="text-muted-foreground">
+            Setting: <Link to="/admin/settings" className="underline underline-offset-2">{a.keep.setting}</Link>
+          </div>
+        )}
+      </div>
+    ),
+  },
+  {
+    id: 'cleanup',
+    header: 'Clean up',
+    enableSorting: false,
+    accessorFn: (a) => a.cleanups.join(' '),
+    cell: ({ row: { original: a } }) =>
+      a.cleanups.length > 0 ? (
+        <div className="flex max-w-xs flex-wrap gap-1">
+          {a.cleanups.map((k) => (
+            <Button key={k} size="sm" variant="outline" asChild>
+              <Link to={`/admin/storage?tab=cleanups#${k}`}>{cleanupKinds.find((c) => c.kind === k)?.title ?? k}</Link>
+            </Button>
+          ))}
+        </div>
+      ) : a.command ? (
+        <code className="block max-w-xs text-xs [overflow-wrap:anywhere]">{a.command}</code>
+      ) : (
+        <span className="text-xs text-muted-foreground">nothing to clean</span>
+      ),
+  },
+]
+
+/** Everything that grows, in one table: what it holds, where, its size, how long it is kept, and the clean-up that takes from it. */
+function Areas({ r }: { r: StorageReport }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Everything that grows</CardTitle>
+        <CardDescription>
+          Each place data piles up in, as far as the app sees it. What it cannot measure says where to look; a clean-up shows what it would remove before it runs.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <DataTable columns={areaColumns} data={r.areas} noun="places" label="Everything that grows" compact pageSize={50} getRowId={(a) => a.id} searchPlaceholder="Find a place" />
+      </CardContent>
+    </Card>
   )
 }
 

@@ -24,7 +24,7 @@ export function Cleanups({ settings }: { settings: StorageReport['settings'] | u
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       {cleanupKinds.map((k) => (
-        <CleanupCard key={k.kind} k={k} start={k.param === 'keep' ? settings?.backupsKept : k.kind === 'old-media' ? settings?.mediaDays : k.param === 'days' ? 7 : undefined} />
+        <CleanupCard key={k.kind} k={k} start={k.param === 'keep' ? settings?.backupsKept : k.kind === 'old-media' ? settings?.mediaDays : k.kind === 'kv-cache' ? (settings?.kvCacheCleanDays ?? 30) : k.kind === 'unused-files' ? (settings?.unusedFileDays ?? 7) : k.param === 'days' ? 7 : undefined} />
       ))}
     </div>
   )

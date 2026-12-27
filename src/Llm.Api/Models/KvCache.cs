@@ -20,6 +20,13 @@ public static class KvCache
     /// <summary>The file in the engine's presets folder that says how much the folder may hold, and how long (router.sh reads it).</summary>
     public const string ControlFile = "kvcache";
 
+    /// <summary>
+    /// The file in the engine's presets folder an admin's clean-up writes: <c>id=</c> (new for each request) and <c>days=</c>.
+    /// router.sh reads it and removes the caches not used for that many days, once for each id. The app mounts the folders
+    /// read only, and the engine's files are not its own to delete.
+    /// </summary>
+    public const string PurgeFile = "kvpurge";
+
     /// <summary>A model's folder: its name, with what a path cannot hold made plain.</summary>
     public static string FolderOf(string model)
     {

@@ -36,7 +36,8 @@ public sealed record KeepRule(string What, string Rule);
 /// </summary>
 public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, StorageFiles files, StoragePlaces places, StorageCache cache, CoreIntelAdmin coreIntel,
     PromDatasource prom, LokiDatasource loki, IOptionsMonitor<StorageOptions> options,
-    IOptionsMonitor<Retention.RetentionOptions> retention, IOptionsMonitor<Gateway.AnswerCacheOptions> answerCache, TimeProvider clock, ILogger<StorageReport> logger)
+    IOptionsMonitor<Retention.RetentionOptions> retention, IOptionsMonitor<Gateway.AnswerCacheOptions> answerCache, IOptions<Models.EngineOptions> engineOptions, TimeProvider clock,
+    ILogger<StorageReport> logger)
 {
     /// <summary>What the app cannot see without Docker's socket, which it never has (root on the host for anyone who reaches it).</summary>
     public static readonly IReadOnlyList<string> Unseen =
@@ -91,10 +92,14 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
         var rules = await RulesAsync(ct);
         var trends = await TrendsAsync(90, ct);
         var o = options.CurrentValue;
+        var coreIntelNode = await coreIntelTask;
+        var backups = await backupsTask;
+        var logs = await logsTask;
+        var metrics = await metricsTask;
         return new JsonObject
         {
             ["at"] = clock.GetUtcNow(),
-            ["settings"] = Node(new { o.AlertPercent, o.PersonMegabytes, o.MediaDays, o.BackupsKept }),
+            ["settings"] = Node(new { o.AlertPercent, o.PersonMegabytes, o.MediaDays, o.BackupsKept, o.UnusedFileDays, o.KvCacheCleanDays }),
             ["disks"] = await disksTask,
             ["databases"] = Node(new { list = databases, tables, problem = dbProblem }),
             ["files"] = Node(new
@@ -103,12 +108,14 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
                 groups = groups.Value, people = people.Value?.Take(10), problem = groups.Problem ?? people.Problem,
             }),
             ["library"] = Node(new { report = library.Value, problem = library.Problem }),
-            ["coreIntel"] = await coreIntelTask,
-            ["backups"] = Node(await backupsTask),
-            ["logs"] = Node(await logsTask),
-            ["metrics"] = Node(await metricsTask),
+            ["coreIntel"] = coreIntelNode,
+            ["backups"] = Node(backups),
+            ["logs"] = Node(logs),
+            ["metrics"] = Node(metrics),
             ["unseen"] = Node(Unseen),
             ["rules"] = Node(rules),
+            ["areas"] = Node(StorageAreas.Build(places, o, engineOptions.Value, retention.CurrentValue, groups.Value?.Sum(x => x.Bytes), library.Value, coreIntelNode, backups, databases.Sum(d => d.Bytes),
+                logs.WeekStored, metrics.Bytes, Directory.Exists, d => cache.Bytes(d))),
             ["trends"] = Node(trends),
         };
     }

@@ -34,12 +34,16 @@ public sealed class CleanupException(string message) : Exception(message);
 /// read only, as they hold every secret of the stack, and scripts/backup.sh --prune removes them on the host.
 /// </summary>
 public sealed partial class StorageCleanups(AppDbContext db, StorageFiles files, StoragePlaces places, Retention.Retention retention, StorageCache cache,
-    IOptionsMonitor<StorageOptions> options, Audit audit, TimeProvider clock, Models.ModelDisk disk, Models.ModelDownloads downloads, ILogger<StorageCleanups> logger)
+    IOptionsMonitor<StorageOptions> options, Audit audit, TimeProvider clock, Models.ModelDisk disk, Models.ModelDownloads downloads, IOptions<Models.EngineOptions> engine,
+    ILogger<StorageCleanups> logger)
 {
-    public static readonly IReadOnlyList<string> Kinds = ["deleted-chats", "unused-files", "old-media", "disk-orphans", "old-backups", "unused-models"];
+    public static readonly IReadOnlyList<string> Kinds = ["deleted-chats", "unused-files", "old-media", "disk-orphans", "old-backups", "unused-models", "kv-cache"];
 
     /// <summary>A file nobody uses yet may be one being written: younger than this it is never a leftover.</summary>
     public const int DefaultUnusedDays = 7;
+
+    /// <summary>The cutoff of the file clean-ups: the setting (Settings → Storage), 7 days unless an admin changed it.</summary>
+    private int UnusedDays => options.CurrentValue.UnusedFileDays is > 0 and var d ? d : DefaultUnusedDays;
 
     private const int Shown = 500;
 
@@ -47,12 +51,13 @@ public sealed partial class StorageCleanups(AppDbContext db, StorageFiles files,
     public async Task<CleanupPlan?> PlanAsync(string kind, int? days, int? keep, CancellationToken ct) => kind switch
     {
         "deleted-chats" => await DeletedChatsAsync(ct),
-        "unused-files" => await FilesAsync(kind, Days(days, DefaultUnusedDays), new FileFilter(States: ["none"]), null, ct),
+        "unused-files" => await FilesAsync(kind, Days(days, UnusedDays), new FileFilter(States: ["none"]), null, ct),
         "old-media" => await FilesAsync(kind, Days(days, options.CurrentValue.MediaDays), new FileFilter(Origins: ["picture", "video", "speech", "music", "model"], States: ["chat", "deleted", "none"]),
             "The chats keep their words; the pictures, videos and sound files are gone from them.", ct),
         "disk-orphans" => await OrphansAsync(ct),
         "old-backups" => await BackupsAsync(Keep(keep), ct),
         "unused-models" => await ModelsAsync(ct),
+        "kv-cache" => KvCacheAsync(Days(days, engine.Value.KvCacheDays > 0 ? engine.Value.KvCacheDays : options.CurrentValue.KvCacheCleanDays)),
         _ => null,
     };
 
@@ -72,6 +77,7 @@ public sealed partial class StorageCleanups(AppDbContext db, StorageFiles files,
             "deleted-chats" => await EraseHiddenAsync(ct),
             "unused-files" or "old-media" => await DeleteFilesAsync(kind, plan, ct),
             "disk-orphans" => await RemoveOrphansAsync(plan, ct),
+            "kv-cache" => await RequestKvPurgeAsync(plan, ct),
             "old-backups" => throw new CleanupException($"The app sees the backups read only and never deletes one. On the host, in the release's checkout: {plan.Command} (without one, in the installation's deploy/: scripts/backup.sh --prune --keep {plan.Keep})"),
             _ => await RemoveModelsAsync(only ?? [], ct),
         };
@@ -246,6 +252,46 @@ public sealed partial class StorageCleanups(AppDbContext db, StorageFiles files,
             [.. beyond.Select(b => new CleanupItem(b.Name, b.Name, null, b.Bytes, b.At,
                 string.Join(" · ", new[] { b.Result, Before(b) ? "taken before a legal hold began" : null }.OfType<string>()) is { Length: > 0 } note ? note : null))],
             problem, warnings.Count > 0 ? string.Join(" ", warnings) : null, null, keep, $"./arenactl backup --prune --keep {keep}");
+    }
+
+    /// <summary>
+    /// Conversations' caches on the NVMe (llama.cpp's slot files) not used for <paramref name="days"/> days. The app sees the folder
+    /// read only: the clean-up asks the engine's script (router.sh), which owns the files, to remove them.
+    /// </summary>
+    private CleanupPlan KvCacheAsync(int days)
+    {
+        var dir = options.CurrentValue.KvLlamaDir;
+        if (!Directory.Exists(dir))
+        {
+            return new CleanupPlan("kv-cache", 0, 0, Amount.None, [], $"The app does not see the conversations' caches: {dir} is not mounted (KV_CACHE_DIR, in the app's volumes).", null, days, null);
+        }
+        var old = places.KvFiles(dir, days, "*.bin");
+        var root = Path.GetFullPath(dir).TrimEnd('/') + "/";
+        return new CleanupPlan("kv-cache", old.Count, old.Sum(f => f.Bytes), Amount.None,
+            [.. old.OrderByDescending(f => f.Bytes).Take(Shown).Select(f => new CleanupItem(f.Path[root.Length..], f.Path[root.Length..], null, f.Bytes, f.Modified, null))], null,
+            "Each is a conversation's saved cache: removed, the conversation reads its history again when it returns (slower once, nothing lost). " +
+            "The engine removes them, within ten minutes of the request, and only those not used for this many days; one used since stays.", days, null);
+    }
+
+    private async Task<CleanupDone> RequestKvPurgeAsync(CleanupPlan plan, CancellationToken ct)
+    {
+        var dir = engine.Value.ConfigDir;
+        if (!Directory.Exists(dir))
+        {
+            throw new CleanupException($"The engine's folder ({dir}) is not there: no engine to ask.");
+        }
+        var path = Path.Combine(dir, Models.KvCache.PurgeFile);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        await File.WriteAllTextAsync(temp, $"id={Guid.NewGuid():N}\ndays={plan.Days}\n", ct);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+        File.Move(temp, path, overwrite: true);
+        var amount = new Amount(plan.Count, plan.Bytes);
+        await audit.WriteAsync("storage.cleanup", "kv-cache", detail: $"{Of(amount, "conversation cache", "conversation caches")} not used for {plan.Days} days: the engine was asked to remove them");
+        LogRan(logger, "kv-cache", amount.Count, amount.Bytes);
+        return new CleanupDone("kv-cache", amount.Count, amount.Bytes, Amount.None, []);
     }
 
     private async Task<CleanupPlan> ModelsAsync(CancellationToken ct)

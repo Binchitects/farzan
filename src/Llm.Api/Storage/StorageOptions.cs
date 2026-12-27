@@ -20,6 +20,18 @@ public sealed class StorageOptions
     /// <summary>The backups folder (BACKUP_DIR), as the app mounts it.</summary>
     public string BackupDir { get; set; } = "/backups";
 
+    /// <summary>llama.cpp's conversation caches (the engine's KV_CACHE_DIR), as the app mounts them: read only, to measure and list.</summary>
+    public string KvLlamaDir { get; set; } = "/kvcache/llamacpp";
+
+    /// <summary>vLLM's LMCache disk tier (KVCACHE_DIR), as the app mounts it: read only.</summary>
+    public string KvVllmDir { get; set; } = "/kvcache/vllm";
+
+    /// <summary>A file in no chat is a leftover after this many days (the clean-up's default); younger ones may be being written.</summary>
+    public int UnusedFileDays { get; set; } = 7;
+
+    /// <summary>The conversations' caches the clean-up takes as old when the engine's own age (Engine:KvCacheDays) is 0: for ever.</summary>
+    public int KvCacheCleanDays { get; set; } = 30;
+
     /// <summary>Where the app sees Docker's own disk (its images and named volumes): its root.</summary>
     public string DockerDir { get; set; } = "/";
 }

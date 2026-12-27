@@ -463,6 +463,86 @@ public sealed class StorageTests(AppFixture app)
     }
 
     [Fact]
+    public async Task The_conversation_caches_are_listed_with_what_else_grows_and_their_clean_up_asks_the_engine_and_a_3D_job_left_behind_is_a_leftover()
+    {
+        var kv = Directory.CreateTempSubdirectory("kv-").FullName;
+        try
+        {
+            var (llama, vllm, config, blender) = (Path.Combine(kv, "llamacpp"), Path.Combine(kv, "vllm"), Path.Combine(kv, "config"), Path.Combine(kv, "blender"));
+            Directory.CreateDirectory(config);
+            void Cache(string dir, string name, int days, int bytes)
+            {
+                var p = Path.Combine(dir, "model", name);
+                Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+                File.WriteAllBytes(p, new byte[bytes]);
+                File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddDays(-days));
+                File.SetLastAccessTimeUtc(p, DateTime.UtcNow.AddDays(-days));
+            }
+            Cache(llama, "old.bin", 10, 4000);
+            Cache(llama, "young.bin", 1, 1000);
+            Cache(vllm, "chunk.data", 5, 500);
+            var job = Path.Combine(blender, "in", "old-job");
+            Directory.CreateDirectory(job);
+            File.WriteAllBytes(Path.Combine(job, "scene.json"), new byte[40]);
+            Directory.SetLastWriteTimeUtc(job, DateTime.UtcNow.AddHours(-3));
+            await using var s = NewApp(new() { ["Storage:KvLlamaDir"] = llama, ["Storage:KvVllmDir"] = vllm, ["Engine:ConfigDir"] = config, ["Blender:Dir"] = blender });
+            var admin = await new TestBrowser(s.App).SignedInAsync("admin", AppFixture.AdminPassword);
+
+            // The page lists the places, the caches measured from the folders the app mounts read only.
+            var areas = (await admin.JsonAsync(await admin.GetAsync("/api/admin/storage?fresh=true"))).GetProperty("areas").EnumerateArray().ToList();
+            Assert.All(StorageAreas.Ids, id => Assert.Contains(areas, a => a.GetProperty("id").GetString() == id));
+            var kvArea = areas.Single(a => a.GetProperty("id").GetString() == "kv-llamacpp");
+            Assert.Equal(5000, kvArea.GetProperty("bytes").GetInt64());
+            Assert.Equal(2, kvArea.GetProperty("files").GetInt32());
+            Assert.Contains("kv-cache", kvArea.GetProperty("cleanups").EnumerateArray().Select(c => c.GetString()));
+            Assert.Equal(500, areas.Single(a => a.GetProperty("id").GetString() == "kv-vllm").GetProperty("bytes").GetInt64());
+            // What the app does not mount says so rather than a size.
+            Assert.Equal(JsonValueKind.Null, areas.Single(a => a.GetProperty("id").GetString() == "host:docker").GetProperty("bytes").ValueKind);
+
+            // The preview: only what was not used for the days asked, nothing yet removed.
+            var plan = await admin.JsonAsync(await admin.GetAsync("/api/admin/storage/cleanups/kv-cache?days=3"));
+            Assert.Equal(1, plan.GetProperty("count").GetInt64());
+            Assert.Equal(4000, plan.GetProperty("bytes").GetInt64());
+            Assert.Equal("model/old.bin", plan.GetProperty("items")[0].GetProperty("name").GetString());
+            // The run asks the engine (the app's mount is read only: its files are not the app's to delete) and is audited.
+            await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/storage/cleanups/kv-cache", new { days = 3 }));
+            var asked = await File.ReadAllTextAsync(Path.Combine(config, "kvpurge"));
+            Assert.Contains("days=3", asked, StringComparison.Ordinal);
+            Assert.StartsWith("id=", asked, StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(llama, "model", "old.bin")), "the app removes nothing itself");
+            var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit?take=20"))).EnumerateArray().ToList();
+            Assert.Contains(audit, e => e.GetProperty("action").GetString() == "storage.cleanup" && e.GetProperty("target").GetString() == "kv-cache");
+
+            // A 3D job left behind is a leftover like a Python one; the clean-up takes it and nothing else.
+            var orphans = await admin.JsonAsync(await admin.GetAsync("/api/admin/storage/cleanups/disk-orphans"));
+            Assert.Contains(orphans.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetString() == job && i.GetProperty("note").GetString()!.Contains("3D sandbox", StringComparison.Ordinal));
+            await StatusAssert.Is(HttpStatusCode.OK, await admin.PostAsync("/api/admin/storage/cleanups/disk-orphans", new { }));
+            Assert.False(Directory.Exists(job));
+            Assert.True(File.Exists(Path.Combine(llama, "model", "young.bin")));
+        }
+        finally
+        {
+            Directory.Delete(kv, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Every_volume_of_the_compose_file_is_a_place_the_storage_page_measures_or_one_it_says_it_leaves_out()
+    {
+        var compose = File.ReadAllLines(Path.Combine(AppFixture.PluginsPath, "..", "deploy", "docker-compose.yml"));
+        var volumes = compose.SkipWhile(l => l != "volumes:").Skip(1).TakeWhile(l => l.Length == 0 || l[0] == ' ' || l[0] == '#')
+            .Where(l => l.StartsWith("  ", StringComparison.Ordinal) && !l.StartsWith("   ", StringComparison.Ordinal) && !l.TrimStart().StartsWith('#') && l.TrimEnd().EndsWith(':'))
+            .Select(l => l.Trim().TrimEnd(':')).ToList();
+        Assert.True(volumes.Count > 20, "the volumes were read");
+        // Measured as folders (the app mounts them), as the databases, code index, metrics and logs, or left out with a reason.
+        string[] measured = ["sandbox", "plugin-runtime", "blender", "lean", "code-arena"];
+        var known = measured.Concat(StorageAreas.Exempt.Keys).Concat(StorageAreas.Hosted.Select(h => h.Volume)).ToHashSet(StringComparer.Ordinal);
+        Assert.All(volumes, v => Assert.Contains(v, known));
+        // Each exemption is a volume that is there (a stale one would hide a rename).
+        Assert.All(StorageAreas.Exempt.Keys.Concat(StorageAreas.Hosted.Select(h => h.Volume)), v => Assert.Contains(v, volumes));
+    }
+
+    [Fact]
     public async Task Without_the_backups_mounted_the_clean_up_says_why_and_does_not_run()
     {
         await using var s = NewApp();

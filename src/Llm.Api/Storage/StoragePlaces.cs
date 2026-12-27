@@ -112,7 +112,8 @@ public sealed class StorageCache(TimeProvider clock)
 /// downloads cut short, the sandbox's jobs left behind, and the backups (BACKUP_DIR, mounted at /backups).
 /// </summary>
 public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library, ModelDownloads downloads, EngineState engine, IServiceProvider services,
-    IOptions<EngineOptions> engineOptions, IOptions<StorageOptions> options, IOptionsMonitor<Chat.Tools.SandboxOptions> sandbox, StorageCache cache, TimeProvider clock)
+    IOptions<EngineOptions> engineOptions, IOptions<StorageOptions> options, IOptionsMonitor<Chat.Tools.SandboxOptions> sandbox, IOptionsMonitor<Chat.Tools.BlenderOptions> blender,
+    IOptionsMonitor<Lab.LeanOptions> lean, StorageCache cache, TimeProvider clock)
 {
     /// <summary>A sandbox job older than this is left behind (the sandbox itself clears them after 15 minutes while it runs).</summary>
     public static readonly TimeSpan JobLeftAfter = TimeSpan.FromHours(1);
@@ -123,6 +124,10 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
     ];
 
     public string LibraryDir => engineOptions.Value.LibraryDir;
+
+    /// <summary>The folders of the tools that run jobs (their jobs wait in in/, answer in out/ and are told to stop in cancel/), and what they are.</summary>
+    public IReadOnlyList<(string Dir, string Name)> JobDirs =>
+        [(sandbox.CurrentValue.Dir, "Python sandbox"), (blender.CurrentValue.Dir, "3D sandbox (Blender)"), (lean.CurrentValue.Dir, "proof checker (Lean)")];
 
     public async Task<LibraryReport> LibraryAsync(CancellationToken ct)
     {
@@ -223,16 +228,18 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
         var root = Path.GetFullPath(LibraryDir);
         var left = (await PartialsAsync(ct)).Where(p => p.Download is null)
             .Select(p => new Leftover(Path.Combine(root, p.Path), p.Bytes, p.Modified, "A download's part with no download to finish it")).ToList();
-        var jobs = sandbox.CurrentValue.Dir;
         var before = clock.GetUtcNow() - JobLeftAfter;
-        foreach (var sub in new[] { "in", "out", "cancel" })
+        foreach (var (jobs, tool) in JobDirs)
         {
-            foreach (var e in SafeEntries(Path.Combine(jobs, sub)))
+            foreach (var sub in new[] { "in", "out", "cancel" })
             {
-                if (e.LastWriteTimeUtc < before)
+                foreach (var e in SafeEntries(Path.Combine(jobs, sub)))
                 {
-                    left.Add(new Leftover(e.FullName, e is DirectoryInfo ? StorageCache.Measure(e.FullName) : ((FileInfo)e).Length, e.LastWriteTimeUtc,
-                        "A Python sandbox job left behind"));
+                    if (e.LastWriteTimeUtc < before)
+                    {
+                        left.Add(new Leftover(e.FullName, e is DirectoryInfo ? StorageCache.Measure(e.FullName) : ((FileInfo)e).Length, e.LastWriteTimeUtc,
+                            $"A job of the {tool} left behind"));
+                    }
                 }
             }
         }
@@ -244,9 +251,35 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
     {
         var full = Path.GetFullPath(path);
         var library = Path.GetFullPath(LibraryDir).TrimEnd('/') + "/";
-        var jobs = Path.GetFullPath(sandbox.CurrentValue.Dir).TrimEnd('/') + "/";
         return (full.StartsWith(library, StringComparison.Ordinal) && full.EndsWith(".part", StringComparison.Ordinal))
-            || (full.StartsWith(jobs, StringComparison.Ordinal) && full[jobs.Length..].Split('/') is [ "in" or "out" or "cancel", { Length: > 0 }]);
+            || JobDirs.Select(j => Path.GetFullPath(j.Dir).TrimEnd('/') + "/").Any(jobs => full.StartsWith(jobs, StringComparison.Ordinal) && full[jobs.Length..].Split('/') is [ "in" or "out" or "cancel", { Length: > 0 }]);
+    }
+
+    /// <summary>The files of a conversation-cache folder (the engines' KV tiers, mounted read only) not used for <paramref name="days"/> days; null days: all of them.</summary>
+    public IReadOnlyList<(string Path, long Bytes, DateTimeOffset Modified)> KvFiles(string dir, int? days, string pattern = "*")
+    {
+        if (!Directory.Exists(dir))
+        {
+            return [];
+        }
+        var cutoff = days is { } d ? clock.GetUtcNow() - TimeSpan.FromDays(d) : (DateTimeOffset?)null;
+        var found = new List<(string, long, DateTimeOffset)>();
+        try
+        {
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles(pattern, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                // Not used since the cutoff: neither written nor read (a restore reads a file and marks it used), as the engine's own pruning counts.
+                if (cutoff is null || (f.LastWriteTimeUtc < cutoff && f.LastAccessTimeUtc < cutoff))
+                {
+                    found.Add((f.FullName, f.Length, f.LastWriteTimeUtc));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // What could not be read is not counted; the area says the folder is unreadable.
+        }
+        return found;
     }
 
     public BackupReport Backups()
