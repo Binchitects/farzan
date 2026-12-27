@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mt-bench
+name: MT-Bench
+pack: preference
+status: convertible
+summary: 80 two-turn questions across 8 categories, scored 1-10 by an LLM judge.
+task_type: multi-turn chat, judged
+modality: text
+metric: mean GPT-4 single-answer grade (1-10) over turns
+tasks: 80
+dataset:
+  url: https://github.com/lm-sys/FastChat/tree/main/fastchat/llm_judge
+  licence: Apache-2.0
+  licence_from: FastChat repo (lm-sys/FastChat) and the 80-prompt copy HuggingFaceH4/mt_bench_prompts, both Apache-2.0
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/lm-sys/FastChat
+  upstream_licence: Apache-2.0
+  scorer: judge
+  missing: converter plus judge prompts
+needs:
+- judge
+notes: An ungated 80-row copy is at https://huggingface.co/datasets/HuggingFaceH4/mt_bench_prompts (Apache-2.0). Question
+  file location in the FastChat tree was not confirmed on the fetched page.
+sources:
+- https://github.com/lm-sys/FastChat/tree/main/fastchat/llm_judge
+- https://github.com/lm-sys/FastChat
+- https://huggingface.co/datasets/HuggingFaceH4/mt_bench_prompts
+checked: '2026-12-26'

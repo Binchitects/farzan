@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: vending-bench
+name: Vending-Bench
+pack: agents
+status: needs-harness
+summary: Long-horizon agent benchmark where a model runs a simulated vending machine business; Vending-Bench 2 from Andon
+  Labs only has its leaderboard and setup description public.
+task_type: long-term coherence agent simulation
+modality: text
+metric: final money balance
+tasks: null
+dataset:
+  url: https://arxiv.org/abs/2502.15840
+  licence: not stated
+  licence_from: arXiv paper page (no dataset licence)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  missing: agent-loop simulation environment (vending machine business, supplier emails, long context); not confirmed whether
+    the environment is public. The paper mentions an open-sourced inspect-ai extension; the Prosus Vending Bench (Apache 2.0
+    per a search result) was not checked.
+needs:
+- agent loop
+- long context
+notes: Epoch page shows only the Vending-Bench 2 leaderboard and does not say the data is private, so private is not claimed;
+  status is needs-harness until the Andon Labs page confirms the environment is private (then external-score-only).
+sources:
+- https://arxiv.org/abs/2502.15840
+- https://epoch.ai/benchmarks/vending-bench-2
+checked: '2026-12-26'

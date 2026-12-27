@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: charxiv
+name: CharXiv
+pack: vision
+status: needs-harness
+summary: 'Chart understanding over 1,000 validation charts from arXiv papers (5 questions each: 4 descriptive incl. 1 unanswerable,
+  1 reasoning), gradable locally.'
+task_type: chart question answering
+modality: multimodal
+metric: accuracy
+tasks: 5000
+dataset:
+  url: https://huggingface.co/datasets/princeton-nlp/CharXiv
+  licence: cc-by-sa-4.0
+  licence_from: HF dataset card (covers the questions; chart copyrights belong to the original authors)
+  download_bytes: 300000000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: 'image benchmark: needs a vision-model path and an image-aware converter (not text-only); answers are free text
+    so a judge scores them; images ship in images.zip. The test split is external-score-only (answers withheld).'
+needs:
+- vision model
+- judge
+notes: Only the val split (1,000 charts x 5 questions = 5,000) has answers and can be graded locally; the test split (1,323
+  charts) has descriptive_a*/reasoning_a set to None, so it is external-score-only. The earlier 2,323 figure was the total
+  chart count across splits. Download is about 300 MB (images.zip 141 MB, test.parquet 92 MB, val.parquet 67 MB), not 773
+  MB; the byte count is the sum of the rounded file sizes.
+sources:
+- https://huggingface.co/datasets/princeton-nlp/CharXiv
+- https://huggingface.co/api/datasets/princeton-nlp/CharXiv
+checked: '2026-12-26'

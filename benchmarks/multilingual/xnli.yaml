@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: xnli
+name: XNLI
+pack: multilingual
+status: runs
+summary: Cross-lingual natural language inference in 15 languages (entailment, neutral, contradiction).
+task_type: classification (NLI)
+modality: text
+metric: accuracy
+tasks: 75150
+dataset:
+  url: https://huggingface.co/datasets/facebook/xnli
+  licence: CC BY-NC 4.0 (non-commercial)
+  licence_from: upstream repo facebookresearch/XNLI LICENSE file (the HF card says 'More Information Needed')
+  download_bytes: 20000000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py xnli
+needs: []
+notes: '15 languages x 5,010 test = 75,150 test items (5,010 is per language; validation 2,490 per language). 3-way label.
+  Ungated and public. 1.85 GB figure was total file size incl. training data and is wrong for a bundle; a test-only bundle
+  is roughly 5-20 MB (en/test 308 KB; all_languages test 19.4 MB uncompressed). Arena bundle: 5000 tasks (5000 regex scoring)
+  , a fixed sample; made by `tools/public-benchmarks.py xnli`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/facebook/xnli
+- https://huggingface.co/datasets/facebook/xnli/raw/main/README.md
+- https://github.com/facebookresearch/XNLI
+- https://huggingface.co/api/datasets/facebook/xnli/tree/main/en
+checked: '2026-12-26'

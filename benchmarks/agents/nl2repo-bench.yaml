@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: nl2repo-bench
+name: NL2Repo-Bench
+pack: agents
+status: needs-harness
+summary: Coding agents get one natural-language requirements document (about 19k tokens) and an empty workspace, and must
+  build a whole installable Python library. The result is checked against the upstream project's own pytest suite. Even the
+  strongest agents score below 40% average test pass rate.
+task_type: long-horizon repository generation by an agent, graded by upstream pytest
+modality: text
+metric: average test pass rate; share of repositories fully passing
+tasks: 104
+dataset:
+  url: https://github.com/multimodal-art-projection/NL2RepoBench
+  licence: not stated
+  licence_from: GitHub repo page shows no licence; arXiv page lists only the paper's distribution licence
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://arxiv.org/abs/2512.12730
+  upstream_licence: not stated
+  scorer: code
+  missing: An agent loop that builds a repo over hundreds of steps in a container, plus a per-task Docker test environment
+    (Python 3.12). The reference harness uses OpenHands and Docker.
+needs:
+- agent loop
+- containers
+- sandbox
+- long context
+notes: Task data is in the repo's test_files directory, one folder per task. The repo page gives no data size. The 104-task
+  count comes from the repo page and the search summary of the paper; I did not read the paper itself. A Hugging Face comment
+  cites a 90.2% score, but it is unverified.
+sources:
+- https://arxiv.org/abs/2512.12730
+- https://github.com/multimodal-art-projection/NL2RepoBench
+- https://huggingface.co/papers/2512.12730
+checked: '2026-12-26'

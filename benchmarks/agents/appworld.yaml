@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: appworld
+name: AppWorld
+pack: agents
+status: needs-harness
+summary: Execution environment with 9 everyday apps, 457 APIs and about 100 simulated people; agents write interactive code
+  against the APIs.
+task_type: API coding agent
+modality: text
+metric: task goal completion, scenario goal completion
+tasks: null
+dataset:
+  url: https://github.com/StonyBrookNLP/appworld
+  licence: Apache-2.0
+  licence_from: GitHub README (protected data bundles must be redistributed encrypted)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: pip package, appworld install and download data steps, and a code-executing agent loop (Docker or Podman optional).
+needs:
+- sandbox
+- agent loop
+- containers
+notes: 'Task count per split not stated on the page (splits: train, dev, test_normal, test_challenge). Data is encrypted in
+  bundles.'
+sources:
+- https://github.com/StonyBrookNLP/appworld
+checked: '2026-12-26'

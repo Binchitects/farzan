@@ -84,7 +84,7 @@ public class PublicBenchmarkTests
                     Assert.False(BenchmarkScorers.Pattern("No idea.", t.Scorer).Passed, $"{t.Id}: a wrong answer passes");
                     break;
                 case "judge":
-                    Assert.Contains("reference", t.Scorer.Rubric, StringComparison.Ordinal);
+                    Assert.False(string.IsNullOrWhiteSpace(t.Scorer.Rubric), $"{t.Id}: the judge has no rubric");  // a set with an answer to match says "reference"; a behaviour set (refusals, grounding) says what is wanted
                     break;
                 default:
                     Assert.Equal("code", t.Scorer.Type); // run in the sandbox: BenchmarkRunTests

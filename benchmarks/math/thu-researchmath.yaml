@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: thu-researchmath
+name: THU-ResearchMath
+pack: math
+status: external-score-only
+summary: Tsinghua University's private set of 65 research-level mathematics problems, per one aggregator page. No public dataset,
+  paper or repository found. The only score listed is DeepSeek-V4.1-Flash-1214 at 65.7, taken from a DeepSeek model card on
+  Hugging Face (I did not open the card).
+task_type: research-level math problems
+modality: text
+metric: not stated (score reported as 65.7, likely accuracy/pass rate)
+tasks: 65
+dataset:
+  url: ''
+  licence: not stated
+  licence_from: not stated
+  download_bytes: null
+  gated: false
+  private: true
+harness: {}
+needs: []
+score:
+  cite: https://aireleasetracker.com/md/benchmark/thu-researchmath
+  reason: no public dataset
+notes: Only an aggregator page describes it; no primary Tsinghua source or Hugging Face/GitHub dataset page found. Task count
+  65 and private status are unverified beyond that page. Not to be confused with RealMath, ResearchMath-14K or EternalMath.
+sources:
+- https://aireleasetracker.com/md/benchmark/thu-researchmath
+checked: '2026-12-26'

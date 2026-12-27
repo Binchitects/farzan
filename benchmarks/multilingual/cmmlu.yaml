@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: cmmlu
+name: CMMLU
+pack: multilingual
+status: runs
+summary: Chinese MMLU-style benchmark with 67 subjects, 4-option multiple choice.
+task_type: multiple-choice QA (Chinese)
+modality: text
+metric: accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/lmlmcat/cmmlu
+  licence: cc-by-nc-4.0 (YAML metadata); card body text says CC BY-NC-SA 4.0, the card does not reconcile the two
+  licence_from: Hugging Face dataset card (README YAML)
+  download_bytes: 1090000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py cmmlu
+needs: []
+notes: 'Repo renamed: haonan-li/cmmlu now redirects to lmlmcat/cmmlu. Ungated, public. 67 subjects, 5 dev and 100+ test questions
+  each; the datasets-server cannot report row counts, so the task count stays null (the paper reportedly gives about 11.5k
+  test questions, unverified). Non-commercial. Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py
+  cmmlu`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/lmlmcat/cmmlu
+- https://huggingface.co/datasets/haonan-li/cmmlu
+- https://huggingface.co/api/datasets/haonan-li/cmmlu
+checked: '2026-12-26'

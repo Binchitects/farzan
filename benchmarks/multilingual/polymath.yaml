@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: polymath
+name: PolyMath
+pack: multilingual
+status: runs
+summary: Multilingual mathematical reasoning in 18 languages and 4 difficulty levels, 125 problems per level per language.
+task_type: math reasoning, final-answer
+modality: text
+metric: accuracy (with language-consistency variants)
+tasks: 9000
+dataset:
+  url: https://huggingface.co/datasets/Qwen/PolyMath
+  licence: not stated
+  licence_from: Hugging Face dataset card (no licence tag shown)
+  download_bytes: 3060000
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  converter: tools/public-benchmarks.py polymath
+needs:
+- judge
+notes: '500 problems per language x 18. No gating notice seen. Arena bundle: 5000 tasks (2960 exact, 2040 judge scoring) ,
+  a fixed sample; made by `tools/public-benchmarks.py polymath`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/Qwen/PolyMath
+checked: '2026-12-26'

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: livebench
+name: LiveBench
+pack: knowledge
+status: convertible
+summary: Contamination-limited, regularly refreshed benchmark with objective ground truth across reasoning, math, coding,
+  data analysis, language and instruction following.
+task_type: mixed, auto-graded
+modality: text
+metric: mean accuracy per category
+tasks: null
+dataset:
+  url: https://huggingface.co/livebench
+  licence: not stated
+  licence_from: Hugging Face org page and dataset cards show none
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: Converter not written; it must port the per-task graders (zebra_puzzle, web_of_lies, spatial and others) and bespoke
+    scoring for the other five categories.
+needs:
+- sandbox
+notes: 'Org has 6 category datasets (language, coding, math, reasoning, instruction_following, data_analysis), all last modified
+  2025-04-07, so the HF copy is stale against the rolling live release. Only the reasoning subset was measured: 200 rows,
+  88,219 B download; totals for the other categories are not known, so tasks and size are left null and should be reported
+  per category. Ungated, public, no licence on the cards.'
+sources:
+- https://huggingface.co/livebench
+- https://huggingface.co/datasets/livebench/reasoning
+- https://huggingface.co/api/datasets?author=livebench
+- https://datasets-server.huggingface.co/size?dataset=livebench/reasoning
+checked: '2026-12-26'

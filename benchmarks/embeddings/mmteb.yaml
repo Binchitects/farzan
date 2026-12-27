@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mmteb
+name: MMTEB (MTEB Multilingual)
+pack: embeddings
+status: needs-harness
+summary: Massive Multilingual Text Embedding Benchmark, large expansion of MTEB (arXiv 2502.13595), run through the mteb library.
+task_type: embedding evaluation (retrieval, classification, clustering, STS)
+modality: text
+metric: task-specific (nDCG@10, accuracy, V-measure, Spearman) averaged
+tasks: null
+dataset:
+  url: https://github.com/embeddings-benchmark/mteb
+  licence: Apache-2.0
+  licence_from: GitHub repository (code only; each task dataset has its own licence)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  missing: embedding-model harness using the mteb library
+needs:
+- gpu
+notes: Task and language counts not confirmed from the page I read. Datasets are fetched per task by the library; per-dataset
+  licences vary and were not checked.
+sources:
+- https://github.com/embeddings-benchmark/mteb
+checked: '2026-12-26'

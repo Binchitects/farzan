@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-bench-live
+name: SWE-bench-Live
+pack: agents
+status: needs-harness
+summary: Continuously updated issue-resolving benchmark; overlapping splits test (1,000), lite (300), verified (500), full
+  (1,888).
+task_type: repository-level issue fixing (SWE agent)
+modality: text
+metric: resolve rate (tests pass)
+tasks: 1888
+dataset:
+  url: https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 1230000000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: Needs per-instance containers, an agent loop and a sandbox to run the repo tests; no harness written.
+needs:
+- containers
+- agent loop
+- sandbox
+notes: Splits overlap, so the earlier 3,688 was a sum of overlapping splits. Distinct tasks are about 1,888 (full); the test
+  split alone is 1,000. Total storage is about 1.23 GB (earlier 240 MB was wrong). Ungated, public.
+sources:
+- https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live
+- https://huggingface.co/api/datasets/SWE-bench-Live/SWE-bench-Live
+checked: '2026-12-26'

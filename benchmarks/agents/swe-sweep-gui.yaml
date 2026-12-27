@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-sweep-gui
+name: 'SWE-sweep-GUI: Long-Horizon GUI Software Testing for Coding Agents'
+pack: agents
+status: needs-harness
+summary: 110 Linux desktop applications with 2,312 reference defect reports. The agent gets only the software and its user
+  manual, tests it for up to 6 hours, and submits an HTML defect report plus a coverage log. An evaluator scores reference
+  coverage K/G.
+task_type: GUI software testing and defect reporting
+modality: multimodal
+metric: reference defect coverage (K/G)
+tasks: 110
+dataset:
+  url: https://huggingface.co/datasets/Einsia/SWE-sweep-GUI
+  licence: 'component-specific-licenses: code and configuration MIT; benchmark text and data CC BY 4.0 (scope in LICENSING.md)'
+  licence_from: Hugging Face dataset card
+  download_bytes: 11695502087
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: a harness
+needs:
+- desktop
+- containers
+- agent loop
+- vision model
+- long context
+- judge
+notes: The card says the dataset is public and downloads without authentication. It lists 245 binary and archive assets. Each
+  task is an offline Linux desktop environment, so it needs a desktop and GUI agent harness.
+sources:
+- https://huggingface.co/datasets/Einsia/SWE-sweep-GUI
+- https://arxiv.org/pdf/2612.23840
+checked: '2026-12-26'

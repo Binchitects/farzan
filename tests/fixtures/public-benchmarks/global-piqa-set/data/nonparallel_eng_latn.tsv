@@ -1,0 +1,4 @@
+prompt	solution0	solution1	label	language	eng_translated0	eng_translated1	approx_cultural_score	llm_used	example_id	supplement
+To serve condiments at a BBQ,	use a waffle iron for the various condiments.	use a muffin tin for the various condiments.	1	eng_latn			1	0	group0123_ex000088_eng_latn_0_v1	{}
+To celebrate Christmas without room for a tree,	tape holiday lights to the wall in pattern of a tree.	tape holiday treats to the wall in pattern of a tree.	0	eng_latn			1	0	group0123_ex000012_eng_latn_0_v1	{}
+How do I make an ice cream sundae?	Add whipped cream, nuts, and chocolate on top of ice cream.	Add ice cream on top of whipped cream, nuts, and chocolate.	0	eng_latn			1	0	group0123_ex000022_eng_latn_0_v1	{}

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: chartqapro
+name: ChartQAPro
+pack: vision
+status: needs-harness
+summary: Harder chart QA over varied chart types, including dashboards and multi-chart inputs; 1,948 test rows (each row holds
+  a list of questions/answers for one chart image).
+task_type: chart question answering
+modality: multimodal
+metric: relaxed accuracy
+tasks: 1948
+dataset:
+  url: https://huggingface.co/datasets/ahmed-masry/ChartQAPro
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 193053989
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: 'image benchmark: needs a vision-model path and an image-aware converter (not text-only); tolerant numeric matching
+    needed for relaxed accuracy'
+needs:
+- vision model
+notes: Test split only, single parquet. Download 193,053,989 B (card download_size); stored size 386 MB. The 1,948 counts
+  rows (image/conversation items); each row's Question field is a sequence, so conversational rows may hold several turns
+  and the count of distinct questions can differ from 1,948.
+sources:
+- https://huggingface.co/datasets/ahmed-masry/ChartQAPro
+- https://huggingface.co/api/datasets/ahmed-masry/ChartQAPro
+checked: '2026-12-26'

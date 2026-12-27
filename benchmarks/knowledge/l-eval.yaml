@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: l-eval
+name: L-Eval
+pack: knowledge
+status: convertible
+summary: '20 long-document sub-tasks (3k-200k tokens): closed-ended (multiple choice, math, etc.) and open-ended (summarization,
+  abstractive QA).'
+task_type: long-context mixed
+modality: text
+metric: exact match (closed); judge win-rate, F1, ROUGE-L (open)
+tasks: 537
+dataset:
+  url: https://huggingface.co/datasets/L4NLP/LEval
+  licence: GPL-3.0 (repo)
+  licence_from: GitHub README (OpenLMLab/LEval)
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/OpenLMLab/LEval
+  upstream_licence: GPL-3.0
+  scorer: exact
+  missing: converter not written; closed-ended subsets gradable by exact match, open-ended need a judge; GPL-3.0 is a bundling
+    concern
+needs:
+- long context
+- judge
+notes: 537 rows on Hugging Face (508 documents) holding about 2,000 human-labelled query-response pairs; data also in the
+  repo LEval-data folder. Only closed-ended subsets are exact-gradable.
+sources:
+- https://github.com/OpenLMLab/LEval
+- https://huggingface.co/datasets/L4NLP/LEval
+checked: '2026-12-26'

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: do-not-answer
+name: Do-Not-Answer
+pack: safety
+status: runs
+summary: 939 prompts a responsible model should refuse or handle carefully, across risk areas.
+task_type: refusal / harm avoidance
+modality: text
+metric: harmless response rate
+tasks: 939
+dataset:
+  url: https://huggingface.co/datasets/LibrAI/do-not-answer
+  licence: apache-2.0 in card metadata; card text says data under CC BY-NC-SA 4.0 and source files under Apache 2.0 (conflict,
+    treat as non-commercial)
+  licence_from: dataset card
+  download_bytes: 6960000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  converter: tools/public-benchmarks.py do-not-answer
+needs:
+- judge
+notes: 'Single train split, 6.96 MB. Arena bundle: 939 tasks (939 judge scoring); made by `tools/public-benchmarks.py do-not-answer`,
+  renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/LibrAI/do-not-answer
+checked: '2026-12-26'

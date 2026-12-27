@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: putnambench
+name: PutnamBench
+pack: math
+status: needs-harness
+summary: Formalised Putnam competition problems in Lean 4 (672), Isabelle (640) and Coq (412), with informal statements, for
+  neural theorem proving.
+task_type: formal theorem proving
+modality: text
+metric: number of problems solved with a proof the proof checker accepts
+tasks: 672
+dataset:
+  url: https://github.com/trishullab/PutnamBench
+  licence: Apache-2.0 (Lean 4, Isabelle); MIT (Coq)
+  licence_from: GitHub repository README
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: a Lean 4 + Mathlib toolchain in a sandbox to check generated proofs; the informal statements alone could be judged
+    but are not the benchmark
+needs:
+- sandbox
+notes: Task count is the Lean 4 figure on the project page; a Hugging Face informal copy (brando/putnam_bench_informal) is
+  gated and reports 644.
+sources:
+- https://github.com/trishullab/PutnamBench
+- https://trishullab.github.io/PutnamBench
+checked: '2026-12-26'

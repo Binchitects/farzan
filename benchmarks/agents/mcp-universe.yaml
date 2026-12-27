@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mcp-universe
+name: MCP-Universe
+pack: agents
+status: needs-harness
+summary: 'Benchmark of LLMs on real MCP servers across six domains: web search, location navigation, browser automation, financial
+  analysis, repository management, 3D design.'
+task_type: MCP tool use on live data
+modality: text
+metric: success rate by evaluator
+tasks: null
+dataset:
+  url: https://github.com/SalesforceAIResearch/MCP-Universe
+  licence: Apache-2.0
+  licence_from: GitHub repository
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: Docker MCP servers, SerpAPI, Google Maps, GitHub and Notion keys, and Blender for the 3D domain.
+needs:
+- containers
+- agent loop
+- browser
+- sandbox
+notes: Task count not stated on the page. Hugging Face dataset page I tried returned 401, so not confirmed. Paper arXiv:2508.14704.
+sources:
+- https://github.com/SalesforceAIResearch/MCP-Universe
+checked: '2026-12-26'

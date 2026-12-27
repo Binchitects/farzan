@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: finqa
+name: FinQA
+pack: math
+status: runs
+summary: Numerical reasoning over financial report tables and text, with program-form answers.
+task_type: numeric financial QA
+modality: text
+metric: execution accuracy
+tasks: null
+dataset:
+  url: https://github.com/czyssrs/FinQA
+  licence: MIT
+  licence_from: GitHub repo
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  converter: tools/public-benchmarks.py finqa
+needs:
+- judge
+notes: 'HF ibm-research/finqa card is cc-by-4.0 but is only a 7.8 kB stub with viewer disabled; use the GitHub JSON files
+  (train/dev/test plus a private test). Arena bundle: 1147 tasks (1147 judge scoring); made by `tools/public-benchmarks.py
+  finqa`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://github.com/czyssrs/FinQA
+- https://huggingface.co/datasets/ibm-research/finqa
+checked: '2026-12-26'

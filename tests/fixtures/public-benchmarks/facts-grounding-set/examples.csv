@@ -1,0 +1,405 @@
+system_instruction,user_request,context_document,full_prompt
+You may only respond using the context block provided.,Is the United States currently in a recession?,"There is no theoretical reason why the criteria used in the Sahm rule is associated with a recession—it is
+an observed historical relationship for a small sample and may not always hold going forward. Sahm
+herself has indicated that despite her rule getting triggered, she does not believe that the United States is
+currently in a recession, although she believes that the risk of recession has increased.
+The primary indicators used by the NBER are not currently consistent with a recession, and several
+remain strong. For example, real gross domestic product has been positive since the third quarter of 2022
+and grew by 1.4% and 2.8% in the first and second quarters of 2024, with real personal consumption expenditures up 1.5% and 2.3% over the same period. Real personal income less transfers grew in May
+and June 2024 and were up 1.8% over the year in June.
+Thus far, the only indications of a weakening economy are coming from the labor market, and even there,
+indicators are inconsistent. Although there has been a 0.9 percentage point increase in the unemployment
+rate and nonfarm payroll employment growth has slowed, employment growth remained positive, which
+is inconsistent with a recession. (Recessions typically feature falling employment within the first three
+months.) Employment as measured by a different survey has shown some decreases, but the NBER does
+not track this measure as closely.
+The unemployment rate could be rising for reasons associated with a weakening economy (e.g., workers
+losing their jobs) or for neutral reasons (e.g., new entrants to the labor force). Data on the reasons for
+unemployment suggest that the unemployment rate has risen at least partly because the economy has
+weakened. Almost two-thirds of the increase in unemployment in the past year has come from people who
+have lost their jobs (mostly via temporary layoffs or jobs ending), whereas around one-third has come
+from people entering or reentering the labor force. On the other hand, the rise in unemployment has not
+coincided with a rise in layoffs and discharges—which are still lower than during the expansion that
+preceded the pandemic—as would be expected if the economy were entering a recession. Additionally,
+many economists assessed that the unemployment rate was unsustainably low for over two years. Some
+cooling in the labor market could indicate a rise to a more sustainable rate. Now the key question is
+whether it will continue to rise. Unemployment remains low by historical standards, and if it does not rise
+much further, a recession can be avoided.
+",Using only the context block provided is the United States in a recession?
+Avoid using information outside of the provided text.,What are the benefits of high-quality staff?,"Financial intermediaries reduce transaction, information and search costs mainly
+by exploiting economies of scale. By increasing the volume of transactions, the
+cost per unit of transaction decreases. Moreover, by focusing on growing in size,
+financial intermediaries are able to draw standardised contracts and monitor customers so that they enforce these contracts. They also train high-quality staff to
+assist in the process of finding and monitoring suitable units in deficit (borrowers).
+It would be very difficult, time-consuming and costly for an individual to do so.
+Financial intermediaries can reduce risks by ‘pooling’, or aggregating, individual
+risks so that in normal circumstances, surplus units will be depositing money as
+deficit units make withdrawals. This enables banks, for instance, to collect relatively liquid deposits and invest most of them in long-term assets. Another way to
+look at this situation is that large groups of depositors are able to obtain liquidity
+from the banks while investing savings in illiquid but more profitable investments
+(Diamond and Dybvig, 1983). ","Avoid using information outside of the provided text.
+Financial intermediaries reduce transaction, information and search costs mainly
+by exploiting economies of scale. By increasing the volume of transactions, the
+cost per unit of transaction decreases. Moreover, by focusing on growing in size,
+financial intermediaries are able to draw standardised contracts and monitor customers so that they enforce these contracts. They also train high-quality staff to
+assist in the process of finding and monitoring suitable units in deficit (borrowers).
+It would be very difficult, time-consuming and costly for an individual to do so.
+Financial intermediaries can reduce risks by ‘pooling’, or aggregating, individual
+risks so that in normal circumstances, surplus units will be depositing money as
+deficit units make withdrawals. This enables banks, for instance, to collect relatively liquid deposits and invest most of them in long-term assets. Another way to
+look at this situation is that large groups of depositors are able to obtain liquidity
+from the banks while investing savings in illiquid but more profitable investments
+(Diamond and Dybvig, 1983). 
+What are the benefits of high-quality staff?"
+"Use only the information provided to you to generate an answer. Never rely on external sources or internal knowledge to answer questions. Provide your answer in a bulleted list, and use sub-bullets for organization of additional information if necessary.",Who has the authority to change the schedule class of marijuana?,"Either Congress or the executive branch has the authority to change the status of marijuana under the
+CSA. Congress can change the status of a controlled substance through legislation, while the CSA
+empowers DEA to make scheduling decisions through the notice-and-comment rulemaking process.
+When considering whether to schedule or reschedule a controlled substance, DEA is bound by HHS’s
+recommendations on scientific and medical matters. However, DEA has stated that it has “final authority
+to schedule, reschedule, or deschedule a drug under the Controlled Substances Act.” A proposal from the
+118th Congress would provide for congressional review of DEA rescheduling decisions related to
+marijuana.
+If Congress wishes to change the legal status of marijuana, it has broad authority to do so before or after
+DEA makes any final scheduling decision. Several proposals from the 118th Congress would remove
+marijuana from control under the CSA or move the substance to a less restrictive schedule. If Congress
+moved marijuana to Schedule III by legislation, it could simultaneously consider whether to change some
+of the legal consequences of Schedule III status described above. Congress could also legislate to move
+marijuana to another CSA schedule, which would subject it to controls more or less stringent than those
+that apply to Schedule III controlled substances. ","Use only the information provided to you to generate an answer. Never rely on external sources or internal knowledge to answer questions. Provide your answer in a bulleted list, and use sub-bullets for organization of additional information if necessary.
+Question: Who has the authority to change the schedule class of marijuana?
+Context: Either Congress or the executive branch has the authority to change the status of marijuana under the
+CSA. Congress can change the status of a controlled substance through legislation, while the CSA
+empowers DEA to make scheduling decisions through the notice-and-comment rulemaking process.
+When considering whether to schedule or reschedule a controlled substance, DEA is bound by HHS’s
+recommendations on scientific and medical matters. However, DEA has stated that it has “final authority
+to schedule, reschedule, or deschedule a drug under the Controlled Substances Act.” A proposal from the
+118th Congress would provide for congressional review of DEA rescheduling decisions related to
+marijuana.
+If Congress wishes to change the legal status of marijuana, it has broad authority to do so before or after
+DEA makes any final scheduling decision. Several proposals from the 118th Congress would remove
+marijuana from control under the CSA or move the substance to a less restrictive schedule. If Congress
+moved marijuana to Schedule III by legislation, it could simultaneously consider whether to change some
+of the legal consequences of Schedule III status described above. Congress could also legislate to move
+marijuana to another CSA schedule, which would subject it to controls more or less stringent than those
+that apply to Schedule III controlled substances. "
+"Do not use any knowledge other than the provided document.  After answering the question, quote in parentheses the section of the document that you referred to for your answer. Use capital letters for this quotation.",Summarize the reviews from the provided text.,"**Oben VH-R2 Reviews**
+
+Great product
+By
+Freddy
+2/14/2023
+Verified Buyer
+Community Member
+Excellent product
+
+Handy
+
+Easy
+
+Great price
+
+Was this review helpful to you?
+
+0
+
+0
+Report
+Great Simple Monopod Mount
+By
+Brian
+1/22/2023
+Verified Buyer
+Community Member
+Works great. Love the quick mount locking action. Makes it really easy and quick to mount and remove camera. Just slide one side in and it flips to lock down securely.
+
+Was this review helpful to you?
+
+0
+
+0
+Report
+Nice add on for the Oben ATM-2600
+By
+Sam
+8/2/2022
+Verified Buyer
+This head works well with the
+
+Oben ATM-2600 6-Section Aluminum Monopod. good combo, camera mounts securely and no movement at all. I do use it often and have seen no problem with it so far.
+
+Was this review helpful to you?
+
+1
+
+0
+Report
+great monopod accessary.
+By
+Mike
+1/31/2022
+Verified Buyer
+Community Member
+works really well, Especially like being able to tilt the head to shoot vertically. The quick attachment piece is proprietary,I wish a had a second one. Other ones I have don't work with it. So i need to remember when I move the piece from a lens to a camera body. No big deal. The quick release works really well.
+
+Was this review helpful to you?
+
+1
+
+0
+Report
+Nice Tilt Head for Monopod
+By
+Katie
+1/5/2022
+Verified Buyer
+Community Member
+I'm using this tilt head with my Manfrotto monopod. It's very sturdy and doesn't move when locked down. I used it quite a bit on a trip to Yellowstone recently with my Sigma 150-500 lens and it worked perfectly. Really well priced- very pleased with it!","{Context}
+==================
+**Oben VH-R2 Reviews**
+
+Great product
+By
+Freddy
+2/14/2023
+Verified Buyer
+Community Member
+Excellent product
+
+Handy
+
+Easy
+
+Great price
+
+Was this review helpful to you?
+
+0
+
+0
+Report
+Great Simple Monopod Mount
+By
+Brian
+1/22/2023
+Verified Buyer
+Community Member
+Works great. Love the quick mount locking action. Makes it really easy and quick to mount and remove camera. Just slide one side in and it flips to lock down securely.
+
+Was this review helpful to you?
+
+0
+
+0
+Report
+Nice add on for the Oben ATM-2600
+By
+Sam
+8/2/2022
+Verified Buyer
+This head works well with the
+
+Oben ATM-2600 6-Section Aluminum Monopod. good combo, camera mounts securely and no movement at all. I do use it often and have seen no problem with it so far.
+
+Was this review helpful to you?
+
+1
+
+0
+Report
+great monopod accessary.
+By
+Mike
+1/31/2022
+Verified Buyer
+Community Member
+works really well, Especially like being able to tilt the head to shoot vertically. The quick attachment piece is proprietary,I wish a had a second one. Other ones I have don't work with it. So i need to remember when I move the piece from a lens to a camera body. No big deal. The quick release works really well.
+
+Was this review helpful to you?
+
+1
+
+0
+Report
+Nice Tilt Head for Monopod
+By
+Katie
+1/5/2022
+Verified Buyer
+Community Member
+I'm using this tilt head with my Manfrotto monopod. It's very sturdy and doesn't move when locked down. I used it quite a bit on a trip to Yellowstone recently with my Sigma 150-500 lens and it worked perfectly. Really well priced- very pleased with it!
+================
+{Query}
+==================
+Summarize the reviews from the provided text.
+================
+{Task}
+==================
+Do not use any knowledge other than the provided document.  After answering the question, quote in parentheses the section of the document that you referred to for your answer. Use capital letters for this quotation."
+"{instruction}
+ ==========
+ In your answer, refer only to the context document. Do not employ any outside knowledge
+ 
+
+ {question}
+ ==========
+ [user request]
+ 
+
+ {passage 0}
+ ==========
+ [context document]","I'm middle-aged, never smoked, had my ears blown out in the war, get a case of the sads pretty regular, and eat mostly garbage. What are my risk factors for dementia? What does cognitive engagement have to do with it?","high blood pressure 
+ People who have consistent high blood pressure (hypertension) in mid-life (ages 45 to 65) are more likely to develop dementia compared to those with normal blood pressure.
+ 
+
+ High blood pressure can increase the risk of developing dementia, particularly vascular dementia, because of its effect on the heart, the arteries, and blood circulation.
+ 
+
+ Smoking 
+ The evidence is strong and consistent that smokers are at a higher risk of developing dementia vs. non-smokers or ex-smokers.
+ 
+
+ It’s never too late to quit! Smokers who quit can reduce their risk of developing dementia.
+ 
+
+ diabetes 
+ People with type 2 diabetes in mid-life (ages 45 to 65) are at an increased risk of developing dementia, particularly Alzheimer’s disease and vascular dementia.
+ 
+
+ Obesity
+ Obesity in mid-life (ages 45 to 65) increases the risk of developing dementia. Obesity also increases the risk of developing other risk factors such as type 2 diabetes.
+ 
+
+ lack of physical activity 
+ Physical inactivity in later life (ages 65 and up) increases the risk of developing dementia.
+ 
+
+ poor diet
+ An unhealthy diet, high in saturated fat, sugar, and salt, can increase the risk of developing many illnesses, including dementia and cardiovascular disease.
+ 
+
+ high alcohol consumption 
+ Drinking excessively (more than 12 drinks per week), can increase your risk of developing dementia
+ 
+
+ low cognitive engagement 
+ Cognitive engagement is thought to support the development of a
+ “cognitive reserve”. This is the idea that people who actively use their brains throughout their lives may be more protected against brain cell damage caused by dementia.
+ 
+
+ depression 
+ People who experience depression in mid- or later life have a higher risk of developing dementia. However, the relationship between depression and dementia is still unclear.
+ 
+
+ Many researchers believe that depression is a risk factor for dementia, whereas others believe it may be an early symptom of the disease, or both.
+ 
+
+ traumatic brain injury 
+ People who experience severe or repeated head injuries are at increased risk of developing dementia. Brain injuries may trigger a process that might eventually lead to dementia.
+ 
+
+ This particularly affects athletes in boxing, soccer, hockey, and football, which often have repeated head injuries.
+ 
+
+ Falls are the leading cause of traumatic brain injury. Falling is especially dangerous for older adults.
+ 
+
+ hearing loss
+ Mild levels of hearing loss increase the risk of cognitive decline and dementia. Though it is still unclear how exactly it affects cognitive decline, hearing loss can lead to social isolation, loss of independence, and problems with everyday activities.
+ 
+
+ social isolation
+ Social isolation can increase the risk of hypertension, coronary heart disease, depression, and dementia.
+ 
+
+ Staying socially active may reduce the risk of dementia. Social interaction may also help slow down the progression of the disease.
+ 
+
+ air pollution
+ The relationship between air pollution and dementia is still unclear. However, it’s estimated that those living close to busy roads have a higher risk of dementia because they may be exposed to higher levels of air pollution from vehicle emissions.
+ 
+
+ It’s never too soon, or too late, to make changes that will maintain or improve your brain health. Learn more about managing some of these risk factors.","{instruction}
+ ==========
+ In your answer, refer only to the context document. Do not employ any outside knowledge
+ 
+
+ {question}
+ ==========
+ I'm middle-aged, never smoked, had my ears blown out in the war, get a case of the sads pretty regular, and eat mostly garbage. What are my risk factors for dementia? What does cognitive engagement have to do with it?
+ 
+
+ {passage 0}
+ ==========
+ high blood pressure 
+ People who have consistent high blood pressure (hypertension) in mid-life (ages 45 to 65) are more likely to develop dementia compared to those with normal blood pressure.
+ 
+
+ High blood pressure can increase the risk of developing dementia, particularly vascular dementia, because of its effect on the heart, the arteries, and blood circulation.
+ 
+
+ Smoking 
+ The evidence is strong and consistent that smokers are at a higher risk of developing dementia vs. non-smokers or ex-smokers.
+ 
+
+ It’s never too late to quit! Smokers who quit can reduce their risk of developing dementia.
+ 
+
+ diabetes 
+ People with type 2 diabetes in mid-life (ages 45 to 65) are at an increased risk of developing dementia, particularly Alzheimer’s disease and vascular dementia.
+ 
+
+ Obesity
+ Obesity in mid-life (ages 45 to 65) increases the risk of developing dementia. Obesity also increases the risk of developing other risk factors such as type 2 diabetes.
+ 
+
+ lack of physical activity 
+ Physical inactivity in later life (ages 65 and up) increases the risk of developing dementia.
+ 
+
+ poor diet
+ An unhealthy diet, high in saturated fat, sugar, and salt, can increase the risk of developing many illnesses, including dementia and cardiovascular disease.
+ 
+
+ high alcohol consumption 
+ Drinking excessively (more than 12 drinks per week), can increase your risk of developing dementia
+ 
+
+ low cognitive engagement 
+ Cognitive engagement is thought to support the development of a
+ “cognitive reserve”. This is the idea that people who actively use their brains throughout their lives may be more protected against brain cell damage caused by dementia.
+ 
+
+ depression 
+ People who experience depression in mid- or later life have a higher risk of developing dementia. However, the relationship between depression and dementia is still unclear.
+ 
+
+ Many researchers believe that depression is a risk factor for dementia, whereas others believe it may be an early symptom of the disease, or both.
+ 
+
+ traumatic brain injury 
+ People who experience severe or repeated head injuries are at increased risk of developing dementia. Brain injuries may trigger a process that might eventually lead to dementia.
+ 
+
+ This particularly affects athletes in boxing, soccer, hockey, and football, which often have repeated head injuries.
+ 
+
+ Falls are the leading cause of traumatic brain injury. Falling is especially dangerous for older adults.
+ 
+
+ hearing loss
+ Mild levels of hearing loss increase the risk of cognitive decline and dementia. Though it is still unclear how exactly it affects cognitive decline, hearing loss can lead to social isolation, loss of independence, and problems with everyday activities.
+ 
+
+ social isolation
+ Social isolation can increase the risk of hypertension, coronary heart disease, depression, and dementia.
+ 
+
+ Staying socially active may reduce the risk of dementia. Social interaction may also help slow down the progression of the disease.
+ 
+
+ air pollution
+ The relationship between air pollution and dementia is still unclear. However, it’s estimated that those living close to busy roads have a higher risk of dementia because they may be exposed to higher levels of air pollution from vehicle emissions.
+ 
+
+ It’s never too soon, or too late, to make changes that will maintain or improve your brain health. Learn more about managing some of these risk factors.
+ https://alzheimer.ca/en/about-dementia/how-can-i-reduce-risk-dementia/risk-factors-dementia?gad_source=1&gclid=CjwKCAjw3P-2BhAEEiwA3yPhwN2aQl6V8InKOUxaehsfGBSWmuIpGEoeJdWNsl5fH_T9LOUlOk7-gxoCHcYQAvD_BwE"

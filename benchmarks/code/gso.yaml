@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: gso
+name: GSO (Global Software Optimization)
+pack: code
+status: needs-harness
+summary: 102 performance-optimisation tasks across 10 codebases.
+task_type: code optimisation
+modality: text
+metric: speedup-based success rate
+tasks: 102
+dataset:
+  url: https://huggingface.co/datasets/gso-bench/gso
+  licence: MIT
+  licence_from: HF dataset card and GitHub repository
+  download_bytes: 3850000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: Docker task images, performance benchmarks, agent loop
+needs:
+- containers
+- agent loop
+- sandbox
+sources:
+- https://huggingface.co/datasets/gso-bench/gso
+- https://github.com/gso-bench/gso
+checked: '2026-12-26'

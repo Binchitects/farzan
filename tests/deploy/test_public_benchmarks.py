@@ -33,6 +33,52 @@ CASES = {
     "simpleqa": ("simple_qa_test_set.csv", {}), "omni-math": ("omni-math-set", {}),
     "humaneval-plus": ("humaneval-plus.jsonl", {}), "mbpp-plus": ("mbpp-plus.json", {}), "global-mmlu": ("global-mmlu-lite", {}),
     "mmmlu": ("mmmlu", {}), "wmdp": ("wmdp-set", {}), "bbq": ("bbq-set", {}),
+    "arc-agi": ("arc-agi-set", {}), "xstest": ("xstest-set", {}), "longbench-v2": ("longbench-set", {}),
+    "hmmt-nov-2025": ("hmmt-nov-2025-set", {}),
+    "brumo-2025": ("brumo-2025-set", {}),
+    "aime-2026": ("aime-2026-set", {}),
+    "hmmt-feb-2026": ("hmmt-feb-2026-set", {}),
+    "cmimc-2025": ("cmimc-2025-set", {}),
+    "matharena-apex-shortlist": ("matharena-apex-shortlist-set", {}),
+    "amo-bench": ("amo-bench-set", {}),
+    "imo-proofbench": ("imo-proofbench-set", {}),
+    "imo-answerbench": ("imo-answerbench-set", {}),
+    "beyond-aime": ("beyond-aime-set", {}),
+    "math-perturb": ("math-perturb-set", {}),
+    "olymmath": ("olymmath-set", {}),
+    "polymath": ("polymath-set", {"licence": "not stated"}),
+    "cruxeval": ("cruxeval-set", {}),
+    "bbh": ("bbh-set", {"licence": "MIT"}),
+    "financebench": ("financebench-set", {}),
+    "finqa": ("finqa-set", {}),
+    "jailbreakbench": ("jailbreakbench-set", {}),
+    "cmmlu": ("cmmlu-set", {}),
+    "ceval": ("ceval-set", {}),
+    "jmmlu": ("jmmlu-set", {}),
+    "kmmlu": ("kmmlu-set", {}),
+    "afrimmlu": ("afrimmlu-set", {}),
+    "medxpertqa-text": ("medxpertqa-text-set", {}),
+    "or-bench": ("or-bench-set", {}),
+    "include-base-44": ("include-base-44-set", {}),
+    "do-not-answer": ("do-not-answer-set", {}),
+    "musr": ("musr-set", {}),
+    "cti-bench": ("cti-bench-set", {}),
+    "drop": ("drop-set", {}),
+    "mmlu-cf": ("mmlu-cf-set", {}),
+    "medqa-usmle": ("medqa-usmle-set", {}),
+    "facts-grounding": ("facts-grounding-set", {}),
+    "seaexam": ("seaexam-set", {}),
+    "halueval": ("halueval-set", {}),
+    "medmcqa": ("medmcqa-set", {}),
+    "pubmedqa": ("pubmedqa-set", {}),
+    "mmlu-prox": ("mmlu-prox-set", {}),
+    "belebele": ("belebele-set", {}),
+    "global-piqa": ("global-piqa-set", {}),
+    "xnli": ("xnli-set", {}),
+    "followbench": ("followbench-set", {}),
+    "multi-if": ("multi-if-set", {}),
+    "supergpqa": ("supergpqa-set", {}),
+    "bbeh": ("bbeh-set", {}),
 }
 WRONG = "No idea."
 
@@ -80,7 +126,7 @@ class PublicBenchmarks(unittest.TestCase):
                     graded += 1
                     self.assertTrue(grade(s, refs[t["id"]]), f"{t['id']}: the right answer fails")
                     self.assertFalse(grade(s, WRONG), f"{t['id']}: a wrong answer passes")
-                self.assertTrue(graded or kind in ("humaneval", "mbpp", "humaneval-plus", "mbpp-plus", "simpleqa", "omni-math"), kind)
+                self.assertTrue(graded or all(t["scorer"]["type"] in ("code", "judge") for t in tasks), kind)  # code and judged tasks are run by Arena, not here
 
     def test_judged_sets_say_what_the_judge_compares_with(self):
         for kind in ("simpleqa", "omni-math"):

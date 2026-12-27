@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: matharena-apex-shortlist
+name: MathArena Apex Shortlist 2025
+pack: math
+status: runs
+summary: 47 hard 2025 competition problems on which strong models scored about 50%; final answers.
+task_type: hard competition math, final answer
+modality: text
+metric: accuracy (answer equivalence)
+tasks: 47
+dataset:
+  url: https://huggingface.co/datasets/MathArena/apex-shortlist
+  licence: CC BY-NC-SA 4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 19024
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  converter: tools/public-benchmarks.py matharena-apex-shortlist
+needs:
+- judge
+notes: 'Related set MathArena/apex_2025 has 12 problems, same licence. Arena bundle: 47 tasks (31 exact, 16 judge scoring);
+  made by `tools/public-benchmarks.py matharena-apex-shortlist`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/MathArena/apex-shortlist/blob/main/README.md
+checked: '2026-12-26'

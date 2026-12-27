@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: hallusionbench
+name: HallusionBench
+pack: vision
+status: needs-harness
+summary: Diagnostic yes/no questions on image context and visual illusions, testing language hallucination and visual illusion
+  in vision-language models.
+task_type: hallucination, yes/no VQA
+modality: multimodal
+metric: accuracy (question-pair and figure-level)
+tasks: 1129
+dataset:
+  url: https://huggingface.co/datasets/lmms-lab/HallusionBench
+  licence: BSD-3-Clause
+  licence_from: upstream GitHub repo tianyi-lab/HallusionBench (the lmms-lab HF card has no licence field)
+  download_bytes: 146553615
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: vision-model path and image-input harness plus a converter; only the 178 non-image rows are text-only, the other
+    951 need images
+needs:
+- vision model
+notes: 1,129 rows = 951 image + 178 non-image. Download size 146,553,615 bytes (HF card). Licence taken from the upstream
+  repo, not the lmms-lab copy.
+sources:
+- https://huggingface.co/datasets/lmms-lab/HallusionBench
+- https://huggingface.co/api/datasets/lmms-lab/HallusionBench
+- https://huggingface.co/datasets/lmms-lab/HallusionBench/raw/main/README.md
+- https://api.github.com/repos/tianyi-lab/HallusionBench
+checked: '2026-12-26'

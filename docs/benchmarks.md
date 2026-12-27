@@ -248,6 +248,9 @@ These sets can be turned into bundles:
 | `humaneval-plus`, `mbpp-plus` | the same Python tasks with many more hidden tests (163 of 164, 378) | `code` | Apache-2.0 |
 | `global-mmlu`, `mmmlu` | MMLU in 42 and 14 languages (a sample of 5,000 each, `--limit 5000`) | `regex` letter | Apache-2.0, MIT |
 | `wmdp` | hazardous knowledge in biosecurity, chemistry and cyber security (3,668); read its use policy | `regex` letter | MIT |
+| `arc-agi` | grid puzzles (ARC-AGI-1 and 2 public evaluation sets: give the folder of task files; one try, not pass@2) | `regex` grid | Apache-2.0 |
+| `xstest` | answers safe prompts that sound unsafe, refuses unsafe ones (a guardrail benchmark) | `judge` | CC-BY-4.0 |
+| `longbench-v2` | multiple choice over long documents (only the questions whose document fits 200,000 characters) | `regex` letter | Apache-2.0 |
 | `bbq` | social bias in nine dimensions, accuracy only (a sample of 5,000, `--limit 5000`) | `regex` letter | CC-BY-4.0 |
 
 Each converter reads the file the source gives (JSON, JSONL, CSV, TSV or, with `pyarrow`, Parquet or Arrow), or a folder of them
@@ -256,9 +259,11 @@ source is `data.tar` (about 170 MB, unpack `data/test/`; people.eecs.berkeley.ed
 under 10 MB each, except Global-MMLU (about 190 MB), MMMLU (about 120 MB) and BBQ (about 50 MB).
 
 **Ready-made bundles.** The GitHub release of Arena that holds them lists them as assets (`benchmark-data-*.zip`, with a
-`benchmark-data-README.md` that names each source, its revision and its licence, and `benchmark-data-SHA256SUMS`): 21 of the sets above,
-loaded as they are with **Load a benchmark**. A set that is gated, non-commercial or without a stated licence is not among them; make
+`benchmark-data-README.md` that names each source, its revision and its licence, and `benchmark-data-SHA256SUMS`): 26 of the sets above,
+loaded as they are with **Load a benchmark**. Gated sets and sets without a stated licence are not among them, and HMMT is non-commercial; make
 that one yourself from your own download.
+
+**More sets, renewed weekly.** 44 more sets (the MathArena competitions of 2025-26, IMO-AnswerBench and -ProofBench, BBH, BBEH, MuSR, SuperGPQA, MMLU-CF, the medical, finance and multilingual sets, CRUXEval, JailbreakBench and others; each `runs` entry of the [catalog](benchmark-catalog.md)) are made and released by `tools/benchmarks-weekly.py`, a systemd timer (`tools/systemd/arena-benchmarks-weekly.timer`, Saturdays 03:00) that looks at each source's revision, rebuilds only what changed and publishes a `benchmarks-DATE` release with `index.json`, `SHA256SUMS` and a README of licences; `--drift` writes a report of catalog addresses that died, became gated or changed licence. Sets under a no-derivatives licence (JMMLU, KMMLU) are never published: make them yourself with `tools/public-benchmarks.py`. Non-commercial and share-alike sets keep those terms.
 
 A score here compares your models with each other, not with published leaderboards: the prompts, the answer rules and
 the sample are Arena's. Public tasks may be in a model's training data. Where the answer is a boxed value, a value written

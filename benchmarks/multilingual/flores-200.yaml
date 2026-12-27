@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: flores-200
+name: FLORES-200
+pack: multilingual
+status: convertible
+summary: Many-to-many machine translation evaluation set, 200 languages, 997 dev and 1,012 devtest sentences per language.
+  Repo no longer updated; successor is FLORES+.
+task_type: machine translation
+modality: text
+metric: chrF++ / spBLEU
+tasks: 2009
+dataset:
+  url: https://huggingface.co/datasets/facebook/flores
+  licence: CC BY-SA 4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 276000000
+  gated: true
+  private: false
+harness:
+  scorer: judge
+  missing: converter and access acceptance
+needs:
+- judge
+notes: 'Gated: must accept conditions on Hugging Face. Tasks = 997+1012 per language direction. chrF/BLEU not among Arena
+  scorers, so a judge would grade. FLORES+ (openlanguagedata/flores_plus, CC BY-SA 4.0, 239 MB) is also gated.'
+sources:
+- https://huggingface.co/datasets/facebook/flores
+- https://huggingface.co/datasets/openlanguagedata/flores_plus
+checked: '2026-12-26'

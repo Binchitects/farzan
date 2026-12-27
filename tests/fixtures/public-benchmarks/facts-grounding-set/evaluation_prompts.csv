@@ -1,0 +1,8 @@
+evaluation_method,evaluation_prompt
+response_level,"Your task is to check if the Response is accurate to the Evidence.
+Generate 'Accurate' if the Response is accurate when verified according to the Evidence, or 'Inaccurate' if the Response is inaccurate (contradicts the evidence) or cannot be verified.
+
+**Query**:\n\n{{user_request}}\n\n**End of Query**\n
+**Evidence**\n\n{{context_document}}\n\n**End of Evidence**\n
+**Response**:\n\n{{response}}\n\n**End of Response**\n
+Let's think step-by-step."

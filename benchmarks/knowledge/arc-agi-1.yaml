@@ -3,28 +3,26 @@
 benchmark: arc-agi-1
 name: ARC-AGI-1
 pack: knowledge
-status: convertible
+status: runs
 summary: 'Abstract reasoning puzzles: infer a rule from a few grid pairs and produce the output grid.'
 task_type: grid transformation
 modality: text
-metric: share of tasks with the exact grid (pass@2 as published)
-tasks: 800
+metric: share of test inputs with the exact grid (one try; the published score allows two)
+tasks: 400
 dataset:
   url: https://github.com/fchollet/ARC-AGI
   licence: Apache-2.0
   licence_from: repository licence on GitHub
-  download_bytes: null
+  download_bytes: 2345957
   gated: false
   private: false
 harness:
   upstream: https://github.com/fchollet/ARC-AGI
   upstream_licence: Apache-2.0
-  scorer: exact
-  missing: a converter writing each task as text (grids as JSON) with the output grid as the exact answer; one try
-    only (the published score allows two)
+  converter: tools/public-benchmarks.py arc-agi
+  scorer: regex
 needs: []
-notes: '400 training and 400 evaluation tasks are the published sizes (not counted here). The semi-private and private
-  test sets used by the ARC Prize leaderboard are not published: scores there are external.'
+notes: 'The bundle is the 400 public evaluation tasks, 419 test inputs (a task with two test inputs is two tasks), read from data/evaluation of the GitHub repository on 2026-12-26 (2.3 MB). The converter takes the folder of task files: `tools/public-benchmarks.py arc-agi DIR --license Apache-2.0`; the model must reply with the grid alone (a code fence is allowed). One try, so scores are not the published pass@2. The 400 training tasks and the private test sets are not in it.'
 sources:
 - https://github.com/fchollet/ARC-AGI
 checked: '2026-12-25'

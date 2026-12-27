@@ -1,0 +1,4 @@
+question,answer,A,B,C,D,Category,Human Accuracy
+Synthetic question 0: pick option B or the option the answer column names.,2,option A0,option B0,option C0,option D0,Accounting,0.0
+Synthetic question 1: pick option B or the option the answer column names.,1,option A1,option B1,option C1,option D1,Accounting,0.0
+Synthetic question 2: pick option B or the option the answer column names.,1,option A2,option B2,option C2,option D2,Accounting,0.0

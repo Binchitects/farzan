@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: webvoyager
+name: WebVoyager
+pack: agents
+status: needs-harness
+summary: 643 tasks over 15 live websites plus 90 GAIA web tasks, with brief reference answers.
+task_type: end-to-end web navigation
+modality: multimodal
+metric: task success rate (GPT-4V or human judged)
+tasks: 643
+dataset:
+  url: https://github.com/MinorJerry/WebVoyager
+  licence: Apache-2.0
+  licence_from: GitHub repository
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: Selenium browser environment, screenshot-capable model, and a judge; some tasks are time-sensitive and need date
+    edits.
+needs:
+- browser
+- vision model
+- agent loop
+- judge
+notes: 'Task files: data/WebVoyager_data.jsonl, reference_answer.json, GAIA_web.jsonl (90).'
+sources:
+- https://github.com/MinorJerry/WebVoyager
+checked: '2026-12-26'

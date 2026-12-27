@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mathverse
+name: MathVerse
+pack: vision
+status: convertible
+summary: Visual math problems in several versions with varying amounts of information in the diagram versus the text.
+task_type: visual math
+modality: multimodal
+metric: accuracy
+tasks: 4728
+dataset:
+  url: https://huggingface.co/datasets/AI4Math/MathVerse
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 1080633608
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: converter plus vision-model path; the official score uses a judge to extract answers
+needs:
+- vision model
+- judge
+notes: testmini 3,940 plus testmini_text_only 788; the text-only split could run on a text model with exact/judge scoring.
+  4,728 is the sum of both splits.
+sources:
+- https://huggingface.co/datasets/AI4Math/MathVerse
+- https://huggingface.co/api/datasets/AI4Math/MathVerse
+checked: '2026-12-26'

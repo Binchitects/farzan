@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: kmmlu
+name: KMMLU
+pack: multilingual
+status: runs
+summary: Korean expert-level multiple-choice exam questions across 45 subjects.
+task_type: multiple-choice QA (Korean)
+modality: text
+metric: accuracy
+tasks: 35030
+dataset:
+  url: https://huggingface.co/datasets/HAERAE-HUB/KMMLU
+  licence: CC-BY-ND-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 70700000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py kmmlu
+needs: []
+notes: 'Test 35,030; train 208,522; validation 225. No-derivatives licence may restrict converted bundles; check before redistributing.
+  Arena bundle: 5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py kmmlu`, renewed weekly
+  by tools/benchmarks-weekly.py. Not published as a release asset (no-derivatives licence): make it yourself.'
+sources:
+- https://huggingface.co/datasets/HAERAE-HUB/KMMLU
+checked: '2026-12-26'

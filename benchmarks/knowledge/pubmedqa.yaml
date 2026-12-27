@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: pubmedqa
+name: PubMedQA
+pack: knowledge
+status: runs
+summary: Yes/no/maybe answers to biomedical research questions from PubMed abstracts.
+task_type: yes/no/maybe QA with context
+modality: text
+metric: accuracy
+tasks: 1000
+dataset:
+  url: https://huggingface.co/datasets/qiaojin/PubMedQA
+  licence: MIT
+  licence_from: dataset card
+  download_bytes: 301000000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py pubmedqa
+needs: []
+notes: 'Total download 301 MB covers all configs (artificial 211k, unlabeled 61.2k, labeled 1k); labeled alone is much smaller
+  (size not shown). Arena bundle: 1000 tasks (1000 regex scoring); made by `tools/public-benchmarks.py pubmedqa`, renewed
+  weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/qiaojin/PubMedQA
+checked: '2026-12-26'

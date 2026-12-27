@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mcp-atlas
+name: MCP Atlas
+pack: agents
+status: needs-harness
+summary: Public release of 500 sample tasks, each needing 3-6 tool calls across multiple MCP servers; full benchmark covers
+  36 servers and 220 tools.
+task_type: MCP multi-tool tasks
+modality: text
+metric: claim-based task score
+tasks: 500
+dataset:
+  url: https://huggingface.co/datasets/ScaleAI/mcp-atlas
+  licence: CC-BY-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 15600000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: The released eval harness and live MCP servers for the tools used.
+needs:
+- agent loop
+- containers
+- judge
+notes: A subset of the full private benchmark.
+sources:
+- https://huggingface.co/datasets/ScaleAI/mcp-atlas
+checked: '2026-12-26'

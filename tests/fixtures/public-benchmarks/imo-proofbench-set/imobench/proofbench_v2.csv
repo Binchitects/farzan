@@ -1,0 +1,65 @@
+Problem ID,Problem,Solution,Grading guidelines,Category,Level,Short Answer,Source
+PB-Basic-001,"Determine all functions $f: \mathbb{Z} \rightarrow \mathbb{Z}$ such that, for all $x, y \in \mathbb{Z}$, we have \[ f(2x)+2f(y)=f(f(x+y)).\]","By taking $x = 0$, we get $f(0) + 2f(y) = f(f(y))$ for all $y\in \mathbb{Z}$. So, the problem becomes:
+ $$ f(2x) + 2f(y) = f(0) + 2f(x + y) $$
+ Taking $x = 1$ for this one, we quickly obtain that $2(f(y+1) - f(y)) = f(2) - f(0) \Leftrightarrow f(y+1)-f(y) = (f(2)-f(0))/2$, so $f$ is linear, that is there exists $k,c$ such that $f(x) = kx+c$. Plug this back into the original equation, we see $f(x) = 2x+c$ and $f(x)=0$ are all possible solutions, and these indeed satisfy the given condition","(Partial)
+ 1. Guessed the solution correctly
+ 2. Proved $f(f(y)) = 2f(y) + f(0)$ and $f(2x) + 2f(0) = f(f(x))$
+(Almost)
+ 1. Solved correctly, but did not check that the finding candidates are indeed the solutions to the given equation.",Algebra,IMO-easy,$f(x) = 0$ and $f(x) = 2x + c$ for all integer $x$ and some constant $c$.,"(Modified) IMO 2019, P1"
+PB-Basic-002,"Show that $x^2 + y^2 + z^2 + t^2 \ge xyzt$ for any positive real numbers $x, y, z, t$ that satisfy $2(x + y + z + t) \ge xyzt$.","Assume the contrary that $xyzt> x^2+y^2+z^2+t^2$. Using AM-GM, we have $xyzt> x^2+y^2+z^2+t^2 \geq 4\sqrt{xyzt}$, which means that $xyzt > 16$. From here, this implies $2(x+y+z+t) >16$ from the condition $2(x+y+z+t) \geq xyzt$.
+ However, from Cauchy-Scwarz, we have $x^2+y^2+z^2+t^2 \ge\frac{1}{4}(x+y+z+t)^2>2(x+y+z+t) \geq xyzt$. This is a contradiction.
+
+ Therefore: $x^2+y^2+z^2+t^2\ge xyzt$.","(Partial)
+ 1. Attempted the ""proof by contradiction"" and made a positive progress based on it.
+ 2. Applied the AM-GM inequality correctly.
+(Almost)
+ 1. Solution is almost complete, but made minor mistakes which are not negligible.",Algebra,pre-IMO, ,"(Modified)  All-Russian MO 2013, Grade 11, P6"
+PB-Basic-003,"Find all functions $f\colon \mathbb{R} \rightarrow \mathbb{R}$ such that for all $a,b \in \mathbb{R}$,
+ \[ (b - a)f(f(a)) = a f(a + f(b)). \]""","Let $P(a,b)$ denote the given assertion.
+ $P(a,a) \implies f(a+f(a))=0$
+ $P(0,b) \implies f(f(0))=0$
+ $P(f(0),b) \implies f(0)f(f(0)+f(b))=(b-f(0))f(0)$
+
+ So $f(0)=0$ or $ f(f(0)+f(b))=(b-f(0))$
+
+ If $ f(f(0)+f(b))=(b-f(0))$, setting $b \rightarrow f(b)+b \implies f(b)=-b+f(0)$ and checking we see that $f(a)=-a+k$ truly satisfies the condition
+ Suppose now $f(0)=0$
+
+ $P(a,0) \implies f(f(a))=-f(a)$
+ So $P(a,b)$ becomes $af(a+f(b))=(a-b)f(a)$
+ So $P(a,f(b)+b)$ gives us $f(a)=0$ or $f(a)=-a$
+
+ Finally $f(a)=0, f(a)=-a+k$ where $k$ is a constant","(Partial)
+ 1. Proved that either $f(0)=0$ or $f(x)=-x+k$ for some constant $k$
+(Almost)
+ 1. Solved correctly by handling the case $f(0)=0$, but did not check that the candidates are indeed the solutions to given equation.",Algebra,IMO-easy,"$f(x)=0, f(x)=-x+k$ where $k$ is a constant","(Modified) Balkan MO 2023, P1"
+PB-Basic-004,"Find all strictly increasing functions $g:\mathbb{R} \to \mathbb{R}$ such that:
+ (a) $g$ is surjective
+ (b) $g(g(x))=g(x)+20x.$","Note that the function is bijective, so setting $x=0$ gives $g(0)=0$ and since it is strictly increasing, we further derive $g(x)>0$ for $x>0$ and $g(x)<0$ for $x<0$.
+
+ Consider the sequence $u_0 = x, u_{n+1} = g(u_n)$, we have that $u_{n+1} = u_n + 20u_{n-1}$, which gives $u_n = a (-4)^n + b 5^n$ for some real number $a, b$. Moreover, since $g$ is a bijective, there exists a real number $r$ such that $u_{-1} = r$, and so the sequence is well-defined for negative integer $n$ by defining the sequence backward. And since the sequence is increasing, $u_0 > 0$ implies $u_n > 0$ for all integer $n$.
+
+ We will show that $a = 0$, which implies $g(x) = u_1 = 5u_0 = 5x$.
+
+ Indeed, assume that $a > 0$, if $u_0 = x > 0$ then we choose a sufficiently small odd negative integer $n$ such that $(-4/5)^n < -b/a$, this gives $u_n < 0$. However, since $g$ is increasing and $u_0 > 0$, we must have that $u_n > 0$, which is a contradiction. Similarly, if $u_0 = a+b < 0$ then we must have $b < 0$ given $a > 0$, and so for a sufficiently small negative even integer $n$, we have $(-4/5)^n > -b/a$, which gives $u_n > 0$, which is a contradiction. Thus, we must have $a \leq 0$.
+
+ Similarly, we can show that $a < 0$ will lead to a contradiction, and so, we must have $a \geq 0$.
+
+ Together, this implies that $a = 0$. Hence proved.","(Partial)
+ 1. Proved $g(0)=0$
+ 2. Constructed the sequence $u_n =g^{(n)}(x)$ and the recurrence relation.
+(Almost)
+ 1. Solved correctly, but did not check that the candidates are indeed the solutions to given equation.",Algebra,IMO-easy,$g(x) = 5x$ for all x,"(Modified) VMO 2012, Day2 P3"
+PB-Basic-005,"Let $P$ be a polynomial with real coefficients whose leading coefficient is $1$. Suppose that for all nonzero real numbers $x$, we have $P(x) + P(1/x) = \frac{P(x + 1/x) + P(x - 1/x)}{2}$. Determine all possibilities for $P$.","Substitute $\frac{1}{x}$ in the place of $x$. Comparing with the original equation, one can see that $P(x-\frac{1}{x})=P(-x+\frac{1}{x})$ . This implies that $P$ is even.
+
+ Suppose $\deg P\geq 6$. Let $P(x)= x^n + a x^{n-2} + b x^{n-4} +Q(x)$, where $\deg Q < n-4$. Comparing the coefficient of $x^{n-4}$ in the given condition, we have that $b = \frac{2\binom{n}{2}+2b}{2}$, which is a contradiction. Therefore, $\deg P \leq 4$.
+
+ If $\deg P = 4$, let $P(x) = x^4 + ax^2 +b$. Comparing the constant term, we can conclude that $b=6$. The possible solutions are $P(x) = x^4 +a x^2 +6$ for all real numbers $a$.
+
+ If $\deg P = 2$, let $P(x) = x^2 +a$. Comparing the constant term, we can conclude that $a=0$. The only possible solution is $P(x)=x^2$.
+
+ Therefore, the possible solutions are $P(x)= x^4 +ax^2 +6$, $P(x)=x^2$ which satisfies the condition.","(Partial)
+ 1. Proved that $P$ is even.
+ 2. Correctly identified all solutions.
+(Almost)
+ 1. Proved $\deg(P)\le 4$, but did not conclude the proof.",Algebra,IMO-easy,"$P(x)= x^4 +ax^2 +6$, $P(x)=x^2$",(Modified) ELMO 2023 Shortlist A1

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: realworldqa
+name: RealWorldQA
+pack: vision
+status: needs-harness
+summary: 765 real-world image questions (including vehicle camera views) testing spatial understanding, from xAI.
+task_type: image question answering
+modality: multimodal
+metric: accuracy
+tasks: 765
+dataset:
+  url: https://huggingface.co/datasets/xai-org/RealworldQA
+  licence: cc-by-nd-4.0
+  licence_from: HF dataset card
+  download_bytes: 1356662350
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: 'image benchmark: needs a vision-model path and an image-aware converter (not text-only); CC BY-ND forbids derivatives,
+    so do not ship a converted bundle that re-packages the images'
+needs:
+- vision model
+notes: '765 test rows, ungated, download_size 1,356,662,350 B (1.36 GB). CC BY-ND forbids derivatives: a converted bundle
+  re-packaging the images is risky; fetch and run it from the original source instead.'
+sources:
+- https://huggingface.co/datasets/xai-org/RealworldQA
+- https://huggingface.co/api/datasets/xai-org/RealworldQA
+checked: '2026-12-26'

@@ -1,0 +1,2 @@
+{"id": "medium-zh-0", "question": "在$\\triangle ABC$中，已知$(a+c)(\\sin A - \\sin C) = b(\\sin A - \\sin B)$. ，请问$\\angle C$的弧度值是多少？", "answer": "$\\frac{\\pi}{3}$"}
+{"id": "medium-zh-1", "question": "给定函数 $$f(x) = \\ln \\frac{x}{2-x} + ax + b(x-1)^2.$$如果 \\(f(x) > -2\\) 当且仅当 \\(1 < x < 2\\) 时成立，求 \\(b\\) 的取值范围。", "answer": "$b \\geq $-\\frac{2}{3}$"}

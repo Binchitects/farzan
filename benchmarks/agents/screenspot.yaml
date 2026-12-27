@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: screenspot
+name: ScreenSpot
+pack: agents
+status: convertible
+summary: 'GUI grounding: 1,272 instructions on mobile, desktop and web screenshots; model must point at the right element.'
+task_type: GUI grounding
+modality: multimodal
+metric: click accuracy (point inside target box)
+tasks: 1272
+dataset:
+  url: https://huggingface.co/datasets/rootsautomation/ScreenSpot
+  licence: apache-2.0
+  licence_from: HF dataset card
+  download_bytes: 602316816
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: converter plus vision-model path; a code scorer checks the predicted point against the bounding box
+needs:
+- vision model
+- sandbox
+notes: This is the rootsautomation mirror of the original benchmark; test split only.
+sources:
+- https://huggingface.co/datasets/rootsautomation/ScreenSpot
+- https://huggingface.co/api/datasets/rootsautomation/ScreenSpot
+checked: '2026-12-26'

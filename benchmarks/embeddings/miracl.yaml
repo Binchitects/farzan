@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: miracl
+name: MIRACL
+pack: embeddings
+status: needs-harness
+summary: Multilingual retrieval benchmark over Wikipedia in 16 known languages with human relevance judgments.
+task_type: passage retrieval
+modality: text
+metric: nDCG@10
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/miracl/miracl
+  licence: Apache-2.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 15300000
+  gated: false
+  private: false
+harness:
+  missing: embedding model plus ranking harness (nDCG)
+needs: []
+notes: 15.3 MB is the queries/judgments repo; the corpus is separate (miracl-corpus) and size not checked. Example code uses
+  use_auth_token; gating not stated. Dev queries e.g. ar 2,896, en 799. Needs an embedding/ranking harness, not an answer
+  scorer.
+sources:
+- https://huggingface.co/datasets/miracl/miracl
+checked: '2026-12-26'

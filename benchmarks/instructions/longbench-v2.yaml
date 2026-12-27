@@ -3,26 +3,25 @@
 benchmark: longbench-v2
 name: LongBench v2
 pack: instructions
-status: convertible
+status: runs
 summary: 503 hard multiple-choice questions over contexts of 8,000 to 2,000,000 words.
 task_type: multiple choice over long documents
 modality: text
 metric: accuracy of the letter
 tasks: 503
 dataset:
-  url: https://huggingface.co/datasets/THUDM/LongBench-v2
+  url: https://huggingface.co/datasets/zai-org/LongBench-v2
   licence: Apache-2.0
   licence_from: dataset card on Hugging Face
   download_bytes: 465490000
   gated: false
   private: false
 harness:
+  converter: tools/public-benchmarks.py longbench-v2
   scorer: regex
-  missing: a converter (letters, like arc-challenge); a bundle's prompt holds at most 200,000 characters, so only
-    the shorter contexts fit
 needs:
 - long context
-notes: 503 is the published size.
+notes: '503 is the published size. Arena''s bundle holds the 159 questions whose prompt fits 200,000 characters (a short-context subset, read from data.json of the Hugging Face dataset on 2026-12-26: 465 MB, now at zai-org/LongBench-v2), not comparable with published LongBench v2 scores. 73 are single-document and 50 multi-document questions.'
 sources:
-- https://huggingface.co/datasets/THUDM/LongBench-v2
-checked: '2026-12-25'
+- https://huggingface.co/datasets/zai-org/LongBench-v2
+checked: '2026-12-26'

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: zebralogic
+name: ZebraLogic
+pack: knowledge
+status: needs-harness
+summary: Logic grid puzzles (zebra puzzles) of scalable size; tests constraint-satisfaction reasoning.
+task_type: logic puzzle, structured JSON answer
+modality: text
+metric: puzzle-level accuracy / cell accuracy
+tasks: 1000
+dataset:
+  url: https://huggingface.co/datasets/allenai/ZebraLogicBench
+  licence: not stated
+  licence_from: Hugging Face card does not state a licence (checked by reviewer against the card README)
+  download_bytes: 1140000
+  gated: false
+  private: false
+harness:
+  missing: the public rows hold no solutions (every cell of the solution column is a placeholder); the answers are in the
+    gated repository allenai/ZebraLogicBench-private, so it cannot be graded from public data
+needs:
+- sandbox
+notes: 'Public grid_mode has 1,000 puzzles with a solution struct (header, rows), graded by code cell comparison, not exact
+  string match. mc_mode has 3,259 rows (not 3,260) with only puzzle, question and choices. Repo storage 1.14 MB. Checked 2026-12-26
+  by downloading grid_mode: 1,000 puzzles, solutions withheld.'
+sources:
+- https://huggingface.co/datasets/allenai/ZebraLogicBench
+- https://huggingface.co/datasets/allenai/ZebraLogicBench/raw/main/README.md
+- https://huggingface.co/api/datasets/allenai/ZebraLogicBench-private
+checked: '2026-12-26'

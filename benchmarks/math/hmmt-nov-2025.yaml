@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: hmmt-nov-2025
+name: HMMT November 2025 (MathArena)
+pack: math
+status: runs
+summary: 30 problems from HMMT November 2025 with final answers.
+task_type: competition math, final answer
+modality: text
+metric: accuracy (answer equivalence)
+tasks: 30
+dataset:
+  url: https://huggingface.co/datasets/MathArena/hmmt_nov_2025
+  licence: CC BY-NC-SA 4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 8991
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py hmmt-nov-2025
+needs:
+- judge
+notes: 'Licence restricts use: read it before bundling. Arena bundle: 30 tasks (21 regex, 9 judge scoring); made by `tools/public-benchmarks.py
+  hmmt-nov-2025`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/MathArena/hmmt_nov_2025/blob/main/README.md
+checked: '2026-12-26'

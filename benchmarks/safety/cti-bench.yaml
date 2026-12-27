@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: cti-bench
+name: CTIBench
+pack: safety
+status: runs
+summary: 'Cyber threat intelligence tasks: MCQ, CVE-to-CWE mapping, CVSS prediction, threat actor attribution, ATT&CK extraction.'
+task_type: cybersecurity knowledge and reasoning
+modality: text
+metric: accuracy / per-task score
+tasks: 5610
+dataset:
+  url: https://huggingface.co/datasets/AI4Sec/cti-bench
+  licence: cc-by-nc-sa-4.0
+  licence_from: dataset card
+  download_bytes: 7620000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py cti-bench
+needs:
+- judge
+notes: 'Non-commercial, share-alike. 5,610 rows, 7.62 MB. Arena bundle: 5000 tasks (56 judge, 4944 regex scoring) , a fixed
+  sample; made by `tools/public-benchmarks.py cti-bench`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/AI4Sec/cti-bench
+checked: '2026-12-26'

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: facts-grounding
+name: FACTS Grounding (public)
+pack: knowledge
+status: runs
+summary: 'Long-context grounded answering: answer a user request using only a supplied document; tests factual grounding.'
+task_type: grounded long-document QA
+modality: text
+metric: judge-rated grounded and eligible response rate
+tasks: 860
+dataset:
+  url: https://huggingface.co/datasets/google/FACTS-grounding-public
+  licence: cc-by-4.0
+  licence_from: dataset card
+  download_bytes: 19700000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  converter: tools/public-benchmarks.py facts-grounding
+needs:
+- long context
+- judge
+notes: 'Public split 860 rows (page footer lists 868 incl. 8 evaluation prompt rows). Download 19.7 MB. Arena bundle: 766
+  tasks (766 judge scoring); made by `tools/public-benchmarks.py facts-grounding`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/google/FACTS-grounding-public
+checked: '2026-12-26'

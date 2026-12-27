@@ -1,0 +1,28 @@
+Problem ID,Problem,Short Answer,Category,Subcategory,Source
+imo-bench-algebra-001,"For a given positive integer $N$, Henry writes the quotient of $ab$ divided by $N+1$ on the board for each integer pair $(a,b)$ where $1\le a,b\le N$. Find all $N$ such that the sum of the $N^2$ numbers Henry wrote on the board is $\frac{N^3-N^2+2}{4}$.
+",3,Algebra,Operation,IMO Shortlist 2021
+imo-bench-algebra-002,"Given a positive integer $a$, let $\pi:\{1,2,\ldots , a\}\to\{1,2,\ldots , a\}$ be a bijection. Find the minimum possible value of $\sum_{i=1}^{a}{\left\lfloor \frac{\pi(i)}{i} \right\rfloor}$.
+",$\left\lfloor \log_{2}a\right\rfloor +1$.,Algebra,Inequality,IMO Shortlist 2021
+imo-bench-algebra-003,"Find all functions $g:\mathbb{R}\rightarrow\mathbb{R}$ which is not a linear or constant function and satisfies
+
+\[
+4g\left(x^{2}y+y^{2}z+z^{2}x\right)-(g(y)-g(x))(g(z)-g(y))(g(x)-g(z))=4g\left(xy^{2}+yz^{2}+zx^{2}\right)
+\]
+
+for all real numbers $x,y,z$.
+","$g(x)=2x^{3}+c, g(x)=-2x^{3}+c$ ",Algebra,Functional Equation,IMO Shortlist 2021
+imo-bench-combinatorics-051,"A conference hall is used for hosting events, and each event is assigned a specific time slot (represented as an interval that is a subset of $[0,1]$) within the full schedule from $0$ to $1$ (representing a day on a normalized scale). The hall manager designs a schedule (which is a set of intervals representing time slots) that follows these strict rules when booking events:
+
+\begin{itemize}
+    \item There are exactly $192$ scheduled events.
+    \item Each event is assigned a specific time interval (represented as an interval) within the full-day schedule $[0,1]$.
+    \item At any given moment in the day, there are at most $96$ events occurring simultaneously.
+\end{itemize}
+
+Now, suppose two different event schedules (sets of booked events) are considered, called $\mathcal{A}$ and $\mathcal{B}$. For any event $I \in \mathcal{A}$ and event $J \in \mathcal{B}$, define $n(\mathcal{A}, \mathcal{B})$ as the number of overlapping event pairs $(I, J)$ such that $I \cap J \neq \emptyset$.
+
+Determine the maximum possible value of $n(\mathcal{A}, \mathcal{B})$ over all valid schedules.",27648,Combinatorics,Extremal Combinatorics,Korean Final 2022
+imo-bench-geometry-051,"Let $\overline{CD}$ be a chord of a circle $\Omega$, and let $R$ be a point on the chord $\overline{CD}$. Circle $\Omega_1$ passes through $C$ and $R$ and is internally tangent to $\Omega$. Circle $\Omega_2$ passes through $D$ and $R$ and is internally tangent to $\Omega$. Circles $\Omega_1$ and $\Omega_2$ intersect at points $R$ and $S$. Line $RS$ intersects $\Omega$ at $U$ and $V$. Assume that $CR=4$, $RD=6$, $UV=11$, and $RS^2 = \frac{m}{n}$, where $m$ and $n$ are relatively prime positive integers. Find $m+n$.
+",29,Geometry,computation,AIME 2019
+imo-bench-number_theory-100,"Let $m$ and $n$ be positive integers, and let $p$ be a prime. Suppose that $\log_p (m^2+n)$ and $\log_p(m+n^2)$ are both positive integers greater than 1. Denote by $(m_1, n_1, p_1), \ldots, (m_k, n_k, p_k)$ all possible triples $(m,n,p)$. Evaluate $\sum_{i=1}^k (m_i + n_i + p_i)$.
+",20,Number theory,Diophantine Equation,St. Petersburg City MO (Russia) 2000

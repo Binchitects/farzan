@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: bird-mini-dev
+name: BIRD Mini-Dev (text-to-SQL)
+pack: code
+status: convertible
+summary: 500 aligned questions in SQLite, MySQL and PostgreSQL (1,500 rows), 2026 revision.
+task_type: text-to-SQL
+modality: text
+metric: execution accuracy
+tasks: 500
+dataset:
+  url: https://huggingface.co/datasets/birdsql/bird_mini_dev
+  licence: CC-BY-SA-4.0
+  licence_from: HF dataset card
+  download_bytes: 17500000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: converter; SQLite databases and an execution comparator
+needs:
+- sandbox
+notes: Question file is 17.5 MB; database images are separate. SQLite variant is the simplest.
+sources:
+- https://huggingface.co/datasets/birdsql/bird_mini_dev
+checked: '2026-12-26'

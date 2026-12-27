@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: scienceagentbench
+name: ScienceAgentBench
+pack: agents
+status: needs-harness
+summary: 102 data-driven scientific discovery tasks from peer-reviewed papers, where an agent writes a Python program to produce
+  an output file.
+task_type: scientific code generation
+modality: text
+metric: success rate, valid execution rate, CodeBERTScore
+tasks: 102
+dataset:
+  url: https://huggingface.co/datasets/osunlp/ScienceAgentBench
+  licence: cc-by-4.0
+  licence_from: Hugging Face dataset card
+  download_bytes: 416000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: Only the annotation sheet is on Hugging Face; datasets, evaluation scripts and environments are in the GitHub repo
+    and need a sandbox with scientific packages (some tasks use a judge for figures).
+needs:
+- sandbox
+- judge
+notes: Size shown on the page is about 416 kB for the sheet only.
+sources:
+- https://huggingface.co/datasets/osunlp/ScienceAgentBench
+checked: '2026-12-26'

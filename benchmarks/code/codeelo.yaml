@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: codeelo
+name: CodeElo
+pack: code
+status: needs-harness
+summary: 408 Codeforces problems with difficulty ratings and tags; the paper scores by Codeforces submission.
+task_type: competitive programming
+modality: text
+metric: Elo rating / pass rate
+tasks: 408
+dataset:
+  url: https://huggingface.co/datasets/Qwen/CodeElo
+  licence: Apache-2.0
+  licence_from: HF dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: hidden tests or Codeforces submission access
+needs:
+- sandbox
+notes: Card shows only sample tests, not hidden tests; scoring card does not describe grading.
+sources:
+- https://huggingface.co/datasets/Qwen/CodeElo
+- https://arxiv.org/abs/2501.01257
+checked: '2026-12-26'

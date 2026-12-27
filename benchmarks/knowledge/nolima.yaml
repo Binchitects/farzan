@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: nolima
+name: NoLiMa
+pack: knowledge
+status: convertible
+summary: Needle-in-a-haystack where question and needle share little lexical overlap, so the model must infer the link; contexts
+  1K to 128K.
+task_type: long-context retrieval QA
+modality: text
+metric: accuracy; effective length at 85% of base score
+tasks: 47872
+dataset:
+  url: https://huggingface.co/datasets/amodaresi/NoLiMa
+  licence: Adobe Research License (non-commercial research use only); haystack has separate terms in data/haystack/LICENSES.md
+  licence_from: GitHub README (adobe-research/NoLiMa), confirmed on the Hugging Face dataset page
+  download_bytes: 18400000
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/adobe-research/NoLiMa
+  upstream_licence: Adobe Research License
+  scorer: exact
+  missing: converter not written; the non-commercial licence prohibits commercial use, so bundling is doubtful. Gating is
+    not stated on the HF page (no gate notice seen), so it is assumed ungated but unconfirmed.
+needs:
+- long context
+notes: '47,872 rows (not distinct questions), 18.4 MB. README: 26 needle placements per length (11 at 64K/128K), a 10-pair
+  Hard subset. Convertible only with the licence caveat.'
+sources:
+- https://github.com/adobe-research/NoLiMa
+- https://huggingface.co/datasets/amodaresi/NoLiMa
+checked: '2026-12-26'

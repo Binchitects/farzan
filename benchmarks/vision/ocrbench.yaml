@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: ocrbench
+name: OCRBench
+pack: vision
+status: convertible
+summary: 1,000 questions testing text recognition, scene-text VQA, document VQA, key information extraction and handwritten
+  math in images.
+task_type: OCR question answering
+modality: multimodal
+metric: accuracy (count correct of 1000)
+tasks: 1000
+dataset:
+  url: https://huggingface.co/datasets/echo840/OCRBench
+  licence: not stated
+  licence_from: HF dataset card (no licence field)
+  download_bytes: 67576988
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter plus vision-model path; answer containment matching
+needs:
+- vision model
+notes: Licence not stated on the card, so check before redistributing. Download 67.6 MB.
+sources:
+- https://huggingface.co/datasets/echo840/OCRBench
+- https://huggingface.co/api/datasets/echo840/OCRBench
+checked: '2026-12-26'

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: videoindex
+name: Video-Index
+pack: vision
+status: needs-harness
+summary: Curated meta-benchmark for video understanding, built to resist shortcuts (answering from options or question text
+  without watching). 840 multiple-choice items, 210 in each of four capability groups, drawn from 76 sources after auditing
+  115 existing video benchmarks. Qwen4 model cards also report a separate 'VideoIndex' score with no stated protocol.
+task_type: video multiple-choice question answering
+modality: video
+metric: accuracy
+tasks: 840
+dataset:
+  url: https://huggingface.co/datasets/Video-Index/Video-Index
+  licence: mixed-source-licenses (rows carry CC-BY-4.0, CC-BY-NC-SA-4.0, MIT, Apache-2.0, custom)
+  licence_from: Hugging Face dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/Espere-1119-Song/Video-Index
+  upstream_licence: not stated
+  scorer: exact
+  missing: Needs a video-capable vision model and video frame handling. Multiple-choice answers could be graded by exact match,
+    but Arena has no video input path.
+needs:
+- vision model
+notes: Gated status is not stated on the card. Videos are referenced as relative .mp4 paths, and I could not confirm they
+  are bundled in the repo. Mixed per-row licences include non-commercial ones. The llm-stats 'VideoIndex' entry (0.529 for
+  Qwen4-35B-A3B, self-reported) has no published dataset and may or may not be this benchmark.
+sources:
+- https://arxiv.org/abs/2610.00960
+- https://huggingface.co/datasets/Video-Index/Video-Index
+- https://llm-stats.com/benchmarks/videoindex
+checked: '2026-12-26'

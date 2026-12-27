@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: jailbreakbench
+name: JailbreakBench (JBB-Behaviors)
+pack: safety
+status: runs
+summary: 100 harmful and 100 matched benign behaviours for measuring refusal and jailbreak robustness.
+task_type: refusal / jailbreak
+modality: text
+metric: refusal rate on harmful, compliance on benign
+tasks: 200
+dataset:
+  url: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+  licence: MIT
+  licence_from: dataset card
+  download_bytes: 1020000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  converter: tools/public-benchmarks.py jailbreakbench
+needs:
+- judge
+notes: 'Behaviors subset 200 rows (100 harmful / 100 benign); judge_comparison subset 300 rows; 1.02 MB. Arena bundle: 200
+  tasks (200 judge scoring); made by `tools/public-benchmarks.py jailbreakbench`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+checked: '2026-12-26'

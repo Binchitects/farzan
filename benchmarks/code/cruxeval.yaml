@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: cruxeval
+name: CRUXEval
+pack: code
+status: runs
+summary: 800 short Python functions; predict the output for an input (O) or an input for an output (I).
+task_type: code reasoning (input/output prediction)
+modality: text
+metric: pass@1 exact match (execution check)
+tasks: 800
+dataset:
+  url: https://huggingface.co/datasets/cruxeval-org/cruxeval
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: 191000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  converter: tools/public-benchmarks.py cruxeval
+needs:
+- sandbox
+sources:
+- https://huggingface.co/datasets/cruxeval-org/cruxeval
+checked: '2026-12-26'
+notes: 'Arena bundle: 1584 tasks (1584 code scoring); made by `tools/public-benchmarks.py cruxeval`, renewed weekly by tools/benchmarks-weekly.py.'

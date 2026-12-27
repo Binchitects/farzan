@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: toolathlon
+name: Toolathlon
+pack: agents
+status: needs-harness
+summary: 108 verified long-horizon tool-use tasks across real software environments, with prompts, configs, workspaces and
+  evaluators.
+task_type: multi-app tool use
+modality: text
+metric: pass rate
+tasks: 108
+dataset:
+  url: https://huggingface.co/datasets/hkust-nlp/Toolathlon
+  licence: not stated
+  licence_from: Hugging Face dataset card (no licence shown)
+  download_bytes: 306000000
+  gated: true
+  private: false
+harness:
+  scorer: code
+  missing: Containerised software environments and MCP servers; access requires agreeing to share Hugging Face information.
+needs:
+- containers
+- agent loop
+- sandbox
+notes: Paper arXiv:2510.25726. Gated on the Hub (login and agreement).
+sources:
+- https://huggingface.co/datasets/hkust-nlp/Toolathlon
+checked: '2026-12-26'

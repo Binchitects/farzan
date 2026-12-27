@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: financebench
+name: FinanceBench
+pack: knowledge
+status: runs
+summary: Open-book financial QA over public company filings (10-K, 10-Q, 8-K, earnings).
+task_type: financial QA with evidence
+modality: text
+metric: accuracy (judge or numeric match)
+tasks: 150
+dataset:
+  url: https://huggingface.co/datasets/PatronusAI/financebench
+  licence: cc-by-nc-4.0
+  licence_from: dataset card
+  download_bytes: 962000
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  converter: tools/public-benchmarks.py financebench
+needs:
+- judge
+notes: '150-row sample; 962 kB. Arena bundle: 150 tasks (150 judge scoring); made by `tools/public-benchmarks.py financebench`,
+  renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/PatronusAI/financebench
+checked: '2026-12-26'

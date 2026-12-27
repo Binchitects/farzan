@@ -1,0 +1,11 @@
+[Unit]
+Description=Benchmark data of the week
+
+[Timer]
+# Every Saturday at 03:00 local time, after the packs' Friday run (a run missed while the machine was off runs at the next start).
+OnCalendar=Sat *-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

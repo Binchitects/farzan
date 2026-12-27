@@ -1,0 +1,2 @@
+{"problem": "设 $a, b, c \\in \\mathbb{R}$, $a^3 b + b^3 c + c^3 a = 3$, 求下式的最小值 $f(a, b, c) = (\\sum a^4)^4 + 1000 \\sum a^2 b^2$.", "answer": "2625", "subject": "代数", "unique_id": "OlymMATH-HARD-0-ZH"}
+{"problem": "若一个正方体的八个顶点到某平面的距离分别为 $0$, $1$, $2$, $3$, $4$, $5$, $6$, $7$, 考虑这个正方体的所有可能的棱长. 假设可能的棱长构成了集合 $S$, 求 $S$ 中所有元素的平方和.", "answer": "210", "subject": "几何", "unique_id": "OlymMATH-HARD-1-ZH"}

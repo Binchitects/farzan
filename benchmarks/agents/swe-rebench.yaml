@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: swe-rebench
+name: SWE-rebench
+pack: agents
+status: needs-harness
+summary: 'Nebius continuously updated set of issue-PR task pairs for SWE agents: a test split of 21,336 tasks and a filtered
+  split of 6,542 (the filtered split is a subset-style split, so the distinct task count is about 21,336, not 27,878).'
+task_type: repository-level issue fixing (SWE agent)
+modality: text
+metric: resolve rate (tests pass)
+tasks: 21336
+dataset:
+  url: https://huggingface.co/datasets/nebius/SWE-rebench
+  licence: CC-BY-4.0
+  licence_from: HF dataset card
+  download_bytes: 937000000
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: A converter is not written; running it needs per-task containers, an agent loop and a sandbox.
+needs:
+- containers
+- agent loop
+- sandbox
+notes: 'Card also says each source repo licence should be respected. Total storage is about 937 MB across 3 parquet files
+  (the earlier 245 MB was likely one file or the parquet-converted size). Public and ungated. Splits: test 21,336, filtered
+  6,542.'
+sources:
+- https://huggingface.co/datasets/nebius/SWE-rebench
+- https://huggingface.co/api/datasets/nebius/SWE-rebench
+checked: '2026-12-26'

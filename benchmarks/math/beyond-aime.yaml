@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: beyond-aime
+name: BeyondAIME (ByteDance Seed)
+pack: math
+status: runs
+summary: 100 new problems harder than AIME with integer answers, built to avoid contamination.
+task_type: competition math, integer final answer
+modality: text
+metric: accuracy (exact integer match)
+tasks: 100
+dataset:
+  url: https://huggingface.co/datasets/ByteDance-Seed/BeyondAIME
+  licence: CC0 1.0
+  licence_from: Hugging Face dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  converter: tools/public-benchmarks.py beyond-aime
+needs: []
+notes: 'Single test split in test.parquet; columns problem and integer answer. Arena bundle: 100 tasks (100 exact scoring);
+  made by `tools/public-benchmarks.py beyond-aime`, renewed weekly by tools/benchmarks-weekly.py.'
+sources:
+- https://huggingface.co/datasets/ByteDance-Seed/BeyondAIME/blob/main/README.md
+checked: '2026-12-26'

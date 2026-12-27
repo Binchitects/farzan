@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: mathvision
+name: MATH-Vision (MathVision)
+pack: vision
+status: convertible
+summary: 3,040 competition math problems with visual context, drawn from real math contests (plus a 304-item testmini).
+task_type: visual math
+modality: multimodal
+metric: accuracy
+tasks: 3040
+dataset:
+  url: https://huggingface.co/datasets/MathLLMs/MathVision
+  licence: MIT
+  licence_from: HF dataset card
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: exact
+  missing: converter plus vision-model path; multiple-choice letters or numeric answers
+needs:
+- vision model
+notes: test 3,040, testmini 304. Stored size 361,550,045 bytes (usedStorage, not a download figure).
+sources:
+- https://huggingface.co/datasets/MathLLMs/MathVision
+- https://huggingface.co/api/datasets/MathLLMs/MathVision
+checked: '2026-12-26'

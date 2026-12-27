@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: jmmlu
+name: JMMLU
+pack: multilingual
+status: runs
+summary: 'Japanese MMLU-style benchmark: translated MMLU items plus Japan-specific culture questions, 56 tasks.'
+task_type: multiple-choice QA (Japanese)
+modality: text
+metric: accuracy
+tasks: null
+dataset:
+  url: https://huggingface.co/datasets/nlp-waseda/JMMLU
+  licence: 'CC-BY-NC-ND-4.0, with extra terms: Japanese and World History copyright belongs to STEP Corporation, idioms, civics
+    and geography to VIST; commercial use only for research and evaluation of language models'
+  licence_from: Hugging Face dataset card
+  download_bytes: 14100000
+  gated: false
+  private: false
+harness:
+  scorer: regex
+  converter: tools/public-benchmarks.py jmmlu
+needs: []
+notes: 'Ungated, public. The 7,536 task count could not be verified (no row counts from the datasets-server), so it is left
+  null. Repo storage is 14.1 MB; the earlier 898 kB download figure was wrong. Non-commercial, no-derivatives. Arena bundle:
+  5000 tasks (5000 regex scoring) , a fixed sample; made by `tools/public-benchmarks.py jmmlu`, renewed weekly by tools/benchmarks-weekly.py.
+  Not published as a release asset (no-derivatives licence): make it yourself.'
+sources:
+- https://huggingface.co/datasets/nlp-waseda/JMMLU
+- https://huggingface.co/api/datasets/nlp-waseda/JMMLU
+- https://huggingface.co/datasets/nlp-waseda/JMMLU/raw/main/README.md
+checked: '2026-12-26'

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: browsecomp-vl
+name: BrowseComp-VL
+pack: vision
+status: needs-harness
+summary: Visual-question browsing benchmark from the WebWatcher paper, extending BrowseComp to image-grounded multi-hop research.
+task_type: multimodal deep research
+modality: multimodal
+metric: accuracy (Pass@1)
+tasks: 399
+dataset:
+  url: https://arxiv.org/abs/2508.05748
+  licence: not stated
+  licence_from: not confirmed; the paper links only https://github.com/Alibaba-NLP/WebAgent and no dataset page or licence
+    was found
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: judge
+  missing: Image files and a web-search plus image-tool agent loop; dataset location and licence unconfirmed (paper points
+    to the Alibaba-NLP/WebAgent GitHub repo).
+needs:
+- browser
+- vision model
+- agent loop
+- judge
+notes: 399 VQA pairs = 199 Level 1 + 200 Level 2 (paper Sec 2.1). The evaluation set used in the paper is 300 (100 L1 + 200
+  L2, App D.4). The 100k training pairs (60k L1 + 40k L2) are not stated as released.
+sources:
+- https://arxiv.org/abs/2508.05748
+- https://huggingface.co/papers/2508.05748
+- https://github.com/Alibaba-NLP/WebAgent
+checked: '2026-12-26'

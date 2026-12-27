@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: spider2
+name: Spider 2.0
+pack: code
+status: needs-harness
+summary: 'Enterprise text-to-SQL: Lite and Snow have 547 examples each; DBT has 68 agent tasks.'
+task_type: text-to-SQL / data engineering
+modality: text
+metric: execution accuracy
+tasks: 547
+dataset:
+  url: https://github.com/xlang-ai/Spider2
+  licence: MIT
+  licence_from: GitHub README
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  scorer: code
+  missing: cloud warehouse accounts, Docker agent
+needs:
+- containers
+- agent loop
+- sandbox
+notes: Full data needs BigQuery/Snowflake accounts; README reports a Snowflake access disruption dated 2026-08-12.
+sources:
+- https://github.com/xlang-ai/Spider2
+checked: '2026-12-26'

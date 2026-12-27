@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+benchmark: creative-writing-bench
+name: EQ-Bench Creative Writing v3
+pack: preference
+status: convertible
+summary: 32 writing prompts, 3 iterations each, judged by rubric scores and pairwise Glicko-2 matchups.
+task_type: creative writing, judged
+modality: text
+metric: elo_norm (Glicko-2 from judge pairwise margins)
+tasks: 32
+dataset:
+  url: https://github.com/EQ-bench/creative-writing-bench
+  licence: not stated
+  licence_from: GitHub README (EQ-bench/creative-writing-bench); no LICENSE file in listing
+  download_bytes: null
+  gated: false
+  private: false
+harness:
+  upstream: https://github.com/EQ-bench/creative-writing-bench
+  upstream_licence: not stated
+  scorer: judge
+  missing: converter; pairwise Elo needs reference-model runs; licence unclear
+needs:
+- judge
+notes: Prompts in data/creative_writing_prompts_v3.json. The page names Claude Sonnet 4.6 as the recommended judge.
+sources:
+- https://github.com/EQ-bench/creative-writing-bench
+checked: '2026-12-26'
