@@ -6,7 +6,20 @@ chat, a project, a Code Arena session or an MCP session locked to a scope answer
 
 ## Scopes
 
-Admin → Core Intel → Scopes lists the scopes you may use, with your role on each. Who has **core-intel.scopes**
+Admin → Core Intel → Scopes is a **table** of the scopes you may use: name and key, what it derives from (a derived scope
+sits right under its parent, indented), how many repositories (and branches), document sources, data connections, packs
+and people it holds, your role on it, and when it changed. Search, sort, and click a row to open the scope's own page
+(`/admin/scopes/<id>`; the same page is at `/scopes/<id>` for a scope's own admins). The counts are shown to a scope's
+admins only: how much a scope keeps from a reader is not theirs to learn.
+
+On its page, **Add a source** asks one question at a time: where the source lives (GitHub, Gitea, GitLab, documents,
+data, packs: what Core Intel has), which one (a search over the names), then, for a repository, **one branch** (one of
+the branches it is indexed at, a tag or a pattern you type, or every indexed branch), and a last look. A repository is in
+a scope at one branch per line; to hold several branches of it, add it again, or use **Another branch** on its line.
+They are saved together as the one item the server keeps (`refs` is still a list in the API, and what was saved before
+shows as one line per ref). Nothing is changed until **Save sources**.
+
+Who has **core-intel.scopes** Who has **core-intel.scopes**
 (part of the Core Intel admin role) makes and deletes scopes and changes every one; a scope's own admins change it and
 choose its people.
 

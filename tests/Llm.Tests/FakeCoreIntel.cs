@@ -16,12 +16,17 @@ public sealed class FakeCoreIntel : HttpMessageHandler
 
     public List<(string Method, string PathAndQuery, string? Token, JsonElement? Body)> Calls { get; } = [];
     public bool IndexRunning { get; set; }
+    /// <summary>The bytes of packs the app passed on.</summary>
+    public long UploadedBytes { get; private set; }
     /// <summary>The webhook secret's SHA-256 as the app last gave it ("" = off).</summary>
     public string WebhookHash { get; private set; } = "";
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var body = request.Content is null ? (JsonElement?)null : JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken)).RootElement;
+        // A file passed on (a pack from the browser) is bytes, not JSON: only its size is kept.
+        var raw = request.Content?.Headers.ContentType?.MediaType == "application/octet-stream";
+        if (raw) UploadedBytes += (await request.Content!.ReadAsByteArrayAsync(cancellationToken)).Length;
+        var body = request.Content is null || raw ? (JsonElement?)null : JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken)).RootElement;
         var token = request.Headers.TryGetValues("X-Core-Intel-Admin-Token", out var v) ? v.Single() : null;
         var path = request.RequestUri!.AbsolutePath;
         if (path == "/mcp")
@@ -90,6 +95,11 @@ public sealed class FakeCoreIntel : HttpMessageHandler
                 {"data_dir":"/var/lib/core-intel","index_bytes":5000000,"mirrors_bytes":20000000,"trees_bytes":3000000,"packs_bytes":1048576,"other_bytes":1000,
                  "library_dir":null,"library_bytes":null,"measured_at":1790000000,"disk":{"size_bytes":1000000000000,"free_bytes":400000000000}}
                 """),
+            ("POST", "/admin/packs/upload") => Json(HttpStatusCode.OK, """
+                {"upload":"0123456789abcdef0123456789abcdef","kind":"pack","files":[],"warnings":[],
+                 "packs":[{"file":"web.kpack","name":"web","version":"2026.12.20","pages":900,"size_bytes":4,"checksum":"none","change":"new","blocked":false}]}
+                """),
+            ("POST", "/admin/packs/upload/0123456789abcdef0123456789abcdef/apply") => Json(HttpStatusCode.OK, """{"status":"installed","installed":[{"name":"web","version":"2026.12.20","change":"new","from":null}]}"""),
             ("POST", "/admin/packs/remove") => body?.GetProperty("name").GetString() == "dotnet-docs"
                 ? Json(HttpStatusCode.OK, """{"status":"removed","name":"dotnet-docs"}""")
                 : Json(HttpStatusCode.NotFound, """{"error":"no installed pack named 'x'"}"""),

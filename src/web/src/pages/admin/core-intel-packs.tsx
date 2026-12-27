@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, CircleDot, ExternalLink, Package, Plus, PowerOff, RefreshCw, Trash2 } from 'lucide-react'
+import { BookOpen, CircleDot, ExternalLink, Package, Plus, PowerOff, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { CodeBlock } from '@/components/app/code-block'
 import { PageHeader } from '@/components/app/page-header'
@@ -251,6 +251,7 @@ function AddPack({ packs, onClose }: { packs: Packs; onClose: () => void }) {
         <TabsList>
           <TabsTrigger value="library">From the library</TabsTrigger>
           <TabsTrigger value="url">From a URL</TabsTrigger>
+          <TabsTrigger value="upload">Upload a file</TabsTrigger>
         </TabsList>
         <TabsContent value="library" className="grid gap-4">
           {!packs.library_dir ? (
@@ -297,17 +298,164 @@ function AddPack({ packs, onClose }: { packs: Packs; onClose: () => void }) {
             <Input value={sha} onChange={(e) => setSha(e.target.value.trim())} className="font-mono text-xs" />
           </Field>
         </TabsContent>
+        <TabsContent value="upload" className="grid gap-4">
+          <UploadPack onDone={onClose} />
+        </TabsContent>
       </Tabs>
+      {tab !== 'upload' && (
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            loading={install.isPending}
+            disabled={tab === 'library' ? !chosen || !chosen.compatible : !source.trim() || shaBad}
+            onClick={() => install.mutate()}
+          >
+            <Package /> Install
+          </Button>
+        </DialogFooter>
+      )}
+    </>
+  )
+}
+
+interface UploadItem {
+  file: string
+  name?: string
+  version?: string
+  pages?: number
+  size_bytes: number
+  embedding_model?: string
+  checksum: 'ok' | 'mismatch' | 'none'
+  change: 'new' | 'newer' | 'same' | 'same-version' | 'older' | 'fewer-pages' | 'incompatible' | 'unreadable' | 'checksum-mismatch'
+  reason?: string
+  blocked: boolean
+  duplicate?: boolean
+  installed_version?: string
+  installed_pages?: number
+}
+interface UploadRead {
+  upload: string
+  kind: 'pack' | 'bundle' | 'index' | 'empty'
+  packs: UploadItem[]
+  warnings: string[]
+}
+
+const changeLabel: Record<UploadItem['change'], string> = {
+  new: 'New',
+  newer: 'Newer than installed',
+  same: 'Already installed',
+  'same-version': 'Same version, other content',
+  older: 'Older than installed',
+  'fewer-pages': 'Far fewer pages',
+  incompatible: 'Cannot be searched here',
+  unreadable: 'Not a pack',
+  'checksum-mismatch': 'Checksum differs',
+}
+
+/**
+ * A pack, a zip of packs, or a release's files (packs-*.kpack, SHA256SUMS, index.json) from this computer: read by the server,
+ * compared with what is installed, installed for the ones chosen. Nothing is installed before the person has seen what changes.
+ */
+function UploadPack({ onDone }: { onDone: () => void }) {
+  const queryClient = useQueryClient()
+  const [files, setFiles] = useState<File[]>([])
+  const [read, setRead] = useState<UploadRead | null>(null)
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const [older, setOlder] = useState(false)
+  const [fewer, setFewer] = useState(false)
+  const send = useMutation({
+    mutationFn: async () => {
+      let id = ''
+      let last: UploadRead | null = null
+      for (const f of files) {
+        last = await api<UploadRead>(`/api/admin/core-intel/packs/upload?filename=${encodeURIComponent(f.name)}${id ? `&upload=${id}` : ''}`, { body: f })
+        id = last.upload
+      }
+      return last!
+    },
+    onSuccess: (r) => {
+      setRead(r)
+      setChosen(new Set(r.packs.filter((p) => p.name && !p.blocked && p.change !== 'same').map((p) => p.name!)))
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const apply = useMutation({
+    mutationFn: () => api<{ installed: { name: string; version: string }[] }>(`/api/admin/core-intel/packs/upload/${read!.upload}/apply`, { body: { names: [...chosen], allowOlder: older, allowFewerPages: fewer } }),
+    onSuccess: async (r) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'core-intel', 'packs'] })
+      toast.success(`${r.installed.length} ${r.installed.length === 1 ? 'pack' : 'packs'} installed`, { description: `${coreIntelName} searches ${r.installed.length === 1 ? 'it' : 'them'} from the next question.` })
+      onDone()
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const discard = async () => {
+    if (read) await api(`/api/admin/core-intel/packs/upload/${read.upload}/discard`, { body: {} }).catch(() => undefined)
+    onDone()
+  }
+  const allowed = (p: UploadItem) => !p.blocked || (p.change === 'older' && older && !p.duplicate) || (p.change === 'fewer-pages' && fewer)
+  const toggle = (name: string) => setChosen((c) => (c.has(name) ? new Set([...c].filter((x) => x !== name)) : new Set(c).add(name)))
+  if (!read)
+    return (
+      <>
+        <Field label="Files" hint="A .kpack, a zip of packs, or a release's files together (the packs, SHA256SUMS and index.json). Nothing is installed until you have seen what changes.">
+          <Input type="file" multiple aria-label="Pack files" onChange={(e) => setFiles([...(e.target.files ?? [])])} />
+        </Field>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button loading={send.isPending} disabled={files.length === 0} onClick={() => send.mutate()}>
+            <Upload /> Read {files.length > 1 ? 'them' : 'it'}
+          </Button>
+        </DialogFooter>
+      </>
+    )
+  return (
+    <>
+      {read.warnings.map((w) => (
+        <Alert key={w} variant="warning">
+          {w}
+        </Alert>
+      ))}
+      <ul aria-label="Packs in the upload" className="grid gap-2">
+        {read.packs.map((p) => (
+          <li key={p.file} className="grid gap-1 rounded-md border p-3 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" disabled={!p.name || !allowed(p) || p.change === 'same'} checked={!!p.name && chosen.has(p.name) && allowed(p)} onChange={() => p.name && toggle(p.name)} aria-label={`Install ${p.name ?? p.file}`} />
+              <span className="font-medium">{p.name ?? p.file}</span>
+              {p.version && <Badge variant="secondary">{p.version}</Badge>}
+              <Badge variant={p.blocked ? 'warning' : p.change === 'same' ? 'outline' : 'success'}>{changeLabel[p.change]}</Badge>
+              {p.checksum === 'ok' && <Badge variant="success">checksum ok</Badge>}
+              {p.checksum === 'none' && <Badge variant="outline">no checksum given</Badge>}
+            </label>
+            <div className="text-xs text-muted-foreground">
+              {p.file} · {formatValue(p.size_bytes, 'bytes')}
+              {p.pages !== undefined && ` · ${p.pages.toLocaleString('en-US')} pages`}
+              {p.installed_version && ` · installed: ${p.installed_version}${p.installed_pages ? `, ${p.installed_pages.toLocaleString('en-US')} pages` : ''}`}
+              {p.embedding_model && ` · ${p.embedding_model}`}
+            </div>
+            {p.reason && <div className="text-xs">{p.reason}</div>}
+          </li>
+        ))}
+      </ul>
+      {read.packs.some((p) => p.change === 'older') && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={older} onChange={(e) => setOlder(e.target.checked)} /> Replace with an older version where I chose one
+        </label>
+      )}
+      {read.packs.some((p) => p.change === 'fewer-pages') && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={fewer} onChange={(e) => setFewer(e.target.checked)} /> Replace even though it holds far fewer pages
+        </label>
+      )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="outline" onClick={() => void discard()}>
           Cancel
         </Button>
-        <Button
-          loading={install.isPending}
-          disabled={tab === 'library' ? !chosen || !chosen.compatible : !source.trim() || shaBad}
-          onClick={() => install.mutate()}
-        >
-          <Package /> Install
+        <Button loading={apply.isPending} disabled={![...chosen].some((n) => read.packs.some((p) => p.name === n && allowed(p)))} onClick={() => apply.mutate()}>
+          <Package /> Install {chosen.size > 1 ? `${chosen.size} packs` : 'it'}
         </Button>
       </DialogFooter>
     </>

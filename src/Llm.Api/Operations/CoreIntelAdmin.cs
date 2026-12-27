@@ -19,6 +19,9 @@ public sealed class CoreIntelException(string message, int status) : Exception(m
 /// </summary>
 public sealed class CoreIntelAdmin(HttpClient http, IOptions<CoreIntelOptions> options)
 {
+    /// <summary>The name of the HTTP client that waits for a file as big as a pack.</summary>
+    public const string UploadClient = "core-intel-upload";
+
     public bool Enabled => options.Value.Enabled;
 
     public Task<JsonNode?> GetAsync(string path, CancellationToken ct = default) => SendAsync(HttpMethod.Get, path, null, ct);
@@ -29,7 +32,10 @@ public sealed class CoreIntelAdmin(HttpClient http, IOptions<CoreIntelOptions> o
 
     public Task<JsonNode?> PutAsync(string path, JsonNode body, CancellationToken ct = default) => SendAsync(HttpMethod.Put, path, body, ct);
 
-    private async Task<JsonNode?> SendAsync(HttpMethod method, string path, JsonNode? body, CancellationToken ct)
+    /// <summary>A file passed on as it arrives (a pack from the browser): the body is read from <paramref name="body"/> as core-intel takes it, never held.</summary>
+    public Task<JsonNode?> UploadAsync(string path, Stream body, CancellationToken ct = default) => SendAsync(HttpMethod.Post, path, null, ct, new StreamContent(body, 1 << 20));
+
+    private async Task<JsonNode?> SendAsync(HttpMethod method, string path, JsonNode? body, CancellationToken ct, HttpContent? raw = null)
     {
         if (!Enabled)
         {
@@ -40,6 +46,11 @@ public sealed class CoreIntelAdmin(HttpClient http, IOptions<CoreIntelOptions> o
         if (body is not null)
         {
             req.Content = JsonContent.Create(body);
+        }
+        else if (raw is not null)
+        {
+            req.Content = raw;
+            raw.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
         }
         HttpResponseMessage res;
         try
@@ -65,7 +76,7 @@ public sealed class CoreIntelAdmin(HttpClient http, IOptions<CoreIntelOptions> o
             if (!res.IsSuccessStatusCode)
             {
                 var message = json?["error"]?.GetValue<string>() ?? $"{Brand.CoreIntel} answered HTTP {(int)res.StatusCode}.";
-                throw new CoreIntelException(message, (int)res.StatusCode is 400 or 404 or 409 ? (int)res.StatusCode : 502);
+                throw new CoreIntelException(message, (int)res.StatusCode is 400 or 404 or 409 or 413 ? (int)res.StatusCode : 502);
             }
             return json;
         }

@@ -681,6 +681,32 @@ admin token, never a model's tool), up to 200 files and 20 MB, paths inside
 the repository only, and Core Intel sends them to the scanners as a tar, with no
 history.
 
+## Uploading packs from the browser
+
+Admin → Packs → **Add a pack** → **Upload a file** takes a `.kpack`, a zip of packs, or the files of a release together
+(`packs-*.kpack`, `SHA256SUMS`, `index.json`, as the weekly job publishes them) from your computer. The server stores them
+in an upload folder of the packs directory (never searched there), reads each pack's `pack_meta`, and shows what
+installing would do before anything changes:
+
+| Shown | Meaning |
+|---|---|
+| New | no pack of that name is installed |
+| Newer than installed / Same version, other content | replaces the installed one |
+| Already installed | the very same file; nothing to do |
+| Older than installed | held back unless you tick **Replace with an older version** |
+| Far fewer pages | fewer than half the installed pack's pages; held back unless you say yes |
+| Cannot be searched here | built with another embedding model, dimension or pack format |
+| Not a pack / Checksum differs | not a SQLite pack, or its SHA-256 is not the one `SHA256SUMS` or `index.json` lists: never installed |
+
+A zip is read for its `.kpack`, `SHA256SUMS` and `index.json` only, by base name (a path in it is never used), at most 500
+entries; sizes are counted as it is unpacked. One upload takes 4096 MB at most
+(`CORE_INTEL_PACK_UPLOAD_MAX_MB` on the core-intel service; the app's side is the same by default). An upload not applied
+is taken away after a day. Installing goes through the same code as installing from a URL (`Registry.Install`: a checksum
+is checked when one is listed); each upload and each install is in the audit log (`core-intel.packs.upload`,
+`core-intel.packs.upload_apply`, with the old and new version). The API: `POST /api/admin/core-intel/packs/upload?filename=…&upload=…`
+(the file's bytes; `upload` adds to one begun), `GET …/packs/upload/{id}`, `POST …/packs/upload/{id}/apply`
+(`{names, allowOlder, allowFewerPages}`), `POST …/packs/upload/{id}/discard`; all need `core-intel.packs`.
+
 ## Using packs
 
 Everything below works without a GitLab config. `--packs-dir` exists precisely

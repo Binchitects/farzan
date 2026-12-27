@@ -44,10 +44,15 @@ public sealed record IndexScheduleRequest(string Schedule, string TimeZone);
 /// <param name="Schedule">The schedule of every repository without one of its own (pass, off, hours:N, daily:HH:MM, weekly:D:HH:MM); null: unchanged.</param>
 /// <param name="TimeZone">The IANA zone daily and weekly schedules are in; null: unchanged.</param>
 public sealed record RepoPolicyRequest(string? NewRepos = null, string? Schedule = null, string? TimeZone = null);
+/// <summary>Which packs of an upload to install; an older one, or one with far fewer pages, only when said yes to.</summary>
+public sealed record PackUploadApply(string[]? Names, bool AllowOlder = false, bool AllowFewerPages = false);
 public sealed record PackRequest(string? Source, string? Sha256, string? Name, string? IndexUrl, string? File = null);
 
 public static class OperationsEndpoints
 {
+    /// <summary>The most an upload of packs may take, in MB: core-intel's own limit (CORE_INTEL_PACK_UPLOAD_MAX_MB) is the same by default.</summary>
+    public const long PackUploadMaxMb = 4096;
+
     public static void MapOperations(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/admin").RequirePermissions(Llm.Core.Access.Permissions.MonitoringRead, Llm.Core.Access.Permissions.SettingsManage);
@@ -69,6 +74,9 @@ public static class OperationsEndpoints
             ["PUT /api/admin/core-intel/repos/settings"] = Llm.Core.Access.Permissions.CoreIntelRepos,
             ["PUT /api/admin/core-intel/schedule"] = Llm.Core.Access.Permissions.CoreIntelIndex,
             ["POST /api/admin/core-intel/packs/{action}"] = Llm.Core.Access.Permissions.CoreIntelPacks,
+            ["POST /api/admin/core-intel/packs/upload"] = Llm.Core.Access.Permissions.CoreIntelPacks,
+            ["POST /api/admin/core-intel/packs/upload/{id}/apply"] = Llm.Core.Access.Permissions.CoreIntelPacks,
+            ["POST /api/admin/core-intel/packs/upload/{id}/discard"] = Llm.Core.Access.Permissions.CoreIntelPacks,
         });
         coreIntel.MapGet("/status", (CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("index/status", ct), a));
         // The GitLab webhook: on a push or a merge, the repository's index is brought up to date.
@@ -211,6 +219,31 @@ public static class OperationsEndpoints
             await audit.WriteAsync("core-intel.packs." + action, body.Name ?? body.Source ?? body.File);
             return res;
         }, a));
+        // Packs from the browser: the file goes on to core-intel as it arrives; core-intel reads it and says what each pack would do.
+        coreIntel.MapPost("/packs/upload", (HttpRequest request, string? upload, string filename, IHttpClientFactory f, IOptions<CoreIntelOptions> o, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        {
+            if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            {
+                limit.MaxRequestBodySize = PackUploadMaxMb << 20;
+            }
+            var big = new CoreIntelAdmin(f.CreateClient(CoreIntelAdmin.UploadClient), o);
+            var res = await big.UploadAsync($"packs/upload?upload={Uri.EscapeDataString(upload ?? "")}&filename={Uri.EscapeDataString(filename)}", request.Body, ct);
+            await audit.WriteAsync("core-intel.packs.upload", filename, detail: $"{request.ContentLength?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"} bytes");
+            return res;
+        }, a));
+        coreIntel.MapGet("/packs/upload/{id}", (string id, CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.GetAsync("packs/upload/" + Uri.EscapeDataString(id), ct), a));
+        coreIntel.MapPost("/packs/upload/{id}/apply", (string id, PackUploadApply body, CoreIntelAdmin a, Identity.Audit audit, CancellationToken ct) => Relay(async () =>
+        {
+            var res = await a.PostAsync($"packs/upload/{Uri.EscapeDataString(id)}/apply", new JsonObject
+            {
+                ["names"] = new JsonArray([.. (body.Names ?? []).Select(n => JsonValue.Create(n))]),
+                ["allow_older"] = body.AllowOlder, ["allow_fewer_pages"] = body.AllowFewerPages,
+            }, ct);
+            var changes = string.Join(", ", (res?["installed"] as JsonArray ?? []).OfType<JsonObject>().Select(i => $"{i["name"]} {i["from"]?.ToString() ?? "-"} -> {i["version"]} ({i["change"]})"));
+            await audit.WriteAsync("core-intel.packs.upload_apply", string.Join(",", body.Names ?? []), detail: changes);
+            return res;
+        }, a));
+        coreIntel.MapPost("/packs/upload/{id}/discard", (string id, CoreIntelAdmin a, CancellationToken ct) => Relay(() => a.PostAsync($"packs/upload/{Uri.EscapeDataString(id)}/discard", new JsonObject(), ct), a));
         coreIntel.MapGet("/explore", (string? q, string? repo, int? limit, CoreIntelAdmin a, CancellationToken ct) =>
         {
             var query = $"explore?q={Uri.EscapeDataString(q ?? "")}&repo={Uri.EscapeDataString(repo ?? "")}&limit={Math.Clamp(limit ?? 50, 1, 500)}";

@@ -56,6 +56,41 @@ describe('admin knowledge packs', () => {
     await waitFor(() => expect(calls.find((c) => c.path === '/api/admin/core-intel/packs/remove')?.body).toMatchObject({ name: 'legacy' }))
   })
 
+  it('uploads a pack file, shows what it would change, and installs only what is chosen and allowed', async () => {
+    const read = {
+      upload: 'u1',
+      kind: 'bundle',
+      warnings: ['listed in the checksums but not uploaded: gone.kpack'],
+      packs: [
+        { file: 'web.kpack', name: 'web', version: '2026.12.20', pages: 900, size_bytes: 3e6, checksum: 'ok', change: 'newer', blocked: false, installed_version: '2026.12.07', installed_pages: 880 },
+        { file: 'qt.kpack', name: 'qt', version: '1.0', pages: 10, size_bytes: 1e6, checksum: 'none', change: 'older', blocked: true, reason: 'older than the installed 2.0', installed_version: '2.0', installed_pages: 12 },
+        { file: 'junk.kpack', size_bytes: 10, checksum: 'none', change: 'unreadable', blocked: true, reason: 'not a pack' },
+      ],
+    }
+    const calls = fakeApi(admin, {
+      'GET /api/admin/core-intel/packs': () => ({ json: { packs: [], library: [], library_dir: '/pack-library', job: idle, index_url: null } }),
+      'POST /api/admin/core-intel/packs/upload': () => ({ json: read }),
+      'POST /api/admin/core-intel/packs/upload/u1/apply': () => ({ json: { status: 'installed', installed: [{ name: 'web', version: '2026.12.20' }] } }),
+    })
+    renderApp('/admin/packs')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a pack' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a pack' })
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'Upload a file' }))
+    await userEvent.upload(within(dialog).getByLabelText('Pack files'), [new File(['x'], 'web.kpack'), new File(['y'], 'SHA256SUMS')])
+    await userEvent.click(within(dialog).getByRole('button', { name: /Read them/ }))
+    // The files go one after the other into the same upload.
+    await waitFor(() => expect(calls.filter((c) => c.path.startsWith('/api/admin/core-intel/packs/upload?'))).toHaveLength(2))
+    expect(calls.filter((c) => c.path.startsWith('/api/admin/core-intel/packs/upload?'))[1]!.path).toContain('upload=u1')
+    expect(await within(dialog).findByText(/not uploaded: gone.kpack/)).toBeInTheDocument()
+    expect(within(dialog).getByText('Newer than installed')).toBeInTheDocument()
+    expect(within(dialog).getByText('Older than installed')).toBeInTheDocument()
+    // An older pack and one that is not a pack cannot be chosen until said yes to (and the second never).
+    expect(within(dialog).getByRole('checkbox', { name: 'Install qt' })).toBeDisabled()
+    expect(within(dialog).getByRole('checkbox', { name: 'Install junk.kpack' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Install it/ }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/admin/core-intel/packs/upload/u1/apply')?.body).toEqual({ names: ['web'], allowOlder: false, allowFewerPages: false }))
+  })
+
   it('renews the advisories pack and says how it is renewed and how the last one went', async () => {
     const calls = fakeApi(admin, {
       'GET /api/admin/core-intel/packs': () => ({

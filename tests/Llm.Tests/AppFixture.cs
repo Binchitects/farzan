@@ -379,6 +379,7 @@ public sealed class AppFixture : IAsyncLifetime
                 s.AddSingleton(gateway);
                 s.AddSingleton<IRoutesSource>(gateway);
                 s.AddHttpClient<Llm.Api.Operations.CoreIntelAdmin>().ConfigurePrimaryHttpMessageHandler(() => CoreIntel);
+                s.AddHttpClient(Llm.Api.Operations.CoreIntelAdmin.UploadClient).ConfigurePrimaryHttpMessageHandler(() => CoreIntel);
                 s.AddHttpClient<Llm.Api.Chat.CoreIntelMcp>().ConfigurePrimaryHttpMessageHandler(() => CoreIntel);
                 // The app's own gateway sends to the engines: here, the fake model behind every route.
                 s.AddHttpClient(Llm.Api.Gateway.ModelGateway.Upstream).ConfigurePrimaryHttpMessageHandler(() => Model);

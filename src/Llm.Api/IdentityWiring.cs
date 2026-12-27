@@ -279,6 +279,8 @@ public static class IdentityWiring
         services.AddHttpClient("probe", c => c.Timeout = TimeSpan.FromSeconds(3));
         services.AddSingleton<Oidc.AddressFilter>();
         services.AddHttpClient<Operations.CoreIntelAdmin>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        // Packs brought from the browser can be gigabytes: this client waits for them (nothing else uses it).
+        services.AddHttpClient(Operations.CoreIntelAdmin.UploadClient, c => c.Timeout = TimeSpan.FromHours(2));
         services.AddScoped<Operations.CoreIntelWebhook>();
 
         services.Configure<Chat.ChatOptions>(config.GetSection("Chat"));

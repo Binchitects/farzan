@@ -349,6 +349,34 @@ public sealed class OperationsTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_pack_uploaded_from_the_browser_goes_on_to_core_intel_as_bytes_and_installing_it_is_audited()
+    {
+        var admin = await Admin();
+        var before = app.CoreIntel.UploadedBytes;
+        var up = await admin.Http.PostAsync(new Uri("/api/admin/core-intel/packs/upload?filename=web.kpack", UriKind.Relative), new ByteArrayContent([1, 2, 3, 4]) { Headers = { ContentType = new("application/octet-stream") } });
+        await StatusAssert.Is(HttpStatusCode.OK, up);
+        var read = await admin.JsonAsync(up);
+        Assert.Equal("new", read.GetProperty("packs")[0].GetProperty("change").GetString());
+        Assert.Equal(4, app.CoreIntel.UploadedBytes - before);
+        Assert.Contains(app.CoreIntel.Calls, c => c.PathAndQuery == "/admin/packs/upload?upload=&filename=web.kpack" && c.Token == FakeCoreIntel.Token);
+        var id = read.GetProperty("upload").GetString();
+        var applied = await admin.PostAsync($"/api/admin/core-intel/packs/upload/{id}/apply", new { names = new[] { "web" }, allowOlder = false, allowFewerPages = false });
+        await StatusAssert.Is(HttpStatusCode.OK, applied);
+        var audit = (await admin.JsonAsync(await admin.GetAsync("/api/admin/audit?take=20"))).EnumerateArray().ToList();
+        Assert.Contains(audit, e => e.GetProperty("action").GetString() == "core-intel.packs.upload" && e.GetProperty("target").GetString() == "web.kpack");
+        Assert.Contains(audit, e => e.GetProperty("action").GetString() == "core-intel.packs.upload_apply" && e.GetProperty("target").GetString() == "web");
+
+        // A person without the packs permission: nothing goes on to core-intel.
+        var name = "up" + Guid.NewGuid().ToString("N")[..8];
+        var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = name, email = $"{name}@example.test" }));
+        var member = await new TestBrowser(app.Factory).SignedInAsync(name, made.GetProperty("password").GetString()!);
+        var sent = app.CoreIntel.Calls.Count;
+        var denied = await member.Http.PostAsync(new Uri("/api/admin/core-intel/packs/upload?filename=web.kpack", UriKind.Relative), new ByteArrayContent([1]) { Headers = { ContentType = new("application/octet-stream") } });
+        await StatusAssert.Is(HttpStatusCode.Forbidden, denied);
+        Assert.Equal(sent, app.CoreIntel.Calls.Count);
+    }
+
+    [Fact]
     public async Task Explore_escapes_the_query()
     {
         var admin = await Admin();
