@@ -574,7 +574,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `polars` | 1.44.2 | MIT |
 | `protobuf` | 6.33.6 | BSD-3-Clause |
 | `py3langid` | 0.3.0 | BSD-3-Clause |
-| `pyarrow` | 25.0.1 | Apache-2.0 |
+| `pyarrow` | 26.0.1 | Apache-2.0 |
 | `pyloudnorm` | 0.2.0 | MIT |
 | `pymatching` | 2.4.0 | Apache-2.0 |
 | `pyogrio` | 0.13.0 | MIT |
