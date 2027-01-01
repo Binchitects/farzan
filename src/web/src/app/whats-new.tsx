@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Boxes, Cpu, ExternalLink, Brain, Clock, Gavel, GitCommitHorizontal, ListChecks, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Brain, Clock, ExternalLink, GitCommitHorizontal, ListChecks, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
