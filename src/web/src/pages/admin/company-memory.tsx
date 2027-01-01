@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router'
 import { CompactCard } from '@/components/app/compact-card'
+import { CompanyMemoryPolicyCard, CompanyMemoryQueue } from '@/components/app/company-memory-admin'
 import { PageHeader } from '@/components/app/page-header'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { api, type Me } from '@/lib/api'
@@ -71,10 +72,17 @@ export function CompanyCompaction() {
 
 /** Admin → Company memory. */
 export function CompanyMemoryPage() {
+  const me = useOutletContext<Me>()
+  const holds = (p: string) => me.isAdmin || !!me.permissions?.includes(p)
+  const manages = holds('company-memory.manage')
   return (
     <>
-      <PageHeader title="Company memory" description="What the company keeps for everyone's answers, compacted so it stays short." />
-      <CompanyCompaction />
+      <PageHeader title="Company memory" description="What people and agents share with each other once you approve it, and the company's own notes and skills, kept short." />
+      {(manages || holds('company-memory.review')) && <CompanyMemoryQueue manages={manages} />}
+      {manages && <CompanyMemoryPolicyCard />}
+      <div className="mt-8">
+        <CompanyCompaction />
+      </div>
     </>
   )
 }

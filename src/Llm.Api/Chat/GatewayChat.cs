@@ -70,7 +70,9 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     /// A turn of <paramref name="conversation"/> (or of a sub-agent's run; null: a side request): it goes back to the
     /// engine slot that holds the conversation's start.
     /// </summary>
-    public async IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, ModelSource source, Guid? conversation, [EnumeratorCancellation] CancellationToken ct)
+    /// <param name="memories">The company memories the request carries, by their ids, for the ledger.</param>
+    public async IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, ModelSource source, Guid? conversation, [EnumeratorCancellation] CancellationToken ct,
+        IReadOnlyList<string>? memories = null)
     {
         var asked = request["model"] is JsonValue v && v.TryGetValue<string>(out var model) ? model : null;
         using var slot = await route.TakeAsync(asked, conversation, ct);
@@ -103,7 +105,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
             HttpResponseMessage? res;
             try
             {
-                res = await own.ChatAsync(request, Caller(request, personEmail, source, conversation), fallbacks, ct);
+                res = await own.ChatAsync(request, Caller(request, personEmail, source, conversation) with { Memories = memories }, fallbacks, ct);
             }
             catch (ChatGatewayException ex) when (ex.Message.Contains("Loading model", StringComparison.OrdinalIgnoreCase) && attempt <= 24)
             {

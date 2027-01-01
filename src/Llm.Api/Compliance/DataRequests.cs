@@ -3,6 +3,7 @@
 using System.Text.Json;
 using Llm.Api.Identity;
 using Llm.Api.Storage;
+using Llm.Core.Chat;
 using Llm.Core.Gateway;
 using Llm.Core.Compliance;
 using Llm.Core.Data;
@@ -223,6 +224,12 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
             erased.Insert(1, new ErasedPart("messages in those chats", messages));
         }
 
+        var undecided = await db.CompanyMemories.Where(m => m.AuthorId == userId && m.State != CompanyMemory.Approved).ExecuteDeleteAsync(ct);
+        if (undecided > 0)
+        {
+            erased.Add(new ErasedPart("memories they shared with the company that were not approved", undecided));
+        }
+
         // What would stay without them, gone; what others keep, with them taken out.
         var cleared = new List<ErasedPart>();
         await ExecAsync("""DELETE FROM tool_calls WHERE "UserId" = @id""", userId, ct);
@@ -246,6 +253,13 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         {
             cleared.Add(new ErasedPart("names of theirs the expert finder kept from documents: forgotten", signs));
         }
+        // The approved ones are the company's notes by now: their name goes with their account.
+        var approved = await db.CompanyMemories.CountAsync(m => m.AuthorId == userId, ct);
+        if (approved > 0)
+        {
+            cleared.Add(new ErasedPart("memories of theirs the company approved: kept, no longer theirs", approved));
+        }
+        await db.CompanyMemories.Where(m => m.AuthorId == userId).ExecuteUpdateAsync(u => u.SetProperty(m => m.Agent, "").SetProperty(m => m.SourceId, ""), ct);
         var kept = new List<string>();
         // The app's own ledger of model requests: kept for the company's totals, no longer theirs.
         var email0 = person.Email?.Trim().ToLowerInvariant();
@@ -253,7 +267,7 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.Person, "erased").SetProperty(r => r.UserId, (Guid?)null).SetProperty(r => r.KeyAlias, (string?)null)
                 .SetProperty(r => r.ConversationId, (Guid?)null)
                 // What it was for, by its kind alone: its chat's id and its agent's name are theirs.
-                .SetProperty(r => r.SourceRef, "").SetProperty(r => r.SourceName, ""), ct);
+                .SetProperty(r => r.SourceRef, "").SetProperty(r => r.SourceName, "").SetProperty(r => r.SourceMemories, Array.Empty<string>()), ct);
         if (ledger > 0)
         {
             cleared.Add(new ErasedPart("their requests in the app's ledger of model requests: kept for the company's totals, no longer theirs", ledger));

@@ -358,6 +358,8 @@ public sealed partial class PeopleService(
         }
         await EndSessionsAsync(user, UserSession.ByDeleted);
         await HandOverRoomsAsync(user);
+        // What they shared with the company and nobody approved is theirs, not the company's.
+        await db.CompanyMemories.Where(m => m.AuthorId == user.Id && m.State != Llm.Core.Chat.CompanyMemory.Approved).ExecuteDeleteAsync();
         Check(await users.DeleteAsync(user));
         // Their roles and rules go with them.
         await access.RemoveSubjectAsync(actor, Llm.Core.Access.SubjectKind.Person, user.Id);

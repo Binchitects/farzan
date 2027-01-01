@@ -12,6 +12,14 @@ export interface MemoryRead {
   scope: string
 }
 
+/** One of the company's memory an answer looked up, and who shared it. */
+export interface CompanyMemoryRead {
+  id: string
+  text: string
+  author: string
+  scope: string
+}
+
 const kinds: Record<string, string> = { preference: 'preference', fact: 'fact', decision: 'decision', howto: 'how to', lesson: 'lesson' }
 
 /** Under an answer: the memories found for its question and given with it, one click to see them. */
@@ -35,6 +43,31 @@ export function MemoriesRead({ memories }: { memories: MemoryRead[] }) {
               All memories
             </Link>
           </li>
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Under an answer: what it was given of the company's memory, and whose it is. */
+export function CompanyMemoriesRead({ memories }: { memories: CompanyMemoryRead[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-2 text-xs text-muted-foreground" role="note" aria-label="The company's memories it read">
+      <button type="button" className="inline-flex items-center gap-1 rounded-sm hover:text-foreground" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Brain className="size-3.5 text-primary-ink" aria-hidden="true" />
+        Read {memories.length} {memories.length === 1 ? 'memory' : 'memories'} of the company&apos;s
+      </button>
+      {open && (
+        <ul className="mt-1 grid gap-0.5 ps-5">
+          {memories.map((m) => (
+            <li key={m.id} className="list-disc">
+              <span dir="auto" className="text-foreground">
+                {m.text}
+              </span>{' '}
+              <span>(from {m.author || 'a former colleague'})</span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

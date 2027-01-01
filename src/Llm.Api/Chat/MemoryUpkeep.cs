@@ -41,7 +41,12 @@ public sealed partial class MemoryUpkeep(IServiceScopeFactory scopes, Operations
     {
         await using var scope = scopes.CreateAsyncScope();
         // Compactions' previews and backups past their time.
-        await Compactor.SweepAsync(scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>(), clock.GetUtcNow(), ct);
+        var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
+        await Compactor.SweepAsync(db, clock.GetUtcNow(), ct);
+        if (await Company.CompanyMemories.SweepAsync(db, clock.GetUtcNow(), ct) is > 0 and var gone)
+        {
+            await scope.ServiceProvider.GetRequiredService<Identity.Audit>().WriteAsync("company-memory.sweep", detail: $"{gone} past their time, or left undecided by people deleted since");
+        }
         return await scope.ServiceProvider.GetRequiredService<Memories>().EmbedMissingAsync(MostAtOnce, ct);
     }
 

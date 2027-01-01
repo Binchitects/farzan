@@ -617,6 +617,7 @@ public static class AnswerCacheEndpoints
             return;
         }
 
+        var memories = await KeySource.KnownMemoriesAsync(http, ct);
         // The request log (Gateway:LogRequests): the request from its arrival, whatever becomes of it.
         var logged = cache.Options.LogRequests && completions && json is not null && key is { Length: > 0 } && await people.ForAsync(key, ct) is { } asker
             ? prompts.Begin(asker.Id, AnswerCache.HashOf(key), json)
@@ -627,7 +628,7 @@ public static class AnswerCacheEndpoints
         void NeverSent(int status, string reason, string message, string state = Llm.Core.Gateway.GatewayRequest.Refused) =>
             own.Refused(OwnCaller(admitted, json!, KeySource.Of(http.Request), http.RequestServices.GetRequiredService<IServiceScopeFactory>()) with
                 {
-                    Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id,
+                    Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id, Memories = memories,
                 }, json!["model"]?.ToString(), status, reason, message, state);
         async Task RefuseAsync(int status, string message, string type, bool again = true)
         {
@@ -779,7 +780,7 @@ public static class AnswerCacheEndpoints
         {
             res = await own.ChatAsync(json!, OwnCaller(admitted, json!, KeySource.Of(http.Request), http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy) with
                 {
-                    Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id,
+                    Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id, Memories = memories,
                 },
                 route.FallbackOf(json!["model"]?.ToString()) is { } fb ? [fb] : [], work, passErrors: true, endpoint: legacy ? "/completions" : "/chat/completions");
         }

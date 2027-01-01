@@ -646,6 +646,7 @@ export const topics = {
       { name: 'Under an answer', text: '**Read N memories**: the ones found for its question; a click shows them.' },
       { name: 'History', text: 'Once a day your memories are tidied: those that say the same are merged, one replaced long ago or unused for months is let go (never a pinned one), a long one is tightened. Each change is listed with what it was; **Undo** puts it back. **Tidy now** tidies at once.' },
       { name: 'Compact', text: '**Preview** shows what would be merged (they say nearly the same), shortened or dropped (no answer reads them any more); nothing changes until you press **Make changes**, and only what stays ticked. Pinned ones are never touched. **Undo** puts it all back, for 90 days.' },
+      { name: 'The company\'s memory', text: 'When an admin turned it on: what colleagues shared. **Share mine** lets you share one memory at a time, **Let my agents share** lets your agents propose some, **Read it** lets your answers look there. An admin approves each before anyone else reads it. Take one back and only you see it.' },
       { name: 'Past chats', text: 'Each chat and Code Arena session that went quiet gets a short digest of what it was about. When you refer to earlier work ("as we decided last month"), the model finds that chat by its digest and reads what it needs in it.' },
     ],
     tasks: [
@@ -1361,14 +1362,17 @@ export const topics = {
 
   'company-memory': {
     title: 'Company memory',
-    about: 'What the company keeps for everyone\'s answers, and how it stays short: its notes and skills compacted. People\'s own memories are shown to nobody, admins included: of those, only how many were compacted.',
+    about: 'What people and their agents share with each other, once you approve it, and what the company keeps for everyone\'s answers, kept short. People\'s own memories are shown to nobody, admins included: of those, only how many were compacted.',
     admin: true,
     parts: [
+      { name: 'Shared by people and agents', text: '**Waiting**: what someone shared and nobody else reads yet. **Approve** it as it is, or **Reject** it with a reason its author sees. **Approved** ones are read by their scope only: everyone, a group or a project; **Stop sharing** ends that. Read each as you would a change to a prompt: others\' models are given it.' },
+      { name: 'What may be shared', text: '**Off** stops sharing and reading at once. **Limited** takes and reads only the scopes, groups, projects, repositories and tags you list. **On** takes any. You approve each memory in both. Here too: agents that may neither read nor share, the longest memory, and how long they are kept.' },
       { name: 'The company\'s notes', text: 'The memories admins keep for everyone (Memory, **The company\'s**): **Compact** merges those that say nearly the same, shortens long ones and drops those no answer reads any more. For those who keep the company\'s knowledge (knowledge.manage).' },
       { name: 'The company\'s skills', text: 'The same for the company\'s own skills (not Arena\'s, nor a plugin\'s), for those who look after them (sharing.skills).' },
       { name: 'What people compacted themselves', text: 'How many changes, by how many people, and the tokens saved. Never whose, nor a word of them.' },
     ],
     tasks: [
+      { title: 'Let people share what they learned', steps: ['Under **What may be shared**, press **Limited** and tick for whom, or **On**.', 'Press **Save**.', 'Each person turns on **Share mine** on their Memory page; what they share waits here.'] },
       { title: 'Shorten the company\'s notes', steps: ['Press **Preview**: nothing changes yet.', 'Read each change; untick those you do not want.', 'Press **Make changes**. **Undo** puts them back, for 90 days.'] },
     ],
     manual: { doc: 'admin', section: 'company-memory' },

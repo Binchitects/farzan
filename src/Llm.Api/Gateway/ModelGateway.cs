@@ -21,9 +21,10 @@ namespace Llm.Api.Gateway;
 /// <param name="Booked">Told the call's line once it is written for the ledger (an API key's tokens then count to its minute).</param>
 /// <param name="ProjectSource">How <paramref name="Project"/> was named: header (X-Arena-Project), metadata (metadata.project); else a tag.</param>
 /// <param name="Protocol">The API it was asked in: openai, anthropic, responses or completions.</param>
+/// <param name="Memories">The company memories it was given, by their ids.</param>
 /// <param name="Line">The request log's line for this call: the ledger's line takes its id, so the two are one request.</param>
 public sealed record GatewayCaller(string Person, ModelSource Source, string Surface = "chat", string? Tag = null, Guid? Conversation = null, Guid? Project = null, string? KeyHash = null,
-    string? KeyAlias = null, Action<GatewayRequest>? Booked = null, string? ProjectSource = null, string Protocol = "openai", Guid? Line = null);
+    string? KeyAlias = null, Action<GatewayRequest>? Booked = null, string? ProjectSource = null, string Protocol = "openai", Guid? Line = null, IReadOnlyList<string>? Memories = null);
 
 /// <summary>
 /// The app's own model gateway: a chat completion sent straight to where its model is answered (llama.cpp's router, a copy
@@ -695,7 +696,7 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         Id = caller.Line ?? Guid.CreateVersion7(), StartedAt = started, Surface = caller.Surface, Call = "chat", Protocol = caller.Protocol, CreditKind = caller.Surface is "api" or "studio" ? "api" : "chat",
         Person = caller.Person.Trim().ToLowerInvariant(),
         KeyHash = caller.KeyHash, KeyAlias = caller.KeyAlias ?? Chat.ChatKey.Alias, Tag = caller.Tag,
-        SourceKind = caller.Source.Kind, SourceRef = caller.Source.Ref, SourceName = caller.Source.Name, ConversationId = caller.Conversation, ProjectId = caller.Project,
+        SourceKind = caller.Source.Kind, SourceRef = caller.Source.Ref, SourceName = caller.Source.Name, SourceMemories = [.. caller.Memories ?? []], ConversationId = caller.Conversation, ProjectId = caller.Project,
         ProjectSource = caller.Project is null ? null : caller.ProjectSource,
         Model = model, Deployment = d is null ? null : Uri.TryCreate(d.BaseUrl, UriKind.Absolute, out var u) ? u.Authority : d.BaseUrl,
         FallbackFrom = fallbackFrom, Attempts = attempts, Status = GatewayRequest.Done, HttpStatus = 200,

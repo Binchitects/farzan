@@ -62,6 +62,7 @@ public sealed partial class StorageReport(AppDbContext db, StorageDisks disks, S
         ["canvases"] = "the canvas's documents",
         ["notifications"] = "the bell's news",
         ["memories"] = "what people asked the chat to remember",
+        ["company_memories"] = "what people shared with the company's memory",
         ["storage_samples"] = "the storage page's trends",
         ["workflow_run_steps"] = "Automations' runs, step by step",
         ["gateway.requests"] = "the app's own ledger of model requests: usage, cost, credit",

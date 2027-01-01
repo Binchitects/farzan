@@ -8,7 +8,7 @@ import { admin, fakeApi, member, renderApp, type Call } from '@/test/utils'
 
 const row = (over: Partial<ModelUseRow>): ModelUseRow => ({
   id: 'r', at: '2026-12-30T10:00:00Z', person: null, kind: 'chat', name: '', ref: 'c1', sourceSent: true, call: 'chat', surface: 'app', model: 'Qwen3-4B', fallbackFrom: null, promptTokens: 1200, cachedTokens: 0,
-  completionTokens: 300, estimated: false, cost: 0.02, durationMs: 1500, firstTokenMs: 200, status: 'done', httpStatus: 200, refusal: null, link: null, ...over,
+  completionTokens: 300, estimated: false, cost: 0.02, durationMs: 1500, firstTokenMs: 200, status: 'done', httpStatus: 200, refusal: null, link: null, memories: [], ...over,
 })
 const found = (items: ModelUseRow[], over: Partial<ModelUseData> = {}): ModelUseData => ({
   items, next: null, blind: 0, totals: { requests: items.length, failed: 0, promptTokens: 1200, completionTokens: 300, cost: 0.02, kinds: [{ kind: 'chat', requests: items.length, tokens: 1500, cost: 0.02 }] }, ...over,
@@ -24,7 +24,7 @@ describe('model use', () => {
       [`GET ${path}`]: () => ({
         json: found(
           [
-            row({ id: 'r1', person: ann, kind: 'automation', name: 'Nightly triage', link: { to: '/studio/w1?run=r1', label: 'The run' } }),
+            row({ id: 'r1', person: ann, kind: 'automation', name: 'Nightly triage', link: { to: '/studio/w1?run=r1', label: 'The run' }, memories: ['abcdefghijkm', 'bcdefghijkmn'] }),
             row({ id: 'r2', person: ann, kind: 'api-key', ref: '', sourceSent: false, status: 'refused', refusal: 'too_long', cost: 0 }),
             row({ id: 'r3', person: null, kind: 'embedding-build', name: 'Knowledge', call: 'embedding', estimated: true }),
           ],
@@ -39,6 +39,7 @@ describe('model use', () => {
     expect(run).toHaveTextContent(/Ann.*Automation.*Qwen3-4B.*\$0\.02.*1\.50 s.*Done/)
     expect(within(run).getByRole('link', { name: /The run of Nightly triage/ })).toHaveAttribute('href', '/studio/w1?run=r1')
     expect(within(run).getByRole('link', { name: 'Ann' })).toHaveAttribute('href', '/admin/people/p1')
+    expect(within(run).getByText('2 company memories')).toHaveAttribute('title', 'abcdefghijkm, bcdefghijkmn')
     const key = within(table).getByText('source not sent').closest('tr')!
     expect(key).toHaveTextContent(/API key.*Refused.*too long/)
     expect(within(key).getAllByRole('link')).toHaveLength(1)

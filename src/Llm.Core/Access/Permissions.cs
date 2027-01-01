@@ -50,6 +50,10 @@ public static class Permissions
     public const string BroadcastsSend = "broadcasts.send";
     /// <summary>Not a ".read": the Auditor role, which holds every read, does not get it with them.</summary>
     public const string RequestsReview = "requests.review";
+    /// <summary>The company's memory: its policy, and removing what it holds. It holds <see cref="CompanyMemoryReview"/>.</summary>
+    public const string CompanyMemoryManage = "company-memory.manage";
+    /// <summary>Not a ".read": what people propose is their words, and the Auditor role holds every read.</summary>
+    public const string CompanyMemoryReview = "company-memory.review";
     public const string AlertsManage = "alerts.manage";
     public const string RetentionManage = "retention.manage";
     public const string LegalHoldManage = "legalhold.manage";
@@ -171,6 +175,9 @@ public static class Permissions
     public const string Uploads = "feature.uploads";
     public const string AssistantsCreate = "feature.assistants.create";
     public const string SkillsCreate = "feature.skills";
+    /// <summary>Reads what the company approved of each other's memories; sharing one's own is <see cref="CompanyMemoryShare"/>.</summary>
+    public const string CompanyMemoryRead = "feature.company_memory";
+    public const string CompanyMemoryShare = "feature.company_memory.share";
     public const string Meetings = "feature.meetings";
     public const string Export = "feature.export";
     public const string Knowledge = "feature.knowledge";
@@ -264,6 +271,8 @@ public static class Permissions
         new(ComplianceAudits, "Oversight", "Keep audits and their findings, objectives, management reviews, incidents and evidence requests.", true, ComplianceManage),
         new(SharingCompany, "Sharing", "Share assistants, skills, chats and reviews with the whole company.", true, SharingManage),
         new(SharingGroups, "Sharing", "Share with any group, not only one's own.", true, SharingManage),
+        new(CompanyMemoryManage, "Sharing", "Set the company's memory: on, limited or off, what may be shared and how long it is kept; and remove what it holds.", true),
+        new(CompanyMemoryReview, "Sharing", "Read what people and their agents propose for the company's memory, and approve or reject it.", true, CompanyMemoryManage),
         new(SkillsCompany, "Sharing", "Change and remove the company's skills and assistants, and turn Arena's own skills off or on.", true, SharingManage),
         new(ModelsAdd, "Models, tools and knowledge", "Add models from the library.", true, ModelsManage),
         new(ModelsEdit, "Models, tools and knowledge", "Change models' settings and keep them loaded.", true, ModelsManage),
@@ -321,6 +330,8 @@ public static class Permissions
         new(ShareLinks, "Sharing and rooms", "Share chats by link.", false),
         new(AssistantsShare, "Sharing and rooms", "Share assistants and prompts with groups.", false),
         new(Memory, "Chat and knowledge", "Let the chat remember things.", false),
+        new(CompanyMemoryRead, "Chat and knowledge", "Let the chat and Code Arena read the company's memory: what others shared and an admin approved.", false),
+        new(CompanyMemoryShare, "Sharing and rooms", "Propose their own memories for the company's memory (an admin approves each).", false),
         new(CodeRead, "Code", $"Ask about the company's code ({Brand.CoreIntel}) and use the code assistant.", false),
         new(ReviewRun, "Code", "Start reviews of merge requests and branches.", false),
         new(ReviewPolicy, "Code", "Set a project's automatic reviews.", false),
@@ -439,8 +450,8 @@ public static class RoleTemplates
             [Permissions.PeopleRead, Permissions.PeoplePasswords, Permissions.PeopleDisable, Permissions.AccessRead, Permissions.AccessRequests]),
         new("team-lead", "Team lead", "A team's people, their API limits, credit, spend and usage. Give it over the team's group.",
             [Permissions.PeopleRead, Permissions.PeopleLimits, Permissions.CreditsManage, Permissions.BillingRead, Permissions.UsageRead]),
-        new("knowledge-curator", "Knowledge curator", "Company knowledge and the databases people ask: their sources and who may read them.",
-            [Permissions.KnowledgeManage, Permissions.DataManage]),
+        new("knowledge-curator", "Knowledge curator", "Company knowledge, the company's memory and the databases people ask: their sources and who may read them.",
+            [Permissions.KnowledgeManage, Permissions.DataManage, Permissions.CompanyMemoryManage]),
         new("integrations-admin", "Integrations admin", "Chat bots, MCP servers, plugins and their settings.",
             [Permissions.BotsManage, Permissions.McpServersManage, Permissions.PluginsManage, Permissions.SettingsIntegrations, Permissions.SettingsTools]),
         new("security-reviewer", "Security reviewer", "Every project's reviews and automatic reviews, the safeguards' log and the audit log.",

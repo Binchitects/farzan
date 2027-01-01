@@ -16,6 +16,9 @@ public static class KeySource
     public const string SessionHeader = "X-Arena-Session";
     public const string AgentHeader = "X-Arena-Agent";
     public const string JobHeader = "X-Arena-Job";
+    /// <summary>The company memories the request carries (Llm.Core.Chat.CompanyMemory), by their ids, with commas.</summary>
+    public const string MemoryHeader = "X-Arena-Memory";
+    private const int MostMemories = 128;
 
     /// <summary>The most of a session's or a job's id that is kept (128, what Code Arena sends at most): both, and the stroke between them, fit the ledger's column.</summary>
     public const int MostId = (ModelSource.MostRef - 1) / 2;
@@ -36,4 +39,19 @@ public static class KeySource
         var (session, job) = (Said(SessionHeader, MostId), Said(JobHeader, MostId));
         return new ModelSource(kind, session.Length > 0 && job.Length > 0 ? $"{session}/{job}" : session + job, Said(AgentHeader, ModelSource.MostName));
     }
+
+    /// <summary>The ids it names, whole ones only, of those that are ids at all; whether each is an approved item is asked of the store (CompanyMemories.KnownAsync).</summary>
+    public static IReadOnlyList<string> Memories(HttpRequest request)
+    {
+        var said = request.Headers[MemoryHeader].ToString();
+        if (said.Length > MostMemories)
+        {
+            said = said[..(said.LastIndexOf(',', MostMemories) is var end and > 0 ? end : 0)];
+        }
+        return [.. said.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(Company.CompanyMemories.IsId).Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Those of them the company approved: nothing is looked up for a request that names none.</summary>
+    public static async Task<IReadOnlyList<string>> KnownMemoriesAsync(HttpContext http, CancellationToken ct) =>
+        Memories(http.Request) is { Count: > 0 } ids ? await http.RequestServices.GetRequiredService<Company.CompanyMemories>().KnownAsync(ids, ct) : [];
 }

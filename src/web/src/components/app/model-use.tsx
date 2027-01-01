@@ -36,6 +36,11 @@ function Source({ row: r }: { row: ModelUseRow }) {
         <Badge variant="outline">{kind}</Badge>
       </span>
       {!r.sourceSent && <span className="text-xs text-muted-foreground">source not sent</span>}
+      {r.memories.length > 0 && (
+        <span className="text-xs text-muted-foreground" title={r.memories.join(', ')}>
+          {r.memories.length} company {r.memories.length === 1 ? 'memory' : 'memories'}
+        </span>
+      )}
       {r.link && (
         <Link to={r.link.to} className="w-fit text-xs underline underline-offset-2" aria-label={`${r.link.label} of ${r.name || kind}, ${when(r.at)}`}>
           {r.link.label}

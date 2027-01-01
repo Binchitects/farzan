@@ -1691,8 +1691,48 @@ one. Every look is audited (`export.lookup`).
 
 ### Company memory
 
-Admin → Company memory keeps short what the company keeps for everyone's
-answers: its notes (the memories of **Memory → The company's**, for those with
+Admin → Company memory has two things: what people and their agents share with
+each other, and the company's own notes and skills, kept short.
+
+**Shared by people and agents.** One person's memories never reach another by
+themselves. Under **What may be shared** (`company-memory.manage`, held for
+everyone) you turn sharing on. It starts **Off**.
+
+- **Off**: nobody shares and nothing is read, what you approved included.
+- **Limited**: only the scopes, groups, projects, repositories and tags you
+  list are taken and read. With tags listed, a memory needs at least one and
+  may have no other.
+- **On**: every scope and tag.
+
+Each person then turns on **Share mine** for themselves, and **Let my agents
+share** for their agents, on their Memory page; **Read it** is theirs to turn
+off too. The features `feature.company_memory` (read) and
+`feature.company_memory.share` take it from a group altogether. You can also
+name agents that may neither read nor share. An agent made in Arena is held to
+that; Code Arena and API keys send their agents' names themselves.
+
+What is shared **waits for you**, in either mode, and nobody else reads it
+before you approve it (`company-memory.review`). Approval is of the words you
+read: if its author changed them meanwhile, you are asked to read it again, and
+an approved one that is changed waits again. A rejected one is never read; its
+author sees your reason. One approved reaches only its scope: everyone, the
+members of a group, or those who may open a project (for a repository, those
+Core Intel says may read it; when it cannot say, nobody). Someone who holds
+the review role for some groups sees only what is for those groups. Read what
+you approve as you would a change to a prompt: others' models are given it, as
+a note and not as an order.
+
+A memory with a secret in it is refused before it is stored, and again at its
+approval. What a person took back is shown to nobody else, admins included.
+
+Unapproved ones are deleted after 90 days and approved ones are kept for good,
+unless you set other times; a legal hold keeps both. Deleting a person, or
+erasing their data, deletes what was not approved and takes their name off what
+was. The audit log has who shared, approved, rejected, changed the policy and
+so on (`company-memory.*`), and the request log the ids a call was given
+(`X-Arena-Memory`), never the words.
+
+**The company's own notes and skills.** Kept short here are its notes (the memories of **Memory → The company's**, for those with
 `knowledge.manage`) and its own skills (for those with `sharing.skills`).
 
 **Compact** has three steps. **Preview** asks the model for small steps what
@@ -1816,6 +1856,7 @@ What a caller with an API key may say of itself, in headers (Code Arena does):
 | `X-Arena-Source` | what it is: `code-arena`, `agent`, `sub-agent` or `automation`; anything else counts as an API key |
 | `X-Arena-Session`, `X-Arena-Job` | the session's or job's id (128 characters each at most) |
 | `X-Arena-Agent` | the agent's name (200 characters at most); Code Arena's are `main`, `explore`, `verify`, `sub`, `compaction`, `review`, `commits`, `memory`, `quick`, `inline`, `completion` |
+| `X-Arena-Memory` | the ids of the company memories given to the model, with commas (128 characters at most); only those approved are kept |
 
 Control characters are removed, and a value that looks like a key or a password
 is not kept. They label the request, nothing more: never its person, cost,

@@ -161,6 +161,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Memory> Memories => Set<Memory>();
     public DbSet<MemoryChange> MemoryChanges => Set<MemoryChange>();
     public DbSet<Compaction> Compactions => Set<Compaction>();
+    public DbSet<CompanyMemory> CompanyMemories => Set<CompanyMemory>();
+    public DbSet<CompanyMemoryPolicy> CompanyMemoryPolicies => Set<CompanyMemoryPolicy>();
     public DbSet<SkillChange> SkillChanges => Set<SkillChange>();
     public DbSet<Compliance.ComplianceAttestation> ComplianceAttestations => Set<Compliance.ComplianceAttestation>();
     public DbSet<Compliance.AccessReview> AccessReviews => Set<Compliance.AccessReview>();
@@ -1370,6 +1372,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.SourceKind).HasConversion(k => Gateway.SourceKinds.Text(k), t => Gateway.SourceKinds.Read(t)).HasMaxLength(20).HasDefaultValueSql("'unknown'");
             e.Property(x => x.SourceRef).HasMaxLength(Gateway.ModelSource.MostRef).HasDefaultValueSql("''");
             e.Property(x => x.SourceName).HasMaxLength(Gateway.ModelSource.MostName).HasDefaultValueSql("''");
+            e.Property(x => x.SourceMemories).HasDefaultValueSql("'{}'");
             e.Property(x => x.Model).HasMaxLength(200);
             e.Property(x => x.Deployment).HasMaxLength(200);
             e.Property(x => x.FallbackFrom).HasMaxLength(200);
@@ -1707,6 +1710,47 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(c => new { c.UserId, c.Store, c.AppliedAt });
             e.HasIndex(c => c.BackupId).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<CompanyMemory>(e =>
+        {
+            e.ToTable("company_memories");
+            e.Property(m => m.Id).HasMaxLength(CompanyMemory.IdLength);
+            e.Property(m => m.Text).HasMaxLength(CompanyMemoryPolicy.MostChars);
+            e.Property(m => m.Tags).HasDefaultValueSql("'{}'");
+            e.Property(m => m.Scope).HasMaxLength(8);
+            e.Property(m => m.Repository).HasMaxLength(CompanyMemory.MostRepository);
+            e.Property(m => m.SourceId).HasMaxLength(CompanyMemory.MostSourceId);
+            e.Property(m => m.From).HasMaxLength(12);
+            e.Property(m => m.Agent).HasMaxLength(Gateway.ModelSource.MostName);
+            // An approval and an edit at once: the second finds it changed, so no words are approved that nobody read.
+            e.Property(m => m.State).HasMaxLength(8).IsConcurrencyToken();
+            e.Property(m => m.Version).IsConcurrencyToken();
+            e.Property(m => m.Reason).HasMaxLength(CompanyMemory.MostReason);
+            // What is served, in the order its pages go; and the queue.
+            e.HasIndex(m => new { m.State, m.DecidedAt, m.Id });
+            e.HasIndex(m => new { m.State, m.ProposedAt });
+            e.HasIndex(m => m.Repository).HasFilter("\"Repository\" <> ''");
+            e.HasIndex(m => m.Text).HasMethod("GIN").IsTsVectorExpressionIndex(CompanyMemory.SearchWords);
+            // A memory shared twice is one item.
+            e.HasIndex(m => new { m.AuthorId, m.SourceId }).IsUnique().HasFilter("\"SourceId\" <> ''");
+            // Without its author an approved one stays, and nothing says whose it was.
+            e.HasOne<AppUser>().WithMany().HasForeignKey(m => m.AuthorId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(m => m.DecidedById).OnDelete(DeleteBehavior.SetNull);
+            // Who may read it goes with the group or project: so does the item, rather than being left to everyone.
+            e.HasOne<Access.Group>().WithMany().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Projects.Project>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<CompanyMemoryPolicy>(e =>
+        {
+            e.ToTable("company_memory_policy");
+            e.Property(p => p.Id).ValueGeneratedNever();
+            e.Property(p => p.Mode).HasMaxLength(8);
+            foreach (var list in new[] { nameof(CompanyMemoryPolicy.Scopes), nameof(CompanyMemoryPolicy.Repositories), nameof(CompanyMemoryPolicy.Tags), nameof(CompanyMemoryPolicy.AgentsOff) })
+            {
+                e.Property<string[]>(list).HasDefaultValueSql("'{}'");
+            }
+            e.Property(p => p.Groups).HasDefaultValueSql("'{}'");
+            e.Property(p => p.Projects).HasDefaultValueSql("'{}'");
         });
         builder.Entity<Compliance.SecurityAlert>(e =>
         {

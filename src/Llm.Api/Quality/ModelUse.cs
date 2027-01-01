@@ -47,9 +47,10 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
     /// <param name="Call">chat, embedding, rerank, image…</param>
     /// <param name="Refusal">Why it was refused, as a word (rpm, budget, safeguards…).</param>
     /// <param name="SourceSent">False for a key's request that said nothing of what it is for.</param>
+    /// <param name="Memories">The company memories it was given, by their ids: who may read one finds it by its id.</param>
     public sealed record Row(Guid Id, DateTimeOffset At, Who? Person, string Kind, string Name, string Ref, bool SourceSent, string Call, string Surface, string Model, string? FallbackFrom,
         int PromptTokens, int CachedTokens, int CompletionTokens, bool Estimated, decimal Cost, int DurationMs, int? FirstTokenMs, string Status, int HttpStatus, string? Refusal,
-        SourceLink? Link);
+        SourceLink? Link, IReadOnlyList<string> Memories);
 
     public sealed record KindUse(string Kind, int Requests, long Tokens, decimal Cost);
 
@@ -124,7 +125,7 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
         return new Result([.. found.Select(r => new Row(r.Id, r.StartedAt, r.UserId is { } u ? names.GetValueOrDefault(u) : null, r.SourceKind.Text(), r.SourceName, r.SourceRef,
                 r.SourceKind != SourceKind.ApiKey || r.SourceRef.Length > 0 || r.SourceName.Length > 0, r.Call, r.Surface, r.Model, r.FallbackFrom, r.PromptTokens, r.CachedTokens,
                 r.CompletionTokens, r.UsageEstimated, r.Cost, r.DurationMs, r.FirstTokenAt is { } first ? (int)Math.Max(0, (first - r.StartedAt).TotalMilliseconds) : null, r.Status,
-                r.HttpStatus, r.Refusal, links.GetValueOrDefault(r.Id)))],
+                r.HttpStatus, r.Refusal, links.GetValueOrDefault(r.Id), r.SourceMemories))],
             more ? $"{found[^1].StartedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)}_{found[^1].Id:N}" : null, string.IsNullOrEmpty(filter.Before) ? await TotalsAsync(rows, ct) : null, blind);
     }
 

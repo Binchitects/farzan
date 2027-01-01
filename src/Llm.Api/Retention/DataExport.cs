@@ -98,6 +98,13 @@ public sealed class DataExport(AppDbContext db, AccessService access)
             }
         }
 
+        // What they shared with the company's memory; what they took back is theirs alone, so an admin's export has none of it.
+        var shared = await db.CompanyMemories.AsNoTracking().Where(m => m.AuthorId == user.Id && (!hidden || m.State != CompanyMemory.Private)).OrderBy(m => m.ProposedAt).ToListAsync(ct);
+        await JsonAsync(zip, "company-memory.json", shared.Select(m => new
+        {
+            m.Id, m.Text, m.Tags, m.Scope, project = m.ProjectId?.ToString() ?? m.Repository, team = m.GroupId, m.State, m.Reason, m.From, m.Agent, m.ProposedAt, m.DecidedAt,
+        }), ct);
+
         // What is worked out about them: each week's skills; and their own answers to the weekly pulse.
         var skillWeeks = await db.PersonSkillWeeks.AsNoTracking().Where(w => w.UserId == user.Id).OrderBy(w => w.Week).ToListAsync(ct);
         await JsonAsync(zip, "skills.json", skillWeeks.Select(w => new { w.Week, w.Score, w.Level, skills = JsonNode.Parse(w.Skills) }), ct);
@@ -154,6 +161,7 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         files/          every file: the file itself, and the text the model read (.txt)
         api-prompts.json what they asked with their API keys and the answers (the request log, while it keeps them)
         api-prompts/    each of those requests whole, when kept so: what it sent and the answer, with its pictures
+        company-memory.json what they shared with the company's memory, and what became of it
         skills.json     their skills as worked out each week
         pulse.json      their answers to the weekly pulse
         {(hidden ? "\nChats with a deletedAt were deleted by the person while on legal hold, and kept.\n" : "")}

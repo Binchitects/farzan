@@ -3,6 +3,7 @@
 using System.Text.Json.Nodes;
 using Llm.Api.Gateway;
 using Llm.Api.Identity;
+using Llm.Api.Chat;
 using Llm.Core.Chat;
 using Llm.Core.Data;
 using Microsoft.EntityFrameworkCore;
@@ -138,6 +139,7 @@ public static class RequestLogDetail
         var rounds = first == Guid.Empty ? [] : await db.ChatMessages.AsNoTracking()
             .Where(m => m.ConversationId == q.ConversationId && (m.Id == first || m.AnswerId == first))
             .OrderBy(m => m.Sequence).ToListAsync(ct);
+        PrivateParts.Hide(rounds);
         await audit.WriteAsync("requests.detail.viewed", id.ToString(), detail: "chat");
         // Each call's result beside it: the round's tool messages, by the call they answer.
         var said = rounds.Where(m => m.Role == "tool" && m.ToolCallId is not null).GroupBy(m => m.ToolCallId!, StringComparer.Ordinal)

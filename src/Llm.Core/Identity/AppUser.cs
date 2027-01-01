@@ -60,6 +60,12 @@ public sealed class AppUser : IdentityUser<Guid>
     public bool MemoryOff { get; set; }
     /// <summary>What memory proposes from the person's quiet chats is kept at once, rather than waiting for them (Memory → Remember on its own).</summary>
     public bool MemoryAuto { get; set; }
+    /// <summary>The person turned the company's memory off: their answers and agents do not read it (Memory → The company's memory).</summary>
+    public bool CompanyMemoryOff { get; set; }
+    /// <summary>They may propose their own memories for it; off until they turn it on.</summary>
+    public bool CompanyMemoryShare { get; set; }
+    /// <summary>Their agents may propose too.</summary>
+    public bool CompanyMemoryAgents { get; set; }
     /// <summary>When the memory garden last tidied their memories (merged, let go, tightened); null: never.</summary>
     public DateTimeOffset? MemoryTidiedAt { get; set; }
     /// <summary>The release whose "What's new" the person has seen (7.0): it opens once for each release after it.</summary>

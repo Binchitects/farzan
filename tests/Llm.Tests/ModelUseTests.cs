@@ -349,7 +349,7 @@ public sealed class ModelUseTests(AppFixture app)
         var flow = (await ana.Browser.JsonAsync(await ana.Browser.PostAsync("/api/studio", new { name = "Notes", flow = Flow(asked) }))).GetProperty("workflow").GetProperty("id").GetGuid();
         var run = (await ana.Browser.JsonAsync(await ana.Browser.PostAsync($"/api/studio/{flow}/run", new { text = asked }))).GetProperty("id").GetGuid();
         await f.Services.GetRequiredService<StudioRuns>().Finished(run).WaitAsync(TimeSpan.FromSeconds(30));
-        await KeyAsync(f, ana.Key, asked, ("X-Arena-Source", "agent"), ("X-Arena-Session", secret), ("X-Arena-Agent", secret), ("X-Arena-Job", secret));
+        await KeyAsync(f, ana.Key, asked, ("X-Arena-Source", "agent"), ("X-Arena-Session", secret), ("X-Arena-Agent", secret), ("X-Arena-Job", secret), ("X-Arena-Memory", $"{secret},{asked}"));
         // An engine's error may repeat what it was given.
         var broken = Line(ana, SourceKind.Chat, chat.ToString());
         (broken.Status, broken.Error, broken.KeyAlias) = (GatewayRequest.Failed, $"{failure}: {asked}", "app-alias-wombat");
@@ -382,8 +382,8 @@ public sealed class ModelUseTests(AppFixture app)
         var kept = await check.ServiceProvider.GetRequiredService<AppDbContext>().GatewayRequests.AsNoTracking().Select(r => r.SourceRef + "|" + r.SourceName).ToListAsync();
         Assert.All(kept, k => Assert.DoesNotContain(asked, k, StringComparison.Ordinal));
         Assert.All(kept, k => Assert.DoesNotContain(secret[..12], k, StringComparison.Ordinal));
-        // And its fields are these: a new one is looked at here before it is shown.
-        Assert.Equal(["at", "cachedTokens", "call", "completionTokens", "cost", "durationMs", "estimated", "fallbackFrom", "firstTokenMs", "httpStatus", "id", "kind", "link", "model", "name", "person",
+        // And its fields are these: a new one is looked at here before it is shown ("memories": ids of approved company memories, never their words).
+        Assert.Equal(["at", "cachedTokens", "call", "completionTokens", "cost", "durationMs", "estimated", "fallbackFrom", "firstTokenMs", "httpStatus", "id", "kind", "link", "memories", "model", "name", "person",
             "promptTokens", "ref", "refusal", "sourceSent", "status", "surface"],
             JsonDocument.Parse(read[0]).RootElement.GetProperty("items")[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
     }

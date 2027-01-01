@@ -155,6 +155,17 @@ public sealed partial class ChatService(
     /// <summary>What the answer is in the ledger (one answer per scope): its chat, the agent it is with, or the run that asked.</summary>
     private ModelSource _source = new(SourceKind.Chat);
 
+    /// <summary>The company memories its tools gave this answer so far, by their ids: the ledger lists them with each request after.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _companyRead = new(StringComparer.Ordinal);
+
+    private void SawCompanyMemories(JsonNode? details)
+    {
+        foreach (var id in Company.CompanyMemoryTool.Given(details))
+        {
+            _companyRead.TryAdd(id, 0);
+        }
+    }
+
     /// <summary>A chat with an agent is the agent's work; any other is a chat. The chat's title is its person's words: never here.</summary>
     private async Task<ModelSource> SourceOfAsync(Conversation c, CancellationToken ct) =>
         c.AssistantId is { } id && await db.Assistants.AsNoTracking().Where(a => a.Id == id).Select(a => a.Name).SingleOrDefaultAsync(ct) is { } name
@@ -208,6 +219,7 @@ public sealed partial class ChatService(
     {
         _answerClock = new AnswerClock();
         _source = overrides.Source ?? await SourceOfAsync(conversation, ct);
+        _companyRead.Clear();
         var email = user.Email!.ToLowerInvariant();
         // The model for sub-agents and small steps, when one is set and this person may use it now.
         var helper = await small.ForAsync(user, ct);
@@ -749,7 +761,7 @@ public sealed partial class ChatService(
                 var loopedThinking = new Llm.Core.Chat.RepetitionGuard();
                 var loopedAnswer = new Llm.Core.Chat.RepetitionGuard();
                 var looped = false;
-                await foreach (var e in gateway.StreamAsync(request, email, _source, conversation.Id, ct))
+                await foreach (var e in gateway.StreamAsync(request, email, _source, conversation.Id, ct, [.. _companyRead.Keys]))
                 {
                     timing.Saw(e);
                     switch (e)
@@ -1147,6 +1159,7 @@ public sealed partial class ChatService(
                     outcome = outcome with { Text = outcome.Text + $"\n\n(This call was mended before it ran: {fix}. Call {name} so next time.)" };
                 }
                 var (text, isError) = (outcome.Text, outcome.IsError);
+                SawCompanyMemories(isError ? null : outcome.Details);
                 ends |= outcome.EndsAnswer;
                 if (outcome.SeeImages && outcome.Files?.Where(f => f.Kind == "image" && f.Data is not null).ToList() is { Count: > 0 } pictures)
                 {
@@ -1755,7 +1768,7 @@ public sealed partial class ChatService(
             string? looped = null;
             try
             {
-                await foreach (var e in gateway.StreamAsync(request, kit.Email, kit.Source, holder, ct))
+                await foreach (var e in gateway.StreamAsync(request, kit.Email, kit.Source, holder, ct, [.. _companyRead.Keys]))
                 {
                     timing.Saw(e);
                     switch (e)
@@ -1852,6 +1865,7 @@ public sealed partial class ChatService(
                         }
                         await AuditPluginAsync(kit.Runs.TryGetValue(name, out var chosen) ? chosen.Choice.Tool : null, name, outcome, kit.User, false);
                         (result, isError) = (outcome.Text, outcome.IsError);
+                        SawCompanyMemories(isError ? null : outcome.Details);
                         spent += outcome.Cost ?? 0;
                         if (outcome.Files is { Count: > 0 } got)
                         {

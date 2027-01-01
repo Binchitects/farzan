@@ -46,6 +46,8 @@ public sealed class GatewayRequest
     public string SourceRef { get; set; } = "";
     /// <summary>The agent's, automation's or feature's name as it was then; empty: none.</summary>
     public string SourceName { get; set; } = "";
+    /// <summary>The company memories it was given (Llm.Core.Chat.CompanyMemory), by their ids: never their words.</summary>
+    public string[] SourceMemories { get; set; } = [];
     public Guid? ConversationId { get; set; }
     /// <summary>The project it counts to (Llm.Core.Projects.Project): its chat's, or the one its caller tagged it with.</summary>
     public Guid? ProjectId { get; set; }

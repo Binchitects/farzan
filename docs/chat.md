@@ -2131,6 +2131,19 @@ all.
 - **Nobody else sees yours**, admins included: no admin page, audit entry or
   log shows one. Sub-agents do not get the memory tool. Deleting a person
   deletes their memories.
+- **The company's memory**, when an admin turned it on: what colleagues and
+  their agents share with each other. Yours are never in it by themselves.
+  Under **The company's memory** on the Memory page, turn on **Share mine**,
+  then share one memory at a time, for everyone, a group of yours or a project;
+  **Let my agents share** lets the chat and your agents propose some as well.
+  An admin approves each before anyone else reads it, and you see where it
+  stands, and why one was not approved. Change it and it waits again, **Take it
+  back** and only you see it, or delete it. The chat looks there with
+  `search_company_memory`, and only at what you may read; under the answer,
+  **Read N memories of the company's** shows them with who shared them.
+  **Read it** turns that off for you.
+- **A chat you share** does not show others the memories its answers read,
+  yours or the company's: only what the answers say.
 - **For the company:** **Settings → Chat → Memory** turns it off for everyone
   (people's memories stay, to see and delete). The **Memory** tool is also
   in Admin → Tools, like any tool (who may use it, on in new chats).

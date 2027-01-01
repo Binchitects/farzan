@@ -66,6 +66,8 @@ export interface ModelUseRow {
   /** Why it was refused, as a word: budget, rpm, safeguards… */
   refusal: string | null
   link: { to: string; label: string } | null
+  /** The company memories it was given, by their ids. */
+  memories: string[]
 }
 
 export interface ModelUseData {

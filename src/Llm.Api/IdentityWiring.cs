@@ -470,6 +470,8 @@ public static class IdentityWiring
         services.Configure<Chat.MemoryOptions>(config.GetSection("Memory"));
         services.AddScoped<Chat.Memories>();
         services.AddScoped<Chat.Compactor>();
+        services.AddScoped<Company.CompanyMemories>();
+        services.AddScoped<Company.CompanyMemoryTool>();
         services.AddSingleton<Chat.BuiltInSkills>();
         services.AddHostedService(sp => sp.GetRequiredService<Chat.BuiltInSkills>());
         services.AddSingleton<Chat.MemoryUpkeep>();
@@ -789,6 +791,7 @@ public static class IdentityWiring
         Chat.TraceEndpoints.MapTraces(app);
         Chat.MemoryEndpoints.MapMemories(app);
         Chat.CompactEndpoints.MapCompaction(app);
+        Company.CompanyMemoryEndpoints.MapCompanyMemory(app);
         Chat.SkillEndpoints.MapSkills(app);
         Quality.QualityEndpoints.MapQuality(app);
         Chat.Tools.TriageEndpoints.MapTriage(app);

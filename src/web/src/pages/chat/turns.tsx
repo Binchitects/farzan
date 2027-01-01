@@ -25,7 +25,7 @@ import { foldable } from './tool-fold-rules'
 import { useNow } from './use-now'
 import { PlanCard } from './plan-card'
 import { QuestionCard } from './questions'
-import { MemoriesRead } from './memories-read'
+import { CompanyMemoriesRead, MemoriesRead } from './memories-read'
 import { MessageContextButtons, MessageContextNote, type ContextChange } from './message-context'
 import { RouteNote } from './route-note'
 import { researchStep } from './research'
@@ -689,6 +689,12 @@ export function AnswerTurn({
       {/* Waiting between two steps of the answer (after a tool), for the GPU lent to a picture or video. */}
       {live && !waiting && queued?.why && <output className="block text-sm text-muted-foreground">{queued.why}</output>}
       {!live && first?.details?.memories && first.details.memories.length > 0 && <MemoriesRead memories={first.details.memories} />}
+      {!live &&
+        (() => {
+          // What its tools gave it of the company's memory, each once.
+          const given = new Map(assistants.flatMap((a) => a.toolCalls ?? []).flatMap((t) => results.get(t.id)?.details?.companyMemories ?? []).map((m) => [m.id, m]))
+          return given.size > 0 ? <CompanyMemoriesRead memories={[...given.values()]} /> : null
+        })()}
       {route && (
         <RouteNote
           route={route}

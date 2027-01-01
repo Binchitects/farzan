@@ -161,6 +161,7 @@ public static class ShareEndpoints
         if (!mine)
         {
             await SeenAsync(db, share.Id, me.Id, ct);
+            PrivateParts.Hide(shown);
         }
         var who = await db.Users.AsNoTracking().Where(u => u.Id == share.UserId).Select(u => new { u.UserName, u.DisplayName }).SingleAsync(ct);
         var owner = who.DisplayName == "" ? who.UserName : who.DisplayName;
@@ -223,6 +224,10 @@ public static class ShareEndpoints
         }
         var model = c.Model is { } wanted && (await policy.AllowedAsync(me, [wanted], ct)).Contains(wanted) ? wanted : null;
         var fork = new Conversation { UserId = me.Id, Title = ChatForks.Title(c.Title), Thinking = c.Thinking, Tools = c.Tools is null ? null : [.. c.Tools], Model = model, ScopeId = c.ScopeId };
+        if (share.UserId != me.Id)
+        {
+            PrivateParts.Hide(visible.Values);
+        }
         var files = await ChatForks.CopyFilesAsync(db, ChatService.PathTo(visible, last.Id), me.Id, ct);
         ChatForks.Copy(db, fork, visible, last, files);
         db.Conversations.Add(fork);
