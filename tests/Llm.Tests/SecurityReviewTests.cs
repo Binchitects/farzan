@@ -171,9 +171,14 @@ public sealed class SecurityReviewTests(AppFixture app)
         var scanCall = app.CoreIntel.McpCalls.Last(c => c.Method == "tools/call" && c.Params?.GetProperty("name").GetString() == "scan_at" && c.Email == $"{user}@example.test");
         Assert.True(scanCall.Params!.Value.GetProperty("arguments").GetProperty("history").GetBoolean());
 
+        // The branch is looked up once, by the first tool; everything after reads the commit it was, so a push meanwhile changes nothing.
+        var reads = app.CoreIntel.McpCalls.Where(c => c.Method == "tools/call" && c.Email == $"{user}@example.test" && c.Params?.GetProperty("arguments").TryGetProperty("ref", out _) == true)
+            .Select(c => c.Params!.Value.GetProperty("arguments").GetProperty("ref").GetString()).ToList();
+        Assert.Equal("main", reads[0]);
+        Assert.All(reads.Skip(1), r => Assert.Equal("abc", r));
         // Read as the person, and asked as them, tagged security.
         Assert.All(app.CoreIntel.McpCalls.Where(c => c.Method == "tools/call" && c.Params?.GetProperty("name").GetString() == "grep_at"
-            && c.Params?.GetProperty("arguments").GetProperty("project").GetString() == "g/shop" && c.Email == $"{user}@example.test"), c => Assert.Equal("main", c.Params!.Value.GetProperty("arguments").GetProperty("ref").GetString()));
+            && c.Params?.GetProperty("arguments").GetProperty("project").GetString() == "g/shop" && c.Email == $"{user}@example.test"), c => Assert.Equal("abc", c.Params!.Value.GetProperty("arguments").GetProperty("ref").GetString()));
         var asked = app.Model.Requests.Skip(before).Select(r => r.Body).Where(r => r["messages"]![0]!["content"]!.ToString().StartsWith("You are an application security engineer", StringComparison.Ordinal)).ToList();
         Assert.Equal(5, asked.Count);
         // Every call of the review is tagged security: the five reads above and the checks of what they found.

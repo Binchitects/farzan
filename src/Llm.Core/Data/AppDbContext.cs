@@ -49,6 +49,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Code.ReviewFinding> ReviewFindings => Set<Code.ReviewFinding>();
     public DbSet<Code.SecurityScan> SecurityScans => Set<Code.SecurityScan>();
     public DbSet<Code.SecurityFinding> SecurityFindings => Set<Code.SecurityFinding>();
+    public DbSet<Code.CodeReviewTask> CodeReviewTasks => Set<Code.CodeReviewTask>();
+    public DbSet<Code.CodeReviewRun> CodeReviewRuns => Set<Code.CodeReviewRun>();
     public DbSet<Code.SecurityBatch> SecurityBatches => Set<Code.SecurityBatch>();
     public DbSet<Code.CodeReviewBatch> CodeReviewBatches => Set<Code.CodeReviewBatch>();
     public DbSet<Code.ReviewRule> ReviewRules => Set<Code.ReviewRule>();
@@ -476,6 +478,40 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Model).HasMaxLength(200);
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Code.CodeReviewTask>(e =>
+        {
+            e.ToTable("code_review_tasks");
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Preset).HasMaxLength(32);
+            e.Property(x => x.Prompt).HasMaxLength(8000).HasDefaultValue("");
+            e.Property(x => x.SkillIds).HasDefaultValueSql("'{}'::uuid[]");
+            e.Property(x => x.PackIds).HasDefaultValueSql("'{}'::text[]");
+            e.Property(x => x.Model).HasMaxLength(200);
+            e.Property(x => x.Repos).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
+            e.Property(x => x.DefaultRef).HasMaxLength(300);
+            e.Property(x => x.Mode).HasMaxLength(16);
+            e.Property(x => x.Schedule).HasMaxLength(200);
+            e.HasIndex(x => new { x.OwnerId, x.CreatedAt });
+            e.HasIndex(x => x.NextRunAt);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Code.CodeReviewRun>(e =>
+        {
+            e.ToTable("code_review_runs");
+            e.Property(x => x.Preset).HasMaxLength(32);
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.Step).HasMaxLength(200);
+            e.Property(x => x.Model).HasMaxLength(200);
+            e.Property(x => x.Mode).HasMaxLength(16);
+            e.Property(x => x.Repos).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
+            e.Property(x => x.Trigger).HasMaxLength(16);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => new { x.TaskId, x.CreatedAt });
+            e.HasIndex(x => x.Status);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Code.CodeReviewTask>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Code.SecurityBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<Code.SecurityScan>(e =>
         {

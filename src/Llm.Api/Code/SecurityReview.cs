@@ -134,12 +134,19 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     /// <summary>A place where a sink is called: the file, the line and its text, and the sink it matched.</summary>
     public sealed record Candidate(string Path, int Line, string Text, Sink Sink);
 
-    public void Start(Guid scanId) => _ = Task.Run(() => RunAsync(scanId, lifetime.ApplicationStopping));
+    public void Start(Guid scanId) => _ = Task.Run(() => RunAsync(scanId, null, lifetime.ApplicationStopping));
 
     /// <summary>A review of several repositories: each one's in turn, then the look across them.</summary>
-    public void StartBatch(Guid batchId) => _ = Task.Run(() => RunBatchAsync(batchId, lifetime.ApplicationStopping));
+    public void StartBatch(Guid batchId) => _ = Task.Run(() => RunBatchAsync(batchId, null, lifetime.ApplicationStopping));
 
-    private async Task RunBatchAsync(Guid id, CancellationToken ct)
+    /// <summary>What a code review task asks of its repositories' reviews beyond the defaults.</summary>
+    /// <param name="Model">The model; null: the person's default.</param>
+    /// <param name="ScopeId">The Core Intel scope the reading is locked to.</param>
+    /// <param name="Combine">Without a look across (the batch's Cross off), still one report of them all.</param>
+    public sealed record Choices(string? Model = null, Guid? ScopeId = null, bool Combine = false);
+
+    /// <summary>The batch's whole run, to wait for: how it ended is on the batch.</summary>
+    internal async Task RunBatchAsync(Guid id, Choices? choices, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -158,17 +165,17 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
                 var project = await db.SecurityScans.AsNoTracking().Where(s => s.Id == ids[i]).Select(s => s.Project).SingleAsync(ct);
                 batch.Step = Cut($"Reviewing {project} ({i + 1} of {ids.Count})", 200);
                 await db.SaveChangesAsync(ct);
-                await RunAsync(ids[i], ct);
+                await RunAsync(ids[i], choices, ct);
             }
             var scans = await db.SecurityScans.AsNoTracking().Include(s => s.Findings).Where(s => s.BatchId == id && s.Status == SecurityScan.Done).ToListAsync(ct);
-            if (batch.Cross && scans.Count >= 2)
+            if ((batch.Cross || choices?.Combine == true) && scans.Count >= 2)
             {
-                batch.Step = "Looking across the repositories";
+                batch.Step = batch.Cross ? "Looking across the repositories" : "Writing the combined report";
                 await db.SaveChangesAsync(ct);
                 var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(batch.UserId.ToString()) ?? throw new ReviewException("Its person is gone.");
-                batch.Model = await ModelAsync(services, user, ct);
+                batch.Model = await ModelAsync(services, user, choices?.Model, ct);
                 var across = SecurityCross.Of(scans);
-                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, SecurityCross.Prompt, SecurityCross.Question(scans, across), 2_000,
+                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, batch.Cross ? SecurityCross.Prompt : SecurityCross.CombinedPrompt, SecurityCross.Question(scans, across), 2_000,
                     (p, c) => (batch.PromptTokens, batch.CompletionTokens) = (batch.PromptTokens + p, batch.CompletionTokens + c), ct)).Trim();
             }
             batch.Status = scans.Count == 0 ? SecurityBatch.Failed : SecurityBatch.Done;
@@ -253,7 +260,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     [GeneratedRegex(@"^\s*(?:def|async def)\s+(\w+)\s*\(|^\s*func\s+(?:\([^)]*\)\s*)?(\w+)\s*\(|^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>|^\s*(?:public|private|protected|internal|static|async|override|virtual|final|synchronized|suspend|fun|\s)+[\w<>\[\],.? ]*?\s(\w+)\s*\([^;]*$|^\s*def\s+(?:self\.)?(\w+)")]
     private static partial Regex Function();
 
-    private async Task RunAsync(Guid id, CancellationToken ct)
+    private async Task RunAsync(Guid id, Choices? choices, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -267,8 +274,8 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
             var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(scan.UserId.ToString())
                 ?? throw new ReviewException("Its person is gone.");
             scan.Status = SecurityScan.Running;
-            scan.Model = await ModelAsync(services, user, ct);
-            var session = await services.GetRequiredService<CoreIntelMcp>().ConnectAsync(user.Id, user.Email!, ct);
+            scan.Model = await ModelAsync(services, user, choices?.Model, ct);
+            var session = await services.GetRequiredService<CoreIntelMcp>().ConnectAsync(user.Id, user.Email!, ct, choices?.ScopeId);
             await StepAsync(db, scan, "Checking its packages against known vulnerabilities", ct);
             var packages = await DependenciesAsync(session, scan, ct);
             await StepAsync(db, scan, "Running the security scanners", ct);
@@ -368,6 +375,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         try
         {
             check = await CallAsync(session, "deps_check", Args(scan, []), ct);
+            scan.Commit ??= check["sha"]?.ToString() is { Length: > 0 and <= 64 } sha ? sha : null;
             var bom = await CallAnyAsync(session, "sbom", Args(scan, []), ct);
             scan.Sbom = bom?.ToJsonString() is { Length: <= 5_000_000 } json ? json : null;
         }
@@ -375,7 +383,6 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         {
             return [];
         }
-        scan.Commit ??= check["sha"]?.ToString() is { Length: > 0 and <= 64 } sha ? sha : null;
         scan.Dependencies = check["dependencies"] is JsonValue n && n.TryGetValue<int>(out var count) ? count : 0;
         scan.AdvisoriesAsOf = Rows(check["advisories"]).Select(a => DateOnly.TryParse(a["as_of"]?.ToString(), CultureInfo.InvariantCulture, out var day) ? day : (DateOnly?)null)
             .FirstOrDefault(d => d is not null);
@@ -498,10 +505,11 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         }
     }
 
+    /// <summary>A tool's arguments for the scan's repository: at its commit once that is known, so a branch that moves meanwhile changes nothing.</summary>
     private static JsonObject Args(SecurityScan scan, JsonObject args)
     {
         args["project"] = scan.Project;
-        if (scan.Ref is { Length: > 0 } r)
+        if ((scan.Commit ?? scan.Ref) is { Length: > 0 } r)
         {
             args["ref"] = r;
         }
@@ -804,11 +812,17 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
 
     private static int Rank(string severity) => severity switch { "critical" => 0, "high" => 1, "medium" => 2, _ => 3 };
 
-    private static async Task<string> ModelAsync(IServiceProvider services, AppUser user, CancellationToken ct)
+    /// <summary>The model named, when the person may use it (never another in its place); their default when none is.</summary>
+    internal static async Task<string> ModelAsync(IServiceProvider services, AppUser user, string? named, CancellationToken ct)
     {
         var policy = services.GetRequiredService<ModelPolicy>();
         var models = services.GetRequiredService<ChatModels>();
-        var name = (await policy.ForAsync(user, await models.ListAsync(ct), ct)).Default?.Name ?? throw new ReviewException("No model is there for you to review with.");
+        var mine = await policy.ForAsync(user, await models.ListAsync(ct), ct);
+        if (named is not null && !mine.Models.Any(m => m.Name == named))
+        {
+            throw new ReviewException($"The model {named} is not there, or not one you may use.");
+        }
+        var name = named ?? mine.Default?.Name ?? throw new ReviewException("No model is there for you to review with.");
         if (await policy.RefusalAsync(user, name, ct) is { } refused)
         {
             throw new ReviewException(refused);
@@ -816,11 +830,11 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         return name;
     }
 
-    private static async Task<JsonObject> CallAsync(McpSession session, string tool, JsonObject args, CancellationToken ct) =>
+    internal static async Task<JsonObject> CallAsync(McpSession session, string tool, JsonObject args, CancellationToken ct) =>
         await CallAnyAsync(session, tool, args, ct) as JsonObject ?? throw new ReviewException($"{Brand.CoreIntel}'s {tool} answered something else.");
 
     /// <summary>A tool's answer as JSON: an object, or a list (a list tool's rows, as the client unwraps them).</summary>
-    private static async Task<JsonNode?> CallAnyAsync(McpSession session, string tool, JsonObject args, CancellationToken ct)
+    internal static async Task<JsonNode?> CallAnyAsync(McpSession session, string tool, JsonObject args, CancellationToken ct)
     {
         var (text, isError) = await session.CallAsync(tool, args, null, ct);
         if (isError)

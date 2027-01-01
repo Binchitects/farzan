@@ -75,6 +75,21 @@ public static class SecurityCross
         Never invent a finding, a file or a line that is not in what you are given.
         """;
 
+    /// <summary>The report of repositories reviewed each by itself: no section on paths from one to another, which nothing looked for.</summary>
+    public const string CombinedPrompt =
+        """
+        You are a security reviewer writing one report of several repositories, each reviewed by itself. Write in Markdown, plainly, with these sections:
+        ## In short
+        Two to four sentences: how exposed they are, and the worst of it.
+        ## Repository by repository
+        One short paragraph each: what was found, and what matters most in it.
+        ## Shared causes
+        The weaknesses and packages several repositories share, and the one cause behind each.
+        ## Fix first
+        A numbered list, at most ten: the repository, the finding (file:line or package), and why it comes first.
+        They were not looked at together: say nothing of how one repository reaches another. Never invent a finding, a file or a line that is not in what you are given.
+        """;
+
     /// <summary>What the model is given: each repository's summary and findings (the worst first, at most 15 each), and what they share.</summary>
     public static string Question(IReadOnlyList<SecurityScan> scans, Across across)
     {
@@ -276,6 +291,12 @@ public static class SecurityBatches
         {
             return Results.NotFound();
         }
+        return Results.File(Encoding.UTF8.GetBytes(Csv(scans)), "text/csv; charset=utf-8", $"security-review-{id.ToString()[..8]}.csv");
+    }
+
+    /// <summary>The findings of these reviews as CSV, the worst first: no finding refuted or marked wrong.</summary>
+    internal static string Csv(IEnumerable<SecurityScan> scans)
+    {
         var csv = new StringBuilder("repository,ref,severity,kind,cwe,title,path,line,state,exploited,found_by\n");
         foreach (var (s, f) in scans.SelectMany(s => s.Findings.Where(SecurityCross.Counts).Select(f => (s, f))).OrderBy(x => SecurityCross.Rank(x.f.Severity)).ThenBy(x => x.s.Project, StringComparer.Ordinal))
         {
@@ -286,7 +307,7 @@ public static class SecurityBatches
                 f.Exploited ? "yes" : "no", Operations.OperationsEndpoints.Csv(string.Join(" ", f.FoundBy.Length == 0 ? [SecurityFinding.Model] : f.FoundBy)),
             }).Append('\n');
         }
-        return Results.File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", $"security-review-{id.ToString()[..8]}.csv");
+        return csv.ToString();
     }
 
     private static async Task<IResult> DeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Audit audit, CancellationToken ct)

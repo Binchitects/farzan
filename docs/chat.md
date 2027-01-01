@@ -1511,6 +1511,46 @@ first, filtered by repository and severity, each opening in its repository's
 review to triage or fix; **Findings (CSV)** downloads them. Deleting a review
 of several repositories deletes each repository's review in it.
 
+### Code review tasks
+
+A **task** is a review kept to run again: what to look for, which
+repositories at which refs, and when. Starting and changing one needs
+`review.run`.
+
+- **Its preset.** **Security** is the review above. **Custom** asks your own
+  question of each repository's code, with the skills (up to 5) and knowledge
+  packs (up to 10) you choose: up to 30 of its code files are read whole, the
+  entry points and largest first, and the report says how many of how many.
+  **Change report** is not there yet.
+- **Its repositories**, 1 to 20, each at a branch, a tag or a commit, or at the
+  task's own default ref, or at the repository's default branch. When a run
+  starts, each ref is looked up once and the run reads that commit from then
+  on, so a push meanwhile changes nothing. The run shows the commit.
+- **Together or separate.** Together looks across the repositories after
+  reviewing each. Separate reviews each by itself and writes one report of them
+  all, which says nothing of how one reaches another: nobody looked. With one
+  repository they are the same.
+- **Model and scope.** The model you name, or your default. In a Core Intel
+  scope, only what the scope holds is read. A model or a scope you may no
+  longer use stops the run with that reason; it never goes on with another
+  model, or without the scope.
+- **Its schedule** is a five-field cron in UTC, within the limits every
+  schedule has here (Schedules in the settings). A scheduled run reads as the
+  task's owner, and only while they may still run reviews. One that comes due
+  while the last has not ended is kept in the history as failed, with why.
+- **Sharing.** A shared task is seen by everyone who may run reviews. They run
+  it as themselves, with their own access and at their own cost. Only its owner
+  changes it, because its schedule reads code as them.
+
+**Runs.** Your runs go one at a time; up to 5 more wait their turn, after a
+restart too. A repository that cannot be read is named on the run with why, and
+the others are reviewed. What a run found is seen by whoever ran it and by
+reviews admins, never by the others a task is shared with. A finished run
+exports as Markdown, CSV (the security preset's findings) or JSON, labelled and
+marked as Settings → Exports says. Deleting a run deletes its repositories'
+reviews; deleting a task keeps its runs. Audited as `code-review.task.*`,
+`code-review.start`, `code-review.delete` and `code-review.export`.
+
 ### Fix it
 
 An agent makes the change for a review's finding, an issue or a failed
