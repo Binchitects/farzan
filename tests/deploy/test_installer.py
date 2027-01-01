@@ -2078,7 +2078,7 @@ class InstallerTests(unittest.TestCase):
         r = self.r.run("upgrade", "--dir", str(self.dir), "--yes", "--timeout", "3s", "--stall", "3s", extra=env)
         self.assertEqual(r.returncode, 0, self.output(r))
         self.assertIn("the databases hold 50.0 GB", r.stdout)
-        self.assertIn("the migrations rewrite knowledge_chunks, knowledge_documents (12.0 GB", r.stdout)
+        self.assertIn("the migrations rewrite gateway.requests, knowledge_chunks, knowledge_documents (12.0 GB", r.stdout)
         self.assertIn("min at 40 MB/s", r.stdout)
         self.assertIn("migrated in", r.stdout)
         self.assertIn("(11 applied; the last: 20261223_KnowledgeFullText)", r.stdout)

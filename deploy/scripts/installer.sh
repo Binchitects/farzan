@@ -2472,11 +2472,11 @@ pg_q() {   # pg_q DATABASE SQL: the first line it answers; empty when it cannot 
   dc exec -T postgres psql -X -qAt -U "$PG_USER" -d "$1" -c "$2" 2>/dev/null | head -n1
 }
 pg_db_bytes() { pg_q postgres "select coalesce(sum(pg_database_size(datname)), 0) from pg_database"; }
-pg_tables_bytes() {   # pg_tables_bytes TABLE...: their size with indexes and TOAST
+pg_tables_bytes() {   # pg_tables_bytes TABLE...: their size with indexes and TOAST (a table of another schema as schema.table)
   local list="" t
-  for t in "$@"; do [[ "$t" =~ ^[a-z_][a-z0-9_]*$ ]] && list+="${list:+,}'$t'"; done
+  for t in "$@"; do [[ "$t" =~ ^([a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*$ ]] && { [[ "$t" == *.* ]] || t="public.$t"; list+="${list:+,}'$t'"; }; done
   [[ -n "$list" ]] || { echo 0; return; }
-  pg_q "$PG_DB" "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in ($list)"
+  pg_q "$PG_DB" "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname || '.' || c.relname in ($list)"
 }
 pg_history() { pg_q "$PG_DB" 'select count(*) || chr(124) || coalesce(max("MigrationId"), chr(45)) from "__EFMigrationsHistory"'; }
 # A string that changes while the database works: its log position, its size, the statements running and an index build's counters.

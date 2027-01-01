@@ -3,3 +3,5 @@
 # is what it estimates the time and the disk of the migrations from. A release that rewrites no big table adds nothing.
 # 8.13.0: KnowledgeFullText adds stored generated tsvector columns (Postgres writes the whole table again) and GIN indexes.
 8.13.0 | knowledge_documents knowledge_chunks
+# 8.14.0: ModelUseSource adds three columns and two indexes to the ledger's requests, and CompanyMemory a column.
+8.14.0 | gateway.requests
