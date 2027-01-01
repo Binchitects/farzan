@@ -139,8 +139,12 @@ public sealed class AppFixture : IAsyncLifetime
     /// <summary>The gateway's database (its request log), for tests that seed rows of their own.</summary>
     public string LitellmConnectionString => ConnectionStringFor("litellm_test" + _run);
 
+    /// <summary>
+    /// Each app has a database, and so a pool, of its own: idle connections go after seconds, not Npgsql's five minutes, or the
+    /// apps of the last minutes hold all the server has ("too many clients") when tests that make one follow each other fast.
+    /// </summary>
     public string ConnectionStringFor(string database) =>
-        new Npgsql.NpgsqlConnectionStringBuilder(Server) { Database = database }.ConnectionString;
+        new Npgsql.NpgsqlConnectionStringBuilder(Server) { Database = database, ConnectionIdleLifetime = 15, ConnectionPruningInterval = 5 }.ConnectionString;
 
     /// <summary>
     /// A separate app on its own database, for tests that need a fresh start (imports, LDAP). A database that is not there
