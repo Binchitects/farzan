@@ -66,3 +66,24 @@ leaderboard and scorecard.
 ## Unproven at design time
 
 Code Arena's marker for its commits; the time estimate's accuracy; the quality rubric's agreement with humans.
+
+## Agentic mode (added 2026-12-31, agreed with the Code Arena session)
+
+A task has `Engine`: `quick` (single-shot, as above) or `agentic`.
+- Farzan creates the sandbox and the workspace (repos read through core-intel at their resolved commits, written read-only
+  into the workspace), no network by default (optional allow-list for dependency fetch), no secrets in it, CPU/memory/disk
+  and wall-clock limits, a token and cost budget.
+- Farzan runs Code Arena's static binary in it: `code-arena -p PROMPT -C WORKSPACE -m MODEL --only-tools ... --max-turns N
+  --max-seconds S --max-cost N --max-tokens N --skills LIST --job-file SPEC.json --result-file PATH --output json --benchmark`
+  (the last flags are Code Arena's to add: `--max-tokens`, `--skills`, `--job-file`, `--result-file`).
+- Config by env: `CODE_ARENA_BASE_URL` (gateway), `CODE_ARENA_API_KEY` (a per-run key limited to the run's budget and model,
+  revoked at the end), HOME = a writable directory in the sandbox.
+- Result file: `{findings:[{path,line,cwe,severity,title,evidence,fix}], checklist:[{id,text,status}], transcript, usage,
+  exit_reason}`; exit codes 0 ok, 3 needs a decision, 4 limit (max_turns|max_seconds|max_cost), 5 blocked, 6 unsaved. Findings
+  go through the same checks as quick mode (line cited, CWE known, refutation pass) before they are kept.
+- Every model call of the run carries `X-Arena-Source: code-arena`, `X-Arena-Session: <run id>`, `X-Arena-Job`, and is a
+  ledger row tagged with the run (item 10). Transcript and result are attached to the run.
+- Unproven until Code Arena ships those flags: the whole path; the allow-list fetch; how well agentic findings compare with
+  quick (to be measured on the security benchmark before it is advertised).
+
+Names kept as they are until Code Arena ships a version that knows new ones: `/api/code-arena/security` and the MCP tool names.
