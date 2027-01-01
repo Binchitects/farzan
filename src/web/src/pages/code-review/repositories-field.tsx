@@ -117,7 +117,7 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
   return (
     <div className="grid gap-4">
       <div className="grid gap-2">
-        <div className="flex items-end gap-2">
+        <div className="flex items-start gap-2">
           <Field label="Find a repository" className="flex-1" hint="Of the connected GitLab, read with your own access. Search yours, or paste paths or addresses: a branch's, a tag's or a commit's page brings its ref." error={refused ?? undefined}>
             <Input
               value={words}
@@ -140,7 +140,7 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
               }}
             />
           </Field>
-          <Button type="button" variant="outline" className="mb-7" disabled={!words.trim() || full} onClick={() => add(words)}>
+          <Button type="button" variant="outline" className="mt-[1.625rem]" disabled={!words.trim() || full} onClick={() => add(words)}>
             <Plus /> Add
           </Button>
         </div>
@@ -222,7 +222,7 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="period">Over the period above</SelectItem>
+                        <SelectItem value="period">The period above</SelectItem>
                         <SelectItem value="tag">Since a tag</SelectItem>
                         <SelectItem value="commit">Since a commit</SelectItem>
                       </SelectContent>

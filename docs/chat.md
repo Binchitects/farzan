@@ -1429,13 +1429,10 @@ as they open and get new commits, without anyone pressing Review:
 
 ### Security reviews
 
-**Code review** (its own section in the menu, `/code-review`) reviews a
-repository's security at a branch, tag or commit, read with your own access
-(Core Intel, read-only); nothing is written to the code host. Starting one needs
-`review.run`. The page opens with what is open across the latest review of
-each repository, by severity; then the form (one repository, or several at
-once); then the reviews of several repositories and each repository's
-review, found by its name.
+A [code review task](#code-review-tasks) of the **Security** type reviews each
+of its repositories at a branch, tag or commit, read with your own access
+(Core Intel, read-only); nothing is written to GitLab. Each repository's
+review:
 
 1. **The packages**: `deps_check` reads its lock files and manifests and
    matches each pinned version against the `advisories` pack (GitHub's
@@ -1501,64 +1498,76 @@ A review of a repository says what is **new since the last review** of the
 same repository and ref (a badge on each new finding, and how many are new
 and how many are gone), by the same sameness that keeps decisions.
 
-**Several repositories at once.** Choose **Several repositories**, tick 2 to 20
-repositories from the list of those you may read (it comes from the code host as
-you, so never one you may not read), or choose **All my repositories** (the server
-lists them again when it starts, within the same limit, and says so when you
-may read more); or type them one a line, a name for the review (a product, a release) and the
-same branch in each or each one's default branch. They are reviewed one after
-the other, each its own review as above (your two reviews at once are not
-taken by it; one review of several runs at a time). With **Look across them**
-on, the model is then given every repository's summary and findings (the
-worst 15 of each) and what they share, and writes **Across the
-repositories**: how exposed they are together, the **paths across
+**Several repositories in one task** are reviewed one after the other, each its
+own review as above. Read **together**, the model is then given every
+repository's summary and findings (the worst 15 of each) and what they share,
+and writes the run's report: how exposed they are together, the **paths across
 repositories** (a weakness in one reached through another: a service that
 trusts another's input, a shared secret or package), the **shared causes**,
 what to **fix first** (at most ten, each naming the repository and the
 finding) and what to **standardise**. It is told never to name a finding,
-file or line it was not given. Beside the report, without the model: the
+file or line it was not given. Under the report, without the model: the
 weaknesses (CWEs) found in more than one repository, the vulnerable packages
 in more than one, and the repositories with secrets in their code or history.
-**Every finding** has all the repositories' findings together, the worst
-first, filtered by repository and severity, each opening in its repository's
-review to triage or fix; **Findings (CSV)** downloads them. Deleting a review
-of several repositories deletes each repository's review in it.
+**Every finding** has all the repositories' findings, the worst first, filtered
+by repository and severity, each opening in its repository's review to triage
+or fix.
 
 ### Code review tasks
 
-A **task** is a review kept to run again: what to look for, which
-repositories at which refs, and when. Starting and changing one needs
+**Code review** (its own section in the menu, `/code-review`) is a page of
+**tasks**: each with its type, how many repositories it reads, its model, how
+its last run ended and what it left open, and its owner. Press a row for the
+task's run history, each run's report, and **Run now**, **Edit** and
+**Delete**; the row's own **Run** starts it at once. A task runs only when
+someone presses that: there is no schedule. Starting and changing one needs
 `review.run`.
 
-- **Its preset.** **Security** is the review above. **Custom** asks your own
-  question of each repository's code, with the skills (up to 5) and knowledge
-  packs (up to 10) you choose: up to 30 of its code files are read whole, the
-  entry points and largest first, and the report says how many of how many.
-  **Change report** says who changed what (below).
-- **Its repositories**, 1 to 20, each at a branch, a tag or a commit, or at the
-  task's own default ref, or at the repository's default branch. When a run
-  starts, each ref is looked up once and the run reads that commit from then
-  on, so a push meanwhile changes nothing. The run shows the commit.
-- **Where they are.** GitLab's are read from Core Intel's own mirrors. One on
-  GitHub or Gitea (with the account you linked, below) or named **by its
-  address** has no mirror, so Core Intel copies it for the run and deletes the
-  copy when the run ends. An address is `https://` only, with no name or
-  password in it, and leads only to public addresses: each is looked up,
-  checked again at every redirect, and the only one git may connect to. A
-  company host on a private network is added under its code host instead. The
-  copy is of the one commit asked where the host allows it, so a security
-  review of it looks for secrets in its files, not in its history. Copying is
-  given up after 10 minutes or 2 GB. Advisories published later are not checked
-  against a copied repository, and it is never read in a scope.
+**New task** has three pages; **Edit** opens the same pages at the last.
+
+1. **Type, prompt and skills**
+   - **Its type.** **Security** is the review above. **Change report** says who
+     changed what (below). **Custom** asks your own question of each
+     repository's code, with up to 10 knowledge packs: up to 30 of its code
+     files are read whole, the entry points and largest first, and the report
+     says how many of how many.
+   - **The prompt** is the question of a custom task, and in the others what
+     matters to you: where to look harder, how to word the report. In a security
+     review the pass that tries to refute a finding does not see it, so it
+     cannot talk a finding in; a change report's judgement of a person is made
+     without it.
+   - **Skills**, as many as you like: search, narrow by kind, tick all. With
+     **The model chooses** (the default) the model is given, before each
+     repository, the names and descriptions of the skills you may use and that a
+     model may pick by itself, and takes those that fit what is asked and that
+     repository's languages and folders. Only those are then read in full. Those
+     you tick are used every time. With **Only those I tick** nothing else is
+     used. The run says which skills were used for which repository, why, and
+     which had no room in the question. An answer that cannot be read leaves the
+     ticked ones, and never fails the run.
+   - **The model** you name, or your default, **the engine** (below), and **a
+     scope**: only what it holds is read. A model or a scope you may no longer
+     use stops the run with that reason; it never goes on with another model, or
+     without the scope.
+   - **Sharing.** A shared task is seen by everyone who may run reviews. They
+     run it as themselves, with their own access and at their own cost. Only its
+     owner changes it.
+2. **Repositories**, 1 to 20, of the GitLab connected to Arena and no other
+   host. Press yours in the list, or paste paths and addresses, several at once:
+   the address of a branch's, a tag's or a commit's page brings that ref. Each
+   row has its own branch, tag or commit; one that names none is read at the
+   task's default ref, or at its own default branch. In a change report each row
+   can also name the tag or the commit **its changes start after**. When a run
+   starts, each ref is looked up once and the run reads that commit from then
+   on, so a push meanwhile changes nothing. The run shows the commit.
+3. **Overview**: all of it, each part with **Change**, then **Save** or **Save
+   and run**.
+
 - **Together or separate.** Together looks across the repositories after
   reviewing each. Separate reviews each by itself and writes one report of them
   all, which says nothing of how one reaches another: nobody looked. With one
   repository they are the same.
-- **Model and scope.** The model you name, or your default. In a Core Intel
-  scope, only what the scope holds is read. A model or a scope you may no
-  longer use stops the run with that reason; it never goes on with another
-  model, or without the scope.
-- **Its engine.** **Quick** is the above: fixed steps, in minutes. **Agentic**
+- **Its engine.** **Quick** works in fixed steps, in minutes. **Agentic**
   gives the code to Code Arena, which works on it by itself: it plans, reads
   across files, keeps a checklist and hands over each finding. It is slower and
   uses more tokens, so a task says how much it may use: turns, time, tokens and
@@ -1573,13 +1582,6 @@ repositories at which refs, and when. Starting and changing one needs
   review sandbox, which the installer does not set up yet
   (docs/design/code-review-tasks.md): without it the task's page says so, and
   its runs fail.
-- **Its schedule** is a five-field cron in UTC, within the limits every
-  schedule has here (Schedules in the settings). A scheduled run reads as the
-  task's owner, and only while they may still run reviews. One that comes due
-  while the last has not ended is kept in the history as failed, with why.
-- **Sharing.** A shared task is seen by everyone who may run reviews. They run
-  it as themselves, with their own access and at their own cost. Only its owner
-  changes it, because its schedule reads code as them.
 
 **An agentic run** shows the agent's checklist as it ended, its report, its
 findings and, when asked for, its transcript: what it read, asked and answered.
@@ -1593,8 +1595,14 @@ the others are reviewed. What a run found is seen by whoever ran it and by
 reviews admins, never by the others a task is shared with. A finished run
 exports as Markdown, CSV (the security preset's findings) or JSON, labelled and
 marked as Settings → Exports says. Deleting a run deletes its repositories'
-reviews; deleting a task keeps its runs. Audited as `code-review.task.*`,
+reviews; deleting a task keeps its runs, under **Other results**. Audited as `code-review.task.*`,
 `code-review.start`, `code-review.delete` and `code-review.export`.
+
+**Results of no task** are at most two lines under the tasks. **Earlier security
+reports** are the security reviews from before there were tasks, each with its
+repositories, commits, report and findings, to open and to export; nothing is
+added to them, and only a reviews admin deletes one. **Other results** are what an
+automation's security step asked for, and the runs of deleted tasks.
 
 ### Change reports
 
@@ -1603,11 +1611,11 @@ and says who changed what. It is about people, so it has its own rules.
 
 - **What it covers**: the last days (1 to 366, 14 unless you say), from one
   date to another, or the commits a ref does not have, such as the last
-  release's tag. Dates are UTC and are when git says each was committed. Up to
-  2,000 commits are read in each repository, the newest; what is left out is said.
-- **Repositories copied for the run** are copied with their history here, not
-  one commit alone, within the same 10 minutes and 2 GB, and deleted when the
-  run ends. One whose host gives only part of its history is named as not read.
+  release's tag. Dates are UTC and are when git says each was committed. A
+  repository with **its own tag or commit** to start after is read from there to
+  its ref instead, whatever the period; the report, its CSV and its JSON say for
+  each repository what was read, and the commit the tag was. Up to 2,000 commits
+  are read in each repository, the newest; what is left out is said.
 - **Counted from git**, by plain code: commits, merges, files and lines added
   and deleted, by person and by repository. Lock files and generated files are
   counted apart. People are told by the address in their commits, which git

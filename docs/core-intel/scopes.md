@@ -12,14 +12,17 @@ and people it holds, your role on it, and when it changed. Search, sort, and cli
 (`/admin/scopes/<id>`; the same page is at `/scopes/<id>` for a scope's own admins). The counts are shown to a scope's
 admins only: how much a scope keeps from a reader is not theirs to learn.
 
-On its page, **Add a source** asks one question at a time: where the source lives (GitHub, Gitea, GitLab, documents,
-data, packs: what Core Intel has), which one (a search over the names), then, for a repository, **one branch** (one of
-the branches it is indexed at, a tag or a pattern you type, or every indexed branch), and a last look. A repository is in
+On its page, **Add a source** is one dialog with everything in it. Search all of Core Intel's sources by name, or paste a
+repository's path or its address in the browser (a branch's or a tag's page chooses that ref too); narrow them by kind
+(GitHub, Gitea, GitLab, documents, data, packs: what there is). Under the one chosen are, for a repository, **one branch** (one
+of those it is indexed at, the first of them already chosen; another branch, tag or commit, or a pattern, that you type; or
+every indexed branch), and for documents and data their paths. The line above the buttons says what will be added. **Add, then
+another** keeps the dialog open for the next. A repository is in
 a scope at one branch per line; to hold several branches of it, add it again, or use **Another branch** on its line.
 They are saved together as the one item the server keeps (`refs` is still a list in the API, and what was saved before
 shows as one line per ref). Nothing is changed until **Save sources**.
 
-Who has **core-intel.scopes** Who has **core-intel.scopes**
+Who has **core-intel.scopes**
 (part of the Core Intel admin role) makes and deletes scopes and changes every one; a scope's own admins change it and
 choose its people.
 

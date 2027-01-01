@@ -13,7 +13,7 @@ security reviews kept as results alone.
 `api` (an automation's flow) or `earlier` (below).
 
 **GitLab only.** A task's repository is a path on the connected GitLab, read through Core Intel as the person. The hosts github, gitea and
-url are refused, and the temporary copies made for them are gone from the app. The migration takes such repositories out of existing
+url are refused, and the temporary copies made for them are gone, from the app and from Core Intel. The migration takes such repositories out of existing
 tasks; a task left with none says so when it is run. Runs keep what they read. Scopes, code hosts and automations still know GitHub and Gitea.
 
 **A boundary for each repository.** `ReviewRepo` has `FromKind` (`tag` or `commit`) and `From`: a change report reads that repository's

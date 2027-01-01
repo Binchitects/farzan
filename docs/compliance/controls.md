@@ -1301,7 +1301,7 @@ The questionnaire workbench (Admin → Security → GRC → Questionnaires) read
 
 ### VUL-01: Repositories are reviewed for vulnerabilities, fixed or accepted in time
 
-Code review (its security preset) reads a repository at a commit, with the person's own access: its packages matched against GitHub's reviewed advisories and CISA's known-exploited list (the advisories pack, renewed each day), and the places where outside data reaches a query, a command, a path, a fetch, a deserialiser or HTML, each kept only when its line is cited and its CWE is in the security pack, then put to a pass that tries to refute it. Each finding is fixed, accepted with why and until when, or marked wrong, audited; its bill of materials is kept. The vulnerabilities check wants a review within 30 days against advisories no older than a week, and each open finding fixed within its severity's time (critical 7 days, high 30, medium 90, low 180); an overdue critical or high one fails it.
+Code review (a task of the security type, run by hand) reads a repository of the connected GitLab at a commit, with the person's own access: its packages matched against GitHub's reviewed advisories and CISA's known-exploited list (the advisories pack, renewed each day), and the places where outside data reaches a query, a command, a path, a fetch, a deserialiser or HTML, each kept only when its line is cited and its CWE is in the security pack, then put to a pass that tries to refute it. Each finding is fixed, accepted with why and until when, or marked wrong, audited; its bill of materials is kept. The vulnerabilities check wants a review within 30 days against advisories no older than a week, and each open finding fixed within its severity's time (critical 7 days, high 30, medium 90, low 180); an overdue critical or high one fails it.
 
 **Serves**
 
@@ -1336,7 +1336,7 @@ Code review (its security preset) reads a repository at a commit, with the perso
 
 **Watched by** `app:vulnerabilities` (Admin → Security → GRC, and `./arenactl check compliance`)
 
-**The company's part** Load the advisories pack and renew it each day, review each repository at least monthly and before each release, and fix or accept what it finds within its time.
+**The company's part** Load the advisories pack and renew it each day, review each repository at least monthly and before each release (nothing runs a review by itself), and fix or accept what it finds within its time.
 
 ## Governance (GOV)
 

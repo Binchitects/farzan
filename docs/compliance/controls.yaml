@@ -1515,7 +1515,8 @@ controls:
   - id: VUL-01
     title: Repositories are reviewed for vulnerabilities, fixed or accepted in time
     meets: >-
-      Code review (its security preset) reads a repository at a commit, with
+      Code review (a task of the security type, run by hand) reads a repository of
+      the connected GitLab at a commit, with
       the person's own access: its packages matched against GitHub's reviewed
       advisories and CISA's known-exploited list (the advisories pack, renewed
       each day), and the places where outside data reaches a query, a
@@ -1556,7 +1557,7 @@ controls:
     checks: [app:vulnerabilities]
     operator: >-
       Load the advisories pack and renew it each day, review each repository
-      at least monthly and before each release, and fix or accept what it
+      at least monthly and before each release (nothing runs a review by itself), and fix or accept what it
       finds within its time.
 
   - id: GOV-14
