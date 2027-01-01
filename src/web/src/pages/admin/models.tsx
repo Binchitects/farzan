@@ -29,6 +29,7 @@ import { EngineActions } from './runtimes'
 import { OnDiskCard } from './model-disk'
 import { Models3dCard } from './models-3d'
 import { type SavedModel } from './model-form'
+import { productName } from '@/lib/brand'
 import type { ModelHours } from './hours'
 import { KeptByTheHour } from './model-hours'
 import { HoursBadge, WorkingHours } from './working-hours'
@@ -864,7 +865,7 @@ function ModelCard({
             <dd>
               <Status status={m.status} why={m.why} since={m.since} draining={serverPerModel(m.engineKind)} />
             </dd>
-            {m.hours && <ModelDetail label="Working hours" text={`${m.hours.windows}, ${m.hours.time_zone} (${m.hours.schedule})${m.hours.blocked_only ? '. Blocked here only: Arena cannot unload it from its server.' : ''}`} />}
+            {m.hours && <ModelDetail label="Working hours" text={`${m.hours.windows}, ${m.hours.time_zone} (${m.hours.schedule})${m.hours.blocked_only ? `. Blocked here only: ${productName} cannot unload it from its server.` : ''}`} />}
             {details.map((d) => (
               <ModelDetail key={d.label} label={d.label} text={d.text} />
             ))}

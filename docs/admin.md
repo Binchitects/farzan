@@ -630,7 +630,7 @@ full the models kept loaded would make it.
     **Finish answers after closing** keeps the model for at most that long for the answers
     under way.
   - A picture, video, speech, music, voice, cut-out or 3D model closes as a chat model does. A
-    model on **another server** is only blocked here: Arena cannot unload it there, and the
+    model on **another server** is only blocked here: the app cannot unload it there, and the
     page says so.
   - Any model can have hours, the app's own too (**Every model** takes them in): the page warns
     what waits meanwhile, for example searching and indexing knowledge while the embedder is closed,

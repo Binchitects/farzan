@@ -3,6 +3,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { productName } from '@/lib/brand'
 import { admin, fakeApi, member, renderApp } from '@/test/utils'
 
 const everyone = { audience: 'Everyone', groups: [] }
@@ -66,9 +67,9 @@ describe('admin models: working hours', () => {
     expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled()
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'far-model' }))
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Embed' }))
-    expect(within(dialog).getByText('Arena itself needs some of these models')).toBeInTheDocument()
+    expect(within(dialog).getByText(`${productName} itself needs some of these models`)).toBeInTheDocument()
     expect(within(dialog).getByText(/this waits: search and indexing/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/Arena cannot unload far-model/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/cannot unload far-model/)).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add a window' }))
     expect(within(dialog).getByRole('group', { name: 'Window 2' })).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove window 1' }))

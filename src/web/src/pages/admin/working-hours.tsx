@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
+import { productName } from '@/lib/brand'
 import { cn } from '@/lib/utils'
 import { dayNames, daysLabel, fullDays, timesLabel, whenLabel, type ModelHours } from './hours'
 
@@ -72,7 +73,7 @@ function Effects({ models }: { models: Known[] }) {
   return (
     <>
       {needed.length > 0 && (
-        <Alert variant="warning" title="Arena itself needs some of these models">
+        <Alert variant="warning" title={`${productName} itself needs some of these models`}>
           <ul className="grid gap-1">
             {needed.map((m) => (
               <li key={m.name}>
@@ -84,7 +85,7 @@ function Effects({ models }: { models: Known[] }) {
       )}
       {blocked.length > 0 && (
         <Alert title="Blocked here, not unloaded">
-          Arena cannot unload {blocked.map((m) => m.name).join(', ')}: outside the hours its requests are refused, and it stays in memory where it runs.
+          {productName} cannot unload {blocked.map((m) => m.name).join(', ')}: outside the hours its requests are refused, and it stays in memory where it runs.
         </Alert>
       )}
     </>
@@ -143,7 +144,7 @@ export function WorkingHours({ mayChange }: { mayChange: boolean }) {
               return (
                 <li key={s.id} className={cn('flex flex-wrap items-center gap-3 rounded-lg border p-3', s.enabled && s.state === 'open' && 'border-success/40')}>
                   <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <div className="grid min-w-0 flex-1 gap-0.5">
+                  <div className="grid min-w-0 flex-1 basis-52 gap-0.5">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {s.name}
                       {s.enabled ? <HoursBadge hours={{ state: s.state, opens_at: s.opensAt, closes_at: s.closesAt, time_zone: zone }} /> : <Badge variant="outline">Off</Badge>}
@@ -155,7 +156,7 @@ export function WorkingHours({ mayChange }: { mayChange: boolean }) {
                       {s.finishMinutes > 0 && ` · up to ${s.finishMinutes} min after closing to finish answers`}
                       {!s.loadAtOpen && ' · loads when asked for, not at opening'}
                     </p>
-                    {needed.length > 0 && <p className="text-xs text-warning-ink">Arena itself needs {needed.map((m) => m.name).join(', ')}: some of its work waits while closed.</p>}
+                    {needed.length > 0 && <p className="text-xs text-warning-ink">{productName} itself needs {needed.map((m) => m.name).join(', ')}: some of its work waits while closed.</p>}
                   </div>
                   {mayChange && (
                     <>
@@ -324,7 +325,7 @@ function ScheduleForm({ saved, view, onClose, onSaved }: { saved: Schedule | nul
                 <Field label="Until" className="w-32">
                   <Input type="time" required value={w.end} onChange={(e) => setWindow(i, { end: e.target.value })} />
                 </Field>
-                <p className="min-w-0 flex-1 pb-2 text-xs text-muted-foreground">{timesLabel(w.start, w.end)}</p>
+                <p className="order-last min-w-0 basis-full text-xs sm:order-none sm:flex-1 sm:basis-0 sm:pb-2 text-muted-foreground">{timesLabel(w.start, w.end)}</p>
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove window ${i + 1}`} onClick={() => set({ windows: form.windows.filter((_, j) => j !== i) })}>
                   <Trash2 />
                 </Button>
