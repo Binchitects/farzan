@@ -31,7 +31,7 @@ services:
     build: { context: .., dockerfile: src/Llm.Api/Dockerfile }
     container_name: app
   postgres:
-    image: pgvector/pgvector:0.8.7-pg16-bookworm
+    image: pgvector/pgvector:1.0.0-pg16-bookworm
     container_name: postgres
   valkey:
     image: public.ecr.aws/valkey/valkey:9.2.2-alpine

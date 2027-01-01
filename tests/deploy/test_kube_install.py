@@ -311,7 +311,7 @@ class KubeInstall(unittest.TestCase):
         shutil.copy(SCRIPT, bundle / "deploy" / "scripts" / "kube-install.sh")
         shutil.copytree(CHART, bundle / "deploy" / "helm" / "arena")
         shutil.copy(REPO / "deploy" / "features", bundle / "deploy" / "features")
-        rows = [("arena-app:7.3.0", "app.tar.gz"), ("arena-web:7.3.0", "web.tar.gz"), ("pgvector/pgvector:0.8.7-pg16-bookworm", "pg.tar.gz"),
+        rows = [("arena-app:7.3.0", "app.tar.gz"), ("arena-web:7.3.0", "web.tar.gz"), ("pgvector/pgvector:1.0.0-pg16-bookworm", "pg.tar.gz"),
                 ("public.ecr.aws/valkey/valkey:9.2.2-alpine", "valkey.tar.gz")]
         for _, f in rows:
             (bundle / "images" / f).write_bytes(gzip.compress(b"image"))
@@ -321,10 +321,10 @@ class KubeInstall(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         pushed = [c[2] for c in self.calls("docker") if c[1] == "push"]
         self.assertEqual(["registry.example.test/arena/arena-app:7.3.0", "registry.example.test/arena/arena-web:7.3.0",
-                          "registry.example.test/arena/pgvector:0.8.7-pg16-bookworm", "registry.example.test/arena/valkey:9.2.2-alpine"], pushed)
+                          "registry.example.test/arena/pgvector:1.0.0-pg16-bookworm", "registry.example.test/arena/valkey:9.2.2-alpine"], pushed)
         values = (self.keep / "arena-values.yaml").read_text()
         self.assertIn('  app: { repository: "registry.example.test/arena/arena-app", tag: "7.3.0" }', values)
-        self.assertIn('  postgres: { repository: "registry.example.test/arena/pgvector", tag: "0.8.7-pg16-bookworm" }', values)
+        self.assertIn('  postgres: { repository: "registry.example.test/arena/pgvector", tag: "1.0.0-pg16-bookworm" }', values)
         self.assertIn('  valkey: { repository: "registry.example.test/arena/valkey", tag: "9.2.2-alpine" }', values)
         self.assertIn('pullSecrets: ["regcred"]', values)
 

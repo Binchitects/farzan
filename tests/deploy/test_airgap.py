@@ -14,7 +14,7 @@ from support import Sandbox
 IMAGES = """traefik:v3.8.3
 arena-web
 arena-app
-pgvector/pgvector:0.8.7-pg16-bookworm
+pgvector/pgvector:1.0.0-pg16-bookworm
 ghcr.io/ggml-org/llama.cpp:server-cuda
 ghcr.io/ggml-org/llama.cpp:server-cuda
 public.ecr.aws/valkey/valkey:9.2.2-alpine

@@ -17,7 +17,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 state="$here/.plugin-dev"
 name="arena-plugin-dev"
-pg_image="${PG_IMAGE:-pgvector/pgvector:0.8.7-pg16-bookworm}"
+pg_image="${PG_IMAGE:-pgvector/pgvector:1.0.0-pg16-bookworm}"
 app_port="${APP_PORT:-5080}"
 web_port="${WEB_PORT:-5173}"
 

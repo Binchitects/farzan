@@ -26,7 +26,7 @@ from support import COMPOSE, REPO, Sandbox
 SERVICES = "traefik\nweb\napp\npostgres\nvalkey\ncore-intel\ncpu-temp-exporter\nembed\n"
 EMBED = "embed/nomic-embed-text-v1.5.f16.gguf"
 RERANK = "rerank/bge-reranker-v2-m3-Q8_0.gguf"
-THIRD_PARTY = ["traefik:v3.8.3", "pgvector/pgvector:0.8.7-pg16-bookworm", "public.ecr.aws/valkey/valkey:9.2.2-alpine", "python:3.13-slim",
+THIRD_PARTY = ["traefik:v3.8.3", "pgvector/pgvector:1.0.0-pg16-bookworm", "public.ecr.aws/valkey/valkey:9.2.2-alpine", "python:3.13-slim",
                "ghcr.io/ggml-org/llama.cpp:server-cuda"]
 # What compose names with make-installer's release.yml on top: the release's own by version.
 IMAGES_NEW = "\n".join(THIRD_PARTY + ["arena-web:9.9.9", "arena-app:9.9.9", "arena-core-intel:9.9.9"])
