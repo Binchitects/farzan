@@ -544,3 +544,11 @@ Five requests: scopes UI, pack upload, storage areas and clean-up, full `/v1/mod
 - Access rules now reach Core Intel's listed projects outside the index (`ArenaRules`): before, a deny rule closed indexed ones only.
 - Code review suggestions (2027-01-02): core-intel `repo_search` and `repo_refs`, `/api/code/code-review/repo-search` and `/repo-refs`, one `suggest-input.tsx` for the repositories, branches, tags and commits of a task. Unproven: against a real GitLab (branches sorted by update, commit search, descriptions in the listing).
 - Note: local `main` in ~/llm-service was 15 commits behind origin/main; v8.14 was cut from origin/main.
+
+### Packs renewal 2027.01.01 (2027-01-01)
+
+- The Friday timer released `packs-2027.01.01` with 11 packs; grc, law, commoncriteria, sqlite, web and cpp failed there (fetch timeouts; cpp-docs is gone). Retried by hand from a clean worktree, and the same release was completed at the user's request: commoncriteria (23,387 pages, was 23,385) and sqlite 3.55.0 (848 pages, was 847) built and added; golang, grc, iso, qt and cppreference (unchanged upstream) hosted on it too, so it holds 18 packs; `index.json` and `SHA256SUMS` regenerated and the assets' digests checked against the library's files.
+- Left out: **law** (UK legislation.gov.uk 503, Canada laws-lois.justice.gc.ca 403, Switzerland fedlex connection reset, on every try), **web** (a source's git fetch failed on every try), **cpp** (upstream gone). Their index entries still point at the earlier releases. commoncriteria: five protection-profile PDFs answer 404 now and are skipped.
+- Fixed: web's `graphql` source (its docs moved to `src/content/learn` and `src/content/faq`; the old paths stopped the whole web build). Not built after the fix: the fetch failed first, so the new path is untested on a real build.
+- Lessons: five parallel `gh release upload` runs on a 260 KB/s line end in HTTP 408, so upload big packs one or two at a time with packs-weekly's `upload()`; the GPU showed an NVML driver/library mismatch on 2027-01-02 (embedder needs `--cpu`).
+- Not done: loading into the live stack (needs the user's yes); the smoke test was full-text only (FTS5, two or three queries per pack), not `docs_search` with embeddings.
