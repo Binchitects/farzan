@@ -63,7 +63,7 @@ public static class LiveStreams
         var services = http.RequestServices;
         var holder = key is { Length: > 0 } ? await services.GetRequiredService<KeyBook>().ForAsync(key, http.RequestAborted) : null;
         if (holder is null || holder.ExpiredAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) || holder.Disabled || holder.ApiOff
-            || Oidc.NetworkAccess.KeyRefusal(services.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress) is not null)
+            || Oidc.NetworkAccess.KeyRefusal(services.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress, holder) is not null)
         {
             await ErrorAsync(http, 401, "invalid_api_key", "Authentication Error: this API key is not known.");
             return;
@@ -305,7 +305,7 @@ public static class LiveStreams
         }
         try
         {
-            using var res = await own.MediaAsync("/v1/audio/transcriptions", listener, Form, "application/json", Caller(who, session, line, KeySource.Of(http.Request)), ct);
+            using var res = await own.MediaAsync("/v1/audio/transcriptions", listener, Form, "application/json", Caller(who, session, line, KeySource.Of(http.Request, who)), ct);
             var words = KeyMedia.Render(await res.Content.ReadAsStringAsync(ct), "text").Text.Trim();
             line?.End(RequestLogEntry.Done, 200, words);
             return words;

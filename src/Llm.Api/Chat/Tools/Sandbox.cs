@@ -134,8 +134,11 @@ public abstract class JobRunner(Func<string> dir, string name, string howToStart
             {
                 return $"{name} is being reset by an admin: try again in a minute.";
             }
-            var at = JsonDocument.Parse(File.ReadAllText(heartbeat)).RootElement.GetProperty("at").GetDouble();
-            return clock.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0 - at > 20 ? $"{name} stopped answering." : null;
+            var beat = JsonDocument.Parse(File.ReadAllText(heartbeat)).RootElement;
+            return clock.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0 - beat.GetProperty("at").GetDouble() > 20 ? $"{name} stopped answering."
+                // It is there, and says itself why it can run nothing (its program is missing).
+                : beat.TryGetProperty("problem", out var p) && p.GetString() is { Length: > 0 } problem ? $"{name} cannot run anything: {problem} {howToStart}"
+                : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
@@ -146,35 +149,79 @@ public abstract class JobRunner(Func<string> dir, string name, string howToStart
     /// <summary>The program's calls the runner left, from the one after <paramref name="answered"/>, each answered in turn; how many are now.</summary>
     private async Task<int> AnswerCallsAsync(string id, int answered, Func<string, JsonObject, CancellationToken, Task<JsonObject>> calls, CancellationToken ct)
     {
-        var dir = Path.Combine(Dir, "calls", id);
-        for (var n = answered + 1; File.Exists(Path.Combine(dir, $"{n}.json")); n++)
+        for (; File.Exists(CallPath(id, answered + 1)); answered++)
         {
-            JsonObject answer;
-            try
-            {
-                var asked = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(dir, $"{n}.json"), ct))!.AsObject();
-                // The arguments on their own, out of the file's object: a tool may put them in a request of its own (an MCP server's).
-                answer = await calls(asked["name"]?.GetValue<string>() ?? "", asked["args"] is JsonObject args ? (JsonObject)args.DeepClone() : [], ct);
-            }
-            catch (JsonException)
-            {
-                answer = new JsonObject { ["ok"] = false, ["error"] = "The call was not JSON." };
-            }
-            var tmp = Path.Combine(dir, $".tmp-{n}.out.json");
-            await File.WriteAllTextAsync(tmp, answer.ToJsonString(), ct);
-            File.Move(tmp, Path.Combine(dir, $"{n}.out.json"), overwrite: true);
-            answered = n;
+            await AnswerAsync(id, answered + 1, calls, ct);
         }
         return answered;
+    }
+
+    private string CallPath(string id, int n) => Path.Combine(Dir, "calls", id, $"{n}.json");
+
+    private async Task AnswerAsync(string id, int n, Func<string, JsonObject, CancellationToken, Task<JsonObject>> calls, CancellationToken ct)
+    {
+        var dir = Path.Combine(Dir, "calls", id);
+        JsonObject answer;
+        try
+        {
+            var asked = JsonNode.Parse(await File.ReadAllTextAsync(CallPath(id, n), ct))!.AsObject();
+            // The arguments on their own, out of the file's object: a tool may put them in a request of its own (an MCP server's).
+            answer = await calls(asked["name"]?.GetValue<string>() ?? "", asked["args"] is JsonObject args ? (JsonObject)args.DeepClone() : [], ct);
+        }
+        catch (JsonException)
+        {
+            answer = new JsonObject { ["ok"] = false, ["error"] = "The call was not JSON." };
+        }
+        var tmp = Path.Combine(dir, $".tmp-{n}.out.json");
+        await File.WriteAllTextAsync(tmp, answer.ToJsonString(), ct);
+        File.Move(tmp, Path.Combine(dir, $"{n}.out.json"), overwrite: true);
+    }
+
+    /// <summary>A job's calls answered side by side: an agent's requests, which do not wait for one another. The runner bounds how many there are at once.</summary>
+    private sealed class SideBySide(JobRunner runner, string id, Func<string, JsonObject, CancellationToken, Task<JsonObject>> calls, CancellationToken ct) : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _ended = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        private readonly List<Task> _going = [];
+        private int _taken;
+
+        public void Take()
+        {
+            _going.RemoveAll(t => t.IsCompleted);
+            for (; File.Exists(runner.CallPath(id, _taken + 1)); _taken++)
+            {
+                _going.Add(OneAsync(_taken + 1));
+            }
+        }
+
+        private async Task OneAsync(int n)
+        {
+            try
+            {
+                await runner.AnswerAsync(id, n, calls, _ended.Token);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException)
+            {
+                // The job ended, and its folder with it: nobody waits for the answer.
+            }
+        }
+
+        /// <summary>The job has ended: what is still being asked for it is given up.</summary>
+        public async ValueTask DisposeAsync()
+        {
+            await _ended.CancelAsync();
+            await Task.WhenAll(_going);
+            _ended.Dispose();
+        }
     }
 
     /// <summary>
     /// Runs a job. With <paramref name="calls"/>, its program may call the chat's tools (arena, run_code): each call the
     /// runner relays (calls/&lt;id&gt;/&lt;n&gt;.json) is answered here, one at a time, while the job runs.
     /// </summary>
+    /// <param name="agent">A code review agent's part of its job (services/sandbox/runner.py): its calls are then answered side by side.</param>
     /// <param name="waiting">Told how many jobs are ahead while this one waits in line (the chat shows it beside the call), then null once it runs.</param>
     public async Task<SandboxResult> RunAsync(string code, IReadOnlyList<SandboxFile> files, int timeoutSeconds, CancellationToken ct,
-        Func<string, JsonObject, CancellationToken, Task<JsonObject>>? calls = null, Func<int?, Task>? waiting = null)
+        Func<string, JsonObject, CancellationToken, Task<JsonObject>>? calls = null, Func<int?, Task>? waiting = null, JsonObject? agent = null)
     {
         var id = Guid.CreateVersion7().ToString("N");
         var draft = Path.Combine(Dir, "in", ".tmp-" + id);
@@ -186,7 +233,7 @@ public abstract class JobRunner(Func<string> dir, string name, string howToStart
             names.Add(f.Name);
         }
         await File.WriteAllTextAsync(Path.Combine(draft, "job.json"),
-            new JsonObject { ["code"] = code, ["timeout"] = timeoutSeconds, ["files"] = new JsonArray([.. names.Select(n => (JsonNode)n)]), ["calls"] = calls is null ? null : true }.ToJsonString(), ct);
+            new JsonObject { ["code"] = code, ["timeout"] = timeoutSeconds, ["files"] = new JsonArray([.. names.Select(n => (JsonNode)n)]), ["calls"] = calls is null ? null : true, ["agent"] = agent }.ToJsonString(), ct);
         var queued = Path.Combine(Dir, "in", id);
         // Not while an admin's reset is asked: the runner would only give it back.
         if (File.Exists(ResetPath))
@@ -210,6 +257,7 @@ public abstract class JobRunner(Func<string> dir, string name, string howToStart
         var looked = Environment.TickCount64;
         try
         {
+            await using var together = calls is not null && agent is not null ? new SideBySide(this, id, calls, ct) : null;
             var answered = 0;
             while (!Directory.Exists(done))
             {
@@ -263,7 +311,11 @@ public abstract class JobRunner(Func<string> dir, string name, string howToStart
                     }
                     Interlocked.Increment(ref _looks);
                 }
-                if (calls is not null)
+                if (together is not null)
+                {
+                    together.Take();
+                }
+                else if (calls is not null)
                 {
                     answered = await AnswerCallsAsync(id, answered, calls, ct);
                 }

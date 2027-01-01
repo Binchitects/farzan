@@ -126,7 +126,7 @@ public static class KeyCheck
         }
 
         var holder = await book.ForAsync(key, ctx.RequestAborted);
-        if (holder is null || holder.ExpiredAt(clock.GetUtcNow()))
+        if (holder is null || holder.ForRunOnly || holder.ExpiredAt(clock.GetUtcNow()))
         {
             return Refused();
         }

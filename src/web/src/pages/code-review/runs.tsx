@@ -17,13 +17,15 @@ import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { when } from '@/lib/format'
 import { Markdown } from '@/pages/chat/markdown'
+import { ChecklistCard, TranscriptCard } from './agent'
 import { Open } from './open'
-import { deleteRun, exportHref, going, presetTitle, refLabel, reviewRunQuery, type RunBrief, type RunStatus } from './tasks-api'
+import { deleteRun, ended, engineTitle, exportHref, going, presetTitle, refLabel, reviewRunQuery, type RunBrief, type RunStatus } from './tasks-api'
 
 export function RunState({ status, step }: { status: RunStatus; step: string | null }) {
   if (status === 'failed') return <Badge variant="destructive">Failed</Badge>
   if (status === 'queued') return <Badge variant="secondary">Waiting</Badge>
   if (status === 'running') return <Badge variant="secondary">{step ?? 'Running'}…</Badge>
+  if (status === 'stopped') return <Badge variant="warning">Stopped early</Badge>
   return <Badge variant="success">Done</Badge>
 }
 
@@ -43,7 +45,7 @@ const columns: ColumnDef<RunBrief>[] = [
     header: 'Open findings',
     enableSorting: false,
     cell: ({ row: { original: r } }) =>
-      r.status === 'failed' ? <span className="text-xs text-destructive-ink">{r.error}</span> : r.status !== 'done' ? '–' : r.preset === 'security' ? <Open open={r.open} /> : <span className="text-xs text-muted-foreground">A report</span>,
+      r.status === 'failed' ? <span className="text-xs text-destructive-ink">{r.error}</span> : !ended(r.status) ? '–' : r.preset === 'security' ? <Open open={r.open} /> : <span className="text-xs text-muted-foreground">A report</span>,
   },
   { id: 'by', accessorFn: (r) => r.by ?? '', header: 'By', cell: ({ row: { original: r } }) => `${r.by ?? 'Someone who left'}${r.trigger === 'schedule' ? ', on schedule' : ''}` },
   { id: 'tokens', accessorFn: (r) => r.promptTokens + r.completionTokens, header: 'Tokens', cell: ({ row: { original: r } }) => <span className="tabular-nums">{(r.promptTokens + r.completionTokens).toLocaleString()}</span> },
@@ -63,7 +65,7 @@ export function ReviewRunPage() {
   const run = useQuery(reviewRunQuery(id))
   if (run.error) return <QueryError error={run.error} retry={() => run.refetch()} />
   if (!run.data) return <Skeleton className="h-64" />
-  const { run: r, summary, scans } = run.data
+  const { run: r, summary, scans, checklist, transcript } = run.data
   const back = r.taskId ? `/code-review/tasks/${r.taskId}` : '/code-review'
   const remove = async () => {
     if (!(await confirm({ title: 'Delete this run?', description: 'Its report and its repositories’ reviews, with every decision on their findings, go too.', confirm: 'Delete', destructive: true }))) return
@@ -80,7 +82,7 @@ export function ReviewRunPage() {
     <>
       <PageHeader
         title={r.task ?? 'Code review'}
-        description={`${presetTitle[r.preset]}, ${r.mode}; ${r.trigger === 'schedule' ? 'on schedule' : 'run'} for ${r.by ?? 'someone who left'} ${when(r.createdAt)}${r.model ? ` with ${r.model}` : ''}. Read with ${r.mine ? 'your' : 'their'} own access; nothing is written to the code host.`}
+        description={`${presetTitle[r.preset]}, ${r.mode}${r.engine === 'agentic' ? `, ${engineTitle[r.engine].toLowerCase()}` : ''}; ${r.trigger === 'schedule' ? 'on schedule' : 'run'} for ${r.by ?? 'someone who left'} ${when(r.createdAt)}${r.model ? ` with ${r.model}` : ''}. Read with ${r.mine ? 'your' : 'their'} own access; nothing is written to the code host.`}
         actions={
           <>
             {r.taskId && (
@@ -88,7 +90,7 @@ export function ReviewRunPage() {
                 <Link to={back}>The task</Link>
               </Button>
             )}
-            {r.status === 'done' &&
+            {ended(r.status) &&
               (['md', 'csv', 'json'] as const)
                 .filter((f) => f !== 'csv' || r.preset === 'security')
                 .map((f) => (
@@ -110,9 +112,10 @@ export function ReviewRunPage() {
         <div className="flex flex-wrap items-center gap-3" role="status">
           <RunState status={r.status} step={r.step} />
           {r.status === 'queued' && <span className="text-sm text-muted-foreground">Your code reviews run one at a time.</span>}
-          {r.status === 'done' && r.preset === 'security' && <Open open={r.open} />}
+          {ended(r.status) && r.preset === 'security' && <Open open={r.open} />}
         </div>
         {r.error && <Alert variant={r.status === 'failed' ? 'destructive' : 'warning'}>{r.error}</Alert>}
+        {checklist && checklist.length > 0 && <ChecklistCard steps={checklist} />}
         {summary && (
           <Card>
             <CardHeader>
@@ -149,7 +152,7 @@ export function ReviewRunPage() {
                         )}
                       </span>
                     </span>
-                    {scan?.status === 'done' && <Open open={scan.open} />}
+                    {scan && ended(scan.status) && <Open open={scan.open} />}
                     {scan ? <RunState status={scan.status} step={scan.step} /> : !x.commit && !going(r.status) ? <Badge variant="warning">Not read</Badge> : null}
                   </>
                 )
@@ -169,6 +172,7 @@ export function ReviewRunPage() {
             </ul>
           </CardContent>
         </Card>
+        {transcript && <TranscriptCard run={id} />}
       </div>
     </>
   )

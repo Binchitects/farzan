@@ -187,7 +187,7 @@ public static class SecurityBatches
             var theirs = mine.Select(s => s.Id).ToHashSet();
             return new
             {
-                batch = Brief(b), mine = b.UserId == me.Id, repositories = mine.Select(s => s.Project).Order(StringComparer.Ordinal), done = mine.Count(s => s.Status == SecurityScan.Done),
+                batch = Brief(b), mine = b.UserId == me.Id, repositories = mine.Select(s => s.Project).Order(StringComparer.Ordinal), done = mine.Count(s => s.Status is SecurityScan.Done or SecurityScan.Stopped),
                 open = open.Where(o => theirs.Contains(o.ScanId)).GroupBy(o => o.Severity).ToDictionary(g => g.Key, g => g.Sum(x => x.n)),
             };
         }));
@@ -264,7 +264,8 @@ public static class SecurityBatches
         {
             return Results.NotFound();
         }
-        var done = scans.Where(s => s.Status == SecurityScan.Done).ToList();
+        // One that stopped early has what it found until then.
+        var done = scans.Where(s => s.Status is SecurityScan.Done or SecurityScan.Stopped).ToList();
         var across = SecurityCross.Of(done);
         var by = await db.Users.AsNoTracking().Where(u => u.Id == b.UserId).Select(u => u.DisplayName == "" ? u.UserName : u.DisplayName).SingleOrDefaultAsync(ct);
         return Results.Ok(new

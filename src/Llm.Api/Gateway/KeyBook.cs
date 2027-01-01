@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using Llm.Api.Operations;
 using Llm.Core.Data;
+using Llm.Core.Gateway;
 using Microsoft.EntityFrameworkCore;
 
 namespace Llm.Api.Gateway;
@@ -13,6 +14,13 @@ namespace Llm.Api.Gateway;
 public sealed record KeyHolder(string Hash, Guid UserId, string Email, string UserName, string Kind, string Alias, DateTimeOffset? ExpiresAt, int? Parallel,
     bool Disabled, bool ApiOff, bool CacheApiAnswers, IReadOnlyList<string> Models)
 {
+    /// <summary>One agentic code review's own key (<see cref="ApiKey.Run"/>): the run, and its task's name.</summary>
+    public Guid? RunId { get; init; }
+    public string RunName { get; init; } = "";
+
+    /// <summary>A run's key asks the run's model through the app that made it, and nothing else: it signs nobody in (Arena MCP, Core Intel).</summary>
+    public bool ForRunOnly => Kind == ApiKey.Run;
+
     /// <summary>Expired at this time: refused as an unknown key would be.</summary>
     public bool ExpiredAt(DateTimeOffset now) => ExpiresAt is { } at && at <= now;
 }
@@ -69,12 +77,25 @@ public sealed class KeyBook
         var found = await (from k in db.ApiKeys.AsNoTracking()
                            join u in db.Users.AsNoTracking() on k.UserId equals u.Id
                            where k.Hash == hash
-                           select new { Key = k, User = u })
+                           select new
+                           {
+                               Key = k, User = u,
+                               Run = db.CodeReviewRuns.Where(r => r.Id == k.RunId).Select(r => db.CodeReviewTasks.Where(t => t.Id == r.TaskId).Select(t => t.Name).FirstOrDefault()).FirstOrDefault(),
+                           })
             .FirstOrDefaultAsync(ct);
+        var models = found is null ? [] : await scope.ServiceProvider.GetRequiredService<Models.KeyAccess>().ListForAsync(found.User, ct);
+        if (found?.Key is { Kind: ApiKey.Run } of)
+        {
+            // The run's model alone, while its person may still use it.
+            models = [of.Model is { } one && (models.Count == 0 || models.Contains(one, StringComparer.Ordinal)) ? one : Models.KeyAccess.NoModels];
+        }
         var holder = found is null ? null : new KeyHolder(found.Key.Hash.TrimEnd(), found.User.Id, found.User.Email ?? "", found.User.UserName ?? "", found.Key.Kind,
             found.Key.Alias, found.Key.ExpiresAt, found.Key.Parallel, found.User.IsDisabled,
-            await scope.ServiceProvider.GetRequiredService<Access.AccessService>().ApiOffAsync(found.User, ct), found.User.CacheApiAnswers,
-            await scope.ServiceProvider.GetRequiredService<Models.KeyAccess>().ListForAsync(found.User, ct));
+            // A review is run by the right to run reviews: a person with no API access of their own may still have one.
+            found.Key.Kind != ApiKey.Run && await scope.ServiceProvider.GetRequiredService<Access.AccessService>().ApiOffAsync(found.User, ct), found.User.CacheApiAnswers, models)
+        {
+            RunId = found.Key.RunId, RunName = found.Run ?? "",
+        };
         if (_known.Count > 10_000)
         {
             _known.Clear();

@@ -589,7 +589,7 @@ public static class AnswerCacheEndpoints
                     // The same id in both: the ledger's line is the request log's line.
                     var turnedAway = cache.Options.LogRequests ? prompts.Begin(holder.UserId, holder.Hash, json) : null;
                     turnedAway?.End(RequestLogEntry.Refused, refusal.Status, error: refusal.Message);
-                    own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: turnedAway?.Entry.Id), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
+                    own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request, holder), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: turnedAway?.Entry.Id), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
                 }
                 await FailAsync(refusal.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
                 return;
@@ -626,7 +626,7 @@ public static class AnswerCacheEndpoints
         // again: worth asking again in a while (Retry-After); not after an admin's removal.
         // The ledger's line of a request that never reached the model: the request log's line, under the same id.
         void NeverSent(int status, string reason, string message, string state = Llm.Core.Gateway.GatewayRequest.Refused) =>
-            own.Refused(OwnCaller(admitted, json!, KeySource.Of(http.Request), http.RequestServices.GetRequiredService<IServiceScopeFactory>()) with
+            own.Refused(OwnCaller(admitted, json!, KeySource.Of(http.Request, admitted.Key), http.RequestServices.GetRequiredService<IServiceScopeFactory>()) with
                 {
                     Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id, Memories = memories,
                 }, json!["model"]?.ToString(), status, reason, message, state);
@@ -778,7 +778,7 @@ public static class AnswerCacheEndpoints
         HttpResponseMessage res;
         try
         {
-            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, KeySource.Of(http.Request), http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy) with
+            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, KeySource.Of(http.Request, admitted.Key), http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy) with
                 {
                     Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id, Memories = memories,
                 },

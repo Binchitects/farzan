@@ -26,6 +26,15 @@ public static class KeySource
     /// <summary>What X-Arena-Source may say. Anything else, and no header, is an API key's request.</summary>
     public static readonly IReadOnlyList<SourceKind> Allowed = [SourceKind.CodeArena, SourceKind.Agent, SourceKind.SubAgent, SourceKind.Automation];
 
+    /// <summary>
+    /// What a key's request is for: a code review run's own key says it, whatever the request's headers say; any other's is
+    /// what its caller says.
+    /// </summary>
+    public static ModelSource Of(HttpRequest request, KeyHolder? holder) => holder?.RunId is { } run ? ForRun(run, holder.RunName) : Of(request);
+
+    /// <summary>A code review run in the ledger: the same for the calls of its agent and for the app's own about it.</summary>
+    public static ModelSource ForRun(Guid run, string? task) => new(SourceKind.Review, run, string.IsNullOrWhiteSpace(task) ? "Code review" : task);
+
     /// <summary>The source a request names itself; "session/job" when it names both.</summary>
     public static ModelSource Of(HttpRequest request)
     {

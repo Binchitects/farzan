@@ -32,7 +32,7 @@ public sealed class McpPeople(KeyBook book, UserManager<AppUser> users, TimeProv
             return new McpCaller(null, "Arena MCP takes your API key (sk-…), from Your account → API key.");
         }
         var holder = await book.ForAsync(key, ct);
-        if (holder is null || holder.ExpiredAt(clock.GetUtcNow()))
+        if (holder is null || holder.ForRunOnly || holder.ExpiredAt(clock.GetUtcNow()))
         {
             return new McpCaller(null, "That API key is not known here: it may have been replaced or blocked. Make a new one under Your account → API key.");
         }

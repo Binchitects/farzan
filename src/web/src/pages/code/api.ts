@@ -269,7 +269,8 @@ export interface ScanBrief {
   id: string
   project: string
   ref: string | null
-  status: 'queued' | 'running' | 'done' | 'failed'
+  /** stopped: an agentic review that ended before its work did; what it found is kept. */
+  status: 'queued' | 'running' | 'done' | 'stopped' | 'failed'
   step: string | null
   candidates: number
   read: number

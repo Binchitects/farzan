@@ -583,6 +583,10 @@ public static class SettingsCatalog
             { Default = "20000", Unit = "characters", Min = 1000, Max = 1_000_000, Optional = false },
         new("Web:MaxPageChars", Tools, "Of a page, one read returns", "What the Web tool reads of one page at a time; the model asks for the next part when it needs it.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "20000", Unit = "characters", Min = 1000, Max = 1_000_000, Optional = false },
+        new("CodeReviewAgent:OnlyTools", CoreIntel, "An agentic code review's tools", "Code Arena's tools an agentic code review may use, in a sandbox with no network, on a read-only copy of the code. Unless said: those that read, plan and report. Add run_shell to let it run commands there.", SettingType.Text, SettingScope.Live)
+            { Default = Code.AgentReviewOptions.ReadOnlyTools, Optional = false, Pattern = @"[a-z_]+( *, *[a-z_]+)*", PatternHelp = "Tool names with commas between them: read_file, grep." },
+        new("CodeReviewAgent:FetchHosts", CoreIntel, "Sites an agentic code review may fetch from", "Public sites the sandbox of an agentic code review may read from through Arena (a package registry, say), with commas between them; *.example.com is a site and all under it. Empty: none, and the sandbox reaches nothing but the run's model. What the agent asks such a site for can carry the code it reads.", SettingType.Text, SettingScope.Live)
+            { Default = "", Pattern = @"((\*\.)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+( *, *(\*\.)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+)*)?", PatternHelp = "Names with commas between them: registry.npmjs.org, *.pythonhosted.org." },
         new("Browser:IdleMinutes", Tools, "Close a chat's browser after", "A browser the chat opened (the browser feature) is closed after this long unused.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "15", Unit = "minutes", Min = 1, Max = 1440, Optional = false },
         new("Browser:MostSessions", Tools, "Browsers open at once", "The most chats with a browser open at once; the one unused longest is closed for a new one.", SettingType.WholeNumber, SettingScope.Live)

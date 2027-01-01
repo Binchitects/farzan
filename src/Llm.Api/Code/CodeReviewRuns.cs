@@ -20,10 +20,10 @@ namespace Llm.Api.Code;
 /// <summary>
 /// Runs code review tasks: a run waits its turn (one at a time for each person), reads each repository at the commit its
 /// ref was when the run started, and is carried out by its preset: the security review as a batch of scans, or the custom
-/// one (<see cref="CustomReview"/>). The replica that leads starts the scheduled ones, each claimed by moving its next time on.
+/// one (<see cref="CustomReview"/>); an agentic one by Code Arena in a sandbox (CodeReviewRuns.Agentic.cs). The replica that leads starts the scheduled ones, each claimed by moving its next time on.
 /// </summary>
-public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, SecurityReview security, IOptionsMonitor<ScheduleOptions> schedules,
-    Replicas replicas, TimeProvider clock, ILogger<CodeReviewRuns> logger) : BackgroundService
+public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, SecurityReview security, AgentSandbox sandbox, AgentRelay relay,
+    Gateway.ModelGateway gateway, IOptionsMonitor<AgentReviewOptions> agent, IOptionsMonitor<ScheduleOptions> schedules, Replicas replicas, TimeProvider clock, ILogger<CodeReviewRuns> logger) : BackgroundService
 {
     public static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
 
@@ -36,7 +36,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
     /// <summary>A new run of a task, its repositories as they are now, each without a ref of its own at the task's.</summary>
     public static CodeReviewRun Of(CodeReviewTask task, Guid person, string trigger, DateTimeOffset at) => new()
     {
-        TaskId = task.Id, UserId = person, Preset = task.Preset, Model = task.Model, Mode = task.Mode, Trigger = trigger, CreatedAt = at,
+        TaskId = task.Id, UserId = person, Preset = task.Preset, Model = task.Model, Mode = task.Mode, Engine = task.Engine, Limits = task.Limits, Trigger = trigger, CreatedAt = at,
         Repos = ReviewRepo.Write(ReviewRepo.Read(task.Repos).Select(r => r.Ref is null && task.DefaultRef is { } d ? r with { Ref = d } : r)),
     };
 
@@ -53,6 +53,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().CodeReviewRuns.Where(r => r.Status == CodeReviewRun.Running)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, CodeReviewRun.Failed).SetProperty(x => x.Step, (string?)null).SetProperty(x => x.FinishedAt, clock.GetUtcNow())
                     .SetProperty(x => x.Error, "The app restarted while it ran: run it again."), cancellationToken);
+            await RevokeLeftAsync(scope.ServiceProvider, cancellationToken);
         }
         catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or Npgsql.NpgsqlException)
         {
@@ -197,14 +198,18 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             {
                 throw new ReviewException(unread.Count == 1 ? unread[0] : "None of its repositories could be read. " + string.Join(" ", unread));
             }
+            // Why an agentic run ended before its work did; null: it did not.
+            string? early = null;
             unread.AddRange(run.Preset switch
             {
+                CodeReviewTask.Security or CodeReviewTask.Custom when run.Engine == CodeReviewTask.Agentic && task is not null =>
+                    await AgenticAsync(services, db, run, task, user, repos, session, why => early = why, ct),
                 CodeReviewTask.Security => await SecurityAsync(db, run, task, repos, ct),
                 CodeReviewTask.Custom when task is not null => await CustomAsync(services, db, run, task, user, repos, session, ct),
                 _ => throw new ReviewException($"The {run.Preset} preset cannot run."),
             });
-            run.Status = CodeReviewRun.Done;
-            run.Error = unread.Count == 0 ? null : "Not reviewed: " + string.Join(" ", unread);
+            run.Status = early is null ? CodeReviewRun.Done : CodeReviewRun.Stopped;
+            run.Error = string.Join(" ", new[] { early, unread.Count == 0 ? null : "Not reviewed: " + string.Join(" ", unread) }.OfType<string>()) is { Length: > 0 } said ? said : null;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -229,7 +234,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
         await db.SaveChangesAsync(ct);
         var name = run.TaskId is null ? "a one-off" : await db.CodeReviewTasks.AsNoTracking().Where(t => t.Id == run.TaskId).Select(t => t.Name).SingleOrDefaultAsync(ct) ?? "a deleted task";
         await services.GetRequiredService<Notifications.Notifier>().SendAsync(run.UserId, new Notifications.News("review",
-            run.Status == CodeReviewRun.Done ? $"Code review ready: {name}" : $"Code review failed: {name}", run.Error, $"/code-review/runs/{run.Id}"), ct);
+            run.Status switch { CodeReviewRun.Done => "Code review ready", CodeReviewRun.Stopped => "Code review stopped early", _ => "Code review failed" } + ": " + name, run.Error, $"/code-review/runs/{run.Id}"), ct);
     }
 
     private static async Task StepAsync(AppDbContext db, CodeReviewRun run, string step, CancellationToken ct)

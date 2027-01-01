@@ -51,6 +51,7 @@ function ScannersLine({ scanners }: { scanners: ScanBrief['scanners'] }) {
 
 export function ScanState({ s }: { s: ScanBrief }) {
   if (s.status === 'failed') return <Badge variant="destructive">Failed</Badge>
+  if (s.status === 'stopped') return <Badge variant="warning">Stopped early</Badge>
   if (s.status !== 'done') return <Badge variant="secondary">{s.step ?? 'Waiting'}…</Badge>
   return <Badge variant="success">Done</Badge>
 }
@@ -91,7 +92,7 @@ function FindingCard({
         {f.isNew && <Badge variant="warning">new since the last review</Badge>}
         {f.kind === 'secret' && <Badge variant="destructive">secret</Badge>}
         {f.kind === 'config' && <Badge variant="outline">configuration</Badge>}
-        {!f.cwe ? null : f.kind === 'dependency' ? (
+        {!f.cwe ? f.kind === 'code' && f.foundBy.includes('model') && <Badge variant="outline" title={f.cweTitle}>Unclassified</Badge> : f.kind === 'dependency' ? (
           <Badge variant="outline">{f.cwe}</Badge>
         ) : cwePage?.url ? (
           <a href={cwePage.url} target="_blank" rel="noreferrer" title={f.cweTitle}>
@@ -327,6 +328,7 @@ export function SecurityScanPage() {
       onFix={mayUse(me.data, 'feature.fixit') ? () => void fix(f.id) : undefined}
     />
   )
+  const over = s.status === 'done' || s.status === 'stopped'
   const age = s.advisoriesAsOf ? Math.floor((Date.now() - new Date(`${s.advisoriesAsOf}T00:00:00Z`).getTime()) / 86_400_000) : null
   return (
     <>
@@ -334,7 +336,7 @@ export function SecurityScanPage() {
         title={`Security: ${s.project}${s.ref ? ` @ ${s.ref}` : ''}`}
         description={`Reviewed for ${d.by}${d.model ? ` with ${d.model}` : ''}. Read with ${d.mine ? 'your' : 'their'} own access; nothing is written to the code host.`}
         actions={
-          s.status === 'done' ? (
+          over ? (
             <>
               {s.sbom && (
                 <Button variant="outline" asChild>
@@ -354,9 +356,10 @@ export function SecurityScanPage() {
       />
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ScanState s={s} />
-        {s.status === 'done' && (
+        {over && (
           <span className="text-sm text-muted-foreground">
-            {s.read} of {s.candidates} places read · {s.dropped} dropped uncited
+            {s.candidates > 0 && `${s.read} of ${s.candidates} places read · `}
+            {s.dropped} dropped uncited
             {s.remembered > 0 && ` · ${s.remembered} decided before`}
             {s.commit && (
               <>
@@ -366,7 +369,7 @@ export function SecurityScanPage() {
             )}
           </span>
         )}
-        {s.status === 'done' && <ScannersLine scanners={s.scanners} />}
+        {over && <ScannersLine scanners={s.scanners} />}
       </div>
       {(d.previous || d.batchId) && (
         <p className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -387,6 +390,11 @@ export function SecurityScanPage() {
         </p>
       )}
       {s.status === 'failed' && <Alert variant="destructive">{s.error}</Alert>}
+      {s.status === 'stopped' && (
+        <Alert variant="warning" className="mb-4" title="It ended before its work did">
+          {s.error} What it found until then is below; what is not there may not have been looked at.
+        </Alert>
+      )}
       {age !== null && age > 7 && (
         <Alert variant="warning" className="mb-4">
           The advisories its packages were checked against are {age} days old: renew the advisories pack (Admin → Packs) and review it again.
@@ -403,7 +411,7 @@ export function SecurityScanPage() {
           </CardContent>
         </Card>
       )}
-      {s.status === 'done' && chosen.size > 0 && (
+      {over && chosen.size > 0 && (
         <section aria-label="Fix them" className="sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm">
           <span className="text-sm">
             {chosen.size} chosen: a fix each, each its own branch and merge request. Two work at once; the rest wait their turn.
@@ -416,7 +424,7 @@ export function SecurityScanPage() {
           </Button>
         </section>
       )}
-      {s.status === 'done' && (
+      {over && (
         <>
           {s.advisoriesAsOf && (
             <>

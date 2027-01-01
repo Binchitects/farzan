@@ -1558,6 +1558,21 @@ repositories at which refs, and when. Starting and changing one needs
   scope, only what the scope holds is read. A model or a scope you may no
   longer use stops the run with that reason; it never goes on with another
   model, or without the scope.
+- **Its engine.** **Quick** is the above: fixed steps, in minutes. **Agentic**
+  gives the code to Code Arena, which works on it by itself: it plans, reads
+  across files, keeps a checklist and hands over each finding. It is slower and
+  uses more tokens, so a task says how much it may use: turns, time, tokens and
+  cost (at the first of them it ends, and keeps what it found), and the
+  processors, memory, disk and time of its sandbox. The sandbox has a read-only
+  copy of the code, no network, and one key, for this run's model and budget
+  alone, revoked as the run ends. A finding is kept only when its line can be
+  found again in the file; a second pass then tries to refute it. One with no
+  CWE the security pack knows is kept as **unclassified**.
+  An admin may let it read named sites (for a package's page), through the app
+  and read only: Settings → Code intelligence (GitLab), off at first. It needs the code
+  review sandbox, which the installer does not set up yet
+  (docs/design/code-review-tasks.md): without it the task's page says so, and
+  its runs fail.
 - **Its schedule** is a five-field cron in UTC, within the limits every
   schedule has here (Schedules in the settings). A scheduled run reads as the
   task's owner, and only while they may still run reviews. One that comes due
@@ -1565,6 +1580,12 @@ repositories at which refs, and when. Starting and changing one needs
 - **Sharing.** A shared task is seen by everyone who may run reviews. They run
   it as themselves, with their own access and at their own cost. Only its owner
   changes it, because its schedule reads code as them.
+
+**An agentic run** shows the agent's checklist as it ended, its report, its
+findings and, when asked for, its transcript: what it read, asked and answered.
+One that reached a limit, needs a person's decision or could do nothing more is
+**stopped early**, with why: what it found is kept, and it does not count in
+the security overview, which keeps to the last review that ended.
 
 **Runs.** Your runs go one at a time; up to 5 more wait their turn, after a
 restart too. A repository that cannot be read is named on the run with why, and

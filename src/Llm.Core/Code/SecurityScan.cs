@@ -15,6 +15,8 @@ public sealed class SecurityScan
     public const string Running = "running";
     public const string Done = "done";
     public const string Failed = "failed";
+    /// <summary>An agentic review that ended before its work did: its findings count, but it does not speak for the repository as a finished one does.</summary>
+    public const string Stopped = "stopped";
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
     /// <summary>Who ran it: it read the code as them, and its cost is theirs.</summary>
@@ -126,7 +128,7 @@ public sealed class SecurityFinding
     /// <summary>The sink's line, cited as the file has it.</summary>
     public int Line { get; set; }
     public string SinkCode { get; set; } = "";
-    /// <summary>The weakness, CWE-89 for instance: one the security pack knows.</summary>
+    /// <summary>The weakness, CWE-89 for instance: one the security pack knows. Empty: an agentic review's finding that named none, or one the pack does not know.</summary>
     public string Cwe { get; set; } = "";
     public string CweTitle { get; set; } = "";
     /// <summary>critical, high, medium or low.</summary>

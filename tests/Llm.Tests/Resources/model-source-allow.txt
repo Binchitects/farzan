@@ -6,6 +6,7 @@
 # count a text and run no model.
 
 # The gateway itself, and the calls past it that write their line with IDirectLedger.
+src/Llm.Api/Code/AgentReview.cs | "POST /v1/chat/completions" | What an agentic review's sandbox may ask: sent to the app's own gateway with the run's key, which books it as the run's.
 src/Llm.Api/Gateway/ModelGateway.cs | /chat/completions | The gateway: every request it sends has its line.
 src/Llm.Api/Gateway/ModelGateway.cs | path.StartsWith("/v1/" | The gateway's media requests: every one has its line.
 src/Llm.Api/Knowledge/Embedder.cs | /v1/embeddings | Writes its line itself (IDirectLedger).

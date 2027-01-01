@@ -106,13 +106,15 @@ public sealed class ApiKey
     public const string Main = "main";
     public const string Own = "own";
     public const string Studio = "studio";
+    /// <summary>One agentic code review's own key: made as it starts, for its model and budget alone, and revoked as it ends.</summary>
+    public const string Run = "run";
 
     /// <summary>The key's SHA-256, in hex.</summary>
     public required string Hash { get; set; }
     public Guid UserId { get; set; }
-    /// <summary>main, own or studio.</summary>
+    /// <summary>main, own, studio or run.</summary>
     public required string Kind { get; set; }
-    /// <summary>app-{username}, app-{username}-own-xxxxxxxx, studio:{id}.</summary>
+    /// <summary>app-{username}, app-{username}-own-xxxxxxxx, studio:{id}, run:{id}.</summary>
     public required string Alias { get; set; }
     /// <summary>An own key's name.</summary>
     public string? Name { get; set; }
@@ -132,4 +134,10 @@ public sealed class ApiKey
     public decimal Spend { get; set; }
     /// <summary>A project's key (an own key made for it): its requests that name no other project count to it.</summary>
     public Guid? ProjectId { get; set; }
+    /// <summary>A run's key: the code review run it is for. Every request made with it is that run's in the ledger.</summary>
+    public Guid? RunId { get; set; }
+    /// <summary>A run's key: the one model it may ask.</summary>
+    public string? Model { get; set; }
+    /// <summary>A run's key: the tokens it may use in all.</summary>
+    public long? TokenBudget { get; set; }
 }

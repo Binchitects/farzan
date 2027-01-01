@@ -30,6 +30,29 @@ public sealed record ReviewRepo(string Host, string Project, string? RefKind = n
 }
 
 /// <summary>
+/// How far an agentic review may go, and how much of the machine its sandbox gives it. The run ends at the first limit it
+/// reaches and keeps what it had found by then.
+/// </summary>
+/// <param name="MaxTurns">The model's turns.</param>
+/// <param name="MaxSeconds">The agent's own time, in seconds.</param>
+/// <param name="MaxCost">What its model calls may cost, at the models' prices; null: no limit of its own.</param>
+/// <param name="MaxTokens">The tokens of its model calls in all, read and written.</param>
+/// <param name="Cpus">The processors it may use.</param>
+/// <param name="MemoryMb">The memory, in MB.</param>
+/// <param name="DiskMb">What it may write, in MB.</param>
+/// <param name="WallSeconds">The sandbox's own clock: whatever still runs then is killed.</param>
+public sealed record AgentLimits(int MaxTurns = 60, int MaxSeconds = 1_800, decimal? MaxCost = null, long MaxTokens = 1_000_000, int Cpus = 2, int MemoryMb = 2_048, int DiskMb = 1_024,
+    int WallSeconds = 2_100)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>As the tables keep them (jsonb): one not said is at its default.</summary>
+    public string Write() => JsonSerializer.Serialize(this, Json);
+
+    public static AgentLimits Read(string json) => JsonSerializer.Deserialize<AgentLimits>(json, Json) ?? new();
+}
+
+/// <summary>
 /// A code review kept to run again: what to look for (its preset), which repositories at which refs, together or each by
 /// itself, and when. Its owner's; when <see cref="Shared"/>, everyone who may run reviews sees it and runs it as themselves.
 /// </summary>
@@ -41,6 +64,11 @@ public sealed class CodeReviewTask
     public const string ChangeReport = "change-report";
     /// <summary>The person's own question, with skills and knowledge packs.</summary>
     public const string Custom = "custom";
+
+    /// <summary>Arena asks the model about the places worth a look: one question each, no tools.</summary>
+    public const string Quick = "quick";
+    /// <summary>Code Arena works through a copy of the code in a sandbox of its own, within the task's limits.</summary>
+    public const string Agentic = "agentic";
 
     /// <summary>One look across the repositories as well as into each.</summary>
     public const string Together = "together";
@@ -65,6 +93,10 @@ public sealed class CodeReviewTask
     /// <summary>The branch, tag or commit of each repository that names none; null: each one's default branch.</summary>
     public string? DefaultRef { get; set; }
     public string Mode { get; set; } = Together;
+    /// <summary>quick or agentic.</summary>
+    public string Engine { get; set; } = Quick;
+    /// <summary>An agentic run's limits: JSON of <see cref="AgentLimits"/>.</summary>
+    public string Limits { get; set; } = "{}";
     /// <summary>When it runs by itself: five-field cron, in UTC; null: only when asked.</summary>
     public string? Schedule { get; set; }
     /// <summary>Its next scheduled run. Moving it on is how one replica claims the run, so a schedule never starts twice.</summary>
@@ -85,6 +117,8 @@ public sealed class CodeReviewRun
     public const string Running = "running";
     public const string Done = "done";
     public const string Failed = "failed";
+    /// <summary>An agentic run that ended before its work did (a limit, a question only a person answers, nothing more it could do): what it found is kept, and <see cref="Error"/> says why.</summary>
+    public const string Stopped = "stopped";
 
     public const string Manual = "manual";
     public const string BySchedule = "schedule";
@@ -99,6 +133,9 @@ public sealed class CodeReviewRun
     public string? Step { get; set; }
     public string? Model { get; set; }
     public string Mode { get; set; } = CodeReviewTask.Together;
+    public string Engine { get; set; } = CodeReviewTask.Quick;
+    /// <summary>An agentic run's limits, as they were when it was asked for.</summary>
+    public string Limits { get; set; } = "{}";
     /// <summary>The repositories as they were asked for, each with the commit read once it is known: a JSON list of <see cref="ReviewRepo"/>.</summary>
     public string Repos { get; set; } = "[]";
     /// <summary>The security review's batch: its scans are the repositories' own reviews.</summary>
@@ -111,8 +148,22 @@ public sealed class CodeReviewRun
     public int CompletionTokens { get; set; }
     /// <summary>Why it failed; on one that is done, the repositories that could not be read and why.</summary>
     public string? Error { get; set; }
+    /// <summary>Why the agent ended, in its own word (completed, max_turns, needs_decision…); null: not an agentic run, or the agent said nothing.</summary>
+    public string? ExitReason { get; set; }
+    /// <summary>The agent's checklist as it ended: JSON, a list of {repo, id, text, status}.</summary>
+    public string? Checklist { get; set; }
     public string Trigger { get; set; } = Manual;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
+}
+
+/// <summary>What the agent of an agentic run did, message by message: kept beside the run, so a list of runs never reads it.</summary>
+public sealed class CodeReviewTranscript
+{
+    public Guid RunId { get; set; }
+    /// <summary>A JSON list of the agent's sessions: {repo, messages}. Text, not jsonb: it is shown, never searched.</summary>
+    public string Messages { get; set; } = "[]";
+    /// <summary>It was longer than is kept: its oldest messages are gone.</summary>
+    public bool Cut { get; set; }
 }

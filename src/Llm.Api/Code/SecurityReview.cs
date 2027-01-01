@@ -700,7 +700,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     };
 
     private static async Task VerifyAsync(IServiceProvider services, McpSession session, SecurityScan scan, string email, SecurityFinding f, Dictionary<string, JsonObject?> cache,
-        CancellationToken ct)
+        CancellationToken ct, string prompt = VerifyPrompt, ModelSource? source = null)
     {
         var page = cache.GetValueOrDefault(f.Cwe);
         var cweText = "";
@@ -719,7 +719,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         var file = await CallAsync(session, "file_at", Args(scan, new JsonObject { ["path"] = f.Path, ["start_line"] = Math.Max(1, f.Line - 40), ["end_line"] = f.Line + 15 }), ct);
         var ask = $"The weakness, as the security pack has it:\n{(cweText.Length > 0 ? cweText : f.CweTitle)}\n\nThe file {f.Path}, from line {file["start_line"]}:\n```\n{Cut(file["content"]?.ToString() ?? "", 10_000)}```\n\n" +
             $"The finding ({f.Cwe}, {f.Severity}) at line {f.Line}: {f.Title}\nSource: {f.Source}\nFlow:\n{f.Flow}\nExploit: {f.Exploit}";
-        if (Json(await AskAsync(services, scan, email, VerifyPrompt, ask, 400, ct)) is { } verdict && verdict["real"] is JsonValue real && real.TryGetValue<bool>(out var isReal))
+        if (Json(await AskAsync(services, scan, email, prompt, ask, 400, ct, source)) is { } verdict && verdict["real"] is JsonValue real && real.TryGetValue<bool>(out var isReal))
         {
             f.Verified = isReal;
             f.VerifyNote = Cut(verdict["why"]?.ToString() ?? "", 1_000);
@@ -855,8 +855,9 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     private static IEnumerable<JsonObject> Rows(JsonNode? node) => (node as JsonArray ?? (node as JsonObject)?["result"] as JsonArray ?? []).OfType<JsonObject>();
 
     /// <summary>One request to the model, as the person, tagged "security"; its tokens counted on the scan.</summary>
-    private static Task<string> AskAsync(IServiceProvider services, SecurityScan scan, string email, string system, string ask, int maxTokens, CancellationToken ct) =>
-        AskModelAsync(services, scan.Model!, email, new ModelSource(SourceKind.Review, scan.Id, "Security review"), system, ask, maxTokens, (p, c) => (scan.PromptTokens, scan.CompletionTokens) = (scan.PromptTokens + p, scan.CompletionTokens + c), ct);
+    private static Task<string> AskAsync(IServiceProvider services, SecurityScan scan, string email, string system, string ask, int maxTokens, CancellationToken ct,
+        ModelSource? source = null) =>
+        AskModelAsync(services, scan.Model!, email, source ?? new ModelSource(SourceKind.Review, scan.Id, "Security review"), system, ask, maxTokens, (p, c) => (scan.PromptTokens, scan.CompletionTokens) = (scan.PromptTokens + p, scan.CompletionTokens + c), ct);
 
     /// <summary>The model's answer to a question, streamed through the gateway as the person, thinking off; its tokens to <paramref name="used"/>.</summary>
     internal static async Task<string> AskModelAsync(IServiceProvider services, string model, string email, ModelSource source, string system, string ask, int maxTokens, Action<int, int> used, CancellationToken ct)

@@ -82,9 +82,13 @@ public static class NetworkAccess
         return await users.GetUserAsync(http.User) is { } me && (await http.RequestServices.GetRequiredService<AccessService>().MembershipAsync(me, http.RequestAborted)).IsOwner;
     }
 
-    /// <summary>Why an API key may not be used from this address (Access:KeyAddresses), or null.</summary>
-    public static string? KeyRefusal(IConfiguration config, IPAddress? from) =>
-        from is null || On(from, config[KeysKey]) ? null : $"API keys are used only from the company's addresses (Settings → Network access); {(from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from)} is not one of them.";
+    /// <summary>
+    /// Why an API key may not be used from this address (Access:KeyAddresses), or null. A code review run's own key is used by
+    /// the app alone, which asks itself for the run's sandbox: from this machine and nowhere else, whatever the setting.
+    /// </summary>
+    public static string? KeyRefusal(IConfiguration config, IPAddress? from, Gateway.KeyHolder holder) =>
+        holder.ForRunOnly ? (from is null || IPAddress.IsLoopback(from) ? null : "This key is a code review run's own: it is used only from inside that run.")
+        : from is null || On(from, config[KeysKey]) ? null : $"API keys are used only from the company's addresses (Settings → Network access); {(from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from)} is not one of them.";
 
     public sealed record BlockRequest(string? Address);
 

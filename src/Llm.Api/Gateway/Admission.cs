@@ -53,7 +53,7 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
         {
             return (null, new(403, "permission_denied", "Your API access is off. Ask an admin to turn it on (Admin → People).", "api_off"));
         }
-        if (Oidc.NetworkAccess.KeyRefusal(config, from) is { } elsewhere)
+        if (Oidc.NetworkAccess.KeyRefusal(config, from, holder) is { } elsewhere)
         {
             return (null, new(403, "permission_denied", elsewhere, "address"));
         }
@@ -90,7 +90,7 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
         }
 
         // Requests and tokens a minute: the person's limits (theirs, a group's, the company's), the key's own when tighter.
-        var own = await db.ApiKeys.AsNoTracking().Where(k => k.Hash == holder.Hash).Select(k => new { k.RequestsPerMinute, k.TokensPerMinute, k.MonthlyBudget })
+        var own = await db.ApiKeys.AsNoTracking().Where(k => k.Hash == holder.Hash).Select(k => new { k.RequestsPerMinute, k.TokensPerMinute, k.MonthlyBudget, k.TokenBudget })
             .FirstOrDefaultAsync(ct);
         var person = await rates.ForAsync(user, ct);
         var rpm = Tighter(person.RequestsPerMinute.Value, own?.RequestsPerMinute);
@@ -107,6 +107,17 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
             if (tpm is { } t && tokens >= t)
             {
                 return (null, Limited("tokens", t, 0, reset));
+            }
+        }
+
+        // A review run's tokens in all, whatever they cost (a model with no price costs nothing).
+        if (own?.TokenBudget is { } most)
+        {
+            var used = await db.GatewayRequests.AsNoTracking().Where(q => q.KeyHash == holder.Hash).SumAsync(q => (long?)q.TotalTokens, ct) ?? 0;
+            if (used >= most)
+            {
+                return (null, new(400, "budget_exceeded",
+                    $"Budget has been exceeded! This run has used {used.ToString(CultureInfo.InvariantCulture)} of its {most.ToString(CultureInfo.InvariantCulture)} tokens.", "budget"));
             }
         }
 
