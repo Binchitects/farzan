@@ -349,6 +349,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             throw new ReviewException(problem);
         }
         var review = new CustomReview(user, task.Prompt, skills, task.PackIds, run.Model!, session, services.GetRequiredService<OneQuestion>(),
+            new ModelSource(SourceKind.Review, run.Id, string.IsNullOrWhiteSpace(task.Name) ? "Code review" : task.Name),
             (p, c) => (run.PromptTokens, run.CompletionTokens) = (run.PromptTokens + p, run.CompletionTokens + c));
         var (reports, failed) = (new List<(ReviewRepo Repo, string Report)>(), new List<string>());
         foreach (var r in repos)

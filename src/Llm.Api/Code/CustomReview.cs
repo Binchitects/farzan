@@ -18,7 +18,7 @@ namespace Llm.Api.Code;
 /// each repository's code at its commit, then one report of them all (a look across them, or each by itself). The model's
 /// requests go through the person's model rules, credit and safeguards, as a question of theirs does.
 /// </summary>
-public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<SkillCall> skills, IReadOnlyList<string> packs, string model, McpSession session, OneQuestion ask, Action<int, int> used)
+public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<SkillCall> skills, IReadOnlyList<string> packs, string model, McpSession session, OneQuestion ask, ModelSource source, Action<int, int> used)
 {
     public const string Tag = "review";
     /// <summary>The most of a repository's files one review reads (the entry points and the largest first).</summary>
@@ -70,7 +70,7 @@ public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<Skil
 
     private async Task<string> AskAsync(string question, int most, CancellationToken ct)
     {
-        var answer = await ask.AskAsync(user, question, Rules, model, most, Tag, ct);
+        var answer = await ask.AskAsync(user, question, Rules, model, most, Tag, source, ct);
         if (answer.Usage is { } usage)
         {
             used(usage.Prompt, usage.Completion);
