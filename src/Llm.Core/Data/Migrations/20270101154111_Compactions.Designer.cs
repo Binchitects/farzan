@@ -14,7 +14,7 @@ using NpgsqlTypes;
 namespace Llm.Core.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20270101150334_Compactions")]
+    [Migration("20270101154111_Compactions")]
     partial class Compactions
     {
         /// <inheritdoc />
@@ -3578,6 +3578,89 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("business_systems", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Code.ChangeReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<bool>("Counts")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("Since")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("Until")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("RunId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("change_reports", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Code.ChangeReportPerson", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Repo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("change_report_people", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Code.CodeArenaClient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3959,6 +4042,9 @@ namespace Llm.Core.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Period")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Preset")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -4069,6 +4155,9 @@ namespace Llm.Core.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text[]")
                         .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<string>("Period")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Preset")
                         .IsRequired()
@@ -7246,6 +7335,9 @@ namespace Llm.Core.Data.Migrations
                     b.Property<decimal?>("ChatCredit")
                         .HasColumnType("numeric");
 
+                    b.Property<DateTimeOffset?>("CodeMetricsOffAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ColorTheme")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
@@ -10398,6 +10490,37 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("safeguard_rules", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Scorecard.PersonMetric", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Metric")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Window")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("UserId", "Metric", "Window");
+
+                    b.HasIndex("Window");
+
+                    b.ToTable("person_metrics", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Scorecard.PersonSkillWeek", b =>
                 {
                     b.Property<DateOnly>("Week")
@@ -11936,6 +12059,35 @@ namespace Llm.Core.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Llm.Core.Code.ChangeReport", b =>
+                {
+                    b.HasOne("Llm.Core.Code.CodeReviewRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Llm.Core.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Llm.Core.Code.ChangeReportPerson", b =>
+                {
+                    b.HasOne("Llm.Core.Code.ChangeReport", null)
+                        .WithMany("People")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Llm.Core.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("Llm.Core.Code.CodeArenaClient", b =>
                 {
                     b.HasOne("Llm.Core.Identity.AppUser", null)
@@ -12917,6 +13069,15 @@ namespace Llm.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Llm.Core.Scorecard.PersonMetric", b =>
+                {
+                    b.HasOne("Llm.Core.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Llm.Core.Scorecard.PersonSkillWeek", b =>
                 {
                     b.HasOne("Llm.Core.Identity.AppUser", null)
@@ -13045,6 +13206,11 @@ namespace Llm.Core.Data.Migrations
             modelBuilder.Entity("Llm.Core.Chat.Conversation", b =>
                 {
                     b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("Llm.Core.Code.ChangeReport", b =>
+                {
+                    b.Navigation("People");
                 });
 
             modelBuilder.Entity("Llm.Core.Code.CodeReview", b =>
