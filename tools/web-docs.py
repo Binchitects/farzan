@@ -64,7 +64,7 @@ SOURCES = [
     S("hono", "honojs/website", "MIT", "docs"),
     S("koa", "koajs/koa", "MIT", "docs"),
     S("trpc", "trpc/trpc", "MIT", "www/v11/docs"),
-    S("graphql", "graphql/graphql.github.io", "MIT", "src/pages/learn", "src/pages/faq"),
+    S("graphql", "graphql/graphql.github.io", "MIT", "src/content/learn", "src/content/faq"),
     S("apollo-client", "apollographql/apollo-client", "MIT", "docs/source"),
     S("drizzle", "drizzle-team/drizzle-orm-docs", "CC-BY-4.0", "src/content/docs", "src/mdx"),
     S("typeorm", "typeorm/typeorm", "MIT", "apps/website/docs"),
