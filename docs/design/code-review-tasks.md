@@ -76,8 +76,9 @@ A task has `Engine`: `quick` (single-shot, as above) or `agentic`.
 - Farzan runs Code Arena's static binary in it: `code-arena -p PROMPT -C WORKSPACE -m MODEL --only-tools ... --max-turns N
   --max-seconds S --max-cost N --max-tokens N --skills LIST --job-file SPEC.json --result-file PATH --output json --benchmark`
   (the last flags are Code Arena's to add: `--max-tokens`, `--skills`, `--job-file`, `--result-file`).
-- Config by env: `CODE_ARENA_BASE_URL` (gateway), `CODE_ARENA_API_KEY` (a per-run key limited to the run's budget and model,
-  revoked at the end), HOME = a writable directory in the sandbox.
+- Config by env (Code Arena's own names): `ARENA_URL` (gateway), `ARENA_API_KEY` (a per-run key limited to the run's budget and
+  model, revoked at the end), `CODE_ARENA_HOME` (a clean writable directory per run), `CODE_ARENA_BENCHMARK=1` (no web, memory
+  or Arena chat sync).
 - Result file: `{findings:[{path,line,cwe,severity,title,evidence,fix}], checklist:[{id,text,status}], transcript, usage,
   exit_reason}`; exit codes 0 ok, 3 needs a decision, 4 limit (max_turns|max_seconds|max_cost), 5 blocked, 6 unsaved. Findings
   go through the same checks as quick mode (line cited, CWE known, refutation pass) before they are kept.
