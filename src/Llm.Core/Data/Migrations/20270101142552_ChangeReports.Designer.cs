@@ -14,7 +14,7 @@ using NpgsqlTypes;
 namespace Llm.Core.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20270101125933_ChangeReports")]
+    [Migration("20270101142552_ChangeReports")]
     partial class ChangeReports
     {
         /// <inheritdoc />
@@ -3933,17 +3933,37 @@ namespace Llm.Core.Data.Migrations
                     b.Property<Guid?>("BatchId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Checklist")
+                        .HasColumnType("jsonb");
+
                     b.Property<int>("CompletionTokens")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValueSql("'quick'");
+
                     b.Property<string>("Error")
                         .HasColumnType("text");
 
+                    b.Property<string>("ExitReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Limits")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -4029,6 +4049,19 @@ namespace Llm.Core.Data.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValueSql("'quick'");
+
+                    b.Property<string>("Limits")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -4102,6 +4135,23 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("OwnerId", "CreatedAt");
 
                     b.ToTable("code_review_tasks", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Code.CodeReviewTranscript", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Cut")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Messages")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RunId");
+
+                    b.ToTable("code_review_transcripts", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Code.ReviewFinding", b =>
@@ -6562,6 +6612,11 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_used_at");
 
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model");
+
                     b.Property<decimal?>("MonthlyBudget")
                         .HasPrecision(12, 4)
                         .HasColumnType("numeric(12,4)")
@@ -6590,10 +6645,18 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("requests_per_minute");
 
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
                     b.Property<decimal>("Spend")
                         .HasPrecision(18, 9)
                         .HasColumnType("numeric(18,9)")
                         .HasColumnName("spend");
+
+                    b.Property<long?>("TokenBudget")
+                        .HasColumnType("bigint")
+                        .HasColumnName("token_budget");
 
                     b.Property<int?>("TokensPerMinute")
                         .HasColumnType("integer")
@@ -6609,6 +6672,8 @@ namespace Llm.Core.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("RunId");
 
                     b.HasIndex("UserId");
 
@@ -11991,6 +12056,15 @@ namespace Llm.Core.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Llm.Core.Code.CodeReviewTranscript", b =>
+                {
+                    b.HasOne("Llm.Core.Code.CodeReviewRun", null)
+                        .WithOne()
+                        .HasForeignKey("Llm.Core.Code.CodeReviewTranscript", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Llm.Core.Code.ReviewFinding", b =>
                 {
                     b.HasOne("Llm.Core.Code.CodeReview", null)
@@ -12252,6 +12326,11 @@ namespace Llm.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Llm.Core.Code.CodeReviewRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Llm.Core.Identity.AppUser", null)
                         .WithMany()

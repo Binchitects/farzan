@@ -8,15 +8,17 @@ import { addressProblem, pathProblem, refLabel, refProblem } from './tasks-api'
 
 const base = '/api/code/code-review'
 
+const limits = { maxTurns: 60, maxSeconds: 1800, maxCost: null, maxTokens: 1_000_000, cpus: 2, memoryMb: 2048, diskMb: 1024, wallSeconds: 2100 }
+
 const task = (over: object = {}) => ({
-  id: 't1', name: 'Payments nightly', preset: 'security', prompt: '', skillIds: [], packIds: [], scopeId: null, model: null, mode: 'together',
+  id: 't1', name: 'Payments nightly', preset: 'security', prompt: '', skillIds: [], packIds: [], scopeId: null, model: null, mode: 'together', engine: 'quick', limits,
   repos: [{ host: 'gitlab', project: 'pay/api', refKind: 'branch', ref: 'release/3', commit: null }, { host: 'github', project: 'acme/web', refKind: null, ref: null, commit: null }],
   defaultRef: null, schedule: '0 2 * * *', nextRunAt: '2027-01-02T02:00:00Z', enabled: true, shared: false, createdAt: '2027-01-01T10:00:00Z', updatedAt: '2027-01-01T10:00:00Z', mine: true, owner: 'Mo Member',
   lastRun: { id: 'r1', status: 'done', step: null, error: null, trigger: 'schedule', createdAt: '2027-01-01T02:00:00Z', finishedAt: '2027-01-01T02:20:00Z', open: { high: 2 } }, ...over,
 })
 
 const run = (over: object = {}) => ({
-  id: 'r1', taskId: 't1', task: 'Payments nightly', preset: 'security', mode: 'together', status: 'done', step: null, model: 'Main', batchId: 'b1', promptTokens: 1200, completionTokens: 300, error: null, trigger: 'schedule',
+  id: 'r1', taskId: 't1', task: 'Payments nightly', preset: 'security', mode: 'together', engine: 'quick', exitReason: null, status: 'done', step: null, model: 'Main', batchId: 'b1', promptTokens: 1200, completionTokens: 300, error: null, trigger: 'schedule',
   repos: [{ host: 'gitlab', project: 'pay/api', refKind: 'branch', ref: 'release/3', commit: 'a'.repeat(40) }, { host: 'github', project: 'acme/web', refKind: 'branch', ref: 'main', commit: null }],
   createdAt: '2027-01-01T02:00:00Z', startedAt: '2027-01-01T02:00:01Z', finishedAt: '2027-01-01T02:20:00Z', by: 'Mo Member', mine: true, open: { high: 2 }, ...over,
 })
@@ -25,6 +27,7 @@ const common: Record<string, Handler> = {
   [`GET ${base}`]: () => ({ json: [] }),
   [`GET ${base}/batches`]: () => ({ json: [] }),
   [`GET ${base}/tasks`]: () => ({ json: [] }),
+  [`GET ${base}/agent`]: () => ({ json: { problem: null, limits } }),
   'GET /api/code/projects': () => ({ json: [{ path: 'pay/api', defaultBranch: 'main', indexedAt: null }, { path: 'pay/web', defaultBranch: 'main', indexedAt: null }, { path: 'github:acme/web', defaultBranch: 'trunk', indexedAt: null }] }),
   'GET /api/wiki/code/repos': () => ({ json: [{ repo: 'pay/api', branches: [{ branch: 'release/3' }] }] }),
   'GET /api/account/code-hosts': () => ({ json: [{ kind: 'github', linked: false }, { kind: 'gitea', linked: true }] }),
@@ -121,7 +124,7 @@ describe('code review tasks', () => {
     await userEvent.click(make)
     await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/tasks/t1'))
     expect(calls.find((c) => c.method === 'POST' && c.path === `${base}/tasks`)?.body).toEqual({
-      name: 'Payments nightly', preset: 'security', mode: 'separate', scopeId: null, model: null, defaultRef: 'develop', schedule: '0 9 * * *', enabled: true, shared: false,
+      name: 'Payments nightly', preset: 'security', mode: 'separate', engine: 'quick', scopeId: null, model: null, defaultRef: 'develop', schedule: '0 9 * * *', enabled: true, shared: false,
       repos: [
         { host: 'gitlab', project: 'pay/api', refKind: 'branch', ref: 'release/3' },
         { host: 'url', project: 'https://git.example.com/a/b', refKind: 'commit', ref: '1a2b3c4' },
@@ -171,6 +174,7 @@ describe('code review tasks', () => {
     const sent = () => calls.filter((c) => c.method === 'PUT').at(-1)?.body as { preset: string; period: object; prompt?: string }
     expect(sent()).toMatchObject({ preset: 'change-report', period: { days: 14 } })
     expect(sent().prompt).toBeUndefined()
+    expect(within(form).queryByRole('radio', { name: 'Agentic' })).not.toBeInTheDocument()
     await userEvent.click(within(form).getByRole('radio', { name: 'Since a ref' }))
     expect(save).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Commits this ref has not'), 'v1.2')
@@ -276,6 +280,63 @@ describe('code review tasks', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/tasks/t1'))
     expect(calls.some((c) => c.method === 'DELETE' && c.path === `${base}/runs/r1`)).toBe(true)
+  })
+
+  it('takes an agentic engine with its budget and its sandbox, and says when there is no sandbox to run it', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`GET ${base}/agent`]: () => ({ json: { problem: "Code Arena's program is not in it.", limits } }),
+      [`GET ${base}/tasks/t1`]: () => ({ json: task() }),
+      [`GET ${base}/runs`]: () => ({ json: [] }),
+      [`PUT ${base}/tasks/t1`]: (body) => ({ json: task(body as object) }),
+    })
+    renderApp('/code-review/tasks/t1')
+    const form = await screen.findByRole('form', { name: 'Code review task' })
+    expect(within(form).queryByLabelText('Turns')).not.toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('radio', { name: 'Agentic' }))
+    expect(await screen.findByText(/Code Arena's program is not in it/)).toBeInTheDocument()
+    const turns = await within(form).findByLabelText('Turns')
+    expect(turns).toHaveValue(60)
+    await userEvent.clear(turns)
+    // An empty limit is none to save; only the cost may be left out.
+    expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled()
+    await userEvent.type(turns, '25')
+    await userEvent.type(within(form).getByLabelText('Cost'), '1.5')
+    await userEvent.clear(within(form).getByLabelText('Memory (MB)'))
+    await userEvent.type(within(form).getByLabelText('Memory (MB)'), '4096')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ engine: 'agentic', limits: { ...limits, maxTurns: 25, maxCost: 1.5, memoryMb: 4096 } }))
+  })
+
+  it('shows an agentic run that stopped early: why, its checklist, what it found, and its transcript when asked', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`GET ${base}/runs/r1`]: () => ({
+        json: {
+          run: run({ engine: 'agentic', status: 'stopped', exitReason: 'max_turns', error: 'It reached its limit of 60 turns.', repos: [run().repos[0]] }), summary: 'What I looked at.', limits, transcript: true,
+          checklist: [{ repo: null, id: '1', text: 'Read the sign-in', status: 'done' }, { repo: null, id: '2', text: 'Follow the uploads', status: 'doing' }],
+          scans: [{ id: 's1', project: 'pay/api', ref: 'release/3', commit: 'a'.repeat(40), status: 'stopped', step: null, error: 'It reached its limit of 60 turns.', open: { high: 2 } }],
+        },
+      }),
+      [`GET ${base}/runs/r1/transcript`]: () => ({
+        json: { cut: true, sessions: [{ repo: null, messages: [{ role: 'user', content: 'Review the code.' }, { role: 'assistant', tool_calls: [{ id: 'c1', name: 'read_file', arguments: '{"path":"a.cs"}' }] }, { role: 'tool', content: '# Not a heading <img src=x onerror=alert(1)>' }] }] },
+      }),
+    })
+    renderApp('/code-review/runs/r1')
+    expect(await screen.findByText('It reached its limit of 60 turns.')).toBeInTheDocument()
+    expect(screen.getAllByText('Stopped early')).toHaveLength(2)
+    const steps = within(screen.getByRole('list', { name: "The agent's checklist" })).getAllByRole('listitem')
+    expect(steps.map((s) => s.textContent)).toEqual(['DoneRead the sign-in', 'BegunFollow the uploads'])
+    expect(screen.getByRole('link', { name: /Markdown/ })).toBeInTheDocument()
+    const asked = () => calls.filter((c) => c.path === `${base}/runs/r1/transcript`).length
+    expect(asked()).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Show it' }))
+    const transcript = within(await screen.findByRole('region', { name: 'The transcript' }))
+    expect(transcript.getByText('read_file {"path":"a.cs"}')).toBeInTheDocument()
+    // What a file says is shown as it is written, never as a page.
+    expect(transcript.getByText(/# Not a heading <img/)).toBeInTheDocument()
+    expect(transcript.getByText(/Only its newest messages were kept/)).toBeInTheDocument()
+    expect(asked()).toBe(1)
   })
 
   it('says what a ref, an address and a path may not be', () => {

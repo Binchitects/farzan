@@ -13,7 +13,7 @@ import { when } from '@/lib/format'
 import { describe } from '@/lib/schedule'
 import { Open } from './open'
 import { RunState } from './runs'
-import { going, presetTitle, reviewTasksKey, reviewTasksQuery, runTask, type ReviewTask } from './tasks-api'
+import { ended, engineTitle, going, presetTitle, reviewTasksKey, reviewTasksQuery, runTask, type ReviewTask } from './tasks-api'
 
 /** Runs a task now and goes to the run. */
 function RunButton({ task: t }: { task: ReviewTask }) {
@@ -48,7 +48,7 @@ const columns: ColumnDef<ReviewTask>[] = [
       </span>
     ),
   },
-  { id: 'preset', accessorFn: (t) => presetTitle[t.preset], header: 'Preset' },
+  { id: 'preset', accessorFn: (t) => `${presetTitle[t.preset]}${t.engine === 'agentic' ? `, ${engineTitle[t.engine].toLowerCase()}` : ''}`, header: 'Preset' },
   {
     id: 'repositories',
     accessorFn: (t) => t.repos.map((r) => r.project).join(', '),
@@ -72,7 +72,7 @@ const columns: ColumnDef<ReviewTask>[] = [
         <Link to={`/code-review/runs/${t.lastRun.id}`} className="flex flex-wrap items-center gap-2 underline-offset-4 hover:underline">
           <span>{when(t.lastRun.createdAt)}</span>
           <RunState status={t.lastRun.status} step={t.lastRun.step} />
-          {t.lastRun.status === 'done' && t.preset === 'security' && <Open open={t.lastRun.open} />}
+          {ended(t.lastRun.status) && t.preset === 'security' && <Open open={t.lastRun.open} />}
         </Link>
       ),
   },

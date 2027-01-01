@@ -176,6 +176,19 @@ public sealed class FakeCoreIntel : HttpMessageHandler
     /// <summary>Tools answered by what they are asked (their arguments to the structured content, JSON): before <see cref="Answers"/>.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, Func<JsonElement, string>> Handlers { get; } = new();
 
+    /// <summary>What a handler answers; one that looks up what it does not have refuses, as the service does.</summary>
+    private static string Handled(Func<JsonElement, string> handler, JsonElement args)
+    {
+        try
+        {
+            return $$"""{"content":[{"type":"text","text":"(structured)"}],"structuredContent":{{handler(args)}},"isError":false}""";
+        }
+        catch (KeyNotFoundException)
+        {
+            return """{"content":[{"type":"text","text":"Nothing by that name here."}],"isError":true}""";
+        }
+    }
+
     /// <summary>Projects nobody may read ("group/project"), or one person may not ("email|group/project"): a tool asked about one says so, as core-intel does for a project the person is no member of.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, bool> Unreadable { get; } = new();
     /// <summary>The repositories each person may read, by email (what index_status answers them): their paths.</summary>
@@ -218,7 +231,7 @@ public sealed class FakeCoreIntel : HttpMessageHandler
             "tools/call" when p.GetProperty("name").GetString() == "index_status" && email is not null && ReadableRepos.TryGetValue(email, out var readable) =>
                 $$"""{"content":[{"type":"text","text":"(structured)"}],"structuredContent":{"result":[{{string.Join(",", readable.SelectMany(r => new[] { $$"""{"repo_id":1,"path_with_namespace":"{{r}}","branch":"main","default_branch":"main","files":3}""", $$"""{"repo_id":1,"path_with_namespace":"{{r}}","branch":"dev","default_branch":"main","files":3}""" }))}}]},"isError":false}""",
             "tools/call" when Handlers.TryGetValue(p.GetProperty("name").GetString()!, out var handler) =>
-                $$"""{"content":[{"type":"text","text":"(structured)"}],"structuredContent":{{handler(p.GetProperty("arguments"))}},"isError":false}""",
+                Handled(handler, p.GetProperty("arguments")),
             "tools/call" when Answers.TryGetValue(p.GetProperty("name").GetString()!, out var answer) =>
                 $$"""{"content":[{"type":"text","text":"(structured)"}],"structuredContent":{{answer}},"isError":false}""",
             "tools/call" => p.GetProperty("arguments").TryGetProperty("name", out var named) && named.GetString() == "SecretThing"

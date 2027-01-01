@@ -5,6 +5,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Llm.Api.Access;
 using Llm.Api.Chat;
@@ -27,7 +28,7 @@ namespace Llm.Api.Code;
 /// <summary>A code review task as it is written: the whole of it each time.</summary>
 public sealed record CodeReviewTaskBody(string? Name = null, string? Preset = null, string? Prompt = null, Guid[]? SkillIds = null, string[]? PackIds = null, Guid? ScopeId = null,
     string? Model = null, ReviewRepo[]? Repos = null, string? DefaultRef = null, string? Mode = null, string? Schedule = null, bool Enabled = true, bool Shared = false,
-    ReviewPeriod? Period = null);
+    ReviewPeriod? Period = null, string? Engine = null, AgentLimits? Limits = null);
 
 /// <summary>
 /// Code review tasks and their runs (Code review). A task is its owner's; a shared one is seen, and run as themselves, by
@@ -49,10 +50,12 @@ public static partial class CodeReviewTasks
         g.MapPut("/tasks/{id:guid}", UpdateAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapDelete("/tasks/{id:guid}", DeleteAsync);
         g.MapPost("/tasks/{id:guid}/run", RunAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
+        g.MapGet("/agent", (AgentSandbox sandbox) => Results.Ok(new { problem = sandbox.Unavailable(), limits = new AgentLimits() }));
         g.MapGet("/runs", RunsAsync);
         g.MapGet("/runs/{id:guid}", RunGetAsync);
         g.MapDelete("/runs/{id:guid}", RunDeleteAsync);
         g.MapGet("/runs/{id:guid}/report", ReportAsync);
+        g.MapGet("/runs/{id:guid}/transcript", TranscriptAsync);
         g.MapGet("/runs/{id:guid}/export", ExportAsync);
     }
 
@@ -102,6 +105,17 @@ public static partial class CodeReviewTasks
             return $"{Shown(host)} is an address of this machine or a private network: only public ones are taken. Add a repository of the company's under its code host instead.";
         }
         return null;
+    }
+
+    /// <summary>Why an agentic review's limits will not do, or null. What the sandbox's container has holds them too, whatever they say.</summary>
+    public static string? LimitsProblem(AgentLimits l)
+    {
+        static string? Out(string what, long value, long least, long most, string unit = "") =>
+            value < least || value > most ? string.Create(CultureInfo.InvariantCulture, $"{what} {least:N0} to {most:N0}{unit}.") : null;
+        return Out("An agentic review takes", l.MaxTurns, 1, 500, " turns") ?? Out("An agentic review takes", l.MaxSeconds, 30, 14_000, " seconds")
+            ?? Out("An agentic review uses", l.MaxTokens, 10_000, 50_000_000, " tokens") ?? (l.MaxCost is <= 0 or > 100_000 ? "A review's cost is more than 0, and 100,000 at most; leave it empty for no limit of its own." : null)
+            ?? Out("Its sandbox has", l.Cpus, 1, 16, " processors") ?? Out("Its sandbox has", l.MemoryMb, 256, 32_768, " MB of memory") ?? Out("Its sandbox writes", l.DiskMb, 64, 16_384, " MB")
+            ?? (l.WallSeconds < l.MaxSeconds + 30 || l.WallSeconds > 14_400 ? "The sandbox's clock runs at least 30 seconds longer than the agent's own time, and 14,400 seconds at most." : null);
     }
 
     private static string Shown(string s) => "\"" + (s.Length > 80 ? s[..80] + "…" : s) + "\"";
@@ -183,6 +197,20 @@ public static partial class CodeReviewTasks
         if (mode is not (CodeReviewTask.Together or CodeReviewTask.Separate))
         {
             return Bad("mode", "The repositories are reviewed together or separate.");
+        }
+        var engine = body.Engine ?? CodeReviewTask.Quick;
+        if (engine is not (CodeReviewTask.Quick or CodeReviewTask.Agentic))
+        {
+            return Bad("engine", "The engine is quick or agentic.");
+        }
+        var limits = body.Limits ?? new AgentLimits();
+        if (engine == CodeReviewTask.Agentic && preset == CodeReviewTask.ChangeReport)
+        {
+            return Bad("engine", "A change report is made from the history in fixed steps: it has no agentic engine.");
+        }
+        if (engine == CodeReviewTask.Agentic && LimitsProblem(limits) is { } tooFar)
+        {
+            return Bad("limits", tooFar);
         }
         var prompt = (body.Prompt ?? "").Trim();
         var skills = (body.SkillIds ?? []).Distinct().ToList();
@@ -291,6 +319,7 @@ public static partial class CodeReviewTasks
         var timed = schedule != t.Schedule || body.Enabled != t.Enabled;
         (t.Name, t.Preset, t.Mode, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model) = (name, preset, mode, prompt, skills, packs, body.ScopeId, model);
         t.Period = period?.Write();
+        (t.Engine, t.Limits) = (engine, engine == CodeReviewTask.Agentic ? limits.Write() : "{}");
         (t.Repos, t.DefaultRef, t.Schedule, t.Enabled, t.Shared, t.UpdatedAt) = (ReviewRepo.Write(repos), defaultRef, schedule, body.Enabled, body.Shared, now);
         if (timed)
         {
@@ -318,7 +347,7 @@ public static partial class CodeReviewTasks
 
     private static object View(CodeReviewTask t, AppUser me, string? owner, CodeReviewRun? last, Dictionary<string, int>? open) => new
     {
-        t.Id, t.Name, t.Preset, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, period = ReviewPeriod.Read(t.Period), t.Schedule, t.NextRunAt, t.Enabled, t.Shared,
+        t.Id, t.Name, t.Preset, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), period = ReviewPeriod.Read(t.Period), t.Schedule, t.NextRunAt, t.Enabled, t.Shared,
         t.CreatedAt, t.UpdatedAt, mine = t.OwnerId == me.Id, owner,
         lastRun = last is null ? null : new { last.Id, last.Status, last.Step, last.Error, last.Trigger, last.CreatedAt, last.FinishedAt, open = open ?? [] },
     };
@@ -366,7 +395,7 @@ public static partial class CodeReviewTasks
 
     /// <summary>What an audit entry says of a task: its preset, repositories, schedule and whether it is shared.</summary>
     private static string Said(CodeReviewTask t) =>
-        $"{t.Preset}, {t.Mode}: {string.Join(", ", ReviewRepo.Read(t.Repos).Select(CodeReviewRuns.Name))}{(t.Schedule is null ? "" : $"; {(t.Enabled ? "runs" : "off, would run")} {t.Schedule} UTC")}{(t.Shared ? "; shared" : "")}";
+        $"{t.Preset}, {(t.Engine == CodeReviewTask.Agentic ? "agentic, " : "")}{t.Mode}: {string.Join(", ", ReviewRepo.Read(t.Repos).Select(CodeReviewRuns.Name))}{(t.Schedule is null ? "" : $"; {(t.Enabled ? "runs" : "off, would run")} {t.Schedule} UTC")}{(t.Shared ? "; shared" : "")}";
 
     /// <summary>Changed by its owner alone: a scheduled run reads with the owner's access, so nobody else says what it reads.</summary>
     private static async Task<IResult> UpdateAsync(Guid id, CodeReviewTaskBody body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Audit audit, HttpContext http,
@@ -453,7 +482,7 @@ public static partial class CodeReviewTasks
 
     private static object Brief(CodeReviewRun r, AppUser me, string? task, string? by, Dictionary<string, int>? open) => new
     {
-        r.Id, r.TaskId, task, r.Preset, r.Status, r.Step, r.Model, r.Mode, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
+        r.Id, r.TaskId, task, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
         r.CreatedAt, r.StartedAt, r.FinishedAt, by, mine = r.UserId == me.Id, open = open ?? [],
     };
 
@@ -494,9 +523,16 @@ public static partial class CodeReviewTasks
         return Results.Ok(new
         {
             run = Brief(r, me, task, by, Open(scans.SelectMany(s => s.Findings))), r.Summary,
+            limits = r.Engine == CodeReviewTask.Agentic ? AgentLimits.Read(r.Limits) : null, checklist = r.Checklist is { } steps ? JsonNode.Parse(steps) : null,
+            transcript = await db.CodeReviewTranscripts.AnyAsync(t => t.RunId == id, ct),
             scans = scans.Select(s => new { s.Id, s.Project, s.Ref, s.Commit, s.Status, s.Step, s.Error, s.CreatedAt, s.FinishedAt, open = Open(s.Findings) }),
         });
     }
+
+    /// <summary>What the agent of a run did, message by message: with the code it read in it, so for whom the run is and the reviews admins alone.</summary>
+    private static async Task<IResult> TranscriptAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct) =>
+        await RunSeenAsync(id, p, users, db, access, ct) is null || await db.CodeReviewTranscripts.AsNoTracking().SingleOrDefaultAsync(t => t.RunId == id, ct) is not { } t
+            ? Results.NotFound() : Results.Ok(new { t.Cut, sessions = JsonNode.Parse(t.Messages) });
 
     /// <summary>A change report as it may be read now: whose data may no longer be processed is not in it, and the judgement of who turned that off is not, whenever it was written.</summary>
     public static async Task<ReadReport?> ReadReportAsync(AppDbContext db, Guid run, CancellationToken ct)
@@ -577,9 +613,9 @@ public static partial class CodeReviewTasks
         {
             return AuthEndpoints.Problem(400, "format", "The format is md, csv or json.");
         }
-        if (r.Status != CodeReviewRun.Done)
+        if (r.Status is not (CodeReviewRun.Done or CodeReviewRun.Stopped))
         {
-            return AuthEndpoints.Problem(409, "run", "Only a run that ended well is exported.");
+            return AuthEndpoints.Problem(409, "run", "Only a run that has something to say is exported: this one failed, or goes on.");
         }
         ReadReport? report = null;
         if (r.Preset == CodeReviewTask.ChangeReport)
@@ -610,7 +646,7 @@ public static partial class CodeReviewTasks
             "csv" => (SecurityBatches.Csv(scans), "text/csv; charset=utf-8"),
             "json" => (JsonSerializer.Serialize(new
             {
-                label, task = name, r.Id, r.Preset, r.Mode, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, repos = ReviewRepo.Read(r.Repos), r.Summary, note = r.Error,
+                label, task = name, r.Id, r.Preset, r.Mode, r.Engine, r.Status, r.ExitReason, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, repos = ReviewRepo.Read(r.Repos), r.Summary, note = r.Error,
                 findings = Findings(scans).Select(x => new
                 {
                     x.Scan.Project, x.Scan.Ref, x.Scan.Commit, x.Finding.Severity, x.Finding.Kind, x.Finding.Cwe, x.Finding.CweTitle, x.Finding.Title, x.Finding.Path, x.Finding.Line, code = x.Finding.SinkCode,
@@ -637,7 +673,7 @@ public static partial class CodeReviewTasks
         {
             sb.Append(CultureInfo.InvariantCulture, $"_{label}_\n\n");
         }
-        sb.Append(CultureInfo.InvariantCulture, $"{r.Preset}, {r.Mode}; {r.Model}; {r.FinishedAt?.UtcDateTime:yyyy-MM-dd HH:mm} UTC\n\n| Repository | Ref | Commit |\n| --- | --- | --- |\n");
+        sb.Append(CultureInfo.InvariantCulture, $"{r.Preset}, {(r.Engine == CodeReviewTask.Agentic ? "agentic, " : "")}{r.Mode}; {r.Model}; {r.FinishedAt?.UtcDateTime:yyyy-MM-dd HH:mm} UTC\n\n| Repository | Ref | Commit |\n| --- | --- | --- |\n");
         foreach (var repo in ReviewRepo.Read(r.Repos))
         {
             sb.Append(CultureInfo.InvariantCulture, $"| {Cell(CodeReviewRuns.ProjectOf(repo))} | {Cell(repo.Ref ?? "the default branch")} | {repo.Commit ?? "not read"} |\n");

@@ -115,5 +115,57 @@ an unknown key exits 2): prompt, skills[], maxTokens, maxSeconds, maxTurns, maxC
 cwe?, severity info|low|medium|high|critical, title, evidence, fix?}], checklist[{id,text,status todo|doing|blocked|done}],
 transcript[], tokens_used; written atomically, also on a time limit or signal (then checklist and transcript are empty).
 Farzan maps `info` to its lowest level and a missing CWE is a finding without one (the quick mode's "CWE known" check does not apply:
-an agentic finding without a CWE is kept but marked unclassified). The X-Arena-* source headers are not sent yet: until then the run's
-calls are tagged by the run's own key (per-run key id to run id), which Farzan owns.
+an agentic finding without a CWE is kept but marked unclassified). Exit 6 (the result could not be saved) is an early stop too. Besides
+`ARENA_URL` it needs `ARENA_GATEWAY_URL`. It now sends the X-Arena-* source headers; a run's calls are tagged by its own key all the
+same (the key's run id), whatever the headers say: what runs in the sandbox does not choose what it is booked as.
+
+### Agentic mode as built (8.14)
+
+- **Sandbox**: a kind of its own on the sandboxes' folder protocol (`services/sandbox/runner.py`, `SANDBOX_RUN=code-arena`), not the
+  chat's Python sandbox: that one runs Python only, cannot start another program, and ends after 300 seconds. No network: the
+  runner's relay on 127.0.0.1 takes the run's key alone and leaves each request in the `calls` folder; the app answers it, from an exact
+  list (the chat, completion, message and response calls of `/v1`, and `GET /v1/models`) through its own gateway. Nothing else of the
+  app is reachable. An answer goes back whole, not token by token.
+- **Limits**: turns, seconds, cost and tokens are Code Arena's to keep, and the run key's budget holds them at the gateway too (the
+  requests in flight may pass it). Processors by affinity, memory per process (RLIMIT_DATA) with the container's as the lid, the disk by
+  a watcher and a file's size limit, the wall clock by the runner: SIGTERM, 15 seconds to write the result, SIGKILL.
+- **Workspace**: the files at the commit, read through core-intel as the person, as a tar; 64 MB in all and 1 MB a file, code first;
+  what is left out is counted in the report. Together: one sandbox, a folder for each repository. Separate: one each, one after the
+  other, with one budget for the run.
+- **Key**: kind `run`, for the run's model alone, with its token and cost budget and an end; works only from the app's own machine, signs
+  nobody in, takes no Arena MCP; revoked as the run ends, and what an app that went away left is revoked as the next starts.
+- **Checks**: a finding's line is found again within three lines of where it says, and its evidence must quote it, or it is dropped; its CWE is
+  looked up, and one that is unknown or missing is kept as unclassified; the second pass tries to refute it, on the run's budget.
+- **States**: exit 0 is done; 3, 4, 5 and 6 are `stopped`, with why, and keep what was found; anything else, no program in the sandbox, or
+  no readable result is failed. A stopped scan does not count in the security overview.
+- **Settings**: `CodeReviewAgent:OnlyTools`, `CodeReviewAgent:FetchHosts` (empty: off; the sites are read by the app, GET only).
+  At install: `CodeReviewAgent:Dir` (`/agent-sandbox`), `CodeReviewAgent:AppUrl`.
+
+**Not wired by the installer yet.** Until it is, an agentic run fails and the task's page says that there is no sandbox:
+
+- an image with Code Arena's static binary at `/opt/code-arena/code-arena` (or `SANDBOX_CODE_ARENA`) on the sandbox image, and its
+  place among the release's images;
+- the service, its profile and its volume, mounted at `/agent-sandbox` in the app, and the volume's owner (`VOLUME_OWNERS`):
+
+```yaml
+  code-review-agent:
+    <<: *service
+    image: arena-code-review-agent
+    profiles: [code-review-agent]
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
+    security_opt: [no-new-privileges:true]
+    environment: { SANDBOX_RUN: code-arena, SANDBOX_SLOTS: "1", SANDBOX_MAX_TIMEOUT: "14400" }
+    pids_limit: 512
+    mem_limit: 9g
+    cpus: 4
+    tmpfs: ["/work:size=4g,mode=0711", "/tmp:size=64m,mode=0700"]
+    volumes: [code-review-agent:/jobs]
+```
+
+- the same in the Helm chart, and its restart beside the other sandboxes in Admin (`Runtimes`).
+
+Not proven: the real binary in the real container; the allow-list fetch from inside it; agentic against quick on the security benchmark.

@@ -53,6 +53,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Code.CodeReviewRun> CodeReviewRuns => Set<Code.CodeReviewRun>();
     public DbSet<Code.ChangeReport> ChangeReports => Set<Code.ChangeReport>();
     public DbSet<Code.ChangeReportPerson> ChangeReportPeople => Set<Code.ChangeReportPerson>();
+    public DbSet<Code.CodeReviewTranscript> CodeReviewTranscripts => Set<Code.CodeReviewTranscript>();
     public DbSet<Code.SecurityBatch> SecurityBatches => Set<Code.SecurityBatch>();
     public DbSet<Code.CodeReviewBatch> CodeReviewBatches => Set<Code.CodeReviewBatch>();
     public DbSet<Code.ReviewRule> ReviewRules => Set<Code.ReviewRule>();
@@ -496,6 +497,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Repos).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
             e.Property(x => x.DefaultRef).HasMaxLength(300);
             e.Property(x => x.Mode).HasMaxLength(16);
+            e.Property(x => x.Engine).HasMaxLength(16).HasDefaultValueSql("'quick'");
+            e.Property(x => x.Limits).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             e.Property(x => x.Schedule).HasMaxLength(200);
             e.Property(x => x.Period).HasColumnType("jsonb");
             e.HasIndex(x => new { x.OwnerId, x.CreatedAt });
@@ -510,6 +513,10 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Step).HasMaxLength(200);
             e.Property(x => x.Model).HasMaxLength(200);
             e.Property(x => x.Mode).HasMaxLength(16);
+            e.Property(x => x.Engine).HasMaxLength(16).HasDefaultValueSql("'quick'");
+            e.Property(x => x.Limits).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
+            e.Property(x => x.ExitReason).HasMaxLength(64);
+            e.Property(x => x.Checklist).HasColumnType("jsonb");
             e.Property(x => x.Repos).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
             e.Property(x => x.Trigger).HasMaxLength(16);
             e.Property(x => x.Period).HasColumnType("jsonb");
@@ -541,6 +548,12 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.UserId);
             // What a report says of a person goes when they do.
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Code.CodeReviewTranscript>(e =>
+        {
+            e.ToTable("code_review_transcripts");
+            e.HasKey(x => x.RunId);
+            e.HasOne<Code.CodeReviewRun>().WithOne().HasForeignKey<Code.CodeReviewTranscript>(x => x.RunId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Code.SecurityScan>(e =>
         {
@@ -1492,6 +1505,10 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             // The project gone: the key stays its maker's, no longer a project's.
             e.HasIndex(x => x.ProjectId);
             e.HasOne<Projects.Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.SetNull);
+            // A review run's key never outlives its run.
+            e.Property(x => x.Model).HasMaxLength(200);
+            e.HasIndex(x => x.RunId);
+            e.HasOne<Code.CodeReviewRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Cascade);
             Snake(e.Metadata);
         });
         builder.Entity<Panels.Panel>(e =>

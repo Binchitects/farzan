@@ -50,7 +50,7 @@ public static class OwnApi
             await ErrorAsync(http, 403, "permission_denied", holder.Disabled ? "This account is disabled." : "Your API access is off. Ask an admin to turn it on (Admin → People).");
             return true;
         }
-        if (Oidc.NetworkAccess.KeyRefusal(http.RequestServices.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress) is { } elsewhere)
+        if (Oidc.NetworkAccess.KeyRefusal(http.RequestServices.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress, holder) is { } elsewhere)
         {
             await ErrorAsync(http, 403, "permission_denied", elsewhere);
             return true;

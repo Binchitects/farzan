@@ -521,6 +521,11 @@ public static class IdentityWiring
         services.Configure<Code.ChangeReports.ReviewOptions>(config.GetSection("Reviews"));
         services.AddScoped<Code.ChangeReports.ChangeReportAccess>();
         services.AddScoped<Code.ChangeReports.ChangeReporter>();
+        services.Configure<Code.AgentReviewOptions>(config.GetSection("CodeReviewAgent"));
+        services.AddSingleton<Code.AgentSandbox>();
+        services.AddSingleton<Code.AgentRelay>();
+        // The app asking itself for a run's sandbox: no proxy, and as long as the model takes.
+        services.AddHttpClient(Code.AgentRelay.Client, c => c.Timeout = Timeout.InfiniteTimeSpan).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false });
         services.AddSingleton<Code.CodeReviewRuns>();
         services.AddHostedService(sp => sp.GetRequiredService<Code.CodeReviewRuns>());
         services.AddSingleton<Code.SecurityRecheck>();

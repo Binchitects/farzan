@@ -337,7 +337,7 @@ public sealed class FakeModel : HttpMessageHandler
             chunks = [Delta(new JsonObject { ["content"] = said }), Finish("stop"), Usage(400, 0, 60)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
-        if (system0.StartsWith("You check another engineer's security finding", StringComparison.Ordinal))
+        if (system0 is Llm.Api.Code.SecurityReview.VerifyPrompt or Llm.Api.Code.SecurityReview.AgentVerifyPrompt)
         {
             var real = !lastUser.Contains("[harmless]", StringComparison.Ordinal);
             chunks = [Delta(new JsonObject { ["content"] = $$"""{"real": {{(real ? "true" : "false")}}, "why": "{{(real ? "The id goes into the text." : "The value is a constant.")}}"}""" }), Finish("stop"), Usage(200, 0, 20)];

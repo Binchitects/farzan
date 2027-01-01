@@ -28,7 +28,11 @@ The protocol, all in /jobs (owned by the app's user, 0700):
                       seconds}; the app treats the sandbox as down when it is
                       stale, and a job it took as lost when "started" changes
                       from the one when the job left in/ (written before a
-                      runner takes its first job)
+                      runner takes its first job); "problem", when it cannot run
+                      a job at all, says why
+                      (an agent's job, SANDBOX_RUN=code-arena, has an "agent" part too:
+                      see "The code review agent" below; its calls are the HTTP
+                      requests its relay takes)
   reset               an admin's reset (Admin -> Monitoring; gen= and by= lines, read
                       and never run): the running jobs are stopped and the waiting
                       ones answered, each result saying so ("reset": "running" or
@@ -43,15 +47,20 @@ A job directory is written as in/.tmp-<id> and renamed, so it is whole when
 seen; results the same way.
 """
 
+import base64
 import glob
+import hmac
+import http.server
 import json
 import os
 import queue
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
+import tarfile
 import threading
 import time
 
@@ -74,7 +83,11 @@ PRIVATE = os.environ.get("SANDBOX_PRIVATE_DIR", "/tmp/runner")
 SLOTS = max(1, int(os.environ.get("SANDBOX_SLOTS", "2")))
 OWNER_UID = int(os.environ.get("SANDBOX_OWNER_UID", "1000"))
 OWNER_GID = int(os.environ.get("SANDBOX_OWNER_GID", str(OWNER_UID)))
-MAX_TIMEOUT = int(os.environ.get("SANDBOX_MAX_TIMEOUT", "300"))
+# What a job's code is: Python (the sandbox), a Blender script (the 3D sandbox, SANDBOX_RUN=blender: run by Blender
+# headless, in the background, with no window and no add-ons of the person's), a Lean file (lean) or a code review's
+# agent (code-arena).
+RUN_KIND = os.environ.get("SANDBOX_RUN", "python")
+MAX_TIMEOUT = int(os.environ.get("SANDBOX_MAX_TIMEOUT", "14400" if RUN_KIND == "code-arena" else "300"))
 MEMORY_MB = int(os.environ.get("SANDBOX_JOB_MEMORY_MB", "3072"))
 MAX_FILE_MB = 64
 MAX_OUT_FILES = 20
@@ -82,15 +95,20 @@ MAX_OUT_FILE_MB = int(os.environ.get("SANDBOX_MAX_OUT_FILE_MB", "16"))
 MAX_OUT_TOTAL_MB = int(os.environ.get("SANDBOX_MAX_OUT_TOTAL_MB", "32"))
 MAX_STREAM = 64 * 1024
 FIRST_UID = 20000
-# What a job's code is: Python (the sandbox), or a Blender script (the 3D sandbox, SANDBOX_RUN=blender: run by
-# Blender headless, in the background, with no window and no add-ons of the person's).
-RUN_KIND = os.environ.get("SANDBOX_RUN", "python")
 BLENDER = os.environ.get("SANDBOX_BLENDER", "/opt/blender/blender")
 # The science lab's proof checker (SANDBOX_RUN=lean): a job's code is a Lean file, checked by lean against the Lean
 # project's packages (Mathlib), found on LEAN_PATH.
 LEAN = os.environ.get("SANDBOX_LEAN", "/opt/elan/bin/lean")
 LEAN_PROJECT = os.environ.get("SANDBOX_LEAN_PROJECT", "/opt/lab")
 LEAN_MEMORY_MB = int(os.environ.get("SANDBOX_LEAN_MEMORY_MB", "12288"))
+# The code review agent (SANDBOX_RUN=code-arena): Code Arena's own program, how many requests a run's relay takes in all
+# and at once, the largest body of one, and how long the agent has to write its result once it is told to stop.
+CODE_ARENA = os.environ.get("SANDBOX_CODE_ARENA", "/opt/code-arena/code-arena")
+MOST_REQUESTS = int(os.environ.get("SANDBOX_MOST_REQUESTS", "5000"))
+REQUESTS_AT_ONCE = 8
+AGENT_PROCESSES = 256
+MAX_BODY = 32 * 1024 * 1024
+STOP_GRACE = int(os.environ.get("SANDBOX_STOP_GRACE", "15"))
 
 # The 3D sandbox's child: the limits (no address-space limit: Blender reserves far more than it uses, and the
 # container's memory limit holds it), then Blender in the background running the code, saved as .main.py (a dot file:
@@ -129,6 +147,23 @@ except OSError:
 with open(".Proof.lean", "w", encoding="utf-8") as f:
     f.write(sys.stdin.read())
 os.execv(lean, [lean, "-j", "2", "-M", memory, ".Proof.lean"])
+"""
+
+# The agent's child: the job's own limits (its processors; memory it may allocate, a process; the largest file), then Code
+# Arena. Nothing on its stdin.
+AGENT_PRELUDE = r"""
+import os, resource, sys
+cpu, data, fsize, processes = (int(v) for v in sys.argv[1:5])
+os.sched_setaffinity(0, [int(c) for c in sys.argv[5].split(",")])
+for what, value in ((resource.RLIMIT_CPU, cpu), (resource.RLIMIT_DATA, data), (resource.RLIMIT_FSIZE, fsize), (resource.RLIMIT_NOFILE, 1024),
+                    (resource.RLIMIT_NPROC, processes), (resource.RLIMIT_CORE, 0)):
+    resource.setrlimit(what, (value, value))
+try:
+    with open("/proc/self/oom_score_adj", "w") as f:
+        f.write("1000")
+except OSError:
+    pass
+os.execv(sys.argv[6], sys.argv[6:])
 """
 
 # Runs in the child, as the job's user: the limits first (hard ones too, so the
@@ -257,15 +292,59 @@ def read_stream(path):
     return text, size > MAX_STREAM
 
 
+class Calls:
+    """A job's calls of the app: each left in calls/<id>/<n>.json, its answer read from <n>.out.json, both gone once read."""
+
+    def __init__(self, job_id, most, wait):
+        self.dir = os.path.join(CALLS, job_id)
+        os.makedirs(self.dir, exist_ok=True)
+        owned(self.dir, 0o700)
+        self.most, self.wait, self.count = most, wait, 0
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+
+    def ask(self, name, args):
+        """The app's answer; None when it gave none in time. A call too many is not asked: TooMany."""
+        with self.lock:
+            if self.count >= self.most:
+                raise TooMany
+            self.count += 1
+            n = self.count
+        tmp, path, answer = (os.path.join(self.dir, x) for x in (f".tmp-{n}.json", f"{n}.json", f"{n}.out.json"))
+        with open(tmp, "w", encoding="utf-8") as out:
+            json.dump({"name": name, "args": args}, out)
+        os.chown(tmp, OWNER_UID, OWNER_GID)
+        os.rename(tmp, path)
+        until = None if self.wait is None else time.monotonic() + self.wait
+        while not os.path.exists(answer):
+            if self.done.is_set() or (until is not None and time.monotonic() > until):
+                return None
+            time.sleep(0.02)
+        with open(answer, encoding="utf-8") as f:
+            said = json.load(f)
+        for spent in (path, answer):
+            try:
+                os.remove(spent)
+            except OSError:
+                pass
+        return said
+
+    def close(self):
+        self.done.set()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class TooMany(Exception):
+    """A job's calls are used up."""
+
+
 class Relay:
     """The job's way to the chat's tools: a socket in its directory, one JSON line a call each way. Each call is left in
     calls/<id>/<n>.json for the app, which answers it as the person in <n>.out.json; the program gets that answer. The
     socket is the job user's only; the job has no network."""
 
     def __init__(self, job_id, work, uid):
-        self.dir = os.path.join(CALLS, job_id)
-        os.makedirs(self.dir, exist_ok=True)
-        owned(self.dir, 0o700)
+        self.calls = Calls(job_id, MOST_CALLS, CALL_WAIT)
         self.path = os.path.join(work, ".arena.sock")
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.bind(self.path)
@@ -273,8 +352,7 @@ class Relay:
         os.chmod(self.path, 0o600)
         self.sock.listen(4)
         self.sock.settimeout(0.2)
-        self.count = 0
-        self.done = threading.Event()
+        self.done = self.calls.done
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()
 
@@ -301,22 +379,10 @@ class Relay:
                 return {"ok": False, "error": "A call is {\"name\": ..., \"args\": {...}}."}
         except ValueError:
             return {"ok": False, "error": "A call is one line of JSON."}
-        if self.count >= MOST_CALLS:
+        try:
+            return self.calls.ask(asked["name"], asked.get("args") or {}) or {"ok": False, "error": "The chat did not answer this call in time."}
+        except TooMany:
             return {"ok": False, "error": f"A program makes at most {MOST_CALLS} calls of the chat's tools."}
-        self.count += 1
-        n = self.count
-        tmp, path, answer = (os.path.join(self.dir, x) for x in (f".tmp-{n}.json", f"{n}.json", f"{n}.out.json"))
-        with open(tmp, "w", encoding="utf-8") as out:
-            json.dump({"name": asked["name"], "args": asked.get("args") or {}}, out)
-        os.chown(tmp, OWNER_UID, OWNER_GID)
-        os.rename(tmp, path)
-        until = time.monotonic() + CALL_WAIT
-        while not os.path.exists(answer):
-            if self.done.is_set() or time.monotonic() > until:
-                return {"ok": False, "error": "The chat did not answer this call in time."}
-            time.sleep(0.02)
-        with open(answer, encoding="utf-8") as f:
-            return json.load(f)
 
     def close(self):
         self.done.set()
@@ -324,7 +390,7 @@ class Relay:
             self.sock.close()
         except OSError:
             pass
-        shutil.rmtree(self.dir, ignore_errors=True)
+        self.calls.close()
 
 
 def run_job(slot, job_id):
@@ -439,7 +505,7 @@ def run_job(slot, job_id):
     finally:
         if relay is not None:
             relay.close()
-            result["calls"] = relay.count
+            result["calls"] = relay.calls.count
         try:
             kill_user(uid)
         except Exception as ex:
@@ -454,6 +520,259 @@ def run_job(slot, job_id):
     result["duration_ms"] = int((time.monotonic() - started) * 1000)
     deliver(job_id, result, tmp_out)
     log("job", job_id, "slot", slot, "exit", result["exit_code"], "timed out" if result["timed_out"] else "", f"{result['duration_ms']} ms")
+
+
+# --- The code review agent ------------------------------------------------------------------------------------------------
+#
+# SANDBOX_RUN=code-arena. Its job.json has, beside "timeout" (the run's wall clock) and "calls": true:
+#
+#   "agent": {"key": str, "cpus": n, "memory_mb": n, "disk_mb": n}
+#   files/workspace.tar   the code to review (folders and plain files; anything else in it is left out)
+#   files/job.json        Code Arena's own job file
+#
+# It runs `code-arena -p "" --job-file … --result-file … --output json -C workspace --benchmark` as the slot's user, the code
+# and the job file root's and read only, with a home of its own that goes with it. The container has no network: the one
+# address it can ask is a relay on this loopback, which takes only requests that carry the run's key and leaves each for the
+# app as a call ("http"): the app decides what may be asked, and asks it. out/<id>/files/result.json is what it wrote.
+
+
+def agent_problem():
+    """Why no agent can run here, or None."""
+    if not os.path.isfile(CODE_ARENA):
+        return f"Code Arena's program is not in it ({CODE_ARENA})."
+    return None if os.access(CODE_ARENA, os.X_OK) else f"Code Arena's program in it cannot be run ({CODE_ARENA} is not executable)."
+
+
+class HttpRelay:
+    """The agent's way to the app: an HTTP server on the loopback, each request a call of its own."""
+
+    def __init__(self, job_id, key):
+        self.calls = calls = Calls(job_id, MOST_REQUESTS, None)
+        room = threading.BoundedSemaphore(REQUESTS_AT_ONCE)
+        expected = f"Bearer {key}".encode("utf-8")
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def say(self, status, headers, body):
+                try:
+                    self.send_response(status)
+                    for name, value in headers.items():
+                        self.send_header(name, value)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    self.close_connection = True  # the agent hung up
+
+            def refuse(self, status, why):
+                self.close_connection = True
+                self.say(status, {"Content-Type": "application/json", "Connection": "close"}, json.dumps({"error": {"message": why, "type": "sandbox"}}).encode("utf-8"))
+
+            def relay(self):
+                # Another job's program is on this loopback too: a request without this run's key is nobody's here.
+                given = self.headers.get("Authorization") or (f"Bearer {self.headers['x-api-key']}" if self.headers.get("x-api-key") else "")
+                if not hmac.compare_digest(given.encode("utf-8"), expected):
+                    return self.refuse(401, "This relay takes only its own run's key.")
+                if self.headers.get("Transfer-Encoding"):
+                    return self.refuse(411, "Send the body with its length.")
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if not 0 <= length <= MAX_BODY:
+                    return self.refuse(413, f"A request's body is at most {MAX_BODY // 1024 // 1024} MB.")
+                with room:
+                    body = self.rfile.read(length).decode("utf-8", "replace")
+                    sent = {k.lower(): v for k, v in self.headers.items() if k.lower() not in ("authorization", "x-api-key")}
+                    try:
+                        said = calls.ask("http", {"method": self.command, "path": self.path, "headers": sent, "body": body})
+                    except TooMany:
+                        return self.refuse(429, f"A run makes at most {MOST_REQUESTS} requests.")
+                if said is None or not isinstance(said.get("status"), int):
+                    return self.refuse(502, "The app did not answer this request.")
+                return self.say(said["status"], {str(k): str(v) for k, v in (said.get("headers") or {}).items()}, base64.b64decode(said["body64"]) if said.get("body64") else str(said.get("body") or "").encode("utf-8"))
+
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_CONNECT = do_OPTIONS = relay
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
+
+    def close(self):
+        self.calls.close()
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def unpack(archive, folder):
+    """The code to review, in place: folders and plain files only, read by everyone and written by nobody."""
+    with tarfile.open(archive) as tar:
+        tar.extractall(folder, members=[m for m in tar.getmembers() if m.isreg() or m.isdir()], filter="data")
+    for root, dirs, files in os.walk(folder):
+        for name in files:
+            os.chmod(os.path.join(root, name), 0o444)
+        for name in dirs:
+            os.chmod(os.path.join(root, name), 0o755)
+    for root, _, _ in os.walk(folder, topdown=False):
+        os.chmod(root, 0o555)
+
+
+def wipe(folder):
+    """A folder gone, the read-only ones in it too."""
+    for root, _, _ in os.walk(folder):
+        try:
+            os.chmod(root, 0o700)
+        except OSError:
+            pass
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def size_of(folders):
+    """The bytes in these folders' files; one that goes while it is counted counts nothing."""
+    total = 0
+    for folder in folders:
+        for root, _, files in os.walk(folder):
+            for name in files:
+                try:
+                    total += os.lstat(os.path.join(root, name)).st_blocks * 512
+                except OSError:
+                    pass
+    return total
+
+
+def read_result(path, most):
+    """What the agent wrote as its result, or None: a plain file of its own only, never one a link leads to."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as f:
+        found = os.fstat(f.fileno())
+        return f.read() if stat.S_ISREG(found.st_mode) and found.st_size <= most else None
+
+
+def tail(path, most):
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        f.seek(max(0, size - most))
+        return f.read().decode("utf-8", "replace"), size > most
+
+
+def run_agent(slot, job_id):
+    src = os.path.join(RUN, job_id)
+    uid = FIRST_UID + slot
+    work = os.path.join(WORK, str(slot))
+    tmp_out = os.path.join(OUT, f".tmp-{job_id}")
+    result = {"exit_code": None, "timed_out": False, "cancelled": False, "stdout": "", "stdout_cut": False, "stderr": "", "stderr_cut": False, "files": [], "skipped_files": []}
+    started = time.monotonic()
+    relay = None
+    try:
+        if (problem := agent_problem()) is not None:
+            raise RuntimeError(problem)
+        with open(os.path.join(src, "job.json"), encoding="utf-8") as f:
+            job = json.load(f)
+        agent = job["agent"]
+        timeout = max(1, min(int(job.get("timeout", 60)), MAX_TIMEOUT))
+        memory, disk = (max(1, int(agent[k])) * 1024 * 1024 for k in ("memory_mb", "disk_mb"))
+        wipe(work)
+        os.mkdir(work)
+        os.chmod(work, 0o711)
+        workspace, given = os.path.join(work, "workspace"), os.path.join(work, "job.json")
+        os.mkdir(workspace)
+        unpack(os.path.join(src, "files", "workspace.tar"), workspace)
+        shutil.copyfile(os.path.join(src, "files", "job.json"), given)
+        os.chmod(given, 0o444)
+        own = {name: os.path.join(work, name) for name in ("home", "code-arena", "tmp", "out")}
+        for folder in own.values():
+            os.mkdir(folder, 0o700)
+            os.chown(folder, uid, uid)
+        relay = HttpRelay(job_id, agent["key"])
+        # Its processors: its slot's share of those the container has, so two runs do not sit on the same ones.
+        there = sorted(os.sched_getaffinity(0))
+        count = max(1, min(int(agent["cpus"]), len(there)))
+        mine = sorted({there[(slot * count + i) % len(there)] for i in range(count)})
+        env = {
+            "PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": own["home"], "TMPDIR": own["tmp"], "LANG": "C.UTF-8",
+            "CODE_ARENA_HOME": own["code-arena"], "CODE_ARENA_BENCHMARK": "1", "ARENA_URL": relay.url, "ARENA_GATEWAY_URL": relay.url,
+            "ARENA_API_KEY": agent["key"], "NO_PROXY": "127.0.0.1,localhost", "TOKIO_WORKER_THREADS": str(count),
+        }
+        if agent.get("fetch"):
+            env["ARENA_FETCH_URL"] = f"{relay.url}/fetch"
+        out_path, err_path = os.path.join(PRIVATE, f"{slot}.out"), os.path.join(PRIVATE, f"{slot}.err")
+        answer = os.path.join(own["out"], "result.json")
+        with open(out_path, "wb") as out, open(err_path, "wb") as err:
+            proc = subprocess.Popen(
+                [sys.executable, "-I", "-c", AGENT_PRELUDE, str((timeout + STOP_GRACE) * count), str(memory), str(disk), str(AGENT_PROCESSES), ",".join(map(str, mine)),
+                 CODE_ARENA, "-p", "", "--job-file", given, "--result-file", answer, "--output", "json", "-C", workspace, "--benchmark"],
+                cwd=own["home"], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                user=uid, group=uid, extra_groups=[], start_new_session=True, close_fds=True)
+            deadline, look = started + timeout, 0.0
+            while proc.poll() is None:
+                now = time.monotonic()
+                if os.path.exists(os.path.join(CANCEL, job_id)):
+                    result["cancelled"] = True
+                    break
+                if now > deadline:
+                    result["timed_out"] = True
+                    break
+                if now >= look:
+                    look = now + 1
+                    if size_of(own.values()) + os.path.getsize(out_path) + os.path.getsize(err_path) > disk:
+                        result["killed"] = f"It wrote more than its {agent['disk_mb']} MB of disk."
+                        break
+                time.sleep(0.05)
+            if proc.poll() is None:
+                # Told to stop, so it writes what it has; killed when it does not.
+                os.killpg(proc.pid, signal.SIGTERM)
+                try:
+                    proc.wait(STOP_GRACE)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+            code = proc.wait()
+        kill_user(uid)
+        result["exit_code"] = code
+        if "killed" not in result and not result["timed_out"] and not result["cancelled"]:
+            if code == -signal.SIGKILL:
+                result["killed"] = "It was killed: most likely the sandbox ran out of memory."
+            elif code == -signal.SIGXCPU:
+                result["timed_out"] = True
+            elif code == -signal.SIGXFSZ:
+                result["killed"] = f"It wrote a file larger than its {agent['disk_mb']} MB of disk."
+        result["stdout"], result["stdout_cut"] = tail(out_path, 4 * 1024)
+        result["stderr"], result["stderr_cut"] = tail(err_path, 16 * 1024)
+        os.makedirs(os.path.join(tmp_out, "files"))
+        if (wrote := read_result(answer, MAX_OUT_FILE_MB * 1024 * 1024)) is not None:
+            with open(os.path.join(tmp_out, "files", "result.json"), "wb") as f:
+                f.write(wrote)
+            result["files"].append("result.json")
+        elif os.path.lexists(answer):
+            result["skipped_files"].append("result.json")
+    except Exception as ex:  # the run could not be made, not the agent in it
+        result["error"] = str(ex) if isinstance(ex, RuntimeError) else f"The sandbox could not run this: {type(ex).__name__}: {ex}"
+        log("job", job_id, "failed:", repr(ex))
+    finally:
+        if relay is not None:
+            relay.close()
+            result["calls"] = relay.calls.count
+        try:
+            kill_user(uid)
+        except Exception as ex:
+            log("could not clear user", uid, repr(ex))
+        wipe(work)
+        shutil.rmtree(src, ignore_errors=True)
+        cancel = os.path.join(CANCEL, job_id)
+        if os.path.exists(cancel):
+            os.remove(cancel)
+    if result["cancelled"] and resetting.is_set():
+        result["reset"] = "running"
+    result["duration_ms"] = int((time.monotonic() - started) * 1000)
+    deliver(job_id, result, tmp_out)
+    log("agent", job_id, "slot", slot, "exit", result["exit_code"], "timed out" if result["timed_out"] else "", f"{result['duration_ms']} ms")
 
 
 def deliver(job_id, result, tmp_out):
@@ -555,7 +874,7 @@ def worker(slot, jobs, free):
         job_id = jobs.get()
         taken[slot] = job_id
         try:
-            run_job(slot, job_id)
+            (run_agent if RUN_KIND == "code-arena" else run_job)(slot, job_id)
         finally:
             taken.pop(slot, None)
             with busy_lock:
@@ -571,8 +890,11 @@ def beat():
         os._exit(70)
     try:
         tmp = os.path.join(JOBS, ".heartbeat")
+        said = {"at": time.time(), "slots": SLOTS, "busy": busy, "started": STARTED}
+        if RUN_KIND == "code-arena" and (problem := agent_problem()) is not None:
+            said["problem"] = problem
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"at": time.time(), "slots": SLOTS, "busy": busy, "started": STARTED}, f)
+            json.dump(said, f)
         os.chown(tmp, OWNER_UID, OWNER_GID)
         os.replace(tmp, os.path.join(JOBS, "heartbeat"))
         # Leftovers of an app that went away: results never collected, jobs half written.

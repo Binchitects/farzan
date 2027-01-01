@@ -82,6 +82,8 @@ public static class InstallSettings
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Wiring = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["CodeReviewAgent:Dir"] = "The code review agent's jobs volume as the app mounts it",
+        ["CodeReviewAgent:AppUrl"] = "The app's own address inside its container, where it asks itself for a review's sandbox; its own port unless said",
         ["CoreIntel:Url"] = $"{Brand.CoreIntel}'s admin surface on the stack's network; {Brand.CoreIntel} runs beside the app",
         ["Audit:AnchorDir"] = "The audit volume as compose mounts it into the app",
         ["Auth:AdminUserName"] = "The first admin's name, made when nobody exists; a later change would leave that account unprotected",

@@ -19,7 +19,37 @@ export interface ReviewRepo {
 export type Preset = 'security' | 'custom' | 'change-report'
 export type Mode = 'together' | 'separate'
 export type OpenCounts = Partial<Record<SecurityFinding['severity'], number>>
-export type RunStatus = 'queued' | 'running' | 'done' | 'failed'
+/** stopped: it ended before its work did, and keeps what it found. */
+export type RunStatus = 'queued' | 'running' | 'done' | 'stopped' | 'failed'
+/** quick: fixed steps; agentic: Code Arena, by itself in a sandbox. */
+export type Engine = 'quick' | 'agentic'
+
+/** What an agentic run may use: its budget, and its sandbox's machine. */
+export interface AgentLimits {
+  maxTurns: number
+  maxSeconds: number
+  maxCost: number | null
+  maxTokens: number
+  cpus: number
+  memoryMb: number
+  diskMb: number
+  wallSeconds: number
+}
+
+export interface ChecklistStep {
+  /** Which repository's, where each was worked on by itself. */
+  repo: string | null
+  id: string
+  text: string
+  status: string
+}
+
+/** A message of the agent's transcript, as Code Arena writes it. */
+export interface AgentMessage {
+  role: string
+  content?: string
+  tool_calls?: { id: string; name: string; arguments: string }[]
+}
 
 /** What a change report covers, said in one of three ways: the last days, from one date to another, or since a ref. */
 export interface ReviewPeriod {
@@ -34,6 +64,8 @@ export interface TaskBody {
   name: string
   preset: Preset
   mode: Mode
+  engine: Engine
+  limits?: AgentLimits
   prompt?: string
   skillIds?: string[]
   packIds?: string[]
@@ -47,8 +79,9 @@ export interface TaskBody {
   period?: ReviewPeriod | null
 }
 
-export interface ReviewTask extends Omit<TaskBody, 'prompt' | 'skillIds' | 'packIds'> {
+export interface ReviewTask extends Omit<TaskBody, 'prompt' | 'skillIds' | 'packIds' | 'limits'> {
   id: string
+  limits: AgentLimits
   prompt: string
   skillIds: string[]
   packIds: string[]
@@ -67,7 +100,10 @@ export interface RunBrief {
   task: string | null
   preset: Preset
   mode: Mode
+  engine: Engine
   status: RunStatus
+  /** How the agent said it ended (an agentic run). */
+  exitReason: string | null
   step: string | null
   model: string | null
   repos: ReviewRepo[]
@@ -87,6 +123,10 @@ export interface RunBrief {
 export interface RunDetail {
   run: RunBrief
   summary: string | null
+  limits: AgentLimits | null
+  checklist: ChecklistStep[] | null
+  /** Whether it has one to show. */
+  transcript: boolean
   scans: { id: string; project: string; ref: string | null; commit: string | null; status: RunStatus; step: string | null; error: string | null; open: OpenCounts }[]
 }
 
@@ -163,6 +203,11 @@ export interface ChangeReport {
 
 export const presetTitle: Record<Preset, string> = { security: 'Security', custom: 'Custom', 'change-report': 'Change report' }
 
+export const engineTitle: Record<Engine, string> = { quick: 'Quick', agentic: 'Agentic' }
+
+/** Whether it has something to show: done, or ended early. */
+export const ended = (status: RunStatus | undefined) => status === 'done' || status === 'stopped'
+
 export const going = (status: RunStatus | undefined) => status === 'queued' || status === 'running'
 
 const base = '/api/code/code-review'
@@ -200,6 +245,18 @@ export const changeReportQuery = (run: string) => ({
   staleTime: Infinity,
   retry: false,
   refetchOnWindowFocus: false,
+})
+
+/** What an agentic run has by default, and why one cannot run now (null: it can). */
+export const agentQuery = {
+  queryKey: [...reviewTasksKey, 'agent'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<{ problem: string | null; limits: AgentLimits }>(`${base}/agent`, { signal }),
+}
+
+export const reviewTranscriptQuery = (id: string) => ({
+  queryKey: [...reviewTasksKey, 'transcript', id] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<{ cut: boolean; sessions: { repo: string | null; messages: AgentMessage[] }[] }>(`${base}/runs/${id}/transcript`, { signal }),
+  staleTime: Infinity,
 })
 
 export const saveTask = (id: string | null, body: TaskBody) => api<ReviewTask>(id ? `${base}/tasks/${id}` : `${base}/tasks`, { method: id ? 'PUT' : 'POST', body })

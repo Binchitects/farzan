@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 using Llm.Core.Code;
 using Llm.Core.Data;
+using Llm.Core.Gateway;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -50,5 +51,43 @@ public sealed class CodeReviewTasksMigrationTests(AppFixture app)
         await db.SecurityBatches.ExecuteDeleteAsync();
         var kept = await db.CodeReviewRuns.AsNoTracking().SingleAsync();
         Assert.Equal((null, null), (kept.TaskId, kept.BatchId));
+    }
+
+    [Fact]
+    public async Task Tasks_runs_and_keys_from_before_the_agentic_engine_are_quick_ones_and_kept()
+    {
+        var cs = app.ConnectionStringFor("agentic_up_" + Guid.NewGuid().ToString("N")[..8]);
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseNpgsql(cs);
+        options.UseOpenIddict<Guid>();
+        await using var db = new AppDbContext(options.Options);
+        var all = db.Database.GetMigrations().ToList();
+        await db.GetService<IMigrator>().MigrateAsync(all[all.FindIndex(m => m.EndsWith("_AgenticReviews", StringComparison.Ordinal)) - 1]);
+
+        var (user, task, run) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using var conn = new NpgsqlConnection(cs);
+        await conn.OpenAsync();
+        await V61MigrationTests.InsertAsync(conn, "AspNetUsers", new() { ["Id"] = user, ["UserName"] = "ana", ["Email"] = "ana@corp.test" });
+        await V61MigrationTests.InsertAsync(conn, "code_review_tasks", new() { ["Id"] = task, ["OwnerId"] = user, ["Name"] = "Nightly", ["Preset"] = "security", ["Mode"] = "together", ["Enabled"] = true });
+        await V61MigrationTests.InsertAsync(conn, "code_review_runs", new() { ["Id"] = run, ["TaskId"] = task, ["UserId"] = user, ["Preset"] = "security", ["Mode"] = "together", ["Status"] = "done", ["Trigger"] = "manual" });
+        await using (var key = new NpgsqlCommand($"insert into gateway.api_keys (hash, user_id, kind, alias, preview, created_at, spend) values ('{new string('a', 64)}', '{user}', 'person', 'laptop', 'sk-...abcd', now(), 1.5)", conn))
+        {
+            await key.ExecuteNonQueryAsync();
+        }
+        await conn.ReloadTypesAsync();
+        await db.Database.MigrateAsync();
+
+        var made = await db.CodeReviewTasks.AsNoTracking().SingleAsync();
+        Assert.Equal((CodeReviewTask.Quick, "Nightly", new AgentLimits()), (made.Engine, made.Name, AgentLimits.Read(made.Limits)));
+        var ran = await db.CodeReviewRuns.AsNoTracking().SingleAsync();
+        Assert.Equal((CodeReviewTask.Quick, CodeReviewRun.Done, null, null), (ran.Engine, ran.Status, ran.ExitReason, ran.Checklist));
+        var kept = await db.ApiKeys.AsNoTracking().SingleAsync();
+        Assert.Equal(("laptop", 1.5m, null, null, null), (kept.Alias, kept.Spend, kept.RunId, kept.Model, kept.TokenBudget));
+        // A run deleted takes its transcript and any key of its own with it, and no other.
+        db.CodeReviewTranscripts.Add(new() { RunId = run, Messages = "[]" });
+        db.ApiKeys.Add(new() { Hash = new string('b', 64), UserId = user, Kind = ApiKey.Run, Alias = "run", Preview = "sk-...", RunId = run, CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        await db.CodeReviewRuns.ExecuteDeleteAsync();
+        Assert.Equal((0, "laptop"), (await db.CodeReviewTranscripts.CountAsync(), (await db.ApiKeys.AsNoTracking().SingleAsync()).Alias));
     }
 }

@@ -229,7 +229,7 @@ export function CodeReviewPage() {
                       </span>
                       <span className="block text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString()}</span>
                     </span>
-                    {s.status === 'done' && <Open open={open} />}
+                    {(s.status === 'done' || s.status === 'stopped') && <Open open={open} />}
                     <ScanState s={s} />
                   </Link>
                 </li>
@@ -310,8 +310,8 @@ export function SecurityBatchPage() {
                       {s.project}
                       {s.commit && <code className="ms-2 text-xs font-normal text-muted-foreground">{s.commit.slice(0, 12)}</code>}
                     </span>
-                    {s.status === 'done' && <Open open={s.open} />}
-                    {s.status === 'failed' ? <Badge variant="destructive" title={s.error ?? undefined}>Failed</Badge> : s.status === 'done' ? <Badge variant="success">Done</Badge> : <Badge variant="secondary">{s.step ?? 'Waiting'}…</Badge>}
+                    {(s.status === 'done' || s.status === 'stopped') && <Open open={s.open} />}
+                    {s.status === 'failed' ? <Badge variant="destructive" title={s.error ?? undefined}>Failed</Badge> : s.status === 'done' ? <Badge variant="success">Done</Badge> : s.status === 'stopped' ? <Badge variant="warning" title={s.error ?? undefined}>Stopped early</Badge> : <Badge variant="secondary">{s.step ?? 'Waiting'}…</Badge>}
                   </Link>
                 </li>
               ))}

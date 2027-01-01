@@ -66,6 +66,9 @@ public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<Skil
             string.Join("\n\n", reports.Select(r => $"# {CodeReviewRuns.Name(r.Repo)}\n{Cut(r.Report, each)}")), 3_000, ct)).Trim();
     }
 
+    /// <summary>What an agent is asked: the question with its skills filled in, and the packs' pages on it.</summary>
+    public async Task<string> ForAgentAsync(CancellationToken ct) => Asked() + await PagesAsync(ct);
+
     private string Asked() => skills.Count == 0 ? prompt : SkillLibrary.ForModel(skills, prompt);
 
     private async Task<string> AskAsync(string question, int most, CancellationToken ct)

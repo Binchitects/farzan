@@ -35,6 +35,24 @@ public sealed class ApiKeys(AppDbContext db, KeyBook book, TimeProvider clock, A
         return (secret, key);
     }
 
+    /// <summary>
+    /// An agentic code review's own key: for its model alone, within its cost and tokens, no longer than it may take. It is
+    /// revoked as the run ends; its expiry is for a run whose app went away.
+    /// </summary>
+    public async Task<(string Secret, ApiKey Key)> MakeForRunAsync(Guid user, Guid run, string model, decimal? cost, long tokens, TimeSpan life, CancellationToken ct)
+    {
+        var secret = NewSecret();
+        var key = new ApiKey
+        {
+            Hash = AnswerCache.HashOf(secret), UserId = user, Kind = ApiKey.Run, Alias = $"run:{run}", Preview = PreviewOf(secret), RunId = run, Model = model,
+            MonthlyBudget = cost, TokenBudget = tokens, CreatedAt = clock.GetUtcNow(), ExpiresAt = clock.GetUtcNow() + life,
+        };
+        db.ApiKeys.Add(key);
+        await db.SaveChangesAsync(ct);
+        book.Changed(key.Hash);
+        return (secret, key);
+    }
+
     /// <summary>Keys revoked: refused from now on, and forgotten.</summary>
     public async Task RevokeAsync(IReadOnlyCollection<string> hashes, CancellationToken ct = default)
     {
@@ -75,9 +93,9 @@ public sealed class ApiKeys(AppDbContext db, KeyBook book, TimeProvider clock, A
         return await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.NormalizedEmail == normalized, ct) is { } user ? await KeysAsync(user, ct) : [];
     }
 
-    /// <summary>A person's keys, the oldest first.</summary>
+    /// <summary>A person's keys, the oldest first; not their running code reviews', which nobody holds.</summary>
     public Task<List<ApiKey>> OfAsync(Guid userId, CancellationToken ct = default) =>
-        db.ApiKeys.AsNoTracking().Where(k => k.UserId == userId).OrderBy(k => k.CreatedAt).ToListAsync(ct);
+        db.ApiKeys.AsNoTracking().Where(k => k.UserId == userId && k.Kind != ApiKey.Run).OrderBy(k => k.CreatedAt).ToListAsync(ct);
 
     /// <summary>A new key's secret: sk- and 32 random bytes (base64url).</summary>
     public static string NewSecret() => "sk-" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');

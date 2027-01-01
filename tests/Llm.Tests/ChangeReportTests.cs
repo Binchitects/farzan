@@ -120,6 +120,7 @@ public sealed class ChangeReportTests(AppFixture app)
             await db.SaveChangesAsync();
         }
 
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync(Tasks, new { name = "Agent", preset = "change-report", engine = "agentic", repos = new[] { Repo("g/shop") } }));
         var task = await MadeAsync(admin, new { name = "October", preset = "change-report", repos = new[] { Repo("g/shop") }, period = new { from = "2026-10-01", to = "2026-10-31" } });
         var (id, ended) = await RanAsync(f, admin, task);
         var run = ended.GetProperty("run");

@@ -25,9 +25,10 @@ import { blankSchedule, cronOf, describe, scheduleOf, weekdays, type Repeat, typ
 import { lines, scopeName, scopesQuery, sourcesQuery } from '@/lib/scopes'
 import { skillsQuery } from '@/lib/skills'
 import { configQuery } from '@/pages/chat/api'
+import { EngineFields, limitFieldsOf, limitsOf, type LimitFields } from './agent'
 import { PickRepository } from './pick-repository'
 import { RunsTable } from './runs'
-import { deleteTask, going, hostName, periodLabel, presetTitle, refLabel, refProblem, reviewRunsQuery, reviewTaskQuery, reviewTasksKey, runTask, saveTask, type Mode, type Preset, type ReviewPeriod, type ReviewRepo, type ReviewTask } from './tasks-api'
+import { deleteTask, engineTitle, going, hostName, periodLabel, presetTitle, refLabel, refProblem, reviewRunsQuery, reviewTaskQuery, reviewTasksKey, runTask, saveTask, type Engine, type Mode, type Preset, type ReviewPeriod, type ReviewRepo, type ReviewTask } from './tasks-api'
 
 const none = '__none__'
 const mostRepositories = 20
@@ -177,6 +178,11 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
   const [name, setName] = useState(task?.name ?? '')
   const [preset, setPreset] = useState<Preset>(task?.preset ?? 'security')
   const [mode, setMode] = useState<Mode>(task?.mode ?? 'together')
+  const [chosenEngine, setEngine] = useState<Engine>(task?.engine ?? 'quick')
+  // A change report is made in fixed steps.
+  const engine = preset === 'change-report' ? 'quick' : chosenEngine
+  // Null until one is changed: the server's own, then.
+  const [limits, setLimits] = useState<LimitFields | null>(task?.engine === 'agentic' ? limitFieldsOf(task.limits) : null)
   const [prompt, setPrompt] = useState(task?.prompt ?? '')
   const [skillIds, setSkillIds] = useState(task?.skillIds ?? [])
   const [packs, setPacks] = useState((task?.packIds ?? []).join(', '))
@@ -204,7 +210,8 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
   const chosenPacks = lines(packs)
   const badDefault = defaultRef.trim() ? refProblem(null, defaultRef.trim()) : null
   const badPeriod = preset === 'change-report' ? periodProblem(period, schedule !== null) : null
-  const ready = name.trim() && repos.length > 0 && !badDefault && !badPeriod && (preset !== 'custom' || prompt.trim())
+  const agentLimits = engine === 'agentic' && limits ? limitsOf(limits) : undefined
+  const ready = name.trim() && agentLimits !== null && repos.length > 0 && !badDefault && !badPeriod && (preset !== 'custom' || prompt.trim())
   const models = config.data?.models ?? []
 
   const save = async () => {
@@ -215,6 +222,8 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
         name: name.trim(),
         preset,
         mode,
+        engine,
+        ...(agentLimits && { limits: agentLimits }),
         // The security review brings its own: the server refuses a prompt with it rather than drop it.
         ...(preset === 'custom' && { prompt: prompt.trim(), skillIds, packIds: chosenPacks }),
         ...(preset === 'change-report' && { period: periodOf(period) }),
@@ -267,7 +276,7 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
           )}
           {preset === 'custom' && (
             <>
-              <Field label="What to look for" hint="Asked of each repository's code: up to 30 files of each are read whole.">
+              <Field label="What to look for" hint={engine === 'quick' ? "Asked of each repository's code: up to 30 files of each are read whole." : 'What the agent is asked; it reads the files it needs.'}>
                 <Textarea rows={5} maxLength={8000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Find retries without a limit, and say what each one could overload." />
               </Field>
               <fieldset className="grid gap-1.5">
@@ -360,7 +369,7 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {preset === 'change-report' ? (mode === 'together' ? 'Each person once, over all the repositories.' : 'Each person by repository: nothing is added up across them.') : mode === 'together' ? 'Each is reviewed, then they are looked at across: what they share, and the paths from one into another.' : 'Each is reviewed by itself, with one report of them all. Nothing is said of how one reaches another.'}
+              {preset === 'change-report' ? (mode === 'together' ? 'Each person once, over all the repositories.' : 'Each person by repository: nothing is added up across them.') : mode === 'together' ? (engine === 'agentic' ? 'One agent has them all, a folder each, and looks at how they bear on each other.' : 'Each is reviewed, then they are looked at across: what they share, and the paths from one into another.') : 'Each is reviewed by itself, with one report of them all. Nothing is said of how one reaches another.'}
             </p>
           </div>
         </CardContent>
@@ -372,6 +381,7 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
           <CardDescription>A scheduled run reads as you, with your access and at your cost, while you may run reviews.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
+          {preset !== 'change-report' && <EngineFields engine={engine} onEngine={setEngine} limits={limits} onLimits={setLimits} />}
           <div className="flex flex-wrap gap-3">
             <Field label="Model" className="w-64">
               <Select value={model ?? none} onValueChange={(v) => setModel(v === none ? null : v)}>
@@ -457,7 +467,7 @@ function TaskSummary({ task }: { task: ReviewTask }) {
       <CardContent className="grid gap-3 text-sm">
         <p>
           {presetTitle[task.preset]}, {task.mode}
-          {task.preset === 'change-report' && `, ${periodLabel(task.period)}`}
+          {task.preset === 'change-report' ? `, ${periodLabel(task.period)}` : `, ${engineTitle[task.engine].toLowerCase()}`}
           {task.schedule && `; for its owner ${task.enabled ? describe(task.schedule) : 'on a schedule that is off'}${task.enabled ? ' (UTC)' : ''}`}
         </p>
         {task.prompt && <p className="whitespace-pre-wrap">{task.prompt}</p>}
