@@ -4,21 +4,19 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Llm.Api.Access;
 using Llm.Api.Chat;
 using Llm.Core.Code;
-using Llm.Core.Data;
 using Llm.Core.Identity;
 using Microsoft.AspNetCore.Http;
 
 namespace Llm.Api.Code;
 
 /// <summary>
-/// The custom preset of a code review: the person's own question, with the skills and knowledge packs they chose, asked of
+/// The custom preset of a code review: the person's own question, with each repository's skills and the knowledge packs they chose, asked of
 /// each repository's code at its commit, then one report of them all (a look across them, or each by itself). The model's
 /// requests go through the person's model rules, credit and safeguards, as a question of theirs does.
 /// </summary>
-public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<SkillCall> skills, IReadOnlyList<string> packs, string model, McpSession session, OneQuestion ask, ModelSource source, Action<int, int> used)
+public sealed class CustomReview(AppUser user, string prompt, ReviewSkills skills, IReadOnlyList<string> packs, string model, McpSession session, OneQuestion ask, ModelSource source, Action<int, int> used)
 {
     public const string Tag = "review";
     /// <summary>The most of a repository's files one review reads (the entry points and the largest first).</summary>
@@ -38,6 +36,7 @@ public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<Skil
     public async Task<string> RepositoryAsync(ReviewRepo repo, Func<string, Task> step, CancellationToken ct)
     {
         var name = CodeReviewRuns.Name(repo);
+        var own = skills.Within(await skills.ForAsync(repo, prompt, step, ct), ReviewSkills.MostText, name);
         var files = await FilesAsync(repo, ct);
         var reading = await PagesAsync(ct);
         var parts = Parts(files.Read);
@@ -46,10 +45,10 @@ public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<Skil
         {
             await step(parts.Count == 1 ? $"Reviewing {name}" : $"Reviewing {name} (part {i + 1} of {parts.Count})");
             var said = parts.Count == 1 ? "" : $" These are part {i + 1} of {parts.Count} of its files: answer for these only.";
-            answers.Add(await AskAsync($"{Asked()}\n\nThe repository is {name}.{said}{reading}\n\n{parts[i]}", 2_000, ct));
+            answers.Add(await AskAsync($"{Asked(own)}\n\nThe repository is {name}.{said}{reading}\n\n{parts[i]}", 2_000, ct));
         }
         var report = answers.Count == 1 ? answers[0] : await AskAsync(
-            $"{Asked()}\n\nThe repository {name} was read in {answers.Count} parts. Write one report from the answers to each, without repeating a point:\n\n{string.Join("\n\n---\n\n", answers)}", 2_500, ct);
+            $"{Asked(own)}\n\nThe repository {name} was read in {answers.Count} parts. Write one report from the answers to each, without repeating a point:\n\n{string.Join("\n\n---\n\n", answers)}", 2_500, ct);
         // How much was read is said by the app, not left to the model.
         var left = files.Total - files.Read.Count;
         return $"{report.Trim()}\n\n_{files.Read.Count} of {files.Total} code files read at {(repo.Commit is { Length: > 12 } c ? c[..12] : repo.Commit)}{(left > 0 ? "; the rest were not looked at" : "")}._";
@@ -62,14 +61,14 @@ public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<Skil
             ? "Write one report across them: what answers the question for all of them, how they bear on each other (only where the reports support it, naming each repository, file and line), and what to do first."
             : "Each was reviewed by itself. Write one report: the answer in short, a paragraph for each repository, and what to do first. Say nothing of how one repository reaches another: nobody looked.";
         var each = MostText / reports.Count;
-        return (await AskAsync($"{Asked()}\n\nThese are the reports of {reports.Count} repositories. {how}\n\n" +
+        return (await AskAsync($"{Asked(skills.Within(skills.All, ReviewSkills.MostText, "The combined report"))}\n\nThese are the reports of {reports.Count} repositories. {how}\n\n" +
             string.Join("\n\n", reports.Select(r => $"# {CodeReviewRuns.Name(r.Repo)}\n{Cut(r.Report, each)}")), 3_000, ct)).Trim();
     }
 
-    /// <summary>What an agent is asked: the question with its skills filled in, and the packs' pages on it.</summary>
-    public async Task<string> ForAgentAsync(CancellationToken ct) => Asked() + await PagesAsync(ct);
+    /// <summary>What an agent is asked: the question, and the packs' pages on it. Its skills it has as files.</summary>
+    public async Task<string> ForAgentAsync(CancellationToken ct) => prompt + await PagesAsync(ct);
 
-    private string Asked() => skills.Count == 0 ? prompt : SkillLibrary.ForModel(skills, prompt);
+    private string Asked(IReadOnlyList<SkillCall> with) => with.Count == 0 ? prompt : SkillLibrary.ForModel(with, prompt);
 
     private async Task<string> AskAsync(string question, int most, CancellationToken ct)
     {
@@ -157,29 +156,4 @@ public sealed class CustomReview(AppUser user, string prompt, IReadOnlyList<Skil
     }
 
     private static string Cut(string s, int most) => s.Length <= most ? s : s[..most] + "\n… (cut)";
-
-    /// <summary>The skills by their ids, each filled in with the question; one the person may not use, or that needs more than it, is why not.</summary>
-    public static async Task<(List<SkillCall> Calls, string? Problem)> SkillsAsync(AppUser user, IReadOnlyList<Guid> ids, string prompt, AccessService access, AppDbContext db, CancellationToken ct)
-    {
-        var calls = new List<SkillCall>();
-        if (ids.Count == 0)
-        {
-            return (calls, null);
-        }
-        var usable = (await SkillEndpoints.UsableAsync(user, access, db, ct)).ToDictionary(s => s.Id);
-        foreach (var id in ids)
-        {
-            if (!usable.TryGetValue(id, out var skill))
-            {
-                return (calls, "One of its skills is not there any more, or not one you may use.");
-            }
-            var (call, missing) = SkillLibrary.Use(skill, null, prompt);
-            if (missing is not null)
-            {
-                return (calls, missing);
-            }
-            calls.Add(call!);
-        }
-        return (calls, null);
-    }
 }

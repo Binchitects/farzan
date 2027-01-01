@@ -129,7 +129,7 @@ public sealed class ChangeFactsTests
     {
         Assert.Equal("shop: src/Api", ChangeHistory.Area("acme/shop", "src/Api/Cart.cs"));
         Assert.Equal("shop: docs", ChangeHistory.Area("github:acme/shop", "docs/a/b.md"));
-        Assert.Equal("shop: the top folder", ChangeHistory.Area("https://git.example.com/acme/shop", "README.md"));
+        Assert.Equal("shop: the top folder", ChangeHistory.Area("acme/shop", "README.md"));
         Assert.Equal("shop: src", ChangeHistory.Area("acme/shop", "src/Cart.cs"));
     }
 

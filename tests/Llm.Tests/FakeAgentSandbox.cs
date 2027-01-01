@@ -23,6 +23,8 @@ public sealed class FakeAgentSandbox : IAsyncDisposable
     public string? Problem { get; set; }
     /// <summary>The jobs it was given: the job.json of the runner, and Code Arena's own; and each workspace's files.</summary>
     public List<(JsonObject Runner, JsonObject Agent, List<string> Files)> Jobs { get; } = [];
+    /// <summary>The skills each job was handed, where Code Arena reads a person's own: their files' texts by path.</summary>
+    public List<Dictionary<string, string>> Skills { get; } = [];
     /// <summary>Done as each job's program ended, before its result goes back.</summary>
     public Func<Task>? Ended { get; set; }
 
@@ -74,6 +76,13 @@ public sealed class FakeAgentSandbox : IAsyncDisposable
             Directory.CreateDirectory(At(d));
         }
         await TarFile.ExtractToDirectoryAsync(At("src/files/workspace.tar"), At("workspace"), overwriteFiles: false);
+        var skills = Path.Combine(At("code-arena"), "config", "skills");
+        if (File.Exists(At("src/files/skills.tar")))
+        {
+            Directory.CreateDirectory(skills);
+            await TarFile.ExtractToDirectoryAsync(At("src/files/skills.tar"), skills, overwriteFiles: false);
+        }
+        Skills.Add(Directory.Exists(skills) ? Directory.GetFiles(skills, "*", SearchOption.AllDirectories).ToDictionary(f => Path.GetRelativePath(skills, f), File.ReadAllText) : []);
         Jobs.Add((said, JsonNode.Parse(await File.ReadAllTextAsync(At("src/files/job.json")))!.AsObject(),
             [.. Directory.GetFiles(At("workspace"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(At("workspace"), f)).Order(StringComparer.Ordinal)]));
 

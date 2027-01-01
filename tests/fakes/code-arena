@@ -64,6 +64,10 @@ case "$scenario" in
            curl -s -m 3 -x "$ARENA_URL" http://example.com/ -o /dev/null -w '%{http_code}' > "$TMPDIR/proxied" 2>/dev/null
            wrote completed "outside: $([ $out = 0 ] && echo reached || echo no); proxied: $(cat "$TMPDIR/proxied"); account: $(ask GET /api/account/keys); mcp: $(ask POST /mcp '{}'); wrong key: $(KEY=sk-other ask GET /v1/models); models: $(ask GET /v1/models); fetch: $(ask GET /fetch/registry.example.com/left-pad)" ;;
   env) wrote completed "$(env | cut -d= -f1 | sort | tr '\n' ' ')home: $(ls -A "$HOME" "$CODE_ARENA_HOME" | grep -c '^[^/]')" ;;
+  skills) for f in "$CODE_ARENA_HOME"/config/skills/*/SKILL.md; do [ -f "$f" ] && said="${said:-}$(basename "$(dirname "$f")")=$(head -n 1 "$f") "; done
+          (echo x >> "$f") 2>/dev/null && c=written || c=refused
+          touch "$CODE_ARENA_HOME/config/settings.json" 2>/dev/null && d=written || d=refused
+          wrote completed "skills: ${said:-none} changed: $c; settings: $d" ;;
   write) touch "$workspace/new" 2>/dev/null && a=written || a=refused; for f in "$workspace"/*; do [ -f "$f" ] && { (echo x >> "$f") 2>/dev/null && b=written || b=refused; break; }; done
          wrote completed "new: $a; changed: ${b:-refused}" ;;
   link) ln -s /etc/hostname "$result" ;;

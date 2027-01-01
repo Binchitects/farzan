@@ -740,7 +740,6 @@ public static class IdentityWiring
         Code.CodeEndpoints.MapCode(app);
         Code.CodeReviewBatches.MapCodeReviewBatches(app);
         Code.SecurityEndpoints.MapSecurityScans(app);
-        Code.SecurityBatches.MapSecurityBatches(app);
         Code.CodeReviewTasks.MapCodeReviewTasks(app);
         Code.SecurityOverview.MapSecurityOverview(app);
         Compliance.SecurityPosture.MapSecurityPosture(app);

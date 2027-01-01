@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 using System.Globalization;
-using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -9,25 +8,22 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Llm.Api.Access;
 using Llm.Api.Chat;
-using Llm.Api.Chat.Tools;
 using Llm.Api.Code.ChangeReports;
 using Llm.Api.Compliance;
 using Llm.Api.Endpoints;
 using Llm.Api.Identity;
-using Llm.Api.Schedules;
 using Llm.Core.Code;
 using Llm.Core.Data;
 using Llm.Core.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 using Branding;
 namespace Llm.Api.Code;
 
 /// <summary>A code review task as it is written: the whole of it each time.</summary>
-public sealed record CodeReviewTaskBody(string? Name = null, string? Preset = null, string? Prompt = null, Guid[]? SkillIds = null, string[]? PackIds = null, Guid? ScopeId = null,
-    string? Model = null, ReviewRepo[]? Repos = null, string? DefaultRef = null, string? Mode = null, string? Schedule = null, bool Enabled = true, bool Shared = false,
+public sealed record CodeReviewTaskBody(string? Name = null, string? Preset = null, string? Prompt = null, string? SkillMode = null, Guid[]? SkillIds = null, string[]? PackIds = null, Guid? ScopeId = null,
+    string? Model = null, ReviewRepo[]? Repos = null, string? DefaultRef = null, string? Mode = null, bool Shared = false,
     ReviewPeriod? Period = null, string? Engine = null, AgentLimits? Limits = null);
 
 /// <summary>
@@ -50,8 +46,10 @@ public static partial class CodeReviewTasks
         g.MapPut("/tasks/{id:guid}", UpdateAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapDelete("/tasks/{id:guid}", DeleteAsync);
         g.MapPost("/tasks/{id:guid}/run", RunAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
+        g.MapGet("/skills", SkillsAsync);
         g.MapGet("/agent", (AgentSandbox sandbox) => Results.Ok(new { problem = sandbox.Unavailable(), limits = new AgentLimits() }));
         g.MapGet("/runs", RunsAsync);
+        g.MapGet("/runs/loose", LooseAsync);
         g.MapGet("/runs/{id:guid}", RunGetAsync);
         g.MapDelete("/runs/{id:guid}", RunDeleteAsync);
         g.MapGet("/runs/{id:guid}/report", ReportAsync);
@@ -79,34 +77,6 @@ public static partial class CodeReviewTasks
             ? $"{Shown(name)} is not a branch, tag or commit."
             : null;
 
-    /// <summary>
-    /// Why a repository's address will not do, or null: https only, no name or password in it (an address is kept and shown),
-    /// and no address of this machine or a private network. Core Intel, which fetches it, checks where the name leads.
-    /// </summary>
-    public static string? AddressProblem(string address)
-    {
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)
-        {
-            return "A repository's address starts with https:// (no other way is taken).";
-        }
-        if (url.UserInfo.Length > 0 || address.Contains('@', StringComparison.Ordinal))
-        {
-            // Not repeated: it may hold a password.
-            return "Leave the name and password out of the address: it is kept and shown. Link your account under Account → Code hosts instead.";
-        }
-        if (url.Query.Length > 0 || url.Fragment.Length > 0 || url.AbsolutePath.Trim('/').Length == 0)
-        {
-            return $"{Shown(address)} is not a repository's address: https://host/owner/repository.";
-        }
-        var host = url.IdnHost.TrimEnd('.').ToLowerInvariant();
-        if (IPAddress.TryParse(host.Trim('[', ']'), out var ip) ? !WebGuard.IsPublic(ip)
-            : !host.Contains('.', StringComparison.Ordinal) || host.EndsWith(".localhost", StringComparison.Ordinal) || host.EndsWith(".local", StringComparison.Ordinal) || host.EndsWith(".internal", StringComparison.Ordinal))
-        {
-            return $"{Shown(host)} is an address of this machine or a private network: only public ones are taken. Add a repository of the company's under its code host instead.";
-        }
-        return null;
-    }
-
     /// <summary>Why an agentic review's limits will not do, or null. What the sandbox's container has holds them too, whatever they say.</summary>
     public static string? LimitsProblem(AgentLimits l)
     {
@@ -120,41 +90,46 @@ public static partial class CodeReviewTasks
 
     private static string Shown(string s) => "\"" + (s.Length > 80 ? s[..80] + "…" : s) + "\"";
 
-    /// <summary>The repositories as they are kept, or why one will not do.</summary>
-    public static (List<ReviewRepo> Repos, string? Problem) Repositories(IReadOnlyList<ReviewRepo?>? asked)
+    /// <summary>A ref or a boundary as it is kept, or why it will not do.</summary>
+    private static (string? Kind, string? Name, string? Problem) At(string? kind, string? name, string[] kinds, string problem)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        kind = name is null ? null : string.IsNullOrWhiteSpace(kind) ? kinds[0] : kind.Trim().ToLowerInvariant();
+        return name is null ? (null, null, null) : !kinds.Contains(kind) ? (null, null, problem) : (kind, name, RefProblem(kind, name));
+    }
+
+    /// <summary>The repositories as they are kept, or why one will not do. <paramref name="bounded"/>: each may have a boundary of its own (a change report).</summary>
+    public static (List<ReviewRepo> Repos, string? Problem) Repositories(IReadOnlyList<ReviewRepo?>? asked, bool bounded)
     {
         var repos = new List<ReviewRepo>();
         foreach (var r in asked ?? [])
         {
-            var host = r?.Host?.Trim().ToLowerInvariant();
-            var project = (r?.Project ?? "").Trim();
-            if (r is null || host is not (ReviewRepo.GitLab or ReviewRepo.GitHub or ReviewRepo.Gitea or ReviewRepo.Url))
+            if (r is null || r.Host?.Trim().ToLowerInvariant() is not (null or "" or ReviewRepo.GitLab))
             {
-                return (repos, "A repository's host is gitlab, github, gitea, or url for one named by its address.");
+                return (repos, "A code review reads the repositories of the connected GitLab, and no others.");
             }
-            project = host == ReviewRepo.Url ? project.TrimEnd('/') : project.Trim('/');
+            var project = (r.Project ?? "").Trim().Trim('/');
             if (project.Length is 0 or > 480)
             {
                 return (repos, "Name each repository, in 480 characters at most.");
             }
-            if (host == ReviewRepo.Url ? AddressProblem(project) is { } bad
-                : (bad = !PathShape().IsMatch(project) || (host != ReviewRepo.GitLab && project.Count(c => c == '/') != 1) ? $"{Shown(project)} is not a repository's path, as {(host == ReviewRepo.GitLab ? "group/project" : "owner/repository")}." : null) is not null)
+            if (!PathShape().IsMatch(project))
             {
-                return (repos, bad);
+                return (repos, $"{Shown(project)} is not a repository's path, as group/project.");
             }
-            var name = string.IsNullOrWhiteSpace(r.Ref) ? null : r.Ref.Trim();
-            var kind = name is null ? null : string.IsNullOrWhiteSpace(r.RefKind) ? ReviewRepo.Branch : r.RefKind.Trim().ToLowerInvariant();
-            if (kind is not (null or ReviewRepo.Branch or ReviewRepo.Tag or ReviewRepo.CommitId))
-            {
-                return (repos, "A ref is a branch, a tag or a commit.");
-            }
-            if (name is not null && RefProblem(kind, name) is { } refused)
+            var (kind, name, wrong) = At(r.RefKind, r.Ref, [ReviewRepo.Branch, ReviewRepo.Tag, ReviewRepo.CommitId], "A ref is a branch, a tag or a commit.");
+            var (fromKind, from, wrongFrom) = At(r.FromKind, r.From, [ReviewRepo.Tag, ReviewRepo.CommitId], "What a repository's changes are counted from is a tag or a commit.");
+            if ((wrong ?? wrongFrom) is { } refused)
             {
                 return (repos, refused);
             }
-            // Which commit it is, a run finds out: never taken from whoever asks.
-            var kept = new ReviewRepo(host, project, kind, name);
-            if (!repos.Any(x => x.Host == kept.Host && string.Equals(x.Project, kept.Project, StringComparison.OrdinalIgnoreCase) && x.RefKind == kept.RefKind && x.Ref == kept.Ref))
+            if (from is not null && !bounded)
+            {
+                return (repos, "Only a change report counts a repository's changes from a tag or a commit.");
+            }
+            // Which commits they are, a run finds out: never taken from whoever asks.
+            var kept = new ReviewRepo(ReviewRepo.GitLab, project, kind, name, FromKind: fromKind, From: from);
+            if (!repos.Any(x => x with { Project = kept.Project } == kept && string.Equals(x.Project, kept.Project, StringComparison.OrdinalIgnoreCase)))
             {
                 repos.Add(kept);
             }
@@ -162,16 +137,15 @@ public static partial class CodeReviewTasks
         return repos.Count is 0 or > MostRepositories ? (repos, $"A review reads 1 to {MostRepositories} repositories.") : (repos, null);
     }
 
-    /// <summary>Why a change report's period will not do, or null: one of the three ways, and for a schedule one that moves on.</summary>
-    public static string? PeriodProblem(ReviewPeriod p, bool scheduled) =>
+    /// <summary>Why a change report's period will not do, or null: one of the three ways.</summary>
+    public static string? PeriodProblem(ReviewPeriod p) =>
         (p.Days is null ? 0 : 1) + (p.From is null && p.To is null ? 0 : 1) + (p.SinceRef is null ? 0 : 1) != 1 ? "Say what it covers in one way: the last days, from one date to another, or since a branch, tag or commit."
         : p.Days is { } days ? days is >= 1 and <= ReviewPeriod.MostDays ? null : $"It covers 1 to {ReviewPeriod.MostDays} days."
         : p.SinceRef is { } from ? RefProblem(null, from)
         : p.From is not { } first || p.To is not { } last ? "Give both dates, the first and the last."
         : last < first ? "Its last date is before its first."
         : last.DayNumber - first.DayNumber >= ReviewPeriod.MostDays ? $"It covers {ReviewPeriod.MostDays} days at most."
-        : first.Year < 1971 || last.Year > 2098 ? "Those are not dates of commits."
-        : scheduled ? "A schedule would report the same days each time: cover the last days, or since a ref." : null;
+        : first.Year < 1971 || last.Year > 2098 ? "Those are not dates of commits." : null;
 
     /// <summary>The body written onto the task, or the problem with it.</summary>
     private static async Task<IResult?> ApplyAsync(CodeReviewTask t, CodeReviewTaskBody body, AppUser me, IServiceProvider services, CancellationToken ct)
@@ -215,20 +189,21 @@ public static partial class CodeReviewTasks
         var prompt = (body.Prompt ?? "").Trim();
         var skills = (body.SkillIds ?? []).Distinct().ToList();
         var packs = (body.PackIds ?? []).Select(p => (p ?? "").Trim()).Where(p => p.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (prompt.Length > 8_000 || (preset == CodeReviewTask.Custom && prompt.Length == 0))
+        {
+            return Bad("prompt", "Say what to look for, in 8000 characters at most.");
+        }
+        var skillMode = body.SkillMode ?? CodeReviewTask.AutoSkills;
+        if (skillMode is not (CodeReviewTask.AutoSkills or CodeReviewTask.FixedSkills))
+        {
+            return Bad("skillMode", "The skills are auto (the model chooses, beside those named) or fixed (those named alone).");
+        }
+        if (skills.Count > 0 && ReviewSkills.Named(await SkillEndpoints.UsableAsync(me, access, db, ct), skills, prompt).Problem is { } problem)
+        {
+            return Bad("skillIds", problem);
+        }
         if (preset == CodeReviewTask.Custom)
         {
-            if (prompt.Length is 0 or > 8_000)
-            {
-                return Bad("prompt", "Say what to look for, in 8000 characters at most.");
-            }
-            if (skills.Count > SkillLibrary.MostPerMessage)
-            {
-                return Bad("skillIds", $"Use at most {SkillLibrary.MostPerMessage} skills.");
-            }
-            if ((await CustomReview.SkillsAsync(me, skills, prompt, access, db, ct)).Problem is { } problem)
-            {
-                return Bad("skillIds", problem);
-            }
             if (packs.Count > MostPacks)
             {
                 return Bad("packIds", $"Use at most {MostPacks} packs.");
@@ -239,10 +214,10 @@ public static partial class CodeReviewTasks
                 return Bad("packIds", $"No pack named {Shown(missing)} is installed.");
             }
         }
-        else if (prompt.Length > 0 || skills.Count > 0 || packs.Count > 0)
+        else if (packs.Count > 0)
         {
             // Said, not dropped: whoever set them would think the security review used them.
-            return Bad("prompt", "Only the custom preset takes a prompt, skills and packs: the others bring their own.");
+            return Bad("packIds", "Only the custom preset takes packs: the others bring their own.");
         }
         if (preset != CodeReviewTask.ChangeReport && body.Period is not null)
         {
@@ -252,7 +227,7 @@ public static partial class CodeReviewTasks
         if (period is not null)
         {
             period = period with { SinceRef = string.IsNullOrWhiteSpace(period.SinceRef) ? null : period.SinceRef.Trim() };
-            if (PeriodProblem(period, !string.IsNullOrWhiteSpace(body.Schedule)) is { } noPeriod)
+            if (PeriodProblem(period) is { } noPeriod)
             {
                 return Bad("period", noPeriod);
             }
@@ -278,7 +253,7 @@ public static partial class CodeReviewTasks
         {
             return Bad("model", "A model's name has at most 200 characters.");
         }
-        var (repos, wrong) = Repositories(body.Repos);
+        var (repos, wrong) = Repositories(body.Repos, preset == CodeReviewTask.ChangeReport);
         if (wrong is not null)
         {
             return Bad("repos", wrong);
@@ -288,43 +263,10 @@ public static partial class CodeReviewTasks
         {
             return Bad("defaultRef", refused);
         }
-        var schedule = string.IsNullOrWhiteSpace(body.Schedule) ? null : body.Schedule.Trim();
-        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
-        if (schedule is not null)
-        {
-            var (cron, notCron) = Cron.Parse(schedule);
-            if (cron is null || schedule.Length > 200)
-            {
-                return Bad("schedule", notCron ?? "A schedule has at most 200 characters.");
-            }
-            schedule = cron.Expression;
-            // A new or changed schedule keeps the limits every schedule here has; one kept as it was still saves.
-            if (body.Enabled && (schedule != t.Schedule || !t.Enabled))
-            {
-                var o = services.GetRequiredService<IOptionsMonitor<ScheduleOptions>>().CurrentValue;
-                if (!o.Enabled)
-                {
-                    return Bad("schedule", "Schedules are off here: an admin turned them off.");
-                }
-                if (cron.ShortestGap(now, TimeZoneInfo.Utc) is { } gap && gap < o.MinInterval)
-                {
-                    return Bad("schedule", $"It would run more often than once every {o.MinInterval.TotalMinutes:0} minutes, the most there may be here.");
-                }
-                if (await db.CodeReviewTasks.CountAsync(x => x.OwnerId == t.OwnerId && x.Id != t.Id && x.NextRunAt != null, ct) >= o.PerPerson)
-                {
-                    return AuthEndpoints.Problem(409, "schedule", $"You have {o.PerPerson} code reviews on a schedule, as many as one person may. Remove one first.");
-                }
-            }
-        }
-        var timed = schedule != t.Schedule || body.Enabled != t.Enabled;
-        (t.Name, t.Preset, t.Mode, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model) = (name, preset, mode, prompt, skills, packs, body.ScopeId, model);
+        (t.Name, t.Preset, t.Mode, t.Prompt, t.SkillMode, t.SkillIds, t.PackIds, t.ScopeId, t.Model) = (name, preset, mode, prompt, skillMode, skills, packs, body.ScopeId, model);
         t.Period = period?.Write();
         (t.Engine, t.Limits) = (engine, engine == CodeReviewTask.Agentic ? limits.Write() : "{}");
-        (t.Repos, t.DefaultRef, t.Schedule, t.Enabled, t.Shared, t.UpdatedAt) = (ReviewRepo.Write(repos), defaultRef, schedule, body.Enabled, body.Shared, now);
-        if (timed)
-        {
-            t.NextRunAt = CodeReviewRuns.NextRun(t, now);
-        }
+        (t.Repos, t.DefaultRef, t.Shared, t.UpdatedAt) = (ReviewRepo.Write(repos), defaultRef, body.Shared, services.GetRequiredService<TimeProvider>().GetUtcNow());
         return null;
     }
 
@@ -347,7 +289,7 @@ public static partial class CodeReviewTasks
 
     private static object View(CodeReviewTask t, AppUser me, string? owner, CodeReviewRun? last, Dictionary<string, int>? open) => new
     {
-        t.Id, t.Name, t.Preset, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), period = ReviewPeriod.Read(t.Period), t.Schedule, t.NextRunAt, t.Enabled, t.Shared,
+        t.Id, t.Name, t.Preset, t.Prompt, t.SkillMode, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), period = ReviewPeriod.Read(t.Period), t.Shared,
         t.CreatedAt, t.UpdatedAt, mine = t.OwnerId == me.Id, owner,
         lastRun = last is null ? null : new { last.Id, last.Status, last.Step, last.Error, last.Trigger, last.CreatedAt, last.FinishedAt, open = open ?? [] },
     };
@@ -393,11 +335,11 @@ public static partial class CodeReviewTasks
         return Results.Created($"/api/code/code-review/tasks/{t.Id}", (await ViewsAsync([t], me, false, db, ct))[0]);
     }
 
-    /// <summary>What an audit entry says of a task: its preset, repositories, schedule and whether it is shared.</summary>
+    /// <summary>What an audit entry says of a task: its preset, repositories and whether it is shared.</summary>
     private static string Said(CodeReviewTask t) =>
-        $"{t.Preset}, {(t.Engine == CodeReviewTask.Agentic ? "agentic, " : "")}{t.Mode}: {string.Join(", ", ReviewRepo.Read(t.Repos).Select(CodeReviewRuns.Name))}{(t.Schedule is null ? "" : $"; {(t.Enabled ? "runs" : "off, would run")} {t.Schedule} UTC")}{(t.Shared ? "; shared" : "")}";
+        $"{t.Preset}, {(t.Engine == CodeReviewTask.Agentic ? "agentic, " : "")}{t.Mode}: {string.Join(", ", ReviewRepo.Read(t.Repos).Select(CodeReviewRuns.Name))}{(t.Shared ? "; shared" : "")}";
 
-    /// <summary>Changed by its owner alone: a scheduled run reads with the owner's access, so nobody else says what it reads.</summary>
+    /// <summary>Changed by its owner alone.</summary>
     private static async Task<IResult> UpdateAsync(Guid id, CodeReviewTaskBody body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Audit audit, HttpContext http,
         CancellationToken ct)
     {
@@ -409,7 +351,7 @@ public static partial class CodeReviewTasks
         }
         if (t.OwnerId != me.Id)
         {
-            return AuthEndpoints.Problem(403, "task", "Only its owner changes it: its schedule reads code as them.");
+            return AuthEndpoints.Problem(403, "task", "Only its owner changes it.");
         }
         if (await ApplyAsync(t, body, me, http.RequestServices, ct) is { } problem)
         {
@@ -457,6 +399,10 @@ public static partial class CodeReviewTasks
             await audit.WriteAsync("code-review.start", t.Name, success: false, detail: refused);
             return AuthEndpoints.Problem(403, "preset", refused);
         }
+        if (ReviewRepo.Read(t.Repos).Count == 0)
+        {
+            return AuthEndpoints.Problem(409, "repos", "It has no repositories: choose them first.");
+        }
         if (!coreIntel.Enabled)
         {
             return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for reviews.");
@@ -478,20 +424,53 @@ public static partial class CodeReviewTasks
         return Results.Accepted($"/api/code/code-review/runs/{run.Id}", new { run.Id });
     }
 
+    /// <summary>The skills a task may name, for its page: each with whether the model may choose it by itself, and why it cannot be used when it cannot.</summary>
+    private static async Task<IResult> SkillsAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        return Results.Ok((await SkillEndpoints.UsableAsync(me, access, db, ct)).Select(s => new
+        {
+            s.Id, s.Name, s.Title, s.Description, from = s.UserId == me.Id ? "yours" : s.BuiltIn ? "arena" : s.ServerId is not null ? "plugin" : s.Sharing == Core.Chat.SkillSharing.Groups ? "group" : "company",
+            auto = ReviewSkills.MayChoose(s), problem = SkillLibrary.Use(s, null, "").Problem,
+        }));
+    }
+
     // --- runs --------------------------------------------------------------------------------
 
     private static object Brief(CodeReviewRun r, AppUser me, string? task, string? by, Dictionary<string, int>? open) => new
     {
-        r.Id, r.TaskId, task, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
+        r.Id, r.TaskId, task = task ?? r.Title, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
         r.CreatedAt, r.StartedAt, r.FinishedAt, by, mine = r.UserId == me.Id, open = open ?? [],
     };
 
-    /// <summary>The person's runs (a reviews admin: everyone's), newest first; one task's with ?task=.</summary>
-    private static async Task<IResult> RunsAsync(Guid? task, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
+    public const int RunsAPage = 100;
+
+    /// <summary>The runs of no task, by where they came from: earlier (the security reviews from before the tasks) and other (an automation's, a deleted task's).</summary>
+    private static IQueryable<CodeReviewRun> Loose(IQueryable<CodeReviewRun> runs, bool earlier) =>
+        runs.Where(r => r.TaskId == null && (r.Trigger == CodeReviewRun.Earlier) == earlier);
+
+    private static async Task<IResult> LooseAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
     {
         var me = await Me(p, users);
         var all = await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct);
-        var list = await db.CodeReviewRuns.AsNoTracking().Where(r => (all || r.UserId == me.Id) && (task == null || r.TaskId == task)).OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(200).ToListAsync(ct);
+        var mine = db.CodeReviewRuns.AsNoTracking().Where(r => all || r.UserId == me.Id);
+        return Results.Ok(new { earlier = await Loose(mine, true).CountAsync(ct), other = await Loose(mine, false).CountAsync(ct) });
+    }
+
+    /// <summary>
+    /// The person's runs (a reviews admin: everyone's), newest first: one task's with ?task=, those of no task with ?from=earlier
+    /// or ?from=other; <see cref="RunsAPage"/> at a time, the next with ?skip=.
+    /// </summary>
+    private static async Task<IResult> RunsAsync(Guid? task, string? from, int? skip, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        var all = await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct);
+        if (from is not (null or "earlier" or "other"))
+        {
+            return AuthEndpoints.Problem(400, "from", "The runs of no task are from earlier (before there were tasks) or other.");
+        }
+        var seen = db.CodeReviewRuns.AsNoTracking().Where(r => (all || r.UserId == me.Id) && (task == null || r.TaskId == task));
+        var list = await (from is null ? seen : Loose(seen, from == "earlier")).OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Skip(Math.Max(0, skip ?? 0)).Take(RunsAPage).ToListAsync(ct);
         var (tasks, people) = (list.Select(r => r.TaskId).OfType<Guid>().Distinct().ToList(), list.Select(r => r.UserId).Distinct().ToList());
         var names = await db.CodeReviewTasks.AsNoTracking().Where(t => tasks.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         var by = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName == "" ? u.UserName : u.DisplayName, ct);
@@ -522,9 +501,15 @@ public static partial class CodeReviewTasks
         var by = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.DisplayName == "" ? u.UserName : u.DisplayName).SingleOrDefaultAsync(ct);
         return Results.Ok(new
         {
-            run = Brief(r, me, task, by, Open(scans.SelectMany(s => s.Findings))), r.Summary,
+            run = Brief(r, me, task, by, Open(scans.SelectMany(s => s.Findings))), r.Summary, r.Prompt, skills = RunSkills.Read(r.Skills),
             limits = r.Engine == CodeReviewTask.Agentic ? AgentLimits.Read(r.Limits) : null, checklist = r.Checklist is { } steps ? JsonNode.Parse(steps) : null,
             transcript = await db.CodeReviewTranscripts.AnyAsync(t => t.RunId == id, ct),
+            // What its repositories' security reviews share, and every finding, the worst first.
+            across = scans.Count > 1 ? SecurityCross.Of(scans) : null,
+            findings = Findings(scans).Take(2_000).Select(x => new
+            {
+                x.Finding.Id, scanId = x.Scan.Id, x.Scan.Project, x.Scan.Ref, x.Finding.Kind, x.Finding.Path, x.Finding.Line, x.Finding.Cwe, x.Finding.CweTitle, x.Finding.Severity, x.Finding.Title, x.Finding.Exploited, x.Finding.State, x.Finding.FoundBy,
+            }),
             scans = scans.Select(s => new { s.Id, s.Project, s.Ref, s.Commit, s.Status, s.Step, s.Error, s.CreatedAt, s.FinishedAt, open = Open(s.Findings) }),
         });
     }
@@ -573,13 +558,17 @@ public static partial class CodeReviewTasks
 
     private static async Task<IResult> RunDeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Scorecard.PersonMetrics metrics, Audit audit, CancellationToken ct)
     {
-        if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, _))
+        if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, me))
         {
             return Results.NotFound();
         }
         if (r.Status == CodeReviewRun.Running)
         {
             return AuthEndpoints.Problem(409, "running", "It is running: delete it once it ends.");
+        }
+        if (r.Trigger == CodeReviewRun.Earlier && !await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct))
+        {
+            return AuthEndpoints.Problem(403, "earlier", "A review from before the tasks is kept as a record: who manages all reviews may delete it.");
         }
         var measured = await db.ChangeReports.Where(x => x.RunId == id && x.Counts).SelectMany(x => x.People).Where(x => x.UserId != null).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
         // Its repositories' reviews go with it, as a batch's do.
@@ -635,7 +624,7 @@ public static partial class CodeReviewTasks
             return AuthEndpoints.Problem(400, "format", "This review wrote a report, not a list of findings: export it as Markdown or JSON.");
         }
         var scans = await ScansAsync(db, r, ct);
-        var name = await db.CodeReviewTasks.AsNoTracking().Where(t => t.Id == r.TaskId).Select(t => t.Name).SingleOrDefaultAsync(ct) ?? "Code review";
+        var name = await db.CodeReviewTasks.AsNoTracking().Where(t => t.Id == r.TaskId).Select(t => t.Name).SingleOrDefaultAsync(ct) ?? r.Title ?? "Code review";
         var label = marks.Label(me.DisplayName.Length > 0 ? me.DisplayName : me.UserName!);
         var (text, type) = kind switch
         {
@@ -646,7 +635,7 @@ public static partial class CodeReviewTasks
             "csv" => (SecurityBatches.Csv(scans), "text/csv; charset=utf-8"),
             "json" => (JsonSerializer.Serialize(new
             {
-                label, task = name, r.Id, r.Preset, r.Mode, r.Engine, r.Status, r.ExitReason, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, repos = ReviewRepo.Read(r.Repos), r.Summary, note = r.Error,
+                label, task = name, r.Id, r.Preset, r.Mode, r.Engine, r.Status, r.ExitReason, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, repos = ReviewRepo.Read(r.Repos), r.Prompt, skills = RunSkills.Read(r.Skills), r.Summary, note = r.Error,
                 findings = Findings(scans).Select(x => new
                 {
                     x.Scan.Project, x.Scan.Ref, x.Scan.Commit, x.Finding.Severity, x.Finding.Kind, x.Finding.Cwe, x.Finding.CweTitle, x.Finding.Title, x.Finding.Path, x.Finding.Line, code = x.Finding.SinkCode,
@@ -677,6 +666,15 @@ public static partial class CodeReviewTasks
         foreach (var repo in ReviewRepo.Read(r.Repos))
         {
             sb.Append(CultureInfo.InvariantCulture, $"| {Cell(CodeReviewRuns.ProjectOf(repo))} | {Cell(repo.Ref ?? "the default branch")} | {repo.Commit ?? "not read"} |\n");
+        }
+        if (r.Prompt.Length > 0)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"\nAsked: {r.Prompt.ReplaceLineEndings(" ")}\n");
+        }
+        var skills = RunSkills.Read(r.Skills);
+        if (skills.Used is { Count: > 0 } used)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"\nSkills: {string.Join("; ", used.GroupBy(s => s.Name).Select(g => g.Key + (g.First().Pinned ? "" : $" (chosen for {string.Join(", ", g.Select(s => s.Repo).Distinct())})")))}.\n");
         }
         if (r.Error is { } note)
         {

@@ -1,5 +1,5 @@
 {
-  "project": "https://git.example.com/acme/shop",
+  "project": "acme/shop",
   "ref": "main",
   "sha": "2f6a7dc27efc7013f09f588b14ff66266f1ece96",
   "total": 8,

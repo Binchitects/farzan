@@ -70,7 +70,7 @@ public sealed class PersonMetrics(AppDbContext db, IOptionsMonitor<ReviewOptions
             .Join(db.ChangeReports.Where(r => r.Counts && r.CreatedAt >= from), x => x.ReportId, r => r.Id, (x, r) => new { Person = x.UserId!.Value, r.RunId, r.CreatedAt, x.Content });
         var reported = (await said.Select(x => x.Person).Distinct().ToListAsync(ct)).ToHashSet();
         var reviews = (await db.CodeReviews.AsNoTracking().Where(x => x.Status == CodeReview.Done && x.CreatedAt >= from && ids.Contains(x.UserId)).Select(x => new { x.UserId, x.CreatedAt })
-                .Concat(db.CodeReviewRuns.AsNoTracking().Where(x => x.Status == CodeReviewRun.Done && x.Preset != CodeReviewTask.ChangeReport && x.CreatedAt >= from && ids.Contains(x.UserId)).Select(x => new { x.UserId, x.CreatedAt }))
+                .Concat(db.CodeReviewRuns.AsNoTracking().Where(x => x.Status == CodeReviewRun.Done && x.Trigger != CodeReviewRun.Earlier && x.Preset != CodeReviewTask.ChangeReport && x.CreatedAt >= from && ids.Contains(x.UserId)).Select(x => new { x.UserId, x.CreatedAt }))
                 .ToListAsync(ct)).ToLookup(x => x.UserId, x => x.CreatedAt);
         var fixes = (await db.CodeFixes.AsNoTracking().Where(x => x.Status == CodeFix.Opened && x.CreatedAt >= from && ids.Contains(x.UserId)).Select(x => new { x.UserId, x.CreatedAt }).ToListAsync(ct))
             .ToLookup(x => x.UserId, x => x.CreatedAt);

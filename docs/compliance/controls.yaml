@@ -896,7 +896,8 @@ controls:
       read only their own runs', or turns them off; the metrics of others stay
       with reviews admins. Each run, reading and export is audited, refused ones
       too. A judgement that names no commit is dropped and no metric is made
-      without its basis; estimates are labelled. Each person sees their own
+      without its basis; estimates are labelled. What the task's owner asks
+      for, and its skills, are never read with the judgement of a person. Each person sees their own
       metrics and may turn them off: the metrics go at once, and no report,
       older ones too, shows a judgement of their changes. A person whose
       processing is restricted (GDPR 18, 21) is in no report and has no metric.
@@ -914,6 +915,7 @@ controls:
     tests:
       - Llm.Tests/ChangeReportTests.Only_reviews_admins_run_and_read_one_until_the_setting_opens_it
       - Llm.Tests/ChangeReportTests.A_report_says_who_changed_what_with_the_commits_that_show_it_and_keeps_no_claim_without_one
+      - Llm.Tests/ChangeReportTests.What_is_asked_for_goes_with_what_changed_and_never_with_the_judgement_of_a_person
       - Llm.Tests/ChangeReportTests.Whose_data_may_not_be_processed_is_in_none_and_what_is_said_of_a_person_goes_with_them
       - Llm.Tests/PersonMetricTests.Reviews_admins_read_everyones_each_person_their_own_and_every_reading_is_audited
       - Llm.Tests/PersonMetricTests.A_report_works_them_out_as_it_ends_its_deletion_takes_them_back_and_who_turned_them_off_is_not_judged
@@ -1515,7 +1517,8 @@ controls:
   - id: VUL-01
     title: Repositories are reviewed for vulnerabilities, fixed or accepted in time
     meets: >-
-      Code review (its security preset) reads a repository at a commit, with
+      Code review (a task of the security type) reads a repository of
+      the connected GitLab at a commit, with
       the person's own access: its packages matched against GitHub's reviewed
       advisories and CISA's known-exploited list (the advisories pack, renewed
       each day), and the places where outside data reaches a query, a
@@ -1553,11 +1556,10 @@ controls:
       - Llm.Tests/CodeArenaSyncTests.Code_Arena_reads_the_latest_security_review_of_its_branch_with_what_Fix_it_would_ask
       - Llm.Tests/SecurityReviewTests.Several_repositories_are_reviewed_one_after_the_other_then_looked_at_across_for_what_they_share
       - Llm.Tests/CodeReviewTaskTests.A_security_task_reads_each_repository_at_the_commit_its_ref_was_and_looks_across_them_together
-      - Llm.Tests/CodeReviewTaskTests.A_repository_without_a_mirror_is_copied_for_the_run_with_the_persons_own_token_and_removed_after
     checks: [app:vulnerabilities]
     operator: >-
       Load the advisories pack and renew it each day, review each repository
-      at least monthly and before each release, and fix or accept what it
+      at least monthly and before each release (a task runs only when someone runs it), and fix or accept what it
       finds within its time.
 
   - id: GOV-14

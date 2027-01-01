@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { api } from '@/lib/api'
+import type { RefKind } from '@/lib/repositories'
 import type { SecurityFinding } from '@/pages/code/api'
-import { hostTitle } from '@/lib/scopes'
 
-export type RepoHost = 'gitlab' | 'github' | 'gitea' | 'url'
-export type RefKind = 'branch' | 'tag' | 'commit'
+export type { RefKind }
 
-/** A repository of a task, and at which ref; host url: one named by its https address. On a run, the commit it was read at. */
+/** A repository of a task, and at which ref. On a run, the commit it was read at. */
 export interface ReviewRepo {
-  host: RepoHost
+  /** A task reads the connected GitLab alone; a result from before the tasks may name another. */
+  host: string
   project: string
-  refKind: RefKind | null
-  ref: string | null
+  refKind?: RefKind | null
+  ref?: string | null
   commit?: string | null
+  /** A change report's boundary in this repository: what came after this tag or commit is reported. None: the task's period. */
+  fromKind?: 'tag' | 'commit' | null
+  from?: string | null
+  fromCommit?: string | null
 }
+
+/** auto: the model chooses skills for each repository, beside those named; fixed: those named alone. */
+export type SkillMode = 'auto' | 'fixed'
 
 export type Preset = 'security' | 'custom' | 'change-report'
 export type Mode = 'together' | 'separate'
@@ -66,26 +73,22 @@ export interface TaskBody {
   mode: Mode
   engine: Engine
   limits?: AgentLimits
-  prompt?: string
-  skillIds?: string[]
+  prompt: string
+  skillMode: SkillMode
+  skillIds: string[]
   packIds?: string[]
   scopeId: string | null
   model: string | null
-  repos: { host: RepoHost; project: string; refKind: RefKind | null; ref: string | null }[]
+  repos: ReviewRepo[]
   defaultRef: string | null
-  schedule: string | null
-  enabled: boolean
   shared: boolean
   period?: ReviewPeriod | null
 }
 
-export interface ReviewTask extends Omit<TaskBody, 'prompt' | 'skillIds' | 'packIds' | 'limits'> {
+export interface ReviewTask extends Omit<TaskBody, 'packIds' | 'limits'> {
   id: string
   limits: AgentLimits
-  prompt: string
-  skillIds: string[]
   packIds: string[]
-  nextRunAt: string | null
   createdAt: string
   updatedAt: string
   mine: boolean
@@ -120,9 +123,46 @@ export interface RunBrief {
   open: OpenCounts
 }
 
+export interface RunSkill {
+  name: string
+  title: string
+  /** Chosen for this repository; none: for all of them. */
+  repo?: string | null
+  pinned?: boolean
+  why?: string | null
+}
+
+type Severity = SecurityFinding['severity']
+
+/** What the security reviews of a run's repositories share. */
+export interface Across {
+  weaknesses: { cwe: string; title: string; worst: Severity; findings: number; repositories: string[] }[]
+  packages: { package: string; advisories: string; worst: Severity; repositories: string[] }[]
+  withSecrets: string[]
+}
+
+export interface RunFinding {
+  id: string
+  scanId: string
+  project: string
+  ref: string | null
+  kind: SecurityFinding['kind']
+  path: string
+  line: number
+  severity: Severity
+  title: string
+  exploited: boolean
+  state: SecurityFinding['state']
+}
+
 export interface RunDetail {
   run: RunBrief
   summary: string | null
+  prompt?: string
+  /** offered: how many the model chose from; 0: it was not asked. */
+  skills?: { offered: number; used?: RunSkill[] | null; notes?: string[] | null }
+  across?: Across | null
+  findings?: RunFinding[]
   limits: AgentLimits | null
   checklist: ChecklistStep[] | null
   /** Whether it has one to show. */
@@ -182,6 +222,10 @@ export interface ChangeReport {
     name: string
     ref?: string | null
     commit?: string | null
+    /** What was read: since its own tag or commit, or the report's period. */
+    range?: string | null
+    /** The commit its own tag or commit was. */
+    fromCommit?: string | null
     commits: number
     notRead: number
     merges: number
@@ -212,6 +256,19 @@ export const going = (status: RunStatus | undefined) => status === 'queued' || s
 
 const base = '/api/code/code-review'
 
+/** A skill a task may name. */
+export interface ReviewSkill {
+  id: string
+  name: string
+  title: string
+  description: string
+  from: 'yours' | 'group' | 'company' | 'arena' | 'plugin'
+  /** The model may choose it by itself. */
+  auto: boolean
+  /** Why it cannot be named here. */
+  problem: string | null
+}
+
 /** Every task, run and their lists: what a change to one of them makes old. */
 export const reviewTasksKey = ['code', 'review-tasks'] as const
 
@@ -226,11 +283,30 @@ export const reviewTaskQuery = (id: string) => ({
   queryFn: ({ signal }: { signal: AbortSignal }) => api<ReviewTask>(`${base}/tasks/${id}`, { signal }),
 })
 
-export const reviewRunsQuery = (task: string) => ({
-  queryKey: [...reviewTasksKey, 'runs', task] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<RunBrief[]>(`${base}/runs?task=${task}`, { signal }),
-  refetchInterval: (q: { state: { data?: RunBrief[] } }) => (q.state.data?.some((r) => going(r.status)) ? 3000 : false),
+export const reviewSkillsQuery = {
+  queryKey: [...reviewTasksKey, 'skills'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<ReviewSkill[]>(`${base}/skills`, { signal }),
+  staleTime: 60_000,
+}
+
+/** Whose runs: a task's, or those of no task: from before there were tasks (earlier), an automation's or a deleted task's (other). */
+export type RunsOf = { task: string } | { from: Loose }
+export type Loose = 'earlier' | 'other'
+const aPage = 100
+
+export const reviewRunsQuery = (of: RunsOf) => ({
+  queryKey: [...reviewTasksKey, 'runs', of] as const,
+  queryFn: ({ signal, pageParam }: { signal: AbortSignal; pageParam: number }) => api<RunBrief[]>(`${base}/runs?${'task' in of ? `task=${of.task}` : `from=${of.from}`}${pageParam ? `&skip=${pageParam}` : ''}`, { signal }),
+  initialPageParam: 0,
+  getNextPageParam: (last: RunBrief[], pages: RunBrief[][]) => (last.length < aPage ? undefined : pages.length * aPage),
+  refetchInterval: (q: { state: { data?: { pages: RunBrief[][] } } }) => (q.state.data?.pages.some((p) => p.some((r) => going(r.status))) ? 3000 : false),
 })
+
+/** How many runs of no task there are to see. */
+export const looseRunsQuery = {
+  queryKey: [...reviewTasksKey, 'loose'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<Record<Loose, number>>(`${base}/runs/loose`, { signal }),
+}
 
 export const reviewRunQuery = (id: string) => ({
   queryKey: [...reviewTasksKey, 'run', id] as const,
@@ -265,7 +341,17 @@ export const deleteTask = (id: string) => api(`${base}/tasks/${id}`, { method: '
 export const deleteRun = (id: string) => api(`${base}/runs/${id}`, { method: 'DELETE' })
 export const exportHref = (run: string, format: 'md' | 'csv' | 'json') => `${base}/runs/${run}/export?format=${format}`
 
-export const hostName = (host: RepoHost) => (host === 'url' ? 'By address' : hostTitle[host]!)
+/** What the results of no task are called, by where they are from. */
+export const looseTitle: Record<Loose, string> = { earlier: 'Earlier security reports', other: 'Other results' }
+
+/** A repository by its name, with its host when that is not the connected GitLab. */
+export const repoName = (r: Pick<ReviewRepo, 'host' | 'project'>) => (r.host === 'gitlab' ? r.project : `${r.host}:${r.project}`)
+
+/** What a run is called: its task, else its repositories. */
+export const runTitle = (r: Pick<RunBrief, 'task' | 'repos'>) => r.task ?? (r.repos.length === 1 ? repoName(r.repos[0]!) : `${r.repos.length} repositories`)
+
+/** "since tag v1.2", or null where the task's period holds. */
+export const sinceLabel = (r: Pick<ReviewRepo, 'fromKind' | 'from'>) => (r.from ? `since ${r.fromKind ?? 'tag'} ${r.fromKind === 'commit' ? r.from.slice(0, 12) : r.from}` : null)
 
 /** "branch release/3", "tag v1.2", "commit 1a2b3c4d5e6f", or what it goes by when it names none. */
 export const refLabel = (r: Pick<ReviewRepo, 'refKind' | 'ref'>, defaultRef?: string | null) =>
@@ -281,24 +367,3 @@ export function refProblem(kind: RefKind | null, name: string): string | null {
 
 /** What a change report covers, in words. */
 export const periodLabel = (p: ReviewPeriod | null | undefined) => (p?.sinceRef ? `since ${p.sinceRef}` : p?.from ? `from ${p.from} to ${p.to}` : `the last ${p?.days === 1 ? 'day' : `${p?.days ?? 14} days`}`)
-
-/** Why a repository's address will not do, or null: https, and no name or password in it. */
-export function addressProblem(address: string): string | null {
-  let url: URL
-  try {
-    url = new URL(address)
-  } catch {
-    return 'The address starts with https://'
-  }
-  if (url.protocol !== 'https:') return 'Only https:// addresses are taken.'
-  if (address.includes('@')) return 'Leave the name and password out: the address is kept and shown.'
-  if (url.search || url.hash || url.pathname.replace(/\//g, '') === '') return 'The repository’s own address: https://host/owner/repository'
-  return null
-}
-
-/** Why a repository's path on a code host will not do, or null. */
-export function pathProblem(host: RepoHost, path: string): string | null {
-  const parts = path.split('/')
-  const ok = parts.every((p) => /^[\w.][\w.-]*$/.test(p)) && (host === 'gitlab' ? parts.length >= 2 : parts.length === 2)
-  return ok ? null : `Its path: ${host === 'gitlab' ? 'group/project' : 'owner/repository'}`
-}

@@ -47,10 +47,9 @@ public sealed partial class Tools
     /// <summary>A project core-intel knows (listed by GitLab, indexed or not): its GitLab id, path, default branch and clone URL.</summary>
     /// <param name="Kind">gitlab, github or gitea.</param>
     /// <param name="Name">On GitHub and Gitea, owner/repo (its <paramref name="Path"/> is "github:owner/repo").</param>
-    /// <param name="Copy">The person's temporary copy of it, which is read instead of a mirror or the host; null: none.</param>
-    public sealed record KnownProject(long GitlabId, string Path, string DefaultBranch, string HttpUrl, string Kind = "gitlab", string? Name = null, TemporaryCopies.Copy? Copy = null)
+    public sealed record KnownProject(long GitlabId, string Path, string DefaultBranch, string HttpUrl, string Kind = "gitlab", string? Name = null)
     {
-        public bool Foreign => Kind != "gitlab" && Copy is null;
+        public bool Foreign => Kind != "gitlab";
         public string HostTitle => ForeignHosts.Title(Kind);
     }
 
@@ -429,17 +428,17 @@ public sealed partial class Tools
             System.Globalization.DateTimeStyles.AssumeUniversal, out var at) && at.Year is >= 1970 and < 2100 ? at
         : throw new ToolError($"{name} {PyStr.Repr(said)} is not a date: give 2026-10-01 or 2026-10-01T09:00:00Z.");
 
-    /// <summary>The mirror or copy whose history is read; GitHub and Gitea have neither until a code review copies them.</summary>
+    /// <summary>History is read from a mirror, which GitHub's and Gitea's repositories have none of.</summary>
     static void HasHistory(KnownProject p)
     {
-        if (p.Foreign) throw new ToolError($"{p.Path} is read through {p.HostTitle}'s API, which gives no history here: a code review's change report copies it first.");
+        if (p.Foreign) throw new ToolError($"{p.Path} is read through {p.HostTitle}'s API, which gives no history here.");
     }
 
     public JsonNode CommitLog(Identity who, string project, string? rev, string? from, string? since, string? until, long limit)
     {
         var (a, b) = (Date("since", since), Date("until", until));
         var start = string.IsNullOrWhiteSpace(from) ? null : CheckRev("from", from);
-        var p = ReadableCode(who, project, rev, null);
+        var p = Readable(who, project);
         HasHistory(p);
         var (mirror, sha, label) = At(p, rev, null);
         var fromSha = start is null ? null : At(p, start, null).Sha;
@@ -459,7 +458,6 @@ public sealed partial class Tools
         if (b is not null) o["until"] = b.Value.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
         (o["total"], o["commits"]) = (total, rows);
         if (total > commits.Count) o["more"] = total - commits.Count;
-        if (File.Exists(Path.Combine(mirror, "shallow"))) o["shallow"] = true;
         return o;
     }
 
@@ -467,7 +465,7 @@ public sealed partial class Tools
     {
         var asked = CheckRev("sha", sha);
         if (!CodeAt.IsSha(asked)) throw new ToolError($"sha {PyStr.Repr(asked)} is not a commit id: commit_log lists them.");
-        var p = ReadableCode(who, project, asked, null);
+        var p = Readable(who, project);
         HasHistory(p);
         var (mirror, at, _) = At(p, asked, null);
         var commit = CommitHistory.One(mirror, at);
@@ -481,75 +479,9 @@ public sealed partial class Tools
         return o;
     }
 
-    /// <summary>Copies of repositories there is no mirror of, for as long as one code review reads them.</summary>
-    public TemporaryCopies Copies { get; }
-
-    /// <summary>
-    /// The project to read code of: the person's own temporary copy while there is one that has the ref, else as
-    /// <see cref="Readable"/>. In a scope only what is inside it is read, so never a copy.
-    /// </summary>
-    KnownProject ReadableCode(Identity who, string project, string? rev, long? iid)
-    {
-        var name = PyStr.Strip(project);
-        if (who.InScope is null && iid is null && Copies.Find(who.UserId, name) is { } copy)
-        {
-            var known = new KnownProject(0, copy.Project, copy.DefaultBranch, "", "copy", Copy: copy);
-            // Its copy may not hold every ref: the host is asked for the others, when it is one that is.
-            if (TemporaryCopies.IsAddress(name) || CodeAt.Resolve(copy.Path, CheckRev("ref", rev ?? copy.DefaultBranch)) is not null) return known;
-        }
-        return !TemporaryCopies.IsAddress(name) ? Readable(who, project)
-            : who.InScope is not null ? throw new NotFoundError(NotInScope(who, name))
-            : throw new NotFoundError($"{name} is not copied here now: a repository named by its address is copied for the code review that reads it, and removed after.");
-    }
-
-    /// <summary>
-    /// A temporary copy of a repository there is no mirror of (one on GitHub or Gitea with the person's own token, or a public one by its
-    /// https address), with this ref in it: the commit it is. The review tools read it until <see cref="DropCopy"/>.
-    /// With <paramref name="history"/>, every commit the ref reaches too (commit_log reads them).
-    /// </summary>
-    public JsonObject MakeCopy(Identity who, string project, string? rev, bool history = false) =>
-        WithAudit(who, "copy_make", new JsonObject { ["project"] = PyStr.Prefix(Shown(project), 300), ["ref"] = rev, ["history"] = history }, () =>
-        {
-            var name = PyStr.Strip(project);
-            if (who.InScope is not null) throw new NotFoundError(NotInScope(who, name));
-            Uri? at = null;
-            string? token = null;
-            if (ForeignHosts.Split(name) is { } foreign)
-            {
-                // Read with their own rights there: one they may not read says so, as for a pull request.
-                var known = ForeignReadable(who, foreign.Kind, foreign.Name);
-                (at, token) = (ForeignHosts.CloneUrl(foreign.Kind, known.Name!), who.HostTokens[foreign.Kind]);
-            }
-            else if (!TemporaryCopies.IsAddress(name))
-                throw new ToolError($"{PyStr.Repr(name)} is not a repository that is copied: give github:owner/repo, gitea:owner/repo or an https address.");
-            try
-            {
-                // An address on a configured host is read as the person there too, when they linked their account.
-                if (at is null && ForeignHosts.OfAddress(TemporaryCopies.Address(name)) is { } same) who.HostTokens.TryGetValue(same.Kind, out token);
-                var (copy, sha, label) = Copies.Make(who.UserId, name, at, token, rev is null ? null : CheckRev("ref", rev), history);
-                return new JsonObject { ["project"] = copy.Project, ["ref"] = label, ["sha"] = sha, ["shallow"] = copy.Shallow };
-            }
-            catch (CopyRefused exc) { throw new ToolError(exc.Message, exc); }
-            catch (GitError exc) { throw new ToolError($"git could not copy {name}: {exc.Message}", exc); }
-        })!.AsObject();
-
-    /// <summary>The person's temporary copy of a repository, deleted.</summary>
-    public JsonObject DropCopy(Identity who, string project) =>
-        WithAudit(who, "copy_drop", new JsonObject { ["project"] = PyStr.Prefix(Shown(project), 300) },
-            () => new JsonObject { ["dropped"] = Copies.Drop(who.UserId, PyStr.Strip(project)) })!.AsObject();
-
-    /// <summary>A project's name for the audit: an address someone put a password in is refused, and its password never written down.</summary>
-    static string Shown(string project) => TemporaryCopies.IsAddress(project) && project.LastIndexOf('@') is > 0 and var i ? "https://***" + project[i..] : project;
-
     /// <summary>The commit a call is about, in the project's mirror: a merge request's head, else a branch, tag or commit (the default branch when none).</summary>
     (string Mirror, string Sha, string Label) At(KnownProject p, string? rev, long? iid)
     {
-        if (p.Copy is { } copy)
-        {
-            // Nothing is fetched for a copy: it has what it was made with.
-            var wanted = CheckRev("ref", rev ?? p.DefaultBranch);
-            return (copy.Path, CodeAt.Resolve(copy.Path, wanted) ?? throw new NotFoundError($"The copy of {p.Path} has no {wanted}."), wanted);
-        }
         var mirror = CodeAt.Mirror(_cfg.Index, p.GitlabId, p.HttpUrl);
         if (iid is { } n)
         {
@@ -579,7 +511,7 @@ public sealed partial class Tools
 
     public JsonNode FileAt(Identity who, string project, string path, string? rev, long? iid, long? startLine, long? endLine)
     {
-        var p = ReadableCode(who, project, rev, iid);
+        var p = Readable(who, project);
         var file = CleanPath(path);
         string sha, label;
         FileAtCommit? found;
@@ -637,7 +569,7 @@ public sealed partial class Tools
     /// </summary>
     public JsonNode FilesAt(Identity who, string project, string? rev, long? iid, string? path, long limit)
     {
-        var p = ReadableCode(who, project, rev, iid);
+        var p = Readable(who, project);
         if (p.Foreign) throw new ToolError($"files_at lists {Brand.CoreIntel}'s copies of GitLab projects; {p.Path} has none.");
         var pathspec = string.IsNullOrWhiteSpace(path) ? null : PyStr.Strip(path);
         try
@@ -663,7 +595,7 @@ public sealed partial class Tools
 
     public JsonNode GrepAt(Identity who, string project, string pattern, string? rev, long? iid, string? path, bool ignoreCase, bool fixedText, long limit)
     {
-        var p = ReadableCode(who, project, rev, iid);
+        var p = Readable(who, project);
         if (p.Foreign) throw new ToolError($"grep_at searches {Brand.CoreIntel}'s copies of GitLab projects; {p.Path} has none: read its files with file_at.");
         if (string.IsNullOrEmpty(pattern) || pattern.Length > 500) throw new ToolError("pattern is 1 to 500 characters.");
         var pathspec = string.IsNullOrWhiteSpace(path) ? null : PyStr.Strip(path);
@@ -687,7 +619,7 @@ public sealed partial class Tools
     /// <summary>The project's packages at a commit, from its lock files and manifests (vendored code left out), and the commit read.</summary>
     (List<Deps.Dependency> Dependencies, string Sha, string Label) ReadDependencies(string who, Identity identity, string project, string? rev, long? iid)
     {
-        var p = ReadableCode(identity, project, rev, iid);
+        var p = Readable(identity, project);
         if (p.Foreign) throw new ToolError($"{who} reads {Brand.CoreIntel}'s copies of GitLab projects; {p.Path} has none.");
         try
         {
@@ -727,7 +659,7 @@ public sealed partial class Tools
     /// </summary>
     public JsonNode ScanAt(Identity who, string project, string? rev, long? iid, bool history, string? tools, string? paths = null)
     {
-        var p = ReadableCode(who, project, rev, iid);
+        var p = Readable(who, project);
         if (p.Foreign) throw new ToolError($"scan_at scans {Brand.CoreIntel}'s copies of GitLab projects; {p.Path} has none.");
         var asked = string.IsNullOrWhiteSpace(tools) ? null : tools.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var only = string.IsNullOrWhiteSpace(paths) ? null : paths.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(CleanPath).Distinct().ToList();
@@ -739,7 +671,7 @@ public sealed partial class Tools
             if (only is not null) only = [.. only.Where(present!.Contains)];
             if (only is { Count: 0 })
                 return new JsonObject { ["project"] = p.Path, ["ref"] = label, ["sha"] = sha, ["tools"] = new JsonArray(), ["findings"] = new JsonArray(), ["more"] = 0, ["note"] = "None of the files named is at that commit." };
-            var result = Scanning.Scanners.Scan(mirror, sha, history && p.Copy is not { Shallow: true }, asked, only);
+            var result = Scanning.Scanners.Scan(mirror, sha, history, asked, only);
             result["project"] = p.Path;
             result["ref"] = label;
             result["sha"] = sha;

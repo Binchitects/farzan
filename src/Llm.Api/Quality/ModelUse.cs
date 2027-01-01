@@ -208,8 +208,13 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
             }
             Add(await db.CodeReviews.AsNoTracking().Where(x => reviews.Contains(x.Id) && (all || x.UserId == me)).Select(x => x.Id).ToListAsync(ct), "/code/reviews/", "The review");
             Add(await db.CodeReviewBatches.AsNoTracking().Where(x => reviews.Contains(x.Id) && (all || x.UserId == me)).Select(x => x.Id).ToListAsync(ct), "/code/reviews/batches/", "The reviews");
-            Add(await db.SecurityScans.AsNoTracking().Where(x => reviews.Contains(x.Id) && (all || x.UserId == me)).Select(x => x.Id).ToListAsync(ct), "/security/scans/", "The review");
-            Add(await db.SecurityBatches.AsNoTracking().Where(x => reviews.Contains(x.Id) && (all || x.UserId == me)).Select(x => x.Id).ToListAsync(ct), "/security/batches/", "The reviews");
+            Add(await db.SecurityScans.AsNoTracking().Where(x => reviews.Contains(x.Id) && (all || x.UserId == me)).Select(x => x.Id).ToListAsync(ct), "/code-review/scans/", "The review");
+            Add(await db.CodeReviewRuns.AsNoTracking().Where(x => reviews.Contains(x.Id) && (all || x.UserId == me)).Select(x => x.Id).ToListAsync(ct), "/code-review/runs/", "The review");
+            // The look across a run's repositories is asked in its batch's name.
+            foreach (var x in await db.CodeReviewRuns.AsNoTracking().Where(x => x.BatchId != null && reviews.Contains(x.BatchId.Value) && (all || x.UserId == me)).Select(x => new { x.Id, Batch = x.BatchId!.Value }).ToListAsync(ct))
+            {
+                to[x.Batch] = new SourceLink($"/code-review/runs/{x.Id}", "The reviews");
+            }
             Link(OfKind(SourceKind.Review), to);
         }
         if (Asked(SourceKind.Agent) is { Count: > 0 } agents)

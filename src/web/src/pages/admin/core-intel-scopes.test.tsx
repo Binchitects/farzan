@@ -42,7 +42,7 @@ describe('scopes', () => {
     expect(screen.getByRole('button', { name: /All scopes/ })).toBeInTheDocument()
   })
 
-  it('shows one branch to a line, adds a source by type, search and one branch, and saves them as items', async () => {
+  it('shows one branch to a line, adds sources from one dialog by search or address, each at one branch, and saves them as items', async () => {
     const calls = fakeApi(admin, api)
     renderApp('/admin/scopes/sc1')
     expect(await screen.findByRole('heading', { name: 'Product 3.3' })).toBeInTheDocument()
@@ -50,25 +50,33 @@ describe('scopes', () => {
     expect(screen.getByRole('button', { name: 'Remove shop/api at v3.3' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove shop/api at v3.4' })).toBeInTheDocument()
 
-    // GitHub, search, one repository, one branch, look, add.
+    // One dialog: the kinds, the search, and under what is chosen its branch, the first indexed one ready.
     await userEvent.click(screen.getByRole('button', { name: 'Add a source' }))
-    expect(await screen.findByRole('button', { name: /GitHub/ })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /GitLab/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search sources' }), 'web')
+    expect(await screen.findByRole('radio', { name: 'GitHub (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add to scope' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: 'GitLab (2)' }))
+    expect(within(screen.getByRole('radiogroup', { name: 'Sources' })).queryByText('acme/tool')).not.toBeInTheDocument()
+    const search = screen.getByRole('textbox', { name: 'Search sources' })
+    await userEvent.type(search, 'web')
     expect(within(screen.getByRole('radiogroup', { name: 'Sources' })).queryByText('shop/api')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: /shop\/web/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await userEvent.click(screen.getByRole('radio', { name: 'main' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByText('Branch')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Add to scope' }))
+    expect(screen.getByRole('radio', { name: 'main' })).toBeChecked()
+    expect(screen.getByText('GitLab: shop/web at main')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add, then another' }))
+    expect(screen.getByText(/Added shop\/web at main/)).toBeInTheDocument()
+
+    // The next one in the same dialog, by its address: a tag's page brings the tag, and Enter adds it.
+    await userEvent.click(search)
+    await userEvent.paste('https://git.corp.test/shop/web/-/tags/v9')
+    expect(screen.getByLabelText('Another branch, tag or commit')).toHaveValue('v9')
+    await userEvent.type(search, '{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     // A second branch of a repository is added again, beside the first: a branch it already holds is not offered.
     await userEvent.click(screen.getAllByRole('button', { name: /Another branch/ })[0]!)
-    expect(await screen.findByRole('radio', { name: /v3\.3/ })).toBeDisabled()
-    await userEvent.click(screen.getByRole('radio', { name: 'main' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('radio', { name: /^v3\.3/ })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'main' })).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Add to scope' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Save sources' }))
@@ -76,7 +84,7 @@ describe('scopes', () => {
       expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
         items: [
           { sourceId: 'r1', refs: ['v3.3', 'v3.4', 'main'], paths: [], excluded: false },
-          { sourceId: 'r2', refs: ['main'], paths: [], excluded: false },
+          { sourceId: 'r2', refs: ['main', 'v9'], paths: [], excluded: false },
         ],
       }),
     )
@@ -87,12 +95,11 @@ describe('scopes', () => {
     renderApp('/admin/scopes/sc1')
     await screen.findByRole('heading', { name: 'Product 3.3' })
     await userEvent.click(screen.getByRole('button', { name: 'Add a source' }))
-    await userEvent.click(await screen.findByRole('button', { name: /Documents/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Search sources' }), 'shop/gone')
+    expect(screen.getByText('shop/gone is not among them: it has to be indexed first.')).toBeInTheDocument()
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Search sources' }))
     await userEvent.click(screen.getByRole('radio', { name: /Product docs/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     await userEvent.type(screen.getByRole('textbox', { name: /Paths of Product docs/ }), 'SHOP')
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add to scope' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save sources' }))
     await waitFor(() =>

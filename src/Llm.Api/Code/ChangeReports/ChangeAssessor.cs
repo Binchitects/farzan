@@ -96,8 +96,8 @@ public sealed class ChangeAssessor(AppUser user, string model, OneQuestion ask, 
         return (null, "The model's answer could not be read.");
     }
 
-    /// <summary>What changed in a repository, each point with its commits; or why there is none.</summary>
-    public async Task<(IReadOnlyList<ChangePoint> Points, string? Problem)> ChangesAsync(ChangeLog log, CancellationToken ct)
+    /// <summary>What changed in a repository, each point with its commits; or why there is none. <paramref name="asked"/>: what the person asks for besides, with their skills; it goes here alone, never with the judgement of a person.</summary>
+    public async Task<(IReadOnlyList<ChangePoint> Points, string? Problem)> ChangesAsync(ChangeLog log, string asked, CancellationToken ct)
     {
         var work = log.Commits.Where(c => !c.Merge).ToList();
         if (work.Count == 0)
@@ -117,7 +117,7 @@ public sealed class ChangeAssessor(AppUser user, string model, OneQuestion ask, 
             sb.Append(line);
             listed.Add(c);
         }
-        var (said, problem) = await AskAsync(ChangesPrompt, $"<commits>\n{sb}</commits>{(listed.Count < work.Count ? $"\nThese are the newest {listed.Count} of {work.Count}." : "")}", 2_000, ct);
+        var (said, problem) = await AskAsync(ChangesPrompt, $"<commits>\n{sb}</commits>{(listed.Count < work.Count ? $"\nThese are the newest {listed.Count} of {work.Count}." : "")}{asked}", 2_000, ct);
         if (said is null)
         {
             return ([], problem);

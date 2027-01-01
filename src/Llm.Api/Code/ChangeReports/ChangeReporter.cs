@@ -26,7 +26,7 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
     /// <summary>In the place of the judgement of someone who turned it off.</summary>
     public const string TurnedOff = "They turned off being assessed (Your account).";
 
-    public async Task<List<string>> RunAsync(CodeReviewRun run, string? taskName, AppUser user, IReadOnlyList<ReviewRepo> repos, McpSession session, Func<string, Task> step, CancellationToken ct)
+    public async Task<List<string>> RunAsync(CodeReviewRun run, string? taskName, AppUser user, IReadOnlyList<ReviewRepo> repos, McpSession session, bool scoped, ReviewSkills skills, Func<string, Task> step, CancellationToken ct)
     {
         var period = ReviewPeriod.Read(run.Period) ?? new ReviewPeriod();
         var (since, until) = period.At(run.CreatedAt);
@@ -36,7 +36,7 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
             await step($"Reading the history of {CodeReviewRuns.Name(r)}");
             try
             {
-                logs.Add(await LogAsync(r, period, since, until, session, ct));
+                logs.Add(await LogAsync(r, period, since, until, session, scoped, ct));
             }
             catch (ReviewException ex)
             {
@@ -47,6 +47,9 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
         {
             throw new ReviewException(failed.Count == 1 ? failed[0] : "No repository's history could be read. " + string.Join(" ", failed));
         }
+        // The commits the boundaries were, beside them: a tag may move.
+        var from = logs.Where(l => l.FromCommit is not null).GroupBy(l => (l.Repo, l.Commit, l.Range)).ToDictionary(g => g.Key, g => g.First().FromCommit);
+        run.Repos = ReviewRepo.Write(ReviewRepo.Read(run.Repos).Select(r => r.From is not null && from.TryGetValue((CodeReviewRuns.ProjectOf(r), r.Commit, Since(r.From)), out var at) ? r with { FromCommit = at } : r));
 
         var together = run.Mode == CodeReviewTask.Together;
         var authors = ChangeFacts.Authors(logs, together);
@@ -61,17 +64,21 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
         foreach (var log in logs)
         {
             await step($"Writing what changed in {log.Repo}");
-            var (points, problem) = await model.ChangesAsync(log, ct);
+            var own = skills.Within(await skills.ForAsync(repos.First(r => CodeReviewRuns.ProjectOf(r) == log.Repo && r.Ref == log.Ref), Asked(run.Prompt), step, ct), ReviewSkills.MostText, log.Repo);
+            var (points, problem) = await model.ChangesAsync(log, run.Prompt.Length == 0 && own.Count == 0 ? "" : "\n\nWrite it as the person asks; every point still cites its commits:\n" + SecurityReview.Said(run.Prompt, own), ct);
             repositories.Add(ChangeFacts.Repository(log) with { Changes = points, Problem = problem });
         }
 
         bool Off(Author a) => people.GetValueOrDefault(a.Email)?.CodeMetricsOffAt is not null;
         var assessed = authors.Where(a => !a.Bot && !Off(a) && a.Commits.Any(c => !c.Merge)).OrderByDescending(a => a.Commits.Count(c => !c.Merge)).ThenBy(a => a.Email, StringComparer.Ordinal).Take(MostAssessed).ToList();
+        var covered = Covered(logs, Words(period, since, until));
         var report = new ChangeReport { RunId = run.Id, UserId = user.Id, Since = since, Until = until, Counts = await access.MayAsync(user, Core.Access.Permissions.ReviewsAdmin, ct) };
         foreach (var author in authors)
         {
             var who = people.GetValueOrDefault(author.Email);
-            var facts = ChangeFacts.Person(author, await SessionsAsync(who, author, since, until, ct), since, until);
+            // Someone's sessions are counted over the period; where one of their repositories has a boundary of its own, by what its commits name.
+            var (first, last) = logs.Any(l => l.Bounded && author.Commits.Any(c => c.Repo == l.Repo)) ? (null, null) : (since, until);
+            var facts = ChangeFacts.Person(author, await SessionsAsync(who, author, first, last, ct), first, last);
             if (assessed.IndexOf(author) is >= 0 and var i)
             {
                 // Counted, not named: a step is shown wherever the run is.
@@ -87,12 +94,12 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
                 ReportId = report.Id, UserId = who?.Id, Repo = author.Repo, Name = Cut(author.Name, 200), Email = Cut(author.Email, 320), Content = JsonSerializer.Serialize(facts, ReportContent.Json),
             });
         }
-        report.Content = JsonSerializer.Serialize(new ReportContent { Period = Words(period, since, until), Mode = run.Mode, Repos = repositories, Notes = Notes(logs, left, failed) }, ReportContent.Json);
+        report.Content = JsonSerializer.Serialize(new ReportContent { Period = covered, Mode = run.Mode, Repos = repositories, Notes = Notes(logs, left, failed) }, ReportContent.Json);
         db.ChangeReports.Add(report);
         run.ReportId = report.Id;
         var (commits, by) = (repositories.Sum(r => r.Commits), authors.Where(a => !a.Bot).Select(a => a.Email).Distinct().Count());
         // No one by name: the run is shown where its report is not.
-        run.Summary = string.Create(CultureInfo.InvariantCulture, $"{Words(period, since, until)}: {commits} commit{(commits == 1 ? "" : "s")} by {by} {(by == 1 ? "person" : "people")} in {logs.Count} {(logs.Count == 1 ? "repository" : "repositories")}.");
+        run.Summary = string.Create(CultureInfo.InvariantCulture, $"{covered}: {commits} commit{(commits == 1 ? "" : "s")} by {by} {(by == 1 ? "person" : "people")} in {logs.Count} {(logs.Count == 1 ? "repository" : "repositories")}.");
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("code-review.report.write", taskName ?? "Change report", detail: $"run {run.Id}: {report.People.Count} entries about people in {string.Join(", ", logs.Select(l => l.Repo))}", actor: user);
         if (report.Counts)
@@ -113,10 +120,15 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
     [LoggerMessage(Level = LogLevel.Warning, Message = "The code metrics could not be worked out after change report run {Run}")]
     private static partial void NotMeasured(ILogger logger, Guid run, Exception e);
 
-    private static async Task<ChangeLog> LogAsync(ReviewRepo r, ReviewPeriod period, DateTimeOffset? since, DateTimeOffset? until, McpSession session, CancellationToken ct)
+    private static async Task<ChangeLog> LogAsync(ReviewRepo r, ReviewPeriod period, DateTimeOffset? since, DateTimeOffset? until, McpSession session, bool scoped, CancellationToken ct)
     {
         var args = new JsonObject { ["project"] = CodeReviewRuns.ProjectOf(r), ["ref"] = r.Commit, ["limit"] = MostCommits };
-        if (period.SinceRef is { } from)
+        // A repository's own boundary is all there is to it: the period's dates are for those without one.
+        if (r.From is not null)
+        {
+            (args["from"], since, until) = (CodeReviewRuns.RefArgument(r.FromKind, r.From, scoped), null, null);
+        }
+        else if (period.SinceRef is { } from)
         {
             args["from"] = from;
         }
@@ -129,11 +141,10 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
             args["until"] = Stamp(u);
         }
         var log = await SecurityReview.CallAsync(session, "commit_log", args, ct);
-        if (log["shallow"] is JsonValue v && v.TryGetValue<bool>(out var cut) && cut)
+        return ChangeHistory.Read(CodeReviewRuns.ProjectOf(r), log) with
         {
-            throw new ReviewException("Its host gave only part of its history.");
-        }
-        return ChangeHistory.Read(CodeReviewRuns.ProjectOf(r), log) with { Ref = r.Ref, Commit = r.Commit };
+            Ref = r.Ref, Commit = r.Commit, Bounded = r.From is not null, FromCommit = r.From is null ? null : log["from_sha"]?.ToString(), Range = r.From is { } own ? Since(own) : Words(period, since, until),
+        };
     }
 
     private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
@@ -193,15 +204,29 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
         return sb.ToString();
     }
 
+    /// <summary>What this kind of task is for, as the model that chooses its skills is told.</summary>
+    private static string Asked(string prompt) => $"A report of what changed in the repository over a period, from its commits, for people who did not follow it.{(prompt.Length > 0 ? " " + prompt : "")}";
+
+    private static string Since(string from) => $"Since {from}";
+
+    /// <summary>What a report covers, in a line: its period, and that some repositories, or all, are counted from their own tag or commit.</summary>
+    private static string Covered(List<ChangeLog> logs, string period)
+    {
+        var own = logs.Count(l => l.Bounded);
+        return own == 0 ? period : logs.Count == 1 ? logs[0].Range
+            : own == logs.Count ? "Each repository since its own tag or commit"
+            : string.Create(CultureInfo.InvariantCulture, $"{period}; {own} of {logs.Count} repositories since a tag or commit of their own");
+    }
+
     public static string Words(ReviewPeriod period, DateTimeOffset? since, DateTimeOffset? until) =>
-        period.SinceRef is { } from ? $"Since {from}"
+        period.SinceRef is { } from ? Since(from)
         : string.Create(CultureInfo.InvariantCulture, $"{since!.Value.UtcDateTime:yyyy-MM-dd HH:mm} to {until!.Value.UtcDateTime:yyyy-MM-dd HH:mm} UTC");
 
     private static List<string> Notes(IReadOnlyList<ChangeLog> logs, int restricted, IReadOnlyList<string> failed)
     {
         var notes = new List<string>();
-        notes.AddRange(logs.Where(l => l.More > 0).Select(l => string.Create(CultureInfo.InvariantCulture, $"{l.Repo} has {l.Total} commits in the period: the newest {l.Commits.Count} are read, the other {l.More} are in no number here.")));
-        notes.AddRange(logs.Where(l => l.Total == 0).Select(l => $"{l.Repo} has no commits in the period."));
+        notes.AddRange(logs.Where(l => l.More > 0).Select(l => string.Create(CultureInfo.InvariantCulture, $"{l.Repo} has {l.Total} commits there ({l.Range}): the newest {l.Commits.Count} are read, the other {l.More} are in no number here.")));
+        notes.AddRange(logs.Where(l => l.Total == 0).Select(l => $"{l.Repo} has no commits there ({l.Range})."));
         if (restricted > 0)
         {
             notes.Add(restricted == 1 ? "One author is left out: the processing of their data is restricted. Their commits are in the repositories' totals alone."

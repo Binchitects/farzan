@@ -42,10 +42,10 @@ public static class ChangeReportWriter
         {
             sb.Append(N($"\n> {note.ReplaceLineEndings(" ")}\n"));
         }
-        sb.Append("\n## Repositories\n\n| Repository | Ref | Commit | Commits | Merges | People | Files | Lines added | Lines deleted | Generated lines | By Code Arena |\n| --- | --- | --- | --: | --: | --: | --: | --: | --: | --: | --: |\n");
+        sb.Append("\n## Repositories\n\n| Repository | Covers | Ref | Commit | Commits | Merges | People | Files | Lines added | Lines deleted | Generated lines | By Code Arena |\n| --- | --- | --- | --- | --: | --: | --: | --: | --: | --: | --: | --: |\n");
         foreach (var r in report.Content.Repos)
         {
-            sb.Append(N($"| {Cell(r.Name)} | {Cell(r.Ref ?? "the default branch")} | {r.Commit} | {r.Commits} | {r.Merges} | {r.Authors} | {r.Files} | {r.Added} | {r.Deleted} | {r.Generated} | {r.CodeArena} |\n"));
+            sb.Append(N($"| {Cell(r.Name)} | {Cell(r.Range)}{(r.FromCommit is { } own ? $" ({Cited([own])})" : "")} | {Cell(r.Ref ?? "the default branch")} | {r.Commit} | {r.Commits} | {r.Merges} | {r.Authors} | {r.Files} | {r.Added} | {r.Deleted} | {r.Generated} | {r.CodeArena} |\n"));
         }
         foreach (var r in report.Content.Repos)
         {
@@ -56,7 +56,7 @@ public static class ChangeReportWriter
             }
             if (r.Changes.Count == 0)
             {
-                sb.Append(N($"{r.Problem ?? "No commits in the period."}\n"));
+                sb.Append(N($"{r.Problem ?? "No commits there."}\n"));
             }
         }
         sb.Append("\n## People\n\n| Name | Address | Repository | Commits | Days | Files | Lines added | Lines deleted | Estimated hours | By Code Arena |\n| --- | --- | --- | --: | --: | --: | --: | --: | --: | --: |\n");
@@ -136,17 +136,17 @@ public static class ChangeReportWriter
     public static string Csv(ReadReport report)
     {
         static string T(string? s) => Operations.OperationsEndpoints.Csv(s);
-        var csv = new StringBuilder("kind,repository,name,email,commits,merges,days,files,lines_added,lines_deleted,lines_generated,code_commits,with_tests,code_arena_commits,estimated_hours,estimate_basis,");
+        var csv = new StringBuilder("kind,repository,covers,ref,commit,name,email,commits,merges,days,files,lines_added,lines_deleted,lines_generated,code_commits,with_tests,code_arena_commits,estimated_hours,estimate_basis,");
         csv.AppendJoin(',', ChangeAssessor.Rubric.Select(r => $"{r.Name}_score,{r.Name}_commits")).Append(",skills,assessment_basis,languages,parts\n");
         foreach (var r in report.Content.Repos)
         {
-            csv.Append(N($"repository,{T(r.Name)},,,{r.Commits},{r.Merges},,{r.Files},{r.Added},{r.Deleted},{r.Generated},,,{r.CodeArena},,,"))
+            csv.Append(N($"repository,{T(r.Name)},{T(r.Range)},{T(r.Ref)},{r.Commit},,,{r.Commits},{r.Merges},,{r.Files},{r.Added},{r.Deleted},{r.Generated},,,{r.CodeArena},,,"))
                 .AppendJoin(',', ChangeAssessor.Rubric.Select(_ => ",")).Append(N($",,,{T(string.Join("; ", r.Languages.Select(l => l.Name)))},\n"));
         }
         foreach (var p in report.People)
         {
             var (f, a) = (p.Facts, p.Facts.Assessment);
-            csv.Append(N($"{(f.Bot ? "automation" : "person")},{T(p.Repo ?? string.Join("; ", f.Repos))},{T(p.Name)},{T(p.Email)},{f.Commits},{f.Merges},{f.Days},{f.Files},{f.Added},{f.Deleted},{f.Generated},{f.CodeCommits},{f.WithTests},{f.CodeArena.Commits},{f.Time?.Hours},{T(f.Time is { } t ? "estimate: " + t.Basis : "")},"))
+            csv.Append(N($"{(f.Bot ? "automation" : "person")},{T(p.Repo ?? string.Join("; ", f.Repos))},,,,{T(p.Name)},{T(p.Email)},{f.Commits},{f.Merges},{f.Days},{f.Files},{f.Added},{f.Deleted},{f.Generated},{f.CodeCommits},{f.WithTests},{f.CodeArena.Commits},{f.Time?.Hours},{T(f.Time is { } t ? "estimate: " + t.Basis : "")},"))
                 .AppendJoin(',', ChangeAssessor.Rubric.Select(r => a?.Quality.FirstOrDefault(j => j.Name == r.Name) is { } j ? N($"{j.Score},{T(string.Join(" ", j.Commits))}") : ","))
                 .Append(N($",{T(string.Join("; ", a?.Skills.Select(s => N($"{s.Name} {s.Score} ({string.Join(" ", s.Commits.Select(c => c[..Math.Min(12, c.Length)]))})")) ?? []))},{T(a?.Basis ?? a?.Problem)},{T(string.Join("; ", f.Languages.Select(l => l.Name)))},{T(string.Join("; ", f.Areas.Select(x => x.Name)))}\n"));
         }

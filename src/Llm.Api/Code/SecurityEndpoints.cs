@@ -15,28 +15,22 @@ using Microsoft.EntityFrameworkCore;
 using Branding;
 namespace Llm.Api.Code;
 
-public sealed record NewSecurityScan(string Project, string? Ref = null);
-
 /// <summary>A finding's state: open, fixed, accepted (with why and until when) or wrong (with why).</summary>
 public sealed record SecurityFindingChange(string State, string? Why = null, DateTimeOffset? Until = null);
 
 /// <summary>
-/// Security reviews of a repository at a ref (Code review): started by a person who may run reviews, read as them
-/// through core-intel (read-only), seen by them and by reviews admins; each finding fixed, accepted as a risk (why and until
-/// when) or marked wrong.
+/// The security review of one repository of a run (Code review): seen by its person and by reviews admins; each finding
+/// fixed, accepted as a risk (why and until when) or marked wrong.
 /// </summary>
 public static class SecurityEndpoints
 {
     public static void MapSecurityScans(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/code/code-review").RequireFeature("code-studio").PersonOnly();
-        g.MapGet("", ListAsync);
-        g.MapPost("", StartAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapGet("/{id:guid}", GetAsync);
         g.MapGet("/{id:guid}/sbom", SbomAsync);
         g.MapGet("/{id:guid}/sarif", SarifAsync);
         g.MapPut("/{id:guid}/findings/{findingId:guid}", DecideAsync);
-        g.MapDelete("/{id:guid}", DeleteAsync);
     }
 
     private static async Task<AppUser> Me(ClaimsPrincipal p, UserManager<AppUser> users) => (await users.GetUserAsync(p))!;
@@ -47,22 +41,6 @@ public static class SecurityEndpoints
         sbom = s.Sbom is not null, scanners = s.Scanners is { } json ? JsonNode.Parse(json) : null,
     };
 
-    /// <summary>The person's security reviews (a reviews admin sees everyone's), newest first, with their open findings by severity.</summary>
-    private static async Task<IResult> ListAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        var all = await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct);
-        var list = await db.SecurityScans.AsNoTracking().Where(s => all || s.UserId == me.Id).OrderByDescending(s => s.CreatedAt).Take(200).ToListAsync(ct);
-        var ids = list.Select(s => s.Id).ToList();
-        var open = await db.SecurityFindings.AsNoTracking().Where(f => ids.Contains(f.ScanId) && f.Verified != false && f.State == SecurityFinding.Open)
-            .GroupBy(f => new { f.ScanId, f.Severity }).Select(x => new { x.Key.ScanId, x.Key.Severity, n = x.Count() }).ToListAsync(ct);
-        return Results.Ok(list.Select(s => new
-        {
-            scan = Brief(s), mine = s.UserId == me.Id,
-            open = open.Where(o => o.ScanId == s.Id).ToDictionary(o => o.Severity, o => o.n),
-        }));
-    }
-
     private static async Task<SecurityScan?> SeenAsync(AppDbContext db, AccessService access, AppUser me, Guid id, CancellationToken ct)
     {
         var s = await db.SecurityScans.Include(x => x.Findings).SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -71,37 +49,6 @@ public static class SecurityEndpoints
             return null;
         }
         return s.UserId == me.Id || await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct) ? s : null;
-    }
-
-    private static async Task<IResult> StartAsync(NewSecurityScan body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CoreIntelMcp coreIntel, SecurityReview engine,
-        Audit audit, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        if (!coreIntel.Enabled)
-        {
-            return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for security reviews.");
-        }
-        var project = (body.Project ?? "").Trim().Trim('/');
-        if (project.Length is 0 or > 500)
-        {
-            return AuthEndpoints.Problem(400, "project", "Name the project by its path, as group/project.");
-        }
-        var reference = string.IsNullOrWhiteSpace(body.Ref) ? null : body.Ref.Trim();
-        if (reference is { Length: > 300 })
-        {
-            return AuthEndpoints.Problem(400, "ref", "300 characters at most.");
-        }
-        // A review of several repositories runs its own one at a time: not counted here.
-        if (await db.SecurityScans.CountAsync(s => s.UserId == me.Id && s.BatchId == null && (s.Status == SecurityScan.Queued || s.Status == SecurityScan.Running), ct) >= 2)
-        {
-            return AuthEndpoints.Problem(429, "busy", "Two of your security reviews are running: wait for one to end.");
-        }
-        var scan = new SecurityScan { UserId = me.Id, Project = project, Ref = reference };
-        db.SecurityScans.Add(scan);
-        await db.SaveChangesAsync(ct);
-        engine.Start(scan.Id);
-        await audit.WriteAsync("code-review.start", project + (reference is null ? "" : $"@{reference}"));
-        return Results.Accepted($"/api/code/code-review/{scan.Id}", new { scan.Id });
     }
 
     private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
@@ -120,7 +67,8 @@ public static class SecurityEndpoints
         var now = s.Findings.Where(f => f.Verified != false).Select(SecurityReview.Sameness).ToHashSet(StringComparer.Ordinal);
         return Results.Ok(new
         {
-            scan = Brief(s), s.Summary, s.Model, s.PromptTokens, s.CompletionTokens, by, mine = s.UserId == me.Id, s.BatchId,
+            scan = Brief(s), s.Summary, s.Model, s.PromptTokens, s.CompletionTokens, by, mine = s.UserId == me.Id,
+            runId = await db.CodeReviewRuns.AsNoTracking().Where(r => r.BatchId != null && r.BatchId == s.BatchId).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct),
             previous = previous is null ? null : new
             {
                 previous.Id, previous.CreatedAt, previous.Commit,
@@ -257,11 +205,5 @@ public static class SecurityEndpoints
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync($"security.finding.{body.State}", $"{s.Project}:{finding.Path}:{finding.Line}", detail: $"{finding.Cwe} {why}".Trim());
         return Results.NoContent();
-    }
-
-    private static async Task<IResult> DeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        return await db.SecurityScans.Where(s => s.Id == id && s.UserId == me.Id).ExecuteDeleteAsync(ct) == 0 ? Results.NotFound() : Results.NoContent();
     }
 }

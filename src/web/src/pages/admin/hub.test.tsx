@@ -14,7 +14,10 @@ describe('pages of tabs, and the pages that moved', () => {
     ['/admin/explore', '/admin/code/explore', ''],
     ['/security', '/code-review', ''],
     ['/security/scans/s1?by=model', '/code-review/scans/s1', '?by=model'],
-    ['/security/batches/b1', '/code-review/batches/b1', ''],
+    ['/security/batches/b1', '/code-review/runs/b1', ''],
+    ['/code-review/batches/b1', '/code-review/runs/b1', ''],
+    ['/code/security', '/code-review', ''],
+    ['/code-review/runs', '/code-review', ''],
     ['/code/security/s1', '/code-review/scans/s1', ''],
   ])('%s opens at its new address', async (from, to, search) => {
     fakeApi(admin)

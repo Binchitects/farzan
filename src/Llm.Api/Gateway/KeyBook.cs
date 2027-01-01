@@ -80,7 +80,7 @@ public sealed class KeyBook
                            select new
                            {
                                Key = k, User = u,
-                               Run = db.CodeReviewRuns.Where(r => r.Id == k.RunId).Select(r => db.CodeReviewTasks.Where(t => t.Id == r.TaskId).Select(t => t.Name).FirstOrDefault()).FirstOrDefault(),
+                               Run = db.CodeReviewRuns.Where(r => r.Id == k.RunId).Select(r => r.Title).FirstOrDefault(),
                            })
             .FirstOrDefaultAsync(ct);
         var models = found is null ? [] : await scope.ServiceProvider.GetRequiredService<Models.KeyAccess>().ListForAsync(found.User, ct);

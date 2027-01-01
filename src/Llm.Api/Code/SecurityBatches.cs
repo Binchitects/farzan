@@ -1,23 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 using System.Globalization;
-using System.Security.Claims;
 using System.Text;
-using Llm.Api.Access;
-using Llm.Api.Chat;
-using Llm.Api.Endpoints;
-using Llm.Api.Identity;
 using Llm.Core.Code;
-using Llm.Core.Data;
-using Llm.Core.Identity;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 
-using Branding;
 namespace Llm.Api.Code;
-
-/// <summary>A review of several repositories: their paths (2 to <see cref="SecurityBatches.MostRepositories"/>), one ref for all or none, and whether to look across them.</summary>
-public sealed record NewSecurityBatch(string[]? Projects = null, string? Ref = null, bool Cross = true, string? Title = null, bool All = false);
 
 /// <summary>A weakness (CWE) found in more than one of the repositories: a cause they share.</summary>
 public sealed record SharedWeakness(string Cwe, string Title, string Worst, int Findings, IReadOnlyList<string> Repositories);
@@ -148,152 +135,10 @@ public static class SecurityCross
     private static string Cut(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 }
 
-/// <summary>
-/// Security reviews of several repositories at once (Code review → Several repositories): started by a person who may
-/// run reviews, each repository read as them through core-intel; seen by them and by reviews admins.
-/// </summary>
+/// <summary>The security review of a run's repositories, taken together.</summary>
 public static class SecurityBatches
 {
     public const int MostRepositories = 20;
-
-    public static void MapSecurityBatches(this IEndpointRouteBuilder app)
-    {
-        var g = app.MapGroup("/api/code/code-review/batches").RequireFeature("code-studio").PersonOnly();
-        g.MapGet("", ListAsync);
-        g.MapPost("", StartAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
-        g.MapGet("/{id:guid}", GetAsync);
-        g.MapGet("/{id:guid}/findings.csv", CsvAsync);
-        g.MapDelete("/{id:guid}", DeleteAsync);
-    }
-
-    private static async Task<AppUser> Me(ClaimsPrincipal p, UserManager<AppUser> users) => (await users.GetUserAsync(p))!;
-
-    private static object Brief(SecurityBatch b) => new { b.Id, b.Title, b.Ref, b.Cross, b.Status, b.Step, b.Model, b.PromptTokens, b.CompletionTokens, b.Error, b.CreatedAt, b.FinishedAt };
-
-    private static async Task<IResult> ListAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        var all = await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct);
-        var list = await db.SecurityBatches.AsNoTracking().Where(b => all || b.UserId == me.Id).OrderByDescending(b => b.CreatedAt).Take(100).ToListAsync(ct);
-        var ids = list.Select(b => b.Id).ToList();
-        var scans = await db.SecurityScans.AsNoTracking().Where(s => s.BatchId != null && ids.Contains(s.BatchId.Value))
-            .Select(s => new { s.BatchId, s.Id, s.Project, s.Status }).ToListAsync(ct);
-        var scanIds = scans.Select(s => s.Id).ToList();
-        var open = await db.SecurityFindings.AsNoTracking().Where(f => scanIds.Contains(f.ScanId) && f.Verified != false && f.State == SecurityFinding.Open)
-            .GroupBy(f => new { f.ScanId, f.Severity }).Select(x => new { x.Key.ScanId, x.Key.Severity, n = x.Count() }).ToListAsync(ct);
-        return Results.Ok(list.Select(b =>
-        {
-            var mine = scans.Where(s => s.BatchId == b.Id).ToList();
-            var theirs = mine.Select(s => s.Id).ToHashSet();
-            return new
-            {
-                batch = Brief(b), mine = b.UserId == me.Id, repositories = mine.Select(s => s.Project).Order(StringComparer.Ordinal), done = mine.Count(s => s.Status is SecurityScan.Done or SecurityScan.Stopped),
-                open = open.Where(o => theirs.Contains(o.ScanId)).GroupBy(o => o.Severity).ToDictionary(g => g.Key, g => g.Sum(x => x.n)),
-            };
-        }));
-    }
-
-    private static async Task<IResult> StartAsync(NewSecurityBatch body, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, CoreIntelMcp coreIntel, SecurityReview engine,
-        Audit audit, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        if (!coreIntel.Enabled)
-        {
-            return AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for security reviews.");
-        }
-        List<string> projects;
-        if (body.All)
-        {
-            var (mine, problem) = await MyRepositories.AllAsync(coreIntel, me, MostRepositories, ct);
-            if (mine is null)
-            {
-                return AuthEndpoints.Problem(400, "projects", problem!);
-            }
-            projects = mine;
-        }
-        else
-        {
-            projects = (body.Projects ?? []).Select(x => (x ?? "").Trim().Trim('/')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (projects.Count < 2 || projects.Count > MostRepositories)
-            {
-                return AuthEndpoints.Problem(400, "projects", $"Name 2 to {MostRepositories} repositories, each by its path (group/project).");
-            }
-            if (projects.Any(x => x.Length > 500))
-            {
-                return AuthEndpoints.Problem(400, "projects", "A repository's path has at most 500 characters.");
-            }
-        }
-        var reference = string.IsNullOrWhiteSpace(body.Ref) ? null : body.Ref.Trim();
-        if (reference is { Length: > 300 } || body.Title is { Length: > 200 })
-        {
-            return AuthEndpoints.Problem(400, "ref", "A ref has at most 300 characters, a title 200.");
-        }
-        if (await db.SecurityBatches.AnyAsync(b => b.UserId == me.Id && (b.Status == SecurityBatch.Queued || b.Status == SecurityBatch.Running), ct))
-        {
-            return AuthEndpoints.Problem(429, "busy", "A review of several repositories of yours is running: wait for it to end.");
-        }
-        var batch = new SecurityBatch { UserId = me.Id, Ref = reference, Cross = body.Cross, Title = string.IsNullOrWhiteSpace(body.Title) ? null : body.Title.Trim() };
-        db.SecurityBatches.Add(batch);
-        var at = DateTimeOffset.UtcNow;
-        // In the order asked: the batch reviews them one after the other.
-        db.SecurityScans.AddRange(projects.Select((x, i) => new SecurityScan { UserId = me.Id, Project = x, Ref = reference, BatchId = batch.Id, CreatedAt = at.AddMilliseconds(i) }));
-        await db.SaveChangesAsync(ct);
-        engine.StartBatch(batch.Id);
-        await audit.WriteAsync("code-review.start", $"{projects.Count} repositories{(body.All ? " (all of theirs)" : "")}: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
-        return Results.Accepted($"/api/code/code-review/batches/{batch.Id}", new { batch.Id });
-    }
-
-    private static async Task<(SecurityBatch Batch, List<SecurityScan> Scans)?> SeenAsync(AppDbContext db, AccessService access, AppUser me, Guid id, CancellationToken ct)
-    {
-        if (await db.SecurityBatches.AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, ct) is not { } b)
-        {
-            return null;
-        }
-        if (b.UserId != me.Id && !await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct))
-        {
-            return null;
-        }
-        var scans = await db.SecurityScans.AsNoTracking().Include(s => s.Findings).Where(s => s.BatchId == id).OrderBy(s => s.CreatedAt).ToListAsync(ct);
-        return (b, scans);
-    }
-
-    private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        if (await SeenAsync(db, access, me, id, ct) is not var (b, scans))
-        {
-            return Results.NotFound();
-        }
-        // One that stopped early has what it found until then.
-        var done = scans.Where(s => s.Status is SecurityScan.Done or SecurityScan.Stopped).ToList();
-        var across = SecurityCross.Of(done);
-        var by = await db.Users.AsNoTracking().Where(u => u.Id == b.UserId).Select(u => u.DisplayName == "" ? u.UserName : u.DisplayName).SingleOrDefaultAsync(ct);
-        return Results.Ok(new
-        {
-            batch = Brief(b), b.Report, by, mine = b.UserId == me.Id,
-            scans = scans.Select(s => new
-            {
-                s.Id, s.Project, s.Ref, s.Commit, s.Status, s.Step, s.Error, s.CreatedAt, s.FinishedAt,
-                open = s.Findings.Where(f => f.Verified != false && f.State == SecurityFinding.Open).GroupBy(f => f.Severity).ToDictionary(g => g.Key, g => g.Count()),
-            }),
-            across.Weaknesses, across.Packages, across.WithSecrets,
-            findings = done.SelectMany(s => s.Findings.Where(SecurityCross.Counts).Select(f => new
-            {
-                scanId = s.Id, s.Project, f.Id, f.Kind, f.Path, f.Line, f.Cwe, f.CweTitle, f.Severity, f.Title, f.Exploited, f.State, f.FoundBy, f.Source,
-            })).OrderBy(f => SecurityCross.Rank(f.Severity)).ThenByDescending(f => f.Exploited).ThenBy(f => f.Project, StringComparer.Ordinal).ThenBy(f => f.Path, StringComparer.Ordinal).Take(2000),
-        });
-    }
-
-    /// <summary>Every repository's findings in one CSV, the worst first.</summary>
-    private static async Task<IResult> CsvAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        if (await SeenAsync(db, access, me, id, ct) is not var (_, scans))
-        {
-            return Results.NotFound();
-        }
-        return Results.File(Encoding.UTF8.GetBytes(Csv(scans)), "text/csv; charset=utf-8", $"security-review-{id.ToString()[..8]}.csv");
-    }
 
     /// <summary>The findings of these reviews as CSV, the worst first: no finding refuted or marked wrong.</summary>
     internal static string Csv(IEnumerable<SecurityScan> scans)
@@ -309,23 +154,5 @@ public static class SecurityBatches
             }).Append('\n');
         }
         return csv.ToString();
-    }
-
-    private static async Task<IResult> DeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Audit audit, CancellationToken ct)
-    {
-        var me = await Me(p, users);
-        if (await db.SecurityBatches.SingleOrDefaultAsync(b => b.Id == id, ct) is not { } b || (b.UserId != me.Id && !await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct)))
-        {
-            return Results.NotFound();
-        }
-        if (b.Status is SecurityBatch.Queued or SecurityBatch.Running)
-        {
-            return AuthEndpoints.Problem(409, "running", "It is running: delete it once it ends.");
-        }
-        // Its repositories' reviews go with it (the foreign key cascades).
-        db.SecurityBatches.Remove(b);
-        await db.SaveChangesAsync(ct);
-        await audit.WriteAsync("code-review.delete", $"several repositories {id}");
-        return Results.NoContent();
     }
 }

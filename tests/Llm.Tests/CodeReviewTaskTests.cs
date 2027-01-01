@@ -13,9 +13,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Llm.Tests;
 
 /// <summary>
-/// Code review tasks: what one may be (its repositories' refs and addresses, its schedule), its runs as whoever runs it,
+/// Code review tasks: what one may be (its repositories and their refs), its runs as whoever runs it,
 /// each repository read at the commit its ref was when the run started, together or each by itself, the custom preset's
-/// prompt, skills and packs, the schedule claimed once, and who sees what.
+/// prompt, skills and packs, and who sees what.
 /// </summary>
 [Collection(nameof(AppCollection))]
 public sealed class CodeReviewTaskTests(AppFixture app)
@@ -107,7 +107,7 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         var (shop, pay, web) = ($"g/shop-{tag}", $"g/pay-{tag}", $"g/web-{tag}");
         var task = await MadeAsync(me, new
         {
-            name = "Payments nightly", preset = "security", mode = "together", defaultRef = "develop",
+            name = "Payments", preset = "security", mode = "together", defaultRef = "develop",
             repos = new[] { Repo(shop, "branch", "release/3"), Repo(pay, "tag", "v1.2"), Repo(web) },
         });
 
@@ -160,61 +160,6 @@ public sealed class CodeReviewTaskTests(AppFixture app)
     }
 
     [Fact]
-    [Trait("Control", "VUL-01")]
-    public async Task A_repository_without_a_mirror_is_copied_for_the_run_with_the_persons_own_token_and_removed_after()
-    {
-        CoreIntel();
-        // A linked account's token is kept encrypted, so this app has a key.
-        await using var f = app.Create(app.ConnectionStringFor("copies_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
-            new Dictionary<string, string?> { ["Auth:DataKey"] = "a-data-key-for-copy-tests" });
-        var (me, name, mine) = await PersonAsync(await AdminAsync(f), f);
-        var tag = Guid.NewGuid().ToString("N")[..6];
-        var (address, hub, gone) = ($"https://git.example.com/a/{tag}", $"github:octo/{tag}", $"https://git.example.com/gone/{tag}");
-        app.CoreIntel.Copy = (project, at) => project.Contains("/gone/", StringComparison.Ordinal) ? null : JsonSerializer.Serialize(new { project, @ref = at ?? "trunk", sha = Sha(project, at), shallow = true });
-        await StatusAssert.Is(HttpStatusCode.OK, await me.Http.PutAsJsonAsync(new Uri("/api/account/code-hosts/github", UriKind.Relative), new { token = FakeCoreIntel.GoodGitHubToken }));
-        var task = await MadeAsync(me, new { name = "Copies", repos = new[] { Repo(address, "tag", "v2", "url"), Repo($"octo/{tag}", host: "github"), Repo(gone, host: "url") } });
-        var ended = await RanAsync(me, task, f);
-        var run = ended.GetProperty("run");
-        Assert.Equal("done", run.GetProperty("status").GetString());
-        Assert.Contains($"{gone} ({gone} is not a repository that is there)", run.GetProperty("error").GetString(), StringComparison.Ordinal);
-
-        // Copied at its ref by its full name, as the person and with their token; every read is of the commit that was.
-        List<(string Method, string? Email, string Project, string? Ref, string? GitHubToken, bool History)> Copies() => [.. app.CoreIntel.Copies.Where(c => c.Project.Contains(tag, StringComparison.Ordinal))];
-        Assert.Equal([("POST", address, "refs/tags/v2"), ("POST", hub, null), ("POST", gone, null)], Copies().Where(c => c.Method == "POST").Select(c => (c.Method, c.Project, c.Ref)));
-        Assert.All(Copies(), c => Assert.Equal($"{name}@example.test", c.Email));
-        Assert.All(Copies().Where(c => c.Method == "POST"), c => Assert.Equal(FakeCoreIntel.GoodGitHubToken, c.GitHubToken));
-        Assert.All(Asked(address), a => Assert.Equal(Sha(address, "refs/tags/v2"), a.Ref));
-        Assert.All(Asked(hub), a => Assert.Equal(Sha(hub, null), a.Ref));
-        Assert.NotEmpty(Asked(hub));
-        Assert.Equal(("branch", "trunk"), (run.GetProperty("repos")[1].GetProperty("refKind").GetString(), run.GetProperty("repos")[1].GetProperty("ref").GetString()));
-        // Each removed once the run ended, the one that could not be made too.
-        Assert.Equal(new[] { address, hub, gone }.Order(StringComparer.Ordinal), Copies().Where(c => c.Method == "DELETE").Select(c => c.Project).Order(StringComparer.Ordinal));
-
-        // A run that fails removes its copies as well: nothing of the repositories stays for it.
-        app.CoreIntel.Handlers["files_at"] = _ => throw new InvalidOperationException("core-intel went away");
-        app.CoreIntel.Copies.Clear();
-        var custom = await MadeAsync(me, new { name = "Fails", preset = "custom", prompt = "Look", repos = new[] { Repo(address, host: "url") } });
-        Assert.Equal("failed", (await RanAsync(me, custom, f)).GetProperty("run").GetProperty("status").GetString());
-        Assert.Equal(["POST", "DELETE"], Copies().Select(c => c.Method));
-        CoreIntel();
-
-        // In a scope nothing is copied: it holds none of these.
-        var scopeId = Guid.NewGuid();
-        await using (var scope = f.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Scopes.Add(new Scope { Id = scopeId, Key = "cp-" + tag, Name = "Product" });
-            db.ScopeMembers.Add(new ScopeMember { ScopeId = scopeId, Kind = ScopeMember.Person, PrincipalId = mine, Role = ScopeMember.Read });
-            await db.SaveChangesAsync();
-        }
-        app.CoreIntel.Copies.Clear();
-        app.CoreIntel.Unreadable[address] = true;
-        var scoped = await MadeAsync(me, new { name = "Scoped", scopeId, repos = new[] { Repo(address, host: "url") } });
-        Assert.Equal("failed", (await RanAsync(me, scoped, f)).GetProperty("run").GetProperty("status").GetString());
-        Assert.Empty(Copies());
-    }
-
-    [Fact]
     public async Task One_repository_that_cannot_be_read_is_said_and_the_others_are_reviewed()
     {
         CoreIntel();
@@ -255,7 +200,7 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         }
         object Body(string mode) => new
         {
-            name = "Retries", preset = "custom", mode, prompt = $"Find retries without a limit ({tag}).", skillIds = new[] { skill }, packIds = new[] { pack }, scopeId, repos = new[] { Repo($"g/a-{tag}", "branch", "main"), Repo($"g/b-{tag}") },
+            name = "Retries", preset = "custom", mode, prompt = $"Find retries without a limit ({tag}).", skillIds = new[] { skill }, packIds = new[] { pack }, scopeId, skillMode = "fixed", repos = new[] { Repo($"g/a-{tag}", "branch", "main"), Repo($"g/b-{tag}") },
         };
         var task = await MadeAsync(me, Body("together"));
         var ended = await RanAsync(me, task);
@@ -291,6 +236,158 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         Assert.Equal(6, Questions().Count);
     }
 
+    private static async Task<Guid> SkillAsync(TestBrowser b, string name, string description, string instructions, bool autoUse = true)
+    {
+        var res = await b.PostAsync("/api/skills", new { name, title = name.ToUpperInvariant(), description, instructions, autoUse });
+        await StatusAssert.Is(HttpStatusCode.Created, res);
+        return (await b.JsonAsync(res)).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task The_model_chooses_skills_for_each_repository_from_all_the_person_may_use_and_reads_only_those()
+    {
+        CoreIntel();
+        await using var f = app.Create(app.ConnectionStringFor("skills_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway());
+        var (me, _, _) = await PersonAsync(await AdminAsync(f), f);
+        var pinned = await SkillAsync(me, "house-rules", "The rules of the house", "HOUSE: every method has a comment.");
+        await SkillAsync(me, "retries", "Judging retries and time limits", "RETRIES: look for the limit of each.");
+        await SkillAsync(me, "by-hand", "Only by its name", "BYHAND", autoUse: false);
+        await SkillAsync(me, "needs", "Takes a parameter", "NEEDS {{file}}");
+        for (var i = 0; i < 60; i++)
+        {
+            await SkillAsync(me, $"filler-{i}", $"For subject number {i}", $"FILLER{i}");
+        }
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (a, b) = ($"g/a-{tag}", $"g/b-{tag}");
+        var chosen = new List<string>();
+        app.Model.Answers[ReviewSkills.ChoosePrompt] = q =>
+        {
+            chosen.Add(q);
+            // In a fence, as models write it; a name twice, one nobody has, and one that was not offered.
+            return q.Contains(a, StringComparison.Ordinal) ? """
+                ```json
+                {"skills": [{"name": "/Retries", "why": "It asks for\nretries."}, {"name": "made-up", "why": "?"}, {"name": "needs"}, {"name": "retries"}]}
+                ```
+                """ : "I would take retries.";
+        };
+        try
+        {
+            var task = await MadeAsync(me, new { name = "Smart", preset = "custom", prompt = $"Find retries without a limit ({tag}).", skillIds = new[] { pinned }, repos = new[] { Repo(a), Repo(b) } });
+            var ended = await RanAsync(me, task, f);
+            Assert.True(ended.GetProperty("run").GetProperty("status").GetString() == "done", ended.GetProperty("run").GetProperty("error").ToString());
+
+            // Each repository once, with what is asked, what it is, and every skill that may be chosen by name alone: no cap, no text of any.
+            Assert.Equal(2, chosen.Count);
+            Assert.All(chosen, q => Assert.Contains($"without a limit ({tag})", q, StringComparison.Ordinal));
+            Assert.Contains("csharp (2)", chosen[0], StringComparison.Ordinal);
+            Assert.Contains("- retries: Judging retries and time limits", chosen[0], StringComparison.Ordinal);
+            Assert.Contains("- filler-59:", chosen[0], StringComparison.Ordinal);
+            Assert.All(new[] { "by-hand", "- needs", "house-rules", "RETRIES:", "FILLER1" }, no => Assert.DoesNotContain(no, chosen[0], StringComparison.Ordinal));
+
+            // The review of the first has the pinned one and the chosen one in full; the second's the pinned one alone.
+            List<string> Questions(string project) => [.. app.Model.Requests.Where(r => r.Body["messages"]![0]!["content"]!.ToString() != ReviewSkills.ChoosePrompt).Select(r => r.Body["messages"]!.AsArray()[^1]!["content"]!.ToString())
+                .Where(q => q.Contains($"The repository is {project}", StringComparison.Ordinal))];
+            Assert.Contains("HOUSE:", Assert.Single(Questions(a)), StringComparison.Ordinal);
+            Assert.Contains("RETRIES:", Questions(a)[0], StringComparison.Ordinal);
+            Assert.DoesNotContain("FILLER", Questions(a)[0], StringComparison.Ordinal);
+            Assert.Contains("HOUSE:", Assert.Single(Questions(b)), StringComparison.Ordinal);
+            Assert.DoesNotContain("RETRIES:", Questions(b)[0], StringComparison.Ordinal);
+
+            // Kept on the run: what was offered, what was chosen for which and why, and that one answer could not be read.
+            var skills = ended.GetProperty("skills");
+            Assert.True(skills.GetProperty("offered").GetInt32() >= 61);
+            Assert.Equal([("house-rules", true, null, null), ("retries", false, a, "It asks for retries.")], skills.GetProperty("used").EnumerateArray().Select(s =>
+                (s.GetProperty("name").GetString()!, s.GetProperty("pinned").GetBoolean(), s.TryGetProperty("repo", out var r) ? r.GetString() : null, s.TryGetProperty("why", out var w) ? w.GetString() : null)));
+            Assert.Contains($"{b}: the model's choice of skills could not be read", Assert.Single(skills.GetProperty("notes").EnumerateArray()).GetString(), StringComparison.Ordinal);
+
+            // Its cost is the run's, in the ledger too.
+            await f.Services.GetRequiredService<Llm.Api.Gateway.ModelGateway>().FlushAsync(CancellationToken.None);
+            await using var scope = f.Services.CreateAsyncScope();
+            var id = ended.GetProperty("run").GetProperty("id").GetGuid().ToString();
+            var booked = await scope.ServiceProvider.GetRequiredService<AppDbContext>().GatewayRequests.AsNoTracking().Where(r => r.SourceRef == id).ToListAsync();
+            Assert.Equal(ended.GetProperty("run").GetProperty("promptTokens").GetInt32(), booked.Sum(r => r.PromptTokens));
+
+            // Fixed: those named and no question; what the page shows says which the model may choose.
+            chosen.Clear();
+            await StatusAssert.Is(HttpStatusCode.OK, await PutAsync(me, task, new { name = "Smart", preset = "custom", prompt = "Look", skillMode = "fixed", skillIds = new[] { pinned }, repos = new[] { Repo(a) } }));
+            Assert.Equal(0, (await RanAsync(me, task, f)).GetProperty("skills").GetProperty("offered").GetInt32());
+            Assert.Empty(chosen);
+            var listed = (await me.JsonAsync(await me.GetAsync("/api/code/code-review/skills"))).EnumerateArray().ToDictionary(s => s.GetProperty("name").GetString()!);
+            Assert.Equal((true, false, false), (listed["retries"].GetProperty("auto").GetBoolean(), listed["by-hand"].GetProperty("auto").GetBoolean(), listed["needs"].GetProperty("auto").GetBoolean()));
+            Assert.Contains("needs file", listed["needs"].GetProperty("problem").GetString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            app.Model.Answers.TryRemove(ReviewSkills.ChoosePrompt, out _);
+        }
+    }
+
+    [Fact]
+    public async Task As_many_skills_as_wanted_may_be_named_and_what_a_question_has_no_room_for_is_said()
+    {
+        CoreIntel();
+        var (me, _, _) = await PersonAsync(await AdminAsync());
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var ids = new List<Guid>();
+        for (var i = 0; i < 9; i++)
+        {
+            ids.Add(await SkillAsync(me, $"s{i}-{tag}", "One of many", $"S{i}:{new string('x', i < 3 ? 15_000 : 100)}"));
+        }
+        var task = await MadeAsync(me, new { name = "Many", preset = "custom", prompt = $"Look ({tag})", skillMode = "fixed", skillIds = ids, repos = new[] { Repo($"g/m-{tag}") } });
+        var ended = await RanAsync(me, task);
+        Assert.Equal("done", ended.GetProperty("run").GetProperty("status").GetString());
+        var asked = app.Model.Requests.Select(r => r.Body["messages"]!.AsArray()[^1]!["content"]!.ToString()).Single(q => q.Contains($"The repository is g/m-{tag}", StringComparison.Ordinal));
+        Assert.All(Enumerable.Range(0, 9), i => Assert.Equal(i != 2, asked.Contains($"S{i}:", StringComparison.Ordinal)));
+        Assert.Contains($"no room for s2-{tag}.", ended.GetProperty("skills").GetProperty("notes")[0].GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_prompt_and_skills_of_a_security_task_go_with_what_it_looks_at_and_not_with_the_pass_that_refutes()
+    {
+        CoreIntel();
+        app.CoreIntel.Handlers["grep_at"] = _ => """{"matches": [{"path": "src/Program.cs", "line": 2, "text": "Run(sql); // [vuln]"}], "more": false}""";
+        app.CoreIntel.Handlers["file_at"] = _ => """{"start_line": 1, "end_line": 3, "total_lines": 3, "content": "class Program {\n  Run(sql); // [vuln]\n}"}""";
+        app.CoreIntel.Handlers["docs_lookup"] = _ => """{"result": [{"name": "CWE-89", "signature": "CWE-89: SQL Injection (Base)", "doc_path": "cwe/CWE-89.md", "url": "https://cwe.test/89"}]}""";
+        var (me, _, _) = await PersonAsync(await AdminAsync());
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var skill = await SkillAsync(me, "sec-" + tag, "Tenants", $"TENANTS {tag}: one never reads another's rows.");
+        var task = await MadeAsync(me, new { name = "Strict", prompt = $"Mind the tenants ({tag}).", skillMode = "fixed", skillIds = new[] { skill }, repos = new[] { Repo($"g/s1-{tag}"), Repo($"g/s2-{tag}") } });
+        var ended = await RanAsync(me, task);
+        Assert.True(ended.GetProperty("run").GetProperty("status").GetString() == "done", ended.GetProperty("run").GetProperty("error").ToString());
+        Assert.Equal($"Mind the tenants ({tag}).", ended.GetProperty("prompt").GetString());
+        var with = app.Model.Requests.Select(r => r.Body["messages"]!.AsArray()).Where(m => m[^1]!["content"]!.ToString().Contains($"Mind the tenants ({tag})", StringComparison.Ordinal)).ToList();
+        Assert.All(with, m => Assert.Contains($"TENANTS {tag}", m[^1]!["content"]!.ToString(), StringComparison.Ordinal));
+        Assert.Equal(new[] { SecurityCross.Prompt, SecurityReview.AnalyzePrompt }.Order(StringComparer.Ordinal), with.Select(m => m[0]!["content"]!.ToString()).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_security_review_from_before_the_tasks_is_read_by_its_person_and_deleted_by_an_admin_alone()
+    {
+        var admin = await AdminAsync();
+        var (me, _, _) = await PersonAsync(admin);
+        var person = (await me.JsonAsync(await me.GetAsync("/api/auth/me"))).GetProperty("id").GetGuid();
+        var (batch, old) = (new SecurityBatch { UserId = person, Status = SecurityBatch.Done }, Guid.NewGuid());
+        await using (var scope = app.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.SecurityBatches.Add(batch);
+            db.SecurityScans.Add(new SecurityScan { UserId = person, Project = "g/old", Status = SecurityScan.Done, BatchId = batch.Id, Findings = [new SecurityFinding { Path = "a.cs", Line = 1, Cwe = "CWE-89", Severity = "high", Title = "SQL" }] });
+            db.CodeReviewRuns.Add(new CodeReviewRun { Id = old, UserId = person, Status = CodeReviewRun.Done, Trigger = CodeReviewRun.Earlier, Summary = "One.", BatchId = batch.Id, Repos = ReviewRepo.Write([new(ReviewRepo.GitLab, "g/old", Commit: "abc")]) });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(1, (await me.JsonAsync(await me.GetAsync($"{Runs}/loose"))).GetProperty("earlier").GetInt32());
+        Assert.Equal(old, Assert.Single((await me.JsonAsync(await me.GetAsync($"{Runs}?from=earlier"))).EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Empty((await me.JsonAsync(await me.GetAsync($"{Runs}?from=earlier&skip=1"))).EnumerateArray());
+        Assert.Equal("SQL", (await me.JsonAsync(await me.GetAsync($"{Runs}/{old}"))).GetProperty("findings")[0].GetProperty("title").GetString());
+        await StatusAssert.Is(HttpStatusCode.OK, await me.GetAsync($"{Runs}/{old}/export?format=md"));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await me.GetAsync($"{Runs}?from=somewhere"));
+
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await me.Http.DeleteAsync(new Uri($"{Runs}/{old}", UriKind.Relative)));
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.Http.DeleteAsync(new Uri($"{Runs}/{old}", UriKind.Relative)));
+        await using var after = app.Factory.Services.CreateAsyncScope();
+        Assert.False(await after.ServiceProvider.GetRequiredService<AppDbContext>().SecurityScans.AnyAsync(s => s.BatchId == batch.Id));
+    }
+
     [Fact]
     public async Task What_a_task_may_be_is_checked_on_the_server()
     {
@@ -309,7 +406,9 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         await Refused(HttpStatusCode.BadRequest, "1 to 20", new { name = "x", repos = Array.Empty<object>() });
         await Refused(HttpStatusCode.BadRequest, "1 to 20", new { name = "x", repos = Enumerable.Range(0, 21).Select(i => Repo($"g/r{i}")) });
         await Refused(HttpStatusCode.BadRequest, "Say what to look for", new { name = "x", preset = "custom", repos = one });
-        await Refused(HttpStatusCode.BadRequest, "Only the custom preset", new { name = "x", prompt = "Be strict", repos = one });
+        await Refused(HttpStatusCode.BadRequest, "Only the custom preset", new { name = "x", packIds = new[] { "p" }, repos = one });
+        await Refused(HttpStatusCode.BadRequest, "auto", new { name = "x", skillMode = "some", repos = one });
+        await Refused(HttpStatusCode.BadRequest, "in 8000 characters", new { name = "x", prompt = new string('p', 8_001), repos = one });
         await Refused(HttpStatusCode.BadRequest, "skills", new { name = "x", preset = "custom", prompt = "p", skillIds = new[] { Guid.NewGuid() }, repos = one });
         await Refused(HttpStatusCode.BadRequest, "No pack named", new { name = "x", preset = "custom", prompt = "p", packIds = new[] { "nope" }, repos = one });
         await Refused(HttpStatusCode.BadRequest, "No such scope", new { name = "x", scopeId = Guid.NewGuid(), repos = one });
@@ -317,50 +416,17 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         await Refused(HttpStatusCode.BadRequest, "is not a branch, tag or commit", new { name = "x", repos = new[] { Repo("g/app", "branch", "--upload-pack=touch") } });
         await Refused(HttpStatusCode.BadRequest, "is not a branch, tag or commit", new { name = "x", defaultRef = "main..dev", repos = one });
         await Refused(HttpStatusCode.BadRequest, "is not a commit id", new { name = "x", repos = new[] { Repo("g/app", "commit", "main") } });
-        await Refused(HttpStatusCode.BadRequest, "is not a repository's path", new { name = "x", repos = new[] { Repo("a/b/c", host: "github") } });
+        foreach (var (host, project) in new[] { ("github", "octo/app"), ("gitea", "acme/app"), ("url", "https://git.example.com/a/b") })
+        {
+            await Refused(HttpStatusCode.BadRequest, "connected GitLab", new { name = "x", repos = new[] { Repo(project, host: host) } });
+        }
+        await Refused(HttpStatusCode.BadRequest, "is not a repository's path", new { name = "x", repos = new[] { Repo("https://git.example.com/a/b") } });
         await Refused(HttpStatusCode.BadRequest, "is not a repository's path", new { name = "x", repos = new[] { Repo("github:a/b") } });
-        await Refused(HttpStatusCode.BadRequest, "five fields", new { name = "x", repos = one, schedule = "daily" });
-        await Refused(HttpStatusCode.BadRequest, "more often", new { name = "x", repos = one, schedule = "* * * * *" });
-        var password = await me.PostAsync(Tasks, new { name = "x", repos = new[] { Repo("https://me:hunter2secret@git.example.com/a/b", host: "url") } });
-        await StatusAssert.Is(HttpStatusCode.BadRequest, password);
-        Assert.DoesNotContain("hunter2secret", await password.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-
-        // The same repository twice is one; a schedule's next run is worked out, and gone when it is turned off.
-        var task = await MadeAsync(me, new { name = "Nightly", repos = new[] { Repo("g/app"), Repo("G/App"), Repo("g/app", "branch", "next") }, schedule = "0  2 * * *" });
-        var made = await me.JsonAsync(await me.GetAsync($"{Tasks}/{task}"));
-        Assert.Equal((2, "0 2 * * *"), (made.GetProperty("repos").GetArrayLength(), made.GetProperty("schedule").GetString()));
-        Assert.Equal(2, made.GetProperty("nextRunAt").GetDateTimeOffset().UtcDateTime.Hour);
-        var off = await PutAsync(me, task, new { name = "Nightly", repos = one, schedule = "0 2 * * *", enabled = false });
-        await StatusAssert.Is(HttpStatusCode.OK, off);
-        Assert.Equal(JsonValueKind.Null, (await me.JsonAsync(off)).GetProperty("nextRunAt").ValueKind);
+        await Refused(HttpStatusCode.BadRequest, "Only a change report counts", new { name = "x", repos = new[] { new { host = "gitlab", project = "g/app", fromKind = "tag", from = "v1" } } });
+        // The same repository twice is one.
+        var task = await MadeAsync(me, new { name = "Twice", repos = new[] { Repo("g/app"), Repo("G/App"), Repo("g/app", "branch", "next") } });
+        Assert.Equal(2, (await me.JsonAsync(await me.GetAsync($"{Tasks}/{task}"))).GetProperty("repos").GetArrayLength());
     }
-
-    [Theory]
-    [InlineData("http://git.example.com/a/b")]
-    [InlineData("ssh://git@git.example.com/a/b")]
-    [InlineData("git@git.example.com:a/b")]
-    [InlineData("file:///etc")]
-    [InlineData("ext::sh -c touch")]
-    [InlineData("https://git.example.com")]
-    [InlineData("https://git.example.com/a/b?x=1")]
-    [InlineData("https://localhost/a/b")]
-    [InlineData("https://core-intel/a/b")]
-    [InlineData("https://db.internal/a/b")]
-    [InlineData("https://127.0.0.1/a/b")]
-    [InlineData("https://2130706433/a/b")]
-    [InlineData("https://0x7f.1/a/b")]
-    [InlineData("https://10.1.2.3/a/b")]
-    [InlineData("https://169.254.169.254/latest/meta-data")]
-    [InlineData("https://[::1]/a/b")]
-    [InlineData("https://[::ffff:10.0.0.1]/a/b")]
-    [InlineData("https://[fd00::1]/a/b")]
-    public void An_address_that_is_not_a_public_https_one_is_refused(string address) => Assert.NotNull(CodeReviewTasks.AddressProblem(address));
-
-    [Theory]
-    [InlineData("https://git.example.com/a/b.git")]
-    [InlineData("https://github.com/dotnet/runtime")]
-    [InlineData("https://git.example.com:8443/a/b")]
-    public void A_public_https_address_is_taken(string address) => Assert.Null(CodeReviewTasks.AddressProblem(address));
 
     [Fact]
     public async Task A_shared_task_is_run_by_others_as_themselves_and_shows_nobody_anothers_findings()
@@ -377,7 +443,7 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.OK, await PutAsync(owner, task, Body(true)));
         var first = (await RanAsync(owner, task)).GetProperty("run").GetProperty("id").GetGuid();
 
-        // Seen, without the owner's run; not theirs to change, for it would read as its owner on a schedule.
+        // Seen, without the owner's run; not theirs to change.
         var seen = (await other.JsonAsync(await other.GetAsync(Tasks))).EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == task);
         Assert.Equal((false, JsonValueKind.Null), (seen.GetProperty("mine").GetBoolean(), seen.GetProperty("lastRun").ValueKind));
         await StatusAssert.Is(HttpStatusCode.Forbidden, await PutAsync(other, task, Body(true)));
@@ -398,51 +464,26 @@ public sealed class CodeReviewTaskTests(AppFixture app)
     }
 
     [Fact]
-    public async Task A_schedule_is_claimed_once_runs_as_its_owner_and_says_when_it_could_not()
+    public async Task Nothing_runs_by_itself_and_one_who_may_no_longer_run_reviews_reads_nothing()
     {
         CoreIntel();
-        var admin = await AdminAsync();
-        var (me, name, _) = await PersonAsync(admin);
+        var (me, name, id) = await PersonAsync(await AdminAsync());
         var tag = Guid.NewGuid().ToString("N")[..6];
-        var task = await MadeAsync(me, new { name = "Nightly " + tag, repos = new[] { Repo($"g/n-{tag}") }, schedule = "0 2 * * *" });
+        // A schedule of an old page's is not taken for one: there is no such thing on a task.
+        var task = await MadeAsync(me, new { name = "By hand", repos = new[] { Repo($"g/n-{tag}") }, schedule = "* * * * *", enabled = true });
+        Assert.False((await me.JsonAsync(await me.GetAsync($"{Tasks}/{task}"))).TryGetProperty("schedule", out _));
+        var run = new CodeReviewRun { TaskId = task, UserId = id, Repos = ReviewRepo.Write([new(ReviewRepo.GitLab, $"g/n-{tag}")]) };
+        await using var scope = app.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Users.Where(u => u.UserName == name).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsDisabled, true));
+        db.CodeReviewRuns.Add(run);
+        await db.SaveChangesAsync();
         var engine = app.Factory.Services.GetRequiredService<CodeReviewRuns>();
-        async Task<T> DbAsync<T>(Func<AppDbContext, Task<T>> f)
-        {
-            await using var scope = app.Factory.Services.CreateAsyncScope();
-            return await f(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-        }
-        Task DueAsync() => DbAsync(db => db.CodeReviewTasks.Where(t => t.Id == task).ExecuteUpdateAsync(s => s.SetProperty(t => t.NextRunAt, DateTimeOffset.UtcNow.AddMinutes(-1))));
-        Task<List<CodeReviewRun>> RunsAsync() => DbAsync(db => db.CodeReviewRuns.AsNoTracking().Where(r => r.TaskId == task).OrderBy(r => r.CreatedAt).ToListAsync());
-
-        // Two replicas looking at once: one of them takes it.
-        await DueAsync();
-        await Task.WhenAll(engine.DueAsync(CancellationToken.None), engine.DueAsync(CancellationToken.None));
-        var run = Assert.Single(await RunsAsync());
-        Assert.Equal((CodeReviewRun.BySchedule, CodeReviewRun.Queued), (run.Trigger, run.Status));
-        Assert.True(await DbAsync(db => db.CodeReviewTasks.Where(t => t.Id == task).Select(t => t.NextRunAt > DateTimeOffset.UtcNow).SingleAsync()));
-
-        // Due again before that one ended: the missed one is in the history with why.
-        await DueAsync();
-        await engine.DueAsync(CancellationToken.None);
-        var missed = (await RunsAsync())[1];
-        Assert.Equal((CodeReviewRun.Failed, "Its run before this one had not ended yet."), (missed.Status, missed.Error));
-
         await engine.StartWaitingAsync(CancellationToken.None);
-        Assert.Equal("done", (await EndedAsync(me, run.Id)).GetProperty("run").GetProperty("status").GetString());
-        Assert.All(Asked($"g/n-{tag}"), a => Assert.Equal($"{name}@example.test", a.Email));
-        Assert.True(await DbAsync(db => db.AuditEvents.AnyAsync(e => e.Action == "code-review.start" && e.Actor == name && e.Detail!.StartsWith("on schedule"))));
-
-        // Its owner gone: the code is not read.
-        await DbAsync(db => db.Users.Where(u => u.UserName == name).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsDisabled, true)));
-        var reads = Asked($"g/n-{tag}").Count;
-        await DueAsync();
-        await engine.DueAsync(CancellationToken.None);
-        await engine.StartWaitingAsync(CancellationToken.None);
-        var last = (await RunsAsync())[^1];
-        await engine.Finished(last.Id).WaitAsync(TimeSpan.FromSeconds(30));
-        last = (await RunsAsync())[^1];
-        Assert.Equal((CodeReviewRun.Failed, "Its person may no longer run reviews."), (last.Status, last.Error));
-        Assert.Equal(reads, Asked($"g/n-{tag}").Count);
+        await engine.Finished(run.Id).WaitAsync(TimeSpan.FromSeconds(30));
+        var ended = await db.CodeReviewRuns.AsNoTracking().SingleAsync(r => r.TaskId == task);
+        Assert.Equal((CodeReviewRun.Failed, "Its person may no longer run reviews."), (ended.Status, ended.Error));
+        Assert.Empty(Asked($"g/n-{tag}"));
     }
 
     [Fact]

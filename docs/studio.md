@@ -92,7 +92,7 @@ beside the canvas. Press **+** between two steps to add one there.
 | **Comment in GitLab** | A comment on the merge request or issue that started the run (a GitLab trigger). |
 | **Act in GitLab** | With the app's GitLab bot: comment on a merge request (`!12`) or an issue (`#34`), add labels to one, or open an issue in a project. The project and the merge request or issue are the event's when left empty. Each act is in the audit log (`workflow.gitlab_comment`, `workflow.gitlab_label`, `workflow.gitlab_issue`). |
 | **Save a file** | A file of yours, to download from the run. |
-| **Review code** | A review as you, waited for (at most six hours): a merge request (its project and `!number`, or the one whose GitLab event started the run), a whole repository, several (looked at across), one repository's security or several's, at a branch, tag or commit or each one's default. The review's summary (or its look across the repositories, with what is open) is the step's answer, its page the link. Needs `review.run`; each is in the audit log (`workflow.review`). |
+| **Review code** | A review as you, waited for (at most six hours): a merge request (its project and `!number`, or the one whose GitLab event started the run), a whole repository, several (looked at across), one repository's security or several's (on the connected GitLab; a run on the Code review page), at a branch, tag or commit or each one's default. The review's summary (or its look across the repositories, with what is open) is the step's answer, its page the link. Needs `review.run`; each is in the audit log (`workflow.review`). |
 
 Any text in a step may hold values. Press **{}** to put one in where the
 cursor is:

@@ -18,6 +18,12 @@ public sealed record ChangeCommit(string Repo, string Sha, string Author, string
 /// <summary>A repository's commits over the period, and how many more there were than are read.</summary>
 public sealed record ChangeLog(string Repo, string? Ref, string? Commit, IReadOnlyList<ChangeCommit> Commits, int Total)
 {
+    /// <summary>What was read of this repository, in words: since its own tag or commit, or the report's period.</summary>
+    public string Range { get; init; } = "";
+    /// <summary>The commit its own boundary was.</summary>
+    public string? FromCommit { get; init; }
+    /// <summary>It was read from a boundary of its own, whatever the period says.</summary>
+    public bool Bounded { get; init; }
     public int More => Total - Commits.Count;
 }
 
