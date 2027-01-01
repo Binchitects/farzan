@@ -302,7 +302,7 @@ public sealed class ModelUseTests(AppFixture app)
             }
             if (through is not null)
             {
-                req.Headers.Add("X-Forwarded-For", through);
+                req.Headers.Add("X-Real-Ip", through);
             }
             return await inside.SendAsync(req);
         }

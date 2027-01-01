@@ -43,6 +43,7 @@ src/Llm.Api/Operations/OperationsEndpoints.cs | /v1/models | Admin's check that 
 src/CoreIntel/Platform/Gateway.cs | /v1/models | Lists the models a key may use, through Arena's gateway.
 src/CoreIntel/Platform/Gateway.cs | /v1/chat/completions | Through Arena's gateway with a key: the gateway writes its line.
 src/CoreIntel/Indexing/Embed.cs | /v1/embeddings | Told to Arena some at a time (EmbedUse), which writes the lines (EmbeddingLines).
+src/CoreIntel/Indexing/EmbedUse.cs | /api/authz/embeddings | Tells Arena of those requests: no model is asked.
 
 # Work that is none of the named kinds: the name says what it is.
 src/Llm.Api/Tags/TagSummaries.cs | "Tags and summaries" | A person's chat, project or prompt summarized and tagged for filing.
