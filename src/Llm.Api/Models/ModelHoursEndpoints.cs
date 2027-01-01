@@ -120,11 +120,11 @@ public static class ModelHoursEndpoints
         var name = body.Name?.Trim() ?? w.Name;
         if (name.Length is 0 or > 100)
         {
-            return AuthEndpoints.Problem(400, "name", "Working hours need a name of up to 100 characters, e.g. Busy hours.");
+            return AuthEndpoints.Problem(400, "name", "These hours need a name of up to 100 characters, e.g. Busy hours.");
         }
         if ((await db.ModelWindows.Where(x => x.Id != w.Id).Select(x => x.Name).ToListAsync(ct)).Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
         {
-            return AuthEndpoints.Problem(409, "exists", $"There are already working hours named {name}.");
+            return AuthEndpoints.Problem(409, "exists", $"There are already hours named {name}.");
         }
         var days = body.Days ?? w.Days;
         if (days.Count == 0 || days.Any(d => d is < 1 or > 7))

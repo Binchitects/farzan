@@ -94,11 +94,12 @@ seconds after closing.
 3. **Files**: `/presets/closed`, which `router.sh` leaves out of the models it loads when llama-server starts. The other
    engines start only what their desired state lists, and closing takes the model out of it.
 4. **Media**: picture, video and speech models (`MediaControl`, `GpuShare`), the studio's music, voice, cutout and 3D.
+   The studio ends the piece it is making first. Its segmenter and the speaker diarizer run on the CPU and have no
+   schedule. A media model that was loaded on request is not loaded at opening, only a kept one.
 5. **Straight to the engine**: the load test's engine target.
-
 6. **The app's own model servers**: the embedder, the reranker and Laya. Any of them can have a schedule by its name
    (`nomic-embed-text`, `bge-reranker-v2-m3`, `laya`). The app's calls stop, and the error says which job is blocked
-   (searching and indexing knowledge, for the embedder). `small.sh`, which runs the embedder and the reranker, reads
+   ("Blocked until then: …", searching and indexing knowledge for the embedder). A schedule for every model takes them in. `small.sh`, which runs the embedder and the reranker, reads
    `/presets/closed` too and stops its llama-server while its model is closed, so core-intel, which asks the embedder
    itself, cannot use it either. Laya runs on the CPU only: its requests are refused, and it stays in RAM.
 
@@ -113,7 +114,7 @@ If the app itself is down at closing, the models stay loaded until it is back.
 `x-should-retry: false`, which OpenAI's and Anthropic's clients read so that they do not ask again at once. OpenAI's shape:
 
 ```json
-{"error": {"message": "qwen is outside its working hours (Office: Mon-Fri 08:00-18:00, Europe/Berlin). It opens Monday 08:00.",
+{"error": {"message": "qwen is outside its working hours (Office: Mon-Fri 08:00-18:00, Europe/Berlin). It opens Mon 2027-01-04 08:00.",
            "type": "model_out_of_hours", "code": "503"}}
 ```
 
@@ -123,7 +124,8 @@ Anthropic's and the Responses API get their own shapes, as for other refusals.
 
 Under `/api/admin/working-hours`; reading needs `models.read`, changing `models.hours` (both there already).
 
-- `GET` → `{timeZone, problem, now, schedules: [Schedule], models: [{name, source, schedule, scope, hours}]}`
+- `GET` → `{timeZone, problem, now, schedules: [Schedule], models: [{name, source, blockedOnly, schedule, scope,
+  hours, neededFor}]}` (`source`: engine, remote, media, studio or app; `neededFor`: the app's own work that waits while it is closed)
 - `POST`, `PATCH /{id}`, `DELETE /{id}` with `{name, enabled, scope, models, timeZone, windows, holidays, prewarmMinutes,
   finishMinutes, loadAtOpen}`; in a PATCH what is left out stays, and `timeZone: ""` means the setting's.
 

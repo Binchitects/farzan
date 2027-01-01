@@ -150,7 +150,7 @@ public sealed partial class EngineWatcher : BackgroundService
                     {
                         LogHoursUnload(logger, gone, hours.Window?.Name ?? "the pinned models");
                         // Unloading for every request before the engine is told.
-                        route.Unloaded(gone, hours.Window is { } w ? $"working hours \"{w.Name}\" do not keep it" : "working hours ended");
+                        route.Unloaded(gone, hours.Window is { } w ? $"the hours \"{w.Name}\" do not keep it" : "the hours that kept it ended");
                         try
                         {
                             await engine.UnloadAsync(gone, stoppingToken);
@@ -675,7 +675,7 @@ public sealed partial class EngineWatcher : BackgroundService
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Working hours: {Model} unloads, {Now} take over")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Kept loaded by the hour: {Model} unloads, {Now} take over")]
     private static partial void LogHoursUnload(ILogger logger, string model, string now);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Working hours: unloading {Model}, closed now")]

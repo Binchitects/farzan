@@ -667,7 +667,7 @@ public static class ModelEndpoints
             // Unloaded on purpose: not kept any more, or it would come straight back.
             if (hours.Now is { Window: { } window, Until: var until } && window.Keep.Contains(name))
             {
-                return AuthEndpoints.Problem(409, "hours", $"The working hours \"{window.Name}\" keep {name} loaded{(until is { } u ? $" until {u:HH:mm}" : "")}. Change them under Models → Working hours.");
+                return AuthEndpoints.Problem(409, "hours", $"The hours \"{window.Name}\" keep {name} loaded{(until is { } u ? $" until {u:HH:mm}" : "")}. Change them under Models → Working hours.");
             }
             if (catalog.Pinned().Contains(name))
             {

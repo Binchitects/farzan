@@ -29,7 +29,9 @@ import { EngineActions } from './runtimes'
 import { OnDiskCard } from './model-disk'
 import { Models3dCard } from './models-3d'
 import { type SavedModel } from './model-form'
-import { WorkingHours } from './model-hours'
+import type { ModelHours } from './hours'
+import { KeptByTheHour } from './model-hours'
+import { HoursBadge, WorkingHours } from './working-hours'
 import { DefaultModelsCard } from './default-models'
 import { DownloadsCard, HuggingFaceBrowser, type Source3d } from './huggingface'
 import { bytes, cacheLine, summary, type ModelProfile, type TokenCache } from './model-profile'
@@ -82,10 +84,12 @@ interface ModelRow extends SavedModel {
   /** Why it failed to load or start: a media model's (gpu-memory, bad-options, missing-file, crashed, timeout, refused) or, on vLLM, SGLang, LMDeploy or
    * Strata, as its engine said (the line of its log), with what to change and which engine; how many times in a row. */
   failure?: EngineFailure | null
-  /** Pinned to keep loaded: loaded at start, and again whenever it is not (outside working hours). */
+  /** Pinned to keep loaded: loaded at start, and again whenever it is not (unless other hours keep others). */
   kept?: boolean
-  /** Kept loaded now: pinned, or by the working hours in force. */
+  /** Kept loaded now: pinned, or by the hours in force (Kept loaded by the hour). */
   keptNow?: boolean
+  /** When it may be used (none: always). */
+  hours?: ModelHours | null
   /** A picture, video or speech model's price: its own, else Settings → Prices. */
   unitPrice?: { unit: string; amount: number; own?: boolean }
 }
@@ -140,11 +144,11 @@ interface ModelsView {
     enabled: boolean
     error: string | null
     checkedAt: string | null
-    /** The models kept loaded now (the working hours', else the pinned), the pinned ones, and how many the engine holds at once. */
+    /** The models kept loaded now (those kept by the hour, else the pinned), the pinned ones, and how many the engine holds at once. */
     kept: string[]
     pinned: string[]
     max: number
-    /** Working hours in force now, and until when. */
+    /** The hours that keep models loaded, in force now, and until when. */
     hours: { id: string; name: string; until: string | null } | null
     /** A place is left beside the kept models: the others load when asked for. */
     onRequest: boolean
@@ -227,8 +231,9 @@ export function ModelsPage() {
       )}
       {engine.enabled && <EngineSummary engine={engine} />}
       {gpu && (gpu.lent || gpu.recent.length > 0) && <GpuSharing gpu={gpu} />}
+      <WorkingHours mayChange={holds(me, 'models.hours')} />
       {engine.enabled && (
-        <WorkingHours
+        <KeptByTheHour
           engineModels={models.data.models.filter((m) => m.source === 'local').map((m) => m.name)}
           chatModels={[...new Set(models.data.models.filter((m) => (m.mode ?? 'chat') === 'chat').map((m) => m.name))]}
         />
@@ -294,7 +299,7 @@ function EngineSummary({ engine }: { engine: ModelsView['engine'] }) {
         <CardDescription>
           Up to {engine.max} model{engine.max === 1 ? '' : 's'} loaded at once
           {engine.kept.length > 0 ? `, ${engine.kept.length} kept loaded (${engine.kept.join(', ')})` : ', none kept loaded'}
-          {engine.hours ? ` by the working hours "${engine.hours.name}"${engine.hours.until ? ` until ${new Date(engine.hours.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}, instead of the pinned ${engine.pinned.length ? engine.pinned.join(', ') : 'none'}` : ''}.{' '}
+          {engine.hours ? ` by the hours "${engine.hours.name}"${engine.hours.until ? ` until ${new Date(engine.hours.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}, instead of the pinned ${engine.pinned.length ? engine.pinned.join(', ') : 'none'}` : ''}.{' '}
           {engine.onRequest
             ? 'Any other loads when someone asks for it. At the limit, an idle one makes room first; one kept loaded, the one new chats use, and the one for small steps while a place is left beside it, never do.'
             : 'Every place is kept loaded, or held by the model new chats use or the one for small steps, so no other model loads on request. Raise "Models loaded at once" under Settings for more.'}
@@ -582,7 +587,9 @@ function ModelCard({
   const kind = mediaKinds[m.mode]
   const Icon = kind?.icon ?? Boxes
   // Loading one more needs a place beside the kept models, unless this is one of them. A media model has its own server.
-  const canLoad = media ? m.status !== 'waiting' : m.keptNow === true || engine.kept.length < engine.max
+  // Outside its working hours nothing loads it, an admin neither.
+  const shut = m.hours?.state === 'closed'
+  const canLoad = !shut && (media ? m.status !== 'waiting' : m.keptNow === true || engine.kept.length < engine.max)
   // What needs a look: a line each on the card, the whole of it in Details.
   const problems: { title: string; variant: 'warning' | 'destructive'; body: ReactNode }[] = []
   if (m.source === 'local' && m.atGateway === false) problems.push({ title: 'Not at the gateway yet', variant: 'warning', body: 'It is added again within a minute.' })
@@ -697,9 +704,10 @@ function ModelCard({
       )}
       {m.keptNow && !m.kept && (
         <Badge variant="outline">
-          <Clock /> Kept by working hours
+          <Clock /> Kept by the hour
         </Badge>
       )}
+      {m.hours && <HoursBadge hours={m.hours} />}
       {m.instead && (
         <Badge variant="outline" title="Loaded by an admin in place of a model that never makes room: it keeps its place until unloaded">
           <Pin /> Holds its place
@@ -745,6 +753,12 @@ function ModelCard({
         <Status status={m.status} why={m.why} since={m.since} draining={serverPerModel(m.engineKind)} />
       </CardHeader>
       <CardContent className="grid gap-3">
+        {m.hours && m.hours.state !== 'open' && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <HoursBadge hours={m.hours} />
+            <span>{m.hours.blocked_only ? 'Its requests are refused here; it stays loaded on its server.' : m.hours.state === 'warming' ? 'Its requests are still refused.' : 'Its requests are refused, and nothing loads it.'}</span>
+          </div>
+        )}
         {problems.length > 0 && (
           <ul aria-label={`What needs a look at ${m.name}`} className="grid gap-1">
             {problems.map((p) => (
@@ -764,7 +778,7 @@ function ModelCard({
               size="sm"
               loading={load.isPending}
               disabled={m.status === 'loading' || m.status === 'unloading' || !canLoad || moving}
-              title={canLoad ? undefined : 'Every place in the engine keeps a model loaded'}
+              title={canLoad ? undefined : shut ? 'Outside its working hours: change them to load it now' : 'Every place in the engine keeps a model loaded'}
               onClick={async () => {
                 const full = !media && engine.loaded.length + engine.loading.length >= engine.max
                 if (
@@ -850,6 +864,7 @@ function ModelCard({
             <dd>
               <Status status={m.status} why={m.why} since={m.since} draining={serverPerModel(m.engineKind)} />
             </dd>
+            {m.hours && <ModelDetail label="Working hours" text={`${m.hours.windows}, ${m.hours.time_zone} (${m.hours.schedule})${m.hours.blocked_only ? '. Blocked here only: Arena cannot unload it from its server.' : ''}`} />}
             {details.map((d) => (
               <ModelDetail key={d.label} label={d.label} text={d.text} />
             ))}
