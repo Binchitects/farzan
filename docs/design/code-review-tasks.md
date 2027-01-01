@@ -1,6 +1,54 @@
 # Code review: tasks, repositories, change report (8.14)
 
-Asked 2026-12-31 (items 1 to 4 of the 8.14 list). Status: design, before code.
+Asked 2026-12-31 (items 1 to 4 of the 8.14 list), changed 2027-01-01 before the release: where the first section below and a
+later one differ, the first holds.
+
+## By hand, GitLab only, smart skills (2027-01-01)
+
+Asked after the first look at the demo: only the connected GitLab as source, one dialog in place of steps, no limit on skills and a
+smart choice of them, a commit or tag for each repository of a change report, a task made in three pages, no schedule, and the old
+security reviews kept as results alone.
+
+**Tasks run by hand.** `Schedule`, `NextRunAt` and `Enabled` are gone, with the job that read them. A run's `Trigger` is `manual`,
+`api` (an automation's flow) or `earlier` (below).
+
+**GitLab only.** A task's repository is a path on the connected GitLab, read through Core Intel as the person. The hosts github, gitea and
+url are refused, and the temporary copies made for them are gone from the app. The migration takes such repositories out of existing
+tasks; a task left with none says so when it is run. Runs keep what they read. Scopes, code hosts and automations still know GitHub and Gitea.
+
+**A boundary for each repository.** `ReviewRepo` has `FromKind` (`tag` or `commit`) and `From`: a change report reads that repository's
+commits after it, up to its own ref. A repository without one is read for the task's period (days, dates or since a ref), up to its ref.
+The run keeps the commit that `From` was. `RepoFacts.Range` says, for each repository, what was read: in the report, its CSV and its JSON.
+
+**Skills.** `SkillMode` is `auto` (the default) or `fixed`.
+- `auto`: for each repository the model is asked once which skills fit, before the review. It is given the kind of task, its prompt, and the
+  repository's name, languages and top folders, with an index (name and description) of every skill the person may use that the
+  model may pick by itself, as the chat's `use_skill` has it, without that list's limit of 50. An index too long for a question is
+  asked in parts. Only then are the chosen skills' full texts read. `SkillIds` are the pinned ones: used in any case.
+- `fixed`: `SkillIds` and no others; no question.
+- Left out of the index: a skill that needs a parameter nobody filled in. A name the index does not have is dropped. An answer that cannot
+  be read leaves the pinned skills, says so on the run, and never fails it.
+- No count is refused. The text in one question has a size: pinned first, then as chosen; what does not fit is named on the run.
+- The question goes through `OneQuestion` with the run's `ModelSource`, so its tokens are the run's. `CodeReviewRun.Skills` keeps what was
+  offered, what was chosen for which repository and why, and the notes.
+- Agentic runs are handed the chosen skills as Code Arena reads them: a folder each in `CODE_ARENA_HOME/config/skills`, and their names in the
+  job's `skills`, which leaves every other out. A reviewed repository's own `.code-arena/skills` wins over the person's by name, so each is
+  handed over under a name of the run's own, which a repository cannot know.
+
+**The prompt and the skills work in every kind of task.** Security: they go with the question on each place looked at and with the combined
+report; the pass that tries to refute a finding does not see them, so they cannot talk a finding in. Change report: they go with the
+question of what changed in a repository, never with the assessment of a person. Packs stay the custom kind's.
+
+**Earlier security reports.** The migration gives every security review from before the tasks a run: a batch has one, a review of one
+repository gets a batch of its own first. `TaskId` is null, `Trigger` is `earlier`, and repositories, commits, summary, tokens, times and
+findings are as they were. One that had not ended is failed, with why. They are read, exported, and deleted by a reviews admin; nothing
+makes one any more. The endpoints that started and listed scans and batches are gone; a repository's own result (`/api/code/code-review/{id}`, its SBOM,
+SARIF and findings) stays, and so do `/api/code-arena/security` and Fix it, which read the same rows. An automation's security
+step makes a run without a task.
+
+**Pages.** `/code-review` is the table of tasks, and under it at most two lines: Earlier security reports, and Other results (an automation's, and
+those of deleted tasks) when there are any. A task's page has its runs, Run now, Edit and Delete. A task is made and changed in three
+pages: what (kind, name, prompt, skills, model, engine, packs, scope), repositories (with their refs and boundaries), overview.
 
 ## Rename
 
