@@ -534,3 +534,10 @@ Five requests: scopes UI, pack upload, storage areas and clean-up, full `/v1/mod
 - `tools/benchmarks-weekly.py` + `arena-benchmarks-weekly.timer` (Saturdays 03:00, installed for this account): reads each bundle source's revision, rebuilds what changed, checks it, publishes `benchmarks-DATE`; `--drift` writes `benchmarks-data/drift.md` (dead, gated or relicensed addresses). `--adopt` recorded the 26 shipped bundles; a forced rebuild of gsm8k, xstest, arc-agi-2 matched them exactly.
 - Converters: 46 more sets downloaded (644 MB, direct, revisions in /var/tmp/bench-data/*/REVISION) and made `runs` (44 published by the weekly tool, JMMLU and KMMLU never: no-derivatives). Written by builder agents, each re-checked by an independent verifier against the source rows; fixtures are 4-6 real rows; recipes in `tools/benchmarks-weekly.d/sets-2026-12-26.json`. ZebraLogic could not be built: its public rows hold no solutions (needs-harness now).
 - Not done: none of the 44 is attached to a release yet (the first Saturday run does it, or run `tools/benchmarks-weekly.py --publish`); the full .NET suite was not rerun (tooling and docs only); the new bundles were not loaded in a live Arena.
+
+## 8.14 (started 2026-12-31, branch v8.14)
+
+- Designs: docs/design/code-review-tasks.md (items 1-4, agentic mode agreed with Code Arena), docs/design/model-use-history.md (item 10).
+- Item 8 media modal: merged (aa1c68df). One `media-modal.tsx` provider; old ImageViewer/MediaPlayer/new-tab openers deleted. PDFs open as server-drawn pages (needs the sandbox), not an embed (CSP). Unproven: e2e not run, Firefox/Safari/touch, no tests for story/graph/deck/vector openers.
+- Contracts with Code Arena (2026-12-31): source headers X-Arena-Source/Session/Agent/Job/Memory; compact API `/api/code-arena/{memories|skills}/compact/{preview|apply|undo}`; company memory API; 503 `model_out_of_hours`; names `/api/code-arena/security` and MCP tools unchanged.
+- Note: local `main` in ~/llm-service was 15 commits behind origin/main; v8.14 was cut from origin/main.
