@@ -586,7 +586,7 @@ public static partial class CoreIntelServer
             catch (Exception exc) { return Failed(exc); }
         });
 
-        // A code review's repository there is no mirror of, copied for it ({project, ref?}) and removed after (?project=).
+        // A code review's repository there is no mirror of, copied for it ({project, ref?, history?}) and removed after (?project=).
         app.MapPost(ReviewPrefix + "copy", async (HttpContext ctx) =>
         {
             var caller = (Caller)ctx.Items[CallerItem]!;
@@ -595,9 +595,10 @@ public static partial class CoreIntelServer
                 var body = await JsonNode.ParseAsync(ctx.Request.Body, cancellationToken: ctx.RequestAborted) as JsonObject;
                 var project = body?["project"]?.ToString() ?? "";
                 if (project.Length is 0 or > 500) return Json(new JsonObject { ["error"] = "Name the repository to copy, in 500 characters at most." }, 400);
-                return Json(await Task.Run(() => tools.MakeCopy(caller.Identity, project, body!["ref"]?.ToString() is { Length: > 0 } r ? r : null)));
+                return Json(await Task.Run(() => tools.MakeCopy(caller.Identity, project, body!["ref"]?.ToString() is { Length: > 0 } r ? r : null,
+                    body["history"] is JsonValue h && h.TryGetValue<bool>(out var whole) && whole)));
             }
-            catch (JsonException) { return Json(new JsonObject { ["error"] = "Send {project, ref} as JSON." }, 400); }
+            catch (JsonException) { return Json(new JsonObject { ["error"] = "Send {project, ref, history} as JSON." }, 400); }
             catch (Exception exc) { return Failed(exc); }
         });
         app.MapDelete(ReviewPrefix + "copy", async (HttpContext ctx) =>

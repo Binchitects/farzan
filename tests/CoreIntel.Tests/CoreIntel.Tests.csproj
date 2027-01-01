@@ -21,6 +21,7 @@
   <ItemGroup>
     <!-- Test inputs: a ctags corpus and the documentation fixtures packs are built from. -->
     <None Include="../fixtures/core-intel/ctags/**/*" Link="fixtures/ctags/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/change-report/*.json" Link="changereport/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../fixtures/core-intel/packs/**/*" Link="packfixtures/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

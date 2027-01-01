@@ -28,6 +28,7 @@ public sealed partial class Tools
     {
         "mr_list", "mr_get", "mr_diff", "mr_commits", "mr_discussions", "ci_status", "job_log", "compare_refs", "file_at", "files_at", "grep_at",
         "issue_list", "issue_get", "wiki_list", "wiki_get", "deps_check", "sbom", "scan_at",
+        "commit_log", "commit_diff",
     };
 
     /// <summary>The most lock files and manifests one deps_check reads.</summary>
@@ -415,6 +416,71 @@ public sealed partial class Tools
         return o;
     }
 
+    /// <summary>The most commits one commit_log answers, the most files it names of one commit, and of all of them.</summary>
+    public const int MostCommits = 2_000;
+    public const int MostCommitFiles = 200;
+    public const int MostLogFiles = 20_000;
+    const int BodyBudget = 4_000;
+
+    /// <summary>A date a caller gives (2026-10-01, or with a time and zone; UTC without one), never a phrase for git to guess at.</summary>
+    static DateTimeOffset? Date(string name, string? said) =>
+        string.IsNullOrWhiteSpace(said) ? null
+        : DateTimeOffset.TryParseExact(PyStr.Strip(said), ["yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ssK", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK"], System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal, out var at) && at.Year is >= 1970 and < 2100 ? at
+        : throw new ToolError($"{name} {PyStr.Repr(said)} is not a date: give 2026-10-01 or 2026-10-01T09:00:00Z.");
+
+    /// <summary>The mirror or copy whose history is read; GitHub and Gitea have neither until a code review copies them.</summary>
+    static void HasHistory(KnownProject p)
+    {
+        if (p.Foreign) throw new ToolError($"{p.Path} is read through {p.HostTitle}'s API, which gives no history here: a code review's change report copies it first.");
+    }
+
+    public JsonNode CommitLog(Identity who, string project, string? rev, string? from, string? since, string? until, long limit)
+    {
+        var (a, b) = (Date("since", since), Date("until", until));
+        var start = string.IsNullOrWhiteSpace(from) ? null : CheckRev("from", from);
+        var p = ReadableCode(who, project, rev, null);
+        HasHistory(p);
+        var (mirror, sha, label) = At(p, rev, null);
+        var fromSha = start is null ? null : At(p, start, null).Sha;
+        var most = (int)Math.Clamp(limit, 1, MostCommits);
+        var (commits, total) = CommitHistory.Read(mirror, sha, fromSha, a, b, most);
+        var left = MostLogFiles;
+        var rows = new JsonArray();
+        foreach (var c in commits)
+        {
+            var files = Math.Min(MostCommitFiles, left);
+            rows.Add(c.ToJson(files, BodyBudget));
+            left -= Math.Min(files, c.Files.Count);
+        }
+        var o = new JsonObject { ["project"] = p.Path, ["ref"] = label, ["sha"] = sha };
+        if (fromSha is not null) (o["from"], o["from_sha"]) = (start, fromSha);
+        if (a is not null) o["since"] = a.Value.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        if (b is not null) o["until"] = b.Value.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        (o["total"], o["commits"]) = (total, rows);
+        if (total > commits.Count) o["more"] = total - commits.Count;
+        if (File.Exists(Path.Combine(mirror, "shallow"))) o["shallow"] = true;
+        return o;
+    }
+
+    public JsonNode CommitDiff(Identity who, string project, string sha, string? path)
+    {
+        var asked = CheckRev("sha", sha);
+        if (!CodeAt.IsSha(asked)) throw new ToolError($"sha {PyStr.Repr(asked)} is not a commit id: commit_log lists them.");
+        var p = ReadableCode(who, project, asked, null);
+        HasHistory(p);
+        var (mirror, at, _) = At(p, asked, null);
+        var commit = CommitHistory.One(mirror, at);
+        var wanted = commit.Files.Where(f => PathMatches(new FileDiff(f.Path, f.Path, false, false, false, ""), path)).ToList();
+        var diffs = CommitHistory.Diff(mirror, commit, wanted);
+        var (rows, omitted) = Budgeted(diffs);
+        var shown = diffs.Select(d => d.NewPath).ToHashSet(StringComparer.Ordinal);
+        var o = new JsonObject { ["project"] = p.Path, ["commit"] = commit.ToJson(0, BodyBudget), ["files"] = rows };
+        omitted += wanted.Count(f => !shown.Contains(f.Path));
+        if (omitted > 0) o["omitted_files"] = omitted;
+        return o;
+    }
+
     /// <summary>Copies of repositories there is no mirror of, for as long as one code review reads them.</summary>
     public TemporaryCopies Copies { get; }
 
@@ -439,9 +505,10 @@ public sealed partial class Tools
     /// <summary>
     /// A temporary copy of a repository there is no mirror of (one on GitHub or Gitea with the person's own token, or a public one by its
     /// https address), with this ref in it: the commit it is. The review tools read it until <see cref="DropCopy"/>.
+    /// With <paramref name="history"/>, every commit the ref reaches too (commit_log reads them).
     /// </summary>
-    public JsonObject MakeCopy(Identity who, string project, string? rev) =>
-        WithAudit(who, "copy_make", new JsonObject { ["project"] = PyStr.Prefix(Shown(project), 300), ["ref"] = rev }, () =>
+    public JsonObject MakeCopy(Identity who, string project, string? rev, bool history = false) =>
+        WithAudit(who, "copy_make", new JsonObject { ["project"] = PyStr.Prefix(Shown(project), 300), ["ref"] = rev, ["history"] = history }, () =>
         {
             var name = PyStr.Strip(project);
             if (who.InScope is not null) throw new NotFoundError(NotInScope(who, name));
@@ -459,7 +526,7 @@ public sealed partial class Tools
             {
                 // An address on a configured host is read as the person there too, when they linked their account.
                 if (at is null && ForeignHosts.OfAddress(TemporaryCopies.Address(name)) is { } same) who.HostTokens.TryGetValue(same.Kind, out token);
-                var (copy, sha, label) = Copies.Make(who.UserId, name, at, token, rev is null ? null : CheckRev("ref", rev));
+                var (copy, sha, label) = Copies.Make(who.UserId, name, at, token, rev is null ? null : CheckRev("ref", rev), history);
                 return new JsonObject { ["project"] = copy.Project, ["ref"] = label, ["sha"] = sha, ["shallow"] = copy.Shallow };
             }
             catch (CopyRefused exc) { throw new ToolError(exc.Message, exc); }
@@ -737,6 +804,11 @@ public sealed partial class Tools
             "compare_refs" => WithAudit(who, tool,
                 Audited(new JsonObject { ["from"] = a.Str("from"), ["to"] = a.Str("to"), ["path"] = a.OptStr("path"), ["straight"] = a.Bool("straight") }),
                 () => CompareRefs(who, project, a.Str("from"), a.Str("to"), a.OptStr("path"), a.Bool("straight"))),
+            "commit_log" => WithAudit(who, tool,
+                Audited(new JsonObject { ["ref"] = a.OptStr("ref"), ["from"] = a.OptStr("from"), ["since"] = a.OptStr("since"), ["until"] = a.OptStr("until"), ["limit"] = a.Int("limit") }),
+                () => CommitLog(who, project, a.OptStr("ref"), a.OptStr("from"), a.OptStr("since"), a.OptStr("until"), a.Int("limit"))),
+            "commit_diff" => WithAudit(who, tool, Audited(new JsonObject { ["sha"] = a.Str("sha"), ["path"] = a.OptStr("path") }),
+                () => CommitDiff(who, project, a.Str("sha"), a.OptStr("path"))),
             "file_at" => WithAudit(who, tool,
                 Audited(new JsonObject
                 {
