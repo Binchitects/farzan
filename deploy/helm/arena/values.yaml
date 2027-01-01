@@ -68,14 +68,14 @@ images:
   # A build that is known to work: master-cuda moves under its flags.
   sdcpp: { repository: ghcr.io/leejet/stable-diffusion.cpp, digest: "sha256:dc3c26a201072a87828a9d291efc061bd19ae6fce8c1487e8024f1c6a878900c" }
   audio: { repository: arena-audio, tag: "" }
-  searxng: { repository: ghcr.io/searxng/searxng, tag: latest }
-  prometheus: { repository: prom/prometheus, tag: v3.16.0 }
+  searxng: { repository: ghcr.io/searxng/searxng, tag: 2027.1.1-d2cb973ba }
+  prometheus: { repository: prom/prometheus, tag: v3.17.0 }
   alertmanager: { repository: prom/alertmanager, tag: v0.35.1 }
   loki: { repository: grafana/loki, tag: 3.7.11 }
   nodeExporter: { repository: prom/node-exporter, tag: v1.13.1 }
   # The CPU temperature exporter's (services/cpu-temp-exporter, from the chart's files).
   python: { repository: python, tag: 3.13-slim }
-  valkey: { repository: public.ecr.aws/valkey/valkey, tag: 9.2-alpine }
+  valkey: { repository: public.ecr.aws/valkey/valkey, tag: 9.2.2-alpine }
   # vLLM (vllm.enabled): arena-vllm, built from deploy/services/vllm.Dockerfile (vLLM's own image with its GGUF plugin, which
   # GGUF files from the library need) and pushed with the others; vLLM's own or NGC's image serves snapshots only. Nothing is
   # pulled while it is off.
