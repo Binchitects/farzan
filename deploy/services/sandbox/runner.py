@@ -691,6 +691,12 @@ def run_agent(slot, job_id):
         for folder in own.values():
             os.mkdir(folder, 0o700)
             os.chown(folder, uid, uid)
+        # The skills the app chose for the run, where Code Arena looks for a person's own: read, and not its to change.
+        if os.path.exists(given_skills := os.path.join(src, "files", "skills.tar")):
+            config = os.path.join(own["code-arena"], "config")
+            os.makedirs(os.path.join(config, "skills"))
+            unpack(given_skills, os.path.join(config, "skills"))
+            os.chown(config, uid, uid)
         relay = HttpRelay(job_id, agent["key"])
         # Its processors: its slot's share of those the container has, so two runs do not sit on the same ones.
         there = sorted(os.sched_getaffinity(0))

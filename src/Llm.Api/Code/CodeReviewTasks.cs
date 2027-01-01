@@ -22,7 +22,7 @@ using Branding;
 namespace Llm.Api.Code;
 
 /// <summary>A code review task as it is written: the whole of it each time.</summary>
-public sealed record CodeReviewTaskBody(string? Name = null, string? Preset = null, string? Prompt = null, Guid[]? SkillIds = null, string[]? PackIds = null, Guid? ScopeId = null,
+public sealed record CodeReviewTaskBody(string? Name = null, string? Preset = null, string? Prompt = null, string? SkillMode = null, Guid[]? SkillIds = null, string[]? PackIds = null, Guid? ScopeId = null,
     string? Model = null, ReviewRepo[]? Repos = null, string? DefaultRef = null, string? Mode = null, bool Shared = false,
     ReviewPeriod? Period = null, string? Engine = null, AgentLimits? Limits = null);
 
@@ -46,6 +46,7 @@ public static partial class CodeReviewTasks
         g.MapPut("/tasks/{id:guid}", UpdateAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapDelete("/tasks/{id:guid}", DeleteAsync);
         g.MapPost("/tasks/{id:guid}/run", RunAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
+        g.MapGet("/skills", SkillsAsync);
         g.MapGet("/agent", (AgentSandbox sandbox) => Results.Ok(new { problem = sandbox.Unavailable(), limits = new AgentLimits() }));
         g.MapGet("/runs", RunsAsync);
         g.MapGet("/runs/{id:guid}", RunGetAsync);
@@ -187,20 +188,21 @@ public static partial class CodeReviewTasks
         var prompt = (body.Prompt ?? "").Trim();
         var skills = (body.SkillIds ?? []).Distinct().ToList();
         var packs = (body.PackIds ?? []).Select(p => (p ?? "").Trim()).Where(p => p.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (prompt.Length > 8_000 || (preset == CodeReviewTask.Custom && prompt.Length == 0))
+        {
+            return Bad("prompt", "Say what to look for, in 8000 characters at most.");
+        }
+        var skillMode = body.SkillMode ?? CodeReviewTask.AutoSkills;
+        if (skillMode is not (CodeReviewTask.AutoSkills or CodeReviewTask.FixedSkills))
+        {
+            return Bad("skillMode", "The skills are auto (the model chooses, beside those named) or fixed (those named alone).");
+        }
+        if (skills.Count > 0 && ReviewSkills.Named(await SkillEndpoints.UsableAsync(me, access, db, ct), skills, prompt).Problem is { } problem)
+        {
+            return Bad("skillIds", problem);
+        }
         if (preset == CodeReviewTask.Custom)
         {
-            if (prompt.Length is 0 or > 8_000)
-            {
-                return Bad("prompt", "Say what to look for, in 8000 characters at most.");
-            }
-            if (skills.Count > SkillLibrary.MostPerMessage)
-            {
-                return Bad("skillIds", $"Use at most {SkillLibrary.MostPerMessage} skills.");
-            }
-            if ((await CustomReview.SkillsAsync(me, skills, prompt, access, db, ct)).Problem is { } problem)
-            {
-                return Bad("skillIds", problem);
-            }
             if (packs.Count > MostPacks)
             {
                 return Bad("packIds", $"Use at most {MostPacks} packs.");
@@ -211,10 +213,10 @@ public static partial class CodeReviewTasks
                 return Bad("packIds", $"No pack named {Shown(missing)} is installed.");
             }
         }
-        else if (prompt.Length > 0 || skills.Count > 0 || packs.Count > 0)
+        else if (packs.Count > 0)
         {
             // Said, not dropped: whoever set them would think the security review used them.
-            return Bad("prompt", "Only the custom preset takes a prompt, skills and packs: the others bring their own.");
+            return Bad("packIds", "Only the custom preset takes packs: the others bring their own.");
         }
         if (preset != CodeReviewTask.ChangeReport && body.Period is not null)
         {
@@ -260,7 +262,7 @@ public static partial class CodeReviewTasks
         {
             return Bad("defaultRef", refused);
         }
-        (t.Name, t.Preset, t.Mode, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model) = (name, preset, mode, prompt, skills, packs, body.ScopeId, model);
+        (t.Name, t.Preset, t.Mode, t.Prompt, t.SkillMode, t.SkillIds, t.PackIds, t.ScopeId, t.Model) = (name, preset, mode, prompt, skillMode, skills, packs, body.ScopeId, model);
         t.Period = period?.Write();
         (t.Engine, t.Limits) = (engine, engine == CodeReviewTask.Agentic ? limits.Write() : "{}");
         (t.Repos, t.DefaultRef, t.Shared, t.UpdatedAt) = (ReviewRepo.Write(repos), defaultRef, body.Shared, services.GetRequiredService<TimeProvider>().GetUtcNow());
@@ -286,7 +288,7 @@ public static partial class CodeReviewTasks
 
     private static object View(CodeReviewTask t, AppUser me, string? owner, CodeReviewRun? last, Dictionary<string, int>? open) => new
     {
-        t.Id, t.Name, t.Preset, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), period = ReviewPeriod.Read(t.Period), t.Shared,
+        t.Id, t.Name, t.Preset, t.Prompt, t.SkillMode, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), period = ReviewPeriod.Read(t.Period), t.Shared,
         t.CreatedAt, t.UpdatedAt, mine = t.OwnerId == me.Id, owner,
         lastRun = last is null ? null : new { last.Id, last.Status, last.Step, last.Error, last.Trigger, last.CreatedAt, last.FinishedAt, open = open ?? [] },
     };
@@ -421,11 +423,22 @@ public static partial class CodeReviewTasks
         return Results.Accepted($"/api/code/code-review/runs/{run.Id}", new { run.Id });
     }
 
+    /// <summary>The skills a task may name, for its page: each with whether the model may choose it by itself, and why it cannot be used when it cannot.</summary>
+    private static async Task<IResult> SkillsAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        return Results.Ok((await SkillEndpoints.UsableAsync(me, access, db, ct)).Select(s => new
+        {
+            s.Id, s.Name, s.Title, s.Description, from = s.UserId == me.Id ? "yours" : s.BuiltIn ? "arena" : s.ServerId is not null ? "plugin" : s.Sharing == Core.Chat.SkillSharing.Groups ? "group" : "company",
+            auto = ReviewSkills.MayChoose(s), problem = SkillLibrary.Use(s, null, "").Problem,
+        }));
+    }
+
     // --- runs --------------------------------------------------------------------------------
 
     private static object Brief(CodeReviewRun r, AppUser me, string? task, string? by, Dictionary<string, int>? open) => new
     {
-        r.Id, r.TaskId, task, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
+        r.Id, r.TaskId, task = task ?? r.Title, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
         r.CreatedAt, r.StartedAt, r.FinishedAt, by, mine = r.UserId == me.Id, open = open ?? [],
     };
 
@@ -465,7 +478,7 @@ public static partial class CodeReviewTasks
         var by = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.DisplayName == "" ? u.UserName : u.DisplayName).SingleOrDefaultAsync(ct);
         return Results.Ok(new
         {
-            run = Brief(r, me, task, by, Open(scans.SelectMany(s => s.Findings))), r.Summary,
+            run = Brief(r, me, task, by, Open(scans.SelectMany(s => s.Findings))), r.Summary, r.Prompt, skills = RunSkills.Read(r.Skills),
             limits = r.Engine == CodeReviewTask.Agentic ? AgentLimits.Read(r.Limits) : null, checklist = r.Checklist is { } steps ? JsonNode.Parse(steps) : null,
             transcript = await db.CodeReviewTranscripts.AnyAsync(t => t.RunId == id, ct),
             scans = scans.Select(s => new { s.Id, s.Project, s.Ref, s.Commit, s.Status, s.Step, s.Error, s.CreatedAt, s.FinishedAt, open = Open(s.Findings) }),
@@ -578,7 +591,7 @@ public static partial class CodeReviewTasks
             return AuthEndpoints.Problem(400, "format", "This review wrote a report, not a list of findings: export it as Markdown or JSON.");
         }
         var scans = await ScansAsync(db, r, ct);
-        var name = await db.CodeReviewTasks.AsNoTracking().Where(t => t.Id == r.TaskId).Select(t => t.Name).SingleOrDefaultAsync(ct) ?? "Code review";
+        var name = await db.CodeReviewTasks.AsNoTracking().Where(t => t.Id == r.TaskId).Select(t => t.Name).SingleOrDefaultAsync(ct) ?? r.Title ?? "Code review";
         var label = marks.Label(me.DisplayName.Length > 0 ? me.DisplayName : me.UserName!);
         var (text, type) = kind switch
         {
@@ -589,7 +602,7 @@ public static partial class CodeReviewTasks
             "csv" => (SecurityBatches.Csv(scans), "text/csv; charset=utf-8"),
             "json" => (JsonSerializer.Serialize(new
             {
-                label, task = name, r.Id, r.Preset, r.Mode, r.Engine, r.Status, r.ExitReason, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, repos = ReviewRepo.Read(r.Repos), r.Summary, note = r.Error,
+                label, task = name, r.Id, r.Preset, r.Mode, r.Engine, r.Status, r.ExitReason, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, repos = ReviewRepo.Read(r.Repos), r.Prompt, skills = RunSkills.Read(r.Skills), r.Summary, note = r.Error,
                 findings = Findings(scans).Select(x => new
                 {
                     x.Scan.Project, x.Scan.Ref, x.Scan.Commit, x.Finding.Severity, x.Finding.Kind, x.Finding.Cwe, x.Finding.CweTitle, x.Finding.Title, x.Finding.Path, x.Finding.Line, code = x.Finding.SinkCode,
@@ -620,6 +633,15 @@ public static partial class CodeReviewTasks
         foreach (var repo in ReviewRepo.Read(r.Repos))
         {
             sb.Append(CultureInfo.InvariantCulture, $"| {Cell(CodeReviewRuns.ProjectOf(repo))} | {Cell(repo.Ref ?? "the default branch")} | {repo.Commit ?? "not read"} |\n");
+        }
+        if (r.Prompt.Length > 0)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"\nAsked: {r.Prompt.ReplaceLineEndings(" ")}\n");
+        }
+        var skills = RunSkills.Read(r.Skills);
+        if (skills.Used is { Count: > 0 } used)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"\nSkills: {string.Join("; ", used.GroupBy(s => s.Name).Select(g => g.Key + (g.First().Pinned ? "" : $" (chosen for {string.Join(", ", g.Select(s => s.Repo).Distinct())})")))}.\n");
         }
         if (r.Error is { } note)
         {

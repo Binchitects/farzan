@@ -37,7 +37,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
     /// <summary>A new run of a task, its repositories as they are now, each without a ref of its own at the task's.</summary>
     public static CodeReviewRun Of(CodeReviewTask task, Guid person, string trigger, DateTimeOffset at) => new()
     {
-        TaskId = task.Id, UserId = person, Preset = task.Preset, Model = task.Model, Mode = task.Mode, Engine = task.Engine, Limits = task.Limits, Period = task.Period, Trigger = trigger, CreatedAt = at,
+        TaskId = task.Id, UserId = person, Title = task.Name, Preset = task.Preset, Prompt = task.Prompt, Model = task.Model, Mode = task.Mode, Engine = task.Engine, Limits = task.Limits, Period = task.Period, Trigger = trigger, CreatedAt = at,
         Repos = ReviewRepo.Write(ReviewRepo.Read(task.Repos).Select(r => r.Ref is null && task.DefaultRef is { } d ? r with { Ref = d } : r)),
     };
 
@@ -161,15 +161,26 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             {
                 throw new ReviewException(unread.Count == 1 ? unread[0] : "None of its repositories could be read. " + string.Join(" ", unread));
             }
+            if (run.Prompt.Length > 0 && (run.Engine == CodeReviewTask.Agentic || run.Preset == CodeReviewTask.Security))
+            {
+                // The others' questions go through the safeguards whole; here the person's words go beside the code, so they go through first.
+                var verdict = await services.GetRequiredService<Safeguards.Safeguards>().CheckMessageAsync(user, run.Prompt, 0, false, run.Model, ct);
+                if (!verdict.Allowed)
+                {
+                    throw new ReviewException(verdict.Reason ?? "A rule of the safeguards refused what it asks.");
+                }
+                (run.Prompt, run.Model) = (verdict.Text ?? run.Prompt, verdict.Model ?? run.Model);
+            }
+            var skills = await ReviewSkills.MakeAsync(services, db, run, task, run.Prompt, user, session, ct);
             // Why an agentic run ended before its work did; null: it did not.
             string? early = null;
             unread.AddRange(run.Preset switch
             {
                 CodeReviewTask.Security or CodeReviewTask.Custom when run.Engine == CodeReviewTask.Agentic && task is not null =>
-                    await AgenticAsync(services, db, run, task, user, repos, session, why => early = why, ct),
-                CodeReviewTask.Security => await SecurityAsync(db, run, task, repos, ct),
-                CodeReviewTask.ChangeReport => await services.GetRequiredService<ChangeReporter>().RunAsync(run, task?.Name, user, repos, session, task?.ScopeId is not null, step => StepAsync(db, run, step, ct), ct),
-                CodeReviewTask.Custom when task is not null => await CustomAsync(services, db, run, task, user, repos, session, ct),
+                    await AgenticAsync(services, db, run, task, user, repos, session, skills, why => early = why, ct),
+                CodeReviewTask.Security => await SecurityAsync(db, run, task, repos, skills, ct),
+                CodeReviewTask.ChangeReport => await services.GetRequiredService<ChangeReporter>().RunAsync(run, run.Title, user, repos, session, task?.ScopeId is not null, skills, step => StepAsync(db, run, step, ct), ct),
+                CodeReviewTask.Custom when task is not null => await CustomAsync(services, db, run, task, user, repos, session, skills, ct),
                 _ => throw new ReviewException($"The {run.Preset} preset cannot run."),
             });
             run.Status = early is null ? CodeReviewRun.Done : CodeReviewRun.Stopped;
@@ -189,7 +200,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
         run.Step = null;
         run.FinishedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
-        var name = run.TaskId is null ? "a one-off" : await db.CodeReviewTasks.AsNoTracking().Where(t => t.Id == run.TaskId).Select(t => t.Name).SingleOrDefaultAsync(ct) ?? "a deleted task";
+        var name = run.Title ?? string.Join(", ", ReviewRepo.Read(run.Repos).Select(Name));
         await services.GetRequiredService<Notifications.Notifier>().SendAsync(run.UserId, new Notifications.News("review",
             run.Status switch { CodeReviewRun.Done => "Code review ready", CodeReviewRun.Stopped => "Code review stopped early", _ => "Code review failed" } + ": " + name, run.Error, $"/code-review/runs/{run.Id}"), ct);
     }
@@ -251,28 +262,38 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
         : scoped ? name
         : kind switch { ReviewRepo.Branch => "refs/heads/" + name, ReviewRepo.Tag => "refs/tags/" + name, _ => name };
 
+    /// <summary>What a security review is for, as the model that chooses its skills is told.</summary>
+    private static string SecurityAsked(string prompt) => $"A security review: weaknesses an attacker could use, and how to fix them.{(prompt.Length > 0 ? " " + prompt : "")}";
+
     /// <summary>
     /// The security preset: a batch with a scan for each repository, run as the Code review page's own are. Together looks
     /// across them; separate writes one report of them all. One repository's report is its own summary either way.
     /// </summary>
-    private async Task<List<string>> SecurityAsync(AppDbContext db, CodeReviewRun run, CodeReviewTask? task, List<ReviewRepo> repos, CancellationToken ct)
+    private async Task<List<string>> SecurityAsync(AppDbContext db, CodeReviewRun run, CodeReviewTask? task, List<ReviewRepo> repos, ReviewSkills skills, CancellationToken ct)
     {
-        var batch = new SecurityBatch { UserId = run.UserId, Title = task?.Name, Ref = null, Cross = run.Mode == CodeReviewTask.Together };
+        // Every repository's skills first, so that trouble there leaves no batch that looks as if it went on.
+        var said = new List<string>();
+        foreach (var r in repos)
+        {
+            said.Add(SecurityReview.Said(run.Prompt, skills.Within(await skills.ForAsync(r, SecurityAsked(run.Prompt), step => StepAsync(db, run, step, ct), ct), ReviewSkills.MostForPlace, Name(r))));
+        }
+        var batch = new SecurityBatch { UserId = run.UserId, Title = run.Title, Ref = null, Cross = run.Mode == CodeReviewTask.Together };
         db.SecurityBatches.Add(batch);
         var at = clock.GetUtcNow();
-        db.SecurityScans.AddRange(repos.Select((r, i) => new SecurityScan
-        {
-            UserId = run.UserId, Project = ProjectOf(r), Ref = r.Ref, Commit = r.Commit, BatchId = batch.Id, CreatedAt = at.AddMilliseconds(i),
-        }));
+        var list = repos.Select((r, i) => new SecurityScan { UserId = run.UserId, Project = ProjectOf(r), Ref = r.Ref, Commit = r.Commit, BatchId = batch.Id, CreatedAt = at.AddMilliseconds(i) }).ToList();
+        db.SecurityScans.AddRange(list);
+        var asked = list.Select((s, i) => (s.Id, said[i])).ToDictionary();
+        asked[batch.Id] = SecurityReview.Said(run.Prompt, repos.Count == 1 ? [] : skills.Within(skills.All, ReviewSkills.MostForPlace, "The combined report"));
+        var (choosing, chose) = (run.PromptTokens, run.CompletionTokens);
         run.BatchId = batch.Id;
         await StepAsync(db, run, repos.Count == 1 ? $"Reviewing {Name(repos[0])}" : $"Reviewing {repos.Count} repositories", ct);
-        await security.RunBatchAsync(batch.Id, new SecurityReview.Choices(run.Model, task?.ScopeId, Combine: true), ct);
+        await security.RunBatchAsync(batch.Id, new SecurityReview.Choices(run.Model, task?.ScopeId, Combine: true, asked), ct);
         // Its run was in a context of its own.
         var ended = await db.SecurityBatches.AsNoTracking().SingleAsync(b => b.Id == batch.Id, ct);
         var scans = await db.SecurityScans.AsNoTracking().Where(s => s.BatchId == batch.Id).OrderBy(s => s.CreatedAt)
             .Select(s => new { s.Project, s.Ref, s.Status, s.Error, s.Summary, s.PromptTokens, s.CompletionTokens }).ToListAsync(ct);
-        run.PromptTokens = ended.PromptTokens + scans.Sum(s => s.PromptTokens);
-        run.CompletionTokens = ended.CompletionTokens + scans.Sum(s => s.CompletionTokens);
+        run.PromptTokens = choosing + ended.PromptTokens + scans.Sum(s => s.PromptTokens);
+        run.CompletionTokens = chose + ended.CompletionTokens + scans.Sum(s => s.CompletionTokens);
         var done = scans.Where(s => s.Status == SecurityScan.Done).ToList();
         if (done.Count == 0)
         {
@@ -289,15 +310,10 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
 
     /// <summary>The custom preset: the question asked of each repository, then one report of them all with each one's under it.</summary>
     private static async Task<List<string>> CustomAsync(IServiceProvider services, AppDbContext db, CodeReviewRun run, CodeReviewTask task, AppUser user, List<ReviewRepo> repos,
-        McpSession session, CancellationToken ct)
+        McpSession session, ReviewSkills skills, CancellationToken ct)
     {
-        var (skills, problem) = await CustomReview.SkillsAsync(user, task.SkillIds, task.Prompt, services.GetRequiredService<AccessService>(), db, ct);
-        if (problem is not null)
-        {
-            throw new ReviewException(problem);
-        }
-        var review = new CustomReview(user, task.Prompt, skills, task.PackIds, run.Model!, session, services.GetRequiredService<OneQuestion>(),
-            new ModelSource(SourceKind.Review, run.Id, string.IsNullOrWhiteSpace(task.Name) ? "Code review" : task.Name),
+        var review = new CustomReview(user, run.Prompt, skills, task.PackIds, run.Model!, session, services.GetRequiredService<OneQuestion>(),
+            new ModelSource(SourceKind.Review, run.Id, run.Title ?? "Code review"),
             (p, c) => (run.PromptTokens, run.CompletionTokens) = (run.PromptTokens + p, run.CompletionTokens + c));
         var (reports, failed) = (new List<(ReviewRepo Repo, string Report)>(), new List<string>());
         foreach (var r in repos)

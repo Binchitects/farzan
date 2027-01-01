@@ -76,12 +76,18 @@ public sealed class CodeReviewTask
     /// <summary>Each repository by itself, then one report of them all.</summary>
     public const string Separate = "separate";
 
+    public const string AutoSkills = "auto";
+    public const string FixedSkills = "fixed";
+
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid OwnerId { get; set; }
     public required string Name { get; set; }
     public string Preset { get; set; } = Security;
-    /// <summary>What to look for, for the custom preset.</summary>
+    /// <summary>What to look for: the custom preset's whole question; for the others, what is asked besides their own.</summary>
     public string Prompt { get; set; } = "";
+    /// <summary>auto: the model chooses skills for each repository, beside those of <see cref="SkillIds"/>; fixed: those alone.</summary>
+    public string SkillMode { get; set; } = AutoSkills;
+    /// <summary>The skills used in any case, in order.</summary>
     public List<Guid> SkillIds { get; set; } = [];
     /// <summary>The knowledge packs it may quote, by name.</summary>
     public List<string> PackIds { get; set; } = [];
@@ -124,7 +130,13 @@ public sealed class CodeReviewRun
     /// <summary>The task it is a run of; null: a one-off, or its task was deleted.</summary>
     public Guid? TaskId { get; set; }
     public Guid UserId { get; set; }
+    /// <summary>What it is called: its task's name as it was then; null: nobody named it.</summary>
+    public string? Title { get; set; }
     public string Preset { get; set; } = CodeReviewTask.Security;
+    /// <summary>What was asked, as its task had it then.</summary>
+    public string Prompt { get; set; } = "";
+    /// <summary>The skills it used and how they were chosen: JSON of <see cref="RunSkills"/>.</summary>
+    public string Skills { get; set; } = "{}";
     public string Status { get; set; } = Queued;
     public string? Step { get; set; }
     public string? Model { get; set; }

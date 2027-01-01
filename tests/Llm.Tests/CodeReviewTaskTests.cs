@@ -200,7 +200,7 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         }
         object Body(string mode) => new
         {
-            name = "Retries", preset = "custom", mode, prompt = $"Find retries without a limit ({tag}).", skillIds = new[] { skill }, packIds = new[] { pack }, scopeId, repos = new[] { Repo($"g/a-{tag}", "branch", "main"), Repo($"g/b-{tag}") },
+            name = "Retries", preset = "custom", mode, prompt = $"Find retries without a limit ({tag}).", skillIds = new[] { skill }, packIds = new[] { pack }, scopeId, skillMode = "fixed", repos = new[] { Repo($"g/a-{tag}", "branch", "main"), Repo($"g/b-{tag}") },
         };
         var task = await MadeAsync(me, Body("together"));
         var ended = await RanAsync(me, task);
@@ -236,6 +236,130 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         Assert.Equal(6, Questions().Count);
     }
 
+    private static async Task<Guid> SkillAsync(TestBrowser b, string name, string description, string instructions, bool autoUse = true)
+    {
+        var res = await b.PostAsync("/api/skills", new { name, title = name.ToUpperInvariant(), description, instructions, autoUse });
+        await StatusAssert.Is(HttpStatusCode.Created, res);
+        return (await b.JsonAsync(res)).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task The_model_chooses_skills_for_each_repository_from_all_the_person_may_use_and_reads_only_those()
+    {
+        CoreIntel();
+        await using var f = app.Create(app.ConnectionStringFor("skills_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway());
+        var (me, _, _) = await PersonAsync(await AdminAsync(f), f);
+        var pinned = await SkillAsync(me, "house-rules", "The rules of the house", "HOUSE: every method has a comment.");
+        await SkillAsync(me, "retries", "Judging retries and time limits", "RETRIES: look for the limit of each.");
+        await SkillAsync(me, "by-hand", "Only by its name", "BYHAND", autoUse: false);
+        await SkillAsync(me, "needs", "Takes a parameter", "NEEDS {{file}}");
+        for (var i = 0; i < 60; i++)
+        {
+            await SkillAsync(me, $"filler-{i}", $"For subject number {i}", $"FILLER{i}");
+        }
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (a, b) = ($"g/a-{tag}", $"g/b-{tag}");
+        var chosen = new List<string>();
+        app.Model.Answers[ReviewSkills.ChoosePrompt] = q =>
+        {
+            chosen.Add(q);
+            // In a fence, as models write it; a name twice, one nobody has, and one that was not offered.
+            return q.Contains(a, StringComparison.Ordinal) ? """
+                ```json
+                {"skills": [{"name": "/Retries", "why": "It asks for\nretries."}, {"name": "made-up", "why": "?"}, {"name": "needs"}, {"name": "retries"}]}
+                ```
+                """ : "I would take retries.";
+        };
+        try
+        {
+            var task = await MadeAsync(me, new { name = "Smart", preset = "custom", prompt = $"Find retries without a limit ({tag}).", skillIds = new[] { pinned }, repos = new[] { Repo(a), Repo(b) } });
+            var ended = await RanAsync(me, task, f);
+            Assert.True(ended.GetProperty("run").GetProperty("status").GetString() == "done", ended.GetProperty("run").GetProperty("error").ToString());
+
+            // Each repository once, with what is asked, what it is, and every skill that may be chosen by name alone: no cap, no text of any.
+            Assert.Equal(2, chosen.Count);
+            Assert.All(chosen, q => Assert.Contains($"without a limit ({tag})", q, StringComparison.Ordinal));
+            Assert.Contains("csharp (2)", chosen[0], StringComparison.Ordinal);
+            Assert.Contains("- retries: Judging retries and time limits", chosen[0], StringComparison.Ordinal);
+            Assert.Contains("- filler-59:", chosen[0], StringComparison.Ordinal);
+            Assert.All(new[] { "by-hand", "- needs", "house-rules", "RETRIES:", "FILLER1" }, no => Assert.DoesNotContain(no, chosen[0], StringComparison.Ordinal));
+
+            // The review of the first has the pinned one and the chosen one in full; the second's the pinned one alone.
+            List<string> Questions(string project) => [.. app.Model.Requests.Where(r => r.Body["messages"]![0]!["content"]!.ToString() != ReviewSkills.ChoosePrompt).Select(r => r.Body["messages"]!.AsArray()[^1]!["content"]!.ToString())
+                .Where(q => q.Contains($"The repository is {project}", StringComparison.Ordinal))];
+            Assert.Contains("HOUSE:", Assert.Single(Questions(a)), StringComparison.Ordinal);
+            Assert.Contains("RETRIES:", Questions(a)[0], StringComparison.Ordinal);
+            Assert.DoesNotContain("FILLER", Questions(a)[0], StringComparison.Ordinal);
+            Assert.Contains("HOUSE:", Assert.Single(Questions(b)), StringComparison.Ordinal);
+            Assert.DoesNotContain("RETRIES:", Questions(b)[0], StringComparison.Ordinal);
+
+            // Kept on the run: what was offered, what was chosen for which and why, and that one answer could not be read.
+            var skills = ended.GetProperty("skills");
+            Assert.True(skills.GetProperty("offered").GetInt32() >= 61);
+            Assert.Equal([("house-rules", true, null, null), ("retries", false, a, "It asks for retries.")], skills.GetProperty("used").EnumerateArray().Select(s =>
+                (s.GetProperty("name").GetString()!, s.GetProperty("pinned").GetBoolean(), s.TryGetProperty("repo", out var r) ? r.GetString() : null, s.TryGetProperty("why", out var w) ? w.GetString() : null)));
+            Assert.Contains($"{b}: the model's choice of skills could not be read", Assert.Single(skills.GetProperty("notes").EnumerateArray()).GetString(), StringComparison.Ordinal);
+
+            // Its cost is the run's, in the ledger too.
+            await f.Services.GetRequiredService<Llm.Api.Gateway.ModelGateway>().FlushAsync(CancellationToken.None);
+            await using var scope = f.Services.CreateAsyncScope();
+            var id = ended.GetProperty("run").GetProperty("id").GetGuid().ToString();
+            var booked = await scope.ServiceProvider.GetRequiredService<AppDbContext>().GatewayRequests.AsNoTracking().Where(r => r.SourceRef == id).ToListAsync();
+            Assert.Equal(ended.GetProperty("run").GetProperty("promptTokens").GetInt32(), booked.Sum(r => r.PromptTokens));
+
+            // Fixed: those named and no question; what the page shows says which the model may choose.
+            chosen.Clear();
+            await StatusAssert.Is(HttpStatusCode.OK, await PutAsync(me, task, new { name = "Smart", preset = "custom", prompt = "Look", skillMode = "fixed", skillIds = new[] { pinned }, repos = new[] { Repo(a) } }));
+            Assert.Equal(0, (await RanAsync(me, task, f)).GetProperty("skills").GetProperty("offered").GetInt32());
+            Assert.Empty(chosen);
+            var listed = (await me.JsonAsync(await me.GetAsync("/api/code/code-review/skills"))).EnumerateArray().ToDictionary(s => s.GetProperty("name").GetString()!);
+            Assert.Equal((true, false, false), (listed["retries"].GetProperty("auto").GetBoolean(), listed["by-hand"].GetProperty("auto").GetBoolean(), listed["needs"].GetProperty("auto").GetBoolean()));
+            Assert.Contains("needs file", listed["needs"].GetProperty("problem").GetString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            app.Model.Answers.TryRemove(ReviewSkills.ChoosePrompt, out _);
+        }
+    }
+
+    [Fact]
+    public async Task As_many_skills_as_wanted_may_be_named_and_what_a_question_has_no_room_for_is_said()
+    {
+        CoreIntel();
+        var (me, _, _) = await PersonAsync(await AdminAsync());
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var ids = new List<Guid>();
+        for (var i = 0; i < 9; i++)
+        {
+            ids.Add(await SkillAsync(me, $"s{i}-{tag}", "One of many", $"S{i}:{new string('x', i < 3 ? 15_000 : 100)}"));
+        }
+        var task = await MadeAsync(me, new { name = "Many", preset = "custom", prompt = $"Look ({tag})", skillMode = "fixed", skillIds = ids, repos = new[] { Repo($"g/m-{tag}") } });
+        var ended = await RanAsync(me, task);
+        Assert.Equal("done", ended.GetProperty("run").GetProperty("status").GetString());
+        var asked = app.Model.Requests.Select(r => r.Body["messages"]!.AsArray()[^1]!["content"]!.ToString()).Single(q => q.Contains($"The repository is g/m-{tag}", StringComparison.Ordinal));
+        Assert.All(Enumerable.Range(0, 9), i => Assert.Equal(i != 2, asked.Contains($"S{i}:", StringComparison.Ordinal)));
+        Assert.Contains($"no room for s2-{tag}.", ended.GetProperty("skills").GetProperty("notes")[0].GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_prompt_and_skills_of_a_security_task_go_with_what_it_looks_at_and_not_with_the_pass_that_refutes()
+    {
+        CoreIntel();
+        app.CoreIntel.Handlers["grep_at"] = _ => """{"matches": [{"path": "src/Program.cs", "line": 2, "text": "Run(sql); // [vuln]"}], "more": false}""";
+        app.CoreIntel.Handlers["file_at"] = _ => """{"start_line": 1, "end_line": 3, "total_lines": 3, "content": "class Program {\n  Run(sql); // [vuln]\n}"}""";
+        app.CoreIntel.Handlers["docs_lookup"] = _ => """{"result": [{"name": "CWE-89", "signature": "CWE-89: SQL Injection (Base)", "doc_path": "cwe/CWE-89.md", "url": "https://cwe.test/89"}]}""";
+        var (me, _, _) = await PersonAsync(await AdminAsync());
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var skill = await SkillAsync(me, "sec-" + tag, "Tenants", $"TENANTS {tag}: one never reads another's rows.");
+        var task = await MadeAsync(me, new { name = "Strict", prompt = $"Mind the tenants ({tag}).", skillMode = "fixed", skillIds = new[] { skill }, repos = new[] { Repo($"g/s1-{tag}"), Repo($"g/s2-{tag}") } });
+        var ended = await RanAsync(me, task);
+        Assert.True(ended.GetProperty("run").GetProperty("status").GetString() == "done", ended.GetProperty("run").GetProperty("error").ToString());
+        Assert.Equal($"Mind the tenants ({tag}).", ended.GetProperty("prompt").GetString());
+        var with = app.Model.Requests.Select(r => r.Body["messages"]!.AsArray()).Where(m => m[^1]!["content"]!.ToString().Contains($"Mind the tenants ({tag})", StringComparison.Ordinal)).ToList();
+        Assert.All(with, m => Assert.Contains($"TENANTS {tag}", m[^1]!["content"]!.ToString(), StringComparison.Ordinal));
+        Assert.Equal(new[] { SecurityCross.Prompt, SecurityReview.AnalyzePrompt }.Order(StringComparer.Ordinal), with.Select(m => m[0]!["content"]!.ToString()).Distinct().Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task What_a_task_may_be_is_checked_on_the_server()
     {
@@ -254,7 +378,9 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         await Refused(HttpStatusCode.BadRequest, "1 to 20", new { name = "x", repos = Array.Empty<object>() });
         await Refused(HttpStatusCode.BadRequest, "1 to 20", new { name = "x", repos = Enumerable.Range(0, 21).Select(i => Repo($"g/r{i}")) });
         await Refused(HttpStatusCode.BadRequest, "Say what to look for", new { name = "x", preset = "custom", repos = one });
-        await Refused(HttpStatusCode.BadRequest, "Only the custom preset", new { name = "x", prompt = "Be strict", repos = one });
+        await Refused(HttpStatusCode.BadRequest, "Only the custom preset", new { name = "x", packIds = new[] { "p" }, repos = one });
+        await Refused(HttpStatusCode.BadRequest, "auto", new { name = "x", skillMode = "some", repos = one });
+        await Refused(HttpStatusCode.BadRequest, "in 8000 characters", new { name = "x", prompt = new string('p', 8_001), repos = one });
         await Refused(HttpStatusCode.BadRequest, "skills", new { name = "x", preset = "custom", prompt = "p", skillIds = new[] { Guid.NewGuid() }, repos = one });
         await Refused(HttpStatusCode.BadRequest, "No pack named", new { name = "x", preset = "custom", prompt = "p", packIds = new[] { "nope" }, repos = one });
         await Refused(HttpStatusCode.BadRequest, "No such scope", new { name = "x", scopeId = Guid.NewGuid(), repos = one });

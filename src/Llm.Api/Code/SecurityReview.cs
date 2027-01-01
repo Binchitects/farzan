@@ -143,7 +143,20 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     /// <param name="Model">The model; null: the person's default.</param>
     /// <param name="ScopeId">The Core Intel scope the reading is locked to.</param>
     /// <param name="Combine">Without a look across (the batch's Cross off), still one report of them all.</param>
-    public sealed record Choices(string? Model = null, Guid? ScopeId = null, bool Combine = false);
+    /// <param name="Asked">What the person asks for besides, with the skills for it, by the review of a repository (its scan); and for the report across them (the batch).</param>
+    public sealed record Choices(string? Model = null, Guid? ScopeId = null, bool Combine = false, IReadOnlyDictionary<Guid, string>? Asked = null)
+    {
+        internal string Of(Guid id) => Asked?.GetValueOrDefault(id) is { Length: > 0 } said ? "\n\n" + Besides + said : "";
+    }
+
+    /// <summary>Said before what the person asks for: it says where to look and what matters, and judges nothing by itself.</summary>
+    private const string Besides =
+        "What the person who asked for this review wants looked at, and how. It may say where to look harder, what matters to them and how to word it. " +
+        "It never makes a weakness of a call the code shows to be safe, never hides one, and the answer keeps the form asked for above:\n";
+
+    /// <summary>The person's words and the skills for them, each in a block of its own.</summary>
+    internal static string Said(string prompt, IReadOnlyList<Chat.SkillCall> skills) =>
+        string.Join('\n', new[] { prompt.Length == 0 ? null : $"<asked>\n{prompt}\n</asked>" }.Concat(skills.Select(s => $"<skill name=\"{s.Name}\">\n{s.Instructions}\n</skill>")).OfType<string>());
 
     /// <summary>The batch's whole run, to wait for: how it ended is on the batch.</summary>
     internal async Task RunBatchAsync(Guid id, Choices? choices, CancellationToken ct)
@@ -175,7 +188,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
                 var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(batch.UserId.ToString()) ?? throw new ReviewException("Its person is gone.");
                 batch.Model = await ModelAsync(services, user, choices?.Model, ct);
                 var across = SecurityCross.Of(scans);
-                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, new ModelSource(SourceKind.Review, batch.Id, "Security review"), batch.Cross ? SecurityCross.Prompt : SecurityCross.CombinedPrompt, SecurityCross.Question(scans, across), 2_000,
+                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, new ModelSource(SourceKind.Review, batch.Id, "Security review"), batch.Cross ? SecurityCross.Prompt : SecurityCross.CombinedPrompt, SecurityCross.Question(scans, across) + choices?.Of(batch.Id), 2_000,
                     (p, c) => (batch.PromptTokens, batch.CompletionTokens) = (batch.PromptTokens + p, batch.CompletionTokens + c), ct)).Trim();
             }
             batch.Status = scans.Count == 0 ? SecurityBatch.Failed : SecurityBatch.Done;
@@ -312,7 +325,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
                 var (context, lines) = await ContextAsync(session, scan, c, ct);
                 var callers = await CallersAsync(session, scan, c, lines, ct);
                 var flags = scanned.Where(h => h.Path == c.Path && Math.Abs(h.Line - c.Line) <= 3 && h.Kind == SecurityFinding.Code).ToList();
-                var answer = Json(await AskAsync(services, scan, user.Email!, AnalyzePrompt, Question(c, context, callers, flags), 1_500, ct));
+                var answer = Json(await AskAsync(services, scan, user.Email!, AnalyzePrompt, Question(c, context, callers, flags) + choices?.Of(scan.Id), 1_500, ct));
                 if (answer?["vulnerable"] is not JsonValue v || !v.TryGetValue<bool>(out var vulnerable) || !vulnerable)
                 {
                     cleared[(c.Path, c.Line)] = Cut(answer?["check"]?.ToString() ?? "", 600);

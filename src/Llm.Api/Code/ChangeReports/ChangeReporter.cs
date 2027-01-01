@@ -26,7 +26,7 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
     /// <summary>In the place of the judgement of someone who turned it off.</summary>
     public const string TurnedOff = "They turned off being assessed (Your account).";
 
-    public async Task<List<string>> RunAsync(CodeReviewRun run, string? taskName, AppUser user, IReadOnlyList<ReviewRepo> repos, McpSession session, bool scoped, Func<string, Task> step, CancellationToken ct)
+    public async Task<List<string>> RunAsync(CodeReviewRun run, string? taskName, AppUser user, IReadOnlyList<ReviewRepo> repos, McpSession session, bool scoped, ReviewSkills skills, Func<string, Task> step, CancellationToken ct)
     {
         var period = ReviewPeriod.Read(run.Period) ?? new ReviewPeriod();
         var (since, until) = period.At(run.CreatedAt);
@@ -64,7 +64,8 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
         foreach (var log in logs)
         {
             await step($"Writing what changed in {log.Repo}");
-            var (points, problem) = await model.ChangesAsync(log, ct);
+            var own = skills.Within(await skills.ForAsync(repos.First(r => CodeReviewRuns.ProjectOf(r) == log.Repo && r.Ref == log.Ref), Asked(run.Prompt), step, ct), ReviewSkills.MostText, log.Repo);
+            var (points, problem) = await model.ChangesAsync(log, run.Prompt.Length == 0 && own.Count == 0 ? "" : "\n\nWrite it as the person asks; every point still cites its commits:\n" + SecurityReview.Said(run.Prompt, own), ct);
             repositories.Add(ChangeFacts.Repository(log) with { Changes = points, Problem = problem });
         }
 
@@ -206,6 +207,9 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
         }
         return sb.ToString();
     }
+
+    /// <summary>What this kind of task is for, as the model that chooses its skills is told.</summary>
+    private static string Asked(string prompt) => $"A report of what changed in the repository over a period, from its commits, for people who did not follow it.{(prompt.Length > 0 ? " " + prompt : "")}";
 
     private static string Since(string from) => $"Since {from}";
 

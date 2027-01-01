@@ -55,7 +55,7 @@ class AgentTests(RunnerBase):
             tmp.rename(calls / f"{n}.out.json")
             n += 1
 
-    def run_agent(self, scenario: str, files: dict[str, str] | None = None, timeout: int = 30, during=None, members=None, **agent) -> dict:
+    def run_agent(self, scenario: str, files: dict[str, str] | None = None, timeout: int = 30, during=None, members=None, skills: dict[str, str] | None = None, **agent) -> dict:
         src = self.dir / "jobs" / "run" / JOB
         (src / "files").mkdir(parents=True)
         (src / "job.json").write_text(json.dumps({"code": "", "timeout": timeout, "calls": True, "files": ["workspace.tar", "job.json"],
@@ -68,6 +68,12 @@ class AgentTests(RunnerBase):
                 tar.addfile(info, io.BytesIO(text.encode()))
             for m in members or []:
                 tar.addfile(m)
+        if skills:
+            with tarfile.open(src / "files" / "skills.tar", "w") as tar:
+                for name, text in skills.items():
+                    info = tarfile.TarInfo(name)
+                    info.size = len(text.encode())
+                    tar.addfile(info, io.BytesIO(text.encode()))
         stop = threading.Event()
         threading.Thread(target=self.app, args=(stop,), daemon=True).start()
         popen = subprocess.Popen
@@ -158,6 +164,15 @@ class AgentTests(RunnerBase):
             self.run_agent("write", members=[link])
         self.assertEqual("new: refused; changed: refused", self.wrote()["result"])
         self.assertEqual(["scenario", "src", "src/app.py"], seen)
+
+    def test_the_skills_it_is_handed_are_where_code_arena_reads_a_persons_own_and_are_not_its_to_change(self):
+        r = self.run_agent("skills", skills={"sql-1a2b/SKILL.md": "---\nname: sql-1a2b\n---\nLook.\n", "sql-1a2b/references/more.md": "More."})
+        self.assertEqual(0, r["exit_code"], r)
+        self.assertEqual("skills: sql-1a2b=---  changed: refused; settings: written", self.wrote()["result"])
+
+    def test_a_run_without_skills_finds_none(self):
+        self.run_agent("skills")
+        self.assertIn("skills: none", self.wrote()["result"])
 
     def test_a_file_that_would_land_outside_the_workspace_ends_the_run(self):
         r = self.run_agent("success", {"../outside": "x"})

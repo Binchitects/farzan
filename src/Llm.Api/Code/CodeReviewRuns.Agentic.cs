@@ -4,10 +4,10 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Llm.Api.Access;
 using Llm.Api.Chat;
 using Llm.Api.Chat.Tools;
 using Llm.Api.Gateway;
+using Llm.Core.Chat;
 using Llm.Core.Code;
 using Llm.Core.Data;
 using Llm.Core.Gateway;
@@ -31,19 +31,25 @@ public sealed partial class CodeReviewRuns
     private sealed record Worked(IReadOnlyList<ReviewRepo> Repos, AgentWorkspace? Workspace, AgentEnd End, AgentResult? Result);
 
     private async Task<List<string>> AgenticAsync(IServiceProvider services, AppDbContext db, CodeReviewRun run, CodeReviewTask task, AppUser user, List<ReviewRepo> repos,
-        McpSession session, Action<string> early, CancellationToken ct)
+        McpSession session, ReviewSkills skills, Action<string> early, CancellationToken ct)
     {
         if (sandbox.Unavailable() is { } why)
         {
             throw new ReviewException(why);
         }
         var limits = AgentLimits.Read(run.Limits);
-        var source = KeySource.ForRun(run.Id, task.Name);
-        var question = await QuestionAsync(services, db, task, user, session, source, ct);
-        var (batch, scans) = run.Preset == CodeReviewTask.Security ? await ScansAsync(db, run, task, repos, ct) : (null, []);
+        var source = KeySource.ForRun(run.Id, run.Title);
+        var question = await QuestionAsync(services, run, task, user, session, skills, source, ct);
+        // Chosen before anything is copied, in the run's own name, as the quick engine does.
+        var chosen = new Dictionary<ReviewRepo, IReadOnlyList<(Skill Skill, SkillCall Call)>>();
+        foreach (var r in repos)
+        {
+            chosen[r] = await skills.ForAsync(r, run.Preset == CodeReviewTask.Security ? SecurityAsked(run.Prompt) : run.Prompt, step => StepAsync(db, run, step, ct), ct);
+        }
+        var (batch, scans) = run.Preset == CodeReviewTask.Security ? await ScansAsync(db, run, repos, ct) : (null, []);
         try
         {
-            return await AgenticAsync(services, db, run, limits, source, question, user, repos, scans, batch, session, early, ct);
+            return await AgenticAsync(services, db, run, limits, source, question, chosen, user, repos, scans, batch, session, early, ct);
         }
         finally
         {
@@ -59,7 +65,8 @@ public sealed partial class CodeReviewRuns
         }
     }
 
-    private async Task<List<string>> AgenticAsync(IServiceProvider services, AppDbContext db, CodeReviewRun run, AgentLimits limits, ModelSource source, string question, AppUser user,
+    private async Task<List<string>> AgenticAsync(IServiceProvider services, AppDbContext db, CodeReviewRun run, AgentLimits limits, ModelSource source, string question,
+        Dictionary<ReviewRepo, IReadOnlyList<(Skill Skill, SkillCall Call)>> chosen, AppUser user,
         List<ReviewRepo> repos, Dictionary<ReviewRepo, SecurityScan> scans, SecurityBatch? batch, McpSession session, Action<string> early, CancellationToken ct)
     {
         // Together: one sandbox with all of them, each in a folder; separate: one for each, one after the other.
@@ -71,7 +78,7 @@ public sealed partial class CodeReviewRuns
         {
             foreach (var round in rounds)
             {
-                worked.Add(await WorkAsync(db, run, limits, question, round, session, secret, ct));
+                worked.Add(await WorkAsync(db, run, limits, question, AgentSkills.Of(run.Id, round.SelectMany(r => chosen[r])), round, session, secret, ct));
             }
         }
         finally
@@ -146,7 +153,7 @@ public sealed partial class CodeReviewRuns
     }
 
     /// <summary>One sandbox: the code copied, Code Arena run on it, its requests answered here while it works.</summary>
-    private async Task<Worked> WorkAsync(AppDbContext db, CodeReviewRun run, AgentLimits limits, string question, List<ReviewRepo> repos, McpSession session, string secret, CancellationToken ct)
+    private async Task<Worked> WorkAsync(AppDbContext db, CodeReviewRun run, AgentLimits limits, string question, AgentSkills skills, List<ReviewRepo> repos, McpSession session, string secret, CancellationToken ct)
     {
         var names = string.Join(", ", repos.Select(Name));
         // What the repositories before this one used is gone from the budget.
@@ -160,10 +167,12 @@ public sealed partial class CodeReviewRuns
         var workspace = await AgentWorkspace.MakeAsync(session, repos, ct);
         var job = new JsonObject
         {
-            ["prompt"] = question + Where(workspace), ["model"] = run.Model, ["maxTurns"] = limits.MaxTurns, ["maxTokens"] = limits.MaxTokens - spent.Tokens,
+            ["prompt"] = question + Where(workspace) + skills.Note, ["model"] = run.Model, ["maxTurns"] = limits.MaxTurns, ["maxTokens"] = limits.MaxTokens - spent.Tokens,
             // Its own clock ends it before the sandbox's does, so it ends by itself and keeps its transcript.
             ["maxSeconds"] = Math.Max(1, Math.Min(limits.MaxSeconds, limits.WallSeconds - 30)),
-            ["onlyTools"] = new JsonArray([.. AgentReviewOptions.List(agent.CurrentValue.OnlyTools).Select(t => (JsonNode)t)]),
+            ["onlyTools"] = new JsonArray([.. AgentReviewOptions.List(agent.CurrentValue.OnlyTools).Concat(skills.Names.Count > 0 ? [AgentSkills.Tool] : []).Distinct().Select(t => (JsonNode)t)]),
+            // These and no others: not those a repository brings, nor Code Arena's own.
+            ["skills"] = new JsonArray([.. skills.Names.Select(n => (JsonNode)n)]),
         };
         if (limits.MaxCost is { } cost)
         {
@@ -181,7 +190,7 @@ public sealed partial class CodeReviewRuns
             var shown = ShowAsync(run.Id, names, asked, ended.Token);
             try
             {
-                ran = await sandbox.RunAsync("", [new SandboxFile("workspace.tar", workspace.Archive), new SandboxFile("job.json", Encoding.UTF8.GetBytes(job.ToJsonString()))],
+                ran = await sandbox.RunAsync("", [new SandboxFile("workspace.tar", workspace.Archive), .. skills.Names.Count > 0 ? new[] { new SandboxFile("skills.tar", skills.Archive) } : [], new SandboxFile("job.json", Encoding.UTF8.GetBytes(job.ToJsonString()))],
                     limits.WallSeconds, ct, (call, args, c) => relay.AnswerAsync(asked, call, args, c), agent: machine);
             }
             catch (SandboxException ex)
@@ -244,15 +253,13 @@ public sealed partial class CodeReviewRuns
         "- Nobody can answer a question while you work. Where you are not sure, say so in the evidence.\n" +
         "- End with your report, in Markdown: what you looked at, what you found, and what you did not get to.";
 
-    private static async Task<string> QuestionAsync(IServiceProvider services, AppDbContext db, CodeReviewTask task, AppUser user, McpSession session, ModelSource source, CancellationToken ct)
+    private static async Task<string> QuestionAsync(IServiceProvider services, CodeReviewRun run, CodeReviewTask task, AppUser user, McpSession session, ReviewSkills skills, ModelSource source, CancellationToken ct)
     {
         if (task.Preset == CodeReviewTask.Security)
         {
-            return SecurityQuestion + Reporting;
+            return SecurityQuestion + (run.Prompt.Length > 0 ? $"\n\nWhat the person asks for besides:\n{run.Prompt}" : "") + Reporting;
         }
-        var (skills, problem) = await CustomReview.SkillsAsync(user, task.SkillIds, task.Prompt, services.GetRequiredService<AccessService>(), db, ct);
-        return problem is not null ? throw new ReviewException(problem)
-            : await new CustomReview(user, task.Prompt, skills, task.PackIds, task.Model ?? "", session, services.GetRequiredService<OneQuestion>(), source, (_, _) => { }).ForAgentAsync(ct) + Reporting;
+        return await new CustomReview(user, run.Prompt, skills, task.PackIds, run.Model!, session, services.GetRequiredService<OneQuestion>(), source, (_, _) => { }).ForAgentAsync(ct) + Reporting;
     }
 
     private static string Where(AgentWorkspace workspace) => workspace.Repos.Count == 1 ? $"\n\nThe workspace is the repository {Name(workspace.Repos[0].Repo)}."
@@ -299,9 +306,9 @@ public sealed partial class CodeReviewRuns
         [.. (w.Result?.Findings ?? []).Select(f => (f, At: w.Workspace?.Of(f.Path) ?? (w.Repos[0], f.Path))).Where(x => x.At.Item1 == repo).Select(x => x.f with { Path = x.At.Item2 })];
 
     /// <summary>The security preset's scan of each repository, in one batch, as the quick engine's: its results are seen and decided on the same pages.</summary>
-    private async Task<(SecurityBatch Batch, Dictionary<ReviewRepo, SecurityScan> Scans)> ScansAsync(AppDbContext db, CodeReviewRun run, CodeReviewTask task, List<ReviewRepo> repos, CancellationToken ct)
+    private async Task<(SecurityBatch Batch, Dictionary<ReviewRepo, SecurityScan> Scans)> ScansAsync(AppDbContext db, CodeReviewRun run, List<ReviewRepo> repos, CancellationToken ct)
     {
-        var batch = new SecurityBatch { UserId = run.UserId, Title = task.Name, Cross = run.Mode == CodeReviewTask.Together, Status = SecurityBatch.Running };
+        var batch = new SecurityBatch { UserId = run.UserId, Title = run.Title, Cross = run.Mode == CodeReviewTask.Together, Status = SecurityBatch.Running };
         db.SecurityBatches.Add(batch);
         var at = clock.GetUtcNow();
         var scans = repos.Select((r, i) => (r, new SecurityScan

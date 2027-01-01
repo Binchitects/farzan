@@ -494,6 +494,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Preset).HasMaxLength(32);
             e.Property(x => x.Prompt).HasMaxLength(8000).HasDefaultValue("");
+            e.Property(x => x.SkillMode).HasMaxLength(16).HasDefaultValueSql("'auto'");
             e.Property(x => x.SkillIds).HasDefaultValueSql("'{}'::uuid[]");
             e.Property(x => x.PackIds).HasDefaultValueSql("'{}'::text[]");
             e.Property(x => x.Model).HasMaxLength(200);
@@ -509,6 +510,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Code.CodeReviewRun>(e =>
         {
             e.ToTable("code_review_runs");
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Prompt).HasMaxLength(8000).HasDefaultValue("");
+            e.Property(x => x.Skills).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             e.Property(x => x.Preset).HasMaxLength(32);
             e.Property(x => x.Status).HasMaxLength(16);
             e.Property(x => x.Step).HasMaxLength(200);

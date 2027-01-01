@@ -144,8 +144,32 @@ public sealed class CodeReviewTasksMigrationTests(AppFixture app)
         var tasks = await db.CodeReviewTasks.AsNoTracking().ToDictionaryAsync(t => t.Id);
         Assert.Equal([new ReviewRepo("gitlab", "g/shop", "tag", "v1"), new ReviewRepo("gitlab", "g/pay")], ReviewRepo.Read(tasks[mixed].Repos));
         Assert.Empty(ReviewRepo.Read(tasks[foreign].Repos));
+        // One that named no skills has them chosen for it from now on.
+        Assert.Equal((CodeReviewTask.AutoSkills, CodeReviewTask.AutoSkills), (tasks[mixed].SkillMode, tasks[foreign].SkillMode));
         // What a run read stays as it was.
         var ran = await db.CodeReviewRuns.AsNoTracking().SingleAsync();
         Assert.Equal((CodeReviewRun.Manual, "All well", new ReviewRepo("github", "octo/app", Commit: "abc")), (ran.Trigger, ran.Summary, Assert.Single(ReviewRepo.Read(ran.Repos))));
+    }
+
+    [Fact]
+    public async Task A_task_that_named_its_skills_keeps_to_them_and_its_runs_say_what_they_were()
+    {
+        var (db, conn) = await BeforeAsync("ReviewSkills");
+        await using var _ = db;
+        await using var __ = conn;
+        var (user, named, open, run, loose) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await V61MigrationTests.InsertAsync(conn, "AspNetUsers", new() { ["Id"] = user, ["UserName"] = "ana", ["Email"] = "ana@corp.test" });
+        await V61MigrationTests.InsertAsync(conn, "code_review_tasks", new() { ["Id"] = named, ["OwnerId"] = user, ["Name"] = "Retries", ["Preset"] = "custom", ["Prompt"] = "Look", ["Mode"] = "together", ["SkillIds"] = new[] { Guid.NewGuid() } });
+        await V61MigrationTests.InsertAsync(conn, "code_review_tasks", new() { ["Id"] = open, ["OwnerId"] = user, ["Name"] = "Security", ["Preset"] = "security", ["Mode"] = "together" });
+        await V61MigrationTests.InsertAsync(conn, "code_review_runs", new() { ["Id"] = run, ["TaskId"] = named, ["UserId"] = user, ["Preset"] = "custom", ["Mode"] = "together", ["Status"] = "done", ["Trigger"] = "manual" });
+        await V61MigrationTests.InsertAsync(conn, "code_review_runs", new() { ["Id"] = loose, ["UserId"] = user, ["Preset"] = "security", ["Mode"] = "together", ["Status"] = "done", ["Trigger"] = "manual" });
+        await conn.ReloadTypesAsync();
+        await db.Database.MigrateAsync();
+
+        var tasks = await db.CodeReviewTasks.AsNoTracking().ToDictionaryAsync(t => t.Id);
+        Assert.Equal((CodeReviewTask.FixedSkills, CodeReviewTask.AutoSkills), (tasks[named].SkillMode, tasks[open].SkillMode));
+        var runs = await db.CodeReviewRuns.AsNoTracking().ToDictionaryAsync(r => r.Id);
+        Assert.Equal(("Retries", "Look"), (runs[run].Title, runs[run].Prompt));
+        Assert.Equal((null, "", 0), (runs[loose].Title, runs[loose].Prompt, RunSkills.Read(runs[loose].Skills).Offered));
     }
 }

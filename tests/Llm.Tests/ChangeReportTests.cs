@@ -363,6 +363,22 @@ public sealed class ChangeReportTests(AppFixture app)
         Assert.Contains("named no commits", ana.GetProperty("assessment").GetProperty("problem").GetString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("Control", "DAT-12")]
+    public async Task What_is_asked_for_goes_with_what_changed_and_never_with_the_judgement_of_a_person()
+    {
+        History();
+        await using var f = NewApp();
+        var admin = await AdminAsync(f);
+        var (id, ended) = await RanAsync(f, admin, await MadeAsync(admin, new { name = "For the board", preset = "change-report", prompt = "FORTHEBOARD: say what customers see.", repos = new[] { Repo("g/shop") } }));
+        Assert.Equal("done", ended.GetProperty("run").GetProperty("status").GetString());
+        var with = app.Model.Requests.Select(r => r.Body["messages"]!.AsArray()).Where(m => m[^1]!["content"]!.ToString().Contains("FORTHEBOARD", StringComparison.Ordinal)).Select(m => m[0]!["content"]!.ToString()).Distinct().ToList();
+        Assert.Contains(ChangeAssessor.ChangesPrompt, with);
+        Assert.DoesNotContain(ChangeAssessor.AssessPrompt, with);
+        // Still only what a commit shows.
+        Assert.Single((await admin.JsonAsync(await admin.GetAsync($"{Runs}/{id}/report"))).GetProperty("repos")[0].GetProperty("changes").EnumerateArray());
+    }
+
     [Theory]
     [InlineData("""{"days": 7, "sinceRef": "v1"}""", "one way")]
     [InlineData("""{}""", "one way")]
