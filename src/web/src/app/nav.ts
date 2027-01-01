@@ -204,8 +204,9 @@ export const navigation: NavSection[] = [
 /** Pages that moved (8.5, 8.14): their old address, and where it is now (the rest of the path, query and anchor kept). */
 export const movedPages: { from: string; to: string }[] = [
   { from: '/code/security', to: '/code-review/scans' },
-  { from: '/security', to: '/code-review' },
   // A review of several repositories from before the tasks is a run by the same id.
+  { from: '/security/batches', to: '/code-review/runs' },
+  { from: '/security', to: '/code-review' },
   { from: '/code-review/batches', to: '/code-review/runs' },
   { from: '/admin/compliance', to: '/admin/security/grc' },
   { from: '/admin/indexing', to: '/admin/code/indexing' },

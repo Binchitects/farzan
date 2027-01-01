@@ -222,6 +222,10 @@ export interface ChangeReport {
     name: string
     ref?: string | null
     commit?: string | null
+    /** What was read: since its own tag or commit, or the report's period. */
+    range?: string | null
+    /** The commit its own tag or commit was. */
+    fromCommit?: string | null
     commits: number
     notRead: number
     merges: number

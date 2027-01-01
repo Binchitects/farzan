@@ -14,7 +14,8 @@ security reviews kept as results alone.
 
 **GitLab only.** A task's repository is a path on the connected GitLab, read through Core Intel as the person. The hosts github, gitea and
 url are refused, and the temporary copies made for them are gone, from the app and from Core Intel. The migration takes such repositories out of existing
-tasks; a task left with none says so when it is run. Runs keep what they read. Scopes, code hosts and automations still know GitHub and Gitea.
+tasks; a task left with none says so when it is run. Runs keep what they read. Scopes, code hosts and an automation's other reviews
+still know GitHub and Gitea; its security step refuses them, since Core Intel searches and scans its copies of GitLab projects alone.
 
 **A boundary for each repository.** `ReviewRepo` has `FromKind` (`tag` or `commit`) and `From`: a change report reads that repository's
 commits after it, up to its own ref. A repository without one is read for the task's period (days, dates or since a ref), up to its ref.
@@ -106,8 +107,8 @@ run or read reports about other people. Output per person and per repository, ex
 
 As built: `change_reports` (one a run) and `change_report_people` (one row a person, or a person and repository when
 separate), so that one person's part can be exported, erased and left out alone. The period (`days`, `from`/`to` or
-`sinceRef`) is on the task and copied to the run. Core Intel answers `commit_log` and `commit_diff` from its mirror, or from
-a temporary copy made with its history. The git facts, the time estimate and the Code Arena detection are plain code
+`sinceRef`) is on the task and copied to the run. Core Intel answers `commit_log` and `commit_diff` from its
+mirror. The git facts, the time estimate and the Code Arena detection are plain code
 (`ChangeHistory`, `WorkTime`, `ChangeFacts`); the model is asked once a repository for what changed and once a person for
 the rubric. The setting `Reviews:ChangeReports` (`off`, `admins`, `reviewers`) is asked at each run and each reading.
 

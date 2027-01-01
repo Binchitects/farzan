@@ -765,7 +765,7 @@ Incident memory (Incidents page, find_similar_incidents, log_incident, draft_pos
 
 ### DAT-12: What is said of people's own work is read only by reviews admins, carries its basis, and can be turned off by each person
 
-A change report (Code review) says who changed what in a repository, estimates the time and has a model judge the changes; the code metrics (Leaderboard, Admin → Scorecard) come from those reports, from reviews and from the use of Code Arena. Reports are run and read by reviews admins alone unless an admin opens them to everyone who may run reviews, who then read only their own runs', or turns them off; the metrics of others stay with reviews admins. Each run, reading and export is audited, refused ones too. A judgement that names no commit is dropped and no metric is made without its basis; estimates are labelled. Each person sees their own metrics and may turn them off: the metrics go at once, and no report, older ones too, shows a judgement of their changes. A person whose processing is restricted (GDPR 18, 21) is in no report and has no metric. People are known by the address of their account: commits made under another address cannot be told to be theirs. Both are in a person's data export and erased with them. Nothing in Arena decides anything about a person from them.
+A change report (Code review) says who changed what in a repository, estimates the time and has a model judge the changes; the code metrics (Leaderboard, Admin → Scorecard) come from those reports, from reviews and from the use of Code Arena. Reports are run and read by reviews admins alone unless an admin opens them to everyone who may run reviews, who then read only their own runs', or turns them off; the metrics of others stay with reviews admins. Each run, reading and export is audited, refused ones too. A judgement that names no commit is dropped and no metric is made without its basis; estimates are labelled. What the task's owner asks for, and its skills, are never read with the judgement of a person. Each person sees their own metrics and may turn them off: the metrics go at once, and no report, older ones too, shows a judgement of their changes. A person whose processing is restricted (GDPR 18, 21) is in no report and has no metric. People are known by the address of their account: commits made under another address cannot be told to be theirs. Both are in a person's data export and erased with them. Nothing in Arena decides anything about a person from them.
 
 **Serves**
 
@@ -781,6 +781,7 @@ A change report (Code review) says who changed what in a repository, estimates t
 
 - `Llm.Tests/ChangeReportTests.Only_reviews_admins_run_and_read_one_until_the_setting_opens_it`
 - `Llm.Tests/ChangeReportTests.A_report_says_who_changed_what_with_the_commits_that_show_it_and_keeps_no_claim_without_one`
+- `Llm.Tests/ChangeReportTests.What_is_asked_for_goes_with_what_changed_and_never_with_the_judgement_of_a_person`
 - `Llm.Tests/ChangeReportTests.Whose_data_may_not_be_processed_is_in_none_and_what_is_said_of_a_person_goes_with_them`
 - `Llm.Tests/PersonMetricTests.Reviews_admins_read_everyones_each_person_their_own_and_every_reading_is_audited`
 - `Llm.Tests/PersonMetricTests.A_report_works_them_out_as_it_ends_its_deletion_takes_them_back_and_who_turned_them_off_is_not_judged`
@@ -1301,7 +1302,7 @@ The questionnaire workbench (Admin → Security → GRC → Questionnaires) read
 
 ### VUL-01: Repositories are reviewed for vulnerabilities, fixed or accepted in time
 
-Code review (a task of the security type, run by hand) reads a repository of the connected GitLab at a commit, with the person's own access: its packages matched against GitHub's reviewed advisories and CISA's known-exploited list (the advisories pack, renewed each day), and the places where outside data reaches a query, a command, a path, a fetch, a deserialiser or HTML, each kept only when its line is cited and its CWE is in the security pack, then put to a pass that tries to refute it. Each finding is fixed, accepted with why and until when, or marked wrong, audited; its bill of materials is kept. The vulnerabilities check wants a review within 30 days against advisories no older than a week, and each open finding fixed within its severity's time (critical 7 days, high 30, medium 90, low 180); an overdue critical or high one fails it.
+Code review (a task of the security type) reads a repository of the connected GitLab at a commit, with the person's own access: its packages matched against GitHub's reviewed advisories and CISA's known-exploited list (the advisories pack, renewed each day), and the places where outside data reaches a query, a command, a path, a fetch, a deserialiser or HTML, each kept only when its line is cited and its CWE is in the security pack, then put to a pass that tries to refute it. Each finding is fixed, accepted with why and until when, or marked wrong, audited; its bill of materials is kept. The vulnerabilities check wants a review within 30 days against advisories no older than a week, and each open finding fixed within its severity's time (critical 7 days, high 30, medium 90, low 180); an overdue critical or high one fails it.
 
 **Serves**
 
@@ -1336,7 +1337,7 @@ Code review (a task of the security type, run by hand) reads a repository of the
 
 **Watched by** `app:vulnerabilities` (Admin → Security → GRC, and `./arenactl check compliance`)
 
-**The company's part** Load the advisories pack and renew it each day, review each repository at least monthly and before each release (nothing runs a review by itself), and fix or accept what it finds within its time.
+**The company's part** Load the advisories pack and renew it each day, review each repository at least monthly and before each release (a task runs only when someone runs it), and fix or accept what it finds within its time.
 
 ## Governance (GOV)
 

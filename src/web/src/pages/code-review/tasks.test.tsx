@@ -280,7 +280,7 @@ describe('code review tasks', () => {
       [`GET ${base}/runs/r1/report`]: () => ({
         json: {
           id: 'x1', period: 'Since v1', mode: 'together', notes: ['One author is left out: the processing of their data is restricted.'],
-          repos: [{ name: 'pay/api', commits: 3, notRead: 0, merges: 0, authors: 1, files: 4, added: 90, deleted: 10, generated: 40, languages: [share], codeArena: 0, changes: [{ text: 'A cart with a price.', commits: [sha] }] }],
+          repos: [{ name: 'pay/api', ref: 'main', range: 'Since v1.1', fromCommit: 'b'.repeat(40), commits: 3, notRead: 0, merges: 0, authors: 1, files: 4, added: 90, deleted: 10, generated: 40, languages: [share], codeArena: 0, changes: [{ text: 'A cart with a price.', commits: [sha] }] }],
           people: [person(), person({ id: 'p2', name: 'dependabot[bot]', bot: true, time: null, assessment: null, log: [], logTotal: 0 }), person({ id: 'p3', name: 'Bob', email: 'bob@example.com', assessment: { quality: [], skills: [], problem: 'The model could not be asked.' } })],
           rules: [{ about: 'Time', text: 'An estimate, not a measure.' }], rubric: [{ name: 'tests', label: 'Tests', means: '' }],
         },
@@ -288,6 +288,7 @@ describe('code review tasks', () => {
     })
     renderApp('/code-review/runs/r1')
     expect((await screen.findByText('A cart with a price.')).closest('li')).toHaveTextContent('cccccccccccc')
+    expect(screen.getByRole('region', { name: 'pay/api' })).toHaveTextContent('Since v1.1 bbbbbbbbbbbb, up to main.')
     const ana = screen.getByRole('region', { name: 'Ana' })
     expect(ana).toHaveTextContent('About 2.5 hours, an estimate: 3 commits in 2 sittings.')
     expect(ana).toHaveTextContent('not detectable: none of the commits carries its trailers.')

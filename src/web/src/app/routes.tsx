@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import type { ComponentType } from 'react'
-import type { RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { HomePage } from '@/pages/home'
 import { NotFoundPage } from '@/pages/not-found'
 import { RouteErrorPage } from '@/pages/route-error'
@@ -91,6 +91,8 @@ export const routes: RouteObject[] = [
           { path: 'code-review/results/:from', ...lazy(() => import('@/pages/code-review/results').then((m) => ({ Component: m.LooseResultsPage }))) },
           { path: 'code-review/tasks/:id', ...lazy(() => import('@/pages/code-review/task').then((m) => ({ Component: m.ReviewTaskPage }))) },
           { path: 'code-review/runs/:id', ...lazy(() => import('@/pages/code-review/runs').then((m) => ({ Component: m.ReviewRunPage }))) },
+          // Without an id these have no page of their own: an old address, or one cut short.
+          ...['scans', 'runs', 'tasks', 'results'].map((x): RouteObject => ({ path: `code-review/${x}`, element: <Navigate to="/code-review" replace />, handle: { moved: true } })),
           { path: 'code-review/scans/:id', ...lazy(() => import('@/pages/code/security').then((m) => ({ Component: m.SecurityScanPage }))) },
           ...moved(''),
           { path: 'code/business/:id', ...lazy(() => import('@/pages/code/business').then((m) => ({ Component: m.BusinessPage }))) },

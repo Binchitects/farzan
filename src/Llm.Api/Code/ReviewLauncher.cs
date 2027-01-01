@@ -41,7 +41,7 @@ public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, CodeRe
         _ => (1, 1),
     };
 
-    /// <summary>The review started, or why not (null and the reason): a review of several of the person's is still running.</summary>
+    /// <summary>The review started, or why not (null and the reason): a review of several of the person's is still running, or a repository it cannot read.</summary>
     public async Task<(StartedReview? Started, string? Refused)> StartAsync(AppUser owner, string kind, IReadOnlyList<string> repositories, string? at, bool cross, string? title, int? iid,
         string trigger, CancellationToken ct)
     {
@@ -82,11 +82,16 @@ public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, CodeRe
             }
             default:
             {
+                // Core Intel's search, packages and scanners read its copies of the connected GitLab's projects, and there are no others.
+                if (repositories.FirstOrDefault(r => r.Contains(':', StringComparison.Ordinal)) is { } elsewhere)
+                {
+                    return (null, $"A security review reads repositories of the connected GitLab: {elsewhere} is on another code host.");
+                }
                 // A run of no task: on the Code review page, and in its person's turn, as any other.
                 var run = new CodeReviewRun
                 {
                     UserId = owner.Id, Title = title is { Length: > 200 } ? title[..200] : title, Mode = cross ? CodeReviewTask.Together : CodeReviewTask.Separate, Trigger = CodeReviewRun.ByApi, CreatedAt = clock.GetUtcNow(),
-                    Repos = ReviewRepo.Write(repositories.Select(r => r.Split(':', 2) is [var host, var path] ? new ReviewRepo(host, path, Ref: at) : new ReviewRepo(ReviewRepo.GitLab, r, Ref: at))),
+                    Repos = ReviewRepo.Write(repositories.Select(r => new ReviewRepo(ReviewRepo.GitLab, r, Ref: at))),
                 };
                 db.CodeReviewRuns.Add(run);
                 await db.SaveChangesAsync(ct);

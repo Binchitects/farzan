@@ -179,6 +179,18 @@ export function ChangeReportView({ run }: { run: string }) {
           {r.repos.map((x) => (
             <section key={x.name} aria-label={x.name} className="grid gap-2">
               <h3 className="font-semibold">{x.name}</h3>
+              {x.range && (
+                <p className="text-sm text-muted-foreground">
+                  {x.range}
+                  {x.fromCommit && (
+                    <>
+                      {' '}
+                      <Commits ids={[x.fromCommit]} />
+                    </>
+                  )}
+                  , up to {x.ref ?? 'its default branch'}.
+                </p>
+              )}
               <p className="text-sm text-muted-foreground">
                 {plural(x.commits, 'commit')} by {plural(x.authors, 'author')}, {plural(x.files, 'file')}, +{x.added.toLocaleString()} -{x.deleted.toLocaleString()} lines
                 {x.generated > 0 && `, and ${x.generated.toLocaleString()} in lock and generated files`}; {x.codeArena > 0 ? `${x.codeArena} made by Code Arena` : 'no commit carries Code Arena’s trailers'}.

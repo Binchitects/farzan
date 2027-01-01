@@ -269,7 +269,7 @@ public sealed class ReviewTests(AppFixture app)
         Llm.Api.Code.ReviewLauncher.Poll = TimeSpan.FromMilliseconds(50);
         var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
         var (_, _, me) = await PersonAsync(admin);
-        var flow = new { trigger = new { kind = "manual" }, steps = new object[] { new { id = "security", kind = "review", name = "Their security", review = "security-several", repositories = "g/api\ngithub:octo/web", @ref = "main" } } };
+        var flow = new { trigger = new { kind = "manual" }, steps = new object[] { new { id = "security", kind = "review", name = "Their security", review = "security-several", repositories = "g/api\ng/web", @ref = "main" } } };
         var id = (await me.JsonAsync(await me.PostAsync("/api/studio", new { name = "Weekly", flow }))).GetProperty("workflow").GetProperty("id").GetGuid();
         var ran = (await me.JsonAsync(await me.PostAsync($"/api/studio/{id}/run", new { text = "" }))).GetProperty("id").GetGuid();
         await app.Factory.Services.GetRequiredService<Llm.Api.Studio.StudioRuns>().Finished(ran).WaitAsync(TimeSpan.FromSeconds(60));
@@ -282,10 +282,19 @@ public sealed class ReviewTests(AppFixture app)
         var listed = Assert.Single((await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs?from=other"))).EnumerateArray());
         Assert.EndsWith(listed.GetProperty("id").GetString()!, step.GetProperty("link").GetString()!, StringComparison.Ordinal);
         Assert.Equal(("Their security", "api", JsonValueKind.Null), (listed.GetProperty("task").GetString(), listed.GetProperty("trigger").GetString(), listed.GetProperty("taskId").ValueKind));
-        Assert.Equal(["gitlab:g/api", "github:octo/web"], listed.GetProperty("repos").EnumerateArray().Select(r => $"{r.GetProperty("host").GetString()}:{r.GetProperty("project").GetString()}"));
+        Assert.Equal(["gitlab:g/api", "gitlab:g/web"], listed.GetProperty("repos").EnumerateArray().Select(r => $"{r.GetProperty("host").GetString()}:{r.GetProperty("project").GetString()}"));
         Assert.Empty((await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs?from=earlier"))).EnumerateArray());
         var loose = await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs/loose"));
         Assert.Equal((0, 1), (loose.GetProperty("earlier").GetInt32(), loose.GetProperty("other").GetInt32()));
+
+        // One on another code host is not read: the step says so, and no run is made.
+        var person = (await me.JsonAsync(await me.GetAsync("/api/auth/me"))).GetProperty("id").GetString()!;
+        await using var scope = app.Factory.Services.CreateAsyncScope();
+        var owner = (await scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Llm.Core.Identity.AppUser>>().FindByIdAsync(person))!;
+        var (started, refused) = await scope.ServiceProvider.GetRequiredService<Llm.Api.Code.ReviewLauncher>().StartAsync(owner, "security-several", ["g/api", "github:octo/web"], null, true, null, null, "flow", CancellationToken.None);
+        Assert.Null(started);
+        Assert.Contains("github:octo/web is on another code host", refused, StringComparison.Ordinal);
+        Assert.Single((await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs?from=other"))).EnumerateArray());
     }
 
     [Fact]
