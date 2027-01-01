@@ -25,8 +25,7 @@ public sealed record ParserAdvice(string? Family, string? FamilyLabel, bool Buil
 /// The tool-call and reasoning parsers each engine is started with for a model (vLLM's --enable-auto-tool-choice
 /// --tool-call-parser and --reasoning-parser, SGLang's and LMDeploy's --tool-call-parser and --reasoning-parser). Without one,
 /// an engine answers a request with tools with an error (vLLM, LMDeploy) or with the call as text (SGLang), and puts the
-/// thinking in the answer's text. The names are each engine's own, as their images have them (vLLM's
-/// nightly 899943466f2d
+/// thinking in the answer's text. The names are each engine's own, as their images have them (vLLM 0.36.0's
 /// ToolParserManager and ReasoningParserManager, SGLang 0.5.23's --help, LMDeploy 0.18.0's --help); the automatic choice is by
 /// the model's family, from its name and its config.json (architectures, model_type). Strata reads both by itself.
 /// </summary>
