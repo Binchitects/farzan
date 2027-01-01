@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Boxes, Cpu, ExternalLink, Brain, Clock, Gavel, GitCommitHorizontal, ListChecks, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Brain, Clock, ExternalLink, GitCommitHorizontal, ListChecks, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -40,7 +40,7 @@ const latestTour: Tour = {
     {
       icon: ListChecks,
       title: 'Code review, with tasks',
-      text: 'Security review is now Code review. A task keeps what to check, the skills, knowledge, model and schedule; pick repositories from GitHub, Gitea or GitLab (read only) with a branch or commit each, and run them together or one by one. A run can also be agentic: Code Arena reads the code in a sandbox.',
+      text: 'Security review is now Code review: one page of tasks. Choose the type, the prompt and the skills, then the repositories of your GitLab, each at its own branch, tag or commit, and run it whenever you want. Name as many skills as you like, or let the model choose those each repository needs. Your earlier security reports are kept there too.',
       to: '/code-review',
       action: 'Open Code review',
       feature: 'code-studio',
@@ -48,7 +48,7 @@ const latestTour: Tour = {
     {
       icon: GitCommitHorizontal,
       title: 'A report of who changed what',
-      text: 'The Change report preset reads the git history: who did what, how long it likely took, what Code Arena wrote, the quality and the skills shown. Estimates say so and cite their evidence. Admins see it by default. Programming and knowledge scores join the Leaderboard and Your account, and anyone can turn theirs off.',
+      text: 'The Change report reads the git history: who did what, how long it likely took, what Code Arena wrote, the quality and the skills shown. Each repository can count from its own tag or commit. Estimates say so and cite their evidence. Admins see it by default. Programming and knowledge scores join the Leaderboard and Your account, and anyone can turn theirs off.',
       to: '/code-review',
       action: 'Open Code review',
       feature: 'code-studio',

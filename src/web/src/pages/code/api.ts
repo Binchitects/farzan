@@ -26,8 +26,8 @@ export interface ReviewBrief {
   shared?: boolean
   /** A change (a merge request, or a branch over another), or the whole repository at toRef. */
   scope?: 'change' | 'repository'
-  /** The review of several repositories it is one of. */
-  batchId?: string | null
+  /** The run it is part of. */
+  runId?: string | null
 }
 
 export type ReviewReach = 'Private' | 'Groups' | 'Company'
@@ -336,62 +336,13 @@ export interface Scan {
   by: string
   mine: boolean
   findings: SecurityFinding[]
-  /** The review of several repositories it is one of. */
-  batchId?: string | null
+  /** The run it is part of. */
+  runId?: string | null
   /** The review of the same repository and ref before this one: what is new since, and what is gone. */
   previous?: { id: string; createdAt: string; commit: string | null; added: number; gone: number } | null
 }
 
-type Severity = SecurityFinding['severity']
-
-/** A security review of several repositories at once (Code review). */
-export interface BatchBrief {
-  id: string
-  title: string | null
-  ref: string | null
-  cross: boolean
-  status: 'queued' | 'running' | 'done' | 'failed'
-  step: string | null
-  model: string | null
-  error: string | null
-  createdAt: string
-  finishedAt: string | null
-}
-
-export interface Batch {
-  batch: BatchBrief
-  report: string | null
-  by: string
-  mine: boolean
-  scans: { id: string; project: string; ref: string | null; commit: string | null; status: ScanBrief['status']; step: string | null; error: string | null; open: Partial<Record<Severity, number>> }[]
-  weaknesses: { cwe: string; title: string; worst: Severity; findings: number; repositories: string[] }[]
-  packages: { package: string; advisories: string; worst: Severity; repositories: string[] }[]
-  withSecrets: string[]
-  findings: { scanId: string; project: string; id: string; kind: SecurityFinding['kind']; path: string; line: number; cwe: string; cweTitle: string; severity: Severity; title: string; exploited: boolean; state: SecurityFinding['state']; foundBy: string[]; source: string | null }[]
-}
-
-const batchRunning = (b: BatchBrief) => b.status === 'running' || b.status === 'queued'
-
-export const securityBatchesQuery = {
-  queryKey: ['code', 'security', 'batches'] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api<{ batch: BatchBrief; mine: boolean; repositories: string[]; done: number; open: Partial<Record<Severity, number>> }[]>('/api/code/code-review/batches', { signal }),
-  refetchInterval: (q: { state: { data?: { batch: BatchBrief }[] } }) => (q.state.data?.some((b) => batchRunning(b.batch)) ? 3000 : false),
-}
-
-export const securityBatchQuery = (id: string) => ({
-  queryKey: ['code', 'security', 'batches', id] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<Batch>(`/api/code/code-review/batches/${id}`, { signal }),
-  refetchInterval: (q: { state: { data?: Batch } }) => (q.state.data && batchRunning(q.state.data.batch) ? 2000 : false),
-})
-
 const running = (s: ScanBrief) => s.status === 'running' || s.status === 'queued'
-
-export const securityScansQuery = {
-  queryKey: ['code', 'security'] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<{ scan: ScanBrief; mine: boolean; open: Partial<Record<SecurityFinding['severity'], number>> }[]>('/api/code/code-review', { signal }),
-  refetchInterval: (q: { state: { data?: { scan: ScanBrief }[] } }) => (q.state.data?.some((s) => running(s.scan)) ? 3000 : false),
-}
 
 export const securityScanQuery = (id: string) => ({
   queryKey: ['code', 'security', id] as const,

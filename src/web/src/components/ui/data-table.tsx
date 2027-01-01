@@ -262,7 +262,8 @@ export function DataTable<T extends RowData>({
                   key={row.id}
                   data-state={row.getIsSelected() ? 'selected' : undefined}
                   className={cn('border-b transition-colors last:border-0 hover:bg-muted/40 data-[state=selected]:bg-primary/5', onRowClick && 'cursor-pointer')}
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  // A link in the row goes where it says by itself.
+                  onClick={onRowClick ? (e) => !(e.target as Element).closest('a') && onRowClick(row.original) : undefined}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className={cn('px-3 align-middle', compact ? 'py-1.5' : 'py-2.5', cell.column.columnDef.meta?.className)}>

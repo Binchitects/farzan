@@ -857,67 +857,67 @@ export const topics = {
       { name: 'Triage', text: '**Fix it** (an agent\'s change, opened as a merge request as you), **Fixed**, **Accept the risk** (why, and by when to look again) or **Not a weakness** (why); each is audited.' },
       { name: 'Downloads', text: 'The bill of materials (CycloneDX) and the findings as SARIF, for a code host\'s or an IDE\'s security view.' },
     ],
-    tasks: [{ title: 'Review a repository\'s security', steps: ['Open **Code review**, name the repository and maybe a branch.', 'Press **Review security**.', 'Read each weakness and triage it, or press **Fix it**.'] }],
+    tasks: [{ title: 'Review a repository\'s security', steps: ['Open **Code review** and press **New task**: name it, then choose the repository and maybe a branch.', 'Press **Save and run**.', 'Read each weakness and triage it, or press **Fix it**.'] }],
     manual: { doc: 'chat', section: 'security-reviews' },
   },
 
   'code-review': {
     title: 'Code review',
-    about: 'The reviews of your repositories in one place: tasks kept to run again, what is open across the latest security review of each repository, a review of one repository or of several at once, and every review.',
+    about: 'The tasks that review your repositories, and nothing else: each keeps what to look for and where, and runs whenever you want it.',
     parts: [
-      { name: 'Tasks', text: 'Yours and those shared with you: what each reads, when it runs, how its last run ended and what it left open. **New task** makes one, **Run** runs one now; its name opens it.' },
-      { name: 'What is open', text: 'The open findings by severity across each repository\'s latest review, how many repositories, and what is running.' },
-      { name: 'One repository', text: 'Name it (group/project, github:owner/repo or gitea:owner/repo) and maybe a branch, tag or commit.' },
-      { name: 'Several repositories', text: 'Tick them from the list of repositories you may read, or choose **All my repositories**; or type them one a line, 2 to 20. Add a name for the review and the same branch in each or each one\'s default. **Look across them** adds what they share and the paths from one to another.' },
-      { name: 'Reviews', text: 'Reviews of several repositories, and each repository\'s review, with what is still open; find one by its repository.' },
+      { name: 'Tasks', text: 'Yours and those shared with you: the type, how many repositories, the model, how the last run ended and what it left open, and the owner. Press a row for its runs and reports; **Run** runs it now.' },
+      { name: 'Earlier security reports', text: 'A line under the tasks, when there are any: the security reviews from before there were tasks, to open and to export. Only who manages all reviews may delete one.' },
+      { name: 'Other results', text: 'What an automation asked for, and the runs of tasks that were deleted.' },
     ],
     tasks: [
-      { title: 'Review a product made of several repositories', steps: ['Choose **Several repositories**.', 'Put each repository on a line, and a name such as the product.', 'Keep **Look across them** on, and press **Review**.'] },
-    ],
-    manual: { doc: 'chat', section: 'security-reviews' },
-  },
-
-  'code-review-task': {
-    title: 'A code review task',
-    about: 'A review kept to run again: what to look for, which repositories at which refs, and when.',
-    parts: [
-      { name: 'What to look for', text: '**Security** is the security review. **Custom** asks your own question of the code, with the skills and knowledge packs you choose. **Change report** says who changed what, from the history.' },
-      { name: 'It covers', text: 'For a change report: the last days, from one date to another (UTC), or the commits a ref does not have, such as the last release\'s tag. It is about people, so it is for reviews admins unless an admin opened it.' },
-      { name: 'The repositories', text: '**Add a repository** asks where it lives, which one, and at which branch, tag or commit. One by its address is https only, with no password in it. A repository that names no ref takes the task\'s, or its own default branch.' },
-      { name: 'Together or separate', text: 'Together also looks across them, for the paths from one into another. Separate reviews each by itself, and writes one report of them all.' },
-      { name: 'How and when', text: 'The model (or your default), a scope to stay in, and a schedule, in UTC. A scheduled run reads as you and at your cost. Shared, others run it as themselves, and only you change it.' },
-      { name: 'Runs', text: 'Your runs of it, newest first, with what each found; a reviews admin sees everyone\'s.' },
-    ],
-    tasks: [
-      { title: 'Review a product every night', steps: ['In **Code review**, press **New task** and name it.', 'Press **Add a repository** for each, and choose its branch.', 'Under **How and when**, choose **Every day** and an hour, and press **Make the task**.'] },
-      { title: 'See what changed since a release', steps: ['Make a task and choose **Change report**.', 'Choose **Since a ref** and type the release\'s tag.', 'Add the repositories, make the task, and press **Run now**.'] },
+      { title: 'Review a product made of several repositories', steps: ['Press **New task**, name it, and say what matters to you.', 'Press **Next** and choose the repositories, each at its branch, tag or commit.', 'Press **Next**, look at it, and press **Save and run**.'] },
     ],
     manual: { doc: 'chat', section: 'code-review-tasks' },
   },
 
-  'code-review-run': {
-    title: 'A run of a code review task',
-    about: 'What one run read and found.',
+  'code-review-task': {
+    title: 'A code review task',
+    about: 'A review kept to run whenever you want it. Its page has its runs, each with its report; it is made and changed in three pages: what to look for, which repositories, and a look at all of it.',
     parts: [
-      { name: 'The report', text: 'What matters most over all the repositories.' },
-      { name: 'The repositories', text: 'Each at the commit its ref was when the run started. For a security task, each opens to its own findings, to triage. One that could not be read says so, with why above.' },
-      { name: 'A change report', text: 'What changed in each repository, then each person: their commits, files and lines, an estimate of the time, what shows of Code Arena, and the model\'s judgement of the changes, each with the commits it rests on. **How to read it** says how each number is made. Each reading is in the audit log.' },
-      { name: 'Downloads', text: 'Markdown, CSV (the findings of a security task, the people of a change report) or JSON.' },
+      { name: 'Run history', text: 'Your runs of it, newest first, with what each found: press one for its report. Who manages all reviews sees everyone\'s.' },
+      { name: 'Type and prompt', text: '**Security** is the security review. **Change report** says who changed what, from the history; it is about people, so it is for reviews admins unless an admin opened it. **Custom** asks your own question. In each, the prompt says what matters to you.' },
+      { name: 'Skills', text: '**The model chooses** lets it read the names and descriptions of the skills you may use and take, for each repository, those that fit; those you tick are always used. **Only those I tick** uses no other. As many as you like: search, narrow by kind, and tick all.' },
+      { name: 'Repositories', text: 'Of the connected GitLab: press yours in the list, or paste paths or addresses (a branch\'s or a tag\'s page brings its ref). Each is read at its own branch, tag or commit, else at the task\'s ref, else at its default branch.' },
+      { name: 'Changes since', text: 'For a change report: a tag or commit for each repository, its changes counted after it. One without is counted over the period: the last days, dates (UTC), or since one ref.' },
+      { name: 'Together or separate', text: 'Together also looks across them, for the paths from one into another. Separate reviews each by itself, and writes one report of them all.' },
+      { name: 'Overview', text: 'All of it at a glance, each part with **Change**; then **Save**, or **Save and run**. Shared, others run it as themselves, and only you change it.' },
+    ],
+    tasks: [
+      { title: 'See what changed since a release', steps: ['Make a task and choose **Change report**.', 'Under **Repositories**, add them and choose **Since a tag** for each, with its tag.', 'Press **Next**, then **Save and run**.'] },
+      { title: 'Change a task', steps: ['Press its row, then **Edit**: it opens at the overview.', 'Press **Change** beside a part, change it, and go back to the overview.', 'Press **Save**.'] },
+    ],
+    manual: { doc: 'chat', section: 'code-review-tasks' },
+  },
+
+  'code-review-results': {
+    title: 'Results of no task',
+    about: 'Security reviews from before there were tasks, or what automations and deleted tasks left: each opens to its report and findings.',
+    parts: [
+      { name: 'Results', text: 'Newest first, a hundred at a time: what was reviewed, when, how it ended and what is open.' },
     ],
     tasks: [],
     manual: { doc: 'chat', section: 'code-review-tasks' },
   },
 
-  'security-batch': {
-    title: 'A review of several repositories',
-    about: 'Several repositories reviewed one after the other, then looked at across them.',
+  'code-review-run': {
+    title: 'A run of a code review',
+    about: 'What one run read and found.',
     parts: [
-      { name: 'The repositories', text: 'Each one\'s state and what is open; each opens to its own review, to triage its findings.' },
-      { name: 'Across the repositories', text: 'The model\'s look: how exposed they are together, the paths from one repository\'s weakness into another, the causes they share, what to fix first and what to standardise; and the weaknesses (CWEs) and vulnerable packages in more than one, and where secrets are.' },
-      { name: 'Every finding', text: 'All of them together, the worst first, filtered by repository and severity; **Findings (CSV)** has them all.' },
+      { name: 'The report', text: 'What matters most over all the repositories.' },
+      { name: 'What was asked', text: 'The prompt, and the skills used: those the task names, and those the model chose, for which repository and why.' },
+      { name: 'The repositories', text: 'Each at the commit its ref was when the run started. In a security review, each opens to its own findings, to triage. One that could not be read says so, with why above.' },
+      { name: 'What they share', text: 'The weaknesses and vulnerable packages in more than one repository, and those with secrets in them.' },
+      { name: 'Every finding', text: 'Over all the repositories, the worst first; filter by repository or severity. Press one for its review, where it is fixed, accepted or marked wrong.' },
+      { name: 'A change report', text: 'What changed in each repository, then each person: their commits, files and lines, an estimate of the time, what shows of Code Arena, and the model\'s judgement of the changes, each with the commits it rests on. **How to read it** says how each number is made. Each reading is in the audit log.' },
+      { name: 'Downloads', text: 'Markdown, CSV (the findings of a security task, the people of a change report) or JSON.' },
     ],
-    tasks: [{ title: 'Decide what to fix first across the product', steps: ['Read **Fix first** under **Across the repositories**.', 'Open each one in its repository\'s review, and press **Fix it** or triage it.'] }],
-    manual: { doc: 'chat', section: 'security-reviews' },
+    tasks: [],
+    manual: { doc: 'chat', section: 'code-review-tasks' },
   },
 
   groups: {

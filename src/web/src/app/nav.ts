@@ -205,6 +205,8 @@ export const navigation: NavSection[] = [
 export const movedPages: { from: string; to: string }[] = [
   { from: '/code/security', to: '/code-review/scans' },
   { from: '/security', to: '/code-review' },
+  // A review of several repositories from before the tasks is a run by the same id.
+  { from: '/code-review/batches', to: '/code-review/runs' },
   { from: '/admin/compliance', to: '/admin/security/grc' },
   { from: '/admin/indexing', to: '/admin/code/indexing' },
   { from: '/admin/explore', to: '/admin/code/explore' },

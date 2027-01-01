@@ -371,7 +371,7 @@ export function SecurityScanPage() {
         )}
         {over && <ScannersLine scanners={s.scanners} />}
       </div>
-      {(d.previous || d.batchId) && (
+      {(d.previous || d.runId) && (
         <p className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {d.previous && (
             <span>
@@ -382,9 +382,9 @@ export function SecurityScanPage() {
               : {d.previous.added} new, {d.previous.gone} gone.
             </span>
           )}
-          {d.batchId && (
-            <Link to={`/code-review/batches/${d.batchId}`} className="underline underline-offset-2 hover:text-foreground">
-              Part of a review of several repositories
+          {d.runId && (
+            <Link to={`/code-review/runs/${d.runId}`} className="underline underline-offset-2 hover:text-foreground">
+              The run it is part of
             </Link>
           )}
         </p>

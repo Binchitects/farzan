@@ -6,6 +6,7 @@ import { useId, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
+import { Segmented } from '@/components/app/segmented'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage } from '@/lib/api'
 import { coreIntelName } from '@/lib/brand'
+import { readRepository } from '@/lib/repositories'
 import {
   entriesOf,
   hostOf,
@@ -386,7 +388,6 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
           onClose={() => setAdding(null)}
           onAdd={(e) => {
             setEntries((list) => [...list.filter((x) => !(x.source === e.source && e.kind === 'repo' && x.ref === null)), e])
-            setAdding(null)
           }}
         />
       )}
@@ -402,167 +403,186 @@ function ScopeForm({ id, d, manage, onDeleted }: { id: string; d: ScopeDetail; m
   )
 }
 
-type Step = 'type' | 'source' | 'part' | 'confirm'
 const most = 100
+const typeOf = (s: CoreIntelSource) => (s.kind === 'repo' ? hostOf(s.ref) : s.kind)
+const titleOf = (t: string) => hostTitle[t] ?? kindTitle[t as SourceKind] ?? t
 
 /**
- * Adding a source, one question at a time: where it lives (GitHub, Gitea, GitLab, documents, data, packs), then which one (a
- * search over what is there), then, for a repository, ONE branch (or tag, or every indexed one), then a look at what is added.
- * Several branches of a repository are added one after the other.
+ * Adding a source, all of it in one dialog: a search over what is there (a repository's path or address pasted chooses it, and its
+ * branch), the kinds to narrow it by, and under what is chosen its branch, tag or commit, or its paths. What is added is said beside the
+ * button, and another can follow without leaving.
  */
 function AddSource({ sources, entries, start, onClose, onAdd }: { sources: CoreIntelSource[]; entries: Entry[]; start?: string; onClose: () => void; onAdd: (e: Entry) => void }) {
-  const first = sources.find((s) => s.id === start)
-  const typeOf = (s: CoreIntelSource) => (s.kind === 'repo' ? hostOf(s.ref) : s.kind)
-  const [step, setStep] = useState<Step>(first ? 'part' : 'type')
-  const [type, setType] = useState<string | null>(first ? typeOf(first) : null)
-  const [q, setQ] = useState('')
-  const [chosen, setChosen] = useState<CoreIntelSource | null>(first ?? null)
-  const [mode, setMode] = useState<'indexed' | 'any' | 'typed'>('indexed')
-  const [picked, setPicked] = useState('')
+  const usedOf = (s: CoreIntelSource | null) => new Set(entries.filter((e) => e.source === s?.id).map((e) => e.ref))
+  /** The branch a repository starts at: the first it is indexed at that the scope has not. */
+  const firstRef = (s: CoreIntelSource) => indexedRefs(s.detail ?? null).find((r) => !usedOf(s).has(r)) ?? ''
+  const first = sources.find((s) => s.id === start) ?? null
+  const [type, setType] = useState('all')
+  const [q, setQ] = useState(first?.name ?? '')
+  const [chosen, setChosen] = useState<CoreIntelSource | null>(first)
+  const [mode, setMode] = useState<'indexed' | 'any' | 'typed'>(first && !firstRef(first) ? 'typed' : 'indexed')
+  const [picked, setPicked] = useState(first ? firstRef(first) : '')
   const [typed, setTyped] = useState('')
   const [paths, setPaths] = useState('')
-  const titleOf = (t: string) => hostTitle[t] ?? kindTitle[t as SourceKind] ?? t
-  const types = useMemo(() => {
-    const n = new Map<string, number>()
-    for (const s of sources) if (s.present) n.set(typeOf(s), (n.get(typeOf(s)) ?? 0) + 1)
-    return [...n.entries()].sort(([a], [b]) => a.localeCompare(b))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sources])
-  const taken = (s: CoreIntelSource) => s.kind !== 'repo' && entries.some((e) => e.source === s.id)
-  const found = useMemo(() => {
-    const w = q.trim().toLowerCase()
-    return sources.filter((s) => s.present && typeOf(s) === type && !taken(s) && (!w || `${s.name} ${s.detail ?? ''}`.toLowerCase().includes(w)))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sources, type, q, entries])
+  const [added, setAdded] = useState<string | null>(null)
+  const present = sources.filter((s) => s.present)
+  const types = [...present.reduce((n, s) => n.set(typeOf(s), (n.get(typeOf(s)) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => a.localeCompare(b))
+  const taken = (s: CoreIntelSource) => s.kind !== 'repo' && usedOf(s).size > 0
+  const named = readRepository(q)
+  // An address is looked for by its path.
+  const w = (named?.host ? named.project : q).trim().toLowerCase()
+  const found = present.filter((s) => (type === 'all' || typeOf(s) === type) && !taken(s) && (!w || `${s.name} ${s.detail ?? ''}`.toLowerCase().includes(w)))
   const refs = indexedRefs(chosen?.detail ?? null)
-  const used = new Set(entries.filter((e) => e.source === chosen?.id && e.ref).map((e) => e.ref))
-  const ref = mode === 'any' ? null : mode === 'typed' ? typed.trim() : picked
-  const partOk = !chosen ? false : chosen.kind !== 'repo' ? true : mode === 'any' ? true : !!ref && !used.has(ref)
-  const hasAll = !!chosen && entries.some((e) => e.source === chosen.id && e.ref === null)
-  const next = () => setStep(step === 'type' ? 'source' : step === 'source' ? (chosen?.kind === 'pack' ? 'confirm' : 'part') : 'confirm')
-  const canNext = step === 'type' ? !!type : step === 'source' ? !!chosen : step === 'part' ? partOk : false
-  const make = (): Entry => ({
-    key: `${chosen!.id}|${ref ?? ''}`,
-    source: chosen!.id,
-    kind: chosen!.kind,
-    name: chosen!.name,
-    present: true,
-    ref: chosen!.kind === 'repo' ? ref : null,
-    paths: chosen!.kind === 'documents' || chosen!.kind === 'data' ? paths : '',
-    excluded: false,
-  })
+  const used = usedOf(chosen)
+  const ref = chosen?.kind !== 'repo' || mode === 'any' ? null : mode === 'typed' ? typed.trim() : picked
+  const problem = !chosen ? 'Choose a source.' : chosen.kind !== 'repo' ? null : ref === '' ? 'Name its branch, tag or commit.' : used.has(ref) ? 'The scope has that already.' : null
+
+  const choose = (s: CoreIntelSource, at?: string | null) => {
+    const indexed = at ? indexedRefs(s.detail ?? null).includes(at) : !!firstRef(s)
+    setChosen(s)
+    setMode(indexed ? 'indexed' : 'typed')
+    setPicked(at && indexed ? at : firstRef(s))
+    setTyped(at && !indexed ? at : '')
+    setPaths('')
+    setAdded(null)
+  }
+  const search = (text: string) => {
+    setQ(text)
+    setAdded(null)
+    // The whole name of one, typed or pasted, is the one meant; a repository's may be on two code hosts.
+    const r = readRepository(text)
+    const these = r ? present.filter((s) => s.kind === 'repo' && s.name.toLowerCase() === r.project.toLowerCase() && (type === 'all' || typeOf(s) === type)) : []
+    if (these.length === 1) choose(these[0]!, r!.ref)
+  }
+  const add = (more: boolean) => {
+    if (!chosen || problem) return
+    onAdd({
+      key: `${chosen.id}|${ref ?? ''}`,
+      source: chosen.id,
+      kind: chosen.kind,
+      name: chosen.name,
+      present: true,
+      ref,
+      paths: chosen.kind === 'documents' || chosen.kind === 'data' ? paths : '',
+      excluded: false,
+    })
+    if (!more) return onClose()
+    setAdded(`${chosen.name}${ref ? ` at ${ref}` : ''}`)
+    setChosen(null)
+    setQ('')
+  }
+  const what = !chosen
+    ? null
+    : chosen.kind === 'repo'
+      ? `${titleOf(typeOf(chosen))}: ${chosen.name} at ${ref ?? 'every indexed branch'}`
+      : `${titleOf(chosen.kind)}: ${chosen.name}${chosen.kind === 'pack' ? '' : `, ${paths.trim() ? lines(paths).join(', ') : 'all of it'}`}`
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Add a source</DialogTitle>
-          <DialogDescription>
-            {step === 'type' && 'Where does it live?'}
-            {step === 'source' && `Find the ${type ? titleOf(type) : ''} source: search, then choose one.`}
-            {step === 'part' && (chosen?.kind === 'repo' ? 'Which branch? One at a time: add the repository again for another.' : 'Which part of it? Leave empty for all of it.')}
-            {step === 'confirm' && 'This is what is added. It is saved with Save sources.'}
-          </DialogDescription>
-        </DialogHeader>
-        {step === 'type' && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {types.length === 0 && <p className="text-sm text-muted-foreground">Nothing to add yet: refresh the sources, or index a repository first.</p>}
-            {types.map(([t, n]) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={type === t}
-                onClick={() => setType(t)}
-                className={`rounded-md border px-3 py-2 text-left text-sm hover:bg-accent ${type === t ? 'border-primary bg-accent' : ''}`}
-              >
-                <div className="font-medium">{titleOf(t)}</div>
-                <div className="text-xs text-muted-foreground">{n} to choose from</div>
-              </button>
-            ))}
-          </div>
-        )}
-        {step === 'source' && (
+      <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            add(false)
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Add a source</DialogTitle>
+            <DialogDescription>Search, or paste a repository&apos;s path or address. It is saved with Save sources.</DialogDescription>
+          </DialogHeader>
           <div className="grid gap-2">
-            <Input aria-label="Search sources" placeholder="Search by name" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-            <div role="radiogroup" aria-label="Sources" className="grid max-h-72 gap-1 overflow-y-auto">
+            <Input aria-label="Search sources" placeholder="A name, group/project, or an address" value={q} onChange={(e) => search(e.target.value)} autoFocus />
+            {types.length > 1 && (
+              <Segmented label="Kind" value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, ...types.map(([t, n]) => ({ value: t, label: `${titleOf(t)} (${n})` }))]} />
+            )}
+            <div role="radiogroup" aria-label="Sources" className="grid max-h-48 gap-1 overflow-y-auto">
               {found.slice(0, most).map((s) => (
-                <label key={s.id} className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent ${chosen?.id === s.id ? 'border-primary bg-accent' : ''}`}>
-                  <input type="radio" name="source" checked={chosen?.id === s.id} onChange={() => setChosen(s)} />
+                <label key={s.id} className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-accent ${chosen?.id === s.id ? 'border-primary bg-accent' : ''}`}>
+                  <input type="radio" name="source" checked={chosen?.id === s.id} onChange={() => choose(s, named?.project.toLowerCase() === s.name.toLowerCase() ? named.ref : null)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.name}</span>
                     {s.detail && <span className="block truncate text-xs text-muted-foreground">{s.detail}</span>}
                   </span>
+                  {types.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{titleOf(typeOf(s))}</span>}
                 </label>
               ))}
-              {found.length === 0 && <p className="text-sm text-muted-foreground">None found.</p>}
-              {found.length > most && <p className="text-xs text-muted-foreground">The first {most} of {found.length}: search to narrow them.</p>}
+              {found.length === 0 && (
+                <p className="text-sm text-muted-foreground">{present.length === 0 ? 'Nothing to add yet: refresh the sources, or index a repository first.' : named ? `${named.project} is not among them: it has to be indexed first.` : 'None found.'}</p>
+              )}
+              {found.length > most && (
+                <p className="text-xs text-muted-foreground">
+                  The first {most} of {found.length}: search to narrow them.
+                </p>
+              )}
             </div>
           </div>
-        )}
-        {step === 'part' && chosen?.kind === 'repo' && (
-          <div className="grid gap-2">
-            <div className="text-sm font-medium">{chosen.name}</div>
-            <div role="radiogroup" aria-label="Branch" className="grid max-h-60 gap-1 overflow-y-auto">
-              {refs.map((r) => (
-                <label key={r} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${used.has(r) ? 'opacity-50' : 'cursor-pointer hover:bg-accent'}`}>
-                  <input type="radio" name="branch" disabled={used.has(r)} checked={mode === 'indexed' && picked === r} onChange={() => { setMode('indexed'); setPicked(r) }} />
-                  <span className="font-mono text-xs">{r}</span>
-                  {used.has(r) && <span className="text-xs text-muted-foreground">already in</span>}
+          {chosen?.kind === 'repo' && (
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 text-sm font-medium">Branch, tag or commit of {chosen.name}</legend>
+              <div role="radiogroup" aria-label="Branch" className="grid max-h-48 gap-1 overflow-y-auto">
+                {refs.map((r) => (
+                  <label key={r} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${used.has(r) ? 'opacity-50' : 'cursor-pointer hover:bg-accent'}`}>
+                    <input
+                      type="radio"
+                      name="branch"
+                      disabled={used.has(r)}
+                      checked={mode === 'indexed' && picked === r}
+                      onChange={() => {
+                        setMode('indexed')
+                        setPicked(r)
+                      }}
+                    />
+                    <span className="font-mono text-xs">{r}</span>
+                    {used.has(r) && <span className="text-xs text-muted-foreground">already in</span>}
+                  </label>
+                ))}
+                {refs.length === 0 && <p className="text-xs text-muted-foreground">No branch is indexed yet: type the one that will be.</p>}
+                <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-accent">
+                  <input type="radio" name="branch" checked={mode === 'typed'} onChange={() => setMode('typed')} />
+                  <Input
+                    aria-label="Another branch, tag or commit"
+                    className="h-7 font-mono text-xs"
+                    placeholder="another branch, tag or commit, or a pattern (release/3.*)"
+                    value={typed}
+                    onFocus={() => setMode('typed')}
+                    onChange={(e) => {
+                      setTyped(e.target.value)
+                      setMode('typed')
+                    }}
+                  />
                 </label>
-              ))}
-              {refs.length === 0 && <p className="text-xs text-muted-foreground">No branch is indexed yet: type the one that will be.</p>}
-              <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-accent">
-                <input type="radio" name="branch" checked={mode === 'typed'} onChange={() => setMode('typed')} />
-                <Input aria-label="Another branch or tag" className="h-7 font-mono text-xs" placeholder="another branch or tag, or a pattern (release/3.*)" value={typed} onFocus={() => setMode('typed')} onChange={(e) => { setTyped(e.target.value); setMode('typed') }} />
-              </label>
-              <label className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${hasAll ? 'opacity-50' : 'cursor-pointer hover:bg-accent'}`}>
-                <input type="radio" name="branch" disabled={hasAll} checked={mode === 'any'} onChange={() => setMode('any')} />
-                Every branch it is indexed at
-              </label>
-            </div>
-          </div>
-        )}
-        {step === 'part' && chosen && chosen.kind !== 'repo' && (
-          <Field label={`Paths of ${chosen.name}`} hint="One a line: the start of a document's key, or a connection's tables.">
-            <textarea aria-label={`Paths of ${chosen.name}`} className={textArea} value={paths} onChange={(e) => setPaths(e.target.value)} placeholder="all of it" />
-          </Field>
-        )}
-        {step === 'confirm' && chosen && (
-          <dl className="grid grid-cols-[6rem_1fr] gap-1 text-sm">
-            <dt className="text-muted-foreground">Type</dt>
-            <dd>{titleOf(type ?? chosen.kind)}</dd>
-            <dt className="text-muted-foreground">Source</dt>
-            <dd className="font-medium">{chosen.name}</dd>
-            {chosen.kind === 'repo' && (
+                <label className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${used.has(null) ? 'opacity-50' : 'cursor-pointer hover:bg-accent'}`}>
+                  <input type="radio" name="branch" disabled={used.has(null)} checked={mode === 'any'} onChange={() => setMode('any')} />
+                  Every branch it is indexed at
+                </label>
+              </div>
+            </fieldset>
+          )}
+          {(chosen?.kind === 'documents' || chosen?.kind === 'data') && (
+            <Field label={`Paths of ${chosen.name}`} hint="One a line: the start of a document's key, or a connection's tables.">
+              <textarea aria-label={`Paths of ${chosen.name}`} className={textArea} value={paths} onChange={(e) => setPaths(e.target.value)} placeholder="all of it" />
+            </Field>
+          )}
+          <output className="text-sm text-muted-foreground">
+            {added && !chosen ? `Added ${added}. ` : ''}
+            {problem ?? (
               <>
-                <dt className="text-muted-foreground">Branch</dt>
-                <dd className="font-mono text-xs">{ref ?? 'every indexed branch'}</dd>
+                Adds <span className="font-medium text-foreground">{what}</span>
               </>
             )}
-            {(chosen.kind === 'documents' || chosen.kind === 'data') && (
-              <>
-                <dt className="text-muted-foreground">Paths</dt>
-                <dd>{paths.trim() ? lines(paths).join(', ') : 'all of it'}</dd>
-              </>
-            )}
-          </dl>
-        )}
-        <DialogFooter>
-          {step !== 'type' && !(first && step === 'part') && (
-            <Button variant="outline" onClick={() => setStep(step === 'confirm' ? (chosen?.kind === 'pack' ? 'source' : 'part') : step === 'part' ? 'source' : 'type')}>
-              Back
+          </output>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {added ? 'Close' : 'Cancel'}
             </Button>
-          )}
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          {step === 'confirm' ? (
-            <Button onClick={() => onAdd(make())}>Add to scope</Button>
-          ) : (
-            <Button onClick={next} disabled={!canNext}>
-              Next
+            <Button type="button" variant="outline" disabled={!!problem} onClick={() => add(true)}>
+              Add, then another
             </Button>
-          )}
-        </DialogFooter>
+            <Button type="submit" disabled={!!problem}>
+              Add to scope
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )
