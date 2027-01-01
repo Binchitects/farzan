@@ -74,7 +74,7 @@ tools ([README](README.md#issues-and-the-wiki)):
 | `scope_list` · `scope_current` | The scopes the person may use; the one this session is locked to, with its repositories and refs |
 | `scope_use` | Locks the session (with the stateless MCP revision: the key) to another scope (or none), only when the person asks |
 
-**43 tools in total**. The first twenty are contract-tested against a live
+**45 tools in total**. The first twenty are contract-tested against a live
 server — see [Checking it](#checking-it); the merge request tools against a
 fake GitLab in the tests, and against the test GitLab's seeded merge requests.
 
