@@ -15,7 +15,7 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
-## v8.14.0 (2027-01-01)
+## v8.14.0 (2027-01-02)
 
 ### :rocket: Epics and highlights
 - **Security review is now Code review, a page of tasks.** A task is made in three pages: its type (`security`, `change-report`, `custom`), prompt and skills; its repositories, of the connected GitLab only and read only, each at its own branch, tag or commit; and an overview, to save or to save and run. It runs when someone presses Run, never by itself. A row opens the task: its run history, each run's report, Run now, Edit and Delete. Several repositories are read together (cross-repo) or one by one with a combined report. The API is `/api/code/code-review/*` and the audit events are `code-review.*`; the old addresses redirect. `/api/code-arena/security` and the MCP tool names keep their names.
@@ -47,7 +47,15 @@ Sections used:
 - **Images**: Traefik v3.8.3, Node 26.15.1 (web, Core Intel, plugins), pgvector 1.0.0 on PostgreSQL 16, Valkey 9.2.2 and SearXNG 2027.1.1 (both now pinned to a fixed tag), and the chart's Prometheus v3.17.0 as Compose's. The scanners' gitleaks is built with newer Go libraries.
 - Ollama builds again without `OLLAMA_VERSION` set: Compose's default (0.40.21) was not the release its checksums are for (0.40.23).
 
+### :boom: Breaking changes & Deprecations
+- Code review tasks have no schedule: they run when a person runs them, and `schedule`, `enabled` and `nextRunAt` are gone from the API. Security reviews can no longer be started or listed by `POST` and `GET /api/code/security/*` (batches included): a task does that. Earlier reports are kept as results.
+- Code review reads the connected GitLab alone: a task's repository host is `gitlab` only (GitHub, Gitea and free addresses are refused), and an automation's security step refuses `github:` and `gitea:`. Scopes, code hosts and merge request reviews still accept them.
+- Core Intel's `/review/copy` (temporary copies for a review) is removed; nothing used it.
+- `--disable-segmented-compute` of stable-diffusion.cpp is refused by the new version: use `--segmented-compute off` in a media model's options.
+- The upgrade writes new indexes on the ledger's `requests` (model use by source): on a big database it takes as long as the disk needs to write them (the installer measures it first).
+
 ### :warning: Weakened controls
+- **VUL-01** (repositories are reviewed for vulnerabilities, fixed or accepted in time): a security task no longer runs by a schedule, only when someone runs it, and GitHub and Gitea repositories can no longer be given to a security review. The vulnerabilities check still wants a review within 30 days and fails without one.
 - **IAM-06** (API keys are personal, revocable and checked): an agentic run's temporary key works when the person's API access is off and ignores the key's address list. It works only from the app's own machine, for one model and budget, and is revoked when the run ends.
 - **Evidence** (request review and eDiscovery exports): memory-tool arguments and results are no longer in a reviewer's view or an admin's export; they are marked as left out. This keeps people's private memories private and makes that evidence less complete.
 - New exposure, not a weaker control: anyone who can read a project can list its commits, with author addresses, in chat (audited by core-intel).
