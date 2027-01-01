@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip } from '@/components/ui/tooltip'
 import { api, mayUse } from '@/lib/api'
 import { formatValue } from '@/lib/format'
+import { whenLabel } from '../admin/hours'
 import { AUTO, assistantsQuery, chatModel, onAuto, thinkingLevels } from './api'
 import { chatAnswerMost } from './context'
 import { AssistantIcon } from './assistant-icon'
@@ -39,8 +40,8 @@ import { TagsDialog } from '@/components/app/tags'
 
 const DEFAULT = '__default__'
 
-/** When a closed model opens, by this person's own clock: "Mon 08:00". */
-const opening = (at: string) => new Date(at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+/** When a closed model opens, by this person's own clock: "Mon 08:00", with its date past a week. */
+const opening = (at: string) => whenLabel(at, Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 export function ModelPicker({ config, value, onChange }: { config: ChatConfig; value: string | null; onChange: (model: string | null) => void }) {
   const current = chatModel(config, value)
@@ -75,7 +76,7 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
           </DropdownMenuItem>
         )}
         {config.models.map((m) => (
-          <DropdownMenuItem key={m.name} disabled={!m.loaded && !m.onRequest} onSelect={() => onChange(m.name === config.model && !config.auto?.byDefault ? null : m.name)} className="items-start">
+          <DropdownMenuItem key={m.name} title={m.closed?.message} disabled={!m.loaded && !m.onRequest} onSelect={() => onChange(m.name === config.model && !config.auto?.byDefault ? null : m.name)} className="items-start">
             <span className="mt-0.5 w-4">{!auto && m.name === current?.name && <Check />}</span>
             <span className="grid gap-1">
               <span className="font-medium text-foreground">{m.name}</span>

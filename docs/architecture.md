@@ -307,7 +307,7 @@ them, else to llama.cpp's router.
 | pictures, video | `imagegen`, `videogen` | a control file each in `engine` (on or off, the model, the GPU); `services/sd-serve.sh` follows it and writes its status into `media-status` | stable-diffusion.cpp |
 | speech | `audio` | its own API: models loaded and unloaded | speaches: Whisper, Kokoro |
 | studio | `studio` | its own API; one model at a time, unloaded when idle | cutouts, voices from a sample, music, segments, 3D models |
-| embeddings | `embed` | nothing: it waits for its file | `nomic-embed-text`, on the CPU |
+| embeddings | `embed` | nothing: it waits for its file (`small.sh`; the app names it in `closed` outside its working hours) | `nomic-embed-text`, on the CPU |
 
 - **Keys.** The engines take `ENGINE_KEY` from their environment, never from
   their command line. The one exception is in `router.sh`: each time it
@@ -702,7 +702,7 @@ installer prepares the host.
 | `app` | its own database (`llmapp`) and its migrations, one replica at a time; the first admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; the directory Core Intel reads; the OIDC clients; the engines' presets and desired state; the media servers' on and off; Prometheus's targets; the gateway's routes (each model's copies and prices); on an upgrade from before 8.0, LiteLLM's keys and log brought over once; the downloads, when asked (`DEFAULT_MODELS=download`, or an admin), and `MODEL` added once its files are in the library |
 | `llamacpp` | nothing: `router.sh` waits for the app's model list, starts llama-server in router mode, restarts it when the list changes or an admin asks, and prunes old caches |
 | `vllm`, `sglang` | nothing: the supervisor follows the app's desired state, and writes what it sees of the GPUs |
-| `imagegen`, `videogen`, `embed` | nothing: they wait for their files (`sd-serve.sh` also follows the app's on and off) |
+| `imagegen`, `videogen`, `embed` | nothing: they wait for their files (`sd-serve.sh` also follows the app's on and off, and `small.sh` stops `embed` outside its working hours) |
 | `audio` | fetches its models when the app asks |
 | `studio`, `laya` | nothing: the app fetches their models into `MODELS_DIR` |
 | `prometheus` | its scrape credentials, from its environment, at start |

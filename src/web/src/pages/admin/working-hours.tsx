@@ -303,7 +303,7 @@ function ScheduleForm({ saved, view, onClose, onSaved }: { saved: Schedule | nul
           {form.windows.length === 0 && <p className="text-sm text-muted-foreground">No window: always closed.</p>}
           {form.windows.map((w, i) => (
             // A window has no identity of its own: its place in the list is it.
-            <div key={i} role="group" aria-label={`Window ${i + 1}`} className="grid gap-3 rounded-lg border p-3">
+            <fieldset key={i} aria-label={`Window ${i + 1}`} className="grid gap-3 rounded-lg border p-3">
               <div className="flex flex-wrap gap-1.5">
                 {dayNames.map((d, n) => (
                   <label key={d} className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring">
@@ -330,7 +330,7 @@ function ScheduleForm({ saved, view, onClose, onSaved }: { saved: Schedule | nul
                   <Trash2 />
                 </Button>
               </div>
-            </div>
+            </fieldset>
           ))}
           <div>
             <Button type="button" variant="outline" size="sm" onClick={() => set({ windows: [...form.windows, { days: form.windows.at(-1)?.days ?? [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }] })}>
@@ -344,7 +344,9 @@ function ScheduleForm({ saved, view, onClose, onSaved }: { saved: Schedule | nul
           </Field>
           <datalist id={zones}>
             {Intl.supportedValuesOf('timeZone').map((z) => (
-              <option key={z} value={z} />
+              <option key={z} value={z}>
+                {z}
+              </option>
             ))}
           </datalist>
           <Field label="Holidays" hint="Dates nothing opens on, one a line, e.g. 2027-12-25.">
