@@ -511,7 +511,7 @@ services:
       context: ./services
       dockerfile: ollama.Dockerfile
       args:
-        OLLAMA_VERSION: ${OLLAMA_VERSION:-0.40.21}
+        OLLAMA_VERSION: ${OLLAMA_VERSION:-0.40.23}
     container_name: ollama
     profiles: [ollama]
     entrypoint: [/bin/sh, /vllm/supervisor.sh]

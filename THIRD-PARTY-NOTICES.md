@@ -626,7 +626,7 @@ also carry their base distribution's packages, each under its own licence: LICEN
 
 | Component | Version | Licence |
 |---|---|---|
-| `basalt` | 0.11.0 | MIT |
+| `basalt` | 0.12.0 | MIT |
 | `blender` | 4.5.14 | GPL-2.0-or-later |
 | `elan` | 4.2.4 | Apache-2.0 OR MIT |
 | `freetoken` | 0.2.4 | Apache-2.0 |
@@ -654,11 +654,10 @@ also carry their base distribution's packages, each under its own licence: LICEN
 | `mcr.microsoft.com/dotnet/aspnet` | 10.0-noble-chiseled | LicenseRef-Distribution-Packages |
 | `mcr.microsoft.com/dotnet/sdk` | 10.0 | LicenseRef-Distribution-Packages |
 | `mcr.microsoft.com/dotnet/sdk` | 10.0-noble | LicenseRef-Distribution-Packages |
-| `node` | 26.14.0-trixie-slim | LicenseRef-Distribution-Packages |
-| `node` | 26.15.0-trixie-slim | LicenseRef-Distribution-Packages |
+| `node` | 26.15.1-trixie-slim | LicenseRef-Distribution-Packages |
 | `nvcr.io/nvidia/cuda` | 13.4.3-runtime-ubuntu24.04 | LicenseRef-Distribution-Packages |
 | `nvidia/cuda` | 13.2.0-devel-ubuntu24.04 | LicenseRef-Distribution-Packages |
-| `pgvector/pgvector` | 0.8.7-pg16-bookworm | PostgreSQL AND LicenseRef-Distribution-Packages |
+| `pgvector/pgvector` | 1.0.0-pg16-bookworm | PostgreSQL AND LicenseRef-Distribution-Packages |
 | `python` | 3.12-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim | LicenseRef-Distribution-Packages |
 | `python` | 3.13-slim-bookworm | LicenseRef-Distribution-Packages |

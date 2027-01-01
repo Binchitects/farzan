@@ -9,19 +9,19 @@
 #
 #   docker compose -f docker-compose.yml -f basalt-build.yml --profile basalt build basalt
 #
-# The build fetches the release archive (about 111 MB, from github.com) and the Python packages its uv.lock pins (from PyPI).
+# The build fetches the release archive (about 89 MB, from github.com) and the Python packages its uv.lock pins (from PyPI).
 #
 # Build arguments:
 #   BASE_IMAGE        NVIDIA's CUDA 13 runtime on Ubuntu 24.04 (glibc 2.38 and GCC 13's libstdc++, which Basalt's archive needs; the
 #                     runtime image carries cuBLAS, the one CUDA library Basalt loads). The tag is the one Basalt's own Dockerfile uses.
-#   BASALT_VERSION    Basalt's release, pinned (0.11.0), with the SHA-256 of its linux-x64 archive (BASALT_SHA256_AMD64) and its linux-arm64 one
+#   BASALT_VERSION    Basalt's release, pinned (0.12.0), with the SHA-256 of its linux-x64 archive (BASALT_SHA256_AMD64) and its linux-arm64 one
 #                     (BASALT_SHA256_ARM64, the DGX Spark's), both from the release's release.json
 #   UV_VERSION        uv's, on PyPI
 #   PIP_INDEX_URL     a PyPI mirror the admin names in place of pypi.org: empty keeps pypi.org
 ARG BASE_IMAGE=nvcr.io/nvidia/cuda:13.4.3-runtime-ubuntu24.04
-ARG BASALT_VERSION=0.11.0
-ARG BASALT_SHA256_AMD64=393250d0c20e77e64867fb1edc11b9703d5d31d4ea129343b500070515854fdc
-ARG BASALT_SHA256_ARM64=bb0a8b880d118b54238ae6a092bdcb74f05839545360c92849776731c3321bdb
+ARG BASALT_VERSION=0.12.0
+ARG BASALT_SHA256_AMD64=c8366c300cf896b3bf5221b9a15a52dae27735c1429af51ae7b4712e5f948244
+ARG BASALT_SHA256_ARM64=90a45fb1c242c5e9cdc1ffe568cdab10bcc05a08d92501acb020b53fe53410e4
 ARG UV_VERSION=0.14.0
 
 # Basalt's archive and its Python environment, made in a stage of its own: the final image has no curl, pip or uv. The tree is
