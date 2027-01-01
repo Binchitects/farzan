@@ -55,6 +55,10 @@ public sealed record RepoFacts
     public required string Name { get; init; }
     public string? Ref { get; init; }
     public string? Commit { get; init; }
+    /// <summary>What was read of it, in words: since its own tag or commit, or the report's period.</summary>
+    public string Range { get; init; } = "";
+    /// <summary>The commit its own boundary was; null: it had none.</summary>
+    public string? FromCommit { get; init; }
     public int Commits { get; init; }
     /// <summary>Commits of the period past what one report reads: in none of its numbers.</summary>
     public int NotRead { get; init; }
@@ -147,7 +151,7 @@ public static class ChangeFacts
         var (added, deleted, generated) = Lines(work);
         return new RepoFacts
         {
-            Name = log.Repo, Ref = log.Ref, Commit = log.Commit, Commits = work.Count, NotRead = log.More, Merges = log.Commits.Count - work.Count,
+            Name = log.Repo, Ref = log.Ref, Commit = log.Commit, Range = log.Range, FromCommit = log.FromCommit, Commits = work.Count, NotRead = log.More, Merges = log.Commits.Count - work.Count,
             Authors = work.Select(c => c.Email.Length > 0 ? c.Email : c.Author.ToLowerInvariant()).Distinct(StringComparer.Ordinal).Count(),
             Files = work.SelectMany(c => c.Files.Select(f => f.Path)).Distinct(StringComparer.Ordinal).Count(), Added = added, Deleted = deleted, Generated = generated,
             Languages = Shares(work, f => ChangeHistory.Language(f.Path)), CodeArena = work.Count(c => c.CodeArena),

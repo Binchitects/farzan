@@ -502,10 +502,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Mode).HasMaxLength(16);
             e.Property(x => x.Engine).HasMaxLength(16).HasDefaultValueSql("'quick'");
             e.Property(x => x.Limits).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
-            e.Property(x => x.Schedule).HasMaxLength(200);
             e.Property(x => x.Period).HasColumnType("jsonb");
             e.HasIndex(x => new { x.OwnerId, x.CreatedAt });
-            e.HasIndex(x => x.NextRunAt);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Code.CodeReviewRun>(e =>

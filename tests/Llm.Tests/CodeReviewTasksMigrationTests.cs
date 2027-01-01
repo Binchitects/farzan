@@ -42,7 +42,7 @@ public sealed class CodeReviewTasksMigrationTests(AppFixture app)
         Assert.Equal(batch, (await db.SecurityScans.AsNoTracking().SingleAsync()).BatchId);
         Assert.Equal("security.review.start", (await db.AuditEvents.AsNoTracking().SingleAsync()).Action);
 
-        await V61MigrationTests.InsertAsync(conn, "code_review_tasks", new() { ["Id"] = task, ["OwnerId"] = user, ["Name"] = "Nightly", ["Preset"] = "security", ["Mode"] = "together", ["Enabled"] = true });
+        await V61MigrationTests.InsertAsync(conn, "code_review_tasks", new() { ["Id"] = task, ["OwnerId"] = user, ["Name"] = "Nightly", ["Preset"] = "security", ["Mode"] = "together" });
         await V61MigrationTests.InsertAsync(conn, "code_review_runs", new() { ["Id"] = run, ["TaskId"] = task, ["UserId"] = user, ["Preset"] = "security", ["Mode"] = "together", ["Status"] = "done", ["Trigger"] = "manual", ["BatchId"] = batch });
         var made = await db.CodeReviewTasks.AsNoTracking().SingleAsync();
         Assert.Equal((0, 0, 0, ""), (made.SkillIds.Count, made.PackIds.Count, ReviewRepo.Read(made.Repos).Count, made.Prompt));
@@ -89,5 +89,63 @@ public sealed class CodeReviewTasksMigrationTests(AppFixture app)
         await db.SaveChangesAsync();
         await db.CodeReviewRuns.ExecuteDeleteAsync();
         Assert.Equal((0, "laptop"), (await db.CodeReviewTranscripts.CountAsync(), (await db.ApiKeys.AsNoTracking().SingleAsync()).Alias));
+    }
+
+    /// <summary>A database as it was before a migration, and a connection to write its old rows with.</summary>
+    private async Task<(AppDbContext Db, NpgsqlConnection Conn)> BeforeAsync(string migration)
+    {
+        var cs = app.ConnectionStringFor("before_" + Guid.NewGuid().ToString("N")[..8]);
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseNpgsql(cs);
+        options.UseOpenIddict<Guid>();
+        var db = new AppDbContext(options.Options);
+        var all = db.Database.GetMigrations().ToList();
+        await db.GetService<IMigrator>().MigrateAsync(all[all.FindIndex(m => m.EndsWith("_" + migration, StringComparison.Ordinal)) - 1]);
+        var conn = new NpgsqlConnection(cs);
+        await conn.OpenAsync();
+        return (db, conn);
+    }
+
+    /// <summary>Text into a column of another type (jsonb), which the insert of the other tests does not do.</summary>
+    private static async Task SetAsync(NpgsqlConnection conn, string table, Guid id, string column, string type, string value)
+    {
+        await using var set = new NpgsqlCommand($"update {table} set \"{column}\" = @v::{type} where \"Id\" = @id", conn);
+        set.Parameters.AddWithValue("v", value);
+        set.Parameters.AddWithValue("id", id);
+        Assert.Equal(1, await set.ExecuteNonQueryAsync());
+    }
+
+    [Fact]
+    public async Task Tasks_lose_their_schedule_and_every_repository_that_is_not_gitlabs()
+    {
+        var (db, conn) = await BeforeAsync("ReviewTasksByHand");
+        await using var _ = db;
+        await using var __ = conn;
+        var (user, mixed, foreign, run) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await V61MigrationTests.InsertAsync(conn, "AspNetUsers", new() { ["Id"] = user, ["UserName"] = "ana", ["Email"] = "ana@corp.test" });
+        foreach (var (id, name) in new[] { (mixed, "Nightly"), (foreign, "Elsewhere") })
+        {
+            await V61MigrationTests.InsertAsync(conn, "code_review_tasks", new()
+            {
+                ["Id"] = id, ["OwnerId"] = user, ["Name"] = name, ["Preset"] = "security", ["Mode"] = "together", ["Enabled"] = true, ["Schedule"] = "0 2 * * *", ["NextRunAt"] = DateTimeOffset.UtcNow,
+            });
+        }
+        await SetAsync(conn, "code_review_tasks", mixed, "Repos", "jsonb",
+            """[{"host": "gitlab", "project": "g/shop", "refKind": "tag", "ref": "v1"}, {"host": "github", "project": "octo/app"}, {"host": "gitlab", "project": "g/pay"}, {"host": "url", "project": "https://git.example.com/a/b"}]""");
+        await SetAsync(conn, "code_review_tasks", foreign, "Repos", "jsonb", """[{"host": "gitea", "project": "acme/app"}]""");
+        await V61MigrationTests.InsertAsync(conn, "code_review_runs", new()
+        {
+            ["Id"] = run, ["TaskId"] = mixed, ["UserId"] = user, ["Preset"] = "security", ["Mode"] = "together", ["Status"] = "done", ["Trigger"] = "schedule", ["Summary"] = "All well",
+        });
+        await SetAsync(conn, "code_review_runs", run, "Repos", "jsonb", """[{"host": "github", "project": "octo/app", "commit": "abc"}]""");
+        await conn.ReloadTypesAsync();
+        await db.Database.MigrateAsync();
+
+        var tasks = await db.CodeReviewTasks.AsNoTracking().ToDictionaryAsync(t => t.Id);
+        Assert.Equal([new ReviewRepo("gitlab", "g/shop", "tag", "v1"), new ReviewRepo("gitlab", "g/pay")], ReviewRepo.Read(tasks[mixed].Repos));
+        Assert.Empty(ReviewRepo.Read(tasks[foreign].Repos));
+        // What a run read stays as it was.
+        var ran = await db.CodeReviewRuns.AsNoTracking().SingleAsync();
+        Assert.Equal((CodeReviewRun.Manual, "All well", new ReviewRepo("github", "octo/app", Commit: "abc")), (ran.Trigger, ran.Summary, Assert.Single(ReviewRepo.Read(ran.Repos))));
     }
 }

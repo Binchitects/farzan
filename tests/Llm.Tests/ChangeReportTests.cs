@@ -215,7 +215,7 @@ public sealed class ChangeReportTests(AppFixture app)
             var shared = await MadeAsync(admin, new { name = "Shared", preset = "change-report", repos = new[] { Repo("g/shop") }, shared = true });
             await StatusAssert.Is(HttpStatusCode.Forbidden, await ana.PostAsync($"{Tasks}/{shared}/run", new { }));
             Assert.Contains(await AuditAsync(f, "code-review.start"), e => !e.Success);
-            // Nor by a schedule set while she might: asked again as it starts.
+            // Nor one that waited its turn since she might: asked again as it starts.
             await using var scope = f.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var run = new CodeReviewRun { UserId = anaId, Preset = CodeReviewTask.ChangeReport, Repos = ReviewRepo.Write([new("gitlab", "g/shop")]) };
@@ -299,29 +299,51 @@ public sealed class ChangeReportTests(AppFixture app)
     }
 
     [Fact]
-    public async Task A_range_of_refs_is_read_from_a_copy_with_its_history_and_each_repository_can_stand_alone()
+    public async Task Each_repository_is_counted_from_its_own_tag_or_commit_and_the_others_from_the_tasks_period()
     {
         var asked = new List<JsonElement>();
         History(asked.Add);
-        app.CoreIntel.Copy = (_, _) => $$"""{"sha": "{{Tip}}", "ref": "main", "shallow": false}""";
+        const string tagged = "2222222222222222222222222222222222222222";
+        var log = app.CoreIntel.Handlers["commit_log"];
+        app.CoreIntel.Handlers["commit_log"] = args =>
+        {
+            var answer = JsonNode.Parse(log(args))!;
+            if (args.TryGetProperty("from", out _))
+            {
+                answer["from_sha"] = tagged;
+            }
+            return answer.ToJsonString();
+        };
         await using var f = NewApp();
         var admin = await AdminAsync(f);
-        var copied = "acme/shop-" + Guid.NewGuid().ToString("N")[..6];
+        object Bounded(string project, string kind, string from, string? at = null) => new { host = "gitlab", project, refKind = at is null ? null : "tag", @ref = at, fromKind = kind, from };
         var task = await MadeAsync(admin, new
         {
-            name = "Since v1", preset = "change-report", mode = "separate", schedule = "0 2 * * 1",
-            repos = new[] { Repo(copied, host: "github"), Repo("g/shop") }, period = new { sinceRef = "v1" },
+            name = "Release 2", preset = "change-report", mode = "separate", period = new { sinceRef = "v1" },
+            repos = new[] { Bounded("g/shop", "tag", "v1.2", "v2.0"), Bounded("g/pay", "commit", "abcdef1"), Repo("g/web") },
         });
         var (id, ended) = await RanAsync(f, admin, task);
-        Assert.Equal("done", ended.GetProperty("run").GetProperty("status").GetString());
-        Assert.StartsWith("Since v1: ", ended.GetProperty("summary").GetString(), StringComparison.Ordinal);
-        Assert.Equal(2, asked.Count);
-        Assert.All(asked, a => Assert.Equal(("v1", false), (a.GetProperty("from").GetString(), a.TryGetProperty("since", out _))));
-        // The tip and the ref it starts from, both with every commit before them; then removed.
-        Assert.Equal([("POST", null, true), ("POST", "v1", true), ("DELETE", null, false)], app.CoreIntel.Copies.Where(c => c.Project == "github:" + copied).Select(c => (c.Method, c.Ref, c.History)));
-        var people = (await admin.JsonAsync(await admin.GetAsync($"{Runs}/{id}/report"))).GetProperty("people").EnumerateArray().ToList();
-        Assert.Equal(6, people.Count);
-        Assert.Equal(2, people.Where(p => p.GetProperty("email").GetString() == "ana@example.com").Select(p => p.GetProperty("repo").GetString()).Distinct().Count());
+        Assert.True(ended.GetProperty("run").GetProperty("status").GetString() == "done", ended.GetProperty("run").GetProperty("error").ToString());
+        // A tag by its full name, a commit as it is, the task's own for the one that has none.
+        Assert.Equal([("g/shop", "refs/tags/v1.2"), ("g/pay", "abcdef1"), ("g/web", "v1")], asked.Select(a => (a.GetProperty("project").GetString()!, a.GetProperty("from").GetString()!)));
+        Assert.StartsWith("Since v1; 2 of 3 repositories since a tag or commit of their own: ", ended.GetProperty("summary").GetString(), StringComparison.Ordinal);
+        Assert.Equal([tagged, tagged, null], ended.GetProperty("run").GetProperty("repos").EnumerateArray().Select(r => r.TryGetProperty("fromCommit", out var c) ? c.GetString() : null));
+        var report = await admin.JsonAsync(await admin.GetAsync($"{Runs}/{id}/report"));
+        Assert.Equal(["Since v1.2", "Since abcdef1", "Since v1"], report.GetProperty("repos").EnumerateArray().Select(r => r.GetProperty("range").GetString()));
+        var people = report.GetProperty("people").EnumerateArray().ToList();
+        Assert.Equal(3, people.Where(p => p.GetProperty("email").GetString() == "ana@example.com").Select(p => p.GetProperty("repo").GetString()).Distinct().Count());
+        async Task<string> As(string format) => await (await admin.GetAsync($"{Runs}/{id}/export?format={format}")).Content.ReadAsStringAsync();
+        Assert.Contains("| g/shop | Since v1.2 (`222222222222`) | v2.0 |", await As("md"), StringComparison.Ordinal);
+        Assert.Contains("repository,\"g/shop\",\"Since v1.2\",\"v2.0\",", await As("csv"), StringComparison.Ordinal);
+        Assert.Contains("\"fromCommit\": \"" + tagged, await As("json"), StringComparison.Ordinal);
+
+        // With dates as the task's own, they are asked for only where a repository has no boundary.
+        asked.Clear();
+        var dated = await MadeAsync(admin, new { name = "Days", preset = "change-report", repos = new[] { Bounded("g/shop", "tag", "v1.2"), Repo("g/web") }, period = new { days = 7 } });
+        await RanAsync(f, admin, dated);
+        Assert.Equal([(true, false), (false, true)], asked.Select(a => (a.TryGetProperty("from", out _), a.TryGetProperty("since", out _))));
+        // A branch is no boundary: it moves.
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await admin.PostAsync(Tasks, new { name = "x", preset = "change-report", repos = new[] { Bounded("g/shop", "branch", "main") } }));
     }
 
     [Fact]
@@ -342,20 +364,19 @@ public sealed class ChangeReportTests(AppFixture app)
     }
 
     [Theory]
-    [InlineData("""{"days": 7, "sinceRef": "v1"}""", false, "one way")]
-    [InlineData("""{}""", false, "one way")]
-    [InlineData("""{"days": 0}""", false, "1 to 366")]
-    [InlineData("""{"from": "2026-10-01"}""", false, "both dates")]
-    [InlineData("""{"from": "2026-10-02", "to": "2026-10-01"}""", false, "before its first")]
-    [InlineData("""{"from": "2024-10-02", "to": "2026-10-01"}""", false, "at most")]
-    [InlineData("""{"from": "2026-10-01", "to": "2026-10-02"}""", true, "the same days")]
-    [InlineData("""{"from": "2026-10-01", "to": "2026-10-02"}""", false, null)]
-    [InlineData("""{"sinceRef": "--all"}""", false, "is not a branch")]
-    [InlineData("""{"sinceRef": "v1.2"}""", true, null)]
-    [InlineData("""{"days": 366}""", true, null)]
-    public void A_period_is_said_in_one_way_and_a_schedules_moves_on(string period, bool scheduled, string? problem)
+    [InlineData("""{"days": 7, "sinceRef": "v1"}""", "one way")]
+    [InlineData("""{}""", "one way")]
+    [InlineData("""{"days": 0}""", "1 to 366")]
+    [InlineData("""{"from": "2026-10-01"}""", "both dates")]
+    [InlineData("""{"from": "2026-10-02", "to": "2026-10-01"}""", "before its first")]
+    [InlineData("""{"from": "2024-10-02", "to": "2026-10-01"}""", "at most")]
+    [InlineData("""{"from": "2026-10-01", "to": "2026-10-02"}""", null)]
+    [InlineData("""{"sinceRef": "--all"}""", "is not a branch")]
+    [InlineData("""{"sinceRef": "v1.2"}""", null)]
+    [InlineData("""{"days": 366}""", null)]
+    public void A_period_is_said_in_one_way(string period, string? problem)
     {
-        var said = CodeReviewTasks.PeriodProblem(ReviewPeriod.Read(period)!, scheduled);
+        var said = CodeReviewTasks.PeriodProblem(ReviewPeriod.Read(period)!);
         if (problem is null)
         {
             Assert.Null(said);

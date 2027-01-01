@@ -5,17 +5,18 @@ using System.Text.Json;
 namespace Llm.Core.Code;
 
 /// <summary>A repository a code review reads, and where in it.</summary>
-/// <param name="Host">gitlab, github or gitea (the code hosts Core Intel knows), or url (one named by its address, in <paramref name="Project"/>).</param>
-/// <param name="Project">Its path on the host (group/project, owner/repo); for url, its https address.</param>
+/// <param name="Host">gitlab: a task reads the connected GitLab alone. A report from before the tasks may name another (github, gitea).</param>
+/// <param name="Project">Its path there (group/project).</param>
 /// <param name="RefKind">branch, tag or commit; null with no ref of its own.</param>
 /// <param name="Ref">The branch, tag or commit; null: the task's default ref, else the repository's default branch.</param>
 /// <param name="Commit">In a run: the commit that ref was when the run started, once it is known.</param>
-public sealed record ReviewRepo(string Host, string Project, string? RefKind = null, string? Ref = null, string? Commit = null)
+/// <param name="FromKind">tag or commit; null with no boundary of its own.</param>
+/// <param name="From">A change report's boundary in this repository: what came after this tag or commit, up to its ref, is read. Null: the task's period.</param>
+/// <param name="FromCommit">In a run: the commit that boundary was, once its history is read.</param>
+public sealed record ReviewRepo(string Host, string Project, string? RefKind = null, string? Ref = null, string? Commit = null, string? FromKind = null, string? From = null,
+    string? FromCommit = null)
 {
     public const string GitLab = "gitlab";
-    public const string GitHub = "github";
-    public const string Gitea = "gitea";
-    public const string Url = "url";
 
     public const string Branch = "branch";
     public const string Tag = "tag";
@@ -54,7 +55,7 @@ public sealed record AgentLimits(int MaxTurns = 60, int MaxSeconds = 1_800, deci
 
 /// <summary>
 /// A code review kept to run again: what to look for (its preset), which repositories at which refs, together or each by
-/// itself, and when. Its owner's; when <see cref="Shared"/>, everyone who may run reviews sees it and runs it as themselves.
+/// itself. It runs when someone runs it. Its owner's; when <see cref="Shared"/>, everyone who may run reviews sees it and runs it as themselves.
 /// </summary>
 public sealed class CodeReviewTask
 {
@@ -99,19 +100,13 @@ public sealed class CodeReviewTask
     public string Engine { get; set; } = Quick;
     /// <summary>An agentic run's limits: JSON of <see cref="AgentLimits"/>.</summary>
     public string Limits { get; set; } = "{}";
-    /// <summary>When it runs by itself: five-field cron, in UTC; null: only when asked.</summary>
-    public string? Schedule { get; set; }
-    /// <summary>Its next scheduled run. Moving it on is how one replica claims the run, so a schedule never starts twice.</summary>
-    public DateTimeOffset? NextRunAt { get; set; }
-    public bool Enabled { get; set; } = true;
     public bool Shared { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>
-/// One run of a code review, as the person who ran it (a scheduled one: the task's owner): the code read with their own
-/// access, its cost theirs, its results theirs (and the reviews admins') to see.
+/// One run of a code review, as the person who ran it: the code read with their own access, its cost theirs, its results theirs (and the reviews admins') to see.
 /// </summary>
 public sealed class CodeReviewRun
 {
@@ -123,7 +118,6 @@ public sealed class CodeReviewRun
     public const string Stopped = "stopped";
 
     public const string Manual = "manual";
-    public const string BySchedule = "schedule";
     public const string ByApi = "api";
 
     public Guid Id { get; set; } = Guid.CreateVersion7();

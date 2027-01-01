@@ -39,18 +39,6 @@ public sealed class FakeCoreIntel : HttpMessageHandler
             var good = request.Headers.Authorization?.Parameter == ChatToken && request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.TokenHeader("github"), out var gh) && gh.Single() == GoodGitHubToken;
             return good ? Json(HttpStatusCode.OK, """{"kind":"github","login":"octocat"}""") : Json(HttpStatusCode.Forbidden, """{"error":"GitHub does not take this token."}""");
         }
-        if (path == "/review/copy")
-        {
-            // A repository copied for a code review, with the tokens the app sent, and removed after.
-            var who = request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.EmailHeader, out var mail) ? mail.Single() : null;
-            var token_ = request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.TokenHeader("github"), out var own) ? own.Single() : null;
-            var project = body?.GetProperty("project").GetString() ?? Uri.UnescapeDataString(request.RequestUri.Query.Replace("?project=", "", StringComparison.Ordinal));
-            var at = body is { } copy && copy.TryGetProperty("ref", out var named) ? named.GetString() : null;
-            Copies.Enqueue((request.Method.Method, who, project, at, token_, body?.TryGetProperty("history", out var whole) == true && whole.GetBoolean()));
-            return request.Headers.Authorization?.Parameter != ChatToken ? Json(HttpStatusCode.Unauthorized, """{"error":"no"}""")
-                : request.Method == HttpMethod.Delete ? Json(HttpStatusCode.OK, """{"dropped":true}""")
-                : Copy?.Invoke(project, at) is { } made ? Json(HttpStatusCode.OK, made) : Json(HttpStatusCode.BadRequest, $$"""{"error":"{{project}} is not a repository that is there."}""");
-        }
         if (path == "/review/search")
         {
             // The wiki's search as the person: the chat token and their email, answered by the test.
@@ -148,12 +136,6 @@ public sealed class FakeCoreIntel : HttpMessageHandler
 
     /// <summary>Tools answered with this structured content (JSON), by name: the merge request tools a review reads.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, string> Answers { get; } = new();
-
-    /// <summary>What /review/copy answers for a repository at a ref (JSON); none: there is no such repository.</summary>
-    public Func<string, string?, string?>? Copy { get; set; }
-
-    /// <summary>Each copy asked for (POST) and removed (DELETE): the person, the repository, the ref, and the person's GitHub token.</summary>
-    public System.Collections.Concurrent.ConcurrentQueue<(string Method, string? Email, string Project, string? Ref, string? GitHubToken, bool History)> Copies { get; } = new();
 
     /// <summary>/review/search's answer (JSON) by its query string; none: core-intel refuses the search.</summary>
     public Func<string, string>? SearchAnswer { get; set; }
