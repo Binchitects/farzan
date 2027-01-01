@@ -348,8 +348,8 @@ public static class Credentials
 /// <summary>GitLab returned an error or unusable response.</summary>
 public sealed class GitLabError(string message) : Exception(message);
 
-/// <summary>A project as GitLab lists it; <paramref name="CreatedAt"/> (GitLab's own text) tells an id kept by a renamed project from one reused by another GitLab.</summary>
-public sealed record Project(long GitlabId, string PathWithNamespace, string DefaultBranch, string HttpUrl, string? CreatedAt = null);
+/// <summary>A project as GitLab lists it; <paramref name="CreatedAt"/> (GitLab's own text) tells an id kept by a renamed project from one reused by another GitLab; <paramref name="Description"/>, the beginning of what it says of itself, on one line.</summary>
+public sealed record Project(long GitlabId, string PathWithNamespace, string DefaultBranch, string HttpUrl, string? CreatedAt = null, string? Description = null);
 
 /// <summary>A branch as GitLab lists it, with its latest commit.</summary>
 public sealed record RemoteBranch(string Name, string Sha, string? Title, string? CommittedAt, bool IsDefault, bool IsProtected);
@@ -459,7 +459,8 @@ public static class GitLab
                         PathWithNamespace: item["path_with_namespace"]!.GetValue<string>(),
                         DefaultBranch: def,
                         HttpUrl: CloneUrlFor(cfg, item["http_url_to_repo"]!.GetValue<string>()),
-                        CreatedAt: item["created_at"] is JsonValue created && created.TryGetValue<string>(out var at) && at.Length > 0 ? at : null));
+                        CreatedAt: item["created_at"] is JsonValue created && created.TryGetValue<string>(out var at) && at.Length > 0 ? at : null,
+                        Description: item["description"] is JsonValue said && said.TryGetValue<string>(out var text) ? OneLine(text) : null));
                 }
             }
         }
@@ -469,6 +470,10 @@ public static class GitLab
         }
         return projects;
     }
+
+    /// <summary>The first 200 characters, on one line; null when there is nothing in it.</summary>
+    static string? OneLine(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } line ? PyStr.Prefix(line, 200) : null;
 
     /// <summary>A project's branches, with each one's latest commit (at most <paramref name="limit"/>, by name).</summary>
     public static List<RemoteBranch> ListBranches(GitLabConfig cfg, long gitlabId, int limit = 500, HttpClient? client = null)

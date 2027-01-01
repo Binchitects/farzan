@@ -16,7 +16,7 @@ public class StoreTests
         var version = Convert.ToInt32(Sql.Scalar(ix.Conn, "PRAGMA user_version"));
         Assert.Equal(Db.Migrations[^1].Version, version);
         Assert.Equal(version, Db.Migrate(ix.Conn));
-        Assert.Equal(29, Db.Migrations.Count);
+        Assert.Equal(30, Db.Migrations.Count);
         // The key/value table is core-intel's (029), whatever the index's age.
         Assert.Equal(1L, Convert.ToInt64(Sql.Scalar(ix.Conn, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'core_intel_meta'")));
         Assert.Equal(0L, Convert.ToInt64(Sql.Scalar(ix.Conn, "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('argus_meta', 'code_intel_meta')")));
@@ -34,7 +34,7 @@ public class StoreTests
             Writes.UpsertRepo(old, 7, "shop/api", "main", "http://x/shop/api.git", "v3.3");
         }
         using var conn = Db.Open(path);
-        Assert.Equal(29L, Convert.ToInt64(Sql.Scalar(conn, "PRAGMA user_version")));
+        Assert.Equal(30L, Convert.ToInt64(Sql.Scalar(conn, "PRAGMA user_version")));
         Assert.Equal("out", Sql.One(conn, "SELECT value FROM core_intel_meta WHERE key = 'index.new_repos'")?.Str("value"));
         Assert.Equal("v3.3", Sql.One(conn, "SELECT branch FROM repos WHERE path_with_namespace = 'shop/api'")?.Str("branch"));
     }

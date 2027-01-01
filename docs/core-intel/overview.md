@@ -55,6 +55,7 @@ Core Intel's read-only credential and checked per person, indexed or not — 10 
 | `mr_diff` | Its files and hunks: whole, by path, at a version, or only what changed since a commit |
 | `mr_commits` · `mr_discussions` | Its commits; its threads, with where each comment is anchored |
 | `ci_status` · `job_log` | The latest pipeline and its jobs; a job's log, secrets masked |
+| `repo_search` · `repo_refs` | The projects one may read, by a part of the name or description; a project's branches, tags or commits, newest first, by a part of the name, the message or the id |
 | `compare_refs` | Two branches, tags or commits compared, without a merge request |
 | `commit_log` · `commit_diff` | A project's commits by branch, range or date, with their authors, trailers and lines changed, and one commit's diff |
 | `file_at` · `files_at` · `grep_at` | A file, the files (with sizes and languages), or a search, at a merge request's head, a branch nobody indexed, or a commit |
@@ -74,7 +75,7 @@ tools ([README](README.md#issues-and-the-wiki)):
 | `scope_list` · `scope_current` | The scopes the person may use; the one this session is locked to, with its repositories and refs |
 | `scope_use` | Locks the session (with the stateless MCP revision: the key) to another scope (or none), only when the person asks |
 
-**45 tools in total**. The first twenty are contract-tested against a live
+**47 tools in total**. The first twenty are contract-tested against a live
 server — see [Checking it](#checking-it); the merge request tools against a
 fake GitLab in the tests, and against the test GitLab's seeded merge requests.
 

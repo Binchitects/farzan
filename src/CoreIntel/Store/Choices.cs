@@ -147,16 +147,17 @@ public static class Choices
         foreach (var p in projects)
         {
             Sql.Exec(conn, """
-                INSERT INTO repo_choices (gitlab_id, path_with_namespace, default_branch, http_url, included, seen_at, instance, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO repo_choices (gitlab_id, path_with_namespace, default_branch, http_url, included, seen_at, instance, created_at, description)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(gitlab_id) DO UPDATE SET
                   path_with_namespace = excluded.path_with_namespace,
                   default_branch      = excluded.default_branch,
                   http_url            = excluded.http_url,
+                  description         = excluded.description,
                   seen_at             = excluded.seen_at,
                   instance            = COALESCE(excluded.instance, repo_choices.instance),
                   created_at          = COALESCE(excluded.created_at, repo_choices.created_at)
-                """, p.GitlabId, p.PathWithNamespace, p.DefaultBranch, p.HttpUrl, include, now, instance, p.CreatedAt);
+                """, p.GitlabId, p.PathWithNamespace, p.DefaultBranch, p.HttpUrl, include, now, instance, p.CreatedAt, p.Description);
         }
         SetMeta(conn, ListedAtKey, now.ToString(CultureInfo.InvariantCulture));
         // Permissions cached per token named index rows by the projects they were under.

@@ -16,7 +16,7 @@ namespace CoreIntel.CodeHosts;
 /// </summary>
 public sealed class GitLabHost(GitLabConfig cfg, HttpClient? client = null) : ICodeHost
 {
-    const int PerPage = 100;
+    public const int PerPage = 100;
     /// <summary>At most this many pages of any one list: 10,000 diffs, commits or notes.</summary>
     const int MaxPages = 100;
 
@@ -110,7 +110,7 @@ public sealed class GitLabHost(GitLabConfig cfg, HttpClient? client = null) : IC
     }
 
     static CommitSummary CommitOf(JsonObject c) =>
-        new(Str(c["id"]) ?? "", Str(c["title"]) ?? "", Str(c["message"]) ?? "", Str(c["author_name"]) ?? "", Str(c["authored_date"]));
+        new(Str(c["id"]) ?? "", Str(c["title"]) ?? "", Str(c["message"]) ?? "", Str(c["author_name"]) ?? "", Str(c["authored_date"])) { CommittedAt = Str(c["committed_date"]) ?? Str(c["created_at"]) };
 
     public IReadOnlyList<ChangeRequest> ListChanges(long project, string state, string? updatedAfter, string? author, int limit)
     {
@@ -157,6 +157,24 @@ public sealed class GitLabHost(GitLabConfig cfg, HttpClient? client = null) : IC
                     OptLong(p["old_line"]), OptLong(p["new_line"])));
         }).ToList()))
         .ToList();
+
+    public (IReadOnlyList<RefSummary> Refs, bool Full) ListRefs(long project, bool tags, string search)
+    {
+        // An older GitLab takes no sort of branches: the caller puts what it gets in order.
+        List<(string, string)> query = tags ? [("order_by", "updated"), ("sort", "desc")] : [("sort", "updated_desc")];
+        if (search.Length > 0) query.Add(("search", search));
+        var rows = Pages($"{Project(project)}/repository/{(tags ? "tags" : "branches")}", query, PerPage) ?? throw Missing($"project {project}");
+        return ([.. rows.Select(r => new RefSummary(Str(r["name"]) ?? "", Str(r["commit"]?["id"]), Str(r["commit"]?["title"]), Str(r["commit"]?["committed_date"])))], rows.Count >= PerPage);
+    }
+
+    public IReadOnlyList<CommitSummary> ListCommits(long project, string @ref, string? search) =>
+        (string.IsNullOrEmpty(search)
+            ? Pages($"{Project(project)}/repository/commits", [("ref_name", @ref)], PerPage)
+            : Pages($"{Project(project)}/search", [("scope", "commits"), ("search", search), ("ref", @ref)], PerPage))
+        ?.Select(CommitOf).ToList() ?? throw Missing($"commits of {@ref} in project {project}");
+
+    public CommitSummary? GetCommit(long project, string sha) =>
+        Json($"{Project(project)}/repository/commits/{Uri.EscapeDataString(sha)}", [("stats", "false")]) is JsonObject c ? CommitOf(c) : null;
 
     public IReadOnlyList<Issue> ListIssues(long project, string state, string? search, string? labels, int limit)
     {

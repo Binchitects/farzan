@@ -78,8 +78,12 @@ public static class KeyCheck
         {
             return Results.Ok(new { read = false, allowed = Array.Empty<string>() });
         }
-        return Results.Ok(new { read = true, allowed = body.Repos.Where(r => m.Check(Core.Access.ResourceKinds.Repo, r.Contains(':', StringComparison.Ordinal) ? r : "gitlab:" + r, Core.Access.Permissions.CodeRead).Allowed) });
+        return Results.Ok(new { read = true, allowed = body.Repos.Where(r => MayReadRepo(m, r)) });
     }
+
+    /// <summary>Whether the app's rules leave a person this repository (group/project, or host:owner/repo): code.read, and the rules on it.</summary>
+    internal static bool MayReadRepo(Access.Membership m, string repo) =>
+        m.Has(Core.Access.Permissions.CodeRead) && m.Check(Core.Access.ResourceKinds.Repo, repo.Contains(':', StringComparison.Ordinal) ? repo : "gitlab:" + repo, Core.Access.Permissions.CodeRead).Allowed;
 
     /// <summary>core-intel's credential, from inside the stack's network; null when it is right, else the refusal.</summary>
     internal static IResult? Caller(HttpContext ctx, CoreIntelOptions coreIntel, ChatOptions chat)

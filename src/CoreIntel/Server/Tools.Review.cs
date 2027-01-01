@@ -28,7 +28,7 @@ public sealed partial class Tools
     {
         "mr_list", "mr_get", "mr_diff", "mr_commits", "mr_discussions", "ci_status", "job_log", "compare_refs", "file_at", "files_at", "grep_at",
         "issue_list", "issue_get", "wiki_list", "wiki_get", "deps_check", "sbom", "scan_at",
-        "commit_log", "commit_diff",
+        "commit_log", "commit_diff", "repo_refs",
     };
 
     /// <summary>The most lock files and manifests one deps_check reads.</summary>
@@ -709,9 +709,11 @@ public sealed partial class Tools
             foreach (var name in new[] { "ref", "from", "to" })
                 if (a.Values.ContainsKey(name)) CheckRef(who, project, a.OptStr(name));
             // No ref and no merge request: the default branch, which must be the scope's too.
-            if (a.Values.ContainsKey("ref") && a.OptStr("ref") is null && (!a.Values.ContainsKey("iid") || a.OptInt("iid") is null))
+            // (Branches and tags are listed of no ref: those outside the scope are left out.)
+            if (a.Values.ContainsKey("ref") && a.OptStr("ref") is null && !(tool == "repo_refs" && a.Str("kind") != "commit") && (!a.Values.ContainsKey("iid") || a.OptInt("iid") is null))
                 CheckRef(who, project, known.DefaultBranch);
         }
+        var sought = tool == "repo_refs" ? Sought(a.OptStr("q")) : "";
         JsonObject Audited(JsonObject args)
         {
             args["project"] = project;
@@ -741,6 +743,8 @@ public sealed partial class Tools
                 () => CommitLog(who, project, a.OptStr("ref"), a.OptStr("from"), a.OptStr("since"), a.OptStr("until"), a.Int("limit"))),
             "commit_diff" => WithAudit(who, tool, Audited(new JsonObject { ["sha"] = a.Str("sha"), ["path"] = a.OptStr("path") }),
                 () => CommitDiff(who, project, a.Str("sha"), a.OptStr("path"))),
+            "repo_refs" => WithAudit(who, tool, Audited(new JsonObject { ["kind"] = PyStr.Prefix(a.Str("kind"), 40), ["q"] = sought, ["ref"] = a.OptStr("ref"), ["limit"] = a.Int("limit") }),
+                () => RepoRefs(who, project, a.Str("kind"), sought, a.OptStr("ref"), a.Int("limit"))),
             "file_at" => WithAudit(who, tool,
                 Audited(new JsonObject
                 {

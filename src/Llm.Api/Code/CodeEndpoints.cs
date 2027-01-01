@@ -58,7 +58,7 @@ public static class CodeEndpoints
     private static IResult NoCoreIntel() => AuthEndpoints.Problem(503, "core-intel", $"{Brand.CoreIntel} is not set up here: it reads the code for reviews and the code assistant.");
 
     /// <summary>One core-intel tool's answer as the person; a refusal (no access, no such project) as a problem.</summary>
-    private static async Task<(JsonNode? Answer, IResult? Problem)> CoreIntelAsync(CoreIntelMcp coreIntel, AppUser me, string tool, JsonObject args, CancellationToken ct)
+    internal static async Task<(JsonNode? Answer, IResult? Problem)> CoreIntelAsync(CoreIntelMcp coreIntel, AppUser me, string tool, JsonObject args, CancellationToken ct)
     {
         if (!coreIntel.Enabled)
         {

@@ -50,6 +50,12 @@ public sealed class FakeGitLabMr : IAsyncDisposable
     /// <summary>An older GitLab: no paged /diffs, only /changes.</summary>
     public bool NoDiffsEndpoint { get; set; }
 
+    /// <summary>An older GitLab: it lists branches by name whatever is asked.</summary>
+    public bool NoBranchSort { get; set; }
+
+    /// <summary>GitLab's search is turned off.</summary>
+    public bool NoSearch { get; set; }
+
     /// <summary>GitLab answers 503 to everything.</summary>
     public bool Down { get; set; }
 
@@ -215,6 +221,20 @@ public sealed class FakeGitLabMr : IAsyncDisposable
                 ["compare_same_ref"] = a == b,
             });
         });
+        // Branches sort by name unless asked otherwise, tags by their date, as GitLab's do; both are searched by a part of the name.
+        _app.MapGet("/api/v4/projects/{id:long}/repository/branches", (long id, HttpRequest req, string? search, string? sort) =>
+            _projects.TryGetValue(id, out var p) ? Paged(req, p.Refs("heads", sort == "updated_desc" && !NoBranchSort, search)) : NotFound("Project"));
+        _app.MapGet("/api/v4/projects/{id:long}/repository/tags", (long id, HttpRequest req, string? search) =>
+            _projects.TryGetValue(id, out var p) ? Paged(req, p.Refs("tags", true, search)) : NotFound("Project"));
+        _app.MapGet("/api/v4/projects/{id:long}/repository/commits", (long id, HttpRequest req, string? ref_name) =>
+            _projects.TryGetValue(id, out var p) && p.Sha(ref_name ?? "main") is { } tip ? Paged(req, p.Log(tip)) : NotFound("Commits"));
+        _app.MapGet("/api/v4/projects/{id:long}/repository/commits/{sha}", (long id, string sha) =>
+            _projects.TryGetValue(id, out var p) && p.Sha(sha) is { } found ? JsonOf(p.Log(found).First()) : NotFound("Commit"));
+        _app.MapGet("/api/v4/projects/{id:long}/search", (long id, HttpRequest req, string scope, string search, string? @ref) =>
+            NoSearch ? JsonOf(new JsonObject { ["message"] = "403 Forbidden" }, 403)
+            : scope == "commits" && _projects.TryGetValue(id, out var p) && p.Sha(@ref ?? "main") is { } tip
+                ? Paged(req, p.Log(tip).Where(c => c["message"]!.GetValue<string>().Contains(search, StringComparison.OrdinalIgnoreCase)))
+                : NotFound("Project"));
         _app.MapGet("/api/v4/projects/{id:long}/repository/files/{**path}", (long id, string path, string? @ref) =>
         {
             if (!_projects.TryGetValue(id, out var p) || !path.EndsWith("/raw", StringComparison.Ordinal)) return NotFound("File");
@@ -367,10 +387,31 @@ public sealed class FakeProject
 
     internal long NextId() => _gitlab.NextId();
 
-    /// <summary>Commits in from..to, newest first, as GitLab lists them.</summary>
-    public IEnumerable<JsonNode> Commits(string from, string to)
+    /// <summary>A tag at a branch's newest commit.</summary>
+    public void Tag(string name, string at) => Git("tag", name, at);
+
+    /// <summary>Many empty commits on a branch of its own, quickly: a history longer than one page of GitLab's.</summary>
+    public void History(string branch, int commits, Func<int, string> message)
     {
-        var log = Git("log", "--format=%H%x1f%s%x1f%B%x1f%an%x1f%ae%x1f%aI%x1e", $"{from}..{to}");
+        var tree = Git("rev-parse", "main^{tree}").Trim();
+        var tip = Sha("main")!;
+        for (var i = 0; i < commits; i++) tip = Git("-c", "user.name=Dev", "-c", "user.email=dev@core-intel.test", "commit-tree", tree, "-p", tip, "-m", message(i)).Trim();
+        Git("update-ref", $"refs/heads/{branch}", tip);
+    }
+
+    /// <summary>Its branches or its tags with each one's commit, the newest first or by name, as GitLab lists them.</summary>
+    public IEnumerable<JsonNode> Refs(string kind, bool newest, string? search) =>
+        Git("for-each-ref", newest ? "--sort=-committerdate" : "--sort=refname", "--format=%(refname:lstrip=2)", $"refs/{kind}").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(n => search is null || n.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList()
+            .Select(n => (JsonNode)new JsonObject { ["name"] = n, ["default"] = kind == "heads" && n == "main", ["commit"] = Log($"refs/{kind}/{n}").First().DeepClone() });
+
+    /// <summary>Every commit a ref reaches, newest first.</summary>
+    public IEnumerable<JsonNode> Log(string tip) => Commits(null, tip);
+
+    /// <summary>Commits in from..to, newest first, as GitLab lists them.</summary>
+    public IEnumerable<JsonNode> Commits(string? from, string to)
+    {
+        var log = Git("log", "--format=%H%x1f%s%x1f%B%x1f%an%x1f%ae%x1f%aI%x1e", from is null ? to : $"{from}..{to}", "--");
         foreach (var record in log.Split('\x1e', StringSplitOptions.RemoveEmptyEntries))
         {
             var f = record.Trim('\n').Split('\x1f');

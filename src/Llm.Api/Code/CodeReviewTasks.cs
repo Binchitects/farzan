@@ -48,6 +48,7 @@ public static partial class CodeReviewTasks
         g.MapPost("/tasks/{id:guid}/run", RunAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapGet("/skills", SkillsAsync);
         g.MapGet("/agent", (AgentSandbox sandbox) => Results.Ok(new { problem = sandbox.Unavailable(), limits = new AgentLimits() }));
+        MapSuggestions(g);
         g.MapGet("/runs", RunsAsync);
         g.MapGet("/runs/loose", LooseAsync);
         g.MapGet("/runs/{id:guid}", RunGetAsync);

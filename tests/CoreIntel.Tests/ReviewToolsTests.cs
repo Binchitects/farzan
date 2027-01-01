@@ -560,6 +560,7 @@ public sealed class ReviewToolsTests : IAsyncLifetime
         ["scan_at"] = new { project = "root/driver-shim", @ref = "shim-secret" },
         ["commit_log"] = new { project = "root/driver-shim", @ref = "shim-secret" },
         ["commit_diff"] = new { project = "root/driver-shim", sha = new string('a', 40) },
+        ["repo_refs"] = new { project = "root/driver-shim", kind = "branch" },
         ["issue_list"] = new { project = "root/driver-shim" },
         ["issue_get"] = new { project = "root/driver-shim", iid = 1 },
         ["wiki_list"] = new { project = "root/driver-shim" },

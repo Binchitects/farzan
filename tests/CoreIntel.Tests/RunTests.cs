@@ -66,7 +66,7 @@ sealed class SocketGitLab : IDisposable
             "/api/v4/user" => new JsonObject { ["id"] = 1, ["username"] = "svc", ["is_admin"] = true },
             "/api/v4/projects" when ctx.Request.Query["page"] == "1" => new JsonArray([.. projects.Select(p => (JsonNode)new JsonObject
             {
-                ["id"] = p.Id, ["path_with_namespace"] = p.Path, ["default_branch"] = "main", ["created_at"] = p.Created,
+                ["id"] = p.Id, ["path_with_namespace"] = p.Path, ["default_branch"] = "main", ["created_at"] = p.Created, ["description"] = $"What {p.Path}\n  is for. ",
                 ["http_url_to_repo"] = $"https://gitlab.advertised.invalid/repos/{p.Path}.git",
             })]),
             _ => new JsonArray(),
@@ -315,6 +315,7 @@ public class RunTests
             Assert.Equal(0, Cli.Commands.Index(Cfg("token-b"), null, allowPartial: true, triggers: ["schedule"]));
             using (var conn = Db.Open(Path.Combine(data, "index.db")))
             {
+                Assert.Equal("What root/eal-core is for.", Sql.One(conn, "SELECT description FROM repo_choices WHERE gitlab_id = 11")!.Str("description"));
                 Assert.Equal([11L, 12L], Choices.List(conn).Select(c => c.GitlabId).Order());
                 Assert.Equal(2L, Convert.ToInt64(Sql.Scalar(conn, "SELECT COUNT(*) FROM repos")));
                 Assert.Equal(11L, Sql.One(conn, "SELECT gitlab_id FROM repos WHERE id = ?", ealRow)!.Long("gitlab_id"));

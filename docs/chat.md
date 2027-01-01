@@ -1553,10 +1553,15 @@ someone presses that: there is no schedule. Starting and changing one needs
      run it as themselves, with their own access and at their own cost. Only its
      owner changes it.
 2. **Repositories**, 1 to 20, of the GitLab connected to Arena and no other
-   host. Press yours in the list, or paste paths and addresses, several at once:
-   the address of a branch's, a tag's or a commit's page brings that ref. Each
-   row has its own branch, tag or commit; one that names none is read at the
-   task's default ref, or at its own default branch. In a change report each row
+   host. Type a part of a name or a description and those you may read are
+   suggested, indexed or not; or press yours in the list of the indexed ones, or
+   paste paths and addresses, several at once: the address of a branch's, a
+   tag's or a commit's page brings that ref. Each row has its own branch, tag or
+   commit; one that names none is read at the task's default ref, or at its own
+   default branch. Branches, tags and commits are suggested as you type, newest
+   first: a commit by words of its message on the default branch, or by the
+   beginning of its id on any branch. The arrow keys and Enter choose one;
+   what you type yourself is taken as it is. In a change report each row
    can also name the tag or the commit **its changes start after**. When a run
    starts, each ref is looked up once and the run reads that commit from then
    on, so a push meanwhile changes nothing. The run shows the commit.

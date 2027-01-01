@@ -53,6 +53,20 @@ public interface ICodeHost
     /// <summary>The ref a change request's head is fetched from: refs/merge-requests/N/head on GitLab, refs/pull/N/head on GitHub.</summary>
     string ChangeRef(long number);
 
+    /// <summary>
+    /// One page of the project's branches, or its tags, the newest first where the host sorts them, whose name holds <paramref name="search"/> (empty: any);
+    /// and whether there may be more.
+    /// </summary>
+    (IReadOnlyList<RefSummary> Refs, bool Full) ListRefs(long project, bool tags, string search) =>
+        throw new CodeHostError($"{Brand.CoreIntel} lists branches and tags on GitLab only, not on {Kind}", 501);
+
+    /// <summary>One page of the commits a ref reaches, newest first; with <paramref name="search"/>, those whose message holds it, in the whole history.</summary>
+    IReadOnlyList<CommitSummary> ListCommits(long project, string @ref, string? search) =>
+        throw new CodeHostError($"{Brand.CoreIntel} lists commits on GitLab only, not on {Kind}", 501);
+
+    /// <summary>The commit an id, or the beginning of one, stands for; null when there is none.</summary>
+    CommitSummary? GetCommit(long project, string sha) => throw new CodeHostError($"{Brand.CoreIntel} finds commits on GitLab only, not on {Kind}", 501);
+
     /// <summary>The project's issues in this state (opened, closed, all), most recently updated first; with words, those that hold them.</summary>
     IReadOnlyList<Issue> ListIssues(long project, string state, string? search, string? labels, int limit) =>
         throw new CodeHostError($"{Brand.CoreIntel} reads issues on GitLab only, not on {Kind}", 501);
@@ -233,8 +247,13 @@ public sealed record FileDiff(string OldPath, string NewPath, bool NewFile, bool
     }
 }
 
+/// <summary>A branch or a tag: its name, and its commit's id, subject and date.</summary>
+public sealed record RefSummary(string Name, string? Sha, string? Title, string? At);
+
 public sealed record CommitSummary(string Sha, string Title, string Message, string Author, string? AuthoredAt)
 {
+    public string? CommittedAt { get; init; }
+
     public JsonObject ToJson() => new() { ["sha"] = Sha, ["title"] = Title, ["message"] = Message, ["author"] = Author, ["authored_at"] = AuthoredAt };
 }
 

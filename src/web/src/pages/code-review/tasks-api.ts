@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { api } from '@/lib/api'
+import { when } from '@/lib/format'
 import type { RefKind } from '@/lib/repositories'
 import type { SecurityFinding } from '@/pages/code/api'
+import type { Suggestions, SuggestQuery } from './suggest-input'
 
 export type { RefKind }
 
@@ -334,6 +336,48 @@ export const reviewTranscriptQuery = (id: string) => ({
   queryFn: ({ signal }: { signal: AbortSignal }) => api<{ cut: boolean; sessions: { repo: string | null; messages: AgentMessage[] }[] }>(`${base}/runs/${id}/transcript`, { signal }),
   staleTime: Infinity,
 })
+
+/** What can be searched: words, never an address, which may carry a token. */
+const searchable = (q: string) => q.length <= 200 && !q.includes('://')
+
+/** The repositories of the connected GitLab the person may read, indexed or not, by words of their path or description. */
+export const repoSearchQuery = (q: string): SuggestQuery | null =>
+  searchable(q)
+    ? {
+        queryKey: [...reviewTasksKey, 'repo-search', q],
+        queryFn: async ({ signal }): Promise<Suggestions> => {
+          const a = await api<{ repos: { path: string; description: string | null }[]; more: boolean }>(`${base}/repo-search?${new URLSearchParams({ q })}`, { signal })
+          return { found: a.repos.map((r) => ({ value: r.path, label: r.path, note: r.description })), more: a.more }
+        },
+      }
+    : null
+
+/** A repository's branches, tags or commits, newest first. `of`: the branch or tag whose commits they are, else the default branch's. */
+export const repoRefsQuery = (project: string, kind: RefKind, q: string, of?: string | null): SuggestQuery | null =>
+  searchable(q)
+    ? {
+        queryKey: [...reviewTasksKey, 'repo-refs', project, kind, of ?? null, q],
+        queryFn: async ({ signal }): Promise<Suggestions> => {
+          const a = await api<{ refs: { name: string; sha: string | null; title: string | null; at: string | null; isDefault: boolean }[]; more: boolean }>(
+            `${base}/repo-refs?${new URLSearchParams({ project, kind, q, ...(of && { ref: of }) })}`,
+            { signal },
+          )
+          return {
+            more: a.more,
+            found: a.refs.map((r) => {
+              const commit = kind === 'commit'
+              const at = r.at ? when(r.at) : null
+              return {
+                value: commit ? r.sha! : r.name,
+                label: commit ? [r.name, r.title].filter(Boolean).join(' ') : r.name,
+                note: commit ? at : [at, r.title].filter(Boolean).join(': '),
+                ...(r.isDefault && { badge: 'default' }),
+              }
+            }),
+          }
+        },
+      }
+    : null
 
 export const saveTask = (id: string | null, body: TaskBody) => api<ReviewTask>(id ? `${base}/tasks/${id}` : `${base}/tasks`, { method: id ? 'PUT' : 'POST', body })
 export const runTask = (id: string) => api<{ id: string }>(`${base}/tasks/${id}/run`, { method: 'POST' })

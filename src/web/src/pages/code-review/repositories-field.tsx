@@ -2,17 +2,17 @@
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
 import { Check, Copy, FolderGit2, Plus, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api, mayUse, meQuery } from '@/lib/api'
 import { readRepository, type NamedRepository } from '@/lib/repositories'
 import { hostOf } from '@/lib/scopes'
 import { configQuery } from '@/pages/chat/api'
 import { myRepositoriesQuery } from '@/pages/code/api'
-import { refProblem, type RefKind, type ReviewRepo } from './tasks-api'
+import { SuggestInput } from './suggest-input'
+import { refProblem, repoRefsQuery, repoSearchQuery, type RefKind, type ReviewRepo } from './tasks-api'
 
 export const mostRepositories = 20
 const mostListed = 100
@@ -64,7 +64,7 @@ export function repositoriesProblem(repos: RepoDraft[], bounded: boolean): strin
   return null
 }
 
-/** The branches the person may read of a repository in the index. Not there for people without the wiki: they type the name. */
+/** The branches of a repository in the index, suggested when its GitLab cannot be asked. Not there for people without the wiki. */
 const branchesQuery = {
   queryKey: ['wiki', 'repos'] as const,
   queryFn: ({ signal }: { signal: AbortSignal }) => api<{ repo: string; branches: { branch: string }[] }[]>('/api/wiki/code/repos', { signal }),
@@ -73,11 +73,10 @@ const branchesQuery = {
 }
 
 /**
- * The repositories of a task, all on one page: a search over the connected GitLab's that one press adds from, or a path or an address pasted
- * (several at once); each with its ref in its own row, and for a change report the tag or commit its changes start after.
+ * The repositories of a task, all on one page: a search over the connected GitLab's that suggests as one types, a list of those in the index that
+ * one press adds from, or a path or an address pasted (several at once); each with its ref in its own row, and for a change report the tag or commit its changes start after.
  */
 export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { repos: RepoDraft[]; onChange: (r: RepoDraft[]) => void; defaultRef: string; bounded: boolean }) {
-  const uid = useId()
   const me = useQuery(meQuery)
   const mine = useQuery(myRepositoriesQuery)
   const config = useQuery(configQuery)
@@ -118,12 +117,16 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
     <div className="grid gap-4">
       <div className="grid gap-2">
         <div className="flex items-start gap-2">
-          <Field label="Find a repository" className="flex-1" hint="Of the connected GitLab, read with your own access. Search yours, or paste paths or addresses: a branch's, a tag's or a commit's page brings its ref." error={refused ?? undefined}>
-            <Input
+          <Field label="Find a repository" className="flex-1" hint="Of the connected GitLab, read with your own access. Type part of a name to search it, or paste paths or addresses: a branch's, a tag's or a commit's page brings its ref." error={refused ?? undefined}>
+            <SuggestInput
               value={words}
               placeholder="group/project"
-              onChange={(e) => {
-                setWords(e.target.value)
+              ask={(typed) => (typed ? repoSearchQuery(typed) : null)}
+              none={readRepository(words) ? 'None you may read by that path. Add takes it, and the run looks for it.' : 'None you may read by that name.'}
+              has={(path) => repos.some((x) => x.project.toLowerCase() === path.toLowerCase())}
+              onPick={(s) => add(s.value)}
+              onChange={(text) => {
+                setWords(text)
                 setRefused(null)
               }}
               onPaste={(e) => {
@@ -179,7 +182,9 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
             const branches = [
               ...new Set([...(indexed.data ?? []).filter((x) => x.repo === r.project).flatMap((x) => x.branches.map((b) => b.branch)), ...known.filter((x) => x.path === r.project).flatMap((x) => (x.defaultBranch ? [x.defaultBranch] : []))]),
             ]
-            const list = `${uid}-${r.key}`
+            // A boundary's commits are those of the ref the repository is read at.
+            const readAt = r.at === 'default' ? defaultRef.trim() : r.ref.trim()
+            const history = readAt && !refProblem(r.at === 'commit' ? 'commit' : null, readAt) ? readAt : null
             return (
               <li key={r.key} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
                 <FolderGit2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -198,22 +203,20 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
                   </SelectContent>
                 </Select>
                 {r.at !== 'default' && (
-                  <>
-                    <Input
-                      className="h-8 w-44 font-mono text-xs"
-                      aria-label={`${r.at === 'branch' ? 'Branch' : r.at === 'tag' ? 'Tag' : 'Commit'} of ${r.project}`}
-                      aria-invalid={!!r.ref.trim() && !!atProblem(r)}
-                      list={r.at === 'branch' ? list : undefined}
-                      placeholder={r.at === 'branch' ? 'release/3.0' : r.at === 'tag' ? 'v1.2.0' : '1a2b3c4'}
-                      value={r.ref}
-                      onChange={(e) => change(r.key, { ref: e.target.value })}
-                    />
-                    <datalist id={list}>
-                      {branches.map((b) => (
-                        <option key={b} value={b} />
-                      ))}
-                    </datalist>
-                  </>
+                  <SuggestInput
+                    key={r.at}
+                    mono
+                    className="w-44"
+                    aria-label={`${r.at === 'branch' ? 'Branch' : r.at === 'tag' ? 'Tag' : 'Commit'} of ${r.project}`}
+                    aria-invalid={!!r.ref.trim() && !!atProblem(r)}
+                    placeholder={r.at === 'branch' ? 'release/3.0' : r.at === 'tag' ? 'v1.2.0' : 'message or id'}
+                    title={r.ref}
+                    ask={(typed) => repoRefsQuery(r.project, r.at as RefKind, typed)}
+                    otherwise={r.at === 'branch' ? branches.map((b) => ({ value: b, label: b })) : undefined}
+                    none={r.at === 'commit' ? 'None on its default branch says that. One of another branch: give its id.' : `No ${r.at} by that name.`}
+                    value={r.ref}
+                    onChange={(ref) => change(r.key, { ref })}
+                  />
                 )}
                 {bounded && (
                   <>
@@ -228,13 +231,18 @@ export function RepositoriesField({ repos, onChange, defaultRef, bounded }: { re
                       </SelectContent>
                     </Select>
                     {r.since !== 'period' && (
-                      <Input
-                        className="h-8 w-44 font-mono text-xs"
+                      <SuggestInput
+                        key={r.since}
+                        mono
+                        className="w-44"
                         aria-label={`${r.since === 'tag' ? 'Tag' : 'Commit'} the changes of ${r.project} start after`}
                         aria-invalid={!!r.from.trim() && !!sinceProblem(r)}
-                        placeholder={r.since === 'tag' ? 'v1.1.0' : '1a2b3c4'}
+                        placeholder={r.since === 'tag' ? 'v1.1.0' : 'message or id'}
+                        title={r.from}
+                        ask={(typed) => repoRefsQuery(r.project, r.since as RefKind, typed, r.since === 'commit' ? history : null)}
+                        none={r.since === 'commit' ? 'None says that in what the report reads. Give its id.' : 'No tag by that name.'}
                         value={r.from}
-                        onChange={(e) => change(r.key, { from: e.target.value })}
+                        onChange={(from) => change(r.key, { from })}
                       />
                     )}
                   </>

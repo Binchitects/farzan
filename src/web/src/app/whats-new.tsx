@@ -40,7 +40,7 @@ const latestTour: Tour = {
     {
       icon: ListChecks,
       title: 'Code review, with tasks',
-      text: 'Security review is now Code review: one page of tasks. Choose the type, the prompt and the skills, then the repositories of your GitLab, each at its own branch, tag or commit, and run it whenever you want. Name as many skills as you like, or let the model choose those each repository needs. Your earlier security reports are kept there too.',
+      text: 'Security review is now Code review: one page of tasks. Choose the type, the prompt and the skills, then search the repositories of your GitLab, each at its own branch, tag or commit suggested as you type, and run it whenever you want. Name as many skills as you like, or let the model choose those each repository needs. Your earlier security reports are kept there too.',
       to: '/code-review',
       action: 'Open Code review',
       feature: 'code-studio',

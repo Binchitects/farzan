@@ -89,6 +89,10 @@ already runs scheduled automations' cron helper (`Schedules/Cron.cs`), leader ga
   `/api/code/projects` and the branches relay; same guided steps as the 8.13.4 scopes page (source, search, repository,
   one branch or commit). Manual URL: https only, no credentials in the URL, no `file`, `ssh`, `ext` transports, no
   loopback, link-local or private addresses (resolved, and checked again after redirects).
+- Suggestions as one types (built for 8.14): `repo-search?q=&limit=` and `repo-refs?project=&kind=branch|tag|commit&q=&ref=&limit=`
+  (`review.run`) ask core-intel's `repo_search` and `repo_refs` as the person, and the app's own repository rules are
+  applied to the answer. At most 50 each, 20 when none is said; what was typed is refused when it is an address, which may carry a
+  token. Without core-intel they answer 503 and the page is filled by hand.
 - GitLab stays read-only: reads go through core-intel as the person, as today.
 - Per repository ref (branch or commit), with a run default. Resolved to a commit when the run starts and shown.
 - Reading: core-intel owns git. It reads at the resolved commit from its mirror (no working tree on the app host). A manual

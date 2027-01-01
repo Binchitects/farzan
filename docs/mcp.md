@@ -139,7 +139,7 @@ video and speech, they have credit left.
 | `model3d` | `make_3d_model` | 3D |
 | `3d` | `make_3d_parts`, `make_texture`, `make_3d` | 3D |
 | `web`, `research` | `web_search`, `fetch_page`, `deep_research` | Web search, Research |
-| `core-intel` | `find_symbol`, `find_api`, `search`, `read`, … | Code read |
+| `core-intel` | `find_symbol`, `find_api`, `search`, `read`, `repo_search`, `repo_refs`, … | Code read |
 | `knowledge`, `data` | knowledge search, `data_tables`, `data_query` | Knowledge, Data |
 | `python`, `code` | `run_python`, `run_code`, `run_tests` | Python |
 | `lab`, `chemistry`, `biology`, `quantum`, `proofs` | `math_*`, `chem_*`, `bio_*`, `quantum_*`, `qec_sample`, `qubit_dynamics` | Python |

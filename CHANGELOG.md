@@ -30,8 +30,8 @@ Sections used:
 - **Model working hours.** A model can have hours; outside them it unloads, every load is refused (HTTP 503, `model_out_of_hours`, `Retry-After`, `x-arena-opens-at`) and the error names when it opens.
 - **Model use in the request log.** Every model call path carries a source (`SourceKind`, `SourceRef`, `SourceName`); Code Arena's `X-Arena-Source`, `X-Arena-Session`, `X-Arena-Agent`, `X-Arena-Job` and `X-Arena-Memory` headers are kept. A guard test fails for a model call with no source. Filters, and a Model use page for each agent and automation.
 - **One media viewer.** Pictures, video, audio, 3D and PDFs open in the same modal everywhere (PDFs as pages drawn by the server).
-- **core-intel** has `commit_log` and `commit_diff`.
-
+- **Repositories, branches, tags and commits are suggested as you type** in a code review task: every repository of the connected GitLab the person may read, indexed or not, by its path or description; branches and tags by name; commits by message or id, also for where a change report starts. Arrow keys and Enter choose one. The API is `GET /api/code/code-review/repo-search` and `/repo-refs` (`review.run`), and the page can still be filled by hand when Core Intel cannot answer.
+- **core-intel** has `commit_log`, `commit_diff`, `repo_search` and `repo_refs`. Migration 030 keeps each project's description, which is empty until the first index pass after the upgrade.
 - **A scope's source is added from one dialog**: search or paste a repository's path or address, choose its branch, tag or commit, and add it; **Add, then another** keeps the dialog open.
 - **Earlier security reports.** The security reviews from before are kept as results, one line under the tasks, with their findings, exports and links; only a reviews admin deletes one. The endpoints that started and listed them (`POST` and `GET /api/code/security`, `/batches`) are gone; an automation's security step makes a run on the Code review page.
 

@@ -44,17 +44,17 @@ the page), `docs_related` (the pages a page links to and that link to it) and
 `docs_verify` (check a draft you already wrote).
 
 **Merge requests and code at any commit.** `mr_list`, `mr_get`, `mr_diff`,
-`mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `compare_refs`,
+`mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `repo_refs`, `compare_refs`,
 `commit_log`, `commit_diff`, `file_at` and `grep_at` read GitLab and the git mirrors, read-only, for any
 project the caller is a member of, indexed or not
-([below](#merge-requests-and-code-at-any-commit)).
+([below](#merge-requests-and-code-at-any-commit)). `repo_search` finds such a project by a part of its name.
 
 **Issues and the wiki.** `issue_list`, `issue_get`, `wiki_list` and
 `wiki_get` read what people asked for, reported and wrote down about the
 business: the same read-only access, the same per-person check
 ([below](#issues-and-the-wiki)).
 
-Thirty-four tools in total. Packs are licensed material — each result carries its
+Forty-seven tools in total. Packs are licensed material — each result carries its
 own attribution, e.g. WDK pages are CC BY 4.0.
 
 `semantic_search`, `which_repo` and `docs_find` turn a question into a vector
@@ -760,11 +760,11 @@ belong in `.env`, not in the app.
 
 ## Merge requests and code at any commit
 
-Twelve tools read a project's merge requests and its code at any commit, for a
+Thirteen tools read a project's merge requests and its code at any commit, for a
 review or a question about a change: `mr_list`, `mr_get`, `mr_diff`,
-`mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `compare_refs`,
+`mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `repo_refs`, `compare_refs`,
 `commit_log`, `commit_diff`, `file_at` and `grep_at`. Each takes `project`, the path GitLab shows
-(`group/project`, in any case) or its GitLab id.
+(`group/project`, in any case) or its GitLab id; `repo_search` finds the path.
 
 **Read-only.** Every call to GitLab is a `GET` with Core Intel's service token
 (`read_api`, `read_repository`), and the code that makes them has no other
@@ -792,6 +792,8 @@ checked yet says that its access cannot be checked, not that it is missing.
 | `mr_discussions` | Its threads, each note's `position` (base, start and head commits, paths and lines); GitLab's own notes only with `include_system` |
 | `ci_status` | The latest pipeline of a merge request or a commit, its jobs and those that failed |
 | `job_log` | A job's last characters (20,000 by default), colours and section markers out, **secrets masked** (tokens, keys, passwords, as the app's safeguards find them) |
+| `repo_search` | The projects the caller may read, indexed or not, whose path or description has all the words of `q`, the closest names first: `project`, `description`, `default_branch`, `indexed`. From the list GitLab gave at the last index pass, so a project made since comes with the next one, as do the descriptions after an upgrade; `limit` (20 by default, 50 at most), `more` when others match too. An address is refused, as it may carry a token |
+| `repo_refs` | A project's branches, tags or commits (`kind`: `branch`, `tag`, `commit`) as GitLab has them now, newest first, for choosing one: `name`, `sha`, `title`, `at`, and `default` on the default branch. `q` is a part of the name; for commits words of the message, looked for in the history of `ref` (the default branch when there is none), or the beginning of an id (4 digits or more), found on any branch. No authors are named |
 | `compare_refs` | Two branches, tags or commits: from their merge base, or `straight` |
 | `commit_log` | The commits of a branch, a tag or from a commit, newest first: author (joined by the repository's `.mailmap`), dates, message, trailers, and the files changed with the lines added and deleted; only those `from` has not, and `since` and `until` a date; `limit` (100 by default, 2,000 at most), `more` counting the rest. Merges are marked and count no lines. Git does not check a name or an address, so they are what the commit claims |
 | `commit_diff` | One commit by its id: its author, dates and message, and the diff of each file; under a `path` or glob |

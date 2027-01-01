@@ -479,6 +479,11 @@ public sealed partial class Tools
         }
         var who = identity();
         if (ReviewTools.Contains(tool)) return DispatchReview(tool, a, who);
+        if (tool == "repo_search")
+        {
+            var sought = Sought(a.OptStr("q"));
+            return WithAudit(who, tool, new JsonObject { ["q"] = sought, ["limit"] = a.Int("limit") }, () => RepoSearch(who, sought, a.Int("limit")));
+        }
         return tool switch
         {
             "impact_of" => WithAudit(who, tool,
