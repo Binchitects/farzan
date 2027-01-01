@@ -57,6 +57,7 @@ RUN dotnet restore tests/CoreIntel.Tests/CoreIntel.Tests.csproj
 COPY src/CoreIntel/ src/CoreIntel/
 COPY tests/CoreIntel.Tests/ tests/CoreIntel.Tests/
 COPY tests/fixtures/core-intel/ tests/fixtures/core-intel/
+COPY tests/fixtures/change-report/ tests/fixtures/change-report/
 
 # ----------------------------------------------------------------- test -----
 FROM build AS test
