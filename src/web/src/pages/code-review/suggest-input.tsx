@@ -55,7 +55,7 @@ interface Props extends Omit<ComponentProps<typeof Input>, 'value' | 'onChange' 
  * A text field with suggestions from the server as one types: the arrows go through them, Enter takes the one marked, Escape closes
  * them. They only help: what is typed stands, and a server that cannot answer leaves a plain field.
  */
-export function SuggestInput({ value, onChange, onPick, ask, otherwise = [], has, none, mono, className, onKeyDown, ...props }: Props) {
+export function SuggestInput({ value, onChange, onPick, ask, otherwise = [], has, none, mono, className, onKeyDown, 'aria-invalid': invalid, ...props }: Props) {
   const listId = useId()
   const [open, setOpen] = useState(false)
   /** What was typed since it was opened: a name already in the field is no search. */
@@ -104,6 +104,8 @@ export function SuggestInput({ value, onChange, onPick, ask, otherwise = [], has
             {...props}
             className={cn('w-full', mono && 'h-8 font-mono text-xs', asked && answer.isFetching && 'pr-8')}
             role="combobox"
+            // Words being searched for are not wrong yet: it is said once the field is left, or its suggestions closed.
+            {...(open ? { 'aria-invalid': false } : invalid !== undefined && { 'aria-invalid': invalid })}
             aria-autocomplete="list"
             aria-expanded={shown}
             aria-controls={shown ? listId : undefined}

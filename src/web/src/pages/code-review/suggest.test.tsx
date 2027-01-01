@@ -125,10 +125,17 @@ describe('suggestions on the repositories page', () => {
     const commit = rows.getByRole('combobox', { name: 'Commit of pay/api' })
     fireEvent.change(commit, { target: { value: 'rounding' } })
     const found = await screen.findByRole('option', { name: /Fix the rounding/ })
+    expect(commit).not.toBeInvalid()
     expect(found).toHaveTextContent(/^cccccccc Fix the rounding.*2026/)
     await userEvent.click(found)
     expect(commit).toHaveValue(sha('c'))
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    // Left unfinished, the words are no commit, and the field says so.
+    await userEvent.click(commit)
+    fireEvent.change(commit, { target: { value: 'rounding' } })
+    expect(commit).not.toBeInvalid()
+    await userEvent.tab()
+    expect(commit).toBeInvalid()
     expect(searches(calls, 'repo-refs').map((q) => [q.get('project'), q.get('kind'), q.get('q'), q.get('ref')])).toEqual([
       ['pay/api', 'branch', '', null],
       ['pay/api', 'branch', 'fix', null],

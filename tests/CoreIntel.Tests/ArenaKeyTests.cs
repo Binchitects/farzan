@@ -275,6 +275,28 @@ public sealed class ArenaKeyServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_apps_rules_close_a_project_outside_the_index_too_and_it_is_not_suggested()
+    {
+        // GitLab lists two projects she is a member of and nobody indexed; a rule closes one, as one closes an indexed one.
+        foreach (var (id, path) in new[] { (20L, "grp/open"), (21L, "grp/closed") })
+        {
+            _platform.Members[id] = [(5, "alice", "Alice", 30)];
+            Util.Sql.Exec(_ix.Conn, "INSERT INTO repo_choices (gitlab_id, path_with_namespace, default_branch, http_url) VALUES (?, ?, 'main', 'https://gitlab.test/x.git')", id, path);
+        }
+        _platform.RulesDeny["grp/closed"] = 0;
+        _platform.RulesDeny["grp/alpha"] = 0;
+        var session = await McpCalls.Session(_http, "sk-alice");
+        var found = await McpCalls.Call(_http, "sk-alice", session, "repo_search", new { q = "grp" });
+        Assert.Equal(["grp/open"], found["structuredContent"]!["repos"]!.AsArray().Select(r => r!["project"]!.GetValue<string>()));
+        foreach (var closed in new[] { "grp/closed", "grp/alpha" })
+        {
+            var refs = await McpCalls.Call(_http, "sk-alice", session, "repo_refs", new { project = closed, kind = "branch" });
+            Assert.True(refs["isError"]!.GetValue<bool>());
+        }
+        Assert.Equal(["grp/alpha", "grp/closed", "grp/hidden", "grp/open"], _platform.RuleChecks.First().Repos);
+    }
+
+    [Fact]
     public async Task What_the_person_cannot_read_still_names_its_gitlab_maintainers()
     {
         var session = await McpCalls.Session(_http, "sk-alice");

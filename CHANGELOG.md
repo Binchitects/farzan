@@ -36,6 +36,7 @@ Sections used:
 - **Earlier security reports.** The security reviews from before are kept as results, one line under the tasks, with their findings, exports and links; only a reviews admin deletes one. The endpoints that started and listed them (`POST` and `GET /api/code/security`, `/batches`) are gone; an automation's security step makes a run on the Code review page.
 
 ### :bug: Bugs fixed
+- A repository rule (Admin → Access) that denies a project closes it in Core Intel when the project is not indexed too: the merge request and commit tools still read it before, when its path was known.
 - A chat Code Arena links to that is missing says it may belong to another account (another key), not only that it was deleted.
 - A chat deleted while its engine was being watched no longer fails the watcher; an unwritable engine folder is a warning, with or without an engine.
 - A test of a vLLM model leaving its engines list at closing no longer depends on the supervisor having ticked.

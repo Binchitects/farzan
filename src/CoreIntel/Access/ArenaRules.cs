@@ -21,6 +21,8 @@ public sealed class ArenaRules
 {
     public const double GoodSeconds = 300;
     const int MaxCached = 2000;
+    /// <summary>The most paths one question carries: the app takes 100,000, and a GitLab may have more projects than that.</summary>
+    const int MostAsked = 50_000;
     public const string CannotCheck = "Cannot check the platform's access rules right now, so code access is denied. Retry shortly.";
 
     public string Url { get; }
@@ -31,7 +33,7 @@ public sealed class ArenaRules
     readonly Lock _gate = new();
     readonly Dictionary<string, (double Until, bool Read, HashSet<string> Allowed)> _cache = new(StringComparer.Ordinal);
 
-    /// <param name="paths">Each repository row's path (group/project) and GitLab project, as the index has it now.</param>
+    /// <param name="paths">Each repository row's path (group/project) and GitLab project, as the index has it now, and each project left out of it, by a key no row has.</param>
     public ArenaRules(string url, string credential, Func<IReadOnlyDictionary<long, (string Path, long GitlabId)>> paths, HttpClient? http = null, Func<double>? now = null)
     {
         Url = url;
@@ -50,20 +52,27 @@ public sealed class ArenaRules
         return new ArenaRules(new Uri(key, "/api/authz/code").ToString(), credential, () =>
         {
             using var conn = Db.Connect(dbPath);
-            return Sql.Query(conn, "SELECT id, path_with_namespace, gitlab_id FROM repos").ToDictionary(r => r.Long("id"), r => (r.Str("path_with_namespace"), r.Long("gitlab_id")));
+            // The listed projects outside the index too: the merge request tools read them, and repo_search names them.
+            return Sql.Query(conn, """
+                SELECT id, path_with_namespace, gitlab_id FROM repos
+                UNION ALL
+                SELECT -gitlab_id, path_with_namespace, gitlab_id FROM repo_choices WHERE gitlab_id > 0 AND gitlab_id NOT IN (SELECT gitlab_id FROM repos)
+                """).ToDictionary(r => r.Long("id"), r => (r.Str("path_with_namespace"), r.Long("gitlab_id")));
         });
     }
 
     /// <summary>
     /// The identity with only the repositories the app's rules leave the person: those indexed, and the merge request
-    /// tools' check of a project (MayRead), which a rule on an indexed project's path closes too. Without code.read, none.
+    /// tools' check of a project (MayRead), which a rule on a project's path closes too, indexed or not. Without code.read, none.
     /// </summary>
     public Identity Narrow(string email, Identity identity)
     {
         var paths = _paths();
         var known = paths.Values.Select(p => p.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        var (read, allowed) = Allowed(email.Trim().ToLowerInvariant(), known);
-        if (!read) return identity with { AllowedRepoIds = [], MayRead = static _ => false };
+        var asked = email.Trim().ToLowerInvariant();
+        var answers = (known.Count == 0 ? [[]] : known.Chunk(MostAsked)).Select(some => Allowed(asked, some)).ToList();
+        var allowed = answers.SelectMany(a => a.Allowed).ToHashSet(StringComparer.Ordinal);
+        if (!answers.TrueForAll(a => a.Read)) return identity with { AllowedRepoIds = [], MayRead = static _ => false };
         var closed = paths.Values.Where(p => !allowed.Contains(p.Path)).Select(p => p.GitlabId).ToHashSet();
         var gitlab = identity.MayRead;
         return identity with
