@@ -204,6 +204,8 @@ public sealed class AgenticReviewTests(AppFixture app)
         Assert.Equal(1, ended.GetProperty("run").GetProperty("open").GetProperty("critical").GetInt32());
         Assert.Equal(2, ended.GetProperty("checklist").GetArrayLength());
         Assert.Equal("stopped", ended.GetProperty("scans")[0].GetProperty("status").GetString());
+        var batch = await s.Me.JsonAsync(await s.Me.GetAsync($"/api/code/code-review/batches/{ended.GetProperty("run").GetProperty("batchId").GetGuid()}"));
+        Assert.Contains(batch.GetProperty("findings").EnumerateArray(), f => f.GetProperty("title").GetString() == "SQL from the request");
         // It can be taken away as a file; and it does not speak for the repository in the overview, as a review that ended does.
         await StatusAssert.Is(HttpStatusCode.OK, await s.Me.GetAsync($"{Runs}/{ended.GetProperty("run").GetProperty("id").GetGuid()}/export?format=csv"));
         var admin = await new TestBrowser(s.App).SignedInAsync("admin", AppFixture.AdminPassword);
