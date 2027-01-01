@@ -6660,8 +6660,8 @@ namespace Llm.Core.Data.Migrations
                     b.Property<string>("SourceRef")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
+                        .HasMaxLength(257)
+                        .HasColumnType("character varying(257)")
                         .HasColumnName("source_ref")
                         .HasDefaultValueSql("''");
 

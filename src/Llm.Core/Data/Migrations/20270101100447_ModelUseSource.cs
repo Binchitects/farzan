@@ -32,8 +32,8 @@ namespace Llm.Core.Data.Migrations
                 name: "source_ref",
                 schema: "gateway",
                 table: "requests",
-                type: "character varying(160)",
-                maxLength: 160,
+                type: "character varying(257)",
+                maxLength: 257,
                 nullable: false,
                 defaultValueSql: "''");
 

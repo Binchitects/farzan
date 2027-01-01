@@ -14,7 +14,7 @@ using NpgsqlTypes;
 namespace Llm.Core.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20270101084320_ModelUseSource")]
+    [Migration("20270101100447_ModelUseSource")]
     partial class ModelUseSource
     {
         /// <inheritdoc />
@@ -6663,8 +6663,8 @@ namespace Llm.Core.Data.Migrations
                     b.Property<string>("SourceRef")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
+                        .HasMaxLength(257)
+                        .HasColumnType("character varying(257)")
                         .HasColumnName("source_ref")
                         .HasDefaultValueSql("''");
 

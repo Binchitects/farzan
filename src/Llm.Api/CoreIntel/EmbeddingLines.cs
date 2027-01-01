@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+using Branding;
 using Llm.Api.Access;
 using Llm.Api.Chat;
 using Llm.Api.Gateway;
 using Llm.Api.Oidc;
+using Llm.Api.Operations;
 using Llm.Core.Gateway;
 using Microsoft.Extensions.Options;
 
