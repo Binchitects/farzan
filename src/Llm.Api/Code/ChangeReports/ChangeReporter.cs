@@ -17,12 +17,14 @@ namespace Llm.Api.Code.ChangeReports;
 /// Writes a run's change report: each repository's history over the period, grouped into who changed what, the Code Arena
 /// sessions their commits name found among their own chats here, then the model's part. Kept as rows, one for each person.
 /// </summary>
-public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQuestion ask, Identity.Audit audit)
+public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQuestion ask, Identity.Audit audit, Scorecard.PersonMetrics metrics)
 {
     /// <summary>The commits of one repository a report reads: core-intel's most in one answer.</summary>
     public const int MostCommits = 2_000;
     /// <summary>The people a report assesses, those with the most commits.</summary>
     public const int MostAssessed = 25;
+    /// <summary>In the place of the judgement of someone who turned it off.</summary>
+    public const string TurnedOff = "They turned off being assessed (Your account).";
 
     public async Task<List<string>> RunAsync(CodeReviewRun run, string? taskName, AppUser user, IReadOnlyList<ReviewRepo> repos, McpSession session, Func<string, Task> step, CancellationToken ct)
     {
@@ -63,7 +65,8 @@ public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQue
             repositories.Add(ChangeFacts.Repository(log) with { Changes = points, Problem = problem });
         }
 
-        var assessed = authors.Where(a => !a.Bot && a.Commits.Any(c => !c.Merge)).OrderByDescending(a => a.Commits.Count(c => !c.Merge)).ThenBy(a => a.Email, StringComparer.Ordinal).Take(MostAssessed).ToList();
+        bool Off(Author a) => people.GetValueOrDefault(a.Email)?.CodeMetricsOffAt is not null;
+        var assessed = authors.Where(a => !a.Bot && !Off(a) && a.Commits.Any(c => !c.Merge)).OrderByDescending(a => a.Commits.Count(c => !c.Merge)).ThenBy(a => a.Email, StringComparer.Ordinal).Take(MostAssessed).ToList();
         var report = new ChangeReport { RunId = run.Id, UserId = user.Id, Since = since, Until = until, Counts = await access.MayAsync(user, Core.Access.Permissions.ReviewsAdmin, ct) };
         foreach (var author in authors)
         {
@@ -77,7 +80,7 @@ public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQue
             }
             else if (!author.Bot)
             {
-                facts = facts with { Assessment = new([], [], null, facts.Commits == 0 ? "They have only merges here." : $"A report assesses the {MostAssessed} people with the most commits.") };
+                facts = facts with { Assessment = new([], [], null, Off(author) ? TurnedOff : facts.Commits == 0 ? "They have only merges here." : $"A report assesses the {MostAssessed} people with the most commits.") };
             }
             report.People.Add(new ChangeReportPerson
             {
@@ -91,6 +94,10 @@ public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQue
         // No one by name: the run is shown where its report is not.
         run.Summary = string.Create(CultureInfo.InvariantCulture, $"{Words(period, since, until)}: {commits} commit{(commits == 1 ? "" : "s")} by {by} {(by == 1 ? "person" : "people")} in {logs.Count} {(logs.Count == 1 ? "repository" : "repositories")}.");
         await db.SaveChangesAsync(ct);
+        if (report.Counts)
+        {
+            await metrics.MeasureAsync([.. report.People.Select(x => x.UserId).OfType<Guid>().Distinct()], ct);
+        }
         await audit.WriteAsync("code-review.report.write", taskName ?? "Change report", detail: $"run {run.Id}: {report.People.Count} entries about people in {string.Join(", ", logs.Select(l => l.Repo))}", actor: user);
         return failed;
     }

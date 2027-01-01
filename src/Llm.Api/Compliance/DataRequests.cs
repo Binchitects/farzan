@@ -188,6 +188,7 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         ("live_sessions", "UserId", "live sessions"),
         ("app_data", "UserId", "what apps kept for them"),
         ("pulse_answers", "UserId", "answers to the weekly pulse"),
+        ("person_metrics", "UserId", "their code metrics"),
         ("person_skill_weeks", "UserId", "weeks of their skills and score"),
     ];
 

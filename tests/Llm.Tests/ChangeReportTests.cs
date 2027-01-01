@@ -97,6 +97,7 @@ public sealed class ChangeReportTests(AppFixture app)
     private static JsonElement Of(JsonElement report, string email) => report.GetProperty("people").EnumerateArray().Single(p => p.GetProperty("email").GetString() == email);
 
     [Fact]
+    [Trait("Control", "DAT-12")]
     public async Task A_report_says_who_changed_what_with_the_commits_that_show_it_and_keeps_no_claim_without_one()
     {
         JsonElement asked = default;
@@ -199,6 +200,7 @@ public sealed class ChangeReportTests(AppFixture app)
     }
 
     [Fact]
+    [Trait("Control", "DAT-12")]
     public async Task Only_reviews_admins_run_and_read_one_until_the_setting_opens_it()
     {
         History();
@@ -253,6 +255,7 @@ public sealed class ChangeReportTests(AppFixture app)
     }
 
     [Fact]
+    [Trait("Control", "DAT-12")]
     public async Task Whose_data_may_not_be_processed_is_in_none_and_what_is_said_of_a_person_goes_with_them()
     {
         History();

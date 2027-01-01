@@ -2,7 +2,7 @@
 
 <!-- Written by tools/compliance-docs.py from controls.yaml and frameworks.yaml: change those and run it, not this. -->
 
-The 46 controls Arena provides, from [controls.yaml](controls.yaml). How they are kept: [README](README.md#controls-and-how-they-are-kept). Each framework's clauses and the controls that serve them: [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md), [SOC 2, Trust Services Criteria](frameworks/soc2.md), [HIPAA, 45 CFR Part 164 (Security Rule, Breach Notification, Privacy Rule)](frameworks/hipaa.md), [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md), [ISO/IEC 42001:2023, the AI management system: clauses 4 to 10 and Annex A](frameworks/iso42001.md), [ISO 22301:2019, business continuity management systems](frameworks/iso22301.md), [PCI DSS v4.0.1: its twelve requirements and their sections](frameworks/pcidss.md), [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md), [NIST Cybersecurity Framework 2.0: its categories and subcategories](frameworks/nistcsf.md), [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md), [NIST SP 800-171 Rev. 3, protecting controlled unclassified information (CMMC builds on it)](frameworks/nist800171.md), [NIST AI Risk Management Framework 1.0 (AI 100-1): Govern, Map, Measure and Manage, as its Playbook lists them](frameworks/airmf.md), [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md), [Common Criteria CC:2022 (ISO/IEC 15408): the functional (Part 2) and assurance (Part 3) families](frameworks/commoncriteria.md).
+The 47 controls Arena provides, from [controls.yaml](controls.yaml). How they are kept: [README](README.md#controls-and-how-they-are-kept). Each framework's clauses and the controls that serve them: [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md), [SOC 2, Trust Services Criteria](frameworks/soc2.md), [HIPAA, 45 CFR Part 164 (Security Rule, Breach Notification, Privacy Rule)](frameworks/hipaa.md), [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md), [ISO/IEC 42001:2023, the AI management system: clauses 4 to 10 and Annex A](frameworks/iso42001.md), [ISO 22301:2019, business continuity management systems](frameworks/iso22301.md), [PCI DSS v4.0.1: its twelve requirements and their sections](frameworks/pcidss.md), [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md), [NIST Cybersecurity Framework 2.0: its categories and subcategories](frameworks/nistcsf.md), [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md), [NIST SP 800-171 Rev. 3, protecting controlled unclassified information (CMMC builds on it)](frameworks/nist800171.md), [NIST AI Risk Management Framework 1.0 (AI 100-1): Govern, Map, Measure and Manage, as its Playbook lists them](frameworks/airmf.md), [EU Artificial Intelligence Act, Regulation (EU) 2024/1689: its articles and annexes](frameworks/euaiact.md), [Common Criteria CC:2022 (ISO/IEC 15408): the functional (Part 2) and assurance (Part 3) families](frameworks/commoncriteria.md).
 
 ## People and access (IAM)
 
@@ -759,6 +759,31 @@ Incident memory (Incidents page, find_similar_incidents, log_incident, draft_pos
 - `Llm.Tests/IncidentMemoryTests.An_incident_stays_its_persons_gets_a_drafted_postmortem_they_sign_and_only_then_can_the_company_read_it`
 
 **The company's part** Say who keeps company knowledge: they decide which signed postmortems everyone reads.
+
+### DAT-12: What is said of people's own work is read only by reviews admins, carries its basis, and can be turned off by each person
+
+A change report (Code review) says who changed what in a repository, estimates the time and has a model judge the changes; the code metrics (Leaderboard, Admin → Scorecard) come from those reports, from reviews and from the use of Code Arena. Reports are run and read by reviews admins alone unless an admin opens them to everyone who may run reviews, who then read only their own runs', or turns them off; the metrics of others stay with reviews admins. Each run, reading and export is audited, refused ones too. A judgement that names no commit is dropped and no metric is made without its basis; estimates are labelled. Each person sees their own metrics and may turn them off: the metrics go at once, and no report, older ones too, shows a judgement of their changes. A person whose processing is restricted (GDPR 18, 21) is in no report and has no metric. Both are in a person's data export and erased with them. Nothing in Arena decides anything about a person from them.
+
+**Serves**
+
+- [ISO/IEC 27001:2022, clauses 4 to 10 and Annex A](frameworks/iso27001.md): A.5.34 Privacy and protection of PII; A.8.3 Information access restriction
+- [SOC 2, Trust Services Criteria](frameworks/soc2.md): CC6.1 Logical access security software, infrastructure and architectures; P4.1 Use limited to the purposes identified
+- [The GDPR, Regulation (EU) 2016/679](frameworks/gdpr.md): Art.5(1)(c) Principles of processing personal data; Art.15 Right of access; Art.21 Right to object; Art.22 Automated decisions, profiling included; Art.25 Data protection by design and by default
+- [CSA Cloud Controls Matrix v4 (CSA STAR), by its domains](frameworks/csaccm.md): DSP Data security and privacy lifecycle management
+- [NIST SP 800-53 Rev. 5 (5.2.0), with the low, moderate, high and privacy baselines](frameworks/nist80053.md): AC-3 Access Enforcement; AU-2 Event Logging; PT-2 Authority to Process Personally Identifiable Information
+
+**Documented in** [chat.md#change-reports](../chat.md#change-reports), [scorecard.md#code-metrics](../scorecard.md#code-metrics)
+
+**Proved by**
+
+- `Llm.Tests/ChangeReportTests.Only_reviews_admins_run_and_read_one_until_the_setting_opens_it`
+- `Llm.Tests/ChangeReportTests.A_report_says_who_changed_what_with_the_commits_that_show_it_and_keeps_no_claim_without_one`
+- `Llm.Tests/ChangeReportTests.Whose_data_may_not_be_processed_is_in_none_and_what_is_said_of_a_person_goes_with_them`
+- `Llm.Tests/PersonMetricTests.Reviews_admins_read_everyones_each_person_their_own_and_every_reading_is_audited`
+- `Llm.Tests/PersonMetricTests.A_report_works_them_out_as_it_ends_its_deletion_takes_them_back_and_who_turned_them_off_is_not_judged`
+- `Llm.Tests/MetricRuleTests.Too_little_evidence_is_no_number_at_all`
+
+**The company's part** Decide whether to use change reports at all (Settings → Code review), tell people first, and get the works council's agreement where the law asks for it; do a DPIA; do not decide about a person on them.
 
 ## Network (NET)
 

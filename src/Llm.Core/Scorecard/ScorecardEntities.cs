@@ -106,6 +106,22 @@ public sealed class SkillSettingsRow
     public string Content { get; set; } = "{}";
 }
 
+/// <summary>A person's number over a window of days up to when it was worked out, with what it rests on.</summary>
+public sealed class PersonMetric
+{
+    public const int LongestName = 300;
+
+    public Guid UserId { get; set; }
+    /// <summary>programming, tests, reviews, fixes, code-arena, or a kind and a name: knowledge:security, language:C#, area:api: src/Cart.</summary>
+    public required string Metric { get; set; }
+    /// <summary>In days.</summary>
+    public int Window { get; set; }
+    public double Value { get; set; }
+    /// <summary>What the value rests on, as JSON: in words, how many things, the commits and the judgements.</summary>
+    public string Basis { get; set; } = "{}";
+    public DateTimeOffset At { get; set; }
+}
+
 public static class ScorecardModel
 {
     public static void Configure(ModelBuilder builder)
@@ -155,6 +171,15 @@ public static class ScorecardModel
             e.HasIndex(w => w.UserId);
             e.Property(w => w.Level).HasMaxLength(40);
             e.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<PersonMetric>(e =>
+        {
+            e.ToTable("person_metrics");
+            e.HasKey(m => new { m.UserId, m.Metric, m.Window });
+            e.HasIndex(m => m.Window);
+            e.Property(m => m.Metric).HasMaxLength(PersonMetric.LongestName);
+            e.Property(m => m.Basis).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
+            e.HasOne<AppUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<SkillSettingsRow>(e =>
         {

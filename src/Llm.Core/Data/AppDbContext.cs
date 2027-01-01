@@ -91,6 +91,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Scorecard.ScorecardWeek> ScorecardWeeks => Set<Scorecard.ScorecardWeek>();
     public DbSet<Scorecard.ScorecardValue> ScorecardValues => Set<Scorecard.ScorecardValue>();
     public DbSet<Scorecard.PulseAnswer> PulseAnswers => Set<Scorecard.PulseAnswer>();
+    public DbSet<Scorecard.PersonMetric> PersonMetrics => Set<Scorecard.PersonMetric>();
     public DbSet<Scorecard.PersonSkillWeek> PersonSkillWeeks => Set<Scorecard.PersonSkillWeek>();
     public DbSet<Scorecard.SkillSettingsRow> SkillSettings => Set<Scorecard.SkillSettingsRow>();
     public DbSet<RemoteServer> RemoteServers => Set<RemoteServer>();

@@ -498,7 +498,7 @@ public static partial class CodeReviewTasks
         });
     }
 
-    /// <summary>A change report as it may be read now: whose data may no longer be processed is not in it, whenever it was written.</summary>
+    /// <summary>A change report as it may be read now: whose data may no longer be processed is not in it, and the judgement of who turned that off is not, whenever it was written.</summary>
     public static async Task<ReadReport?> ReadReportAsync(AppDbContext db, Guid run, CancellationToken ct)
     {
         if (await db.ChangeReports.AsNoTracking().Include(r => r.People).SingleOrDefaultAsync(r => r.RunId == run, ct) is not { } report)
@@ -508,7 +508,9 @@ public static partial class CodeReviewTasks
         var people = report.People.Select(p => p.UserId).OfType<Guid>().ToList();
         var restricted = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id) && u.ProcessingRestrictedAt != null).Select(u => u.Id).ToListAsync(ct);
         report.People.RemoveAll(p => p.UserId is { } u && restricted.Contains(u));
-        return ReadReport.Of(report);
+        var off = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id) && u.CodeMetricsOffAt != null).Select(u => u.Id).ToListAsync(ct);
+        var read = ReadReport.Of(report);
+        return read with { People = [.. read.People.Select(p => p.UserId is { } u && off.Contains(u) ? p with { Facts = p.Facts with { Assessment = new([], [], null, ChangeReporter.TurnedOff) } } : p)] };
     }
 
     /// <summary>A run's change report: who changed what. Only for whom the setting lets read one, each read in the audit log.</summary>
@@ -531,7 +533,7 @@ public static partial class CodeReviewTasks
         return Results.Ok(ChangeReportWriter.View(report, 100));
     }
 
-    private static async Task<IResult> RunDeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Audit audit, CancellationToken ct)
+    private static async Task<IResult> RunDeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Scorecard.PersonMetrics metrics, Audit audit, CancellationToken ct)
     {
         if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, _))
         {
@@ -541,6 +543,7 @@ public static partial class CodeReviewTasks
         {
             return AuthEndpoints.Problem(409, "running", "It is running: delete it once it ends.");
         }
+        var measured = await db.ChangeReports.Where(x => x.RunId == id && x.Counts).SelectMany(x => x.People).Where(x => x.UserId != null).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
         // Its repositories' reviews go with it, as a batch's do.
         db.CodeReviewRuns.Remove(r);
         if (await db.SecurityBatches.SingleOrDefaultAsync(b => b.Id == r.BatchId, ct) is { } batch)
@@ -548,6 +551,11 @@ public static partial class CodeReviewTasks
             db.SecurityBatches.Remove(batch);
         }
         await db.SaveChangesAsync(ct);
+        if (measured.Count > 0)
+        {
+            // No number stays whose evidence is gone.
+            await metrics.MeasureAsync(measured, ct);
+        }
         await audit.WriteAsync("code-review.delete", $"run {id}");
         return Results.NoContent();
     }

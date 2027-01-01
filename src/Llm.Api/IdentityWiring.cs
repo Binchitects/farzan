@@ -239,6 +239,7 @@ public static class IdentityWiring
         services.AddScoped<Scorecard.ScorecardMeasure>();
         services.AddScoped<Scorecard.ScorecardService>();
         services.AddScoped<Scorecard.PeopleSkills>();
+        services.AddScoped<Scorecard.PersonMetrics>();
         services.AddHostedService<Scorecard.ScorecardJob>();
         services.AddSingleton<AuditWatch>();
         services.AddHostedService(sp => sp.GetRequiredService<AuditWatch>());
@@ -810,6 +811,7 @@ public static class IdentityWiring
         Benchmarks.BenchmarkEndpoints.MapBenchmarks(app);
         Load.LoadEndpoints.MapLoad(app);
         Scorecard.ScorecardEndpoints.MapScorecard(app);
+        Scorecard.PersonMetricsEndpoints.Map(app);
         Chat.CanvasEndpoints.MapCanvases(app);
         Chat.QueuedMessages.MapQueue(app);
         Chat.Tools.ToolEndpoints.MapTools(app);

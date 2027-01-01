@@ -27,6 +27,11 @@ public sealed class ChangeReportAccess(AccessService access, IOptionsMonitor<Rev
     public const string RefusedRun = "Change reports are for reviews admins here: they say what other people did. An admin can open them (Settings: Who may run change reports).";
     public const string Away = "Change reports are turned off here.";
 
+    public const string RefusedMetrics = "People's code metrics are for reviews admins. Your own are in Your account.";
+
+    /// <summary>Whether change reports, and the metrics from them, are used here at all.</summary>
+    public bool On => Who != ReviewOptions.Off;
+
     private string Who => options.CurrentValue.ChangeReports;
 
     /// <summary>Why the person may not run one, or null.</summary>
@@ -40,4 +45,11 @@ public sealed class ChangeReportAccess(AccessService access, IOptionsMonitor<Rev
         Who == ReviewOptions.Off ? Away
         : await access.MayAsync(user, Core.Access.Permissions.ReviewsAdmin, ct) ? null
         : Who == ReviewOptions.Reviewers && run.UserId == user.Id && await access.MayAsync(user, Core.Access.Permissions.ReviewRun, ct) ? null : RefusedRun;
+
+    /// <summary>
+    /// Why the person may not read other people's metrics, or null. Reviews admins' alone, even where reports are opened: the
+    /// metrics name parts of repositories the reader may have no access to.
+    /// </summary>
+    public async Task<string?> MetricsRefusalAsync(AppUser user, CancellationToken ct) =>
+        !On ? Away : await access.MayAsync(user, Core.Access.Permissions.ReviewsAdmin, ct) ? null : RefusedMetrics;
 }

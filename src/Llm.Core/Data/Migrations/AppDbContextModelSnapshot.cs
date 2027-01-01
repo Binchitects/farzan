@@ -7199,6 +7199,9 @@ namespace Llm.Core.Data.Migrations
                     b.Property<decimal?>("ChatCredit")
                         .HasColumnType("numeric");
 
+                    b.Property<DateTimeOffset?>("CodeMetricsOffAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ColorTheme")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
@@ -10351,6 +10354,37 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("safeguard_rules", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Scorecard.PersonMetric", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Metric")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Window")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("UserId", "Metric", "Window");
+
+                    b.HasIndex("Window");
+
+                    b.ToTable("person_metrics", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Scorecard.PersonSkillWeek", b =>
                 {
                     b.Property<DateOnly>("Week")
@@ -12874,6 +12908,15 @@ namespace Llm.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Llm.Core.Scorecard.PersonMetric", b =>
+                {
+                    b.HasOne("Llm.Core.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Llm.Core.Scorecard.PersonSkillWeek", b =>
