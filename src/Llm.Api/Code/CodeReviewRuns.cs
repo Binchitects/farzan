@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Llm.Api.Access;
 using Llm.Api.Chat;
+using Llm.Api.Code.ChangeReports;
 using Llm.Api.Operations;
 using Llm.Api.Schedules;
 using Llm.Core.Code;
@@ -19,8 +20,8 @@ namespace Llm.Api.Code;
 
 /// <summary>
 /// Runs code review tasks: a run waits its turn (one at a time for each person), reads each repository at the commit its
-/// ref was when the run started, and is carried out by its preset: the security review as a batch of scans, or the custom
-/// one (<see cref="CustomReview"/>). The replica that leads starts the scheduled ones, each claimed by moving its next time on.
+/// ref was when the run started, and is carried out by its preset: the security review as a batch of scans, the change
+/// report (<see cref="ChangeReporter"/>), or the custom one (<see cref="CustomReview"/>). The replica that leads starts the scheduled ones, each claimed by moving its next time on.
 /// </summary>
 public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, SecurityReview security, IOptionsMonitor<ScheduleOptions> schedules,
     Replicas replicas, TimeProvider clock, ILogger<CodeReviewRuns> logger) : BackgroundService
@@ -36,7 +37,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
     /// <summary>A new run of a task, its repositories as they are now, each without a ref of its own at the task's.</summary>
     public static CodeReviewRun Of(CodeReviewTask task, Guid person, string trigger, DateTimeOffset at) => new()
     {
-        TaskId = task.Id, UserId = person, Preset = task.Preset, Model = task.Model, Mode = task.Mode, Trigger = trigger, CreatedAt = at,
+        TaskId = task.Id, UserId = person, Preset = task.Preset, Model = task.Model, Mode = task.Mode, Period = task.Period, Trigger = trigger, CreatedAt = at,
         Repos = ReviewRepo.Write(ReviewRepo.Read(task.Repos).Select(r => r.Ref is null && task.DefaultRef is { } d ? r with { Ref = d } : r)),
     };
 
@@ -185,6 +186,10 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             {
                 throw new ReviewException("Its person may no longer run reviews.");
             }
+            if (run.Preset == CodeReviewTask.ChangeReport && await services.GetRequiredService<ChangeReportAccess>().RunRefusalAsync(user, ct) is { } refused)
+            {
+                throw new ReviewException(refused);
+            }
             var task = await db.CodeReviewTasks.AsNoTracking().SingleOrDefaultAsync(t => t.Id == run.TaskId, ct);
             if (task?.ScopeId is { } wanted && await services.GetRequiredService<CoreIntel.ScopeService>().FindAsync(user, wanted.ToString(), "a code review", ct) is null)
             {
@@ -200,6 +205,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             unread.AddRange(run.Preset switch
             {
                 CodeReviewTask.Security => await SecurityAsync(db, run, task, repos, ct),
+                CodeReviewTask.ChangeReport => await services.GetRequiredService<ChangeReporter>().RunAsync(run, task?.Name, user, repos, session, step => StepAsync(db, run, step, ct), ct),
                 CodeReviewTask.Custom when task is not null => await CustomAsync(services, db, run, task, user, repos, session, ct),
                 _ => throw new ReviewException($"The {run.Preset} preset cannot run."),
             });
@@ -284,7 +290,13 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             await StepAsync(db, run, $"Copying {Name(r)}", ct);
             // Before it is asked for: one made as the app stopped waiting is removed too.
             copied.Add((user.Email!, ProjectOf(r)));
-            var (commit, label, problem) = await coreIntel.MakeCopyAsync(user.Id, user.Email!, ProjectOf(r), RefArgument(r, scoped), ct);
+            var (commit, label, problem) = await coreIntel.MakeCopyAsync(user.Id, user.Email!, ProjectOf(r), RefArgument(r, scoped), ct, run.Preset == CodeReviewTask.ChangeReport);
+            // A change report since a ref needs that one in the copy too.
+            if (commit is not null && ReviewPeriod.Read(run.Period)?.SinceRef is { } since)
+            {
+                problem = (await coreIntel.MakeCopyAsync(user.Id, user.Email!, ProjectOf(r), since, ct, history: true)).Problem;
+                commit = problem is null ? commit : null;
+            }
             return commit is null ? throw new ReviewException(problem!) : (commit, label);
         }
     }

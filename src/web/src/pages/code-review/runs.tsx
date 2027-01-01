@@ -17,6 +17,7 @@ import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { when } from '@/lib/format'
 import { Markdown } from '@/pages/chat/markdown'
+import { ChangeReportView } from './change-report'
 import { Open } from './open'
 import { deleteRun, exportHref, going, presetTitle, refLabel, reviewRunQuery, type RunBrief, type RunStatus } from './tasks-api'
 
@@ -90,7 +91,7 @@ export function ReviewRunPage() {
             )}
             {r.status === 'done' &&
               (['md', 'csv', 'json'] as const)
-                .filter((f) => f !== 'csv' || r.preset === 'security')
+                .filter((f) => f !== 'csv' || r.preset !== 'custom')
                 .map((f) => (
                   <Button key={f} variant="outline" asChild>
                     <a href={exportHref(id, f)} download>
@@ -113,7 +114,8 @@ export function ReviewRunPage() {
           {r.status === 'done' && r.preset === 'security' && <Open open={r.open} />}
         </div>
         {r.error && <Alert variant={r.status === 'failed' ? 'destructive' : 'warning'}>{r.error}</Alert>}
-        {summary && (
+        {r.preset === 'change-report' && r.status === 'done' && <ChangeReportView run={id} />}
+        {summary && r.preset !== 'change-report' && (
           <Card>
             <CardHeader>
               <CardTitle>The report</CardTitle>

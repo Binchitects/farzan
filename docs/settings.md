@@ -209,7 +209,8 @@ Every option the app reads has a place on this page, in one of three ways:
   time and the scrape interval they assume (**Dashboards**); the admin group
   other apps see (Sign-in and sessions); the embeddings server, its model, key
   and prefixes, and pgvector (Company knowledge); whether security alerts are
-  raised at all (Security alerts); and whether replicas work together, how
+  raised at all (Security alerts); who may run and read change reports
+  (**Code review**); and whether replicas work together, how
   often they check the lead and how long one waits for another
   (**Replicas**).
 - **Set by the installation**, the last entry of the list: every setting of

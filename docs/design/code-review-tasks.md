@@ -56,6 +56,13 @@ risk); each person's skills and knowledge shown by the work, each claim carrying
 No score is shown without its basis. Admin-only by default (`reviews.admin`), audited, a setting decides who may
 run or read reports about other people. Output per person and per repository, export as Markdown, CSV and JSON.
 
+As built: `change_reports` (one a run) and `change_report_people` (one row a person, or a person and repository when
+separate), so that one person's part can be exported, erased and left out alone. The period (`days`, `from`/`to` or
+`sinceRef`) is on the task and copied to the run. Core Intel answers `commit_log` and `commit_diff` from its mirror, or from
+a temporary copy made with its history. The git facts, the time estimate and the Code Arena detection are plain code
+(`ChangeHistory`, `WorkTime`, `ChangeFacts`); the model is asked once a repository for what changed and once a person for
+the rubric. The setting `Reviews:ChangeReports` (`off`, `admins`, `reviewers`) is asked at each run and each reading.
+
 ## Leaderboard metrics (item 4)
 
 Per-person programming skill, knowledge and specialty (languages, areas) derived from the change reports and
@@ -66,6 +73,11 @@ leaderboard and scorecard.
 ## Unproven at design time
 
 Code Arena's marker for its commits; the time estimate's accuracy; the quality rubric's agreement with humans.
+
+Still so as built. Code Arena marks (`Co-Authored-By: Code Arena` with `Code-Arena-Session`) only the commits it makes
+itself: a trailer may be forged, or lost in a squash, and its work committed by a person cannot be told. The estimate has
+been checked against its rule, not against hours anybody noted. Nobody has compared the rubric's scores with reviewers'.
+A diff can hold words meant for the model; judgements must cite commits it was shown, which limits a lie, not a flattery.
 
 ## Agentic mode (added 2026-12-31, agreed with the Code Arena session)
 

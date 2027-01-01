@@ -1533,7 +1533,7 @@ repositories at which refs, and when. Starting and changing one needs
   question of each repository's code, with the skills (up to 5) and knowledge
   packs (up to 10) you choose: up to 30 of its code files are read whole, the
   entry points and largest first, and the report says how many of how many.
-  **Change report** is not there yet.
+  **Change report** says who changed what (below).
 - **Its repositories**, 1 to 20, each at a branch, a tag or a commit, or at the
   task's own default ref, or at the repository's default branch. When a run
   starts, each ref is looked up once and the run reads that commit from then
@@ -1573,6 +1573,47 @@ exports as Markdown, CSV (the security preset's findings) or JSON, labelled and
 marked as Settings → Exports says. Deleting a run deletes its repositories'
 reviews; deleting a task keeps its runs. Audited as `code-review.task.*`,
 `code-review.start`, `code-review.delete` and `code-review.export`.
+
+### Change reports
+
+A task with the **Change report** preset reads the history of its repositories
+and says who changed what. It is about people, so it has its own rules.
+
+- **What it covers**: the last days (1 to 366, 14 unless you say), from one
+  date to another, or the commits a ref does not have, such as the last
+  release's tag. Dates are UTC and are when git says each was committed. Up to
+  2,000 commits are read in each repository, the newest; what is left out is said.
+- **Counted from git**, by plain code: commits, merges, files and lines added
+  and deleted, by person and by repository. Lock files and generated files are
+  counted apart. People are told by the address in their commits, which git
+  does not check; an account here is linked only when it has that address.
+- **Time is an estimate**, and is labelled so. Commits at most two hours
+  apart are one sitting; a sitting lasts from its first commit to its last,
+  with half an hour before the first. Reading, meetings and work not committed
+  do not show. A Code Arena session of the person's own, named by a commit,
+  adds the time it was in use; time in both counts once.
+- **Code Arena** writes two trailers in the commits it makes itself. Only a
+  commit with both is counted as its work. Where there is none, the report says
+  **not detectable**, never "written by hand": commits people make of its work
+  carry nothing, and a trailer can be lost in a squash or be typed by anyone.
+- **Quality and skills** are the model's judgement of the changes against a
+  written rubric: correctness, tests, size and clarity, each 1 to 5. Each
+  judgement names the commits it rests on, and one that names none is dropped.
+  The largest changes of each person are read, for up to 25 people, and the
+  basis says how many of how many.
+- **Together** gives each person once, over all the repositories.
+  **Separate** gives each by repository.
+- **Who may.** Reviews admins alone, unless an admin opens it to everyone who
+  may run reviews (who then read only the reports they ran) or turns it off:
+  **Settings → Code review → Who may run change reports**. Every run, reading
+  and export is audited, as `code-review.start`, `code-review.report.write`,
+  `code-review.report.read` and `code-review.export`.
+- **People's rights.** Someone whose processing is restricted is left out, in
+  reports made before too. A person's own part is in their data export, and is
+  erased with their account.
+
+Do not decide about a person on a change report. Use it to know what to ask
+them, and check what your law and your works council require first.
 
 ### Fix it
 

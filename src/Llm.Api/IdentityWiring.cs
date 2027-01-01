@@ -517,6 +517,9 @@ public static class IdentityWiring
         services.AddHostedService(sp => sp.GetRequiredService<Code.ReviewEngine>());
         services.AddSingleton<Code.SecurityReview>();
         services.AddHostedService(sp => sp.GetRequiredService<Code.SecurityReview>());
+        services.Configure<Code.ChangeReports.ReviewOptions>(config.GetSection("Reviews"));
+        services.AddScoped<Code.ChangeReports.ChangeReportAccess>();
+        services.AddScoped<Code.ChangeReports.ChangeReporter>();
         services.AddSingleton<Code.CodeReviewRuns>();
         services.AddHostedService(sp => sp.GetRequiredService<Code.CodeReviewRuns>());
         services.AddSingleton<Code.SecurityRecheck>();

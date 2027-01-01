@@ -876,7 +876,8 @@ export const topics = {
     title: 'A code review task',
     about: 'A review kept to run again: what to look for, which repositories at which refs, and when.',
     parts: [
-      { name: 'What to look for', text: '**Security** is the security review. **Custom** asks your own question of the code, with the skills and knowledge packs you choose. **Change report** is not there yet.' },
+      { name: 'What to look for', text: '**Security** is the security review. **Custom** asks your own question of the code, with the skills and knowledge packs you choose. **Change report** says who changed what, from the history.' },
+      { name: 'It covers', text: 'For a change report: the last days, from one date to another (UTC), or the commits a ref does not have, such as the last release\'s tag. It is about people, so it is for reviews admins unless an admin opened it.' },
       { name: 'The repositories', text: '**Add a repository** asks where it lives, which one, and at which branch, tag or commit. One by its address is https only, with no password in it. A repository that names no ref takes the task\'s, or its own default branch.' },
       { name: 'Together or separate', text: 'Together also looks across them, for the paths from one into another. Separate reviews each by itself, and writes one report of them all.' },
       { name: 'How and when', text: 'The model (or your default), a scope to stay in, and a schedule, in UTC. A scheduled run reads as you and at your cost. Shared, others run it as themselves, and only you change it.' },
@@ -884,6 +885,7 @@ export const topics = {
     ],
     tasks: [
       { title: 'Review a product every night', steps: ['In **Code review**, press **New task** and name it.', 'Press **Add a repository** for each, and choose its branch.', 'Under **How and when**, choose **Every day** and an hour, and press **Make the task**.'] },
+      { title: 'See what changed since a release', steps: ['Make a task and choose **Change report**.', 'Choose **Since a ref** and type the release\'s tag.', 'Add the repositories, make the task, and press **Run now**.'] },
     ],
     manual: { doc: 'chat', section: 'code-review-tasks' },
   },
@@ -894,7 +896,8 @@ export const topics = {
     parts: [
       { name: 'The report', text: 'What matters most over all the repositories.' },
       { name: 'The repositories', text: 'Each at the commit its ref was when the run started. For a security task, each opens to its own findings, to triage. One that could not be read says so, with why above.' },
-      { name: 'Downloads', text: 'Markdown, CSV (the findings of a security task) or JSON.' },
+      { name: 'A change report', text: 'What changed in each repository, then each person: their commits, files and lines, an estimate of the time, what shows of Code Arena, and the model\'s judgement of the changes, each with the commits it rests on. **How to read it** says how each number is made. Each reading is in the audit log.' },
+      { name: 'Downloads', text: 'Markdown, CSV (the findings of a security task, the people of a change report) or JSON.' },
     ],
     tasks: [],
     manual: { doc: 'chat', section: 'code-review-tasks' },
@@ -1176,6 +1179,7 @@ export const topics = {
       prices: { name: 'Prices', text: 'What a chat model costs when it has no price of its own under Admin → Models (input, cached input and output, per million tokens), and what pictures, video and speech cost. Every request gets its cost from these. **Recalculate past costs** prices requests recorded at no cost, for the dates you choose, after showing how many and the total.' },
       costs: { name: 'Costs', text: 'What running the machine costs, for **Admin → Accounting**: the price of a kWh, the cooling overhead (PUE), what the machine draws besides its GPUs (theirs is measured), the hardware\'s price and the months it is written off over, service a month, and how the cost is shared out (by spend, tokens or model time).' },
       'api-keys': { name: 'API keys', text: 'The requests and tokens a minute each key may use (a group\'s or a person\'s own replaces them; 0: no limit), and the answer cache: repeated API requests answered from it, at no cost, and for how long.' },
+      'code-review': { name: 'Code review', text: 'Who may run and read change reports, which say what other people did and have a model judge it: reviews admins, everyone who may run reviews (each reading their own runs\' only), or nobody. People\'s code metrics follow it.' },
       'security-alerts': { name: 'Security alerts', text: 'How many failed sign-ins, from one address or on one account, and how many exports raise an alert for the admins, and whether alerts are raised at all.' },
       'rooms-and-calls': { name: 'Rooms and calls', text: 'The STUN or TURN servers browsers on different networks need, the most people in one call, and the captions a room keeps for who joins late.' },
       meetings: { name: 'Meetings', text: 'The largest recording one may upload, and how many meetings one person keeps.' },

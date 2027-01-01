@@ -27,7 +27,7 @@ import { skillsQuery } from '@/lib/skills'
 import { configQuery } from '@/pages/chat/api'
 import { PickRepository } from './pick-repository'
 import { RunsTable } from './runs'
-import { deleteTask, going, hostName, presetTitle, refLabel, refProblem, reviewRunsQuery, reviewTaskQuery, reviewTasksKey, runTask, saveTask, type Mode, type Preset, type ReviewRepo, type ReviewTask } from './tasks-api'
+import { deleteTask, going, hostName, periodLabel, presetTitle, refLabel, refProblem, reviewRunsQuery, reviewTaskQuery, reviewTasksKey, runTask, saveTask, type Mode, type Preset, type ReviewPeriod, type ReviewRepo, type ReviewTask } from './tasks-api'
 
 const none = '__none__'
 const mostRepositories = 20
@@ -104,6 +104,68 @@ function ScheduleField({ value, onChange }: { value: Schedule | null; onChange: 
   )
 }
 
+type Cover = 'days' | 'dates' | 'ref'
+
+/** What a change report covers, as the form has it: every way's own value is kept while another is shown. */
+interface PeriodForm {
+  by: Cover
+  days: string
+  from: string
+  to: string
+  sinceRef: string
+}
+
+const periodOf = (p: PeriodForm): ReviewPeriod => (p.by === 'days' ? { days: Number(p.days) } : p.by === 'dates' ? { from: p.from, to: p.to } : { sinceRef: p.sinceRef.trim() })
+
+/** Why the period will not do, or null; the server decides it again. */
+function periodProblem(p: PeriodForm, scheduled: boolean): string | null {
+  if (p.by === 'days') return /^\d+$/.test(p.days) && Number(p.days) >= 1 && Number(p.days) <= 366 ? null : '1 to 366 days.'
+  if (p.by === 'ref') return p.sinceRef.trim() ? refProblem(null, p.sinceRef.trim()) : 'Name the branch, tag or commit it starts after.'
+  if (!p.from || !p.to) return 'Give the first and the last day.'
+  if (p.to < p.from) return 'The last day is before the first.'
+  return scheduled ? 'On a schedule it would report the same days each time: take the last days, or since a ref.' : null
+}
+
+function PeriodField({ value, onChange, problem }: { value: PeriodForm; onChange: (p: PeriodForm) => void; problem: string | null }) {
+  return (
+    <div className="grid gap-3">
+      <Segmented
+        label="It covers"
+        value={value.by}
+        onChange={(by) => onChange({ ...value, by })}
+        options={[
+          { value: 'days', label: 'The last days' },
+          { value: 'dates', label: 'Dates' },
+          { value: 'ref', label: 'Since a ref' },
+        ]}
+      />
+      {value.by === 'days' && (
+        <Field label="Days before the run" className="w-44" error={problem ?? undefined}>
+          <Input type="number" min={1} max={366} value={value.days} onChange={(e) => onChange({ ...value, days: e.target.value })} />
+        </Field>
+      )}
+      {value.by === 'dates' && (
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap gap-3">
+            <Field label="From (UTC)" className="w-44">
+              <Input type="date" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} />
+            </Field>
+            <Field label="To, that day too" className="w-44">
+              <Input type="date" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} />
+            </Field>
+          </div>
+          {problem && <p className="text-xs text-destructive-ink">{problem}</p>}
+        </div>
+      )}
+      {value.by === 'ref' && (
+        <Field label="Commits this ref has not" className="max-w-sm" hint="In every repository: the last release's tag, say." error={value.sinceRef && problem ? problem : undefined}>
+          <Input value={value.sinceRef} onChange={(e) => onChange({ ...value, sinceRef: e.target.value })} placeholder="v1.2" />
+        </Field>
+      )}
+    </div>
+  )
+}
+
 /** The form of a task: its preset, its repositories and their refs, how they are read, and when. */
 function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: ReviewTask) => void }) {
   const uid = useId()
@@ -125,6 +187,13 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
   const [schedule, setSchedule] = useState<Schedule | null>(task?.schedule ? scheduleOf(task.schedule) : null)
   const [enabled, setEnabled] = useState(task?.enabled ?? true)
   const [shared, setShared] = useState(task?.shared ?? false)
+  const [period, setPeriod] = useState<PeriodForm>({
+    by: task?.period?.sinceRef ? 'ref' : task?.period?.from ? 'dates' : 'days',
+    days: String(task?.period?.days ?? 14),
+    from: task?.period?.from ?? '',
+    to: task?.period?.to ?? '',
+    sinceRef: task?.period?.sinceRef ?? '',
+  })
   const [picking, setPicking] = useState<'new' | number | null>(null)
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -134,8 +203,8 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
   const packNames = (sources.data?.sources ?? []).filter((s) => s.kind === 'pack' && s.present).map((s) => s.name)
   const chosenPacks = lines(packs)
   const badDefault = defaultRef.trim() ? refProblem(null, defaultRef.trim()) : null
-  const notYet = preset === 'change-report'
-  const ready = name.trim() && repos.length > 0 && !badDefault && !notYet && (preset !== 'custom' || prompt.trim())
+  const badPeriod = preset === 'change-report' ? periodProblem(period, schedule !== null) : null
+  const ready = name.trim() && repos.length > 0 && !badDefault && !badPeriod && (preset !== 'custom' || prompt.trim())
   const models = config.data?.models ?? []
 
   const save = async () => {
@@ -148,6 +217,7 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
         mode,
         // The security review brings its own: the server refuses a prompt with it rather than drop it.
         ...(preset === 'custom' && { prompt: prompt.trim(), skillIds, packIds: chosenPacks }),
+        ...(preset === 'change-report' && { period: periodOf(period) }),
         scopeId,
         model,
         repos: repos.map(({ host, project, refKind, ref }) => ({ host, project, refKind, ref })),
@@ -186,7 +256,15 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
           {preset === 'security' && (
             <p className="text-sm text-muted-foreground">Where data from outside reaches something dangerous, with the scanners, the packages&apos; known vulnerabilities and the secrets, as Review security does.</p>
           )}
-          {notYet && <Alert title="Not there yet">The change report (what changed between two refs, for the people it reaches) comes in a later release. Choose Security or Custom.</Alert>}
+          {preset === 'change-report' && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Who changed what, from the history: commits, files and lines, an estimate of the time, what shows of Code Arena, and a model&apos;s judgement of the changes against a rubric, each with the commits it rests on. It is about people: for reviews admins, unless an admin opened it,
+                and every run and reading is in the audit log.
+              </p>
+              <PeriodField value={period} onChange={setPeriod} problem={badPeriod} />
+            </>
+          )}
           {preset === 'custom' && (
             <>
               <Field label="What to look for" hint="Asked of each repository's code: up to 30 files of each are read whole.">
@@ -282,7 +360,7 @@ function TaskForm({ task, onSaved }: { task: ReviewTask | null; onSaved: (t: Rev
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {mode === 'together' ? 'Each is reviewed, then they are looked at across: what they share, and the paths from one into another.' : 'Each is reviewed by itself, with one report of them all. Nothing is said of how one reaches another.'}
+              {preset === 'change-report' ? (mode === 'together' ? 'Each person once, over all the repositories.' : 'Each person by repository: nothing is added up across them.') : mode === 'together' ? 'Each is reviewed, then they are looked at across: what they share, and the paths from one into another.' : 'Each is reviewed by itself, with one report of them all. Nothing is said of how one reaches another.'}
             </p>
           </div>
         </CardContent>
@@ -379,6 +457,7 @@ function TaskSummary({ task }: { task: ReviewTask }) {
       <CardContent className="grid gap-3 text-sm">
         <p>
           {presetTitle[task.preset]}, {task.mode}
+          {task.preset === 'change-report' && `, ${periodLabel(task.period)}`}
           {task.schedule && `; for its owner ${task.enabled ? describe(task.schedule) : 'on a schedule that is off'}${task.enabled ? ' (UTC)' : ''}`}
         </p>
         {task.prompt && <p className="whitespace-pre-wrap">{task.prompt}</p>}

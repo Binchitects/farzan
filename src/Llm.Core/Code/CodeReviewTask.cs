@@ -65,6 +65,8 @@ public sealed class CodeReviewTask
     /// <summary>The branch, tag or commit of each repository that names none; null: each one's default branch.</summary>
     public string? DefaultRef { get; set; }
     public string Mode { get; set; } = Together;
+    /// <summary>What a change report covers (a <see cref="ReviewPeriod"/>, JSON); null for the other presets.</summary>
+    public string? Period { get; set; }
     /// <summary>When it runs by itself: five-field cron, in UTC; null: only when asked.</summary>
     public string? Schedule { get; set; }
     /// <summary>Its next scheduled run. Moving it on is how one replica claims the run, so a schedule never starts twice.</summary>
@@ -99,6 +101,8 @@ public sealed class CodeReviewRun
     public string? Step { get; set; }
     public string? Model { get; set; }
     public string Mode { get; set; } = CodeReviewTask.Together;
+    /// <summary>What a change report covers (a <see cref="ReviewPeriod"/>, JSON), as its task had it then.</summary>
+    public string? Period { get; set; }
     /// <summary>The repositories as they were asked for, each with the commit read once it is known: a JSON list of <see cref="ReviewRepo"/>.</summary>
     public string Repos { get; set; } = "[]";
     /// <summary>The security review's batch: its scans are the repositories' own reviews.</summary>

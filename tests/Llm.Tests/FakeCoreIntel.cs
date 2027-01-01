@@ -46,7 +46,7 @@ public sealed class FakeCoreIntel : HttpMessageHandler
             var token_ = request.Headers.TryGetValues(Llm.Api.Chat.CoreIntelMcp.TokenHeader("github"), out var own) ? own.Single() : null;
             var project = body?.GetProperty("project").GetString() ?? Uri.UnescapeDataString(request.RequestUri.Query.Replace("?project=", "", StringComparison.Ordinal));
             var at = body is { } copy && copy.TryGetProperty("ref", out var named) ? named.GetString() : null;
-            Copies.Enqueue((request.Method.Method, who, project, at, token_));
+            Copies.Enqueue((request.Method.Method, who, project, at, token_, body?.TryGetProperty("history", out var whole) == true && whole.GetBoolean()));
             return request.Headers.Authorization?.Parameter != ChatToken ? Json(HttpStatusCode.Unauthorized, """{"error":"no"}""")
                 : request.Method == HttpMethod.Delete ? Json(HttpStatusCode.OK, """{"dropped":true}""")
                 : Copy?.Invoke(project, at) is { } made ? Json(HttpStatusCode.OK, made) : Json(HttpStatusCode.BadRequest, $$"""{"error":"{{project}} is not a repository that is there."}""");
@@ -153,7 +153,7 @@ public sealed class FakeCoreIntel : HttpMessageHandler
     public Func<string, string?, string?>? Copy { get; set; }
 
     /// <summary>Each copy asked for (POST) and removed (DELETE): the person, the repository, the ref, and the person's GitHub token.</summary>
-    public System.Collections.Concurrent.ConcurrentQueue<(string Method, string? Email, string Project, string? Ref, string? GitHubToken)> Copies { get; } = new();
+    public System.Collections.Concurrent.ConcurrentQueue<(string Method, string? Email, string Project, string? Ref, string? GitHubToken, bool History)> Copies { get; } = new();
 
     /// <summary>/review/search's answer (JSON) by its query string; none: core-intel refuses the search.</summary>
     public Func<string, string>? SearchAnswer { get; set; }

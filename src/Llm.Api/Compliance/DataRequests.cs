@@ -173,6 +173,8 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         ("code_reviews", "UserId", "code reviews"),
         ("code_review_tasks", "OwnerId", "code review tasks"),
         ("code_review_runs", "UserId", "runs of code review tasks"),
+        ("change_reports", "UserId", "change reports they ran"),
+        ("change_report_people", "UserId", "what change reports say of them"),
         ("security_scans", "UserId", "security reviews"),
         ("code_fixes", "UserId", "fixes"),
         ("answer_feedback", "UserId", "ratings of answers"),
@@ -244,6 +246,13 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         if (signs > 0)
         {
             cleared.Add(new ErasedPart("names of theirs the expert finder kept from documents: forgotten", signs));
+        }
+        // A change report from before they had an account here has them by their address alone.
+        var address = person.Email?.Trim().ToLowerInvariant();
+        var named = address is null ? 0 : await db.ChangeReportPeople.Where(x => x.UserId == null && x.Email == address).ExecuteDeleteAsync(ct);
+        if (named > 0)
+        {
+            cleared.Add(new ErasedPart("what change reports say of the author with their address: erased", named));
         }
         var kept = new List<string>();
         // The app's own ledger of model requests: kept for the company's totals, no longer theirs.

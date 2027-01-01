@@ -101,6 +101,10 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         // What is worked out about them: each week's skills; and their own answers to the weekly pulse.
         var skillWeeks = await db.PersonSkillWeeks.AsNoTracking().Where(w => w.UserId == user.Id).OrderBy(w => w.Week).ToListAsync(ct);
         await JsonAsync(zip, "skills.json", skillWeeks.Select(w => new { w.Week, w.Score, w.Level, skills = JsonNode.Parse(w.Skills) }), ct);
+        // What change reports say of them: who ran each is not theirs to know.
+        var changes = await db.ChangeReportPeople.AsNoTracking().Where(x => x.UserId == user.Id)
+            .Join(db.ChangeReports, x => x.ReportId, r => r.Id, (x, r) => new { r.CreatedAt, r.Since, r.Until, x.Repo, x.Name, x.Email, x.Content }).OrderBy(x => x.CreatedAt).ToListAsync(ct);
+        await JsonAsync(zip, "change-reports.json", changes.Select(x => new { x.CreatedAt, x.Since, x.Until, x.Repo, x.Name, x.Email, says = JsonNode.Parse(x.Content) }), ct);
         var pulse = await db.PulseAnswers.AsNoTracking().Where(a => a.UserId == user.Id).OrderBy(a => a.Week).ToListAsync(ct);
         await JsonAsync(zip, "pulse.json", pulse.Select(a => new { a.Week, a.Satisfaction, a.Helped, a.At }), ct);
 
@@ -155,6 +159,7 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         api-prompts.json what they asked with their API keys and the answers (the request log, while it keeps them)
         api-prompts/    each of those requests whole, when kept so: what it sent and the answer, with its pictures
         skills.json     their skills as worked out each week
+        change-reports.json  what change reports of code reviews say of them
         pulse.json      their answers to the weekly pulse
         {(hidden ? "\nChats with a deletedAt were deleted by the person while on legal hold, and kept.\n" : "")}
         """;
