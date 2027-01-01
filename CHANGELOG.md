@@ -15,6 +15,32 @@ Sections used:
   makes weaker (gone, a clause or a check dropped, fewer tests), by its id,
   and why ([compliance](docs/compliance/README.md#when-a-change-weakens-a-control))
 
+## v8.14.0 (2027-01-01)
+
+### :rocket: Epics and highlights
+- **Security review is now Code review, with tasks.** A task keeps a preset (`security`, `change-report`, `custom`), a prompt, skills, knowledge packs and scopes, a model and a schedule; its runs and history are a table. Repositories come from a picker (GitHub, Gitea, GitLab read only) or a URL, each with a branch or commit and an overall default, read at that ref in a temporary copy that core-intel removes. Several repositories run together (cross-repo) or one by one with a combined report. The API is `/api/code/code-review/*` and the audit events are `code-review.*`; the old addresses redirect. `/api/code-arena/security` and the MCP tool names keep their names.
+- **Agentic code review.** A task can run Code Arena headless in a sandbox (quick or agentic) with turn, token, CPU and memory budgets, no network by default and no secrets; every model call of the run is tagged with it. A run stopped by a budget keeps its findings as `stopped`. It needs an image with the Code Arena binary, which the installer does not have yet: until then a run fails and says why.
+- **Change report.** `GET /api/code/code-review/runs/{id}/report`: who changed what over days, dates or since a ref, with an estimated time, the part Code Arena wrote (its trailers), cited quality and the skills shown; Markdown, CSV or JSON. Estimates are labelled and give their evidence. Setting `Reviews:ChangeReports` (`off`, `admins`, `reviewers`; default `admins`); reading is audited.
+- **Company memory.** People and their agents share what they learn through `/api/code-arena/company-memory`: private, proposed, approved or rejected, an admin's approval queue (an approval names the version read), limits by scope, group, project, repository and tag, master, per-person and per-agent switches, a secret scan, retention, export, and answers that list what they read. Off by default.
+
+### :sparkles: New features & Enhancements
+- **Compact memories and skills.** Merge, shorten or drop with a preview, an apply and a 90 day undo (`/api/code-arena/{memories|skills}/compact/{preview|apply|undo}`), and in Admin.
+- **Code metrics.** Programming, knowledge, languages and areas, each with its basis, on the Leaderboard, the Scorecard and Your account (`GET /api/arena/people/metrics`, `GET|PUT /api/account/code-metrics`). Anyone can turn theirs off; others' metrics are for reviews admins only and listed by name, not ranked. New control DAT-12.
+- **Model working hours.** A model can have hours; outside them it unloads, every load is refused (HTTP 503, `model_out_of_hours`, `Retry-After`, `x-arena-opens-at`) and the error names when it opens.
+- **Model use in the request log.** Every model call path carries a source (`SourceKind`, `SourceRef`, `SourceName`); Code Arena's `X-Arena-Source`, `X-Arena-Session`, `X-Arena-Agent`, `X-Arena-Job` and `X-Arena-Memory` headers are kept. A guard test fails for a model call with no source. Filters, and a Model use page for each agent and automation.
+- **One media viewer.** Pictures, video, audio, 3D and PDFs open in the same modal everywhere (PDFs as pages drawn by the server).
+- **core-intel** has `commit_log` and `commit_diff`.
+
+### :bug: Bugs fixed
+- A chat Code Arena links to that is missing says it may belong to another account (another key), not only that it was deleted.
+- A chat deleted while its engine was being watched no longer fails the watcher; an unwritable engine folder is a warning, with or without an engine.
+- A test of a vLLM model leaving its engines list at closing no longer depends on the supervisor having ticked.
+
+### :warning: Weakened controls
+- **IAM-06** (API keys are personal, revocable and checked): an agentic run's temporary key works when the person's API access is off and ignores the key's address list. It works only from the app's own machine, for one model and budget, and is revoked when the run ends.
+- **Evidence** (request review and eDiscovery exports): memory-tool arguments and results are no longer in a reviewer's view or an admin's export; they are marked as left out. This keeps people's private memories private and makes that evidence less complete.
+- New exposure, not a weaker control: anyone who can read a project can list its commits, with author addresses, in chat (audited by core-intel).
+
 ## v8.13.4 (2026-12-27)
 
 ### :rocket: Epics and highlights

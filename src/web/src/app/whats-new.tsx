@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Boxes, Cpu, ExternalLink, Gavel, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BadgeCheck, BookOpenText, Boxes, Cpu, ExternalLink, Brain, Clock, Gavel, GitCommitHorizontal, ListChecks, ShieldCheck, Siren, SearchCheck, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -34,77 +34,39 @@ interface Tour {
 }
 
 const latestTour: Tour = {
-  release: '8.13',
+  release: '8.14',
   title: `What's new in ${productName}`,
   slides: [
     {
-      icon: SearchCheck,
-      title: 'Search finds names and codes too',
-      text: 'Company knowledge is searched by meaning and by words together, so a part number or a function name is found, and an answer comes with the documents linked to it.',
-      to: '/wiki',
-      action: 'Open Wiki',
-      feature: 'wiki',
+      icon: ListChecks,
+      title: 'Code review, with tasks',
+      text: 'Security review is now Code review. A task keeps what to check, the skills, knowledge, model and schedule; pick repositories from GitHub, Gitea or GitLab (read only) with a branch or commit each, and run them together or one by one. A run can also be agentic: Code Arena reads the code in a sandbox.',
+      to: '/code-review',
+      action: 'Open Code review',
+      feature: 'code-studio',
     },
     {
-      icon: ShieldCheck,
-      title: 'Answers you can trust',
-      text: 'Every answer from company documents says who owns the source and when it was last checked. Under it, open its sources with their versions, and a check of what the answer claims. Set “verified only” and it answers from nothing else.',
-      to: '/chat',
-      action: 'Open Chat',
+      icon: GitCommitHorizontal,
+      title: 'A report of who changed what',
+      text: 'The Change report preset reads the git history: who did what, how long it likely took, what Code Arena wrote, the quality and the skills shown. Estimates say so and cite their evidence. Admins see it by default. Programming and knowledge scores join the Leaderboard and Your account, and anyone can turn theirs off.',
+      to: '/code-review',
+      action: 'Open Code review',
+      feature: 'code-studio',
     },
     {
-      icon: BadgeCheck,
-      title: 'What your documents do not know',
-      text: 'The questions nobody could answer, the answers rated down by source, the documents nobody finds, and a button to ask the owner. Set an owner and a review date on each document.',
-      to: '/admin/knowledge/gaps',
-      action: 'Open the gaps',
-      permission: 'knowledge.read',
+      icon: Brain,
+      title: 'Memory that is shared, and kept short',
+      text: 'Merge, shorten or drop memories and skills with a preview and 90 days to undo. Company memory lets people and their agents share what they learn; an admin approves each item, and secrets are refused. Off until an admin turns it on.',
+      to: '/admin/memory',
+      action: 'Open Company memory',
     },
     {
-      icon: BookOpenText,
-      title: 'Who knows about it',
-      text: 'Ask who knows about a payments ledger or a retry policy and get the code owner, the person the issues went to and the author of the notes, each with a link. Don’t want to be found? One switch.',
-      to: '/wiki',
-      action: 'Open Wiki',
-      feature: 'wiki',
-    },
-    {
-      icon: Gavel,
-      title: 'Decisions, in one list',
-      text: 'What was decided, and why. Meetings and rooms draft decisions; you confirm them. Ask the chat what was decided.',
-      to: '/decisions',
-      action: 'Open Decisions',
-    },
-    {
-      icon: Siren,
-      title: 'Has this happened before?',
-      text: 'Paste an alert or a ticket’s link and see whether it has happened before, with the cause and the fix. When it is resolved, one press drafts the postmortem; you read it, edit it and sign it.',
-      to: '/incidents',
-      action: 'Open Incidents',
-    },
-    {
-      icon: BadgeCheck,
-      title: 'Customer security sheets',
-      text: 'Upload a customer’s security questionnaire and get every answer drafted from your controls and policies, with its evidence. Approve what is right and download the file with only what you approved.',
-      to: '/admin/security/grc',
-      action: 'Open GRC',
-      permission: 'compliance.read',
-    },
-    {
-      icon: Cpu,
-      title: 'Basalt, for Blackwell GPUs',
-      text: 'Run a model on Basalt, an engine for NVIDIA RTX 50, RTX PRO 6000 Blackwell and DGX Spark GPUs (experimental: it refuses any other GPU and says which one it found).',
+      icon: Clock,
+      title: 'Models rest outside working hours',
+      text: 'Give a model hours. Outside them it unloads, every way of loading it is refused, and the error says when it opens. Every model call, from an agent, an automation or a feature, now shows its source in the request log.',
       to: '/admin/models',
       action: 'Open Models',
-      permission: 'models.manage',
-    },
-    {
-      icon: Boxes,
-      title: 'Scopes are a table',
-      text: 'Each scope has its own page, and a source is added in steps: the type, a search of what is there, then one branch (another branch is another line). Knowledge packs can be uploaded in Admin → Packs, and Admin → Storage lists everything that grows, the conversations’ caches too.',
-      to: '/admin/scopes',
-      action: 'Open Scopes',
-      permission: 'core-intel.scopes',
+      permission: 'models.read',
     },
   ],
 }

@@ -29,37 +29,35 @@ describe("what's new", () => {
       },
     })
     renderApp('/')
-    const tour = await screen.findByRole('dialog', { name: 'Search finds names and codes too' })
+    const tour = await screen.findByRole('dialog', { name: 'Code review, with tasks' })
     expect(within(tour).getByText("What's new in Farzan Arena")).toBeInTheDocument()
     await userEvent.click(within(tour).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Answers you can trust' })).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Who knows about it' })).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Decisions, in one list' })).getByRole('button', { name: 'Next' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Has this happened before?' })).getByRole('button', { name: 'Done' }))
-    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.13' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'A report of who changed what' })).getByRole('button', { name: 'Next' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Memory that is shared, and kept short' })).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')?.body).toEqual({ release: '8.14' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // Again from the account menu, as often as they like.
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: "What's new" }))
-    expect(await screen.findByRole('dialog', { name: 'Search finds names and codes too' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Code review, with tasks' })).toBeInTheDocument()
   })
 
   it('shows the pages in order', async () => {
-    fakeApi(member, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.12' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.13' } }) })
+    fakeApi(member, { 'GET /api/account/whats-new': () => ({ json: { seen: '8.12' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.14' } }) })
     renderApp('/')
-    const first = await screen.findByRole('dialog', { name: 'Search finds names and codes too' })
-    expect(within(first).getByRole('button', { name: 'Open Wiki' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Decisions, in one list (4 of 5)' }))
-    expect(await screen.findByRole('dialog', { name: 'Decisions, in one list' })).toBeInTheDocument()
+    const first = await screen.findByRole('dialog', { name: 'Code review, with tasks' })
+    expect(within(first).getByRole('button', { name: 'Open Code review' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Memory that is shared, and kept short (3 of 3)' }))
+    expect(await screen.findByRole('dialog', { name: 'Memory that is shared, and kept short' })).toBeInTheDocument()
   })
 
   it('leaves out the pages about a feature that is off here', async () => {
-    fakeApi({ ...member, featuresOff: ['wiki'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.13' } }) })
+    fakeApi({ ...member, featuresOff: ['code-studio'] }, { 'GET /api/account/whats-new': () => ({ json: { seen: '7.7' } }), 'PUT /api/account/whats-new': () => ({ json: { seen: '8.14' } }) })
     renderApp('/')
     await screen.findByRole('button', { name: /Account menu/ })
     await new Promise((r) => setTimeout(r, 50))
-    expect(screen.queryByRole('dialog', { name: 'Search finds names and codes too' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Code review, with tasks' })).not.toBeInTheDocument()
   })
 
   it('does not open for someone who has seen it, or a later one', async () => {
@@ -73,11 +71,11 @@ describe("what's new", () => {
   it('takes them where to try it', async () => {
     const calls = fakeApi(member, {
       'GET /api/account/whats-new': () => ({ json: { seen: null } }),
-      'PUT /api/account/whats-new': () => ({ json: { seen: '8.13' } }),
+      'PUT /api/account/whats-new': () => ({ json: { seen: '8.14' } }),
     })
     renderApp('/')
-    const tour = await screen.findByRole('dialog', { name: 'Search finds names and codes too' })
-    await userEvent.click(within(tour).getByRole('button', { name: 'Open Wiki' }))
+    const tour = await screen.findByRole('dialog', { name: 'Code review, with tasks' })
+    await userEvent.click(within(tour).getByRole('button', { name: 'Open Code review' }))
     // The tour closes and is kept as seen.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/account/whats-new')).toBe(true)
