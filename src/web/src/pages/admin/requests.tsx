@@ -3,7 +3,8 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CircleCheck, CircleStop, CircleX, Clock, Download, FileText, LoaderCircle, ScanSearch, Tag } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, lazy, Suspense } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { ModelUse } from '@/components/app/model-use'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
 import { Segmented } from '@/components/app/segmented'
@@ -105,7 +106,19 @@ export function RequestLogPage() {
   const search = { ...filters.values, source: filters.values.source as Source, state: filters.values.state as State | 'all' }
   const setSearch = (next: Partial<typeof search>) => filters.set(next)
   const [form, setForm] = useState({ q: search.q, person: search.person, model: search.model, tool: search.tool })
-  const [view, setView] = useState('log')
+  // The tab, in the address too: a link opens it.
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') ?? 'log'
+  const setView = (next: string) => {
+    // Model use has the person and the model in the address too: what it changed is in the log's form.
+    setForm({ q: search.q, person: search.person, model: search.model, tool: search.tool })
+    setParams((p) => {
+      const to = new URLSearchParams(p)
+      if (next === 'log') to.delete('view')
+      else to.set('view', next)
+      return to
+    })
+  }
   const [writing, setWriting] = useState(false)
   // One prompt to read against the lines: its person's whole log, or the filtered lines.
   const [focus, setFocus] = useState<{ text: string; person: string | null } | null>(null)
@@ -114,6 +127,8 @@ export function RequestLogPage() {
   const time = useTimeWindow({ from: allTime.from, to: 'now' })
   const log = useInfiniteQuery({
     queryKey: ['admin', 'requests', search, time.key],
+    // Read (and audited) only where it is shown.
+    enabled: view === 'log',
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const p = time.query()
@@ -146,9 +161,16 @@ export function RequestLogPage() {
       <Tabs value={view} onValueChange={setView}>
         <TabsList className="mb-4">
           <TabsTrigger value="log">Log</TabsTrigger>
+          <TabsTrigger value="model-use">Model use</TabsTrigger>
           <TabsTrigger value="numbers">Numbers</TabsTrigger>
           <TabsTrigger value="report">Report</TabsTrigger>
         </TabsList>
+        <TabsContent value="model-use">
+          <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
+            Every request to a model and what it was for: a chat, an agent, an automation, a review, Code Arena, an API key. Numbers and links, never what was asked or answered; kept as long as the ledger is.
+          </p>
+          <ModelUse path="/api/admin/requests/model-use" names="/api/admin/requests/model-use/names" people label="Model use" />
+        </TabsContent>
         <TabsContent value="numbers">
           <PromptNumbers filters={{ person: search.person, model: search.model, source: search.source, verdict: search.verdict, run: search.run }} query={time.query()} />
         </TabsContent>

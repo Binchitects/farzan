@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, MessageSquarePlus, MessagesSquare, Plus, Trash2, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ModelUse } from '@/components/app/model-use'
 import { QueryError } from '@/components/app/query-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,10 +15,12 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { formatValue } from '@/lib/format'
 import { skillsQuery } from '@/lib/skills'
+import { cn } from '@/lib/utils'
 import { assistantQuery, configQuery, uploadFile } from './api'
 import { AssistantIcon, AssistantLook, ReachLabel } from './assistant-icon'
 import { AssistantSharing } from './assistant-sharing'
@@ -44,6 +47,7 @@ export function AssistantView({ assistantId, onOpenList, onNewChat }: { assistan
   const config = useQuery(configQuery)
   const [instructions, setInstructions] = useState<string | null>(null)
   const [uploading, setUploading] = useState(0)
+  const [params, setParams] = useSearchParams()
   const picker = useRef<HTMLInputElement>(null)
   const changed = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['assistants'] }), queryClient.invalidateQueries({ queryKey: ['chat', 'list'] })])
   const save = useMutation({
@@ -98,9 +102,10 @@ export function AssistantView({ assistantId, onOpenList, onNewChat }: { assistan
     )
   }
   const a = assistant.data
+  const history = params.get('tab') === 'history'
   return (
     <div className="min-h-0 overflow-y-auto">
-      <div className="mx-auto grid max-w-3xl gap-4 px-4 py-6">
+      <div className={cn('mx-auto grid gap-4 px-4 py-6', history ? 'max-w-6xl' : 'max-w-3xl')}>
         <div className="flex items-start gap-3">
           <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={onOpenList} aria-label="Chats">
             <MessagesSquare />
@@ -132,6 +137,17 @@ export function AssistantView({ assistantId, onOpenList, onNewChat }: { assistan
           <MessageSquarePlus /> Start a chat
         </Button>
 
+        <Tabs value={history ? 'history' : 'assistant'} onValueChange={(v) => setParams(v === 'history' ? { tab: v } : {})}>
+          <TabsList>
+            <TabsTrigger value="assistant">Assistant</TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
+          </TabsList>
+          <TabsContent value="history">
+            <p className="mb-4 text-sm text-muted-foreground">Each request its chats made to a model: when, which model, its tokens, what it cost and how it went.</p>
+            <ModelUse path={`/api/assistants/${assistantId}/history`} one label="History" />
+          </TabsContent>
+          {/* Kept while the history is open: what was being changed is not lost. */}
+          <TabsContent value="assistant" forceMount className="grid gap-4 data-[state=inactive]:hidden">
         {a && (a.canEdit ? <Settings key={a.updatedAt} a={a} config={config.data} saving={save.isPending} onSave={(body) => save.mutate(body)} /> : <About a={a} config={config.data} />)}
 
         <Card aria-label="Instructions">
@@ -253,6 +269,8 @@ export function AssistantView({ assistantId, onOpenList, onNewChat }: { assistan
             <Trash2 /> Remove assistant
           </Button>
         )}
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )

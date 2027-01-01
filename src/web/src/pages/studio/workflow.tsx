@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, ExternalLink, Play, Save, Settings2, Square, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { ModelUse } from '@/components/app/model-use'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Segmented } from '@/components/app/segmented'
 import { Alert } from '@/components/ui/alert'
@@ -198,6 +199,7 @@ function Editor({ workflow }: { workflow: Workflow }) {
         <TabsList>
           <TabsTrigger value="flow">Flow</TabsTrigger>
           <TabsTrigger value="runs">Runs</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="flow">
           <div className="grid gap-4 lg:grid-cols-[1fr_24rem]">
@@ -254,6 +256,10 @@ function Editor({ workflow }: { workflow: Workflow }) {
           ) : (
             <RunsList id={current.id} onOpen={(r) => setParams({ run: r })} />
           )}
+        </TabsContent>
+        <TabsContent value="history">
+          <p className="mb-4 text-sm text-muted-foreground">Each request its runs made to a model: when, which model, its tokens, what it cost and how it went.</p>
+          <ModelUse path={`/api/studio/${current.id}/history`} one label="History" />
         </TabsContent>
       </Tabs>
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>

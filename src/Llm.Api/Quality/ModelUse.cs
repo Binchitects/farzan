@@ -55,7 +55,8 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
 
     public sealed record Totals(int Requests, int Failed, long PromptTokens, long CompletionTokens, decimal Cost, IReadOnlyList<KindUse> Kinds);
 
-    public sealed record Result(IReadOnlyList<Row> Items, string? Next, Totals? Totals);
+    /// <param name="Blind">Requests of the viewer's own comparisons they have not voted on yet, left out of everything here: their model or cost would tell which answer is whose.</param>
+    public sealed record Result(IReadOnlyList<Row> Items, string? Next, Totals? Totals, int Blind);
 
     /// <summary>The app's own rows of a person: by their account, or by their email for a line written before accounts were kept in it.</summary>
     public static IQueryable<GatewayRequest> Of(IQueryable<GatewayRequest> rows, AppUser person)
@@ -83,6 +84,15 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
         var end = filter.To ?? clock.GetUtcNow().AddMinutes(1);
         var start = filter.From ?? end - Usual;
         rows = rows.AsNoTracking().Where(r => r.StartedAt >= start && r.StartedAt < end);
+        // Counted before the filters: a filter by model must not tell it either.
+        var me = viewer.Id;
+        var unvoted = db.ArenaMatches.Where(m => m.UserId == me && m.Vote == null && m.ConversationId != null);
+        var blind = 0;
+        if (await unvoted.AnyAsync(ct))
+        {
+            blind = await rows.CountAsync(r => r.UserId == me && unvoted.Any(m => m.ConversationId.ToString() == r.SourceRef && m.CreatedAt <= r.StartedAt), ct);
+            rows = rows.Where(r => r.UserId != me || !unvoted.Any(m => m.ConversationId.ToString() == r.SourceRef && m.CreatedAt <= r.StartedAt));
+        }
         if (SourceKinds.Find(filter.Kind) is { } kind)
         {
             rows = rows.Where(r => r.SourceKind == kind);
@@ -114,7 +124,7 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
                 r.SourceKind != SourceKind.ApiKey || r.SourceRef.Length > 0 || r.SourceName.Length > 0, r.Call, r.Surface, r.Model, r.FallbackFrom, r.PromptTokens, r.CachedTokens,
                 r.CompletionTokens, r.UsageEstimated, r.Cost, r.DurationMs, r.FirstTokenAt is { } first ? (int)Math.Max(0, (first - r.StartedAt).TotalMilliseconds) : null, r.Status,
                 r.HttpStatus, r.Refusal, links.GetValueOrDefault(r.Id)))],
-            more ? $"{found[^1].StartedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)}_{found[^1].Id:N}" : null, string.IsNullOrEmpty(filter.Before) ? await TotalsAsync(rows, ct) : null);
+            more ? $"{found[^1].StartedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)}_{found[^1].Id:N}" : null, string.IsNullOrEmpty(filter.Before) ? await TotalsAsync(rows, ct) : null, blind);
     }
 
     /// <summary>What these rows come to, and by kind, the dearest first (then the busiest).</summary>

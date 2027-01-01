@@ -114,4 +114,12 @@ public sealed partial class ModelSourceGuardTests
             Assert.False(method.IsOptional, $"{method.Member.Name} must be told its source");
         }
     }
+
+    /// <summary>The pages say each kind in words: a new one is added to their list too.</summary>
+    [Fact]
+    public void Every_kind_and_status_has_its_words_on_the_pages()
+    {
+        var page = File.ReadAllText(Path.Combine(Root(), "src/web/src/lib/model-use.ts"));
+        Assert.All(Llm.Core.Gateway.SourceKinds.All.Concat(Llm.Api.Quality.ModelUse.Statuses), word => Assert.Matches($@"[\s{{]'?{Regex.Escape(word)}'?: '[A-Z]", page));
+    }
 }

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Coins, Database, DatabaseZap, Hash, MessageSquareText } from 'lucide-react'
 import { useOutletContext } from 'react-router'
+import { ModelUse } from '@/components/app/model-use'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
 import { Stat, StatGrid } from '@/components/app/stat'
@@ -55,10 +56,10 @@ interface Mine {
   intervalMs: number
   totals: { requests: number; inputMiss: number; inputHit: number; output: number; cost: number }
   series: { name: string; points: (number | null)[][] }[]
-  models: ModelUse[]
+  models: ModelTotal[]
 }
 
-interface ModelUse {
+interface ModelTotal {
   model: string
   requests: number
   tokens: number
@@ -66,7 +67,7 @@ interface ModelUse {
 }
 
 const right = { className: 'text-right tabular-nums' }
-const modelColumns: ColumnDef<ModelUse>[] = [
+const modelColumns: ColumnDef<ModelTotal>[] = [
   { id: 'model', header: 'Model', accessorKey: 'model', cell: ({ row }) => <span className="font-medium">{row.original.model}</span> },
   { id: 'requests', header: 'Requests', accessorKey: 'requests', meta: right, cell: ({ row }) => formatValue(row.original.requests) },
   { id: 'tokens', header: 'Tokens', accessorKey: 'tokens', meta: right, cell: ({ row }) => formatValue(row.original.tokens) },
@@ -147,11 +148,22 @@ function MyUsage() {
         <CardHeader>
           <CardTitle>Your prompts</CardTitle>
           <CardDescription>
-            Each answer in your chats (its tool calls and sub-agents included) and each request of your API keys, with its tokens and what it cost at the prices when it ran.
+            Each answer in your chats (its tool calls and sub-agents included) and each request of your API keys, with its tokens and what it cost at the prices when it ran. Model use has every request made for you, and what each was for.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <PromptList time={time} />
+          <Tabs defaultValue="prompts">
+            <TabsList>
+              <TabsTrigger value="prompts">By prompt</TabsTrigger>
+              <TabsTrigger value="model-use">Model use</TabsTrigger>
+            </TabsList>
+            <TabsContent value="prompts">
+              <PromptList time={time} />
+            </TabsContent>
+            <TabsContent value="model-use">
+              <ModelUse path="/api/usage/model-use" label="Model use" />
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
     </div>

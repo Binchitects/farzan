@@ -30,7 +30,6 @@ public static class ModelUseEndpoints
     public static void MapModelUse(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/usage/model-use", MineAsync).PersonOnly();
-        app.MapGet("/api/usage/model-use/kinds", () => Results.Ok(SourceKinds.All)).PersonOnly();
     }
 
     private static async Task<IResult> ReviewAsync([AsParameters] ModelUse.Filter filter, string? person, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, ModelUse use,
@@ -90,7 +89,7 @@ public static class ModelUseEndpoints
         {
             await AuditAsync(audit, null, $"history of {what}", filter, found.Items.Count);
         }
-        return Results.Ok(new { found.Items, found.Next, found.Totals, everyone });
+        return Results.Ok(new { found.Items, found.Next, found.Totals, found.Blind, everyone });
     }
 
     private static Task AuditAsync(Audit audit, string? person, string what, ModelUse.Filter f, int shown) =>

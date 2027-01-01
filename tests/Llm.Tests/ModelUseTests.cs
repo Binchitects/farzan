@@ -256,6 +256,35 @@ public sealed class ModelUseTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_comparison_not_voted_on_yet_stays_blind_to_its_person_whatever_they_filter_by()
+    {
+        await using var f = NewApp();
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        var ana = await PersonAsync(admin, f);
+        var chat = new Conversation { UserId = ana.Id, Model = "Qwen3.8-Flash-Next" };
+        await AddAsync(f, chat);
+        var match = new ArenaMatch { UserId = ana.Id, ConversationId = chat.Id, ModelA = "left-model", ModelB = "right-model", CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-2) };
+        var (before, a) = (Line(ana, SourceKind.Chat, chat.Id.ToString()), Line(ana, SourceKind.Chat, chat.Id.ToString(), at: DateTimeOffset.UtcNow.AddMinutes(-1)));
+        (a.Model, a.Cost) = ("left-model", 7);
+        await AddAsync(f, match, before, a);
+
+        foreach (var q in new[] { "", "?model=left-model", "?model=right-model" })
+        {
+            var body = await ReadAsync(ana.Browser, "/api/usage/model-use" + q);
+            Assert.DoesNotContain("left-model", body, StringComparison.Ordinal);
+            var found = JsonDocument.Parse(body).RootElement;
+            Assert.Equal((q.Length == 0 ? 1 : 0, 0m, 1), (found.GetProperty("items").GetArrayLength(), found.GetProperty("totals").GetProperty("cost").GetDecimal(), found.GetProperty("blind").GetInt32()));
+        }
+        // Anyone else who may see it, sees it; and so does the person once they vote.
+        Assert.Single(await RowsAsync(admin, "/api/admin/requests/model-use?model=left-model"));
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().ArenaMatches.ExecuteUpdateAsync(s => s.SetProperty(m => m.Vote, "a"));
+        }
+        Assert.Single(await RowsAsync(ana.Browser, "/api/usage/model-use?model=left-model"));
+    }
+
+    [Fact]
     public async Task Nobodys_words_no_key_and_no_secret_is_ever_in_it()
     {
         await using var f = NewApp();
