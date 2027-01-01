@@ -1,6 +1,6 @@
 # Compacting memories and skills, and the company's memory (8.14, items 5 and 6)
 
-Asked 2027-01-01. The API below is agreed with Code Arena, whose client is written against it. Status: design, before code.
+Asked 2027-01-01. The API below is agreed with Code Arena, whose client is written against it. Status: built.
 
 ## Rules both parts keep
 
@@ -101,11 +101,13 @@ A hit is `422 {blocked:"secret", why}` naming the kind, never the secret; nothin
 
 Ids are short (12 characters), so that nine fit in Code Arena's `X-Arena-Memory` header of 128. The ledger keeps them in
 `gateway.requests.source_memories` (`text[]`, not null, default `{}`), from the header and from the chat's own answers:
-only ids of approved items. Model use shows ids, never words. In the chat, the tool `company_memory` (off in rooms) searches
+only ids of approved items. Model use shows ids, never words. In the chat, the tool `company-memory` (off in rooms) searches
 approved items the asker may read, and the answer lists those it was given. It can propose one where the person lets agents.
 
 ### Kept and erased
 
 Approved ones go after `KeepDays` (0: never), undecided and rejected ones after `UndecidedDays` (90); not for a person on
-legal hold. A person's export has theirs; an admin's export leaves out the private ones. When a person is deleted or erased,
+legal hold. A person's export has theirs; an admin's export leaves out the private ones, and what
+memory said in the person's chats. So do a shared chat, its fork and the request log's detail. Programs (`run_code`) cannot call
+the tool: what an answer was given is always listed. When a person is deleted or erased,
 what is not approved goes; what is approved stays without their name, and the certificate says so.

@@ -878,7 +878,7 @@ public sealed class ChatToolsTests(AppFixture app)
         Assert.DoesNotContain("calculate", FunctionsSentFor(email));
         // A program that names it all the same gets nothing from it.
         Assert.DoesNotContain("companyMemories", events.Select(e => e.GetRawText()).Aggregate(string.Concat), StringComparison.Ordinal);
-        Assert.Contains("search_company_memory", Event(events, "tool_result").GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Contains("There is no function search_company_memory to call from code", Event(events, "tool_result").GetProperty("text").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
