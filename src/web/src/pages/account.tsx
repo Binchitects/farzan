@@ -41,6 +41,7 @@ import { CodeHosts } from './account-code-hosts'
 import { PoliciesToRead } from './account-policies'
 import { WeeklyPulse, YourSkills } from './account-skills'
 import { VoiceSection } from './account-voice'
+import { YourCodeMetrics } from './code-metrics'
 
 export function AccountPage() {
   const me = useOutletContext<Me>()
@@ -64,6 +65,7 @@ export function AccountPage() {
         </div>
         <div className="grid content-start gap-6">
           <YourSkills />
+          <YourCodeMetrics />
           <Connections />
           <CodeHosts />
           <PushDevices />

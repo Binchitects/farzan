@@ -31,7 +31,7 @@ const view = { weeks: ['2026-11-30', '2026-11-23'], groups: [], domains, card, h
 
 describe('scorecard', () => {
   it('shows the score, what forces it off track, what to do, and what was not measured', async () => {
-    fakeApi(admin, { 'GET /api/admin/scorecard': () => ({ json: view }) })
+    fakeApi(admin, { 'GET /api/admin/scorecard': () => ({ json: view }), 'GET /api/arena/people/metrics': () => ({ status: 403, json: { error: 'Change reports are turned off here.' } }) })
     renderApp('/admin/scorecard')
     expect(await screen.findByLabelText('Score')).toHaveTextContent('68')
     expect(screen.getByRole('alert')).toHaveTextContent('Critical incident: A leaked key')

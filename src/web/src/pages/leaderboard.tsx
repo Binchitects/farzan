@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
 import { EyeOff, Scale, Trophy } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useOutletContext } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { TimeWindow } from '@/components/app/time-window'
@@ -10,11 +10,12 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { DataTable, type ColumnDef } from '@/components/ui/data-table'
 import { EmptyState } from '@/components/ui/empty-state'
-import { api, ApiError } from '@/lib/api'
+import { api, ApiError, holds, type Me } from '@/lib/api'
 import { formatValue } from '@/lib/format'
 import { allTime, reportPresets } from '@/lib/time'
 import { useTimeWindow } from '@/lib/use-time-window'
 import { weekText } from '@/pages/admin/scorecard-api'
+import { PeopleByCode } from '@/pages/code-metrics'
 
 /** A model's place: its Elo rating and its votes ("ties" counts tie and both bad; "bad" the second alone). */
 export interface Standing {
@@ -81,6 +82,7 @@ export function LeaderboardTable({ board, label }: { board: Board; label: string
 
 /** The company's models on its own questions: the arena's votes, for everyone unless an admin keeps it to the admins. */
 export function LeaderboardPage() {
+  const me = useOutletContext<Me>()
   // The votes cast in a window, in the address; every vote until one is chosen.
   const time = useTimeWindow({ from: allTime.from, to: 'now' })
   const q = useQuery({
@@ -125,6 +127,7 @@ export function LeaderboardPage() {
           </Card>
         ))}
       {!hidden && <People />}
+      {holds(me, 'reviews.admin') && <PeopleByCode />}
     </>
   )
 }

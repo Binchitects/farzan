@@ -442,6 +442,7 @@ export const topics = {
       { name: 'Models by rating', text: 'Each model\'s rating, wins, losses, ties and win rate.' },
       { name: 'Compare', text: 'How votes are cast: **Compare** in the chat\'s message box sends a question to two models, their names hidden until you vote.' },
       { name: 'People by skills', text: 'Each person\'s score, level and strongest skill, from the kinds of work they did in Arena and on how many days. **Your account → Your skills** says how yours is worked out. It is not a judgement of anyone\'s work.' },
+      { name: 'People by their code', text: 'For reviews admins: programming, knowledge, languages, the parts each works in and days with Code Arena, from change reports. Open a name for what each number rests on. It is a model\'s judgement of changes, to find whom to ask, not to rate anyone.' },
     ],
     tasks: [{ title: 'Cast a vote', steps: ['Open the chat and press **Compare**.', 'Send a question and read both answers.', 'Vote for the better one, a tie, or both bad. The names show after your vote.'] }],
     manual: { doc: 'chat', section: 'what-it-does' },
@@ -469,6 +470,7 @@ export const topics = {
     about: 'Your profile, skills, API key, answers, memory, sign-in security and appearance.',
     parts: [
       { name: 'Your skills', text: 'What is counted, then your score and level, each skill, what moved since last week, your history, and what would move each skill next.' },
+      { name: 'Your code metrics', text: 'What change reports say of your changes, over 30 days, 90 days or a year, each number with what it rests on, and the switch that turns it off: the numbers go at once, and reports show no judgement of your changes.' },
       { name: 'This week\'s pulse', text: 'Two questions, 1 to 5. Only totals are shown, and only when at least 3 people answered. You need not answer.' },
       { name: 'API key', text: 'Your key for your tools. **New key** replaces it (five an hour at most); the old one stops working at once. **Rate limits**: the requests and tokens it may use a minute, what it used in the last one, and what the gateway refused in the last day (HTTP 429: wait as long as its Retry-After says).' },
       { name: 'Answers', text: 'How long answers are, in every chat: Short, Normal or Thorough.' },
@@ -998,6 +1000,7 @@ export const topics = {
       { name: 'The score', text: 'A domain is the weighted average of its numbers that were measured; the whole is the average of the domains. What is missing is left out, never counted as zero, and the page says how much was measured. A critical incident or a failed critical guardrail test marks it off track whatever the numbers say.' },
       { name: 'Filters', text: 'The week (or this week so far, which is not kept), the whole company or a scored group, and one domain.' },
       { name: 'What to do', text: 'The numbers behind their target, worst first, with what usually helps.' },
+      { name: 'Who knows the code', text: 'For reviews admins: each area, language and part of a repository with the people whose changes show it, from change reports. What one person alone holds comes first. It moves no score.' },
       { name: 'Settings', text: 'Floors, targets and weights; KPIs of your own; numbers Arena cannot measure, typed or imported; the bands, the groups scored, and the rules of people\'s skills. For who may manage the scorecard.' },
     ],
     tasks: [{ title: 'Add a number of your own', steps: ['Open **Settings** and press **Add a KPI of your own**.', 'Give its name, domain, floor and target.', 'Each week, type its number under **Numbers Arena cannot measure**, or import a file of them.'] }],

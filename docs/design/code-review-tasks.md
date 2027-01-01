@@ -70,6 +70,12 @@ review evidence and Code Arena usage, each number with its evidence, a time wind
 report's privacy rules. Stored as rows of `(person, metric, window, value, basis jsonb)`; shown on the existing
 leaderboard and scorecard.
 
+As built: `person_metrics` (UserId, Metric, Window in days, Value, Basis jsonb, At), worked out by plain code (`MetricRules`)
+after each report that counts, when such a run is deleted, and daily. `MetricValue.Of` is the only way to make one, and
+makes none without a basis. Others' metrics are for reviews admins even where reports are opened to reviewers, because they
+name parts of repositories. The opt-out is `AspNetUsers.CodeMetricsOffAt`: it also hides the judgements in old reports.
+Nobody is ranked: people are listed by name.
+
 ## Unproven at design time
 
 Code Arena's marker for its commits; the time estimate's accuracy; the quality rubric's agreement with humans.

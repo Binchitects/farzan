@@ -1608,6 +1608,9 @@ and says who changed what. It is about people, so it has its own rules.
   **Settings → Code review → Who may run change reports**. Every run, reading
   and export is audited, as `code-review.start`, `code-review.report.write`,
   `code-review.report.read` and `code-review.export`.
+- **Metrics.** Reports that reviews admins ran feed people's
+  [code metrics](scorecard.md#code-metrics). Anyone can turn theirs off in Your
+  account: reports, older ones too, then show no judgement of their changes.
 - **People's rights.** Someone whose processing is restricted is left out, in
   reports made before too. A person's own part is in their data export, and is
   erased with their account.

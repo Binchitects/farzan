@@ -147,9 +147,54 @@ The rules reward different work on different days, not volume:
 An admin can change these numbers, the levels, and which skills count.
 
 **What a score is not.** It counts use of Arena, not the quality of anyone's
-work. Someone who does their job well elsewhere scores low. Do not use it
-alone to judge a person.
+work (the code metrics below are about changes, and are apart from it).
+Someone who does their job well elsewhere scores low. Do not use it alone to
+judge a person.
 
 Each week's skills are kept. If processing of your data is restricted, you are
 not scored or listed. A data request's erasure removes your weeks and pulse
 answers.
+
+## Code metrics
+
+Reviews admins see, on the **Leaderboard** (People by their code) and on
+**Admin → Scorecard** (Who knows the code), what each person's changes show.
+They are made from the change reports that reviews admins ran
+([Change reports](chat.md#change-reports)), from the reviews and fixes people
+ask Arena for, and from the use of Code Arena. They move no KPI and no score
+above.
+
+| Metric | Value | From |
+| --- | --- | --- |
+| Programming | 1 to 5 | a model's judgements of their changes: the mean of correctness, tests, size and clarity. None under 3 commits |
+| Knowledge of an area | 1 to 5 | what a model saw the changes show, from a fixed list of areas. None under 2 commits |
+| Language | commits | their commits that change files of it, generated files left out |
+| Part of a repository | commits | their commits in it |
+| With tests | % | of their commits that change code, those that change tests too. None under 3 commits |
+| Reviews run, fixes opened | a count | what they asked Arena for |
+| Code Arena | days | days with an answer to Code Arena in the ledger |
+
+- **Every number has its basis**: in words, the commits and the judgements it
+  rests on. Where there is too little, there is no number, not a zero.
+- **Windows** are 30 days, 90 days and a year up to now, worked out again once
+  a day and as each report ends. A judgement counts in a window only when all
+  its commits are in it. A commit in two reports counts once, and the newer
+  judgement of it stands. Deleting a run takes its evidence back.
+- **Who sees them.** Reviews admins, each reading in the audit log
+  (`code-review.metrics.read`), even where change reports are opened to all
+  reviewers: the metrics name parts of repositories that a reader may not have
+  access to. Everyone sees their own under **Your account → Your code
+  metrics**. While change reports are off, there are none.
+- **Turning them off.** Each person can, in the same place. Their numbers go at
+  once, and change reports, older ones too, show no judgement of their changes.
+  What they committed stays in the reports, as in the repository. Audited as
+  `code-review.metrics.opt_out` and `code-review.metrics.opt_in`.
+- **People's rights.** Who is restricted or disabled is not measured. The
+  metrics are in a person's data export and are erased with them.
+
+**What they are not.** Programming and knowledge are a model's judgement of
+some changes. Nobody has compared them with what experienced reviewers say, a
+commit's author is whoever its address says, and work that leaves no commit does
+not show. Use them to find whom to ask and what only one person knows. Do not
+decide about anyone's pay, tasks or job on them, and check what your law and
+your works council require before you turn change reports on.
