@@ -47,6 +47,7 @@ A job directory is written as in/.tmp-<id> and renamed, so it is whole when
 seen; results the same way.
 """
 
+import base64
 import glob
 import hmac
 import http.server
@@ -593,7 +594,7 @@ class HttpRelay:
                         return self.refuse(429, f"A run makes at most {MOST_REQUESTS} requests.")
                 if said is None or not isinstance(said.get("status"), int):
                     return self.refuse(502, "The app did not answer this request.")
-                return self.say(said["status"], {str(k): str(v) for k, v in (said.get("headers") or {}).items()}, str(said.get("body") or "").encode("utf-8"))
+                return self.say(said["status"], {str(k): str(v) for k, v in (said.get("headers") or {}).items()}, base64.b64decode(said["body64"]) if said.get("body64") else str(said.get("body") or "").encode("utf-8"))
 
             do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_CONNECT = do_OPTIONS = relay
 
