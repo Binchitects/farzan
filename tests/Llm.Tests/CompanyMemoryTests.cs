@@ -107,6 +107,15 @@ public sealed class CompanyMemoryTests(AppFixture app)
 
     private static async Task<List<string>> TextsAsync(Who who, string query = "") => [.. (await ListAsync(who, query)).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("text").GetString()!)];
 
+    /// <summary>What stands in the place of what memory said, for anyone but its person.</summary>
+    private const string PrivateMark = "s memory: not shown to others";
+
+    private static async Task<string> OkAsync(HttpResponseMessage res)
+    {
+        await StatusAssert.Is(HttpStatusCode.OK, res);
+        return await res.Content.ReadAsStringAsync();
+    }
+
     private static async Task RefusedAsync(string blocked, HttpResponseMessage res)
     {
         await StatusAssert.Is(HttpStatusCode.UnprocessableEntity, res);
@@ -442,26 +451,31 @@ public sealed class CompanyMemoryTests(AppFixture app)
         var no = await SharedAsync(ana, "Narwhal builds, rejected.");
         await w.Admin.PostAsync($"{Admin}/{no}/reject", new { version = 1 });
         await ApprovedAsync(w, ana, "Everyone reads of builds here.");
-        var chat = (await AskAsync(ana, """What of builds? [call search_company_memory {"query":"builds"}]"""))[0];
-        await GatewayAsync(w, ana, "hello", back);
+        var (chat, told) = await AskAsync(ana, """What of builds? [call search_company_memory {"query":"builds"}]""") is [var c, var e] ? (c, e) : default;
+        // What her own memory said is in the chat too: looked up by the model, and read by an answer.
+        told += (await AskAsync(ana, """And of mine? [call recall {"query":"my own memory of builds"}]""", Guid.Parse(chat)))[1];
+        Assert.Contains("Zebrafinch", told, StringComparison.Ordinal);
+        await DbAsync(w, db => db.ChatMessages.Where(m => m.ConversationId == Guid.Parse(chat) && m.Role == "assistant" && m.DetailsJson == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.DetailsJson, """{"memories":[{"id":"1","text":"Zebrafinch, as an answer read it","kind":"fact","scope":"person"}]}""")));
+        await StatusAssert.Is(HttpStatusCode.OK, await GatewayAsync(w, ana, "hello", back));
         await w.App.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
 
         // She sees them all.
         var own = (await ListAsync(ana, "?mine=1")).GetRawText();
         Assert.All(new[] { "Quokka", "Axolotl", "Narwhal" }, x => Assert.Contains(x, own, StringComparison.Ordinal));
         var hers = await ZipAsync(await ana.Web.GetAsync("/api/account/export"));
-        Assert.Contains("Quokka", hers, StringComparison.Ordinal);
+        Assert.All(new[] { "Quokka", "Zebrafinch" }, x => Assert.Contains(x, hers, StringComparison.Ordinal));
 
         string[] allHers = ["Zebrafinch", "Quokka", "wombat", "Axolotl", "Narwhal", "pangolin"];
         // Ben, by every way there is.
         var bens = new List<string>();
         foreach (var path in new[] { Arena, $"{Arena}?mine=1", $"{Arena}?project={ana.Id}", $"{Arena}?since=2020-01-01", $"{Arena}/policy", "/api/code-arena/memories" })
         {
-            bens.Add(await (await ben.Key.GetAsync(new Uri(path, UriKind.Relative))).Content.ReadAsStringAsync());
+            bens.Add(await OkAsync(await ben.Key.GetAsync(new Uri(path, UriKind.Relative))));
         }
         foreach (var path in new[] { Mine, $"{Mine}/items", $"{Mine}/items?q=builds", $"{Mine}/items?q=quokka", $"{Mine}/items?q=wombat", "/api/account/memories", "/api/usage/model-use" })
         {
-            bens.Add(await (await ben.Web.GetAsync(path)).Content.ReadAsStringAsync());
+            bens.Add(await OkAsync(await ben.Web.GetAsync(path)));
         }
         foreach (var path in new[] { Admin, $"{Admin}?state=approved", $"{Admin}/policy" })
         {
@@ -477,20 +491,26 @@ public sealed class CompanyMemoryTests(AppFixture app)
         var admins = new List<string>();
         foreach (var path in new[] { Admin, $"{Admin}?state=approved", $"{Admin}?state=rejected" })
         {
-            admins.Add(await (await w.Admin.GetAsync(path)).Content.ReadAsStringAsync());
+            admins.Add(await OkAsync(await w.Admin.GetAsync(path)));
         }
         Assert.Contains("Axolotl", admins[0], StringComparison.Ordinal);
         await StatusAssert.Is(HttpStatusCode.BadRequest, await w.Admin.GetAsync($"{Admin}?state=private"));
         await StatusAssert.Is(HttpStatusCode.NotFound, await w.Admin.PostAsync($"{Admin}/{back}/approve", new { version = 2 }));
         await StatusAssert.Is(HttpStatusCode.NotFound, await DeleteAsync(w.Admin, $"{Admin}/{back}"));
         admins.Add(await ZipAsync(await w.Admin.GetAsync($"/api/admin/people/{ana.Id}/export")));
-        Assert.Contains("Axolotl", admins[^1], StringComparison.Ordinal);
-        var question = await DbAsync(w, db => db.ChatMessages.Where(m => m.ConversationId == Guid.Parse(chat) && m.Role == "user").Select(m => m.Id).SingleAsync());
+        // Her chats are in it, and what she proposed; not what memory said in them.
+        Assert.All(new[] { "Axolotl", "And of mine?", PrivateMark }, x => Assert.Contains(x, admins[^1], StringComparison.Ordinal));
+        var questions = await DbAsync(w, db => db.ChatMessages.Where(m => m.ConversationId == Guid.Parse(chat) && m.Role == "user").OrderBy(m => m.Sequence).Select(m => m.Id).ToListAsync());
         var logs = new List<string>();
-        foreach (var path in new[] { "/api/admin/requests/model-use", $"/api/admin/requests/chat/{question}", "/api/admin/audit?take=200", "/api/notifications", $"/api/admin/requests/run/{chat}" })
+        foreach (var path in new[] { "/api/admin/requests/model-use", $"/api/admin/requests/chat/{questions[1]}/detail", "/api/admin/audit?take=200", "/api/notifications", $"/api/admin/requests/runs/{chat}", $"/api/admin/requests/chat/{questions[0]}/detail" })
         {
-            logs.Add(await (await w.Admin.GetAsync(path)).Content.ReadAsStringAsync());
+            logs.Add(await OkAsync(await w.Admin.GetAsync(path)));
         }
+        // Each has what it is for, so there was something to look through.
+        Assert.Contains(ana.Name, logs[0], StringComparison.Ordinal);
+        Assert.All(new[] { "And of mine?", PrivateMark }, x => Assert.Contains(x, logs[1], StringComparison.Ordinal));
+        Assert.Contains("And of mine?", logs[4], StringComparison.Ordinal);
+        Assert.All(new[] { "What of builds?", PrivateMark }, x => Assert.Contains(x, logs[5], StringComparison.Ordinal));
         Assert.Contains("company-memory.withdraw", logs[2], StringComparison.Ordinal);
         Assert.All(new[] { "Zebrafinch", "Quokka", "wombat", "pangolin" }, x => Assert.DoesNotContain(x, string.Join('\n', [.. admins, .. logs]), StringComparison.OrdinalIgnoreCase));
         Assert.All(allHers, x => Assert.DoesNotContain(x, string.Join('\n', logs), StringComparison.OrdinalIgnoreCase));
@@ -514,9 +534,14 @@ public sealed class CompanyMemoryTests(AppFixture app)
         // Code Arena names what it gave: ids only, whole ones, of approved items.
         var waits = await SharedAsync(ana, "Not decided.");
         await StatusAssert.Is(HttpStatusCode.OK, await GatewayAsync(w, ben, "hello", $"{open}, {waits},madeupmadeup,<b>x</b>"));
+        // More than fit in 128 characters: the whole ids within them, never a piece of one.
+        var many = Enumerable.Range(0, 11).Select(i => $"many{i:00000000}").ToList();
+        await AddAsync(w, [.. many.Select(i => new CompanyMemory { Id = i, AuthorId = ana.Id, Text = i, State = CompanyMemory.Approved, ProposedAt = w.Clock.Now, UpdatedAt = w.Clock.Now, DecidedAt = w.Clock.Now })]);
+        await StatusAssert.Is(HttpStatusCode.OK, await GatewayAsync(w, ana, "hello", string.Join(',', many)));
         await w.App.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
         var rows = await DbAsync(w, db => db.GatewayRequests.AsNoTracking().OrderBy(r => r.StartedAt).ToListAsync());
-        Assert.Equal([open], rows.Single(r => r.KeyHash != null).SourceMemories);
+        Assert.Equal([open], rows.Single(r => r.KeyHash != null && r.UserId == ben.Id).SourceMemories);
+        Assert.Equal(many.Take(9), rows.Single(r => r.KeyHash != null && r.UserId == ana.Id).SourceMemories.Order());
         var answer = rows.Where(r => r.ConversationId == Guid.Parse(chat) && r.Tag is null).ToList();
         Assert.Empty(answer[0].SourceMemories);
         Assert.Equal([.. new[] { id, open }.Order()], answer[^1].SourceMemories.Order());

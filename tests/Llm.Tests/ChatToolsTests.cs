@@ -863,6 +863,25 @@ public sealed class ChatToolsTests(AppFixture app)
     }
 
     [Fact]
+    public async Task The_companys_memory_is_looked_up_directly_never_by_a_program_so_what_it_gave_is_known()
+    {
+        await using var sandbox = new FakeSandbox();
+        await using var f = NewApp(settings: new() { ["Sandbox:Dir"] = sandbox.Dir });
+        var admin = await new TestBrowser(f).SignedInAsync("admin", AppFixture.AdminPassword);
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.Http.PutAsJsonAsync(new Uri("/api/admin/company-memory/policy", UriKind.Relative), new { mode = "approval" }));
+        await StatusAssert.Is(HttpStatusCode.OK, await admin.Http.PutAsJsonAsync(new Uri("/api/admin/models/Qwen3.8-Flash-Next/tools", UriKind.Relative), new { mode = "code" }));
+        var (b, _, email) = await PersonAsync(f);
+        var id = await NewChatAsync(b, new { tools = new[] { "calculator", "company-memory" } });
+        var events = await SendAsync(b, id, "Look [call run_code {\"code\":\"# call search_company_memory {\\\"query\\\": \\\"builds\\\"}\"}]");
+        Assert.Contains("run_code", FunctionsSentFor(email));
+        Assert.Contains("search_company_memory", FunctionsSentFor(email));
+        Assert.DoesNotContain("calculate", FunctionsSentFor(email));
+        // A program that names it all the same gets nothing from it.
+        Assert.DoesNotContain("companyMemories", events.Select(e => e.GetRawText()).Aggregate(string.Concat), StringComparison.Ordinal);
+        Assert.Contains("search_company_memory", Event(events, "tool_result").GetProperty("text").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_picture_a_program_makes_reaches_the_person_and_is_charged_and_tools_that_act_in_the_page_stay_direct()
     {
         await using var sandbox = new FakeSandbox();

@@ -29,7 +29,7 @@ public sealed partial class CodeTool(SandboxClient sandbox, PythonTool files, Ap
     /// are shown there). Those that ask first are left out too.
     /// </summary>
     public static bool Callable(IChatTool tool) =>
-        !Lab.LabPack.Ids.Contains(tool.Id) && tool.Id is not (ToolId or "python" or ResearchTool.ToolId or VectorTool.ToolId or "agents" or "ask" or "canvas" or "memory" or Plans.PlansTool.ToolId or Browser.BrowserTool.ToolId)
+        !Lab.LabPack.Ids.Contains(tool.Id) && tool.Id is not (ToolId or "python" or ResearchTool.ToolId or VectorTool.ToolId or "agents" or "ask" or "canvas" or "memory" or Company.CompanyMemoryTool.ToolId or Plans.PlansTool.ToolId or Browser.BrowserTool.ToolId)
         && tool is not SandboxServerTool;
 
     /// <summary>Python's keywords: a name that is one gets a _ after it, as the arena module names it.</summary>

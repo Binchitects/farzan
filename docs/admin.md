@@ -1934,7 +1934,10 @@ eDiscovery: their profile, groups and preferences, assistants, workflows
 (never a webhook's address), every chat with every branch as JSON and the
 branch on screen as Markdown, and every file (the file itself and the text the
 model read). The chats they deleted under hold are in it, marked with
-`deletedAt`. Each export is audited (`person.export`). People download their own
+`deletedAt`. What their memory said in a chat (the memory tools' calls and
+results) is left out and marked so, as is what they took back from the
+company's memory: only their own export has it. Each export is audited
+(`person.export`). People download their own
 copy from Your account → **Your data** (`account.export`), without hidden chats.
 
 ### Storage

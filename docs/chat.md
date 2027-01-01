@@ -469,7 +469,8 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
     named for it in place of their definitions: the automatic choice for larger
     models), or both (`run_code` beside the tools). Who may have it at all is
     **Calling tools from code** under Admin → Tools. Questions to you, plans,
-    memory, the canvas and the browser are always called directly; a picture a
+    memory, the company's memory, the canvas and the browser are always called
+    directly; a picture a
     program makes comes to you under its card.
   - **Science lab** (off in new chats): exact mathematics checked by SymPy
     and units by Pint, in the sandbox: `math_compute` (simplify, expand,

@@ -120,6 +120,11 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         {
             var c = await Chats(user, hidden).SingleAsync(x => x.Id == id, ct);
             var messages = await db.ChatMessages.AsNoTracking().Where(m => m.ConversationId == id).OrderBy(m => m.Sequence).ToListAsync(ct);
+            if (hidden)
+            {
+                // An admin's export: what memory said in their chats is theirs alone. Their own export has it.
+                PrivateParts.Hide(messages);
+            }
             var stem = $"chats/{c.CreatedAt:yyyy-MM-dd}-{Safe(c.Title, 60)}-{c.Id.ToString("N")[..8]}";
             await JsonAsync(zip, stem + ".json", new
             {
@@ -164,7 +169,7 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         company-memory.json what they shared with the company's memory, and what became of it
         skills.json     their skills as worked out each week
         pulse.json      their answers to the weekly pulse
-        {(hidden ? "\nChats with a deletedAt were deleted by the person while on legal hold, and kept.\n" : "")}
+        {(hidden ? "\nChats with a deletedAt were deleted by the person while on legal hold, and kept.\nWhat their memory said in a chat is left out (marked), and the memories they shared and took back: their own export has them.\n" : "")}
         """;
 
     /// <summary>The branch on screen, for reading: questions, answers, and the tools that were used.</summary>
