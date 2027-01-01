@@ -28,9 +28,9 @@ public static class KeySource
     {
         string Said(string header, int most)
         {
-            var value = ModelSource.Clean(request.Headers[header].ToString(), most);
-            // A caller that put a key or a password in the wrong header: it is not kept.
-            return value.Length > 0 && Safeguards.Secrets.Find(value).Count > 0 ? "" : value;
+            var value = ModelSource.Clean(request.Headers[header].ToString(), 2000);
+            // A caller that put a key or a password in the wrong header: it is not kept, nor the part of it that would fit.
+            return value.Length > 0 && Safeguards.Secrets.Find(value).Count > 0 ? "" : ModelSource.Clean(value, most);
         }
         var kind = SourceKinds.Find(Said(SourceHeader, 40).ToLowerInvariant()) is { } named && Allowed.Contains(named) ? named : SourceKind.ApiKey;
         var (session, job) = (Said(SessionHeader, MostId), Said(JobHeader, MostId));

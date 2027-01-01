@@ -1,0 +1,54 @@
+# What ModelSourceGuardTests lets through. One entry a line: file | text its line holds | why.
+#
+# A line of the source that asks an engine's path with HTTP needs an entry, and so does one that books a request as Other or
+# Unknown. Ask a model through the gateway (GatewayChat, OneQuestion, ModelGateway) and no entry is needed. An entry that
+# matches nothing fails the test: take it out. Not in the ledger on purpose: count_tokens and the engines' /tokenize, which
+# count a text and run no model.
+
+# The gateway itself, and the calls past it that write their line with IDirectLedger.
+src/Llm.Api/Gateway/ModelGateway.cs | /chat/completions | The gateway: every request it sends has its line.
+src/Llm.Api/Gateway/ModelGateway.cs | path.StartsWith("/v1/" | The gateway's media requests: every one has its line.
+src/Llm.Api/Knowledge/Embedder.cs | /v1/embeddings | Writes its line itself (IDirectLedger).
+src/Llm.Api/Knowledge/Reranker.cs | /v1/rerank | Writes its line itself (IDirectLedger).
+src/Llm.Api/Load/LoadTargets.cs | /chat/completions | The load test past the gateway: writes a line for every question (IDirectLedger).
+
+# Pictures, video, sound and 3D made by our own servers: what is made is booked by its caller (SpendLog).
+src/Llm.Api/Media/SdServer.cs | /sdcpp/v1/ | Pictures and video: its callers book each with SpendLog.
+src/Llm.Api/Media/StudioServer.cs | /v1/cutout | Its caller books it with SpendLog (a media job).
+src/Llm.Api/Media/StudioServer.cs | /v1/speak" | Its callers book it with SpendLog (a media job, a story).
+src/Llm.Api/Media/StudioServer.cs | /v1/music | Its callers book it with SpendLog (a media job, a story).
+src/Llm.Api/Media/StudioServer.cs | /v1/3d" | Its caller books it with SpendLog (a media job).
+src/Llm.Api/Media/StudioServer.cs | /v1/3d/refine | Its caller books it with SpendLog (a media job).
+src/Llm.Api/Media/StudioServer.cs | /v1/3d/print | Mesh work on the CPU: no model is asked.
+src/Llm.Api/Media/StudioServer.cs | /v1/pixels | Picture work on the CPU: no model is asked.
+src/Llm.Api/Media/StudioServer.cs | /v1/unload | Frees memory: no model is asked.
+src/Llm.Api/Media/StudioServer.cs | /v1/segment | OPEN: the segmenter finds a drawing's parts and is not in the ledger yet; the work it is part of is.
+src/Llm.Api/Media/StudioServer.cs | /v1/speakers | OPEN: who spoke when in a meeting is not in the ledger yet; the meeting's transcription and minutes are.
+
+# The decision model.
+src/Llm.Api/Chat/Tools/LayaTool.cs | /v1/decide | OPEN: a decision model that writes no text and counts no tokens; its decisions are kept by the laya module, not in the ledger.
+
+# Lists, loads and statistics of engines: no model is asked.
+src/Llm.Api/Models/Provisioning.cs | /v1/models | Downloads and lists speech models.
+src/Llm.Api/Models/ModelDownloads.cs | /v1/models | Downloads a speech model.
+src/Llm.Api/Models/MediaModelEndpoints.cs | /v1/models | Lists the speech server's models.
+src/Llm.Api/Models/MediaControl.cs | /v1/models | Whether the picture or video server has loaded its model.
+src/Llm.Api/Models/HuggingFaceEndpoints.cs | /v1/registry | The speech server's catalogue.
+src/Llm.Api/Models/HuggingFaceEndpoints.cs | /v1/models | Lists the speech server's models.
+src/Llm.Api/Models/VllmBackend.cs | /v1/stats | An engine's numbers.
+src/Llm.Api/Chat/VoiceCatalog.cs | /v1/models | The voices and languages the speech server offers.
+src/Llm.Api/Operations/OperationsEndpoints.cs | /v1/models | Admin's check that the media servers answer.
+
+# Core Intel, a process of its own.
+src/CoreIntel/Platform/Gateway.cs | /v1/models | Lists the models a key may use, through Arena's gateway.
+src/CoreIntel/Platform/Gateway.cs | /v1/chat/completions | Through Arena's gateway with a key: the gateway writes its line.
+src/CoreIntel/Indexing/Embed.cs | /v1/embeddings | OPEN: Core Intel's own embeddings are not in the ledger yet.
+
+# Work that is none of the named kinds: the name says what it is.
+src/Llm.Api/Tags/TagSummaries.cs | "Tags and summaries" | A person's chat, project or prompt summarized and tagged for filing.
+src/Llm.Api/Code/Business/BusinessMap.cs | "Business map" | A project read for what the business does: no review, no run.
+src/Llm.Api/Decisions/DecisionLog.cs | "Decisions" | A conversation read for the decisions made in it.
+src/Llm.Api/Compliance/Questionnaires/Questionnaires.cs | "Questionnaires" | Answers suggested to a security questionnaire.
+src/Llm.Api/IncidentMemory/IncidentLog.cs | "Postmortem" | An incident's postmortem drafted.
+src/Llm.Api/Quality/RequestLogReports.cs | "Request log report" | An admin's report on the request log.
+src/Llm.Core/Gateway/ModelSource.cs | SourceKind.Unknown | How a line written before the kinds, or by a newer version, is read.

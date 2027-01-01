@@ -33,6 +33,7 @@ public static class RequestLogEndpoints
         g.MapRequestLogDetail();
         g.MapRequestLogReports();
         g.MapRequestLogAnalysis();
+        g.MapModelUseReview();
     }
 
     /// <summary>A file of a question (a picture, a document) or one its answer made (a picture, a file Python wrote), read at /files/SOURCE/ID.</summary>

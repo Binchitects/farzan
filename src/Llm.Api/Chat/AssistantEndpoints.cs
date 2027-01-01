@@ -45,6 +45,7 @@ public static class AssistantEndpoints
         g.MapGet("", ListAsync);
         g.MapPost("", CreateAsync).RequirePermission(Llm.Core.Access.Permissions.AssistantsCreate);
         g.MapGet("/{id:guid}", GetAsync);
+        g.MapGet("/{id:guid}/history", HistoryAsync);
         g.MapPatch("/{id:guid}", UpdateAsync);
         g.MapPut("/{id:guid}/sharing", ShareAsync).RequirePermission(Llm.Core.Access.Permissions.AssistantsShare);
         g.MapDelete("/{id:guid}", DeleteAsync);
@@ -68,6 +69,15 @@ public static class AssistantEndpoints
         return edit && !Assistants.MayEdit(a, me.Id, m)
             ? (null, AuthEndpoints.Problem(403, "not_editor", "Only its owner and the people they chose change this assistant."))
             : (a, null);
+    }
+
+    /// <summary>What its chats asked of models: the person's own, and everyone's for who holds requests.review.</summary>
+    private static async Task<IResult> HistoryAsync(Guid id, [AsParameters] Quality.ModelUse.Filter filter, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access,
+        Quality.ModelUse use, Audit audit, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        var (a, refused) = await FindAsync(db, id, me, await access.MembershipAsync(me, ct), edit: false, ct);
+        return refused ?? await Quality.ModelUseEndpoints.HistoryAsync(use.OfAgent(id), $"the assistant {a!.Name}", filter, me, use, access, audit, ct);
     }
 
     /// <summary>The gallery: every assistant the person may use, with how much it is used.</summary>

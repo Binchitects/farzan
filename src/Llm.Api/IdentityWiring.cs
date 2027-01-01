@@ -366,6 +366,7 @@ public static class IdentityWiring
         services.AddScoped<Chat.Tools.Browser.BrowserTool>();
         // Ask your data: one question to the model as a person (apps use it too), the databases admins connect, the boards' refresher.
         services.AddScoped<Chat.OneQuestion>();
+        services.AddScoped<Quality.ModelUse>();
         // The admin assistant: Arena's own API as the person (the app's pipeline, kept as it is built), its changes waiting for a yes.
         services.AddSingleton<AdminHelp.AppPipeline>();
         services.AddTransient<IStartupFilter, AdminHelp.AppPipeline.Filter>();
@@ -786,6 +787,7 @@ public static class IdentityWiring
         Pipelines.FeedEndpoints.MapFeeds(app);
         Quality.ProductFeedbackEndpoints.MapProductFeedback(app);
         Notifications.BroadcastEndpoints.MapBroadcasts(app);
+        Quality.ModelUseEndpoints.MapModelUse(app);
         Quality.RequestLogEndpoints.MapRequestLog(app);
         AdminHelp.AdminAssistant.MapAdminAssistant(app);
         Tags.TagEndpoints.MapTags(app);

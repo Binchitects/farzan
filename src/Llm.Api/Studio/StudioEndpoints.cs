@@ -47,6 +47,7 @@ public static class StudioEndpoints
         g.MapPost("/{id:guid}/secret", SecretAsync);
         g.MapPost("/{id:guid}/run", RunAsync);
         g.MapGet("/{id:guid}/runs", RunsAsync);
+        g.MapGet("/{id:guid}/history", HistoryAsync);
         g.MapGet("/runs/{runId:guid}", RunDetailAsync);
         g.MapPost("/runs/{runId:guid}/approve", ApproveAsync);
         g.MapPost("/runs/{runId:guid}/stop", StopAsync);
@@ -348,6 +349,16 @@ public static class StudioEndpoints
         }
         return Results.Ok(await db.WorkflowRuns.AsNoTracking().Where(r => r.WorkflowId == id).OrderByDescending(r => r.StartedAt).Take(100)
             .Select(r => new { r.Id, r.Trigger, r.Status, r.Error, r.StartedAt, r.FinishedAt, steps = db.WorkflowRunSteps.Count(s => s.RunId == r.Id) }).ToListAsync(ct));
+    }
+
+    /// <summary>What its runs asked of models, for its owner (each runs as them).</summary>
+    private static async Task<IResult> HistoryAsync(Guid id, [AsParameters] Quality.ModelUse.Filter filter, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access,
+        Quality.ModelUse use, Audit audit, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        return await db.Workflows.AsNoTracking().Where(w => w.Id == id && w.OwnerId == me.Id).Select(w => w.Name).SingleOrDefaultAsync(ct) is { } name
+            ? await Quality.ModelUseEndpoints.HistoryAsync(use.OfAutomation(id), $"the automation {name}", filter, me, use, access, audit, ct)
+            : Results.NotFound();
     }
 
     /// <summary>A run with its steps in the order they went: for its workflow's owner, and for whoever started it.</summary>
