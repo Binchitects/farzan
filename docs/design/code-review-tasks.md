@@ -88,3 +88,14 @@ A task has `Engine`: `quick` (single-shot, as above) or `agentic`.
   quick (to be measured on the security benchmark before it is advertised).
 
 Names kept as they are until Code Arena ships a version that knows new ones: `/api/code-arena/security` and the MCP tool names.
+
+### Code Arena headless contract as built (its docs/headless.md, unreleased 2026-12-31)
+
+`code-arena -p "" --job-file job.json --result-file out/result.json --output json -C WORKSPACE --benchmark`. Job keys (all optional,
+an unknown key exits 2): prompt, skills[], maxTokens, maxSeconds, maxTurns, maxCost, onlyTools[], model, mode. Exit 0 completed,
+3 needs_decision, 4 limit (max_turns|max_seconds|max_cost|max_tokens), 5 unfinished/blocked, 1 error. Result: findings[{path, line,
+cwe?, severity info|low|medium|high|critical, title, evidence, fix?}], checklist[{id,text,status todo|doing|blocked|done}],
+transcript[], tokens_used; written atomically, also on a time limit or signal (then checklist and transcript are empty).
+Farzan maps `info` to its lowest level and a missing CWE is a finding without one (the quick mode's "CWE known" check does not apply:
+an agentic finding without a CWE is kept but marked unclassified). The X-Arena-* source headers are not sent yet: until then the run's
+calls are tagged by the run's own key (per-run key id to run id), which Farzan owns.
