@@ -620,7 +620,7 @@ services:
   imagegen:
     <<: [*service, *gpu]
     profiles: [pictures]
-    image: ghcr.io/leejet/stable-diffusion.cpp:arena-dc3c26a20107
+    image: ghcr.io/leejet/stable-diffusion.cpp:arena-9e03f801d3a8
     container_name: imagegen
     user: "65534:65534"
     read_only: true
@@ -631,7 +631,7 @@ services:
   videogen:
     <<: [*service, *gpu]
     profiles: [video]
-    image: ghcr.io/leejet/stable-diffusion.cpp:arena-dc3c26a20107
+    image: ghcr.io/leejet/stable-diffusion.cpp:arena-9e03f801d3a8
     container_name: videogen
     user: "65534:65534"
     read_only: true

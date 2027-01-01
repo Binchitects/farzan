@@ -42,19 +42,19 @@ public static partial class MediaModelEndpoints
     private static readonly string[] Extensions = [".gguf", ".safetensors", ".ckpt", ".pth", ".pt", ".bin"];
 
     /// <summary>
-    /// sd-server's options (its --help, master-1202, 825c96f) an admin may add: not the ones the app sets from the model's files and
+    /// sd-server's options (its --help, master-1352, 400a530) an admin may add: not the ones the app sets from the model's files and
     /// settings, nor those that read or write other files, listen elsewhere, or reach other machines.
     /// </summary>
     public static readonly IReadOnlySet<string> ExtraOptions = new HashSet<string>(StringComparer.Ordinal)
     {
         "--attn-scale", "--batch-count", "--batched-cfg", "--cache-mode", "--cache-option", "--circular", "--circularx", "--circulary", "--clip-on-cpu",
         "--clip-skip", "--color", "--conditioning-cache-size", "--conv-direct", "--control-net-cpu", "--control-strength", "--diffusion-conv-direct", "--disable-image-metadata",
-        "--disable-prefetch", "--disable-segmented-compute", "--eager-load", "--eta", "--flash-attn", "--force-sdxl-vae-conv-scale", "--fps", "--height",
+        "--disable-prefetch", "--eager-load", "--eta", "--flash-attn", "--force-sdxl-vae-conv-scale", "--fps", "--height",
         
         "--high-noise-steps",
         "--hires", "--hires-denoising-strength", "--hires-height", "--hires-scale", "--hires-steps", "--hires-upscale-tile-size", "--hires-width",
         "--img-cfg-scale", "--linear-scale", "--linear-type", "--log-level", "--lora-apply-mode", "--max-ram", "--mmap", "--moe-boundary", "--negative-prompt",
-        "--prediction", "--rng", "--sage-attn", "--sampler-rng", "--scm-policy", "--seed", "--sigmas", 
+        "--prediction", "--rng", "--sage-attn", "--sampler-rng", "--scm-policy", "--seed", "--segmented-compute", "--sigmas", 
         "--split-mode", "--strength", "--taesd-preview-only", "--temporal-tiling", "--threads", "--type",
         "--upscale-repeats", "--upscale-tile-size", "--vace-strength", "--vae-conv-direct", "--vae-format", "--vae-relative-tile-size",
         "--vae-tile-overlap", "--vae-tile-size", "--verbose", "--video-frames", "--weight-residency-ttl", "--width",

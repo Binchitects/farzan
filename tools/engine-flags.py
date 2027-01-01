@@ -35,7 +35,7 @@ ENGINES = {
     "strata": ("ghcr.io/niko1221/strata:0.2.33-cuda13", ["strata", "launch", "--help"], True, "argparse"),
     "freetoken": ("arena-freetoken:latest", ["ft", "serve", "--help"], False, "argparse"),
     "ollama": ("arena-ollama:latest", ["ollama", "serve", "--help"], False, "env"),
-    "sdcpp": ("ghcr.io/leejet/stable-diffusion.cpp:arena-dc3c26a20107", ["/sd-server", "-h"], True, "cpp"),
+    "sdcpp": ("ghcr.io/leejet/stable-diffusion.cpp:arena-9e03f801d3a8", ["/sd-server", "-h"], True, "cpp"),
 }
 
 NOISE = re.compile(r"^(W|I|E)\d{4} |^\[?\d{4}-\d\d-\d\d|Traceback|^\s+File |^\w*Error:")
