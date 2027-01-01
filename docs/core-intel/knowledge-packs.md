@@ -328,6 +328,8 @@ fetches its sources) and renewed every week by `tools/packs-weekly.py`. It repla
 | Interface | `mui`, `shadcn`, `radix`, `chakra`, `antd`, `bootstrap`, `sass`, `postcss`, `d3`, `chartjs`, `threejs`, `date-fns` |
 | Build, test, tooling | `vite`, `webpack`, `rollup`, `vitest`, `jest`, `playwright`, `cypress`, `testing-library`, `storybook`, `eslint`, `prettier`, `biome`, `npm`, `pnpm`, `yarn`, `turborepo`, `nx` |
 
+The graphql site moved its pages to `src/content/learn` and `src/content/faq` (2027-01-01); a source whose folders vanish stops the whole web build with "its documentation moved; fix SOURCES".
+
 Not in it: the documentation of Tailwind CSS (not open), Redis (non-commercial), Prisma, Solid, Socket.IO, i18next, SWC and
 Sequelize (no licence), and of esbuild, Motion and Workbox, which keep it outside their repositories. Each source's licence file is
 a page (`licenses/NAME.md`). Of the TanStack libraries the framework-independent and React pages are taken.
