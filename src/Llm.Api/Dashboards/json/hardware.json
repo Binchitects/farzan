@@ -868,6 +868,111 @@
       }
     },
     {
+      "type": "table",
+      "title": "Working hours",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (model) (arena_model_open)",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (model) (arena_model_next_change_timestamp_seconds) - time() and on (model) max by (model) (arena_model_open) == 1",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "max by (model) (arena_model_next_change_timestamp_seconds) - time() and on (model) max by (model) (arena_model_open) == 0",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "description": "Each model with working hours (Admin, Models): whether it is open now, and how long until it closes or opens (empty: no change is set). A closed one is unloaded and its requests are refused. A model with no working hours is always open and not listed.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Open now"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bool_yes_no"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Closes in"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Opens in"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "model": "Model",
+              "Value #A": "Open now",
+              "Value #B": "Closes in",
+              "Value #C": "Opens in"
+            },
+            "indexByName": {
+              "model": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            }
+          }
+        }
+      ],
+      "options": {
+        "noValue": "No model has working hours."
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      }
+    },
+    {
       "type": "row",
       "title": "GPUs",
       "collapsed": false,
@@ -876,7 +981,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 23
       },
       "emptyText": "No GPU reports here, so the models run on the CPU: the CPU and Memory sections below are what set their speed. A machine with NVIDIA GPUs shows each of them here once the gpu-exporter runs (it does wherever the NVIDIA driver is installed)."
     },
@@ -1204,7 +1309,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -1244,7 +1349,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 25
+        "y": 31
       },
       "datasource": {
         "type": "prometheus",
@@ -1284,7 +1389,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 25
+        "y": 31
       },
       "datasource": {
         "type": "prometheus",
@@ -1322,7 +1427,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 33
+        "y": 39
       },
       "datasource": {
         "type": "prometheus",
@@ -1360,7 +1465,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 33
+        "y": 39
       },
       "datasource": {
         "type": "prometheus",
@@ -1397,7 +1502,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 33
+        "y": 39
       },
       "datasource": {
         "type": "prometheus",
@@ -1415,7 +1520,7 @@
         "h": 2,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 47
       },
       "datasource": {
         "type": "prometheus",
@@ -1431,7 +1536,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 49
       }
     },
     {
@@ -1480,7 +1585,7 @@
         "h": 5,
         "w": 4,
         "x": 0,
-        "y": 44
+        "y": 50
       }
     },
     {
@@ -1529,7 +1634,7 @@
         "h": 5,
         "w": 4,
         "x": 4,
-        "y": 44
+        "y": 50
       }
     },
     {
@@ -1578,7 +1683,7 @@
         "h": 5,
         "w": 4,
         "x": 8,
-        "y": 44
+        "y": 50
       }
     },
     {
@@ -1627,7 +1732,7 @@
         "h": 5,
         "w": 4,
         "x": 12,
-        "y": 44
+        "y": 50
       }
     },
     {
@@ -1676,7 +1781,7 @@
         "h": 5,
         "w": 4,
         "x": 16,
-        "y": 44
+        "y": 50
       }
     },
     {
@@ -1725,7 +1830,7 @@
         "h": 5,
         "w": 4,
         "x": 20,
-        "y": 44
+        "y": 50
       }
     },
     {
@@ -1810,7 +1915,7 @@
         "h": 7,
         "w": 16,
         "x": 0,
-        "y": 49
+        "y": 55
       }
     },
     {
@@ -1824,7 +1929,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 49
+        "y": 55
       }
     },
     {
@@ -1864,7 +1969,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 62
       }
     },
     {
@@ -1929,7 +2034,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 62
       }
     },
     {
@@ -1967,7 +2072,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 70
       }
     },
     {
@@ -2005,7 +2110,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 70
       }
     },
     {
@@ -2017,7 +2122,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 73
+        "y": 79
       }
     },
     {
@@ -2061,7 +2166,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 74
+        "y": 80
       }
     },
     {
@@ -2097,7 +2202,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 74
+        "y": 80
       },
       "datasource": {
         "type": "prometheus",
@@ -2137,7 +2242,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 90
+        "y": 96
       },
       "datasource": {
         "type": "prometheus",
@@ -2179,7 +2284,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 90
+        "y": 96
       },
       "datasource": {
         "type": "prometheus",
@@ -2222,7 +2327,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 82
+        "y": 88
       },
       "datasource": {
         "type": "prometheus",
@@ -2269,7 +2374,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 82
+        "y": 88
       }
     },
     {
@@ -2281,7 +2386,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 98
+        "y": 104
       }
     },
     {
@@ -2366,7 +2471,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 99
+        "y": 105
       }
     },
     {
@@ -2405,7 +2510,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 99
+        "y": 105
       },
       "datasource": {
         "type": "prometheus",
@@ -2450,7 +2555,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 99
+        "y": 105
       },
       "datasource": {
         "type": "prometheus",
@@ -2466,7 +2571,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 107
+        "y": 113
       }
     },
     {
@@ -2525,7 +2630,7 @@
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 108
+        "y": 114
       }
     },
     {
@@ -2570,7 +2675,7 @@
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 108
+        "y": 114
       }
     },
     {
@@ -2615,7 +2720,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 108
+        "y": 114
       }
     },
     {
@@ -2658,7 +2763,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 108
+        "y": 114
       }
     }
   ]

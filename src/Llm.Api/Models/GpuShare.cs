@@ -50,15 +50,16 @@ public sealed partial class GpuShare : IDisposable
     private readonly IServiceScopeFactory scopes;
     private readonly IOptionsMonitor<EngineOptions> options;
     private readonly Modules modules;
+    private readonly WorkingHoursBook hours;
     private readonly Replicas replicas;
     private readonly TimeProvider clock;
     private readonly ILogger<GpuShare> logger;
 
     public GpuShare(MediaControl media, EngineState state, EngineClient engine, EngineRoute route, IServiceScopeFactory scopes, IOptionsMonitor<EngineOptions> options, Modules modules,
-        Replicas replicas, TimeProvider clock, ILogger<GpuShare> logger)
+        WorkingHoursBook hours, Replicas replicas, TimeProvider clock, ILogger<GpuShare> logger)
     {
-        (this.media, this.state, this.engine, this.route, this.scopes, this.options, this.modules, this.replicas, this.clock, this.logger) =
-            (media, state, engine, route, scopes, options, modules, replicas, clock, logger);
+        (this.media, this.state, this.engine, this.route, this.scopes, this.options, this.modules, this.hours, this.replicas, this.clock, this.logger) =
+            (media, state, engine, route, scopes, options, modules, hours, replicas, clock, logger);
         // Lent on another replica: no chat model loads here either (the replica that leads runs the watcher).
         replicas.On(LentTopic, said =>
         {
@@ -170,6 +171,11 @@ public sealed partial class GpuShare : IDisposable
         var hold = new Hold(this, model);
         try
         {
+            if (!hours.IsOpen(model.Name))
+            {
+                // Outside its working hours (it may have closed while the job waited): no room is made; MediaControl.ReadyAsync says why.
+                return hold;
+            }
             media.Hold(model.Name);
             await SettledAsync(model, ct);
             if (options.CurrentValue.Enabled && Short(model) is { } need)
@@ -197,6 +203,10 @@ public sealed partial class GpuShare : IDisposable
         var hold = new Hold(this, model) { Free = freeMb, Release = release };
         try
         {
+            if (hours.Refuse(name, "studio") is { } closed)
+            {
+                throw new Media.SdServer.SdException(closed.Message);
+            }
             await SettledAsync(model, ct);
             if (options.CurrentValue.Enabled && needMb > 0 && await freeMb(ct) is { } free && free < needMb)
             {
@@ -434,7 +444,7 @@ public sealed partial class GpuShare : IDisposable
             kept = scope.ServiceProvider.GetRequiredService<ModelCatalog>().Kept();
         }
         var back = new List<string>();
-        foreach (var name in hold.Unloaded.Where(n => n == state.Default || kept.Contains(n)))
+        foreach (var name in hold.Unloaded.Where(n => hours.MayLoad(n) && (n == state.Default || kept.Contains(n))))
         {
             if (!await route.RoomForAsync(name, TimeSpan.Zero, CancellationToken.None))
             {

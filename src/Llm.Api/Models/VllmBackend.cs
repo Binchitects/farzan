@@ -54,7 +54,8 @@ public sealed record VllmEntry(string Model, string Name, int Port, IReadOnlyLis
 /// (vLLM's vllm:num_requests_running and _waiting, SGLang's sglang:num_running_reqs and num_queue_reqs; the cache's use,
 /// prefix hits).
 /// </summary>
-public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine, IHttpClientFactory http, TimeProvider clock) : IEngineBackend
+/// <param name="hours">What may be loaded now (WorkingHoursBook); null (a test without a database): anything.</param>
+public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine, IHttpClientFactory http, TimeProvider clock, WorkingHoursBook? hours = null) : IEngineBackend
 {
     public const string PresetsFile = "presets.json";
     public const string DesiredFile = "models.json";
@@ -316,6 +317,7 @@ public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine
     /// <summary>Its processes into the desired state, awake; the supervisor starts them (or wakes them) within seconds.</summary>
     public async Task LoadAsync(string model, CancellationToken ct)
     {
+        hours?.CheckLoad(model);
         if (Down() is { } why)
         {
             throw new EngineException(why);
@@ -337,6 +339,10 @@ public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine
     /// <summary>Its processes asleep (weights to RAM, GPUs free) or awake; refused for one not loaded, or one started without sleep mode.</summary>
     public async Task SleepAsync(string model, bool sleep, CancellationToken ct)
     {
+        if (!sleep)
+        {
+            hours?.CheckLoad(model);
+        }
         var mine = Desired().Where(e => e.Model == model).ToList();
         if (mine.Count == 0)
         {
@@ -596,10 +602,10 @@ public sealed class VllmBackend(VllmEngineOptions instance, EngineOptions engine
 }
 
 /// <summary>The engines of one server a model of this stack (Engine:Vllm): vLLM, SGLang, LMDeploy, Strata; one backend each.</summary>
-public sealed class VllmBackends(IOptions<EngineOptions> options, IHttpClientFactory http, TimeProvider clock)
+public sealed class VllmBackends(IOptions<EngineOptions> options, IHttpClientFactory http, TimeProvider clock, WorkingHoursBook? hours = null)
 {
     private readonly Lazy<IReadOnlyList<VllmBackend>> _all = new(() =>
-        [.. options.Value.VllmEngines.Select(i => new VllmBackend(i, options.Value, http, clock))]);
+        [.. options.Value.VllmEngines.Select(i => new VllmBackend(i, options.Value, http, clock, hours))]);
 
     public IReadOnlyList<VllmBackend> All => _all.Value;
 

@@ -353,13 +353,13 @@ test('members cannot open admin pages', async ({ browser, baseURL }) => {
   await admin.close()
 })
 
-test('working hours are added, shown in words, and removed', async ({ page, isMobile }, info) => {
+test('hours that keep models loaded are added, shown in words, and removed', async ({ page, isMobile }, info) => {
   test.skip(noEngine, 'needs the engine')
   await page.goto('/admin/models')
-  const card = page.getByRole('region', { name: 'Working hours' })
+  const card = page.getByRole('region', { name: 'Kept loaded by the hour' })
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: 'Add working hours' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add working hours' })
+  await card.getByRole('button', { name: 'Add hours' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add hours' })
   const name = `Nights ${isMobile ? 'phone' : 'desk'} ${Date.now() % 100000}`
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name)
   await dialog.getByRole('checkbox', { name: 'Saturday' }).check()
@@ -376,7 +376,33 @@ test('working hours are added, shown in words, and removed', async ({ page, isMo
   await row.getByRole('button', { name: `Remove ${name}` }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
   await expect(row).toHaveCount(0)
-  await expect(card.getByRole('button', { name: 'Add working hours' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Add hours' })).toBeVisible()
+})
+
+test('working hours of a model are added, shown in words, and removed', async ({ page, isMobile }, info) => {
+  await page.goto('/admin/models')
+  const card = page.getByRole('region', { name: 'Working hours' })
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Add working hours' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add working hours' })
+  const name = `Office ${isMobile ? 'phone' : 'desk'} ${Date.now() % 100000}`
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(name)
+  await dialog.getByRole('combobox', { name: 'For' }).click()
+  await page.getByRole('option', { name: 'A group of models' }).click()
+  await dialog.getByRole('group', { name: 'Models' }).getByRole('checkbox').first().check()
+  await dialog.getByRole('textbox', { name: 'Holidays' }).fill('2099-12-25')
+  // Off: no live model is closed by this test.
+  await dialog.getByRole('switch', { name: 'On' }).click()
+  await expectAccessible(page, info, 'model-working-hours-form')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  const row = card.getByRole('listitem').filter({ hasText: name })
+  await expect(row).toContainText('Mon–Fri 08:00–18:00')
+  await expect(row).toContainText('closed on 1 holiday')
+  await expect(row).toContainText('Off')
+  await screenshot(page, info, `model-working-hours${isMobile ? '-phone' : ''}`)
+  await row.getByRole('button', { name: `Remove ${name}` }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(row).toHaveCount(0)
 })
 
 test('a model is found on Hugging Face, downloaded into the library, and offered as a model', async ({ page, isMobile }, info) => {

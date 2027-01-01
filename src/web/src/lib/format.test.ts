@@ -30,6 +30,8 @@ describe('formatValue (Grafana units)', () => {
     expect(formatValue(7200, 'dtdurations')).toBe('2 hours')
     expect(formatValue(1205, 'dtdurations')).toBe('20 minutes 5 seconds')
     expect(formatValue(0, 'dtdurations')).toBe('0 seconds')
+    expect(formatValue(1, 'bool_yes_no')).toBe('Yes')
+    expect(formatValue(0, 'bool_yes_no')).toBe('No')
   })
   it('formats the units the dashboards use', () => {
     expect(formatValue(1234567)).toBe('1.23 M')

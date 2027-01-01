@@ -39,6 +39,13 @@ class H(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        with open(os.path.join(d, "loads"), "a") as f:
+            f.write(f"{self.path} {body}\n")
+        self.send_response(200)
+        self.end_headers()
+
     def log_message(self, *_):
         pass
 
@@ -137,6 +144,17 @@ class RouterTests(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(2, len(self.starts()), "once for one ask")
         self.assertIn("router: a restart was asked by grace; restarting llama-server", self.output())
+
+    def test_a_model_outside_its_working_hours_is_not_loaded_at_start_though_kept(self):
+        presets = self.dir / "presets"
+        presets.joinpath("models.ini").write_text("".join(f"[{m}]\nmodel = /library/{m}.gguf\n" for m in ("day", "day-2", "last")))
+        presets.joinpath("keep").write_text("day\nday-2\nlast\n")
+        presets.joinpath("closed").write_text("day\n")
+        self.run_router()
+        loads = self.dir / "loads"
+        self.until(lambda: loads.exists() and "last" in loads.read_text(), "the last kept model loaded")
+        self.assertEqual(['/models/load {"model":"day-2"}', '/models/load {"model":"last"}'], loads.read_text().splitlines())
+        self.assertIn("kept loaded: day-2 last", self.output())
 
     def kv_file(self, name: str, days_old: float, read_days_ago: float | None = None) -> Path:
         p = self.dir / "kvcache" / "model" / name

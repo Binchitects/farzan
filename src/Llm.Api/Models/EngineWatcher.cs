@@ -35,14 +35,17 @@ public sealed partial class EngineWatcher : BackgroundService
     private readonly SlotTable slotTable;
     private readonly EngineRoute route;
     private readonly Replicas replicas;
+    private readonly WorkingHoursBook working;
+    private readonly AppModels appModels;
+    private readonly TimeProvider clock;
     private readonly IOptions<EngineOptions> options;
     private readonly ILogger<EngineWatcher> logger;
 
     public EngineWatcher(IServiceScopeFactory scopes, EngineClient engine, EngineState state, ChatModels chatModels, AnswerGate gate, SlotTable slotTable, EngineRoute route,
-        Replicas replicas, IOptions<EngineOptions> options, ILogger<EngineWatcher> logger)
+        Replicas replicas, WorkingHoursBook working, AppModels appModels, TimeProvider clock, IOptions<EngineOptions> options, ILogger<EngineWatcher> logger)
     {
-        (this.scopes, this.engine, this.state, this.chatModels, this.gate, this.slotTable, this.route, this.replicas, this.options, this.logger) =
-            (scopes, engine, state, chatModels, gate, slotTable, route, replicas, options, logger);
+        (this.scopes, this.engine, this.state, this.chatModels, this.gate, this.slotTable, this.route, this.replicas, this.working, this.appModels, this.clock, this.options, this.logger) =
+            (scopes, engine, state, chatModels, gate, slotTable, route, replicas, working, appModels, clock, options, logger);
         replicas.On(WakeTopic, _ =>
         {
             WakeHere();
@@ -96,6 +99,9 @@ public sealed partial class EngineWatcher : BackgroundService
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var catalog = scope.ServiceProvider.GetRequiredService<ModelCatalog>();
+                // Every replica: a change another made is heard of at once, and here should that message be lost.
+                await working.RefreshAsync(stoppingToken);
+                await AuditRefusalsAsync(scope.ServiceProvider);
                 var hours = await scope.ServiceProvider.GetRequiredService<ModelHours>().RefreshAsync(stoppingToken);
                 var lead = replicas.IsLeader;
                 if (lead && !led)
@@ -104,6 +110,10 @@ public sealed partial class EngineWatcher : BackgroundService
                     (nextSync, loaded) = (DateTimeOffset.MinValue, "");
                 }
                 led = lead;
+                if (lead)
+                {
+                    await WriteClosedAsync(scope.ServiceProvider, catalog, stoppingToken);
+                }
                 // At start, then every minute: a gateway that was down, or restarted without the app's models, catches up.
                 if (lead && DateTimeOffset.UtcNow >= nextSync)
                 {
@@ -121,6 +131,11 @@ public sealed partial class EngineWatcher : BackgroundService
                 state.Set(await engine.ModelsAsync(stoppingToken), asked);
                 // As the engine said, with the models the app told to unload unloaded (the engine lists them loaded until they stop).
                 var models = state.Now.Models;
+                if (lead && await CloseAsync(scope.ServiceProvider, models, stoppingToken))
+                {
+                    // Told to unload: unloading from here on.
+                    models = state.Now.Models;
+                }
                 loading = models.Any(m => m.Status == "loading");
                 string? Status(string name) => models.FirstOrDefault(m => m.Name == name)?.Status;
                 // Never more than the engine holds at once: past that, each load would unload another kept model.
@@ -131,11 +146,11 @@ public sealed partial class EngineWatcher : BackgroundService
                 {
                     // Working hours began, ended or changed: the models only they kept make room (not on the app's
                     // first round, when nothing is known of what kept them).
-                    foreach (var gone in was.Kept.Where(k => !kept.Contains(k) && Status(k) == "loaded"))
+                    foreach (var gone in was.Kept.Where(k => !kept.Contains(k) && Status(k) == "loaded" && working.MayLoad(k)))
                     {
                         LogHoursUnload(logger, gone, hours.Window?.Name ?? "the pinned models");
                         // Unloading for every request before the engine is told.
-                        route.Unloaded(gone, hours.Window is { } w ? $"working hours \"{w.Name}\" do not keep it" : "working hours ended");
+                        route.Unloaded(gone, hours.Window is { } w ? $"the hours \"{w.Name}\" do not keep it" : "the hours that kept it ended");
                         try
                         {
                             await engine.UnloadAsync(gone, stoppingToken);
@@ -150,16 +165,20 @@ public sealed partial class EngineWatcher : BackgroundService
                 }
                 before = (hours.Window?.Id, kept);
                 // The model new chats use, and those that never make room for another (EngineRoute).
-                var small = scope.ServiceProvider.GetRequiredService<SmallModel>().Name;
-                var usual = await UsualAsync(scope.ServiceProvider, hours.Window?.DefaultModel, small, Status, stoppingToken);
+                var smallSet = scope.ServiceProvider.GetRequiredService<SmallModel>().Name;
+                var usualSet = await UsualAsync(scope.ServiceProvider, hours.Window?.DefaultModel, smallSet, Status, stoppingToken);
+                // One outside its working hours holds no place meanwhile, and is not loaded; it is the one again once it opens.
+                string? InHours(string? name) => name is not null && working.MayLoad(name) ? name : null;
+                var (small, usual) = (InHours(smallSet), InHours(usualSet));
+                var instead = state.LoadedInstead.Where(working.MayLoad).ToList();
                 // llama.cpp's places are held as before; a vLLM model kept, new chats' or the small steps' never makes room either,
                 // but takes none of those places.
                 var held = Held([.. kept.Where(state.Counted)], usual is { } u && state.Counted(u) ? usual : null, small is { } s && state.Counted(s) ? small : null,
-                        options.Value.ModelsMax, Status, [.. state.LoadedInstead.Where(state.Counted)])
-                    .Concat(kept.Append(usual).Append(small).Concat(state.LoadedInstead).OfType<string>().Where(n => !state.Counted(n) && Status(n) is not null))
+                        options.Value.ModelsMax, Status, [.. instead.Where(state.Counted)])
+                    .Concat(kept.Append(usual).Append(small).Concat(instead).OfType<string>().Where(n => !state.Counted(n) && Status(n) is not null))
                     .Distinct(StringComparer.Ordinal).ToList();
-                state.Default = usual;
-                state.Small = small;
+                state.Default = usualSet;
+                state.Small = smallSet;
                 var names = models.Where(m => m.Status == "loaded").Select(m => m.Name).ToList();
                 // What each model serves at once: its line's places, and the slots conversations keep; and which may make room.
                 await CapacityAsync(scope.ServiceProvider, true, names, held, stoppingToken);
@@ -175,7 +194,8 @@ public sealed partial class EngineWatcher : BackgroundService
                     // A model moving to another engine is loaded there by its move (ModelMoves), which this follows up once asked.
                     var keptNext = kept.FirstOrDefault(k => Status(k) == "unloaded" && !state.Blocks(k) && !state.Moves.ContainsKey(k) && Reload(k))
                         ?? kept.FirstOrDefault(k => !state.Blocks(k) && !state.Moves.ContainsKey(k) && state.MayRetry(k));
-                    var askedNext = models.FirstOrDefault(m => m.Status == "unloaded" && !state.Blocks(m.Name) && !state.Draining(m.Name) && state.StillAsked(m.Name) && Reload(m.Name))?.Name;
+                    var openNext = await ReopensAsync(scope.ServiceProvider, Status, stoppingToken);
+                    var askedNext = models.FirstOrDefault(m => m.Status == "unloaded" && working.MayLoad(m.Name) && !state.Blocks(m.Name) && !state.Draining(m.Name) && state.StillAsked(m.Name) && Reload(m.Name))?.Name;
                     if (keptNext is { } next)
                     {
                         if (await route.RoomForAsync(next, TimeSpan.Zero, stoppingToken))
@@ -183,6 +203,11 @@ public sealed partial class EngineWatcher : BackgroundService
                             LogLoading(logger, next);
                             loading = await LoadAsync(next, "kept loaded", stoppingToken);
                         }
+                    }
+                    else if (openNext is { } opened && await route.RoomForAsync(opened, TimeSpan.Zero, stoppingToken))
+                    {
+                        LogOpening(logger, opened);
+                        loading = await LoadAsync(opened, "its working hours began", stoppingToken);
                     }
                     else if (askedNext is { } asked2 && await route.RoomForAsync(asked2, TimeSpan.Zero, stoppingToken))
                     {
@@ -261,6 +286,147 @@ public sealed partial class EngineWatcher : BackgroundService
             {
                 return;
             }
+        }
+    }
+
+    /// <summary>The app's own model servers (the embedder's, the reranker's, Laya's) closed at the last round; null: the first round, which only looks.</summary>
+    private HashSet<string>? _serversShut;
+
+    /// <summary>
+    /// The models nothing may load now, for the engines' scripts (ModelCatalog.WriteClosed): every engine's, and the app's own
+    /// servers', whose closing and opening go to the audit log here, as no engine lists them.
+    /// </summary>
+    private async Task WriteClosedAsync(IServiceProvider services, ModelCatalog catalog, CancellationToken ct)
+    {
+        var servers = await appModels.ServersAsync(ct);
+        var names = await services.GetRequiredService<Llm.Core.Data.AppDbContext>().LocalModels.AsNoTracking().Select(m => m.Name).ToListAsync(ct);
+        catalog.WriteClosed(names.Concat(servers.Select(s => s.Name)).Where(n => !working.MayLoad(n)));
+        var shut = servers.Where(s => !working.MayLoad(s.Name)).ToList();
+        var audit = services.GetRequiredService<Identity.Audit>();
+        if (_serversShut is { } was)
+        {
+            foreach (var s in shut.Where(s => !was.Contains(s.Name)))
+            {
+                await audit.WriteAsync("model.closed", s.Name, detail: working.ClosedNow(s.Name) is { } closed
+                    ? AppModels.Blocked(closed, s.Job) + (s.Stops ? "" : " Its requests are refused; its server is not stopped.") : null);
+            }
+            foreach (var name in was.Where(n => servers.Any(s => s.Name == n) && working.MayLoad(n)))
+            {
+                await audit.WriteAsync("model.opened", name);
+            }
+        }
+        _serversShut = [.. shut.Select(s => s.Name)];
+    }
+
+    /// <summary>
+    /// Each model outside its working hours that an engine still has (loaded, loading, asleep, or failed but wanted) is unloaded,
+    /// once its answers have ended when its schedule gives them time; what its opening owes it is written first, so that a restart
+    /// does not lose it. One that cannot be unloaded does not keep the others: it is tried again the next round. True when one was told.
+    /// </summary>
+    private async Task<bool> CloseAsync(IServiceProvider services, IReadOnlyList<EngineModel> models, CancellationToken ct)
+    {
+        var told = false;
+        foreach (var m in models)
+        {
+            // A model moving to another engine is let go by its move (ModelMoves).
+            if (m.Status is "unloaded" or "unloading" || working.MayLoad(m.Name) || state.Moves.ContainsKey(m.Name)
+                || (m.Status == "failed" && !(engine.BackendOf(m.Name) is VllmBackend v && v.Desired().Any(d => d.Model == m.Name))))
+            {
+                continue;
+            }
+            var was = m.Status;
+            try
+            {
+                if (was != "failed" && working.LoadsAtOpen(m.Name))
+                {
+                    await OweAsync(services, m.Name, ct);
+                }
+                if (!await route.CloseAsync(m.Name, working.FinishBy(m.Name), ct))
+                {
+                    continue;
+                }
+                told = true;
+                // Nor followed up as an admin's Load, nor held for one.
+                state.Forget(m.Name);
+                state.Release(m.Name);
+                chatModels.Forget();
+                LogClosed(logger, m.Name);
+                if (_closedSaid.TryGetValue(m.Name, out var said) && clock.GetUtcNow() - said < TimeSpan.FromMinutes(1))
+                {
+                    // Told again while it stops: one entry.
+                    continue;
+                }
+                _closedSaid[m.Name] = clock.GetUtcNow();
+                await services.GetRequiredService<Identity.Audit>().WriteAsync("model.closed", m.Name, detail: working.ClosedNow(m.Name)?.Message);
+            }
+            catch (EngineException ex)
+            {
+                LogCloseFailed(logger, m.Name, ex.Message);
+            }
+        }
+        return told;
+    }
+
+    /// <summary>When each model's closing last went to the audit log.</summary>
+    private readonly Dictionary<string, DateTimeOffset> _closedSaid = new(StringComparer.Ordinal);
+
+    /// <summary>A model its closing unloads is owed a load at its opening (model_closures).</summary>
+    private async Task OweAsync(IServiceProvider services, string model, CancellationToken ct)
+    {
+        var db = services.GetRequiredService<Llm.Core.Data.AppDbContext>();
+        var now = clock.GetUtcNow();
+        await db.Database.ExecuteSqlAsync($"insert into model_closures (\"Model\", \"ClosedAt\") values ({model}, {now}) on conflict (\"Model\") do nothing", ct);
+    }
+
+    /// <summary>How long an opened model that is owed a load is tried for, while there is no room for it; then it loads when asked for.</summary>
+    private static readonly TimeSpan OpenFor = TimeSpan.FromHours(1);
+
+    /// <summary>Since when each model owed a load has been open (by this replica's clock).</summary>
+    private readonly Dictionary<string, DateTimeOffset> _opening = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The next model whose working hours began that is owed a load; those loaded meanwhile, or tried for long enough, are owed nothing more.
+    /// </summary>
+    private async Task<string?> ReopensAsync(IServiceProvider services, Func<string, string?> status, CancellationToken ct)
+    {
+        var db = services.GetRequiredService<Llm.Core.Data.AppDbContext>();
+        string? next = null;
+        foreach (var owed in await db.ModelClosures.OrderBy(c => c.ClosedAt).ToListAsync(ct))
+        {
+            if (!working.MayLoad(owed.Model))
+            {
+                _opening.Remove(owed.Model);
+                continue;
+            }
+            var now = clock.GetUtcNow();
+            if (!_opening.TryGetValue(owed.Model, out var since))
+            {
+                _opening[owed.Model] = since = now;
+            }
+            var loaded = status(owed.Model) == "loaded";
+            if (loaded || now - since >= OpenFor)
+            {
+                db.ModelClosures.Remove(owed);
+                await db.SaveChangesAsync(ct);
+                _opening.Remove(owed.Model);
+                await services.GetRequiredService<Identity.Audit>().WriteAsync("model.opened", owed.Model, success: loaded,
+                    detail: loaded ? null : "its working hours began, and it could not be loaded within the hour: it loads when asked for");
+                continue;
+            }
+            if (status(owed.Model) is "unloaded" && !state.Blocks(owed.Model) && !state.Moves.ContainsKey(owed.Model))
+            {
+                next ??= owed.Model;
+            }
+        }
+        return next;
+    }
+
+    /// <summary>What was refused outside working hours, for the audit log: a model's first refusal, then at most one entry in ten minutes.</summary>
+    private async Task AuditRefusalsAsync(IServiceProvider services)
+    {
+        foreach (var (model, detail) in working.TakeRefusals())
+        {
+            await services.GetRequiredService<Identity.Audit>().WriteAsync("model.refused_closed", model, success: false, detail: detail);
         }
     }
 
@@ -479,9 +645,14 @@ public sealed partial class EngineWatcher : BackgroundService
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
+                await working.RefreshAsync(stoppingToken);
+                await AuditRefusalsAsync(scope.ServiceProvider);
                 if (replicas.IsLeader)
                 {
-                    await scope.ServiceProvider.GetRequiredService<ModelCatalog>().SyncGatewayAsync(stoppingToken);
+                    var catalog = scope.ServiceProvider.GetRequiredService<ModelCatalog>();
+                    await catalog.SyncGatewayAsync(stoppingToken);
+                    // The embedder and the reranker run without an engine too, and stop outside their working hours.
+                    await WriteClosedAsync(scope.ServiceProvider, catalog, stoppingToken);
                 }
                 await CapacityAsync(scope.ServiceProvider, false, [], [], stoppingToken);
             }
@@ -495,7 +666,7 @@ public sealed partial class EngineWatcher : BackgroundService
             }
             try
             {
-                await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                await _wake.WaitAsync(TimeSpan.FromMinutes(1), stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -504,8 +675,17 @@ public sealed partial class EngineWatcher : BackgroundService
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Working hours: {Model} unloads, {Now} take over")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Kept loaded by the hour: {Model} unloads, {Now} take over")]
     private static partial void LogHoursUnload(ILogger logger, string model, string now);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Working hours: unloading {Model}, closed now")]
+    private static partial void LogClosed(ILogger logger, string model);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Working hours: {Model} is closed but could not be unloaded ({Why}); tried again in a moment")]
+    private static partial void LogCloseFailed(ILogger logger, string model, string why);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Working hours: loading {Model}, open again")]
+    private static partial void LogOpening(ILogger logger, string model);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Engine: loading {Model}, a model kept loaded")]
     private static partial void LogLoading(ILogger logger, string model);

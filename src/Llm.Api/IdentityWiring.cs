@@ -574,6 +574,10 @@ public static class IdentityWiring
         services.AddScoped<Studio.FlowRules>();
         services.AddSingleton<Models.ModelHoursState>();
         services.AddScoped<Models.ModelHours>();
+        // Working hours: outside them a model is unloaded, and neither loads nor answers.
+        services.AddSingleton<Models.WorkingHoursBook>();
+        services.AddSingleton<Models.AppModels>();
+        services.AddScoped<Models.WorkingHoursEndpoints.Change>();
         // The engines: llama.cpp's router, the vLLM supervisors, the servers the app does not run, and all of them as one.
         services.AddHttpClient(Models.LlamaCppBackend.Client, c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient(Models.VllmBackend.Client, c => c.Timeout = TimeSpan.FromSeconds(10));
@@ -818,6 +822,7 @@ public static class IdentityWiring
         Models.ModelEndpoints.MapModels(app);
         Models.DefaultModelEndpoints.MapDefaultModels(app);
         Models.ModelHoursEndpoints.MapModelHours(app);
+        Models.WorkingHoursEndpoints.MapWorkingHours(app);
         Models.HuggingFaceEndpoints.MapHuggingFace(app);
         Notifications.NotificationEndpoints.MapNotifications(app);
         Downloads.CertificateEndpoints.MapCertificate(app);

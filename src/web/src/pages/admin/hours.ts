@@ -24,3 +24,27 @@ export function timesLabel(start: string, end: string): string {
   if (start === end) return 'all day'
   return `${start}–${end}${end < start ? ' (next day)' : ''}`
 }
+
+/** A model's working hours now, as every API gives them (none: it is always open). */
+export interface ModelHours {
+  state: 'open' | 'warming' | 'closed'
+  schedule: string
+  time_zone: string
+  /** In words: "Mon-Fri 08:00-18:00". */
+  windows: string
+  opens_at: string | null
+  closes_at: string | null
+  /** On another server only: its requests are refused here, and it stays loaded there. */
+  blocked_only: boolean
+}
+
+/** A moment in the schedule's own clock: "18:00" within a day, else "Mon 08:00", and with its date past a week. */
+export function whenLabel(at: string, timeZone: string, now = Date.now()): string {
+  const d = new Date(at)
+  const ahead = d.getTime() - now
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone })
+  const day = (t: number | Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(t)
+  if (day(d) === day(now)) return time
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'short', timeZone })
+  return ahead < 6 * 86_400_000 ? `${weekday} ${time}` : `${weekday} ${day(d)} ${time}`
+}

@@ -28,6 +28,7 @@ COPIES = {
     "files/loki.yml": "config/loki.yml",
     "files/prometheus/prometheus.yml": "config/prometheus/prometheus.yml",
     "files/router.sh": "services/llamacpp/router.sh",
+    "files/small.sh": "services/llamacpp/small.sh",
     "files/sd-serve.sh": "services/sd-serve.sh",
     "files/cpu-temp-exporter.py": "services/cpu-temp-exporter/exporter.py",
     "files/vllm-supervisor.sh": "services/vllm/supervisor.sh",

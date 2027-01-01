@@ -47,7 +47,7 @@ public sealed class StackProbe(HardwareProbe hardware, EngineClient engine, stri
 /// own limits, never the browser). A run is kept as each step ends; it never goes on after the app stopped (what an admin
 /// confirmed was one run), and Stop cancels it at once, this copy of the app or another.
 /// </summary>
-public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider clock, ILogger<LoadRunner> logger) : IHostedService, IDisposable
+public sealed partial class LoadRunner(IServiceScopeFactory scopes, WorkingHoursBook hours, TimeProvider clock, ILogger<LoadRunner> logger) : IHostedService, IDisposable
 {
     /// <summary>A run whose beat is older than this belongs to no live process.</summary>
     public static readonly TimeSpan Stale = TimeSpan.FromSeconds(30);
@@ -193,7 +193,7 @@ public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider
                 load = http;
             }
             var probe = new StackProbe(scope.ServiceProvider.GetRequiredService<HardwareProbe>(), scope.ServiceProvider.GetRequiredService<EngineClient>(), model);
-            var generator = new LoadGenerator(load, probe, clock);
+            var generator = new LoadGenerator(new OpenHoursTarget(load, model, hours), probe, clock);
             await generator.RunAsync(p, async step =>
             {
                 steps.Add(step);
@@ -205,6 +205,10 @@ public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider
         {
             status = _stopping ? LoadRun.Interrupted : LoadRun.Stopped;
             error = _stopping ? "The app stopped while it ran. A load test never starts again by itself: run it again." : null;
+        }
+        catch (ModelClosedException e)
+        {
+            (status, error) = (LoadRun.Stopped, e.Message);
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or DbUpdateException or IOException or JsonException)
         {

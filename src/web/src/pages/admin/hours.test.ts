@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { describe, expect, it } from 'vitest'
-import { daysLabel, timesLabel } from './hours'
+import { daysLabel, timesLabel, whenLabel } from './hours'
 
 describe('working hours in words', () => {
   it('names runs of days, and single days', () => {
@@ -15,5 +15,14 @@ describe('working hours in words', () => {
     expect(timesLabel('08:00', '18:00')).toBe('08:00–18:00')
     expect(timesLabel('22:00', '06:00')).toBe('22:00–06:00 (next day)')
     expect(timesLabel('00:00', '00:00')).toBe('all day')
+  })
+
+  it('says a moment by the clock of the schedule, with its day when it is another and its date past a week', () => {
+    const now = Date.parse('2027-01-01T20:00:00Z')
+    expect(whenLabel('2027-01-01T22:30:00Z', 'Europe/Berlin', now)).toBe('23:30')
+    // Past midnight there, though not here.
+    expect(whenLabel('2027-01-01T23:30:00Z', 'Europe/Berlin', now)).toBe('Sat 00:30')
+    expect(whenLabel('2027-01-04T07:00:00Z', 'Europe/Berlin', now)).toBe('Mon 08:00')
+    expect(whenLabel('2027-01-11T07:00:00Z', 'Europe/Berlin', now)).toBe('Mon 2027-01-11 08:00')
   })
 })

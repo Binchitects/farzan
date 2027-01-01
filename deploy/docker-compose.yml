@@ -544,13 +544,10 @@ services:
     profiles: [knowledge]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
     container_name: embed
-    volumes: ["${MODELS_DIR:-./models}:/models"]
-    entrypoint: [/bin/sh, -c]
-    command:
-      - |
-        until [ -f /models/embed/nomic-embed-text-v1.5.f16.gguf ]; do sleep 30; done
-        exec /app/llama-server -m /models/embed/nomic-embed-text-v1.5.f16.gguf --alias nomic-embed-text --embeddings --pooling mean \
-          -ngl 0 -c 2048 -b 2048 -ub 2048 -t 4 --parallel 2 --port 8080
+    volumes: ["${MODELS_DIR:-./models}:/models", "engine:/presets:ro", "./services/llamacpp/small.sh:/small.sh:ro"]
+    # Waits for the file, and stops while the model is outside its working hours (Admin -> Models).
+    entrypoint: [/bin/sh, /small.sh, nomic-embed-text, /models/embed/nomic-embed-text-v1.5.f16.gguf]
+    command: [--embeddings, --pooling, mean, -ngl, "0", -c, "2048", -b, "2048", -ub, "2048", -t, "4", --parallel, "2"]
 
   # A reranker for company knowledge (bge-reranker-v2-m3, 636 MB): the best passages are read again with the question. Off until
   # Knowledge:RerankUrl is http://rerank:8080 (Admin -> Settings). The app fetches bge-reranker-v2-m3-Q8_0.gguf (636 MB) into MODELS_DIR/rerank with the default models (DEFAULT_MODELS=download, or Admin -> Models -> Default models); it waits for it.
@@ -560,13 +557,9 @@ services:
     profiles: [knowledge]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
     container_name: rerank
-    volumes: ["${MODELS_DIR:-./models}:/models"]
-    entrypoint: [/bin/sh, -c]
-    command:
-      - |
-        until [ -f /models/rerank/bge-reranker-v2-m3-Q8_0.gguf ]; do sleep 30; done
-        exec /app/llama-server -m /models/rerank/bge-reranker-v2-m3-Q8_0.gguf --alias bge-reranker-v2-m3 --reranking --pooling rank \
-          -ngl 99 -c 4096 -b 4096 -ub 4096 --parallel 2 --port 8080
+    volumes: ["${MODELS_DIR:-./models}:/models", "engine:/presets:ro", "./services/llamacpp/small.sh:/small.sh:ro"]
+    entrypoint: [/bin/sh, /small.sh, bge-reranker-v2-m3, /models/rerank/bge-reranker-v2-m3-Q8_0.gguf]
+    command: [--reranking, --pooling, rank, -ngl, "99", -c, "4096", -b, "4096", -ub, "4096", --parallel, "2"]
 
   # The code index (GitLab, read-only token) and knowledge packs, over MCP.
   core-intel:

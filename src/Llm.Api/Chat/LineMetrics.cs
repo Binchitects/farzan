@@ -16,7 +16,7 @@ namespace Llm.Api.Chat;
 public static class LineMetrics
 {
     public static void MapLineMetrics(this IEndpointRouteBuilder app) =>
-        app.MapGet("/metrics", async (HttpContext http, AnswerGate gate, Models.EngineState engine, Gateway.ModelGateway own, Models.ModelCapacity capacity) =>
+        app.MapGet("/metrics", async (HttpContext http, AnswerGate gate, Models.EngineState engine, Gateway.ModelGateway own, Models.ModelCapacity capacity, Models.WorkingHoursBook hours) =>
         {
             // Through Traefik: X-Forwarded-For, which the forwarded-headers middleware takes in (keeping it as X-Original-For) and
             // whose client becomes the remote address. Only the stack's network (a private address, or none in tests) reads it.
@@ -25,7 +25,7 @@ public static class LineMetrics
             {
                 return Results.NotFound();
             }
-            return Results.Text(Render(gate) + RenderPlaces(engine) + RenderCapacity(engine, await capacity.GetAsync(http.RequestAborted)) + own.Metrics(), "text/plain; version=0.0.4");
+            return Results.Text(Render(gate) + RenderPlaces(engine) + RenderCapacity(engine, await capacity.GetAsync(http.RequestAborted)) + RenderHours(hours, (await own.AllRoutesAsync(http.RequestAborted)).Where(r => r.CopyOf is null).Select(r => r.Name)) + own.Metrics(), "text/plain; version=0.0.4");
         }).AllowAnonymous("Prometheus, on the stack's network: numbers of the line, no names.");
 
     /// <summary>Loopback, or a private network's address (10/8, 172.16/12, 192.168/16, fc00::/7, link-local).</summary>
@@ -105,6 +105,27 @@ public static class LineMetrics
             {
                 var share = total > 0 ? (double)bytes / total : 1.0 / place.PerGpu.Count;
                 sb.Append(CultureInfo.InvariantCulture, $"arena_model_gpu_share{{model=\"{L(m)}\",gpu=\"{gpu}\"}} {Math.Round(share, 4)}\n");
+            }
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>For each model with working hours: whether it is open now, and when that changes next (none: no series).</summary>
+    public static string RenderHours(Models.WorkingHoursBook hours, IEnumerable<string> models)
+    {
+        var rows = models.Concat(hours.Schedules.SelectMany(s => s.Models)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(m => (Name: m, Now: hours.Of(m)?.Now)).Where(m => m.Now is not null).ToList();
+        var sb = new StringBuilder("# HELP arena_model_open Whether a model with working hours answers now: 1 in its hours, 0 outside them.\n# TYPE arena_model_open gauge\n");
+        foreach (var (name, now) in rows)
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"arena_model_open{{model=\"{L(name)}\"}} {(now!.IsOpen ? 1 : 0)}\n");
+        }
+        sb.Append("# HELP arena_model_next_change_timestamp_seconds When a model with working hours opens or closes next.\n# TYPE arena_model_next_change_timestamp_seconds gauge\n");
+        foreach (var (name, now) in rows)
+        {
+            if ((now!.IsOpen ? now.ClosesAt : now.OpensAt) is { } at)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"arena_model_next_change_timestamp_seconds{{model=\"{L(name)}\"}} {at.ToUnixTimeSeconds()}\n");
             }
         }
         return sb.ToString();

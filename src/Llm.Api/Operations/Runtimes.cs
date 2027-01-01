@@ -111,7 +111,7 @@ public sealed record RuntimeRefusal(int Status, string Code, string Message);
 /// </summary>
 public sealed partial class Runtimes(IOptions<EngineOptions> engine, Features features, Modules modules, EngineClient engines, EngineState state, EngineRoute route,
     EngineWatcher watcher, LlamaCppBackend llama, VllmBackends vllm, MediaControl media, SandboxClient sandbox, BlenderClient blender, Lab.LeanClient lean,
-    AnswerGate gate, IServiceScopeFactory scopes, TimeProvider clock, IHostApplicationLifetime lifetime, ILogger<Runtimes> logger)
+    AnswerGate gate, IServiceScopeFactory scopes, WorkingHoursBook hours, TimeProvider clock, IHostApplicationLifetime lifetime, ILogger<Runtimes> logger)
 {
     public const string Reload = "reload";
     public const string Restart = "restart";
@@ -386,6 +386,11 @@ public sealed partial class Runtimes(IOptions<EngineOptions> engine, Features fe
                     for (var i = 0; i < 60 && (await llama.ListAsync(ct)).FirstOrDefault(x => x.Name == m)?.Status is "loaded" or "unloading"; i++)
                     {
                         await Task.Delay(TimeSpan.FromSeconds(1), ct);
+                    }
+                    if (!hours.MayLoad(m))
+                    {
+                        // It closed meanwhile: it loads as it opens.
+                        continue;
                     }
                     state.Loading(m, $"reloaded by {who}");
                     state.Asked(m);

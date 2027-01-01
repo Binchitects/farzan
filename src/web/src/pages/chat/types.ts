@@ -18,6 +18,8 @@ export interface ChatModel {
   loaded: boolean
   /** Not loaded, but loads when asked for (the engine has a place beside the models that never make room: those kept loaded, the one new chats use, the one for small steps): its first answer waits. */
   onRequest?: boolean
+  /** Outside its working hours: why it does not answer, and when it opens (null: no opening is set). */
+  closed?: { message: string; opensAt: string | null } | null
   prices: { input: number | null; cachedInput: number | null; output: number | null }
 }
 

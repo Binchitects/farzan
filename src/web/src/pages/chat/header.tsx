@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip } from '@/components/ui/tooltip'
 import { api, mayUse } from '@/lib/api'
 import { formatValue } from '@/lib/format'
+import { whenLabel } from '../admin/hours'
 import { AUTO, assistantsQuery, chatModel, onAuto, thinkingLevels } from './api'
 import { chatAnswerMost } from './context'
 import { AssistantIcon } from './assistant-icon'
@@ -38,6 +39,9 @@ import { MemoryButton } from './memory'
 import { TagsDialog } from '@/components/app/tags'
 
 const DEFAULT = '__default__'
+
+/** When a closed model opens, by this person's own clock: "Mon 08:00", with its date past a week. */
+const opening = (at: string) => whenLabel(at, Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 export function ModelPicker({ config, value, onChange }: { config: ChatConfig; value: string | null; onChange: (model: string | null) => void }) {
   const current = chatModel(config, value)
@@ -52,7 +56,7 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
           {/* The name is what is shown (with "Model: " said first): a label that left out the visible words breaks WCAG 2.5.3. */}
           <span className="sr-only">Model: </span>
           <span className="truncate">{shown ?? 'No model'}</span>
-          {!auto && current && !current.loaded && (current.onRequest ? <Badge variant="secondary">Loads when asked</Badge> : <Badge variant="warning">Not loaded</Badge>)}
+          {!auto && current && !current.loaded && (current.closed ? <Badge variant="warning">Closed now</Badge> : current.onRequest ? <Badge variant="secondary">Loads when asked</Badge> : <Badge variant="warning">Not loaded</Badge>)}
           <ChevronDown className="opacity-60" />
         </Button>
       </DropdownMenuTrigger>
@@ -72,12 +76,12 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
           </DropdownMenuItem>
         )}
         {config.models.map((m) => (
-          <DropdownMenuItem key={m.name} disabled={!m.loaded && !m.onRequest} onSelect={() => onChange(m.name === config.model && !config.auto?.byDefault ? null : m.name)} className="items-start">
+          <DropdownMenuItem key={m.name} title={m.closed?.message} disabled={!m.loaded && !m.onRequest} onSelect={() => onChange(m.name === config.model && !config.auto?.byDefault ? null : m.name)} className="items-start">
             <span className="mt-0.5 w-4">{!auto && m.name === current?.name && <Check />}</span>
             <span className="grid gap-1">
               <span className="font-medium text-foreground">{m.name}</span>
               <span className="flex flex-wrap gap-1">
-                {!m.loaded && (m.onRequest ? <Badge variant="secondary">Loads when asked</Badge> : <Badge variant="warning">Not loaded now</Badge>)}
+                {!m.loaded && (m.closed ? <Badge variant="warning">Closed{m.closed.opensAt ? ` until ${opening(m.closed.opensAt)}` : ''}</Badge> : m.onRequest ? <Badge variant="secondary">Loads when asked</Badge> : <Badge variant="warning">Not loaded now</Badge>)}
                 {m.context && <Badge variant="secondary">{formatValue(m.context)} context</Badge>}
                 {m.maxOutput && <Badge variant="secondary">answers up to {formatValue(m.maxOutput)}</Badge>}
                 {m.tools && (
@@ -100,7 +104,8 @@ export function ModelPicker({ config, value, onChange }: { config: ChatConfig; v
           </DropdownMenuItem>
         ))}
         {config.models.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">The gateway lists no model.</p>}
-        {config.models.some((m) => !m.loaded) && (
+        {config.models.some((m) => m.closed) && <p className="border-t px-2 pt-2 pb-1 text-xs text-muted-foreground">A closed model is outside its working hours: it answers again when they begin.</p>}
+        {config.models.some((m) => !m.loaded && !m.closed) && (
           <p className="border-t px-2 pt-2 pb-1 text-xs text-muted-foreground">
             {config.models.some((m) => !m.loaded && m.onRequest)
               ? 'A model that loads when asked makes its first answer wait while it loads: seconds for a small one, minutes for a large one.'

@@ -735,6 +735,13 @@ public static class AnswerCacheEndpoints
             {
                 sending = await route.TakeAsync(pinned, session, work);
             }
+            catch (Chat.ChatGatewayException ex) when (ex.Closed is not null && !ct.IsCancellationRequested)
+            {
+                // It closed between being let in and its turn.
+                logged?.End(RequestLogEntry.Refused, StatusCodes.Status503ServiceUnavailable, error: ex.Message);
+                await FailAsync(503, Models.ClosedModel.Type, ex.Message, ex.Closed.RetrySeconds, ex.Closed.Headers);
+                return;
+            }
             catch (Chat.ChatGatewayException ex) when (!ct.IsCancellationRequested)
             {
                 await RefuseAsync(StatusCodes.Status503ServiceUnavailable, ex.Message, "model_not_ready");
@@ -781,7 +788,8 @@ public static class AnswerCacheEndpoints
             // The engine refused or could not be reached: the caller gets its words, in the OpenAI shape.
             var status = ex.Status ?? StatusCodes.Status502BadGateway;
             logged?.End(RequestLogEntry.Failed, status, error: ex.Message);
-            await FailAsync(status, status == 404 ? "model_not_found" : status >= 500 ? "upstream_error" : "invalid_request_error", ex.Message);
+            await FailAsync(status, ex.Closed is not null ? Models.ClosedModel.Type : status == 404 ? "model_not_found" : status >= 500 ? "upstream_error" : "invalid_request_error", ex.Message,
+                ex.Closed?.RetrySeconds, ex.Closed?.Headers);
             return;
         }
         catch (OperationCanceledException) when (StoppedByAdmin())

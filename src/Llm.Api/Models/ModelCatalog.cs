@@ -495,10 +495,11 @@ public sealed class EngineState(TimeProvider clock)
 /// (config/engine/targets.json), and keeps the gateway's list in step.
 /// </summary>
 public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions> options, ModelLibrary library, ChatModels chatModels,
-    ModelHoursState hours, Modules modules, VllmBackends vllm, MediaControl media, HardwareProbe hardware, Gateway.ModelGateway own)
+    ModelHoursState hours, Modules modules, VllmBackends vllm, MediaControl media, HardwareProbe hardware, Gateway.ModelGateway own, WorkingHoursBook working)
 {
     public const string PresetsFile = "models.ini";
     public const string KeepFile = "keep";
+    public const string ClosedFile = "closed";
     public const string TargetsFile = "targets.json";
     public const string MaxFile = "max";
 
@@ -879,9 +880,19 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
 
     /// <summary>
     /// The models kept loaded now (loaded at start, and again whenever one is not): the
-    /// working-hours window's in force, else the ones admins pinned.
+    /// working-hours window's in force, else the ones admins pinned; never one outside its working hours (<see cref="WorkingHoursBook"/>),
+    /// whose place is free for others meanwhile.
     /// </summary>
-    public IReadOnlyList<string> Kept() => hours.Now.Window is { } window ? window.Keep : Pinned();
+    public IReadOnlyList<string> Kept() => [.. KeptWhenOpen().Where(working.MayLoad)];
+
+    /// <summary>The models kept loaded whenever their working hours allow it: what is planned for, whatever the hour.</summary>
+    public IReadOnlyList<string> KeptWhenOpen() => hours.Now.Window is { } window ? window.Keep : Pinned();
+
+    /// <summary>
+    /// The models nothing may load now, one a line: llama.cpp's router leaves them out of those it loads at its start, and the
+    /// embedder's and the reranker's server stop while their model is in it (small.sh).
+    /// </summary>
+    public void WriteClosed(IEnumerable<string> models) => Write(ClosedFile, string.Concat(models.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(m => m + "\n")));
 
     /// <summary>The models admins pinned to keep loaded: what is kept outside working hours.</summary>
     public IReadOnlyList<string> Pinned() =>
@@ -1464,7 +1475,7 @@ public sealed partial class ModelCatalog(AppDbContext db, IOptions<EngineOptions
 
 /// <summary>Who may use which model, and whether it can answer now.</summary>
 public sealed class ModelPolicy(AppDbContext db, AccessService access, EngineState engine, ModelCatalog catalog, ModelHoursState hours, IOptions<EngineOptions> options,
-    Gateway.Credit credit, IOptionsMonitor<Chat.ChatOptions> chat)
+    Gateway.Credit credit, IOptionsMonitor<Chat.ChatOptions> chat, WorkingHoursBook working)
 {
     /// <summary>The models on the engine. Their answers need them loaded.</summary>
     public async Task<HashSet<string>> OnEngineAsync(CancellationToken ct = default)
@@ -1486,8 +1497,13 @@ public sealed class ModelPolicy(AppDbContext db, AccessService access, EngineSta
         return [.. models.Where(m => member.MayUse(ResourceKinds.Model, m))];
     }
 
-    /// <summary>Whether a model is there to answer: always, unless it is the engine's and not loaded.</summary>
-    public bool Loaded(string model, IReadOnlySet<string> onEngine) =>
+    /// <summary>Whether a model is there to answer: always, unless it is outside its working hours, or the engine's and not loaded.</summary>
+    public bool Loaded(string model, IReadOnlySet<string> onEngine) => working.IsOpen(model) && OnItsEngine(model, onEngine);
+
+    /// <summary>Why it is not answered now when it is outside its working hours, and when it opens, for a list; null: it is open.</summary>
+    public ClosedModel? Closed(string model) => working.ClosedNow(model);
+
+    private bool OnItsEngine(string model, IReadOnlySet<string> onEngine) =>
         !onEngine.Contains(model) || engine.Now is not { Error: null, At: not null } || engine.StatusOf(model) == "loaded";
 
     /// <summary>
@@ -1497,7 +1513,7 @@ public sealed class ModelPolicy(AppDbContext db, AccessService access, EngineSta
     /// makes room: EngineRoute). One that failed to load does too once its wait is over (EngineState.MayAsk).
     /// </summary>
     public bool OnRequest(string model, IReadOnlySet<string> onEngine) =>
-        onEngine.Contains(model) && !Loaded(model, onEngine) && (engine.StatusOf(model) is "unloaded" or "loading" or "unloading" or "sleeping" || engine.MayAsk(model))
+        onEngine.Contains(model) && working.IsOpen(model) && !OnItsEngine(model, onEngine) && (engine.StatusOf(model) is "unloaded" or "loading" or "unloading" or "sleeping" || engine.MayAsk(model))
         // A vLLM model's room is its GPUs' memory, made or refused as it is asked for (EngineRoute), not one of llama.cpp's places.
         && ((engine.Held.Contains(model) && !engine.WasDropped(model)) || PlaceLeft || !engine.Counted(model));
 
@@ -1556,6 +1572,15 @@ public sealed class ModelPolicy(AppDbContext db, AccessService access, EngineSta
         if (!(await AllowedAsync(user, [model], ct)).Contains(model))
         {
             return $"You may not use {model}. Choose another model.";
+        }
+        // Outside its working hours: only its fallback can answer, when that one is open itself.
+        if (working.ClosedNow(model) is { } closed)
+        {
+            if (!(engine.Places.TryGetValue(model, out var place) && place.Fallback is { Length: > 0 } fallback && fallback != model && working.IsOpen(fallback)))
+            {
+                return (working.Refuse(model, "chat") ?? closed).Message;
+            }
+            return await credit.RefusalAsync(user, Llm.Core.Access.CreditKind.Chat, ct);
         }
         // Only when the engine answered its last check: an engine that cannot be reached says so in its own error.
         var onEngine = await OnEngineAsync(ct);

@@ -23,7 +23,7 @@ public sealed class HelmChartTests
         {
             ["core-intel.yaml"] = "config/core-intel.yaml", ["searxng.yml"] = "config/searxng.yml",
             ["alertmanager.yml"] = "config/alertmanager.yml", ["loki.yml"] = "config/loki.yml", ["prometheus/prometheus.yml"] = "config/prometheus/prometheus.yml",
-            ["router.sh"] = "services/llamacpp/router.sh", ["sd-serve.sh"] = "services/sd-serve.sh",
+            ["router.sh"] = "services/llamacpp/router.sh", ["small.sh"] = "services/llamacpp/small.sh", ["sd-serve.sh"] = "services/sd-serve.sh",
         };
         foreach (var rule in Directory.GetFiles(Path.Combine(Deploy, "config", "prometheus", "rules"), "*.yml"))
         {

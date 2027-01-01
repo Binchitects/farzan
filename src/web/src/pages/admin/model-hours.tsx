@@ -43,11 +43,11 @@ interface HoursView {
 }
 
 /**
- * Working hours: by day and hour, which models the engine keeps loaded and which one
+ * Kept loaded by the hour: by day and hour, which models the engine keeps loaded and which one
  * new chats start on. A small fast model in busy hours, the big one at night. Outside
  * every window, the pinned models are kept.
  */
-export function WorkingHours({ engineModels, chatModels }: { engineModels: string[]; chatModels: string[] }) {
+export function KeptByTheHour({ engineModels, chatModels }: { engineModels: string[]; chatModels: string[] }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const hours = useQuery({ queryKey: ['admin', 'model-hours'], queryFn: ({ signal }) => api<HoursView>('/api/admin/model-hours', { signal }), refetchInterval: 60_000 })
@@ -68,12 +68,12 @@ export function WorkingHours({ engineModels, chatModels }: { engineModels: strin
   })
   const data = hours.data
   return (
-    <Card className="mb-4" aria-label="Working hours">
+    <Card className="mb-4" aria-label="Kept loaded by the hour">
       <CardHeader className="flex flex-row flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <CardTitle className="text-base">Working hours</CardTitle>
+          <CardTitle className="text-base">Kept loaded by the hour</CardTitle>
           <CardDescription>
-            Which models are kept loaded, and which one new chats start on, by day and hour: a small fast model in busy hours, the big one at night. Outside them, the pinned models are kept.
+            Which models are kept loaded, and which one new chats start on, by day and hour: a small fast model in busy hours, the big one at night. Outside these hours, the pinned models are kept. It refuses nothing: a model that may not be used at some hours has working hours, above.
             {data && (
               <>
                 {' '}
@@ -87,7 +87,7 @@ export function WorkingHours({ engineModels, chatModels }: { engineModels: strin
           </CardDescription>
         </div>
         <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
-          <Plus /> Add working hours
+          <Plus /> Add hours
         </Button>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -95,7 +95,7 @@ export function WorkingHours({ engineModels, chatModels }: { engineModels: strin
         {data?.problem && <Alert variant="warning">{data.problem}</Alert>}
         {data && data.windows.length === 0 && <p className="text-sm text-muted-foreground">None yet: the pinned models are kept at every hour.</p>}
         {data && data.windows.length > 0 && (
-          <ul className="grid gap-2" aria-label="Working hours">
+          <ul className="grid gap-2" aria-label="Kept loaded by the hour">
             {data.windows.map((w) => {
               const now = data.active?.id === w.id
               return (
@@ -167,7 +167,7 @@ function WindowForm({ saved, max, engineModels, chatModels, onClose, onSaved }: 
     mutationFn: () => (saved ? api(`/api/admin/model-hours/${saved.id}`, { method: 'PATCH', body: form }) : api('/api/admin/model-hours', { body: form })),
     onSuccess: async () => {
       await onSaved()
-      toast.success(saved ? 'Working hours saved.' : 'Working hours added.', { description: 'In force at once when they cover now: their models load, and the others make room.' })
+      toast.success(saved ? 'Hours saved.' : 'Hours added.', { description: 'In force at once when they cover now: their models load, and the others make room.' })
       onClose()
     },
     onError: (e) => setError(errorMessage(e)),
@@ -176,7 +176,7 @@ function WindowForm({ saved, max, engineModels, chatModels, onClose, onSaved }: 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{saved ? `Edit ${saved.name}` : 'Add working hours'}</DialogTitle>
+        <DialogTitle>{saved ? `Edit ${saved.name}` : 'Add hours'}</DialogTitle>
         <DialogDescription>On these days, from and until these times, the engine keeps these models loaded instead of the pinned ones.</DialogDescription>
       </DialogHeader>
       <form

@@ -231,6 +231,7 @@ export const notInTheManual = [
   'design/visual-knowledge.md',
   'design/code-review-tasks.md',
   'design/model-use-history.md',
+  'design/working-hours.md',
   'core-intel/roadmap.md',
   'core-intel/standalone/architecture.md',
   'core-intel/standalone/configuration.md',

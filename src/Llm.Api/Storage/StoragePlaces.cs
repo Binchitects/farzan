@@ -187,7 +187,7 @@ public sealed partial class StoragePlaces(AppDbContext db, ModelLibrary library,
     {
         try
         {
-            return [.. services.GetRequiredService<ModelCatalog>().Kept()];
+            return [.. services.GetRequiredService<ModelCatalog>().KeptWhenOpen()];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

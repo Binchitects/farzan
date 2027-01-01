@@ -103,7 +103,7 @@ public static class ModelEndpoints
 
     private static async Task<IResult> ListAsync(AppDbContext db, ChatModels gatewayModels, EngineState state, ModelCatalog catalog, ModelLibrary library,
         HardwareProbe hardware, ModelHoursState hours, IOptions<EngineOptions> engine, MediaControl media, SmallModel small, PriceBook prices, ModelPolicy policy, GpuShare gpu,
-        AccessService access, EngineClient engines, ToolModeBook toolModes, Operations.Features features, IOptionsMonitor<ChatOptions> chatOptions, CancellationToken ct)
+        AccessService access, EngineClient engines, ToolModeBook toolModes, Operations.Features features, IOptionsMonitor<ChatOptions> chatOptions, WorkingHoursBook working, CancellationToken ct)
     {
         var e = engine.Value;
         // The levels each model has and how hard it thinks when nobody asks: the level set for it, else its record's, else the usual of its list, else the global default.
@@ -159,6 +159,8 @@ public static class ModelEndpoints
                 name = m.Name, source = "local", mode = "chat", toolMode = ToolMode(m.Name), thinkingLevel = Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, m.ThinkingLevelsSet),
                 // Not in the engine's list although it answered: not read yet (it restarts), or its preset refused.
                 status = state.StatusOf(m.Name) ?? (now is { Error: null, At: not null } ? "missing" : null), kept = pinned.Contains(m.Name), keptNow = kept.Contains(m.Name), m.Devices,
+                // Its working hours now (null: always open).
+                hours = working.View(m.Name, false),
                 // Failed to load: when it is tried again.
                 retryAt = state.NextTry(m.Name),
                 // On vLLM, SGLang, LMDeploy or Strata: why it failed to start, as its engine said, and what to change.
@@ -206,6 +208,7 @@ public static class ModelEndpoints
             {
                 rows.Add(new
                 {
+                    hours = working.View(m.Name, local.All(l => l.Name != m.Name)),
                     name = m.Name, source = "remote", server = s.Name, remote = m.Remote, mode = "chat", toolMode = ToolMode(m.Name), thinkingLevel = Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, m.ThinkingLevelsSet), status = (string?)null, context = m.Context,
                     output = m.Context is { } held ? ModelCatalog.OutputLimit(held, m.MaxOutput) : m.MaxOutput, maxOutput = m.MaxOutput, vision = m.Vision,
                     atGateway = At(m.Name) is not null, access = Access(m.Name),
@@ -219,6 +222,7 @@ public static class ModelEndpoints
             rows.Add(new
             {
                 name = x.Model.Name, source = "media", mode = x.Model.Mode, server = x.Model.Server, status = x.Now, kept = x.Kept,
+                hours = working.View(x.Model.Name, x.Now == "off"),
                 why = x.Why, since = x.Since, retryAt = x.Failure?.RetryAt,
                 failure = x.Failure is { } f ? new { kind = f.Class, detail = f.Detail, tries = f.Count, since = f.Since } : null,
                 keptNow = x.Kept, vision = false, atGateway = At(x.Model.Name) is not null, access = Access(x.Model.Name),
@@ -238,7 +242,7 @@ public static class ModelEndpoints
         {
             rows.Add(new
             {
-                name = m.Name, source = "gateway", mode = m.Mode, toolMode = m.Mode == "chat" ? ToolMode(m.Name) : null, thinkingLevel = m.Mode == "chat" ? Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, false) : null, status = (string?)null, context = m.Context,
+                hours = working.View(m.Name, true), name = m.Name, source = "gateway", mode = m.Mode, toolMode = m.Mode == "chat" ? ToolMode(m.Name) : null, thinkingLevel = m.Mode == "chat" ? Thinks(m.Thinking, m.ThinkingLevel, m.ThinkingDefault, m.ThinkingLevels, false) : null, status = (string?)null, context = m.Context,
                 output = m.MaxOutput, vision = m.Vision, access = Access(m.Name),
             });
         }
@@ -254,7 +258,7 @@ public static class ModelEndpoints
                 loading = now.Models.Where(m => m.Status == "loading").Select(m => m.Name),
                 unloading = now.Models.Where(m => m.Status == "unloading").Select(m => m.Name),
                 gpus = hw?.Devices?.Select(g => new { g.Index, g.Name, g.Total, g.Vendor, g.Backend }) ?? [],
-                plan = e.Enabled ? Plan(kept, local, e, library, hw) : null,
+                plan = e.Enabled ? Plan(catalog.KeptWhenOpen(), local, e, library, hw) : null,
                 // What each GPU holds, loaded or not, and how busy it is now.
                 holdings = hw is null ? [] : Holdings(hw, local, library, state, media.Servers(), await hardware.LoadAsync(ct)),
                 // The kinds of engine and what each can do: the form offers a model only its kind's settings.
@@ -343,7 +347,7 @@ public static class ModelEndpoints
             VllmDefaults(model, body);
             var hw = await hardware.GetAsync(ct);
             var local = await db.LocalModels.AsNoTracking().ToListAsync(ct);
-            var others = hw is null ? null : Others(hw, catalog.Kept(), local, library, model.Name).PerGpu;
+            var others = hw is null ? null : Others(hw, catalog.KeptWhenOpen(), local, library, model.Name).PerGpu;
             var placedOn = hw is null ? null : PlacedOn(hw, local, library, media.Placed(), model.Name);
             var vllmAdvice = VllmAdvisor.Advise(model, profile, hw, others, placedOn);
             return Results.Ok(moving && FitOutput(model, vllmAdvice.Limits) is { } cutVllm
@@ -391,7 +395,7 @@ public static class ModelEndpoints
             model.Parallel = VllmAdvisor.DefaultParallel;
         }
         var (problem, warning) = Apply(model, body, library, await hardware.GetAsync(ct), prices.Defaults, [.. taken],
-            new Placed(catalog.Kept(), await db.LocalModels.AsNoTracking().ToListAsync(ct), media.Placed()));
+            new Placed(catalog.KeptWhenOpen(), await db.LocalModels.AsNoTracking().ToListAsync(ct), media.Placed()));
         if (problem is not null)
         {
             return problem;
@@ -428,7 +432,7 @@ public static class ModelEndpoints
         var hw = await hardware.GetAsync(ct);
         var (problem, warning) = Apply(model, body, library, hw, prices.Defaults,
             [.. (await gatewayModels.AllAsync(ct)).Select(x => x.Name), .. await db.LocalModels.Select(x => x.Name).ToListAsync(ct)],
-            new Placed(catalog.Kept(), await db.LocalModels.AsNoTracking().ToListAsync(ct), media.Placed()));
+            new Placed(catalog.KeptWhenOpen(), await db.LocalModels.AsNoTracking().ToListAsync(ct), media.Placed()));
         if (problem is not null)
         {
             return problem;
@@ -489,7 +493,8 @@ public static class ModelEndpoints
     /// are deleted from disk as well (Admin → Models → On disk), and the answer says what was freed and what stayed.
     /// </summary>
     private static async Task<IResult> RemoveAsync(string name, bool? files, AppDbContext db, ModelCatalog catalog, IOptions<EngineOptions> engine, EngineWatcher watcher,
-        MediaControl media, Audit audit, AccessService access, ClaimsPrincipal principal, UserManager<AppUser> users, ModelDisk disk, ModelDownloads downloads, CancellationToken ct)
+        MediaControl media, Audit audit, AccessService access, ClaimsPrincipal principal, UserManager<AppUser> users, ModelDisk disk, ModelDownloads downloads,
+        WorkingHoursBook working, CancellationToken ct)
     {
         // A picture, video or speech model: unloaded, then gone (its files stay in the library, as a chat model's).
         if (await db.MediaModels.SingleOrDefaultAsync(m => m.Name == name, ct) is { } row)
@@ -500,6 +505,7 @@ public static class ModelEndpoints
             await db.SaveChangesAsync(ct);
             await access.RemoveResourceAsync(await users.GetUserAsync(principal), ResourceKinds.Model, name, ct);
             await media.ChangedAsync(ct);
+            await WorkingHoursEndpoints.ForgetAsync(db, working, name, ct);
             await catalog.SyncGatewayAsync(ct);
             await audit.WriteAsync("model.remove", name);
             var (freed, stayed) = files is true ? await DeleteFilesAsync(itsFiles, disk, db, downloads, audit, ct) : (0L, []);
@@ -524,6 +530,7 @@ public static class ModelEndpoints
             w.DefaultModel = w.DefaultModel == name ? null : w.DefaultModel;
         }
         await db.SaveChangesAsync(ct);
+        await WorkingHoursEndpoints.ForgetAsync(db, working, name, ct);
         await audit.WriteAsync("model.remove", name);
         var changed = await AfterChangeAsync(catalog, watcher, null, ct);
         var (gone, kept) = files is true ? await DeleteFilesAsync(paths, disk, db, downloads, audit, ct) : (0L, []);
@@ -570,8 +577,12 @@ public static class ModelEndpoints
     /// and <c>?instead=true</c> loads it in place of one that is not kept (it then never makes room either, until unloaded).
     /// </summary>
     private static async Task<IResult> LoadAsync(string name, bool? instead, HttpContext http, EngineClient engine, EngineState state, EngineRoute route, ModelCatalog catalog,
-        EngineWatcher watcher, ChatModels chatModels, IOptions<EngineOptions> options, MediaControl media, Audit audit, CancellationToken ct)
+        EngineWatcher watcher, ChatModels chatModels, IOptions<EngineOptions> options, MediaControl media, WorkingHoursBook working, Audit audit, CancellationToken ct)
     {
+        if (!working.MayLoad(name) && working.Refuse(name, "load") is { } closed)
+        {
+            return AuthEndpoints.Problem(409, "closed", $"{closed.Message} Nothing loads it before: change its working hours to load it now.");
+        }
         if (media.Find(name) is not null)
         {
             media.Load(name);
@@ -633,8 +644,10 @@ public static class ModelEndpoints
     }
 
     private static async Task<IResult> UnloadAsync(string name, HttpContext http, EngineClient engine, EngineState state, EngineRoute route, ModelCatalog catalog, EngineWatcher watcher,
-        ChatModels chatModels, ModelHoursState hours, MediaControl media, Audit audit, CancellationToken ct)
+        ChatModels chatModels, ModelHoursState hours, MediaControl media, AppDbContext db, Audit audit, CancellationToken ct)
     {
+        // Closing may have unloaded it already: then it is the load owed at its opening that is taken back.
+        await db.ModelClosures.Where(c => c.Model == name).ExecuteDeleteAsync(ct);
         if (media.Find(name) is not null)
         {
             await media.UnloadAsync(name, ct);
@@ -654,7 +667,7 @@ public static class ModelEndpoints
             // Unloaded on purpose: not kept any more, or it would come straight back.
             if (hours.Now is { Window: { } window, Until: var until } && window.Keep.Contains(name))
             {
-                return AuthEndpoints.Problem(409, "hours", $"The working hours \"{window.Name}\" keep {name} loaded{(until is { } u ? $" until {u:HH:mm}" : "")}. Change them under Models → Working hours.");
+                return AuthEndpoints.Problem(409, "hours", $"The hours \"{window.Name}\" keep {name} loaded{(until is { } u ? $" until {u:HH:mm}" : "")}. Change them under Models → Working hours.");
             }
             if (catalog.Pinned().Contains(name))
             {

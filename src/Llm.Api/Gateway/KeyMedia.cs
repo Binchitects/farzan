@@ -23,7 +23,7 @@ public static class KeyMedia
     /// <summary>The longest picture or speech request read (a transcription's sound may be larger).</summary>
     private const long MostRead = 64L * 1024 * 1024;
 
-    private static Task ErrorAsync(HttpContext http, int status, string type, string message, int? retryAfter = null, IReadOnlyDictionary<string, string>? headers = null)
+    internal static Task ErrorAsync(HttpContext http, int status, string type, string message, int? retryAfter = null, IReadOnlyDictionary<string, string>? headers = null)
     {
         http.Response.StatusCode = status;
         if (retryAfter is { } after)
@@ -218,7 +218,7 @@ public static class KeyMedia
         catch (ChatGatewayException ex)
         {
             line?.End(Llm.Core.Chat.RequestLogEntry.Failed, ex.Status ?? 502, error: ex.Message);
-            await ErrorAsync(http, ex.Status ?? 502, ex.Status == 404 ? "model_not_found" : "upstream_error", ex.Message);
+            await ErrorAsync(http, ex.Status ?? 502, ex.Closed is not null ? Models.ClosedModel.Type : ex.Status == 404 ? "model_not_found" : "upstream_error", ex.Message, ex.Closed?.RetrySeconds, ex.Closed?.Headers);
             return true;
         }
         using (res)

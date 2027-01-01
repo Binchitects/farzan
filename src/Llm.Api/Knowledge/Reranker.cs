@@ -12,7 +12,7 @@ namespace Llm.Api.Knowledge;
 /// reads both (a cross-encoder), best first. Through an OpenAI/Jina-style /v1/rerank (llama.cpp's server with --reranking, vLLM,
 /// Infinity): Knowledge:RerankUrl, empty for none. Slower than the search, so it looks only at the best few.
 /// </summary>
-public sealed partial class Reranker(IHttpClientFactory http, IOptionsMonitor<KnowledgeOptions> options, ILogger<Reranker> logger, Gateway.IDirectLedger ledger, TimeProvider clock)
+public sealed partial class Reranker(IHttpClientFactory http, IOptionsMonitor<KnowledgeOptions> options, ILogger<Reranker> logger, Gateway.IDirectLedger ledger, TimeProvider clock, Models.WorkingHoursBook? hours = null)
 {
     public const string Client = "rerank";
     /// <summary>A passage past this is cut before it is read (the model reads 8,192 tokens at most, with the question).</summary>
@@ -58,6 +58,10 @@ public sealed partial class Reranker(IHttpClientFactory http, IOptionsMonitor<Kn
     public async Task<double[]> ScoreAsync(string question, IReadOnlyList<string> texts, Guid? user, ModelSource source, CancellationToken ct)
     {
         var o = options.CurrentValue;
+        if (hours?.Refuse(o.RerankModel, "ranking") is { } closed)
+        {
+            throw new InvalidDataException(Models.AppModels.Blocked(closed, Models.AppModels.Reranking));
+        }
         var (started, tokens) = (clock.GetUtcNow(), (int?)null);
         void Book(string status, int http, string? failure) => ledger.Direct(new Gateway.GatewayCaller("", source, "app", "rerank"),
             new Gateway.DirectUse("rerank", o.RerankModel, o.RerankUrl!, started)

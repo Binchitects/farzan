@@ -208,6 +208,19 @@ describe('chat', () => {
     expect(screen.getByText(/answers once an admin loads it/)).toBeInTheDocument()
   })
 
+  it('a model outside its working hours cannot be chosen, and says until when', async () => {
+    const closed = { message: 'Eyes-Model is outside its working hours.', opensAt: new Date(new Date().getFullYear() + 1, 5, 7, 8).toISOString() }
+    backend({ config: { models: [config.models[0], { ...config.models[1], loaded: false, onRequest: false, closed }] } })
+    renderApp('/chat')
+    await userEvent.click(await screen.findByRole('button', { name: /^Model:/ }))
+    const eyes = await screen.findByRole('menuitem', { name: /Eyes-Model/ })
+    expect(eyes).toHaveAttribute('aria-disabled', 'true')
+    expect(within(eyes).getByText(/^Closed until \w{3} \d{4}-06-07 08:00$/)).toBeInTheDocument()
+    expect(eyes).toHaveAttribute('title', closed.message)
+    expect(screen.getByText(/outside its working hours: it answers again/)).toBeInTheDocument()
+    expect(screen.queryByText(/answers once an admin loads it/)).not.toBeInTheDocument()
+  })
+
   it('a model that loads when asked can be chosen, and says its first answer waits', async () => {
     backend({ config: { models: [config.models[0], { ...config.models[1], loaded: false, onRequest: true }] } })
     renderApp('/chat')

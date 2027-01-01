@@ -87,11 +87,8 @@ public static class LiveStreams
         new("chat:" + user.Id.ToString("N"), user.Id, user.Email ?? "", user.UserName ?? "", LiveSession.Chat, Chat.ChatKey.Alias, null, null, user.IsDisabled, false, false,
             await services.GetRequiredService<Models.KeyAccess>().ListForAsync(user, ct));
 
-    private static Task ErrorAsync(HttpContext http, int status, string type, string message)
-    {
-        http.Response.StatusCode = status;
-        return http.Response.WriteAsJsonAsync(new { error = new { message, type, code = status.ToString(CultureInfo.InvariantCulture) } }, http.RequestAborted);
-    }
+    private static Task ErrorAsync(HttpContext http, int status, string type, string message, int? retryAfter = null, IReadOnlyDictionary<string, string>? headers = null) =>
+        KeyMedia.ErrorAsync(http, status, type, message, retryAfter, headers);
 
     private static async Task<JsonObject?> BodyAsync(HttpContext http)
     {
@@ -127,7 +124,7 @@ public static class LiveStreams
         var (admitted, refusal) = await services.GetRequiredService<Admission>().CheckAsync(who, check, ct, http.Connection.RemoteIpAddress);
         if (refusal is not null || admitted is null)
         {
-            await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message);
+            await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
             return;
         }
         var listener = Said(body, "listener");
@@ -288,7 +285,7 @@ public static class LiveStreams
             http.Connection.RemoteIpAddress);
         if (refusal is not null || admitted is null)
         {
-            await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message);
+            await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
             return null;
         }
         var log = services.GetRequiredService<RequestLogWriter>();
@@ -316,7 +313,7 @@ public static class LiveStreams
         catch (ChatGatewayException ex)
         {
             line?.End(RequestLogEntry.Failed, ex.Status ?? 502, error: ex.Message);
-            await ErrorAsync(http, ex.Status ?? 502, "upstream_error", ex.Message);
+            await ErrorAsync(http, ex.Status ?? 502, ex.Closed is null ? "upstream_error" : Models.ClosedModel.Type, ex.Message, ex.Closed?.RetrySeconds, ex.Closed?.Headers);
             return null;
         }
     }

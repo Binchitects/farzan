@@ -330,7 +330,7 @@ public static class ModelBenchEndpoints
     };
 
     private static async Task<IResult> StartAsync(string name, BenchRequest body, System.Security.Claims.ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, ModelBench bench,
-        CancellationToken ct)
+        WorkingHoursBook hours, CancellationToken ct)
     {
         var kind = body.Kind ?? ModelBenchRun.Capability;
         if (kind is not (ModelBenchRun.Capability or ModelBenchRun.Capacity))
@@ -340,6 +340,10 @@ public static class ModelBenchEndpoints
         if (string.IsNullOrWhiteSpace(name) || name.Length > 200)
         {
             return Results.NotFound();
+        }
+        if (hours.Refuse(name, "quick test") is { } closed)
+        {
+            return AuthEndpoints.Problem(409, "closed", closed.Message);
         }
         if (await db.ModelBenchRuns.AnyAsync(r => r.Model == name && r.Status == ModelBenchRun.Running, ct))
         {

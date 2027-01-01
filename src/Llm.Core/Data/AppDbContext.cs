@@ -93,6 +93,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Scorecard.SkillSettingsRow> SkillSettings => Set<Scorecard.SkillSettingsRow>();
     public DbSet<RemoteServer> RemoteServers => Set<RemoteServer>();
     public DbSet<ModelWindow> ModelWindows => Set<ModelWindow>();
+    public DbSet<ModelSchedule> ModelSchedules => Set<ModelSchedule>();
+    public DbSet<ModelClosure> ModelClosures => Set<ModelClosure>();
     public DbSet<ModelToolMode> ModelToolModes => Set<ModelToolMode>();
     public DbSet<ModelDownload> ModelDownloads => Set<ModelDownload>();
     public DbSet<AutomationTemplate> AutomationTemplates => Set<AutomationTemplate>();
@@ -1622,6 +1624,21 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.DefaultModel).HasMaxLength(200);
             e.Property(x => x.Days).HasDefaultValueSql("'{}'::integer[]");
             e.Property(x => x.Keep).HasDefaultValueSql("'{}'::text[]");
+        });
+        builder.Entity<ModelSchedule>(e =>
+        {
+            e.ToTable("model_schedules");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Scope).HasMaxLength(10);
+            e.Property(x => x.TimeZone).HasMaxLength(100);
+            e.OwnsMany(x => x.Windows, w => w.ToJson());
+        });
+        builder.Entity<ModelClosure>(e =>
+        {
+            e.ToTable("model_closures");
+            e.HasKey(x => x.Model);
+            e.Property(x => x.Model).HasMaxLength(200);
         });
         builder.Entity<BotThread>(e =>
         {

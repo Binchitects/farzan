@@ -22,7 +22,7 @@ namespace Llm.Api.Models;
 /// on its old engine as it was, loaded again if it was, and the move says why.
 /// </summary>
 public sealed partial class ModelMoves(AppDbContext db, ModelCatalog catalog, EngineClient engines, EngineState state, EngineRoute route, VllmBackends vllm,
-    IOptions<EngineOptions> options, Audit audit, TimeProvider clock, ILogger<ModelMoves> logger)
+    IOptions<EngineOptions> options, WorkingHoursBook hours, Audit audit, TimeProvider clock, ILogger<ModelMoves> logger)
 {
     /// <summary>How long its answers on its old engine may go on before the old engine lets it go all the same.</summary>
     public static readonly TimeSpan Drain = TimeSpan.FromMinutes(15);
@@ -131,7 +131,7 @@ public sealed partial class ModelMoves(AppDbContext db, ModelCatalog catalog, En
         if (move.Old == ModelMove.Serving)
         {
             var there = engines.StatusOn(move.FromEngine, m.Name);
-            if (old is null || there is not ("loaded" or "loading" or "sleeping") || now - move.Since >= Drain || await IdleAsync(old, m.Name, move, now, ct))
+            if (old is null || there is not ("loaded" or "loading" or "sleeping") || !hours.MayLoad(m.Name) || now - move.Since >= Drain || await IdleAsync(old, m.Name, move, now, ct))
             {
                 if (old is not null && there is "loaded" or "loading" or "sleeping")
                 {
@@ -165,6 +165,18 @@ public sealed partial class ModelMoves(AppDbContext db, ModelCatalog catalog, En
             if (status is "loaded" or "sleeping")
             {
                 (move.Phase, move.At, changed) = (ModelMove.Ready, now, true);
+            }
+            else if (!hours.MayLoad(m.Name))
+            {
+                // Outside its working hours: it moves without being loaded, once its new engine lists it, and loads as it opens.
+                if (status is not null)
+                {
+                    (move.Phase, move.At, changed) = (ModelMove.Ready, now, true);
+                    if (move.WasLoaded && hours.LoadsAtOpen(m.Name) && !await db.ModelClosures.AnyAsync(c => c.Model == m.Name, ct))
+                    {
+                        db.ModelClosures.Add(new ModelClosure { Model = m.Name, ClosedAt = now });
+                    }
+                }
             }
             else if (status == "failed" && move.LoadAt is { } asked && now - asked >= Settle)
             {

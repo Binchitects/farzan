@@ -132,7 +132,7 @@ public sealed class EngineOptions
 /// </summary>
 public sealed record EngineModel(string Name, string Status);
 
-public sealed class EngineException(string message) : Exception(message);
+public class EngineException(string message) : Exception(message);
 
 /// <summary>
 /// What a loaded model is doing, as its engine says: its places (llama.cpp's slots, vLLM's --max-num-seqs), which are busy
@@ -175,7 +175,8 @@ public interface IEngineBackend
 }
 
 /// <summary>llama.cpp's router API: which models it has, loading or unloading one, and its slots.</summary>
-public sealed class LlamaCppBackend(IHttpClientFactory http, IOptions<EngineOptions> options, TimeProvider clock) : IEngineBackend
+/// <param name="hours">What may be loaded now (WorkingHoursBook); null (a test without a database): anything.</param>
+public sealed class LlamaCppBackend(IHttpClientFactory http, IOptions<EngineOptions> options, TimeProvider clock, WorkingHoursBook? hours = null) : IEngineBackend
 {
     /// <summary>The engine's HTTP client (its timeout set where the app's services are).</summary>
     public const string Client = "engine";
@@ -205,8 +206,12 @@ public sealed class LlamaCppBackend(IHttpClientFactory http, IOptions<EngineOpti
         return value == "unloaded" && status?["failed"] is JsonValue f && f.TryGetValue<bool>(out var failed) && failed ? "failed" : value;
     }
 
-    /// <summary>Starts loading a model. With one model at a time, the one loaded before is unloaded first.</summary>
-    public Task LoadAsync(string model, CancellationToken ct) => SendAsync(HttpMethod.Post, "/models/load", new JsonObject { ["model"] = model }, ct);
+    /// <summary>Starts loading a model. With one model at a time, the one loaded before is unloaded first. Never outside its working hours.</summary>
+    public async Task LoadAsync(string model, CancellationToken ct)
+    {
+        hours?.CheckLoad(model);
+        await SendAsync(HttpMethod.Post, "/models/load", new JsonObject { ["model"] = model }, ct);
+    }
 
     public Task UnloadAsync(string model, CancellationToken ct) => SendAsync(HttpMethod.Post, "/models/unload", new JsonObject { ["model"] = model }, ct);
 
@@ -215,11 +220,18 @@ public sealed class LlamaCppBackend(IHttpClientFactory http, IOptions<EngineOpti
 
     /// <summary>Writes what a slot of <paramref name="model"/> holds into its folder on disk (KvCache), as <paramref name="file"/>.</summary>
     public Task SaveSlotAsync(string model, int slot, string file, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, $"/slots/{slot}?action=save", new JsonObject { ["model"] = model, ["filename"] = file }, ct);
+        AskLoadingAsync(model, $"/slots/{slot}?action=save", new JsonObject { ["model"] = model, ["filename"] = file }, ct);
 
     /// <summary>Reads a conversation's file back into a slot of <paramref name="model"/>; the engine reuses it as far as the next prompt starts the same.</summary>
     public Task RestoreSlotAsync(string model, int slot, string file, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, $"/slots/{slot}?action=restore", new JsonObject { ["model"] = model, ["filename"] = file }, ct);
+        AskLoadingAsync(model, $"/slots/{slot}?action=restore", new JsonObject { ["model"] = model, ["filename"] = file }, ct);
+
+    /// <summary>A question the router loads the model to answer: never outside its working hours.</summary>
+    private async Task AskLoadingAsync(string model, string path, JsonNode body, CancellationToken ct)
+    {
+        hours?.CheckLoad(model);
+        await SendAsync(HttpMethod.Post, path, body, ct);
+    }
 
     /// <summary>
     /// A loaded model's slots as the engine has them (llama-server's /slots): how many, and which are answering now.

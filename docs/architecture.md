@@ -300,14 +300,14 @@ them, else to llama.cpp's router.
 
 | engine | service | how the app drives it | what it is for |
 |---|---|---|---|
-| llama.cpp | `llamacpp` | its router's HTTP API (load, unload, slots), and the presets it writes into `engine`: `models.ini`, `keep`, `max`, `kvcache`. `services/llamacpp/router.sh` restarts llama-server when the list or the count changes, or an admin's Restart writes a new `gen=` in `llamacpp.restart` (one that does not stop within 15 s is killed) | GGUF files; layers or experts in RAM when the GPU is short; a few people at once; each conversation kept in its slot |
+| llama.cpp | `llamacpp` | its router's HTTP API (load, unload, slots), and the presets it writes into `engine`: `models.ini`, `keep`, `max`, `kvcache`. `services/llamacpp/router.sh` restarts llama-server when the list or the count changes, or an admin's Restart writes a new `gen=` in `llamacpp.restart` (one that does not stop within 15 s is killed); it loads no model named in `closed` (outside its working hours), and `small.sh`, which runs the embedder and the reranker, stops theirs while it is named there | GGUF files; layers or experts in RAM when the GPU is short; a few people at once; each conversation kept in its slot |
 | vLLM, SGLang | `vllm`, `sglang` | files: the app writes the models each may run (`presets.json`) and the ones it wants (`models.json`) into `engine`; `services/vllm/supervisor.sh` runs one server per model on that model's GPUs, drains one taken away, sleeps and wakes them, drains and starts every model again on an admin's Reload (`reload`) or Restart (`restart`, the supervisor too), and writes their status and a heartbeat into `vllm-status`. Load is read from each server's `/metrics` | safetensors snapshots, or GGUF files (vLLM's GGUF plugin, SGLang's loader); tensor parallel; copies of a model; a prefix cache shared by every request; many people at once |
 | LMDeploy, Strata, FreeToken, Ollama | `lmdeploy`, `strata`, `freetoken`, `ollama` | the same supervisor and files as vLLM's, each with its launcher (`services/KIND/serve.py`): the server's own names, its GPUs, the key handed over inside its process (Ollama's behind a front that asks it). Load is read from `/metrics` (LMDeploy's and Strata's own, Ollama's front's), or FreeToken's `/v1/stats` | snapshots (LMDeploy, FreeToken) or GGUF files (Strata, FreeToken, Ollama); experts or layers in RAM (Strata, FreeToken, Ollama) |
 | other GPU servers | none here | registered at the gateway and checked, never loaded or unloaded (Admin → Models → Other servers and providers; their keys kept encrypted) | another vLLM, SGLang, TGI, Ollama, or a cloud |
 | pictures, video | `imagegen`, `videogen` | a control file each in `engine` (on or off, the model, the GPU); `services/sd-serve.sh` follows it and writes its status into `media-status` | stable-diffusion.cpp |
 | speech | `audio` | its own API: models loaded and unloaded | speaches: Whisper, Kokoro |
 | studio | `studio` | its own API; one model at a time, unloaded when idle | cutouts, voices from a sample, music, segments, 3D models |
-| embeddings | `embed` | nothing: it waits for its file | `nomic-embed-text`, on the CPU |
+| embeddings | `embed` | nothing: it waits for its file (`small.sh`; the app names it in `closed` outside its working hours) | `nomic-embed-text`, on the CPU |
 
 - **Keys.** The engines take `ENGINE_KEY` from their environment, never from
   their command line. The one exception is in `router.sh`: each time it
@@ -718,7 +718,7 @@ installer prepares the host.
 | `app` | its own database (`llmapp`) and its migrations, one replica at a time; the first admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; the directory Core Intel reads; the OIDC clients; the engines' presets and desired state; the media servers' on and off; Prometheus's targets; the gateway's routes (each model's copies and prices); on an upgrade from before 8.0, LiteLLM's keys and log brought over once; the downloads, when asked (`DEFAULT_MODELS=download`, or an admin), and `MODEL` added once its files are in the library |
 | `llamacpp` | nothing: `router.sh` waits for the app's model list, starts llama-server in router mode, restarts it when the list changes or an admin asks, and prunes old caches |
 | `vllm`, `sglang` | nothing: the supervisor follows the app's desired state, and writes what it sees of the GPUs |
-| `imagegen`, `videogen`, `embed` | nothing: they wait for their files (`sd-serve.sh` also follows the app's on and off) |
+| `imagegen`, `videogen`, `embed` | nothing: they wait for their files (`sd-serve.sh` also follows the app's on and off, and `small.sh` stops `embed` outside its working hours) |
 | `audio` | fetches its models when the app asks |
 | `studio`, `laya` | nothing: the app fetches their models into `MODELS_DIR` |
 | `prometheus` | its scrape credentials, from its environment, at start |

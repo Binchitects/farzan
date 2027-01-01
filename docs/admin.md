@@ -516,7 +516,7 @@ full the models kept loaded would make it.
   instead of reaching an engine that would load it by unloading the model used
   least recently. Each **Loading…** and **Unloading…** says why and for how long:
   loaded by an admin (by name), for a chat or an API request, kept loaded, the
-  model new chats use, making room for another, working hours.
+  model new chats use, making room for another, its working hours.
   The app never leaves the choice to the engine, which would unload the model
   used least recently, whichever it is. An API key's request (a coding agent,
   an IDE) gets room the same way: the gateway makes room before sending it, or
@@ -611,19 +611,50 @@ full the models kept loaded would make it.
   experts in RAM); a model on another GPU server costs this engine nothing.
   Who may use it is set on its card as for any model: Auto is offered only to
   them, and for the others each step uses the answer's own model.
-- **Working hours** change the kept models by day and hour: a small fast model
-  in busy hours, the big one at night. Each has days, a time from and until
+- **Working hours** say when a model may be used. Outside them it is unloaded
+  from the GPU and nothing loads it: not a question, an admin's **Load**, a pin, a
+  benchmark, a load test, an agent, a warm-up or the engine's own restart. Its requests are
+  refused with the hours and the next opening; at opening it loads again.
+  - Hours are for **one model**, for **a group** (a list of models) or for **every model**.
+    The most specific one applies, whole: the model's own, else its group's, else
+    everyone's; a model with none is always open. To leave a model out of a group's
+    hours, give it all-day hours of its own.
+  - Each has as many windows as you need (days, from, until; until before from runs past
+    midnight, and the same is all day; the days are those a window starts on),
+    **holidays** (dates no window starts on), and a time zone, else
+    **Settings → Model → Time zone of working hours** (an IANA name; default UTC).
+    No window at all is always closed.
+  - Closing is strict: answers under way are cut, and the model is gone within seconds.
+    Two exceptions, both 0 unless you set them: **Load before opening** takes the GPU some
+    minutes early, so the first answer does not wait (requests are still refused), and
+    **Finish answers after closing** keeps the model for at most that long for the answers
+    under way.
+  - A picture, video, speech, music, voice, cut-out or 3D model closes as a chat model does. A
+    model on **another server** is only blocked here: the app cannot unload it there, and the
+    page says so.
+  - Any model can have hours, the app's own too (**Every model** takes them in): the page warns
+    what waits meanwhile, for example searching and indexing knowledge while the embedder is closed,
+    and the refusal says it. A knowledge sync under way at closing fails, and runs at
+    its next time.
+  - A model's fallback answers in its place only while it is open itself.
+  - The Models page, the chat's model picker, the **Hardware** dashboard and `/v1/models`
+    (`working_hours`, and `status` `closed`) show what is open and when that changes. The audit
+    log has each change of the hours, each unload at closing and load at opening, and the refusals
+    (one entry for each model in ten minutes, with how many there were). Changing them takes the permission
+    `models.hours`.
+- **Kept loaded by the hour** changes the kept models by day and hour: a small fast model
+  in busy hours, the big one at night. It refuses nothing (working hours do). Each has days, a time from and until
   (until before from runs past midnight; the same is all day), the models kept
   loaded meanwhile (at most **Models loaded at once**, checked against the GPUs and
   RAM as pinning is), and the model new chats start on. While one is in force,
   its models are kept instead of the pinned ones: they load, and the models only
   the previous window kept unload to make room. When it ends, the pinned models
   are kept again. Where two overlap, the one listed first applies. Times follow
-  **Settings → Model → Time zone of working hours** (an IANA name; default UTC).
+  **Settings → Model → Time zone of working hours**.
   The engine summary says which are in force and until when; a model they keep
-  reads **Kept by working hours**, and cannot be unloaded by hand meanwhile.
+  reads **Kept by the hour**, and cannot be unloaded by hand meanwhile.
   Chats that chose a model keep it; only new ones (and chats that chose none)
-  start on the working hours' model.
+  start on the model of these hours.
 - **Default models** (shown while one is missing): the first chat model (`MODEL`),
   the picture, video and embedding models and the speech server's, each with where
   it comes from. The app downloads none on its own: **Download the default models**
@@ -2036,6 +2067,23 @@ Admin → Overview's **Model gateway** is the app's own health
 fallbacks), and the alert rules GatewayUpstreamErrors, GatewayLedgerBehind
 and GatewaySlowFirstToken watch them. `deploy/scripts/gateway-soak.py` keeps
 it busy for a day on a stack and checks its errors, times and memory.
+
+### A model outside its working hours, for API keys
+
+A request for a model that is closed (Admin → Models → **Working hours**) gets HTTP 503 before
+anything is sent to an engine, with `Retry-After` (the seconds to the opening; left out when no opening is set),
+`x-arena-opens-at` (the opening, ISO 8601 in UTC) and `x-should-retry: false`, which
+OpenAI's and Anthropic's clients read, so that they do not ask again at once:
+
+```json
+{"error": {"message": "qwen is outside its working hours (Office: Mon-Fri 08:00-18:00, Europe/Berlin). It opens Mon 2027-01-04 08:00.",
+           "type": "model_out_of_hours", "code": "503"}}
+```
+
+Anthropic's Messages API gets the same words in its own shape (`{"type": "error", "error": {…}}`).
+`/v1/models` says it beforehand: `status` is `closed`, and `working_hours` has `state` (`open`, `warming`: loading
+before it opens, or `closed`), `schedule`, `time_zone`, `windows`, `opens_at`, `closes_at` and
+`blocked_only` (on another server: refused, not unloaded); it is null for a model that is always open.
 
 ### The answer cache for API keys
 
