@@ -222,7 +222,7 @@ public sealed class WorkingHoursEngineTests(AppFixture app) : IDisposable
         var route = await Assert.ThrowsAsync<ChatGatewayException>(() => s.Get<EngineRoute>().TakeAsync(Big, null, default));
         Assert.Equal((message, 503), (route.Message, route.Status));
         var direct = await Assert.ThrowsAsync<ChatGatewayException>(() => s.Get<ModelGateway>().ChatAsync(
-            new JsonObject { ["model"] = Big, ["messages"] = new JsonArray() }, new GatewayCaller("agent@example.test"), [], default));
+            new JsonObject { ["model"] = Big, ["messages"] = new JsonArray() }, new GatewayCaller("agent@example.test", new ModelSource(SourceKind.Other, (string?)null, "test")), [], default));
         Assert.Equal(message, direct.Message);
         // An admin's Load, a quick test, a load test; an engine asked to load by anything else.
         foreach (var (path, ask) in new (string, object)[]
@@ -508,14 +508,14 @@ public sealed class WorkingHoursEngineTests(AppFixture app) : IDisposable
         var admin = await AdminAsync(s);
         await ScheduleAsync(admin, Office("Helpers", "group", ["nomic-embed-text", "laya"]));
         var embedder = s.Get<Embedder>();
-        Assert.NotEmpty(await embedder.QueryAsync("hello", default));
+        Assert.NotEmpty(await embedder.QueryAsync("hello", null, new ModelSource(SourceKind.Other, (string?)null, "test"), default));
         s.Clock.Now = s.Clock.Now.Date.AddHours(18).ToUniversalTimeOffset();
-        var embed = await Assert.ThrowsAsync<EmbedderException>(() => embedder.QueryAsync("hello", default));
+        var embed = await Assert.ThrowsAsync<EmbedderException>(() => embedder.QueryAsync("hello", null, new ModelSource(SourceKind.Other, (string?)null, "test"), default));
         Assert.Contains("nomic-embed-text is outside its working hours (Helpers: Mon-Fri 08:00-18:00, UTC)", embed.Message, StringComparison.Ordinal);
         Assert.Contains("Blocked until then: searching and indexing company knowledge", embed.Message, StringComparison.Ordinal);
         // The reranker, closed by the same hour: its own work waits, and a search keeps its order.
         await ScheduleAsync(await AdminAsync(s), Office("Ranking", "model", ["bge-reranker-v2-m3"]));
-        var rank = await Assert.ThrowsAsync<InvalidDataException>(() => s.Get<Reranker>().ScoreAsync("q", ["a"], default));
+        var rank = await Assert.ThrowsAsync<InvalidDataException>(() => s.Get<Reranker>().ScoreAsync("q", ["a"], null, new ModelSource(SourceKind.Other, (string?)null, "test"), default));
         Assert.Contains("Blocked until then: ranking what a search", rank.Message, StringComparison.Ordinal);
         var laya = s.Get<LayaClient>();
         Assert.Contains("Blocked until then: the Decide tool", await laya.NotReadyAsync(default), StringComparison.Ordinal);
@@ -524,7 +524,7 @@ public sealed class WorkingHoursEngineTests(AppFixture app) : IDisposable
         await s.RoundAsync();
         Assert.Equal(["bge-reranker-v2-m3", "laya", "nomic-embed-text"], await File.ReadAllLinesAsync(Path.Combine(Config, "closed")));
         s.Clock.Now = s.Clock.Now.AddHours(14);
-        Assert.NotEmpty(await embedder.QueryAsync("hello", default));
+        Assert.NotEmpty(await embedder.QueryAsync("hello", null, new ModelSource(SourceKind.Other, (string?)null, "test"), default));
         await s.RoundAsync();
         Assert.Empty(await File.ReadAllTextAsync(Path.Combine(Config, "closed")));
     }
