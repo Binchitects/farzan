@@ -19,6 +19,8 @@ public sealed class CodeHostLinkTests(AppFixture app)
         var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = user, email = $"{user}@example.test" }));
         var email = $"{user}@example.test";
         var me = await new TestBrowser(f).SignedInAsync(user, made.GetProperty("password").GetString()!);
+        // The fake is every test's: another one's person may have linked an account of their own before this.
+        app.CoreIntel.HostTokens.Clear();
 
         await StatusAssert.Is(HttpStatusCode.BadRequest, await me.Http.PutAsJsonAsync(new Uri("/api/account/code-hosts/github", UriKind.Relative), new { token = "ghp-not-this-one" }));
         await StatusAssert.Is(HttpStatusCode.NotFound, await me.Http.PutAsJsonAsync(new Uri("/api/account/code-hosts/bitbucket", UriKind.Relative), new { token = FakeCoreIntel.GoodGitHubToken }));
