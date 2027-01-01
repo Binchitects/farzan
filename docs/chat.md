@@ -1526,6 +1526,17 @@ repositories at which refs, and when. Starting and changing one needs
   task's own default ref, or at the repository's default branch. When a run
   starts, each ref is looked up once and the run reads that commit from then
   on, so a push meanwhile changes nothing. The run shows the commit.
+- **Where they are.** GitLab's are read from Core Intel's own mirrors. One on
+  GitHub or Gitea (with the account you linked, below) or named **by its
+  address** has no mirror, so Core Intel copies it for the run and deletes the
+  copy when the run ends. An address is `https://` only, with no name or
+  password in it, and leads only to public addresses: each is looked up,
+  checked again at every redirect, and the only one git may connect to. A
+  company host on a private network is added under its code host instead. The
+  copy is of the one commit asked where the host allows it, so a security
+  review of it looks for secrets in its files, not in its history. Copying is
+  given up after 10 minutes or 2 GB. Advisories published later are not checked
+  against a copied repository, and it is never read in a scope.
 - **Together or separate.** Together looks across the repositories after
   reviewing each. Separate reviews each by itself and writes one report of them
   all, which says nothing of how one reaches another: nobody looked. With one

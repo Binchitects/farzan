@@ -50,6 +50,7 @@ public sealed partial class Tools
         _cfg = cfg;
         _notices = Environment.GetEnvironmentVariable("CORE_INTEL_ACCESS_NOTICES") != "0" ? new MemberDirectory(cfg.GitLab) : null;
         _host = new Lazy<ICodeHost>(() => host ?? new GitLabHost(cfg.GitLab));
+        Copies = new TemporaryCopies(cfg.Index);
     }
 
     public MemberDirectory? Notices => _notices;

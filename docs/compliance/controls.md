@@ -1304,6 +1304,7 @@ Code review (its security preset) reads a repository at a commit, with the perso
 - `Llm.Tests/CodeArenaSyncTests.Code_Arena_reads_the_latest_security_review_of_its_branch_with_what_Fix_it_would_ask`
 - `Llm.Tests/SecurityReviewTests.Several_repositories_are_reviewed_one_after_the_other_then_looked_at_across_for_what_they_share`
 - `Llm.Tests/CodeReviewTaskTests.A_security_task_reads_each_repository_at_the_commit_its_ref_was_and_looks_across_them_together`
+- `Llm.Tests/CodeReviewTaskTests.A_repository_without_a_mirror_is_copied_for_the_run_with_the_persons_own_token_and_removed_after`
 
 **Watched by** `app:vulnerabilities` (Admin → Security → GRC, and `./arenactl check compliance`)
 

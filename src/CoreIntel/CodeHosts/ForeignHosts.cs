@@ -38,6 +38,33 @@ public static class ForeignHosts
         return string.IsNullOrEmpty(gitea) ? null : gitea.TrimEnd('/') + "/api/v1";
     }
 
+    /// <summary>
+    /// Where the host's repositories are cloned from, from the API address an admin set: GitHub's own, GitHub Enterprise's and
+    /// Gitea's without their API path. Not what the API answers for one, so a token goes nowhere an admin did not name.
+    /// </summary>
+    public static Uri? CloneUrl(string kind, string name)
+    {
+        if (ApiUrl(kind) is not { } api) return null;
+        var root = api == "https://api.github.com" ? "https://github.com"
+            : api.EndsWith("/api/v3", StringComparison.Ordinal) || api.EndsWith("/api/v1", StringComparison.Ordinal) ? api[..^"/api/v3".Length] : api;
+        return new Uri($"{root}/{name}.git");
+    }
+
+    /// <summary>The host's repository an address is of ("https://github.com/owner/repo", with or without .git), or null: one of another host.</summary>
+    public static (string Kind, string Name)? OfAddress(Uri address)
+    {
+        foreach (var kind in Kinds)
+        {
+            if (CloneUrl(kind, "x/y") is not { } like || like.Scheme != address.Scheme || !like.Authority.Equals(address.Authority, StringComparison.OrdinalIgnoreCase)) continue;
+            var root = like.AbsolutePath[..^"x/y.git".Length];
+            if (!address.AbsolutePath.StartsWith(root, StringComparison.Ordinal)) continue;
+            var name = address.AbsolutePath[root.Length..].Trim('/');
+            if (name.EndsWith(".git", StringComparison.Ordinal)) name = name[..^4];
+            if (Split($"{kind}:{name}") is { } one) return one;
+        }
+        return null;
+    }
+
     public static string Title(string kind) => kind == GitHub ? "GitHub" : kind == Gitea ? "Gitea" : "GitLab";
 
     /// <summary>"github:owner/repo" as (github, owner/repo); null for a GitLab path.</summary>

@@ -25,7 +25,12 @@
           Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- What only a test may set: a repository read from a folder instead of its https address. -->
+    <InternalsVisibleTo Include="CoreIntel.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The names people see, set at build time (branding.env). -->
     <Compile Include="$(MSBuildThisFileDirectory)..\Shared\Brand.cs" Link="Brand.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\PublicAddress.cs" Link="PublicAddress.cs" />
   </ItemGroup>
 </Project>

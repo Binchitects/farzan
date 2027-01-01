@@ -58,16 +58,16 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         app.CoreIntel.Handlers["docs_get"] = _ => """{"result": {"title": "Retries", "text": "Give up after a few tries, each later than the one before."}}""";
     }
 
-    private async Task<(TestBrowser Browser, string Name, Guid Id)> PersonAsync(TestBrowser admin)
+    private async Task<(TestBrowser Browser, string Name, Guid Id)> PersonAsync(TestBrowser admin, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? f = null)
     {
         var name = "ct" + Guid.NewGuid().ToString("N")[..8];
         var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = name, email = $"{name}@example.test", displayName = name }));
-        var browser = await new TestBrowser(app.Factory).SignedInAsync(name, made.GetProperty("password").GetString()!);
-        await using var scope = app.Factory.Services.CreateAsyncScope();
+        var browser = await new TestBrowser(f ?? app.Factory).SignedInAsync(name, made.GetProperty("password").GetString()!);
+        await using var scope = (f ?? app.Factory).Services.CreateAsyncScope();
         return (browser, name, await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.Where(u => u.UserName == name).Select(u => u.Id).SingleAsync());
     }
 
-    private Task<TestBrowser> AdminAsync() => new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
+    private Task<TestBrowser> AdminAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? f = null) => new TestBrowser(f ?? app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
 
     private static Task<HttpResponseMessage> PutAsync(TestBrowser b, Guid id, object body) => b.Http.PutAsJsonAsync(new Uri($"{Tasks}/{id}", UriKind.Relative), body);
 
@@ -79,16 +79,16 @@ public sealed class CodeReviewTaskTests(AppFixture app)
     }
 
     /// <summary>The task run now, and the run once it ended.</summary>
-    private async Task<JsonElement> RanAsync(TestBrowser b, Guid task)
+    private async Task<JsonElement> RanAsync(TestBrowser b, Guid task, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? f = null)
     {
         var res = await b.PostAsync($"{Tasks}/{task}/run", new { });
         await StatusAssert.Is(HttpStatusCode.Accepted, res);
-        return await EndedAsync(b, (await b.JsonAsync(res)).GetProperty("id").GetGuid());
+        return await EndedAsync(b, (await b.JsonAsync(res)).GetProperty("id").GetGuid(), f);
     }
 
-    private async Task<JsonElement> EndedAsync(TestBrowser b, Guid run)
+    private async Task<JsonElement> EndedAsync(TestBrowser b, Guid run, Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? f = null)
     {
-        await app.Factory.Services.GetRequiredService<CodeReviewRuns>().Finished(run).WaitAsync(TimeSpan.FromSeconds(60));
+        await (f ?? app.Factory).Services.GetRequiredService<CodeReviewRuns>().Finished(run).WaitAsync(TimeSpan.FromSeconds(60));
         var ended = await b.JsonAsync(await b.GetAsync($"{Runs}/{run}"));
         Assert.Contains(ended.GetProperty("run").GetProperty("status").GetString(), new[] { "done", "failed" });
         return ended;
@@ -157,6 +157,61 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         Assert.False(string.IsNullOrWhiteSpace(ended.GetProperty("summary").GetString()));
         // No ref named anywhere: the default branch, said by its name on the run.
         Assert.Equal(("branch", "main"), (ended.GetProperty("run").GetProperty("repos")[0].GetProperty("refKind").GetString(), ended.GetProperty("run").GetProperty("repos")[0].GetProperty("ref").GetString()));
+    }
+
+    [Fact]
+    [Trait("Control", "VUL-01")]
+    public async Task A_repository_without_a_mirror_is_copied_for_the_run_with_the_persons_own_token_and_removed_after()
+    {
+        CoreIntel();
+        // A linked account's token is kept encrypted, so this app has a key.
+        await using var f = app.Create(app.ConnectionStringFor("copies_" + Guid.NewGuid().ToString("N")[..8]), new FakeGateway(),
+            new Dictionary<string, string?> { ["Auth:DataKey"] = "a-data-key-for-copy-tests" });
+        var (me, name, mine) = await PersonAsync(await AdminAsync(f), f);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (address, hub, gone) = ($"https://git.example.com/a/{tag}", $"github:octo/{tag}", $"https://git.example.com/gone/{tag}");
+        app.CoreIntel.Copy = (project, at) => project.Contains("/gone/", StringComparison.Ordinal) ? null : JsonSerializer.Serialize(new { project, @ref = at ?? "trunk", sha = Sha(project, at), shallow = true });
+        await StatusAssert.Is(HttpStatusCode.OK, await me.Http.PutAsJsonAsync(new Uri("/api/account/code-hosts/github", UriKind.Relative), new { token = FakeCoreIntel.GoodGitHubToken }));
+        var task = await MadeAsync(me, new { name = "Copies", repos = new[] { Repo(address, "tag", "v2", "url"), Repo($"octo/{tag}", host: "github"), Repo(gone, host: "url") } });
+        var ended = await RanAsync(me, task, f);
+        var run = ended.GetProperty("run");
+        Assert.Equal("done", run.GetProperty("status").GetString());
+        Assert.Contains($"{gone} ({gone} is not a repository that is there)", run.GetProperty("error").GetString(), StringComparison.Ordinal);
+
+        // Copied at its ref by its full name, as the person and with their token; every read is of the commit that was.
+        List<(string Method, string? Email, string Project, string? Ref, string? GitHubToken)> Copies() => [.. app.CoreIntel.Copies.Where(c => c.Project.Contains(tag, StringComparison.Ordinal))];
+        Assert.Equal([("POST", address, "refs/tags/v2"), ("POST", hub, null), ("POST", gone, null)], Copies().Where(c => c.Method == "POST").Select(c => (c.Method, c.Project, c.Ref)));
+        Assert.All(Copies(), c => Assert.Equal($"{name}@example.test", c.Email));
+        Assert.All(Copies().Where(c => c.Method == "POST"), c => Assert.Equal(FakeCoreIntel.GoodGitHubToken, c.GitHubToken));
+        Assert.All(Asked(address), a => Assert.Equal(Sha(address, "refs/tags/v2"), a.Ref));
+        Assert.All(Asked(hub), a => Assert.Equal(Sha(hub, null), a.Ref));
+        Assert.NotEmpty(Asked(hub));
+        Assert.Equal(("branch", "trunk"), (run.GetProperty("repos")[1].GetProperty("refKind").GetString(), run.GetProperty("repos")[1].GetProperty("ref").GetString()));
+        // Each removed once the run ended, the one that could not be made too.
+        Assert.Equal(new[] { address, hub, gone }.Order(StringComparer.Ordinal), Copies().Where(c => c.Method == "DELETE").Select(c => c.Project).Order(StringComparer.Ordinal));
+
+        // A run that fails removes its copies as well: nothing of the repositories stays for it.
+        app.CoreIntel.Handlers["files_at"] = _ => throw new InvalidOperationException("core-intel went away");
+        app.CoreIntel.Copies.Clear();
+        var custom = await MadeAsync(me, new { name = "Fails", preset = "custom", prompt = "Look", repos = new[] { Repo(address, host: "url") } });
+        Assert.Equal("failed", (await RanAsync(me, custom, f)).GetProperty("run").GetProperty("status").GetString());
+        Assert.Equal(["POST", "DELETE"], Copies().Select(c => c.Method));
+        CoreIntel();
+
+        // In a scope nothing is copied: it holds none of these.
+        var scopeId = Guid.NewGuid();
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Scopes.Add(new Scope { Id = scopeId, Key = "cp-" + tag, Name = "Product" });
+            db.ScopeMembers.Add(new ScopeMember { ScopeId = scopeId, Kind = ScopeMember.Person, PrincipalId = mine, Role = ScopeMember.Read });
+            await db.SaveChangesAsync();
+        }
+        app.CoreIntel.Copies.Clear();
+        app.CoreIntel.Unreadable[address] = true;
+        var scoped = await MadeAsync(me, new { name = "Scoped", scopeId, repos = new[] { Repo(address, host: "url") } });
+        Assert.Equal("failed", (await RanAsync(me, scoped, f)).GetProperty("run").GetProperty("status").GetString());
+        Assert.Empty(Copies());
     }
 
     [Fact]

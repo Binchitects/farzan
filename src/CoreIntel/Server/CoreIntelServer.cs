@@ -211,6 +211,7 @@ public static partial class CoreIntelServer
                 if (Users.Bootstrap(conn) is { } admin) Console.WriteLine($"created the first administrator, {admin.Username}");
 
         var tools = new Tools(cfg);
+        tools.Copies.DeleteLeft();
         var jobs = new Jobs(cfg);
         var gateway = Gateway.FromEnvironment();
         var directory = new Lazy<MemberDirectory>(() => new MemberDirectory(cfg.GitLab));
@@ -582,6 +583,27 @@ public static partial class CoreIntelServer
                     Num("page", 1), Num("per_page", CodeSearch.DefaultPerPage)), ctx.RequestAborted);
                 return Json(result);
             }
+            catch (Exception exc) { return Failed(exc); }
+        });
+
+        // A code review's repository there is no mirror of, copied for it ({project, ref?}) and removed after (?project=).
+        app.MapPost(ReviewPrefix + "copy", async (HttpContext ctx) =>
+        {
+            var caller = (Caller)ctx.Items[CallerItem]!;
+            try
+            {
+                var body = await JsonNode.ParseAsync(ctx.Request.Body, cancellationToken: ctx.RequestAborted) as JsonObject;
+                var project = body?["project"]?.ToString() ?? "";
+                if (project.Length is 0 or > 500) return Json(new JsonObject { ["error"] = "Name the repository to copy, in 500 characters at most." }, 400);
+                return Json(await Task.Run(() => tools.MakeCopy(caller.Identity, project, body!["ref"]?.ToString() is { Length: > 0 } r ? r : null)));
+            }
+            catch (JsonException) { return Json(new JsonObject { ["error"] = "Send {project, ref} as JSON." }, 400); }
+            catch (Exception exc) { return Failed(exc); }
+        });
+        app.MapDelete(ReviewPrefix + "copy", async (HttpContext ctx) =>
+        {
+            var caller = (Caller)ctx.Items[CallerItem]!;
+            try { return Json(await Task.Run(() => tools.DropCopy(caller.Identity, ctx.Request.Query["project"].ToString()))); }
             catch (Exception exc) { return Failed(exc); }
         });
 

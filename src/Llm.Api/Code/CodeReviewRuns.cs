@@ -174,6 +174,9 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<AppDbContext>();
         var run = await db.CodeReviewRuns.SingleAsync(r => r.Id == id, ct);
+        var coreIntel = services.GetRequiredService<CoreIntelMcp>();
+        // The repositories copied for this run alone, and whose: removed however it ends.
+        var copied = new HashSet<(string Email, string Project)>();
         try
         {
             var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(run.UserId.ToString());
@@ -188,8 +191,8 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
                 throw new ReviewException("Its scope is not there any more, or not one you may use.");
             }
             run.Model = await SecurityReview.ModelAsync(services, user, run.Model, ct);
-            var session = await services.GetRequiredService<CoreIntelMcp>().ConnectAsync(user.Id, user.Email!, ct, task?.ScopeId);
-            var (repos, unread) = await ResolveAsync(db, run, session, task?.ScopeId is not null, ct);
+            var session = await coreIntel.ConnectAsync(user.Id, user.Email!, ct, task?.ScopeId);
+            var (repos, unread) = await ResolveAsync(db, run, user, coreIntel, session, task?.ScopeId is not null, copied, ct);
             if (repos.Count == 0)
             {
                 throw new ReviewException(unread.Count == 1 ? unread[0] : "None of its repositories could be read. " + string.Join(" ", unread));
@@ -214,6 +217,13 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
                 _ => "The code review failed on the server. Try again, and tell an admin if it keeps failing.",
             };
         }
+        finally
+        {
+            foreach (var (email, project) in copied)
+            {
+                await coreIntel.DropCopyAsync(email, project);
+            }
+        }
         run.Step = null;
         run.FinishedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
@@ -232,7 +242,8 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
     /// Each repository at the commit its ref is now, kept on the run: everything after reads that commit, so a push meanwhile
     /// changes nothing. One that cannot be read is left out, with why; the others go on.
     /// </summary>
-    private static async Task<(List<ReviewRepo> Repos, List<string> Unread)> ResolveAsync(AppDbContext db, CodeReviewRun run, McpSession session, bool scoped, CancellationToken ct)
+    private static async Task<(List<ReviewRepo> Repos, List<string> Unread)> ResolveAsync(AppDbContext db, CodeReviewRun run, AppUser user, CoreIntelMcp coreIntel,
+        McpSession session, bool scoped, HashSet<(string Email, string Project)> copied, CancellationToken ct)
     {
         await StepAsync(db, run, "Finding the commits to read", ct);
         var asked = ReviewRepo.Read(run.Repos);
@@ -241,7 +252,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
         {
             try
             {
-                var (sha, label) = await ListedAsync(r);
+                var (sha, label) = Copied(r, scoped) ? await CopyAsync(r) : await ListedAsync(r);
                 var resolved = r with { Commit = sha };
                 found.Add(resolved);
                 // The default branch by its name, for whoever reads the run.
@@ -267,7 +278,22 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
             var listing = await SecurityReview.CallAsync(session, "files_at", args, ct);
             return listing["sha"]?.ToString() is { Length: > 0 and <= 64 } s ? (s, listing["ref"]?.ToString()) : throw new ReviewException($"{Brand.CoreIntel} did not say which commit it is at.");
         }
+
+        async Task<(string Sha, string? Label)> CopyAsync(ReviewRepo r)
+        {
+            await StepAsync(db, run, $"Copying {Name(r)}", ct);
+            // Before it is asked for: one made as the app stopped waiting is removed too.
+            copied.Add((user.Email!, ProjectOf(r)));
+            var (commit, label, problem) = await coreIntel.MakeCopyAsync(user.Id, user.Email!, ProjectOf(r), RefArgument(r, scoped), ct);
+            return commit is null ? throw new ReviewException(problem!) : (commit, label);
+        }
     }
+
+    /// <summary>
+    /// Core Intel keeps mirrors of GitLab's repositories only: any other is copied for the run. Not in a scope, which holds none of
+    /// those, so Core Intel refuses it there in its own words.
+    /// </summary>
+    private static bool Copied(ReviewRepo r, bool scoped) => !scoped && r.Host != ReviewRepo.GitLab;
 
     /// <summary>
     /// A ref as core-intel takes it: a branch and a tag of one name are told apart by their full names. In a scope the name
