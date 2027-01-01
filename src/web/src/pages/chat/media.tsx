@@ -6,26 +6,7 @@ import { toast } from '@/components/ui/toaster'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { errorMessage } from '@/lib/api'
-import { attachmentUrl } from './api'
 import { speak, voicePrefix } from './sound'
-import type { Attachment } from './types'
-
-/** A sound or a video, played in place: sound with a player, video with its picture. `src`: where it is when not an attachment of the chat's. */
-export function MediaPlayer({ a, src = attachmentUrl(a.id), className }: { a: Attachment; src?: string; className?: string }) {
-  if (a.kind === 'video') {
-    return (
-      // oxlint-disable-next-line jsx-a11y/media-has-caption -- people's own clips and generated ones have no captions to give
-      <video controls preload="metadata" src={src} aria-label={a.fileName} className={className ?? 'max-h-72 max-w-full rounded-lg border bg-black'} />
-    )
-  }
-  return (
-    <figure className={className ?? 'grid gap-1 rounded-lg border bg-card px-3 py-2'}>
-      <figcaption className="truncate text-xs text-muted-foreground">{a.fileName}</figcaption>
-      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a voice message's transcript is what the model reads */}
-      <audio controls preload="metadata" src={src} aria-label={a.fileName} className="h-9 w-64 max-w-full" />
-    </figure>
-  )
-}
 
 /** Records a voice message from the microphone and hands it over as a file to attach. */
 export function VoiceButton({ onRecorded, disabled }: { onRecorded: (file: File) => void; disabled?: boolean }) {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+import type { Media } from '@/components/ui/media-modal'
+
 /** Screenshots sent with feedback: at most this many, each made small enough to send (the server takes 2 MB). */
 export const maxScreenshots = 3
 const maxBytes = 2 * 1024 * 1024
@@ -82,3 +84,7 @@ export async function captureScreen(hide: (hidden: boolean) => void): Promise<Sc
 
 /** The addresses of a feedback's screenshots that were sent, under its own address (the person's, or Admin → Feedback's). */
 export const screenshotUrls = (base: string, count: number) => Array.from({ length: count }, (_, n) => `${base}/images/${n}`)
+
+/** Screenshots as the modal shows them. */
+export const screenshotMedia = (urls: string[]) =>
+  urls.map((src, n): Media => ({ key: src, kind: 'image', src, name: `Screenshot ${n + 1}`, download: { href: src, name: `screenshot-${n + 1}` } }))

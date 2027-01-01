@@ -117,24 +117,38 @@ function hash(s: string): string {
 
 /**
  * A diagram drawn where it is written: in the answer, by the same sandboxed runner,
- * in a frame as tall as the drawing. What went wrong goes to onError (the code is shown instead).
+ * in a frame as tall as the drawing. What went wrong goes to onError (the code is shown instead);
+ * a click on it, to onOpen.
  */
-export function InlineDiagram({ code, title, onError }: { code: string; title: string; onError: (message: string) => void }) {
+export function InlineDiagram({ code, title, onError, onOpen }: { code: string; title: string; onError: (message: string) => void; onOpen: () => void }) {
   const { resolved } = useTheme()
-  return <InlineFrame key={`${resolved}:${hash(code)}`} code={code} title={title} theme={resolved} onError={onError} />
+  return <DiagramFrame key={`${resolved}:${hash(code)}`} code={code} title={title} theme={resolved} onError={onError} onOpen={onOpen} />
+}
+
+/** A diagram as large as the place it is in, whatever its own size (the media modal's, which zooms by growing that place). */
+export function FittedDiagram({ code, title }: { code: string; title: string }) {
+  const { resolved } = useTheme()
+  return <DiagramFrame key={`${resolved}:${hash(code)}`} code={code} title={title} theme={resolved} fit />
 }
 
 /** Taller than this, the drawing scrolls in its frame. */
 const INLINE_MAX = 1200
 
-function InlineFrame({ code, title, theme, onError }: { code: string; title: string; theme: 'light' | 'dark'; onError: (message: string) => void }) {
+function DiagramFrame({ code, title, theme, fit = false, onError, onOpen }: {
+  code: string
+  title: string
+  theme: 'light' | 'dark'
+  fit?: boolean
+  onError?: (message: string) => void
+  onOpen?: () => void
+}) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState<number | null>(null)
   const [shown, setShown] = useState(false)
-  const send = useCallback(() => frame.current?.contentWindow?.postMessage({ type: 'render', kind: 'mermaid', code, theme, inline: true } satisfies ToRunner, '*'), [code, theme])
-  const failed = useRef(onError)
+  const send = useCallback(() => frame.current?.contentWindow?.postMessage({ type: 'render', kind: 'mermaid', code, theme, ...(fit ? { fit } : { inline: true }) } satisfies ToRunner, '*'), [code, theme, fit])
+  const told = useRef({ onError, onOpen })
   useEffect(() => {
-    failed.current = onError
+    told.current = { onError, onOpen }
   })
 
   useEffect(() => {
@@ -144,15 +158,20 @@ function InlineFrame({ code, title, theme, onError }: { code: string; title: str
       if (m.type === 'ready') send()
       else if (m.type === 'rendered') setShown(true)
       else if (m.type === 'size') setHeight(Math.min(Math.max(m.height, 48), INLINE_MAX))
-      else if (m.type === 'error') failed.current(m.message)
+      else if (m.type === 'open') told.current.onOpen?.()
+      else if (m.type === 'error') {
+        // The runner shows what went wrong in the frame itself.
+        setShown(true)
+        told.current.onError?.(m.message)
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [send])
 
   return (
-    <div className="relative" style={{ height: height ?? 160 }}>
-      <iframe ref={frame} onLoad={send} src="/preview.html" title={title} sandbox="allow-scripts allow-forms allow-modals" className="absolute inset-0 size-full" style={{ colorScheme: theme }} />
+    <div className={fit ? 'absolute inset-0' : 'relative'} style={fit ? undefined : { height: height ?? 160 }}>
+      <iframe ref={frame} onLoad={send} src="/preview.html" title={title} tabIndex={fit ? -1 : undefined} sandbox="allow-scripts allow-forms allow-modals" className="absolute inset-0 size-full" style={{ colorScheme: theme }} />
       {!shown && (
         <div className="absolute inset-0 flex items-center justify-center">
           <Spinner label="Drawing the diagram" />

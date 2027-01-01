@@ -177,6 +177,9 @@ steps that already ran are not run again: their answers are kept.
 
 A run takes at most 300 steps (each turn of a loop counts).
 
+**History** lists each request its runs made to a model, with its tokens, cost,
+time and how it went, what they come to, and a link to the run.
+
 ## Sharing
 
 **Settings → Who may run it**: only you, some groups (yours), or everyone.

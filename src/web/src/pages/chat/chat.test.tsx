@@ -354,7 +354,7 @@ describe('chat', () => {
     const viewer = await screen.findByRole('dialog', { name: 'before.png' })
     expect(within(viewer).getByText(/2.0 KiB · 1 of 2/)).toBeInTheDocument()
     expect(within(viewer).getByRole('link', { name: 'Download before.png' })).toHaveAttribute('download', 'before.png')
-    await userEvent.click(within(viewer).getByRole('button', { name: 'Next image' }))
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Next' }))
     expect(await screen.findByRole('dialog', { name: 'after.png' })).toBeInTheDocument()
     await userEvent.keyboard('{ArrowRight}')
     expect(await screen.findByRole('dialog', { name: 'before.png' })).toBeInTheDocument()
@@ -362,6 +362,28 @@ describe('chat', () => {
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fit to the screen' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('a PDF, a clip and a 3D model in a chat open large too, a file with nothing to see does not', async () => {
+    const file = (id: string, fileName: string, kind: 'text' | 'video' | 'file', contentType: string) => ({ id, fileName, size: 2048, truncated: false, kind, contentType, original: true })
+    const messages = [
+      msg('q1', null, 'user', { content: 'read', attachments: [file('d1', 'report.pdf', 'text', 'text/plain'), file('v1', 'clip.webm', 'video', 'video/webm'), file('z1', 'all.zip', 'file', 'application/zip')] }),
+      msg('a1', 'q1', 'assistant', { toolCalls: [{ id: 'c1', function: { name: 'make_3d', arguments: '{}' } }] }),
+      msg('t1', 'a1', 'tool', { toolCallId: 'c1', toolName: 'make_3d', content: '{}', attachments: [file('m1', 'chair.glb', 'file', 'model/gltf-binary')] }),
+      msg('a2', 't1', 'assistant', { content: 'Done.' }),
+    ]
+    backend({ start: conversation({ messages, currentLeafId: 'a2' }), extra: { 'GET /api/chat/attachments/d1/pages': () => ({ json: { total: 1, drawn: 1, pages: ['/api/chat/attachments/d1/pages/1'] } }) } })
+    renderApp('/chat/c1')
+    await userEvent.click(await screen.findByRole('button', { name: 'View report.pdf' }))
+    const viewer = await screen.findByRole('dialog', { name: 'report.pdf' })
+    expect(await within(viewer).findByRole('img', { name: 'Page 1 of 1' })).toHaveAttribute('src', '/api/chat/attachments/d1/pages/1')
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Next' }))
+    expect(within(await screen.findByRole('dialog', { name: 'clip.webm' })).getByText(/2 of 2/)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'View all.zip' })).toBeNull()
+    await userEvent.click((await screen.findAllByRole('button', { name: 'View chair.glb' }))[0]!)
+    expect(await screen.findByRole('dialog', { name: 'chair.glb' })).toBeInTheDocument()
   })
 
   it('the chat list forks, archives and brings back chats, and never scrolls sideways', async () => {

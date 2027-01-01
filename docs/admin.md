@@ -1745,6 +1745,34 @@ tag and tool filters are not in the ledger: the numbers say they do not follow
 them. **PDF**, **Excel** and **CSV** save them. Each look is audited
 (`requests.numbers`, `requests.numbers.file`).
 
+**Model use** lists every request to a model and what it was for, from the
+ledger: a chat, an agent or sub-agent, an automation (by its schedule or an
+event, or by hand), a panel, a review, a benchmark or load test, a question of
+your data, an app, a deck, a meeting, a call, the studio, vectors, reranking, a
+check, memory, compaction, Code Arena, a tool, an API key. Each has who it was
+for, the agent's or automation's name, the model and the call, the tokens, the
+cost, how long it took, how it went, and a link to the run, review or chat when
+you may open it (another person's chat opens in the log, by its run). Filter by
+what used it, the name, the person, the model, the status and the time; the
+totals are the whole filter's. It never holds what was asked or answered, an
+error's words, a chat's title or a key, and it goes back as far as the ledger is
+kept; a request booked before 8.14 is **Not recorded**. Each look is audited
+(`requests.viewed`). The same list is on an assistant's page and an automation's
+page as **History** (each person's own requests there; everyone's, and audited,
+with `requests.review`), and under Usage & cost for each person's own.
+
+What a caller with an API key may say of itself, in headers (Code Arena does):
+
+| Header | What it says |
+|---|---|
+| `X-Arena-Source` | what it is: `code-arena`, `agent`, `sub-agent` or `automation`; anything else counts as an API key |
+| `X-Arena-Session`, `X-Arena-Job` | the session's or job's id (79 characters each at most) |
+| `X-Arena-Agent` | the agent's name (200 characters at most) |
+
+Control characters are removed, and a value that looks like a key or a password
+is not kept. They label the request, nothing more: never its person, cost,
+project or rights. Without them the line reads **source not sent**.
+
 **Analyse and report** writes a report on the lines the filters find now (up to
 2,000, newest first) with a model you choose, as you (your credit and
 safeguards): say what it is about, or pick a ready-made ask (a person's

@@ -641,12 +641,24 @@ are in the request log, not here: no model answered them. Each row names the
 surface (chat, app, api, studio, media), the protocol, the kind of credit, the
 person, the key's hash, the model, where it was answered (`llamacpp`, a vLLM
 copy, a remote server, `imagegen`), the fallback it came from and the tries it
-took, the tokens, the time to the first token, the time and the cost.
+took, the tokens, the time to the first token, the time and the cost; and what
+it was for (`source_kind`, `source_ref`, `source_name`: `ModelSource`).
+
+- **What it was for** is the caller's to say: `GatewayCaller` cannot be made
+  without a `ModelSource`, and an API key's request says it in headers
+  (`KeySource`: a few kinds, cut to length, never trusted for more than a
+  label). `ModelSourceGuardTests` reads `src/` for a call to a model past the
+  gateway, or a source of the kind `Other`, that is not in
+  `tests/Llm.Tests/Resources/model-source-allow.txt` with its reason. Read by
+  `ModelUse` (Admin → Request log → Model use, Usage & cost, the History of an
+  assistant and an automation).
 
 - **Written** by the gateway as each request ends, a second's worth at a time
-, and at once by the app for the media it makes without
-  the gateway (video clips, the media studio's pictures, the studio server's
-  speech and music). An upgrade from before 8.0 brought LiteLLM's log in once
+, and by the app for what it asks without the gateway: the
+  media it makes (video clips, the media studio's pictures, the studio server's
+  speech and music), and its vectors, reranking and load tests
+  (`IDirectLedger.Direct`: no cost, kind of call `embedding`, `rerank` or the load
+  test's). An upgrade from before 8.0 brought LiteLLM's log in once
   (`LedgerImport`, each row by its id).
 - **Read** by credit (the month's spend by person and kind), the usage pages
   (a person's, a group's, chargeback by month), the prompt list's API part,

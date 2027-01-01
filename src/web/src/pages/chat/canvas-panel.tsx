@@ -683,7 +683,7 @@ function SlidesPreview({ canvas }: { canvas: Canvas }) {
       <ol className="grid gap-2" aria-label="Slides">
         {d.slides.map((s, i) => (
           <li key={i} className="overflow-hidden rounded-md border">
-            <SlideView slide={s} theme={theme} look={d.look} number={i + 1} total={d.slides.length} />
+            <SlideView slide={s} theme={theme} look={d.look} number={i + 1} total={d.slides.length} opens />
           </li>
         ))}
       </ol>

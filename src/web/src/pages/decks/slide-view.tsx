@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { BarChart3, ImageIcon } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
+import { MediaThumb } from '@/components/ui/media-modal'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { DeckChartView } from './deck-chart'
@@ -102,10 +103,12 @@ function Words({ item }: { item: DeckItem }) {
  * follow its width (container units), so a thumbnail and a full screen are the same slide. A thumbnail leaves charts out.
  * With a look and its number: the footer and "n / total" at the bottom, as the file has them.
  */
-export function SlideView({ slide, theme, thumbnail, making, className, look, number, total, reveal }: {
+export function SlideView({ slide, theme, thumbnail, making, className, look, number, total, reveal, opens }: {
   slide: Slide; theme?: DeckTheme | null; thumbnail?: boolean; making?: boolean; className?: string; look?: DeckLook | null; number?: number; total?: number
   /** Presenting: how many clicks of the slide's animation have come (all of it when not said). */
   reveal?: number
+  /** Its picture opens large when it is clicked (not where a click does something else: presenting, a thumbnail). */
+  opens?: boolean
 }) {
   const c = { ...builtIn, ...theme?.colors }
   const accents = [1, 2, 3, 4, 5, 6].map((i) => c[`accent${i}`] ?? builtIn[`accent${i}`]!)
@@ -135,7 +138,15 @@ export function SlideView({ slide, theme, thumbnail, making, className, look, nu
   const items = slide.items ?? []
   const pictureBox = (box: string) =>
     picture?.fileId ? (
-      <img src={`/api/chat/attachments/${picture.fileId}/content`} alt={picture.prompt || title} className={cn('object-contain', box)} />
+      opens ? (
+        <MediaThumb
+          items={[{ key: picture.fileId, kind: 'image', name: picture.prompt || title || 'Picture', src: `/api/chat/attachments/${picture.fileId}/content` }]}
+          className="size-full object-contain"
+          buttonClassName={cn('rounded-none border-0', box)}
+        />
+      ) : (
+        <img src={`/api/chat/attachments/${picture.fileId}/content`} alt={picture.prompt || title} className={cn('object-contain', box)} />
+      )
     ) : picture ? (
       <div className={cn('flex flex-col items-center justify-center gap-[1cqw] rounded-[0.6cqw] bg-[var(--deck-muted)]/8 p-[2cqw] text-center text-[1.5cqw] text-[var(--deck-muted)]', box)}>
         {making ? <Spinner label="Making the picture" /> : <ImageIcon className="size-[4cqw]" aria-hidden="true" />}

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { QueryError } from '@/components/app/query-state'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { useMediaModal } from '@/components/ui/media-modal'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toaster'
@@ -25,7 +26,7 @@ import { GroupView, NodeView, groupColour } from './graph-node'
 import { GraphPanel, Made, NodePanel } from './graph-panel'
 import { useGraphSave } from './graph-save'
 import { QuickAdd } from './graph-search'
-import { addUpload } from './media-api'
+import { addUpload, madeMedia } from './media-api'
 
 export { GraphsPage } from './graph-list'
 
@@ -639,6 +640,13 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
   const sourceItem = source && (current?.nodes[source.id]?.items?.[0] ?? source.params.item)
   const under = !sourceItem ? null : current?.files[sourceItem] ? `/api/chat/attachments/${current.files[sourceItem].attachmentId}/content` : `/api/media/items/${sourceItem}/thumb`
   const shownState = shown ? current?.nodes[shown] : undefined
+  const openMedia = useMediaModal()
+  /** What a node made, large: its files in the media modal; words, and two pictures to compare, in a dialog of their own. */
+  const openMade = (node: string) => {
+    const media = (current?.nodes[node]?.items ?? []).flatMap((i) => (current?.files[i] && madeMedia(current.files[i])) ?? [])
+    if (media.length === 0 || doc.nodes.find((n) => n.id === node)?.type === 'compare') setShown(node)
+    else openMedia(media)
+  }
   const busy = working || start.isPending
   const item = 'flex w-full items-center justify-between gap-4 rounded-md px-2 py-1 text-left text-sm hover:bg-accent'
   const choose = (label: string, keys: string, run: () => void) => (
@@ -865,7 +873,7 @@ function Editor({ id, name: given, initial, firstRun, kinds }: { id: string; nam
                   onInput={startInput}
                   onMenu={openMenu}
                   onParam={onParam}
-                  onOpen={setShown}
+                  onOpen={openMade}
                 />
               )
             })}

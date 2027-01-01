@@ -12,6 +12,7 @@ import { useConfirm } from '@/components/ui/confirm'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
+import { MediaButton, MediaThumb, PlaySign, type Media } from '@/components/ui/media-modal'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
@@ -163,6 +164,10 @@ export function StoryEditor({ id, config, onClose }: { id: string; config: Media
   const set = (i: number, change: Partial<Draft>) => setShots(shots.map((x, n) => (n === i ? { ...x, ...change } : x)))
   const ready = shots.length >= 2 && shots.every((x) => x.visual.trim()) && (narrator === 'mine' || (sample && consent))
   const video = s.video && s.status !== 'making'
+  // The shots that are made, a step from one another in the modal.
+  const seen = shots.flatMap((x, i): Media[] =>
+    x.clip ? [{ key: `${i}`, kind: 'video', name: `Shot ${i + 1}`, src: x.clip, detail: x.visual }] : x.picture ? [{ key: `${i}`, kind: 'image', name: `Shot ${i + 1}`, src: x.picture, detail: x.visual }] : [],
+  )
   return (
     <div className="grid gap-4">
       <DialogHeader>
@@ -182,14 +187,18 @@ export function StoryEditor({ id, config, onClose }: { id: string; config: Media
           <li key={i} className="grid content-start gap-2 rounded-xl border bg-card p-3">
             <div className="relative aspect-video overflow-hidden rounded-lg bg-muted">
               {x.clip ? (
-                // oxlint-disable-next-line jsx-a11y/media-has-caption -- its narration is beside it, and captions are in the video
-                <video src={x.clip} muted loop autoPlay playsInline className="size-full object-cover" aria-label={`Shot ${i + 1}`} />
+                <MediaButton items={seen} index={seen.findIndex((m) => m.key === `${i}`)} className="relative size-full">
+                  <video src={x.clip} muted loop autoPlay playsInline className="size-full object-cover" aria-label={`Shot ${i + 1}`} />
+                  <PlaySign />
+                </MediaButton>
               ) : x.picture ? (
-                <img src={x.picture} alt={`Shot ${i + 1}`} className="size-full object-cover" />
+                <MediaButton items={seen} index={seen.findIndex((m) => m.key === `${i}`)} className="size-full">
+                  <img src={x.picture} alt={`Shot ${i + 1}`} className="size-full object-cover" />
+                </MediaButton>
               ) : (
                 <span className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">Not made yet</span>
               )}
-              <span className="absolute top-1.5 left-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">{i + 1}</span>
+              <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">{i + 1}</span>
             </div>
             <Field label="What is seen (in English)">
               <Textarea rows={3} maxLength={1000} value={x.visual} disabled={making} onChange={(e) => set(i, { visual: e.target.value })} />
@@ -270,8 +279,7 @@ function FinalVideo({ story }: { story: Story }) {
   const src = story.video!
   return (
     <figure className="grid gap-2">
-      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- its captions are burnt into it */}
-      <video src={src} controls playsInline className="max-h-[50vh] w-full rounded-xl bg-black" aria-label={story.title} />
+      <MediaThumb items={[{ key: story.id, kind: 'video', name: story.title, src, download: { href: `${src}?download`, name: `${story.title}.mp4` } }]} className="max-h-[50vh] w-full" buttonClassName="rounded-xl" />
       <figcaption className="flex justify-end">
         <Button variant="outline" size="sm" asChild>
           <a href={`${src}?download`} download>

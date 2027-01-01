@@ -2,10 +2,14 @@
 // Copyright (C) 2026 Binchitects
 import 'katex/dist/katex.min.css'
 import { memo, use, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMediaModal, type Media } from '@/components/ui/media-modal'
 import { AnswerTable } from './answer-table'
 import { CodeBlock } from './code-block'
 import { FileRefs, openRef, tagRefs } from './file-refs'
 import { LiveBlocks, toBlocks } from './markdown-blocks'
+
+/** The pictures of an answer that open large: one inside a link stays the link's. */
+const picturesOf = (box: HTMLElement) => [...box.querySelectorAll<HTMLImageElement>('img[src]')].filter((i) => !i.closest('a, button'))
 
 /**
  * A model's answer (or the person's question) as formatted text. While it is being
@@ -47,6 +51,34 @@ export const Markdown = memo(function Markdown({ text, onOpenFile, onPreview, li
       el.removeEventListener('keydown', key)
     }
   }, [refs])
+  // Its pictures are buttons that open them large, a step from one another (in its HTML, as the citations are).
+  const openMedia = useMediaModal()
+  useLayoutEffect(() => {
+    if (!box.current) return
+    for (const i of picturesOf(box.current)) {
+      i.tabIndex = 0
+      i.setAttribute('role', 'button')
+      i.setAttribute('aria-label', `View ${i.alt || 'the picture'}`)
+    }
+  }, [blocks])
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const open = (e: Event) => {
+      const pictures = picturesOf(el)
+      const at = pictures.findIndex((i) => i === e.target)
+      if (at < 0) return
+      e.preventDefault()
+      openMedia(pictures.map((i, n): Media => ({ key: `${n}`, kind: /\.svg([?#]|$)|^data:image\/svg/i.test(i.src) ? 'svg' : 'image', src: i.src, name: i.alt || 'Picture' })), at)
+    }
+    const key = (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && open(e)
+    el.addEventListener('click', open)
+    el.addEventListener('keydown', key)
+    return () => {
+      el.removeEventListener('click', open)
+      el.removeEventListener('keydown', key)
+    }
+  }, [openMedia])
   return (
     <div ref={box} className="md">
       {blocks.map((b, i) =>

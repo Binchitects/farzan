@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Code2, Crosshair, Download, Film, History, PenTool, Plus, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
+import { Code2, Crosshair, Download, Film, History, Maximize2, PenTool, Plus, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Segmented } from '@/components/app/segmented'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm'
+import { useMediaModal } from '@/components/ui/media-modal'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
@@ -18,6 +19,7 @@ import { errorMessage } from '@/lib/api'
 import {
   changeVector, contentUrl, mediaJobsQuery, notSvg, removeItem, restoreVersion, startJob, svgUrl, uploadVector, vectorConfigQuery, vectorQuery, vectorVersionsQuery, working,
   type MediaJobRequest, type MediaItem, type Motion, type VectorConfig,
+  itemMedia,
 } from './media-api'
 import { VectorStage, type StageHandle } from './vector-stage'
 import { Chips, FineTune, withWords } from './controls'
@@ -221,9 +223,10 @@ function MotionRow({ m, kinds, parts, onChange, onRemove }: { m: Motion; kinds: 
 }
 
 /** One vector drawing: its stage (played, scrubbed, its parts picked), its motions, changes by words and by hand, exports, versions. */
-export function VectorEditor({ item, items, onClose }: { item: MediaItem; items: MediaItem[]; onClose: () => void }) {
+export function VectorEditor({ item, items, listed, onClose }: { item: MediaItem; items: MediaItem[]; listed: MediaItem[]; onClose: () => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
+  const openMedia = useMediaModal()
   const config = useQuery(vectorConfigQuery)
   const drawing = useQuery(vectorQuery(item.id))
   const [tab, setTab] = useState('animate')
@@ -277,6 +280,7 @@ export function VectorEditor({ item, items, onClose }: { item: MediaItem; items:
   const parts = [...new Set([...d.still.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))].filter((p) => !/^(m\d|k\d)/.test(p))
   const shown = motions ?? d.motions
   const dirty = motions !== null
+  const large = listed.some((i) => i.id === item.id) ? listed : [item]
   const job = (body: Omit<MediaJobRequest, 'sourceId'>) => started.mutate({ ...body, sourceId: item.id })
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -296,6 +300,9 @@ export function VectorEditor({ item, items, onClose }: { item: MediaItem; items:
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Button type="button" size="sm" variant={picking ? 'secondary' : 'outline'} aria-pressed={picking} onClick={() => setPicking(!picking)}>
             <Crosshair /> {picking ? 'Click a part' : 'Pick a part'}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => openMedia(large.map(itemMedia), large.findIndex((i) => i.id === item.id))}>
+            <Maximize2 /> View it large
           </Button>
           {picked && (
             <>

@@ -3,14 +3,14 @@
 import { AlertTriangle, AudioLines, Brain, Calculator, Check, ChevronRight, CircleX, Clapperboard, Clock, Download, FilePen, FileText, FolderTree, Globe, Image as ImageIcon, ListChecks, ListTree, Loader2, Network, Orbit, PenTool, Scale, Search, ShieldQuestion, ShieldX, SquareTerminal, Telescope, TextSearch, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Collapsible } from 'radix-ui'
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useNow } from './use-now'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { formatValue } from '@/lib/format'
-import { attachmentUrl, downloadUrl } from './api'
-import { ImageViewer } from './image-viewer'
-import { asViewerImages } from './viewer-images'
+import { MediaButton, MediaThumb } from '@/components/ui/media-modal'
+import { downloadUrl } from './api'
+import { attachmentsMedia } from './attachment-media'
 import { cn } from '@/lib/utils'
 import { argsOf, parseResult, resultCount } from './core-intel'
 import { CodeBlock } from './code-block'
@@ -24,15 +24,9 @@ import { partsDone } from './research'
 import { useCanvasOpener } from './canvas-context'
 import type { ToolRunning } from './live'
 import type { AgentWork, Message, ToolCall } from './types'
-import { MediaPlayer } from './media'
 import { isMedia } from './sound'
 import { LabFigures } from './drawing'
 import { coreIntelName } from '@/lib/brand'
-
-/** The 3D viewer, loaded when a model is shown. */
-const ModelViewer = lazy(() => import('./model-viewer'))
-const isModel = (fileName: string) => /\.glb$/i.test(fileName)
-
 
 /**
  * The model's thinking: open and ticking while it thinks, folded to "Thought for 12 s"
@@ -184,7 +178,6 @@ export const ToolCard = memo(function ToolCard({
   const [chosen, setOpen] = useState<boolean | null>(null)
   const [watched] = useState(() => agentCall && !result && live)
   const open = chosen ?? (!!waiting || (agentCall && (watched || (!result && live))))
-  const [viewing, setViewing] = useState<number | null>(null)
   // Five quick clicks on a picture or a video being made: something to play while it is.
   const [game, setGame] = useState<Game | null>(null)
   const snake = useQuickClicks(5, useCallback(() => setGame('snake'), []))
@@ -192,6 +185,9 @@ export const ToolCard = memo(function ToolCard({
   const pictures = result?.attachments.filter((a) => a.kind === 'image') ?? []
   const media = result?.attachments.filter(isMedia) ?? []
   const made = result?.attachments.filter((a) => a.kind !== 'image' && !isMedia(a)) ?? []
+  // All it made that can be looked at, a step from one another in the modal.
+  const shown = attachmentsMedia(result?.attachments ?? [])
+  const at = (id: string) => shown.findIndex((x) => x.key === id)
   const Icon = toolIcons.find(([re]) => re.test(call.function.name))?.[1] ?? Wrench
   // Read once per call's arguments, not at each drawing.
   const args: [string, string][] = useMemo(() => (delegate ? partsSummary(call.function.arguments) : argsSummary(call.function.arguments)), [delegate, call.function.arguments])
@@ -347,19 +343,11 @@ export const ToolCard = memo(function ToolCard({
       )}
       {pictures.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="Pictures">
-          {pictures.map((p, i) => (
+          {pictures.map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => setViewing(i)}
-                className="block cursor-zoom-in overflow-hidden rounded-xl border outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-                aria-label={`View ${p.fileName}`}
-              >
-                <img src={attachmentUrl(p.id)} alt={p.fileName} className="max-h-96 w-auto max-w-full object-contain" loading="lazy" />
-              </button>
+              <MediaThumb items={shown} index={at(p.id)} className="max-h-96 w-auto max-w-full object-contain" buttonClassName="rounded-xl" />
             </li>
           ))}
-          <ImageViewer images={asViewerImages(pictures)} index={viewing} onIndex={setViewing} />
         </ul>
       )}
       {filming && (
@@ -375,7 +363,7 @@ export const ToolCard = memo(function ToolCard({
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="Sound and video">
           {media.map((f) => (
             <li key={f.id} className="flex items-end gap-1">
-              <MediaPlayer a={f} />
+              <MediaThumb items={shown} index={at(f.id)} className="max-h-72 max-w-full" />
               <Button asChild variant="ghost" size="icon-sm" className="size-7">
                 <a href={downloadUrl(f.id)} download={f.fileName} aria-label={`Download ${f.fileName}`}>
                   <Download />
@@ -385,11 +373,7 @@ export const ToolCard = memo(function ToolCard({
           ))}
         </ul>
       )}
-      {made.filter((f) => isModel(f.fileName)).map((f) => (
-        <Suspense key={f.id} fallback={<p className="mt-2 text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
-          <ModelViewer url={downloadUrl(f.id)} fileName={f.fileName} />
-        </Suspense>
-      ))}
+      {shown.map((x, i) => (x.kind === 'model' ? <MediaThumb key={x.key} items={shown} index={i} /> : null))}
       {made.length > 0 && (
         <ul className="stagger mt-2 flex flex-wrap gap-2" aria-label="Files made">
           {made.map((f) => (
@@ -399,6 +383,10 @@ export const ToolCard = memo(function ToolCard({
                 <button type="button" onClick={() => onOpenFile(f.fileName)} className="min-w-0 truncate font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring" aria-label={`Open ${f.fileName} in the Files panel`}>
                   {f.fileName}
                 </button>
+              ) : at(f.id) >= 0 ? (
+                <MediaButton items={shown} index={at(f.id)} className="min-w-0 truncate rounded-sm font-medium underline-offset-2 hover:underline">
+                  {f.fileName}
+                </MediaButton>
               ) : (
                 <span className="min-w-0 truncate font-medium">{f.fileName}</span>
               )}

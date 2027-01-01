@@ -173,7 +173,7 @@ test.describe("Core Intel's answers and images", () => {
       await page.getByRole('button', { name: 'View before.png' }).click()
       const viewer = page.getByRole('dialog', { name: 'before.png' })
       await expect(viewer.getByRole('img', { name: 'before.png' })).toBeVisible()
-      await viewer.getByRole('button', { name: 'Next image' }).click()
+      await viewer.getByRole('button', { name: 'Next', exact: true }).click()
       await expect(page.getByRole('dialog', { name: 'after.png' })).toBeVisible()
       await expectAccessible(page, info, `image-viewer-${theme}`)
       await screenshot(page, info, `image-viewer-${theme}${isMobile ? '-phone' : ''}`)

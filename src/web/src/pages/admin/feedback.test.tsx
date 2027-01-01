@@ -20,8 +20,12 @@ describe('feedback', () => {
     const list = await screen.findByRole('list', { name: 'Feedback' })
     expect(within(list).getByText('grep fails on Windows')).toBeInTheDocument()
     expect(within(list).getByText('from Code Arena: the IDE')).toBeInTheDocument()
-    // Its screenshots, each opening full size.
-    expect(within(list).getByRole('link', { name: 'Screenshot 2, full size' })).toHaveAttribute('href', '/api/admin/feedback/f1/images/1')
+    // Its screenshots, each opening large, the other a step away.
+    await userEvent.click(within(list).getByRole('button', { name: 'View Screenshot 2' }))
+    const shot = await screen.findByRole('dialog', { name: 'Screenshot 2' })
+    expect(within(shot).getByRole('img', { name: 'Screenshot 2' })).toHaveAttribute('src', '/api/admin/feedback/f1/images/1')
+    expect(within(shot).getByText('2 of 2')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('radio', { name: 'Done (4)' })).toBeInTheDocument()
     await userEvent.type(within(list).getByRole('textbox', { name: 'Answer Ann' }), 'Fixed in the next release.')
     await userEvent.click(within(list).getByRole('button', { name: 'Answer' }))

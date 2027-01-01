@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+import type { Media } from '@/components/ui/media-modal'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
@@ -302,6 +303,26 @@ export const changeVector = (id: string, body: { still?: string; motions?: Motio
 export const restoreVersion = (id: string, version: number) => api<void>(`/api/media/vectors/${id}/versions/${version}/restore`, { method: 'POST' })
 export const uploadVector = (svg: string, name: string) => api<{ id: string; changed: string[] }>('/api/media/vectors', { body: { svg, name } })
 export const svgUrl = (id: string) => `/api/media/items/${id}/svg`
+
+const mediaKinds = { picture: 'image', vector: 'svg', video: 'video', sound: 'audio', model: 'model' } as const
+
+/** A gallery's item as the modal shows it. */
+export const itemMedia = (i: MediaItem): Media => ({
+  key: i.id,
+  kind: mediaKinds[i.kind],
+  src: i.kind === 'vector' ? `${svgUrl(i.id)}?v=${i.size}` : contentUrl(i),
+  name: i.prompt ?? i.fileName,
+  detail: i.width && i.height ? `${i.width} × ${i.height}` : i.seconds ? `${i.seconds} s` : undefined,
+  download: { href: `${contentUrl(i)}?download=1`, name: i.fileName },
+})
+
+const madeNames: Record<string, string> = { picture: 'The picture', vector: 'The drawing', video: 'The clip', sound: 'The sound', model: 'The 3D model' }
+
+/** What a graph made as the modal shows it; null for a file with nothing to look at. */
+export function madeMedia(f: { kind: string; attachmentId: string }): Media | null {
+  const kind = mediaKinds[f.kind as MediaItem['kind']]
+  return kind ? { key: f.attachmentId, kind, src: contentUrl(f), name: madeNames[f.kind], download: { href: `${contentUrl(f)}?download=1`, name: madeNames[f.kind] } } : null
+}
 
 /** Why code typed by hand is not an SVG yet (what the browser's XML reader says), or null when it is one. */
 export function notSvg(code: string): string | null {

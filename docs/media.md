@@ -28,7 +28,9 @@ show it where it will be, with what it is doing (waiting for the GPU, loading th
 model, drawing). You may have three going at once. Work that takes more than a
 minute says in the bell when it is done, so you can leave the page.
 
-Open a picture, from a module's results or the gallery, to work on it:
+Open a picture, from a module's results or the gallery, to work on it. A click on the picture there (or a clip,
+a sound's sign, a 3D model) shows it large, with the rest of the gallery an arrow away; **View it large** does so
+for a drawing.
 
 - **Change**: say what changes ("give the fox a blue knitted hat"). It changes the
   whole picture as you say, keeping the rest of it. **Paint the part** to change

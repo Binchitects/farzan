@@ -96,6 +96,8 @@ describe('request log', () => {
     const made = screen.getByRole('region', { name: 'Made by the answer' })
     expect(within(made).getByRole('img', { name: 'chart.png' })).toHaveAttribute('src', '/api/admin/requests/files/chat/f3')
     expect(within(made).getByRole('link', { name: /report\.csv/ })).toHaveAttribute('href', '/api/admin/requests/files/chat/f2')
+    await userEvent.click(within(made).getByRole('button', { name: 'View chart.png' }))
+    expect(within(await screen.findByRole('dialog', { name: 'chart.png' })).getByRole('link', { name: 'Download chart.png' })).toHaveAttribute('href', '/api/admin/requests/files/chat/f3')
   })
 
   it('lists questions and answers, searches by words, person and where, and pages to older ones', async () => {

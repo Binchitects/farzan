@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Binchitects
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, History, Play, Square } from 'lucide-react'
-import { Fragment, Suspense, lazy } from 'react'
+import { Fragment } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
+import { MediaButton, MediaThumb } from '@/components/ui/media-modal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { graphRunsQuery, type GraphNode, type GraphRun, type NodeKind, type NodeRun, type NodeSetting, type PastRun } from './graph-api'
@@ -14,15 +15,14 @@ import { GalleryPick } from './gallery-pick'
 import { Compare } from './graph-compare'
 import { GROUP, estimate } from './graph-model'
 import { StrokePaint } from './graph-paint'
-import { mediaConfigQuery } from './media-api'
-
-const ModelViewer = lazy(() => import('../chat/model-viewer'))
+import { madeMedia, mediaConfigQuery } from './media-api'
 
 const fileUrl = (attachmentId: string) => `/api/chat/attachments/${attachmentId}/content`
 
-/** What a node made, as it can be seen or heard: the pictures, clips and sounds of the run's files. */
+/** What a node made, as it can be seen or heard: the pictures, clips and sounds of the run's files, each opening large. */
 export function Made({ run, node, large, compare }: { run: GraphRun; node: NodeRun; large?: boolean; /** Two pictures one over the other. */ compare?: boolean }) {
   const files = (node.items ?? []).flatMap((id) => run.files[id] ?? [])
+  const media = files.flatMap((f) => madeMedia(f) ?? [])
   return (
     <div className="grid gap-2">
       {node.text && <p className="rounded-md bg-muted p-2 text-sm whitespace-pre-wrap">{node.text}</p>}
@@ -31,20 +31,8 @@ export function Made({ run, node, large, compare }: { run: GraphRun; node: NodeR
         if (compare && files.length === 2) return null
         const file = run.files[id]
         if (!file) return <p key={id} className="text-xs text-muted-foreground">Taken out of the gallery.</p>
-        if (file.kind === 'picture' || file.kind === 'vector') return <img key={id} src={fileUrl(file.attachmentId)} alt="" className={cn('w-full rounded-md border object-contain', large ? 'max-h-[70vh]' : 'max-h-64')} />
-        if (file.kind === 'video') return <video key={id} src={fileUrl(file.attachmentId)} controls className={cn('w-full rounded-md border', large ? 'max-h-[70vh]' : 'max-h-64')} />
-        if (file.kind === 'sound') return <audio key={id} src={fileUrl(file.attachmentId)} controls className="w-full" />
-        if (file.kind === 'model')
-          return (
-            <div key={id} className="grid gap-1">
-              <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the 3D viewer…</p>}>
-                <ModelViewer url={fileUrl(file.attachmentId)} fileName="The 3D model" />
-              </Suspense>
-              <a href={fileUrl(file.attachmentId)} download className="text-sm underline">
-                Download the 3D model
-              </a>
-            </div>
-          )
+        const at = media.findIndex((m) => m.key === file.attachmentId)
+        if (at >= 0) return <MediaThumb key={id} items={media} index={at} className={cn('w-full object-contain', large ? 'max-h-[70vh]' : 'max-h-64')} buttonClassName="w-full rounded-md" />
         return (
           <a key={id} href={fileUrl(file.attachmentId)} download className="text-sm underline">
             Download the file
@@ -268,7 +256,9 @@ function Past({ id, shown, working, onShow, onBring }: { id: string; shown: stri
               <div className="flex flex-wrap gap-1">
                 {r.made.map((m) =>
                   m.thumb || m.kind === 'picture' ? (
-                    <img key={m.id} src={`/api/media/items/${m.id}/thumb`} alt="" loading="lazy" className="size-12 rounded border object-cover" />
+                    <MediaButton key={m.id} items={r.made.flatMap((x) => madeMedia(x) ?? [])} index={r.made.filter(madeMedia).indexOf(m)} className="rounded">
+                      <img src={`/api/media/items/${m.id}/thumb`} alt="" loading="lazy" className="size-12 rounded border object-cover" />
+                    </MediaButton>
                   ) : (
                     <span key={m.id} className="grid size-12 place-items-center rounded border bg-muted text-[10px]">{m.kind}</span>
                   ),
