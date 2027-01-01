@@ -14,8 +14,8 @@ using NpgsqlTypes;
 namespace Llm.Core.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20270101131255_CompanyMemory")]
-    partial class CompanyMemory
+    [Migration("20270101150334_Compactions")]
+    partial class Compactions
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1427,174 +1427,6 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("UserId", "Store", "AppliedAt");
 
                     b.ToTable("compactions", (string)null);
-                });
-
-            modelBuilder.Entity("Llm.Core.Chat.CompanyMemory", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasMaxLength(12)
-                        .HasColumnType("character varying(12)");
-
-                    b.Property<string>("Agent")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<Guid?>("AuthorId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset?>("DecidedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("DecidedById")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("From")
-                        .IsRequired()
-                        .HasMaxLength(12)
-                        .HasColumnType("character varying(12)");
-
-                    b.Property<Guid?>("GroupId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("ProjectId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("ProposedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<string>("Repository")
-                        .IsRequired()
-                        .HasMaxLength(400)
-                        .HasColumnType("character varying(400)");
-
-                    b.Property<string>("Scope")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
-
-                    b.Property<string>("SourceId")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<string>("State")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
-
-                    b.PrimitiveCollection<string[]>("Tags")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DecidedById");
-
-                    b.HasIndex("GroupId");
-
-                    b.HasIndex("ProjectId");
-
-                    b.HasIndex("Repository")
-                        .HasFilter("\"Repository\" <> ''");
-
-                    b.HasIndex("Text")
-                        .HasAnnotation("Npgsql:TsVectorConfig", "english");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Text"), "GIN");
-
-                    b.HasIndex("AuthorId", "SourceId")
-                        .IsUnique()
-                        .HasFilter("\"SourceId\" <> ''");
-
-                    b.HasIndex("State", "ProposedAt");
-
-                    b.HasIndex("State", "DecidedAt", "Id");
-
-                    b.ToTable("company_memories", (string)null);
-                });
-
-            modelBuilder.Entity("Llm.Core.Chat.CompanyMemoryPolicy", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer");
-
-                    b.PrimitiveCollection<string[]>("AgentsOff")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.PrimitiveCollection<Guid[]>("Groups")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.Property<int>("KeepDays")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("MaxChars")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Mode")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
-
-                    b.PrimitiveCollection<Guid[]>("Projects")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.PrimitiveCollection<string[]>("Repositories")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.PrimitiveCollection<string[]>("Scopes")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.PrimitiveCollection<string[]>("Tags")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text[]")
-                        .HasDefaultValueSql("'{}'");
-
-                    b.Property<int>("UndecidedDays")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("company_memory_policy", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Chat.Conversation", b =>
@@ -4086,17 +3918,37 @@ namespace Llm.Core.Data.Migrations
                     b.Property<Guid?>("BatchId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Checklist")
+                        .HasColumnType("jsonb");
+
                     b.Property<int>("CompletionTokens")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValueSql("'quick'");
+
                     b.Property<string>("Error")
                         .HasColumnType("text");
 
+                    b.Property<string>("ExitReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Limits")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -4179,6 +4031,19 @@ namespace Llm.Core.Data.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValueSql("'quick'");
+
+                    b.Property<string>("Limits")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -4249,6 +4114,23 @@ namespace Llm.Core.Data.Migrations
                     b.HasIndex("OwnerId", "CreatedAt");
 
                     b.ToTable("code_review_tasks", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Code.CodeReviewTranscript", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Cut")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Messages")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RunId");
+
+                    b.ToTable("code_review_transcripts", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Code.ReviewFinding", b =>
@@ -6709,6 +6591,11 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_used_at");
 
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model");
+
                     b.Property<decimal?>("MonthlyBudget")
                         .HasPrecision(12, 4)
                         .HasColumnType("numeric(12,4)")
@@ -6737,10 +6624,18 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("requests_per_minute");
 
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
                     b.Property<decimal>("Spend")
                         .HasPrecision(18, 9)
                         .HasColumnType("numeric(18,9)")
                         .HasColumnName("spend");
+
+                    b.Property<long?>("TokenBudget")
+                        .HasColumnType("bigint")
+                        .HasColumnName("token_budget");
 
                     b.Property<int?>("TokensPerMinute")
                         .HasColumnType("integer")
@@ -6756,6 +6651,8 @@ namespace Llm.Core.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("RunId");
 
                     b.HasIndex("UserId");
 
@@ -7062,13 +6959,6 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnName("source_kind")
                         .HasDefaultValueSql("'unknown'");
 
-                    b.PrimitiveCollection<string[]>("SourceMemories")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text[]")
-                        .HasColumnName("source_memories")
-                        .HasDefaultValueSql("'{}'");
-
                     b.Property<string>("SourceName")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -7362,15 +7252,6 @@ namespace Llm.Core.Data.Migrations
 
                     b.Property<int?>("CompactAt")
                         .HasColumnType("integer");
-
-                    b.Property<bool>("CompanyMemoryAgents")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("CompanyMemoryOff")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("CompanyMemoryShare")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -11605,29 +11486,6 @@ namespace Llm.Core.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Llm.Core.Chat.CompanyMemory", b =>
-                {
-                    b.HasOne("Llm.Core.Identity.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("AuthorId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Llm.Core.Identity.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("DecidedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Llm.Core.Access.Group", null)
-                        .WithMany()
-                        .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("Llm.Core.Projects.Project", null)
-                        .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade);
-                });
-
             modelBuilder.Entity("Llm.Core.Chat.Conversation", b =>
                 {
                     b.HasOne("Llm.Core.Chat.Assistant", null)
@@ -12157,6 +12015,15 @@ namespace Llm.Core.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Llm.Core.Code.CodeReviewTranscript", b =>
+                {
+                    b.HasOne("Llm.Core.Code.CodeReviewRun", null)
+                        .WithOne()
+                        .HasForeignKey("Llm.Core.Code.CodeReviewTranscript", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Llm.Core.Code.ReviewFinding", b =>
                 {
                     b.HasOne("Llm.Core.Code.CodeReview", null)
@@ -12418,6 +12285,11 @@ namespace Llm.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Llm.Core.Code.CodeReviewRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Llm.Core.Identity.AppUser", null)
                         .WithMany()
