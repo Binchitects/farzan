@@ -68,7 +68,7 @@ public sealed class GatewayAlertTests(AppFixture app, Promtool promtool) : IClas
         using (var res = await gateway.ChatAsync(new System.Text.Json.Nodes.JsonObject
         {
             ["model"] = "Qwen3.8-Flash-Next", ["stream"] = true, ["messages"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["role"] = "user", ["content"] = "hi" }),
-        }, new GatewayCaller("nobody@example.test"), [], default))
+        }, new GatewayCaller("nobody@example.test", new ModelSource(SourceKind.Chat)), [], default))
         {
             await res.Content.ReadAsStringAsync();
         }

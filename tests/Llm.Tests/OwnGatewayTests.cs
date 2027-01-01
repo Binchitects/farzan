@@ -101,7 +101,7 @@ public sealed class OwnGatewayTests(AppFixture app)
             var res = await gateway.ChatAsync(new JsonObject
             {
                 ["model"] = "pool2", ["stream"] = true, ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = tag }),
-            }, new GatewayCaller("pool@example.test", Tag: tag), [], default);
+            }, new GatewayCaller("pool@example.test", new ModelSource(SourceKind.Chat), Tag: tag), [], default);
             Assert.Contains($"\"content\":\"{tag}\"", await res.Content.ReadAsStringAsync(), StringComparison.Ordinal);
             res.Dispose();
             // The request is booked as its body ends, which may come just after the answer was read: until it is in the ledger.
@@ -217,7 +217,7 @@ public sealed class OwnGatewayTests(AppFixture app)
         }
 
         // The slow copy gives up its turn: the other copy answers, in two tries (or at once, should it be asked first).
-        using (var res = await PastTheSlowOneAsync(gateway.ChatAsync(Ask("pool", "pooled"), new GatewayCaller("slow@example.test", Tag: "pooled"), [], default)))
+        using (var res = await PastTheSlowOneAsync(gateway.ChatAsync(Ask("pool", "pooled"), new GatewayCaller("slow@example.test", new ModelSource(SourceKind.Chat), Tag: "pooled"), [], default)))
         {
             Assert.Contains("\"content\":\"hi\"", await res.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
@@ -228,14 +228,14 @@ public sealed class OwnGatewayTests(AppFixture app)
         // Its only copy slow: it fails, and says why.
         servers.Slowed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var slow = await Assert.ThrowsAsync<ChatGatewayException>(() => PastTheSlowOneAsync(
-            gateway.ChatAsync(Ask("slow", "slow"), new GatewayCaller("slow@example.test", Tag: "slow"), [], default)));
+            gateway.ChatAsync(Ask("slow", "slow"), new GatewayCaller("slow@example.test", new ModelSource(SourceKind.Chat), Tag: "slow"), [], default)));
         Assert.Equal(504, slow.Status);
         Assert.Contains("did not start its answer within 1 second", slow.Message, StringComparison.Ordinal);
         Assert.Equal(Llm.Core.Gateway.GatewayRequest.Failed, (await RowAsync("slow")).Status);
 
         // Started, then silent: once it waits after its first words, its second passes; the read ends with why, and the ledger
         // books it failed with its first words counted.
-        var res2 = await gateway.ChatAsync(Ask("stall", "stall"), new GatewayCaller("slow@example.test", Tag: "stall"), [], default);
+        var res2 = await gateway.ChatAsync(Ask("stall", "stall"), new GatewayCaller("slow@example.test", new ModelSource(SourceKind.Chat), Tag: "stall"), [], default);
         var reading = res2.Content.ReadAsStringAsync();
         await Task.WhenAny(reading, servers.Stalled.Task);
         clock.Advance(TimeSpan.FromSeconds(2));
@@ -404,7 +404,7 @@ public sealed class OwnGatewayTests(AppFixture app)
         var res = await gateway.ChatAsync(new JsonObject
         {
             ["model"] = "down-model", ["stream"] = true, ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "fall back" }),
-        }, new GatewayCaller($"{name}@example.test", Tag: "test"), ["Qwen3.8-Flash-Next"], default);
+        }, new GatewayCaller($"{name}@example.test", new ModelSource(SourceKind.Chat), Tag: "test"), ["Qwen3.8-Flash-Next"], default);
         var text = await res.Content.ReadAsStringAsync();
         res.Dispose();
         Assert.Contains("\"content\":\"fall back\"", text, StringComparison.Ordinal);
@@ -424,7 +424,7 @@ public sealed class OwnGatewayTests(AppFixture app)
 
         // No such model: said, and booked as failed.
         var none = await Assert.ThrowsAsync<ChatGatewayException>(() => gateway.ChatAsync(new JsonObject { ["model"] = "no-such-model", ["messages"] = new JsonArray() },
-            new GatewayCaller($"{name}@example.test"), [], default));
+            new GatewayCaller($"{name}@example.test", new ModelSource(SourceKind.Chat)), [], default));
         Assert.Equal(404, none.Status);
     }
 }

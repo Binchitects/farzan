@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
+using Llm.Api.Gateway;
 using Llm.Api.Load;
 
 namespace Llm.Tests;
@@ -22,10 +23,13 @@ public sealed class LoadGeneratorTests
         StartUsers = start, StepUsers = step, MaxUsers = max, StepSeconds = 10, ThinkSeconds = Thinking.TotalSeconds, RequestTimeoutSeconds = 60, PromptTokens = 8, MaxTokens = 16,
     };
 
-    private static (LoadGenerator Generator, StepClock Clock) Make(FakeOpenAi server, int users)
+    private KeptLines Lines { get; } = new();
+
+    private (LoadGenerator Generator, StepClock Clock) Make(FakeOpenAi server, int users)
     {
         var clock = new StepClock();
-        return (new LoadGenerator(new HttpLoadTarget(server.Url, "m", "sk-test", verifyTls: true, users), null, clock), clock);
+        return (new LoadGenerator(new HttpLoadTarget(server.Url, "m", "sk-test", verifyTls: true, users, "m",
+            Lines, new GatewayCaller("admin@example.test", new ModelSource(SourceKind.LoadTest, "run-1"), "app", "benchmark"), clock), null, clock), clock);
     }
 
     [Fact]
@@ -70,6 +74,10 @@ public sealed class LoadGeneratorTests
         // Every word came with the first here (the server held the whole answer): there is no writing time to take a speed from.
         Assert.Null(steps[0].TokensPerSecondPerUser);
         Assert.Null(steps[0].GpuBusyPercent);
+        // Each question past the gateway has its line in the ledger, the run's, with the engine's count of its tokens.
+        Assert.Equal(12, Lines.All.Count);
+        Assert.All(Lines.All, l => Assert.Equal((SourceKind.LoadTest, "run-1", "chat", "done"), (l.Caller.Source.Kind, l.Caller.Source.Ref, l.Use.Call, l.Use.Status)));
+        Assert.Equal(60, Lines.All.Sum(l => l.Use.CompletionTokens));
     }
 
     [Fact]
@@ -95,6 +103,9 @@ public sealed class LoadGeneratorTests
         Assert.Equal(new Dictionary<string, int> { ["http_429"] = 25 }, step.ErrorKinds);
         Assert.Null(step.LatencyP50Ms);
         Assert.DoesNotContain("secret", System.Text.Json.JsonSerializer.Serialize(step), StringComparison.Ordinal);
+        // The ledger says it failed and how, never what the server said.
+        Assert.Equal(25, Lines.All.Count);
+        Assert.All(Lines.All, l => Assert.Equal(("failed", 429, "http_429"), (l.Use.Status, l.Use.HttpStatus, l.Use.Failure)));
         // The ramp stopped there: no second step asked anything.
         Assert.Equal(25, server.Started);
     }

@@ -116,10 +116,10 @@ public sealed partial class DataQuestions(AppDbContext db, AccessService access,
     }
 
     /// <summary>The question to SQL by the model, run; when it fails, the model is told why and writes it once more.</summary>
-    public async Task<(DataAnswer? Answer, IResult? Problem)> AskAsync(DataSource s, AppUser me, string question, EarlierQuestion? earlier, string via, CancellationToken ct)
+    public async Task<(DataAnswer? Answer, IResult? Problem)> AskAsync(DataSource s, AppUser me, string question, EarlierQuestion? earlier, string via, ModelSource source, CancellationToken ct)
     {
         var system = Instructions(s, earlier);
-        var asked = await one.AskAsync(me, question, system, null, 1500, "data", ct);
+        var asked = await one.AskAsync(me, question, system, null, 1500, "data", source, ct);
         if (asked.Problem is not null)
         {
             return (null, asked.Problem);
@@ -135,7 +135,7 @@ public sealed partial class DataQuestions(AppDbContext db, AccessService access,
         }
         catch (DataException first)
         {
-            var again = await one.AskAsync(me, question, system, null, 1500, "data", ct,
+            var again = await one.AskAsync(me, question, system, null, 1500, "data", source, ct,
             [
                 new JsonObject { ["role"] = "assistant", ["content"] = asked.Text },
                 new JsonObject { ["role"] = "user", ["content"] = $"That query failed: {first.Message}\nWrite it again, as JSON only." },

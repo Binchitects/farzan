@@ -168,7 +168,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
                 var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(batch.UserId.ToString()) ?? throw new ReviewException("Its person is gone.");
                 batch.Model = await ModelAsync(services, user, ct);
                 var across = SecurityCross.Of(scans);
-                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, SecurityCross.Prompt, SecurityCross.Question(scans, across), 2_000,
+                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, new ModelSource(SourceKind.Review, batch.Id, "Security review"), SecurityCross.Prompt, SecurityCross.Question(scans, across), 2_000,
                     (p, c) => (batch.PromptTokens, batch.CompletionTokens) = (batch.PromptTokens + p, batch.CompletionTokens + c), ct)).Trim();
             }
             batch.Status = scans.Count == 0 ? SecurityBatch.Failed : SecurityBatch.Done;
@@ -842,10 +842,10 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
 
     /// <summary>One request to the model, as the person, tagged "security"; its tokens counted on the scan.</summary>
     private static Task<string> AskAsync(IServiceProvider services, SecurityScan scan, string email, string system, string ask, int maxTokens, CancellationToken ct) =>
-        AskModelAsync(services, scan.Model!, email, system, ask, maxTokens, (p, c) => (scan.PromptTokens, scan.CompletionTokens) = (scan.PromptTokens + p, scan.CompletionTokens + c), ct);
+        AskModelAsync(services, scan.Model!, email, new ModelSource(SourceKind.Review, scan.Id, "Security review"), system, ask, maxTokens, (p, c) => (scan.PromptTokens, scan.CompletionTokens) = (scan.PromptTokens + p, scan.CompletionTokens + c), ct);
 
     /// <summary>The model's answer to a question, streamed through the gateway as the person, thinking off; its tokens to <paramref name="used"/>.</summary>
-    internal static async Task<string> AskModelAsync(IServiceProvider services, string model, string email, string system, string ask, int maxTokens, Action<int, int> used, CancellationToken ct)
+    internal static async Task<string> AskModelAsync(IServiceProvider services, string model, string email, ModelSource source, string system, string ask, int maxTokens, Action<int, int> used, CancellationToken ct)
     {
         var request = new JsonObject
         {
@@ -860,7 +860,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
             ["chat_template_kwargs"] = ThinkingPresets.TemplateKwargs("off"),
         };
         var text = new StringBuilder();
-        await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, email, ct))
+        await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, email, source, ct))
         {
             if (e is ContentDelta c)
             {

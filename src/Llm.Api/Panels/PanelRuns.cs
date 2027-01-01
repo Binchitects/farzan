@@ -78,7 +78,7 @@ public sealed partial class PanelRuns(IServiceScopeFactory scopes, TimeProvider 
                     var prompt = turns.Count == 0
                         ? $"The question: {panel.Question}\n\nYou speak first."
                         : $"The question: {panel.Question}\n\nWhat was said so far:\n{Said(turns)}\n\nYour turn{(round > 1 ? ", in round " + round : "")}.";
-                    var asked = await one.AskAsync(me, prompt, system, p.Model, 600, "panel", ct);
+                    var asked = await one.AskAsync(me, prompt, system, p.Model, 600, "panel", new ModelSource(SourceKind.Panel, id), ct);
                     if (asked.Problem is not null)
                     {
                         throw new InvalidOperationException($"{p.Name} could not answer: {await Why(asked.Problem)}");
@@ -91,7 +91,7 @@ public sealed partial class PanelRuns(IServiceScopeFactory scopes, TimeProvider 
             }
             var verdict = await one.AskAsync(me, $"The question: {panel.Question}\n\nThe discussion:\n{Said(turns)}",
                 "You moderate a panel. Write, in Markdown: the verdict, the answer the panel comes to in two to four sentences; then **Who said what**, a list " +
-                "with each panelist's main point in a line, by name; then **Where they disagree**, if they do. Say only what the panel said.", null, 1200, "panel", ct);
+                "with each panelist's main point in a line, by name; then **Where they disagree**, if they do. Say only what the panel said.", null, 1200, "panel", new ModelSource(SourceKind.Panel, id), ct);
             if (verdict.Problem is not null)
             {
                 throw new InvalidOperationException($"The moderator could not answer: {await Why(verdict.Problem)}");

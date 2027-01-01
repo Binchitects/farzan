@@ -589,7 +589,7 @@ public static class AnswerCacheEndpoints
                     // The same id in both: the ledger's line is the request log's line.
                     var turnedAway = cache.Options.LogRequests ? prompts.Begin(holder.UserId, holder.Hash, json) : null;
                     turnedAway?.End(RequestLogEntry.Refused, refusal.Status, error: refusal.Message);
-                    own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: turnedAway?.Entry.Id), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
+                    own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: turnedAway?.Entry.Id), json["model"]?.ToString(), refusal.Status, refusal.Reason, refusal.Message);
                 }
                 await FailAsync(refusal.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
                 return;
@@ -625,7 +625,7 @@ public static class AnswerCacheEndpoints
         // again: worth asking again in a while (Retry-After); not after an admin's removal.
         // The ledger's line of a request that never reached the model: the request log's line, under the same id.
         void NeverSent(int status, string reason, string message, string state = Llm.Core.Gateway.GatewayRequest.Refused) =>
-            own.Refused(OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>()) with
+            own.Refused(OwnCaller(admitted, json!, KeySource.Of(http.Request), http.RequestServices.GetRequiredService<IServiceScopeFactory>()) with
                 {
                     Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id,
                 }, json!["model"]?.ToString(), status, reason, message, state);
@@ -770,7 +770,7 @@ public static class AnswerCacheEndpoints
         HttpResponseMessage res;
         try
         {
-            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy) with
+            res = await own.ChatAsync(json!, OwnCaller(admitted, json!, KeySource.Of(http.Request), http.RequestServices.GetRequiredService<IServiceScopeFactory>(), named, namedBy) with
                 {
                     Protocol = anthropic ? "anthropic" : responses ? "responses" : legacy ? "completions" : "openai", Line = logged?.Entry.Id,
                 },
@@ -927,13 +927,13 @@ public static class AnswerCacheEndpoints
     /// Who an API key's request is for, as the ledger books it: the key's person, a workspace's key as Code's, its tag,
     /// chat and project (Code Arena names them: chat:ID, project:ID); its tokens count to the key's minute once it ends.
     /// </summary>
-    private static GatewayCaller OwnCaller(Admitted a, JsonObject json, IServiceScopeFactory scopes, Guid? named = null, string? namedBy = null)
+    private static GatewayCaller OwnCaller(Admitted a, JsonObject json, ModelSource source, IServiceScopeFactory scopes, Guid? named = null, string? namedBy = null)
     {
         var tags = (json["metadata"]?["tags"] as JsonArray ?? []).Select(t => t is JsonValue v && v.TryGetValue<string>(out var x) ? x : null).OfType<string>().ToList();
         Guid? Id(string prefix) => tags.FirstOrDefault(t => t.StartsWith(prefix, StringComparison.Ordinal)) is { } t && Guid.TryParse(t[prefix.Length..], out var g) ? g : null;
         var tag = tags.FirstOrDefault(t => !t.StartsWith(Projects.ProjectTags.ChatPrefix, StringComparison.Ordinal) && !t.StartsWith(Projects.ProjectTags.ProjectPrefix, StringComparison.Ordinal));
         var limited = a.TokensPerMinute is not null;
-        return new GatewayCaller(a.Key.Email, a.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", tag, Id(Projects.ProjectTags.ChatPrefix), named ?? Id(Projects.ProjectTags.ProjectPrefix),
+        return new GatewayCaller(a.Key.Email, source, a.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", tag, Id(Projects.ProjectTags.ChatPrefix), named ?? Id(Projects.ProjectTags.ProjectPrefix),
             a.Key.Hash, a.Key.Alias, limited ? row => _ = Task.Run(async () =>
             {
                 await using var scope = scopes.CreateAsyncScope();

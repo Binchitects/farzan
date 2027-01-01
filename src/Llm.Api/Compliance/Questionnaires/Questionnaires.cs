@@ -318,7 +318,7 @@ public sealed class Questionnaires(AppDbContext db, OneQuestion ask)
 
     private async Task<(string Answer, string Covered, string By)> WordAsync(AppUser me, string question, List<Passage> passages, CancellationToken ct)
     {
-        var asked = await ask.AskAsync(me, Prompt(question, passages), Instructions, "small", 600, Tag, ct);
+        var asked = await ask.AskAsync(me, Prompt(question, passages), Instructions, "small", 600, Tag, new ModelSource(SourceKind.Other, name: "Questionnaires"), ct);
         if (asked.Problem is null && asked.Text is { } text && Parse(text) is { } parsed)
         {
             return (parsed.Answer, parsed.Covered, QuestionnaireItem.ByModel);

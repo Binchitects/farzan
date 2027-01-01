@@ -57,13 +57,14 @@ public sealed class ChatGatewayException(string message, int? status = null) : E
 public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl media, Gateway.ModelGateway own, Gateway.RequestLogWriter log)
 {
     /// <summary>A side request (a title, the safeguards' check, a summary, Auto's choice): it goes to the side requests' slot first (SlotTable).</summary>
-    public IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, CancellationToken ct) => StreamAsync(request, personEmail, null, ct);
+    public IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, ModelSource source, CancellationToken ct) =>
+        StreamAsync(request, personEmail, source, null, ct);
 
     /// <summary>
     /// A turn of <paramref name="conversation"/> (or of a sub-agent's run; null: a side request): it goes back to the
     /// engine slot that holds the conversation's start.
     /// </summary>
-    public async IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, Guid? conversation, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<StreamEvent> StreamAsync(JsonObject request, string personEmail, ModelSource source, Guid? conversation, [EnumeratorCancellation] CancellationToken ct)
     {
         var asked = request["model"] is JsonValue v && v.TryGetValue<string>(out var model) ? model : null;
         using var slot = await route.TakeAsync(asked, conversation, ct);
@@ -96,7 +97,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
             HttpResponseMessage? res;
             try
             {
-                res = await own.ChatAsync(request, Caller(request, personEmail, conversation), fallbacks, ct);
+                res = await own.ChatAsync(request, Caller(request, personEmail, source, conversation), fallbacks, ct);
             }
             catch (ChatGatewayException ex) when (ex.Message.Contains("Loading model", StringComparison.OrdinalIgnoreCase) && attempt <= 24)
             {
@@ -116,19 +117,19 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     /// Who a request is for, as the ledger books it: the person, the part of the app that asked (its first tag that names no
     /// chat or project), its chat and its project (the tags chat:ID and project:ID, else the turn's chat).
     /// </summary>
-    internal static Gateway.GatewayCaller Caller(JsonObject request, string personEmail, Guid? conversation)
+    internal static Gateway.GatewayCaller Caller(JsonObject request, string personEmail, ModelSource source, Guid? conversation)
     {
         var tags = (request["metadata"]?["tags"] as JsonArray ?? []).Select(t => t is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList();
         Guid? Id(string prefix) => tags.FirstOrDefault(t => t.StartsWith(prefix, StringComparison.Ordinal)) is { } t && Guid.TryParse(t[prefix.Length..], out var g) ? g : null;
         var tag = tags.FirstOrDefault(t => !t.StartsWith(Projects.ProjectTags.ChatPrefix, StringComparison.Ordinal) && !t.StartsWith(Projects.ProjectTags.ProjectPrefix, StringComparison.Ordinal));
-        return new Gateway.GatewayCaller(personEmail, tag is null ? "chat" : "app", tag, Id(Projects.ProjectTags.ChatPrefix) ?? conversation, Id(Projects.ProjectTags.ProjectPrefix));
+        return new Gateway.GatewayCaller(personEmail, source, tag is null ? "chat" : "app", tag, Id(Projects.ProjectTags.ChatPrefix) ?? conversation, Id(Projects.ProjectTags.ProjectPrefix));
     }
 
     /// <summary>One picture from an image model at the gateway, as PNG bytes. The spend is the person's, as in chat.</summary>
-    public async Task<byte[]> GenerateImageAsync(string model, string prompt, string size, string personEmail, CancellationToken ct)
+    public async Task<byte[]> GenerateImageAsync(string model, string prompt, string size, string personEmail, ModelSource source, CancellationToken ct)
     {
         var body = new JsonObject { ["model"] = model, ["prompt"] = prompt, ["size"] = size, ["n"] = 1, ["response_format"] = "b64_json", ["user"] = personEmail };
-        using var res = await MediaPostAsync("/v1/images/generations", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), personEmail,
+        using var res = await MediaPostAsync("/v1/images/generations", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), personEmail, source,
             "application/json", ct, words: prompt, pictures: 1);
         var b64 = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct))?["data"]?[0]?["b64_json"]?.GetValue<string>();
         return string.IsNullOrEmpty(b64) ? throw new ChatGatewayException("The image model sent no picture.") : Convert.FromBase64String(b64);
@@ -137,7 +138,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     /// <summary>What was said in a sound, from the speech to text model at the gateway. The spend is the person's.</summary>
     /// <param name="contentType">An MP3 unless said otherwise (Talk sends what the browser recorded: WebM or MP4).</param>
     /// <param name="language">The language spoken (en, fa), when the person chose it; null lets Whisper hear which.</param>
-    public async Task<string> TranscribeAsync(string model, byte[] sound, string fileName, string personEmail, CancellationToken ct, string contentType = "audio/mpeg",
+    public async Task<string> TranscribeAsync(string model, byte[] sound, string fileName, string personEmail, ModelSource source, CancellationToken ct, string contentType = "audio/mpeg",
         string? language = null)
     {
         media.Touch(model);
@@ -156,7 +157,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
                 form.Add(new StringContent(language), "language");
             }
             return form;
-        }, personEmail, "application/json", ct, sound: sound, soundType: contentType);
+        }, personEmail, source, "application/json", ct, sound: sound, soundType: contentType);
         return JsonNode.Parse(await res.Content.ReadAsStringAsync(ct))?["text"]?.GetValue<string>() ?? "";
     }
 
@@ -168,7 +169,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     /// text model at the gateway. The spend is the person's.
     /// </summary>
     public async Task<(IReadOnlyList<HeardPart> Parts, string? Language, double Seconds)> TranscribePartsAsync(string model, byte[] sound, string personEmail,
-        CancellationToken ct, string? language = null)
+        ModelSource source, CancellationToken ct, string? language = null)
     {
         media.Touch(model);
         using var res = await MediaPostAsync("/v1/audio/transcriptions", model, () =>
@@ -187,7 +188,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
                 form.Add(new StringContent(language), "language");
             }
             return form;
-        }, personEmail, "application/json", ct, sound: sound);
+        }, personEmail, source, "application/json", ct, sound: sound);
         var answer = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
         // With each word's time: parts cut where a speaker may change (a sentence's end, a pause), as short as a turn can be;
         // a segment of speech to text's own runs over several turns when nobody pauses long.
@@ -255,15 +256,15 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     }
 
     /// <summary>A text spoken by a text to speech model at the gateway, as MP3 bytes. The spend is the person's.</summary>
-    public async Task<byte[]> SpeakAsync(string model, string text, string voice, string personEmail, CancellationToken ct, double speed = 1)
+    public async Task<byte[]> SpeakAsync(string model, string text, string voice, string personEmail, ModelSource source, CancellationToken ct, double speed = 1)
     {
-        using var res = await OpenSpeechAsync(model, text, voice, personEmail, ct, speed);
+        using var res = await OpenSpeechAsync(model, text, voice, personEmail, source, ct, speed);
         return await res.Content.ReadAsByteArrayAsync(ct);
     }
 
     /// <summary>The same, as it is made: the response's MP3 can be passed on while the speech server still writes it.</summary>
     /// <param name="speed">0.5 to 2; 1 (as the voice speaks) is not sent.</param>
-    public Task<HttpResponseMessage> OpenSpeechAsync(string model, string text, string voice, string personEmail, CancellationToken ct, double speed = 1)
+    public Task<HttpResponseMessage> OpenSpeechAsync(string model, string text, string voice, string personEmail, ModelSource source, CancellationToken ct, double speed = 1)
     {
         media.Touch(model);
         var body = new JsonObject { ["model"] = model, ["input"] = text, ["voice"] = voice, ["response_format"] = "mp3", ["user"] = personEmail };
@@ -271,7 +272,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
         {
             body["speed"] = speed;
         }
-        return MediaPostAsync("/v1/audio/speech", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), personEmail,
+        return MediaPostAsync("/v1/audio/speech", model, () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), personEmail, source,
             "audio/mpeg", ct, characters: text.Length, words: text);
     }
 
@@ -279,7 +280,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
     /// A picture, speech or transcription request, to the app's own gateway, with its line in the request log (the ledger's
     /// by id): the words or the sound asked, and what came back once it has been read.
     /// </summary>
-    private async Task<HttpResponseMessage> MediaPostAsync(string path, string model, Func<HttpContent> content, string personEmail, string accept, CancellationToken ct,
+    private async Task<HttpResponseMessage> MediaPostAsync(string path, string model, Func<HttpContent> content, string personEmail, ModelSource source, string accept, CancellationToken ct,
         int characters = 0, string words = "", byte[]? sound = null, string soundType = "audio/mpeg", int pictures = 0)
     {
         var call = Gateway.MediaKinds.At(path)!.Call;
@@ -289,7 +290,7 @@ public sealed partial class GatewayChat(EngineRoute route, Models.MediaControl m
         HttpResponseMessage res;
         try
         {
-            res = await own.MediaAsync(path, model, content, accept, new Gateway.GatewayCaller(personEmail, Line: line?.Entry.Id), ct, pictures: pictures, characters: characters);
+            res = await own.MediaAsync(path, model, content, accept, new Gateway.GatewayCaller(personEmail, source, Line: line?.Entry.Id), ct, pictures: pictures, characters: characters);
         }
         catch (Exception e)
         {

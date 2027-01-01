@@ -224,7 +224,7 @@ public static partial class CustomTools
             try
             {
                 var said = new StringBuilder();
-                await foreach (var e in gateway.StreamAsync(request, context.Email, token))
+                await foreach (var e in gateway.StreamAsync(request, context.Email, new ModelSource(SourceKind.Tool, context.Conversation.Id, t.Name), token))
                 {
                     if (e is ContentDelta c)
                     {

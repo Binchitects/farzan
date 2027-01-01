@@ -83,6 +83,6 @@ public sealed partial class ChatService
         {
             throw new ChatGatewayException("the chat has nothing to summarize yet");
         }
-        return await SummarizeAsync(null, path, model, modelName, email, ct, ReaderSummaryPrompt);
+        return await SummarizeAsync(null, path, model, modelName, email, conversation.Id, ct, ReaderSummaryPrompt);
     }
 }

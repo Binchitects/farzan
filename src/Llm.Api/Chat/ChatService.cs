@@ -26,9 +26,11 @@ namespace Llm.Api.Chat;
 /// <param name="Compare">One of Compare's two answers: the model starts no deep research (that is one model's report).</param>
 /// <param name="NoMemory">Given no memories and no past chats (a workflow's step that asks for none).</param>
 /// <param name="MemoryProject">The project whose memories go with the person's (a workflow's own).</param>
+/// <param name="Source">What asks (a workflow's run); null: the chat itself, or its agent.</param>
 /// <param name="Line">Waits for a place in the line of the model that answers (AnswerGate), saying so meanwhile; null: no line (AnswerJobs gives one).</param>
 public sealed record AnswerOverrides(string? Model = null, string? Thinking = null, Hurry? Hurry = null, bool Research = false, string? Again = null, bool Titled = false,
-    bool Unattended = false, bool Compare = false, Func<string, CancellationToken, Task<IDisposable>>? Line = null, bool NoMemory = false, string? MemoryProject = null);
+    bool Unattended = false, bool Compare = false, Func<string, CancellationToken, Task<IDisposable>>? Line = null, bool NoMemory = false, string? MemoryProject = null,
+    ModelSource? Source = null);
 
 /// <summary>
 /// "Answer now" (as in ChatGPT and Gemini): the person asked the answer to stop thinking.
@@ -150,6 +152,15 @@ public sealed partial class ChatService(
     /// <summary>The answer's clock, for its trace (one answer per scope).</summary>
     private AnswerClock? _answerClock;
 
+    /// <summary>What the answer is in the ledger (one answer per scope): its chat, the agent it is with, or the run that asked.</summary>
+    private ModelSource _source = new(SourceKind.Chat);
+
+    /// <summary>A chat with an agent is the agent's work; any other is a chat. The chat's title is its person's words: never here.</summary>
+    private async Task<ModelSource> SourceOfAsync(Conversation c, CancellationToken ct) =>
+        c.AssistantId is { } id && await db.Assistants.AsNoTracking().Where(a => a.Id == id).Select(a => a.Name).SingleOrDefaultAsync(ct) is { } name
+            ? new ModelSource(SourceKind.Agent, c.Id, name)
+            : new ModelSource(SourceKind.Chat, c.Id);
+
     /// <summary>The answer's model and its place in line, from its turn until its first message is made (one answer per scope).</summary>
     private (string Model, AnswerGate.Place? Place)? _placed;
 
@@ -196,6 +207,7 @@ public sealed partial class ChatService(
     private async Task WriteAnswerAsync(AppUser user, Conversation conversation, ChatMessage question, AnswerOverrides overrides, Func<object, Task> emit, CancellationToken ct)
     {
         _answerClock = new AnswerClock();
+        _source = overrides.Source ?? await SourceOfAsync(conversation, ct);
         var email = user.Email!.ToLowerInvariant();
         // The model for sub-agents and small steps, when one is set and this person may use it now.
         var helper = await small.ForAsync(user, ct);
@@ -243,7 +255,7 @@ public sealed partial class ChatService(
         // Sub-agents get the answer's tools, filled in below before any call, and the small model without thinking
         // when there is one that calls tools (else the answer's model and thinking).
         var (agentModel, agentThinking) = helper is { Tools: true } ? (helper.Name, SmallModel.NoThinking(helper)) : (modelName, model?.Thinking == false ? null : thinking);
-        var kit = new AgentKit(agentModel, agentThinking, email, runs, tools, instructions, progress, emit, user, conversation);
+        var kit = new AgentKit(agentModel, agentThinking, email, runs, tools, instructions, progress, emit, user, conversation, new ModelSource(SourceKind.SubAgent, _source.Ref, _source.Name));
 
         // What a program may call (run_code): this answer's functions, but those that ask the person first, the program's own,
         // and those that hand work on (sub-agents, deep research) or need the sandbox the program holds a place in.
@@ -280,7 +292,7 @@ public sealed partial class ChatService(
             IToolRun run;
             try
             {
-                run = await registry.StartAsync(choice, new ToolContext(user, email, conversation, progress)
+                run = await registry.StartAsync(choice, new ToolContext(user, email, conversation, _source, progress)
                 {
                     Agents = (parts, token) => AgentsAsync(parts, kit, token),
                     CodeFunctions = choice.Tool.Id == CodeTool.ToolId ? CodeFunctions : null,
@@ -737,7 +749,7 @@ public sealed partial class ChatService(
                 var loopedThinking = new Llm.Core.Chat.RepetitionGuard();
                 var loopedAnswer = new Llm.Core.Chat.RepetitionGuard();
                 var looped = false;
-                await foreach (var e in gateway.StreamAsync(request, email, conversation.Id, ct))
+                await foreach (var e in gateway.StreamAsync(request, email, _source, conversation.Id, ct))
                 {
                     timing.Saw(e);
                     switch (e)
@@ -1458,7 +1470,7 @@ public sealed partial class ChatService(
 
     /// <summary>What sub-agents of an answer work with: its model, thinking, person, tools and their instructions, and where events go.</summary>
     private sealed record AgentKit(string Model, string? Thinking, string Email, Dictionary<string, (ToolChoice Choice, IToolRun Run)> Runs, JsonArray Tools,
-        List<(string Tool, string Text)> Instructions, ToolProgress Progress, Func<object, Task> Emit, AppUser User, Conversation Conversation)
+        List<(string Tool, string Text)> Instructions, ToolProgress Progress, Func<object, Task> Emit, AppUser User, Conversation Conversation, ModelSource Source)
     {
         /// <summary>The answer's tools on demand: sub-agents start with what it has loaded.</summary>
         public OnDemandTools? Demand { get; init; }
@@ -1481,7 +1493,7 @@ public sealed partial class ChatService(
             {
                 // This scope's tool, with the person's settings the answer has (their groups' over the company's).
                 var setting = kit.Runs.Values.Select(r => r.Choice).FirstOrDefault(c => c.Tool.Id == choice.Tool.Id)?.Setting ?? choice.Setting;
-                var run = await registry.StartAsync(choice with { Setting = setting }, new ToolContext(kit.User, kit.Email, kit.Conversation, kit.Progress), ct);
+                var run = await registry.StartAsync(choice with { Setting = setting }, new ToolContext(kit.User, kit.Email, kit.Conversation, kit.Source, kit.Progress), ct);
                 foreach (var name in run.Functions.OfType<JsonObject>().Select(f => f["function"]?["name"]?.GetValue<string>()).OfType<string>())
                 {
                     runs.TryAdd(name, run);
@@ -1743,7 +1755,7 @@ public sealed partial class ChatService(
             string? looped = null;
             try
             {
-                await foreach (var e in gateway.StreamAsync(request, kit.Email, holder, ct))
+                await foreach (var e in gateway.StreamAsync(request, kit.Email, kit.Source, holder, ct))
                 {
                     timing.Saw(e);
                     switch (e)
@@ -1967,7 +1979,7 @@ public sealed partial class ChatService(
         string said;
         try
         {
-            said = await media.TranscriptAsync(f, email, ct);
+            said = await media.TranscriptAsync(f, email, _source, ct);
         }
         catch (Exception ex) when (ex is MediaException or ChatGatewayException)
         {

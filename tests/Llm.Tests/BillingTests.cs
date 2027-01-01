@@ -43,7 +43,7 @@ public sealed class BillingTests(AppFixture app)
     {
         await using var scope = f.Services.CreateAsyncScope();
         var at = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
-        await scope.ServiceProvider.GetRequiredService<SpendLog>().BookPicturesAsync(email, "qwen", 1, cost, at, at, default);
+        await scope.ServiceProvider.GetRequiredService<SpendLog>().BookPicturesAsync(email, "qwen", 1, cost, at, at, new ModelSource(SourceKind.Chat), default);
     }
 
     private static async Task<JsonElement> LedgerAsync(TestBrowser admin, Guid account) => await admin.JsonAsync(await admin.GetAsync($"/api/admin/billing/accounts/{account}"));

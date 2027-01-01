@@ -148,7 +148,7 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
         {
             return [];
         }
-        var vector = await QueryVectorAsync(question, ct);
+        var vector = await QueryVectorAsync(question, user.Id, Vectors, ct);
         var words = Words(question);
         // Each memory's nearness: by meaning when both have a vector of the same embedder, else by the words they share.
         var raw = candidates.Select(m => vector is not null && m.Embedding is { } e && e.Length == vector.Length
@@ -241,7 +241,7 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
             }
             return same;
         }
-        var vector = await DocumentVectorAsync(text, ct);
+        var vector = await DocumentVectorAsync(text, userId, Vectors, ct);
         if (vector is not null)
         {
             var near = (await Of(userId, facts).Where(m => m.Embedding != null).ToListAsync(ct))
@@ -322,8 +322,11 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
         }
     }
 
+    /// <summary>What memory's vectors are booked as: no memory is named, its words are the person's.</summary>
+    internal static readonly ModelSource Vectors = new ModelSource(SourceKind.EmbeddingBuild, name: "Memory");
+
     /// <summary>The words changed: a new vector for them (none when the embedder does not answer: recall reads its words then).</summary>
-    public async Task ReembedAsync(Memory m, CancellationToken ct) => m.Embedding = await DocumentVectorAsync(m.Text, ct);
+    public async Task ReembedAsync(Memory m, CancellationToken ct) => m.Embedding = await DocumentVectorAsync(m.Text, m.UserId, Vectors, ct);
 
     /// <summary>Memories with no vector yet (kept while the embedder was away, or before there was one), given one; how many.</summary>
     public async Task<int> EmbedMissingAsync(int most, CancellationToken ct)
@@ -339,7 +342,7 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
         }
         try
         {
-            var vectors = await embedder.DocumentsAsync([.. missing.Select(m => m.Text)], ct);
+            var vectors = await embedder.DocumentsAsync([.. missing.Select(m => m.Text)], null, Vectors, ct);
             for (var i = 0; i < missing.Count; i++)
             {
                 missing[i].Embedding = Unit(vectors[i]);
@@ -354,11 +357,12 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
         }
     }
 
-    internal async Task<float[]?> DocumentVectorAsync(string text, CancellationToken ct)
+    /// <param name="source">What the vector is for, as the ledger books it: memory, incidents…</param>
+    internal async Task<float[]?> DocumentVectorAsync(string text, Guid? user, ModelSource source, CancellationToken ct)
     {
         try
         {
-            return await embedder.ReadyAsync(ct) ? Unit((await embedder.DocumentsAsync([text], ct))[0]) : null;
+            return await embedder.ReadyAsync(ct) ? Unit((await embedder.DocumentsAsync([text], user, source, ct))[0]) : null;
         }
         catch (Exception ex) when (ex is Knowledge.EmbedderException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -367,11 +371,11 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
         }
     }
 
-    internal async Task<float[]?> QueryVectorAsync(string text, CancellationToken ct)
+    internal async Task<float[]?> QueryVectorAsync(string text, Guid? user, ModelSource source, CancellationToken ct)
     {
         try
         {
-            return await embedder.ReadyAsync(ct) ? Unit(await embedder.QueryAsync(text.Length > 2_000 ? text[^2_000..] : text, ct)) : null;
+            return await embedder.ReadyAsync(ct) ? Unit(await embedder.QueryAsync(text.Length > 2_000 ? text[^2_000..] : text, user, source, ct)) : null;
         }
         catch (Exception ex) when (ex is Knowledge.EmbedderException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {

@@ -483,7 +483,7 @@ public sealed partial class McpTools(
     /// the requests a minute), its progress being the program's.
     /// </remarks>
     private ToolContext Context(AppUser user, Func<McpProgress, Task>? progress, IReadOnlyList<ToolChoice> served, McpCatalog? catalog = null, Guid? scope = null) =>
-        new(user, user.Email!.ToLowerInvariant(), new Conversation { UserId = user.Id, Title = "Arena MCP", ScopeId = scope }, progress is null ? null : Reporter(progress))
+        new(user, user.Email!.ToLowerInvariant(), new Conversation { UserId = user.Id, Title = "Arena MCP", ScopeId = scope }, new ModelSource(SourceKind.Tool, name: "Arena MCP"), progress is null ? null : Reporter(progress))
         {
             Research = (question, token) => research.RunAsync(user, question, progress, token, scope),
             NoResearch = McpResearch.Refusal(served),

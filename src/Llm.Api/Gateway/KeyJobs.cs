@@ -202,7 +202,7 @@ public static class KeyJobs
             {
                 var refused = log.BeginMedia(holder.UserId, holder.Hash, model ?? "", words, input);
                 refused?.End(RequestLogEntry.Refused, refusal!.Status, error: refusal.Message);
-                own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
+                own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
             }
             await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message);
             return;
@@ -273,7 +273,7 @@ public static class KeyJobs
         db.MediaJobs.Add(job);
         await db.SaveChangesAsync(ct);
         var jobs = services.GetRequiredService<MediaJobs>();
-        jobs.Go(job.Id, painted, line);
+        jobs.Go(job.Id, painted, line, KeySource.Of(http.Request));
 
         // A picture is answered when it is made; a clip or music is asked for.
         if (IsJob(action))

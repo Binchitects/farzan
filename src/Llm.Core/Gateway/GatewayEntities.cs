@@ -26,6 +26,8 @@ public sealed class GatewayRequest
     public required string Surface { get; set; }
     /// <summary>chat, completion, embedding, image, image_edit, transcription, translation, speech, video, music, 3d, rerank.</summary>
     public required string Call { get; set; }
+    /// <summary>A model asked by the app past its gateway: the studio's servers, an embedder, a reranker, a load test.</summary>
+    public const string Internal = "internal";
     /// <summary>openai, anthropic, responses, completions or internal.</summary>
     public string Protocol { get; set; } = "openai";
     /// <summary>The credit it counts against: chat, api, pictures, video or speech.</summary>
@@ -38,6 +40,12 @@ public sealed class GatewayRequest
     public string? KeyAlias { get; set; }
     /// <summary>What part of the app asked (title, safeguards, deck, meetings…), for its side requests.</summary>
     public string? Tag { get; set; }
+    /// <summary>Who or what asked (Admin → Request log → Model use): an agent, an automation, a review…</summary>
+    public SourceKind SourceKind { get; set; }
+    /// <summary>The id of the run, job, review or chat it is part of; empty: none.</summary>
+    public string SourceRef { get; set; } = "";
+    /// <summary>The agent's, automation's or feature's name as it was then; empty: none.</summary>
+    public string SourceName { get; set; } = "";
     public Guid? ConversationId { get; set; }
     /// <summary>The project it counts to (Llm.Core.Projects.Project): its chat's, or the one its caller tagged it with.</summary>
     public Guid? ProjectId { get; set; }

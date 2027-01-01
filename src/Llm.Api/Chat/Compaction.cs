@@ -93,7 +93,7 @@ public sealed partial class ChatService
         string summary;
         try
         {
-            summary = await SummarizeAsync(earlier, path[from..], model, modelName, email, ct, number: from + 1);
+            summary = await SummarizeAsync(earlier, path[from..], model, modelName, email, conversation.Id, ct, number: from + 1);
         }
         catch (ChatGatewayException ex)
         {
@@ -142,7 +142,7 @@ public sealed partial class ChatService
         string summary;
         try
         {
-            summary = await SummarizeAsync(earlier, stored[from..at], model, modelName, email, ct, number: from + 1);
+            summary = await SummarizeAsync(earlier, stored[from..at], model, modelName, email, stored[from].ConversationId, ct, number: from + 1);
         }
         catch (ChatGatewayException ex)
         {
@@ -164,7 +164,7 @@ public sealed partial class ChatService
     /// into the summary so far. With <paramref name="number"/>, the first message's on
     /// the branch, each message is read with its number (#N), as chat_read reads it.
     /// </summary>
-    private async Task<string> SummarizeAsync(string? earlier, IReadOnlyList<ChatMessage> messages, GatewayModel? model, string modelName, string email, CancellationToken ct,
+    private async Task<string> SummarizeAsync(string? earlier, IReadOnlyList<ChatMessage> messages, GatewayModel? model, string modelName, string email, Guid conversation, CancellationToken ct,
         string prompt = CompactPrompt, int? number = null)
     {
         // A summary is a quarter of the window at most: the next fold reads it again, with its part and room for its own answer.
@@ -183,7 +183,7 @@ public sealed partial class ChatService
             var free = Math.Max(MinPart, room - (summary?.Length ?? 0));
             if (part.Length > 0 && part.Length + line.Length > free)
             {
-                summary = await SummaryPartAsync(summary, part.ToString(), model, modelName, email, output, ct, prompt);
+                summary = await SummaryPartAsync(summary, part.ToString(), model, modelName, email, conversation, output, ct, prompt);
                 part.Clear();
                 free = Math.Max(MinPart, room - summary.Length);
             }
@@ -191,7 +191,7 @@ public sealed partial class ChatService
         }
         if (part.Length > 0)
         {
-            summary = await SummaryPartAsync(summary, part.ToString(), model, modelName, email, output, ct, prompt);
+            summary = await SummaryPartAsync(summary, part.ToString(), model, modelName, email, conversation, output, ct, prompt);
         }
         return summary ?? "";
     }
@@ -201,30 +201,30 @@ public sealed partial class ChatService
     /// denser than the estimate) is halved, at a message's end where it can, and each half folded in turn; one too short to
     /// halve is folded into a shorter summary so far.
     /// </summary>
-    private async Task<string> SummaryPartAsync(string? earlier, string part, GatewayModel? model, string modelName, string email, int output, CancellationToken ct,
+    private async Task<string> SummaryPartAsync(string? earlier, string part, GatewayModel? model, string modelName, string email, Guid conversation, int output, CancellationToken ct,
         string prompt = CompactPrompt)
     {
         try
         {
-            return await SummaryOnceAsync(earlier, part, model, modelName, email, output, ct, prompt);
+            return await SummaryOnceAsync(earlier, part, model, modelName, email, conversation, output, ct, prompt);
         }
         catch (ChatGatewayException ex) when (ex is { ContextOverflow: true, SharedCache: false } && part.Length >= 2 * MinPart)
         {
             var middle = part.LastIndexOf("\n\n", part.Length / 2, StringComparison.Ordinal);
             middle = middle >= MinPart ? middle + 2 : part.Length / 2;
-            var first = await SummaryPartAsync(earlier, part[..middle], model, modelName, email, output, ct, prompt);
-            return await SummaryPartAsync(first, part[middle..], model, modelName, email, output, ct, prompt);
+            var first = await SummaryPartAsync(earlier, part[..middle], model, modelName, email, conversation, output, ct, prompt);
+            return await SummaryPartAsync(first, part[middle..], model, modelName, email, conversation, output, ct, prompt);
         }
         catch (ChatGatewayException ex) when (ex is { ContextOverflow: true, SharedCache: false } && earlier is not null)
         {
             // The earlier summary leaves the part no room (one written for a longer answer, before): it is summarized again
             // first, as long as a summary may be now (in parts, if it must), and the part folded into that.
-            var shorter = await SummaryPartAsync(null, earlier, model, modelName, email, output, ct, prompt);
+            var shorter = await SummaryPartAsync(null, earlier, model, modelName, email, conversation, output, ct, prompt);
             if (shorter.Length >= earlier.Length)
             {
                 throw;
             }
-            return await SummaryPartAsync(shorter, part, model, modelName, email, output, ct, prompt);
+            return await SummaryPartAsync(shorter, part, model, modelName, email, conversation, output, ct, prompt);
         }
     }
 
@@ -280,7 +280,7 @@ public sealed partial class ChatService
         }
     }
 
-    private async Task<string> SummaryOnceAsync(string? earlier, string part, GatewayModel? model, string modelName, string email, int output, CancellationToken ct,
+    private async Task<string> SummaryOnceAsync(string? earlier, string part, GatewayModel? model, string modelName, string email, Guid conversation, int output, CancellationToken ct,
         string prompt = CompactPrompt)
     {
         var ask = new StringBuilder();
@@ -312,7 +312,7 @@ public sealed partial class ChatService
             request["chat_template_kwargs"] = ThinkingPresets.TemplateKwargs("off");
         }
         var text = new StringBuilder();
-        await foreach (var e in gateway.StreamAsync(request, email, ct))
+        await foreach (var e in gateway.StreamAsync(request, email, new ModelSource(SourceKind.Compaction, conversation), ct))
         {
             if (e is ContentDelta c)
             {

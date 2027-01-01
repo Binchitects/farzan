@@ -38,29 +38,29 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
     /// length kept so its cost can be worked out again. A ledger that cannot be written is logged and left: the clip is
     /// made, and its cost is still where it was made.
     /// </summary>
-    public Task BookVideoAsync(string email, string model, double seconds, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Booker? by = null) =>
-        BookAsync(VideoCall, Models.MediaModels.VideoUrl, email, model, cost, start, end, new JsonObject { ["video_seconds"] = seconds }, by, ct);
+    public Task BookVideoAsync(string email, string model, double seconds, decimal cost, DateTimeOffset start, DateTimeOffset end, ModelSource source, CancellationToken ct, Booker? by = null) =>
+        BookAsync(VideoCall, Models.MediaModels.VideoUrl, email, model, cost, start, end, new JsonObject { ["video_seconds"] = seconds }, source, by, ct);
 
     /// <summary>Pictures made for a person by the picture server itself (the media studio: changed, enlarged), as the gateway books one.</summary>
-    public Task BookPicturesAsync(string email, string model, int count, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Booker? by = null) =>
-        BookAsync(PictureCall, Models.MediaModels.ImageUrl, email, model, cost, start, end, new JsonObject { ["pictures"] = count }, by, ct);
+    public Task BookPicturesAsync(string email, string model, int count, decimal cost, DateTimeOffset start, DateTimeOffset end, ModelSource source, CancellationToken ct, Booker? by = null) =>
+        BookAsync(PictureCall, Models.MediaModels.ImageUrl, email, model, cost, start, end, new JsonObject { ["pictures"] = count }, source, by, ct);
 
     /// <summary>A sound the studio server made for a person: speech (its characters kept) or music (its seconds kept).</summary>
-    public Task Book3dAsync(string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Booker? by = null) =>
-        BookAsync(ModelCall, Models.MediaModels.StudioUrl, email, model, cost, start, end, new JsonObject { ["models_3d"] = 1 }, by, ct);
+    public Task Book3dAsync(string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end, ModelSource source, CancellationToken ct, Booker? by = null) =>
+        BookAsync(ModelCall, Models.MediaModels.StudioUrl, email, model, cost, start, end, new JsonObject { ["models_3d"] = 1 }, source, by, ct);
 
-    public Task BookSoundAsync(string call, string email, string model, double amount, decimal cost, DateTimeOffset start, DateTimeOffset end, CancellationToken ct,
+    public Task BookSoundAsync(string call, string email, string model, double amount, decimal cost, DateTimeOffset start, DateTimeOffset end, ModelSource source, CancellationToken ct,
         Booker? by = null) =>
         BookAsync(call, Models.MediaModels.StudioUrl, email, model, cost, start, end,
-            new JsonObject { [call == SpeechCall ? "characters" : "music_seconds"] = amount }, by, ct);
+            new JsonObject { [call == SpeechCall ? "characters" : "music_seconds"] = amount }, source, by, ct);
 
     private async Task BookAsync(string call, string apiBase, string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end,
-        JsonObject metadata, Booker? by, CancellationToken ct)
+        JsonObject metadata, ModelSource source, Booker? by, CancellationToken ct)
     {
         try
         {
             var id = $"arena-{call switch { VideoCall => "video", PictureCall => "picture", SpeechCall => "speech", ModelCall => "model", _ => "music" }}-{Guid.NewGuid():N}";
-            await LedgerAsync(id, call, apiBase, email, model, cost, start, end, metadata, by, ct);
+            await LedgerAsync(id, call, apiBase, email, model, cost, start, end, metadata, source, by, ct);
         }
         catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
         {
@@ -70,7 +70,7 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
 
     /// <summary>The booking in the ledger, at once (its credit counts it now).</summary>
     private async Task LedgerAsync(string id, string call, string apiBase, string email, string model, decimal cost, DateTimeOffset start, DateTimeOffset end,
-        JsonObject metadata, Booker? by, CancellationToken ct)
+        JsonObject metadata, ModelSource source, Booker? by, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
@@ -80,8 +80,8 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
         var row = new Llm.Core.Gateway.GatewayRequest
         {
             Id = by?.Line ?? Guid.CreateVersion7(), StartedAt = start, EndedAt = end, DurationMs = (int)Math.Max(0, (end - start).TotalMilliseconds), Surface = by?.Surface ?? "media",
-            Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", ModelCall => "3d", _ => "music" }, Protocol = "internal",
-            Tag = by?.Tag, CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", ModelCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
+            Call = call switch { VideoCall => "video", PictureCall => "image", SpeechCall => "speech", ModelCall => "3d", _ => "music" }, Protocol = Llm.Core.Gateway.GatewayRequest.Internal,
+            Tag = by?.Tag, SourceKind = source.Kind, SourceRef = source.Ref, SourceName = source.Name, CreditKind = call switch { VideoCall => "video", PictureCall => "pictures", ModelCall => "pictures", _ => "speech" }, UserId = userId, Person = person, KeyHash = by?.KeyHash, KeyAlias = by is null ? Chat.ChatKey.Alias : by.KeyAlias,
             Model = model, Deployment = Uri.TryCreate(apiBase, UriKind.Absolute, out var u) ? u.Authority : null, Cost = cost,
             Seconds = metadata["video_seconds"]?.GetValue<double>() ?? metadata["music_seconds"]?.GetValue<double>(),
             Pictures = metadata["pictures"]?.GetValue<int>(), Characters = metadata["characters"] is { } c ? (int)c.GetValue<double>() : null,
@@ -113,11 +113,13 @@ public sealed partial class SpendLog(IConfiguration config, IServiceScopeFactory
               select * from unnest(@names::text[], @input::numeric[], @cached::numeric[], @output::numeric[]) as t(name, i, c, o)
             ), r as (
               select g.id, g.cost as old, g.started_at, g.model, g.person,
-                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') then coalesce(p.i, @di) end as pi,
-                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') then coalesce(p.c, @dc) end as pc,
-                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') then coalesce(p.o, @do) end as po,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') and not (g.protocol = 'internal' and g.call in ('embedding', 'rerank', 'chat')) then coalesce(p.i, @di) end as pi,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') and not (g.protocol = 'internal' and g.call in ('embedding', 'rerank', 'chat')) then coalesce(p.c, @dc) end as pc,
+                case when g.call not in ('image', 'video', 'speech', 'transcription', 'music', '3d') and not (g.protocol = 'internal' and g.call in ('embedding', 'rerank', 'chat')) then coalesce(p.o, @do) end as po,
                 case g.call when 'image' then case when g.cost = 0 then @image end when 'video' then @video end as unit,
                 case
+                  -- An embedder, a reranker, a server under a load test: asked past the gateway, and never charged.
+                  when g.protocol = 'internal' and g.call in ('embedding', 'rerank', 'chat') then g.cost
                   when g.call = 'image' then case when g.cost = 0 then @image else g.cost end
                   when g.call = 'video' and g.seconds is not null then g.seconds::numeric * @video
                   when g.call in ('speech', 'transcription', 'video', 'music', '3d') then null

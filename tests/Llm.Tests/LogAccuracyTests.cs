@@ -169,7 +169,7 @@ public sealed class LogAccuracyTests(AppFixture app)
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().GatewayRequests.AsNoTracking().SingleAsync(r => r.Tag == tag);
     }
 
-    private static GatewayCaller Caller(string tag) => new("acc@example.test", "api", tag);
+    private static GatewayCaller Caller(string tag) => new("acc@example.test", new ModelSource(SourceKind.ApiKey), "api", tag);
 
     /// <summary>The first piece read, then the caller gone.</summary>
     private static async Task ReadOnceAndLeaveAsync(HttpResponseMessage res)

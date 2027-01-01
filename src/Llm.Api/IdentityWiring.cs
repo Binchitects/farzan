@@ -296,6 +296,7 @@ public static class IdentityWiring
         // (a server whose VerifyTls is off), as the remote servers' clients are.
         services.AddSingleton<Gateway.GatewayMetrics>();
         services.AddSingleton<Gateway.ModelGateway>();
+        services.AddSingleton<Gateway.IDirectLedger>(sp => sp.GetRequiredService<Gateway.ModelGateway>());
         services.Configure<Gateway.GatewayTimeoutOptions>(config.GetSection("Gateway"));
         services.AddHttpClient(Gateway.ModelGateway.Upstream, c => c.Timeout = Timeout.InfiniteTimeSpan);
 #pragma warning disable CA5359 // A server the admin chose not to check (Admin → Servers: Check the certificate off), as RemoteServerClient.Unchecked.

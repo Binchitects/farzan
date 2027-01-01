@@ -150,7 +150,7 @@ public sealed partial class Media(SandboxClient sandbox, AppDbContext db, Gatewa
     /// What was said in it (empty for silence or no sound), made once at the gateway's speech to text and kept. A voice
     /// message is heard in the language its person speaks, when they chose one; any other sound in the language Whisper hears.
     /// </summary>
-    public async Task<string> TranscriptAsync(ChatAttachment a, string email, CancellationToken ct)
+    public async Task<string> TranscriptAsync(ChatAttachment a, string email, ModelSource source, CancellationToken ct)
     {
         if (a.Text.Length > 0)
         {
@@ -170,7 +170,7 @@ public sealed partial class Media(SandboxClient sandbox, AppDbContext db, Gatewa
             throw new MediaException(spent);
         }
         var person = a.FileName.StartsWith(VoiceMessage, StringComparison.Ordinal) ? owner : null;
-        var text = (await gateway.TranscribeAsync(model.Name, sound, "sound.mp3", email, ct, language: person is null ? null : await voices.LanguageOfAsync(person, ct))).Trim();
+        var text = (await gateway.TranscribeAsync(model.Name, sound, "sound.mp3", email, source, ct, language: person is null ? null : await voices.LanguageOfAsync(person, ct))).Trim();
         await db.ChatAttachments.Where(x => x.Id == a.Id).ExecuteUpdateAsync(x => x.SetProperty(y => y.Text, text.Length == 0 ? " " : text), ct);
         a.Text = text.Length == 0 ? " " : text;
         return text;

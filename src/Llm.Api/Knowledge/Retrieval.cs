@@ -67,12 +67,12 @@ public sealed partial class FileIndex(IServiceScopeFactory scopes, ILogger<FileI
             return true;
         }
         if (!await embedder.ReadyAsync(ct) || await db.ChatAttachments.AsNoTracking().Where(a => a.Id == id && a.Kind == "text")
-                .Select(a => new { a.FileName, a.Text }).SingleOrDefaultAsync(ct) is not { } file || file.Text.Length == 0)
+                .Select(a => new { a.FileName, a.Text, a.UserId }).SingleOrDefaultAsync(ct) is not { } file || file.Text.Length == 0)
         {
             return false;
         }
         var chunks = Chunker.Split(file.Text);
-        var vectors = chunks.Count == 0 ? [] : await embedder.DocumentsAsync([.. chunks.Select(c => Chunker.ForEmbedding(file.FileName, c))], ct);
+        var vectors = chunks.Count == 0 ? [] : await embedder.DocumentsAsync([.. chunks.Select(c => Chunker.ForEmbedding(file.FileName, c))], file.UserId, new ModelSource(SourceKind.EmbeddingBuild, id, "Files"), ct);
         await scope.ServiceProvider.GetRequiredService<KnowledgeStore>().SaveAsync(new KnowledgeDocument
         {
             Id = had?.Id ?? Guid.CreateVersion7(), AttachmentId = id, Key = id.ToString(), Title = file.FileName, Model = embedder.Model,
@@ -189,7 +189,7 @@ public sealed class Retrieval(AppDbContext db, Embedder embedder, KnowledgeStore
         List<Passage> found;
         try
         {
-            found = await store.SearchFilesAsync(await embedder.QueryAsync(asked, ct), [.. plan.Files.Keys], Math.Max(8, options.CurrentValue.PassageChars / 400), ct);
+            found = await store.SearchFilesAsync(await embedder.QueryAsync(asked, question.AuthorId, new ModelSource(SourceKind.EmbeddingBuild, question.ConversationId, "Files"), ct), [.. plan.Files.Keys], Math.Max(8, options.CurrentValue.PassageChars / 400), ct);
         }
         catch (EmbedderException)
         {

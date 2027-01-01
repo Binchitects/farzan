@@ -67,17 +67,21 @@ public sealed class KnowledgeSearch(AppDbContext db, AccessService access, Embed
         return [.. readers.Distinct()];
     }
 
+    /// <summary>A search of company knowledge, as the ledger names it.</summary>
+    public const string Booked = "Company knowledge";
+
     /// <summary>The passages nearest the question that the person may read, best first; at most two of one document.</summary>
+    /// <param name="part">What the search is part of (a chat, a run), for the ledger; null: of nothing.</param>
     /// <param name="scope">A scope's documents only (<see cref="CoreIntel.ResolvedScope.DocumentKeys"/>); null: no scope.</param>
-    public async Task<List<Passage>> SearchAsync(AppUser user, string query, int limit, CancellationToken ct, string[]? scope = null)
+    public async Task<List<Passage>> SearchAsync(AppUser user, string query, int limit, string? part, CancellationToken ct, string[]? scope = null)
     {
         var readers = await ReadersAsync(user, ct);
-        var vector = await embedder.QueryAsync(query, ct);
+        var vector = await embedder.QueryAsync(query, user.Id, new ModelSource(SourceKind.EmbeddingBuild, part, Booked), ct);
         var trusted = Window();
         var found = options.CurrentValue.Hybrid
             ? await store.SearchHybridAsync(vector, query, readers, limit * 4, ct, scope, options.CurrentValue.WordsWeight, trusted)
             : await store.SearchAsync(vector, readers, limit * 4, ct, scope, trusted);
-        return Best(await reranker.RankAsync(query, found, ct), limit);
+        return Best(await reranker.RankAsync(query, found, user.Id, new ModelSource(SourceKind.Rerank, part, Booked), ct), limit);
     }
 
     /// <summary>"No source, no answer": the model is told to say only what the passages say, and to say it has no source when none is found.</summary>
@@ -199,7 +203,7 @@ public sealed class KnowledgeTool(AppDbContext db, Embedder embedder, KnowledgeS
             List<Passage> found;
             try
             {
-                found = await search.SearchAsync(context.User, query, limit, token, scope?.DocumentKeys);
+                found = await search.SearchAsync(context.User, query, limit, context.Conversation.Id.ToString(), token, scope?.DocumentKeys);
             }
             catch (EmbedderException ex)
             {

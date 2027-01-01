@@ -55,7 +55,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
     /// (masked as they say, or the whole refused), its answer through the answer's; their model, credit and policy as for a question.
     /// </summary>
     public async Task<Asked> ChatAsync(AppUser me, IReadOnlyList<(string Role, string Content)> turns, string? choice, int maxTokens, double? temperature,
-        string tag, CancellationToken ct, Func<string, Task>? onText = null)
+        string tag, ModelSource source, CancellationToken ct, Func<string, Task>? onText = null)
     {
         var (model, problem) = await ModelAsync(me, choice, ct);
         if (problem is not null)
@@ -95,7 +95,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         var sent = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
+            await foreach (var e in gateway.StreamAsync(request, me.Email!, source, ct))
             {
                 if (e is ContentDelta c)
                 {
@@ -139,9 +139,10 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
 
     /// <param name="question">The person's own words: the safeguards read these.</param>
     /// <param name="choice">"small" for the model for small steps, or a model's name; when the person may use it, else their default.</param>
+    /// <param name="source">What the question is for, as the ledger books it (Model use).</param>
     /// <param name="picture">A picture the question is about, as a data URL (a model that sees pictures).</param>
     /// <param name="after">Turns after the question (an earlier answer and what was wrong with it), to ask again.</param>
-    public async Task<Asked> AskAsync(AppUser me, string question, string? system, string? choice, int maxTokens, string tag, CancellationToken ct,
+    public async Task<Asked> AskAsync(AppUser me, string question, string? system, string? choice, int maxTokens, string tag, ModelSource source, CancellationToken ct,
         IReadOnlyList<JsonObject>? after = null, string? picture = null)
     {
         var (model, problem) = await ModelAsync(me, choice, ct, sees: picture is not null);
@@ -175,7 +176,7 @@ public sealed class OneQuestion(Safeguards.Safeguards safeguards, GatewayChat ga
         UsageReport? usage = null;
         try
         {
-            await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
+            await foreach (var e in gateway.StreamAsync(request, me.Email!, source, ct))
             {
                 if (e is ContentDelta c)
                 {

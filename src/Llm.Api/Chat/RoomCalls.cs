@@ -180,7 +180,7 @@ public static class RoomCalls
         {
             return AuthEndpoints.Problem(409, "not_in_call", "Join the call (unmuted) first.");
         }
-        var (text, refused) = await Talk.WriteDownAsync(request.HttpContext, form.Files[0], me, gateway, models, voices, media, ct);
+        var (text, refused) = await Talk.WriteDownAsync(request.HttpContext, form.Files[0], me, gateway, models, voices, media, new ModelSource(SourceKind.Call, id, "Captions"), ct);
         if (refused is not null)
         {
             return refused;
@@ -223,7 +223,7 @@ public static class RoomCalls
             var one = scope.ServiceProvider.GetRequiredService<OneQuestion>();
             try
             {
-                var (made, why) = await RoomTranslations.AskAsync(one, me, model, language.Name, [(caption.Id, caption.Text)], timeout.Token);
+                var (made, why) = await RoomTranslations.AskAsync(one, me, model, language.Name, [(caption.Id, caption.Text)], new ModelSource(SourceKind.Call, id, "Caption translation"), timeout.Token);
                 return why is null && made.TryGetValue(caption.Id, out var text) ? (text, (string?)null) : ((string?)null, why ?? "The model did not translate it this time.");
             }
             catch (OperationCanceledException)

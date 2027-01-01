@@ -316,7 +316,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 }
                 var max = c.Args["maxTokens"] is JsonValue v && v.TryGetValue<int>(out var n) ? Math.Clamp(n, 1, 4000) : 2000;
                 var model = c.Opt("model") is { } choice && choice != "default" ? choice : null;
-                var asked = await one.AskAsync(c.Me!, prompt, c.Opt("system"), model, max, "plugin:" + c.Server.Plugin, ct);
+                var asked = await one.AskAsync(c.Me!, prompt, c.Opt("system"), model, max, "plugin:" + c.Server.Plugin, new ModelSource(SourceKind.Tool, name: c.Server.Plugin), ct);
                 if (asked.Problem is not null || asked.Text is null)
                 {
                     throw Fail(Unavailable, "No model answered for this person now (their models, credit or safeguards).");
@@ -351,7 +351,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
                 double? temperature = c.Args["temperature"] is JsonValue tv && tv.TryGetValue<double>(out var tt) ? tt : null;
                 var model = c.Opt("model") is { } choice && choice != "default" ? choice : null;
                 var stream = c.Args["stream"] is JsonValue st && st.TryGetValue<bool>(out var streamed) && streamed;
-                var asked = await one.ChatAsync(c.Me!, turns, model, max, temperature, "plugin:" + c.Server.Plugin, ct, stream ? c.OnChunk : null);
+                var asked = await one.ChatAsync(c.Me!, turns, model, max, temperature, "plugin:" + c.Server.Plugin, new ModelSource(SourceKind.Tool, name: c.Server.Plugin), ct, stream ? c.OnChunk : null);
                 if (asked.Problem is not null || asked.Text is null)
                 {
                     throw Fail(Unavailable, "No model answered for this person now (their models, credit or safeguards).");
@@ -403,7 +403,7 @@ public sealed class PluginHost(AppDbContext db, PluginRuntime runtime, AccessSer
             case "knowledge.search":
             {
                 Needs(c, Core.Access.Permissions.Knowledge);
-                var hits = await knowledge.SearchAsync(c.Me!, c.Str("query"), c.Limit(8, 30), ct);
+                var hits = await knowledge.SearchAsync(c.Me!, c.Str("query"), c.Limit(8, 30), null, ct);
                 return new JsonArray([.. hits.Select(h => (JsonNode)new JsonObject
                 {
                     ["title"] = h.Title, ["text"] = h.Text, ["source"] = h.Source ?? "", ["url"] = h.Url, ["score"] = h.Score,

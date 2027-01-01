@@ -177,16 +177,18 @@ public sealed partial class LoadRunner(IServiceScopeFactory scopes, TimeProvider
         try
         {
             await using var scope = scopes.CreateAsyncScope();
+            var source = new ModelSource(SourceKind.LoadTest, id);
             ILoadTarget load;
             if (target == LoadTargets.Gateway)
             {
-                load = new GatewayLoadTarget(scope.ServiceProvider.GetRequiredService<GatewayChat>(), model, email);
+                load = new GatewayLoadTarget(scope.ServiceProvider.GetRequiredService<GatewayChat>(), model, email, source);
             }
             else
             {
                 var key = route.EngineKey ? scope.ServiceProvider.GetRequiredService<IOptions<EngineOptions>>().Value.ApiKey : route.Key;
                 var ca = scope.ServiceProvider.GetRequiredService<Llm.Api.Operations.CompanyCa>();
-                var http = new HttpLoadTarget(route.BaseUrl, route.Model, key, route.VerifyTls != false, p.MaxUsers, ca.Trusts);
+                var http = new HttpLoadTarget(route.BaseUrl, route.Model, key, route.VerifyTls != false, p.MaxUsers, model,
+                    scope.ServiceProvider.GetRequiredService<IDirectLedger>(), new GatewayCaller(email, source, "app", "benchmark"), clock, ca.Trusts);
                 owned = http;
                 load = http;
             }

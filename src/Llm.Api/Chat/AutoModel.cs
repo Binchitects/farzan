@@ -123,7 +123,7 @@ public sealed partial class AutoModel(AppDbContext db, GatewayChat gateway, Safe
         try
         {
             var said = new StringBuilder();
-            await foreach (var e in gateway.StreamAsync(request, user.Email!, ct))
+            await foreach (var e in gateway.StreamAsync(request, user.Email!, new ModelSource(SourceKind.Chat, question.ConversationId, "Choosing the model"), ct))
             {
                 if (e is ContentDelta c)
                 {

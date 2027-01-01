@@ -204,7 +204,7 @@ public sealed class VideoTool(Llm.Api.Media.SdServer server, Operations.Modules 
                 return new ToolResult($"The video could not be made: {ex.Message}", IsError: true);
             }
             var cost = (model.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * seconds;
-            await spendLog.BookVideoAsync(context.Email, model.Name, seconds, cost, started, DateTimeOffset.UtcNow, token,
+            await spendLog.BookVideoAsync(context.Email, model.Name, seconds, cost, started, DateTimeOffset.UtcNow, context.Source, token,
                 by: await log.RecordMediaAsync(context.Email, context.User.Id, model.Name, prompt, video, type));
             // Marked as made by a model, in its own metadata (AI Act Art. 50(2)).
             video = Llm.Api.Media.AiMark.Mark(video, type);
@@ -265,7 +265,7 @@ public sealed class SpeechTool(ChatModels models, GatewayChat gateway, AppDbCont
             byte[] mp3;
             try
             {
-                mp3 = await gateway.SpeakAsync(voice.Model, text, voice.Name, context.Email, token, speech.Speed);
+                mp3 = await gateway.SpeakAsync(voice.Model, text, voice.Name, context.Email, context.Source, token, speech.Speed);
             }
             catch (ChatGatewayException ex)
             {

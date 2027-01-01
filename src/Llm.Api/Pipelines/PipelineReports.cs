@@ -106,7 +106,7 @@ public sealed partial class PipelineReports(AppDbContext db, OneQuestion one, Me
             var (remembered, withMemory) = await AutomationMemory.GiveAsync(memories, me, asking, AutomationMemory.Pipeline(pipeline.Id), ct);
             var system = Instructions + (remembered is null ? "" : "\n\n" + remembered)
                 + (known.Count == 0 ? "" : "\n\nWhat people wrote about this pipeline:\n- " + string.Join("\n- ", known));
-            var asked = await one.AskAsync(me, withMemory, system, spec.Model, 2000, "pipeline", ct);
+            var asked = await one.AskAsync(me, withMemory, system, spec.Model, 2000, "pipeline", new ModelSource(SourceKind.Automation, pipeline.Id, pipeline.Name), ct);
             if (asked.Text is not { Length: > 0 } text)
             {
                 notes.Add("No model wrote the findings: none answered, or a rule refused the question.");

@@ -83,7 +83,7 @@ public static class DataEndpoints
         {
             return AuthEndpoints.Problem(409, "tables", $"No table of {source.Name} is open to questions yet: an admin chooses them.");
         }
-        var (answer, problem) = await questions.AskAsync(source, me, question, body.Earlier, "ask", ct);
+        var (answer, problem) = await questions.AskAsync(source, me, question, body.Earlier, "ask", new ModelSource(SourceKind.DataQuestion, source.Id, source.Name), ct);
         return problem ?? Results.Ok(Answer(answer!));
     }
 

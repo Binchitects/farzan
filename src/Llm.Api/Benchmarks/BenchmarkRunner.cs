@@ -205,7 +205,7 @@ public sealed partial class BenchmarkRunner(IServiceScopeFactory scopes, TimePro
 
     private sealed record Said(string Text, int Prompt, int Cached, int Completion, int? FirstTokenMs, int TookMs, string? Error);
 
-    private async Task<Said> AskAsync(string model, LocalModel? local, JsonArray messages, int maxTokens, double temperature, bool noThinking, string email, CancellationToken ct)
+    private async Task<Said> AskAsync(string model, LocalModel? local, JsonArray messages, int maxTokens, double temperature, bool noThinking, string email, ModelSource source, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var gateway = scope.ServiceProvider.GetRequiredService<GatewayChat>();
@@ -234,7 +234,7 @@ public sealed partial class BenchmarkRunner(IServiceScopeFactory scopes, TimePro
         string? error = null;
         try
         {
-            await foreach (var e in gateway.StreamAsync(request, email, ct))
+            await foreach (var e in gateway.StreamAsync(request, email, source, ct))
             {
                 switch (e)
                 {
@@ -267,7 +267,7 @@ public sealed partial class BenchmarkRunner(IServiceScopeFactory scopes, TimePro
         }
         messages.Add(new JsonObject { ["role"] = "user", ["content"] = task.Prompt });
         var said = await AskAsync(run.Model, local, messages, task.MaxTokens ?? content.Defaults.MaxTokens, content.Defaults.Temperature,
-            content.Defaults.Thinking == "off", run.ByEmail, ct);
+            content.Defaults.Thinking == "off", run.ByEmail, new ModelSource(SourceKind.Benchmark, run.Id, run.BenchmarkKey), ct);
         await using var scope = scopes.CreateAsyncScope();
         var prices = scope.ServiceProvider.GetRequiredService<PriceBook>();
         var cost = await prices.CostAsync(run.Model, said.Prompt, said.Cached, said.Completion, ct);
@@ -296,7 +296,7 @@ public sealed partial class BenchmarkRunner(IServiceScopeFactory scopes, TimePro
                     var judgeLocal = await scope.ServiceProvider.GetRequiredService<AppDbContext>().LocalModels.AsNoTracking().SingleOrDefaultAsync(m => m.Name == judge, ct);
                     var mark = "=== ANSWER " + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)) + " ===";
                     var graded = await AskAsync(judge, judgeLocal,
-                        [new JsonObject { ["role"] = "user", ["content"] = BenchmarkScorers.JudgePrompt(task.Prompt, said.Text, s, mark) }], 512, 0, true, run.ByEmail, ct);
+                        [new JsonObject { ["role"] = "user", ["content"] = BenchmarkScorers.JudgePrompt(task.Prompt, said.Text, s, mark) }], 512, 0, true, run.ByEmail, new ModelSource(SourceKind.Benchmark, run.Id, run.BenchmarkKey), ct);
                     // The judge's tokens are the run's too.
                     prompt += graded.Prompt;
                     completion += graded.Completion;

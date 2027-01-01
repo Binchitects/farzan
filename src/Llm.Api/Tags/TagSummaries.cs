@@ -49,7 +49,7 @@ public sealed class TagSummaries(SmallModel small, ModelPolicy policy, ChatModel
             request["chat_template_kwargs"] = kwargs;
         }
         var said = new StringBuilder();
-        await foreach (var e in gateway.StreamAsync(request, user.Email!, ct))
+        await foreach (var e in gateway.StreamAsync(request, user.Email!, new ModelSource(SourceKind.Other, name: "Tags and summaries"), ct))
         {
             if (e is ContentDelta c)
             {

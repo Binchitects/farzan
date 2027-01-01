@@ -6641,6 +6641,30 @@ namespace Llm.Core.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("source_id");
 
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source_kind")
+                        .HasDefaultValueSql("'unknown'");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source_name")
+                        .HasDefaultValueSql("''");
+
+                    b.Property<string>("SourceRef")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("source_ref")
+                        .HasDefaultValueSql("''");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
@@ -6705,6 +6729,10 @@ namespace Llm.Core.Data.Migrations
 
                     b.HasIndex("ProjectId", "StartedAt")
                         .HasFilter("project_id IS NOT NULL");
+
+                    b.HasIndex("SourceKind", "StartedAt");
+
+                    b.HasIndex("SourceName", "StartedAt");
 
                     b.HasIndex("StartedAt", "UserId")
                         .HasDatabaseName("ix_requests_to_judge")

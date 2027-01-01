@@ -288,7 +288,8 @@ public static class AppEndpoints
         OneQuestion one, CancellationToken ct)
     {
         var me = await Me(p, users);
-        if (id is { } appId && await OpenableAsync(appId, me, db, access, ct) is null)
+        var app = id is { } appId ? await OpenableAsync(appId, me, db, access, ct) : null;
+        if (id is not null && app is null)
         {
             return Results.NotFound();
         }
@@ -303,7 +304,7 @@ public static class AppEndpoints
             return AuthEndpoints.Problem(429, "asks", $"Apps asked the model {MostAsksADay} times for you today, the most a day.");
         }
         var system = body.System is { Length: > 10_000 } longer ? longer[..10_000] : body.System;
-        var asked = await one.AskAsync(me, prompt, system, body.Model, Math.Min(body.MaxTokens ?? 2000, 4000), "app", ct);
+        var asked = await one.AskAsync(me, prompt, system, body.Model, Math.Min(body.MaxTokens ?? 2000, 4000), "app", new ModelSource(SourceKind.App, id, app?.Name), ct);
         if (asked.Problem is null)
         {
             db.AppAsks.Add(new ArenaAppAsk { AppId = id, UserId = me.Id, Model = asked.Model! });

@@ -68,21 +68,21 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
         model is not null && (await models.ListAsync(ct)).FirstOrDefault(m => m.Name == model) is { Vision: true };
 
     /// <summary>A drawing from words, in a style, at this size of canvas.</summary>
-    public Task<(Drawn? Drawing, string? Problem)> DrawAsync(AppUser me, string prompt, string style, int width, int height, Func<string, Task> phase, CancellationToken ct) =>
-        AskAsync(me, $"Draw: {prompt}", Rules(StyleOf(style), width, height), prompt, phase, "svg-draw", ct);
+    public Task<(Drawn? Drawing, string? Problem)> DrawAsync(AppUser me, string prompt, string style, int width, int height, Func<string, Task> phase, ModelSource source, CancellationToken ct) =>
+        AskAsync(me, $"Draw: {prompt}", Rules(StyleOf(style), width, height), prompt, phase, "svg-draw", source, ct);
 
     /// <summary>A drawing changed as asked (its still drawing: motions are kept apart).</summary>
-    public Task<(Drawn? Drawing, string? Problem)> ChangeAsync(AppUser me, string still, string request, Func<string, Task> phase, CancellationToken ct)
+    public Task<(Drawn? Drawing, string? Problem)> ChangeAsync(AppUser me, string still, string request, Func<string, Task> phase, ModelSource source, CancellationToken ct)
     {
         if (still.Length > MostToChange)
         {
             return Task.FromResult<(Drawn?, string?)>((null, "This drawing is too detailed to change by words: change its code by hand, or give it motions."));
         }
         var box = SvgMotion.ViewBox(XElement.Parse(still));
-        return AskAsync(me, $"The SVG:\n{still}\n\nThe change: {request}", Changing((int)box.W, (int)box.H), request, phase, "svg-change", ct);
+        return AskAsync(me, $"The SVG:\n{still}\n\nThe change: {request}", Changing((int)box.W, (int)box.H), request, phase, "svg-change", source, ct);
     }
 
-    private async Task<(Drawn? Drawing, string? Problem)> AskAsync(AppUser me, string question, string system, string want, Func<string, Task> phase, string tag, CancellationToken ct)
+    private async Task<(Drawn? Drawing, string? Problem)> AskAsync(AppUser me, string question, string system, string want, Func<string, Task> phase, string tag, ModelSource source, CancellationToken ct)
     {
         var notes = new List<string>();
         var after = new List<JsonObject>();
@@ -92,7 +92,7 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
         for (var round = 1; round <= 3; round++)
         {
             await phase(round == 1 ? "Drawing" : "Fixing what was wrong");
-            var asked = await one.AskAsync(me, question, system, Model, 8000, tag, ct, after);
+            var asked = await one.AskAsync(me, question, system, Model, 8000, tag, source, ct, after);
             if (asked.Problem is not null)
             {
                 return svg is not null ? (new Drawn(svg, model, notes), null) : (null, "The model could not be asked now.");
@@ -128,7 +128,7 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
         {
             await phase("Looking at the drawing");
             var png = await render.PngAsync(svg.Markup, 768, 0, ct);
-            var look = await one.AskAsync(me, question, system, model, 8000, tag, ct, [
+            var look = await one.AskAsync(me, question, system, model, 8000, tag, source, ct, [
                 Turn("assistant", svg.Markup),
                 new JsonObject
                 {
@@ -216,9 +216,9 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
         """;
 
     /// <summary>A request split into the still picture to draw (in English, things placed so the motion can happen) and how it moves ("" when it says not).</summary>
-    public async Task<(string Scene, string Motion)> SplitAsync(AppUser me, string request, CancellationToken ct)
+    public async Task<(string Scene, string Motion)> SplitAsync(AppUser me, string request, ModelSource source, CancellationToken ct)
     {
-        var asked = await one.AskAsync(me, $"The request: {request}", Splitting, Model, 600, "svg-plan", ct);
+        var asked = await one.AskAsync(me, $"The request: {request}", Splitting, Model, 600, "svg-plan", source, ct);
         var text = asked.Text ?? "";
         var (start, end) = (text.IndexOf('{'), text.LastIndexOf('}'));
         try
@@ -248,9 +248,9 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
         """;
 
     /// <summary>The things a picture drawn from these words has that could each move on their own (at most six), named by the model; none when it cannot say.</summary>
-    public async Task<IReadOnlyList<Thing>> ThingsAsync(AppUser me, string words, CancellationToken ct)
+    public async Task<IReadOnlyList<Thing>> ThingsAsync(AppUser me, string words, ModelSource source, CancellationToken ct)
     {
-        var asked = await one.AskAsync(me, $"The words: {words}", Naming, Model, 600, "svg-things", ct);
+        var asked = await one.AskAsync(me, $"The words: {words}", Naming, Model, 600, "svg-things", source, ct);
         var text = asked.Text ?? "";
         var (start, end) = (text.IndexOf('{'), text.LastIndexOf('}'));
         List<Thing>? found = null;
@@ -282,7 +282,7 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
 
     /// <summary>Motions for a drawing as asked: the model reads its parts (where each is) and plans them; what cannot be done goes back once.</summary>
     public async Task<(IReadOnlyList<Motion>? Motions, Animated? Result, string? Problem)> AnimateAsync(AppUser me, string still, IReadOnlyList<Motion> kept, string request,
-        Func<string, Task> phase, CancellationToken ct)
+        Func<string, Task> phase, ModelSource source, CancellationToken ct)
     {
         await phase("Looking at its parts");
         var parts = await render.PartsAsync(still, ct);
@@ -328,7 +328,7 @@ public sealed partial class SvgDraw(OneQuestion one, ChatModels models, SvgRende
         for (var round = 1; round <= 2; round++)
         {
             await phase(round == 1 ? "Planning the motions" : "Fixing the motions");
-            var asked = await one.AskAsync(me, question, system, Model, 4000, "svg-animate", ct, after);
+            var asked = await one.AskAsync(me, question, system, Model, 4000, "svg-animate", source, ct, after);
             if (asked.Problem is not null)
             {
                 return (null, null, "The model could not be asked now.");

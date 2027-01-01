@@ -105,13 +105,13 @@ public sealed partial class SvgDiagram(OneQuestion one, IOptionsMonitor<ChatOpti
         """;
 
     /// <summary>A diagram of these words laid out by the model: its things, places and arrows; null and why when it cannot.</summary>
-    public async Task<(DiagramLayout? Layout, string? Problem)> LayOutAsync(AppUser me, string scene, string? motion, CancellationToken ct)
+    public async Task<(DiagramLayout? Layout, string? Problem)> LayOutAsync(AppUser me, string scene, string? motion, ModelSource source, CancellationToken ct)
     {
         var icons = Candidates($"{scene} {motion}");
         var listed = string.Join(", ", icons.Select(n => Icons.Value[n].Tags.Length > 0 ? $"{n} ({string.Join(' ', Icons.Value[n].Tags.Take(4))})" : n));
         var question = $"The request: {scene}{(motion is { Length: > 0 } ? $"\nIt will move so: {motion}" : "")}\n\nIcons that may fit (name and what it shows): {listed}\n"
             + "Other icons of Lucide by their exact names are allowed (circle, square, user, users, server, laptop, file, file-text, database, cloud, globe, lock, mail, smartphone, monitor, cpu, wifi, shield, key, bell, image, package, truck, rocket, star, heart, check, x).";
-        var asked = await one.AskAsync(me, question, Laying, Model, 1500, "svg-diagram", ct);
+        var asked = await one.AskAsync(me, question, Laying, Model, 1500, "svg-diagram", source, ct);
         if (asked.Problem is not null)
         {
             return (null, "The model could not be asked now.");

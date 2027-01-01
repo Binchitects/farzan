@@ -145,7 +145,7 @@ public sealed partial class FixRuns(IServiceScopeFactory scopes, TimeProvider cl
                 ? $"Repository {fix.Project}, branch {fix.Branch}. {fix.Ask}"
                 : $"Repository {fix.Project}, branch {fix.Branch}. You were asked: {fix.Ask}\n\nYou changed {string.Join(", ", before.Keys)}. Now: {more}";
             var agent = services.GetRequiredService<FixAgent>();
-            var outcome = await agent.RunAsync(me, model, verdict.Text ?? task, w, async s =>
+            var outcome = await agent.RunAsync(me, new ModelSource(SourceKind.Agent, id, "Fix it"), model, verdict.Text ?? task, w, async s =>
             {
                 log.Add(new JsonObject { ["tool"] = s.Tool, ["about"] = s.About, ["result"] = s.Result });
                 fix.Log = log.ToJsonString();

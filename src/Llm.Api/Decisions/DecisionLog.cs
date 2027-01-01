@@ -115,7 +115,7 @@ public sealed class DecisionLog(Memories memories, AppDbContext db, OneQuestion 
         {
             return [];
         }
-        var vector = await memories.QueryVectorAsync(query, ct);
+        var vector = await memories.QueryVectorAsync(query, me.Id, new ModelSource(SourceKind.EmbeddingBuild, name: "Decisions"), ct);
         var words = Memories.Words(query);
         var scored = candidates.Select(m => vector is not null && m.Embedding is { } e && e.Length == vector.Length
                 ? (Memory: m, Score: Memories.Dot(vector, e), Floor: Memories.Near)
@@ -210,7 +210,7 @@ public sealed class DecisionLog(Memories memories, AppDbContext db, OneQuestion 
             text.Append(who).Append(": ").Append(m.Content.Length > 800 ? m.Content[..800] + " …" : m.Content).Append("\n\n");
         }
         var conversation = text.Length > MostChars ? "…" + text.ToString()[^MostChars..] : text.ToString();
-        var asked = await ask.AskAsync(me, "The conversation:\n\n" + conversation, Instructions, "small", 1_500, Tag, ct);
+        var asked = await ask.AskAsync(me, "The conversation:\n\n" + conversation, Instructions, "small", 1_500, Tag, new ModelSource(SourceKind.Other, chat.Id, "Decisions"), ct);
         if (asked.Problem is not null || asked.Text is not { } answer)
         {
             return (0, "No model answered: try again in a moment.");

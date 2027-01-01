@@ -146,7 +146,7 @@ public sealed partial class MemoryGarden(IServiceScopeFactory scopes, Operations
             changes.Add(new MemoryChange { UserId = userId, Action = MemoryChange.Merged, Reason = $"{group.Count} said the same", Before = Snapshot(group), MemoryId = keep.Id, After = text, At = now });
             (keep.Text, keep.Pinned, keep.Uses, keep.UpdatedAt) = (text, group.Any(g => g.Pinned), group.Sum(g => g.Uses), now);
             keep.UsedAt = group.Max(g => g.UsedAt);
-            keep.Embedding = await memories.DocumentVectorAsync(text, ct);
+            keep.Embedding = await memories.DocumentVectorAsync(text, userId, Memories.Vectors, ct);
             var gone = group.Where(g => g.Id != keep.Id).ToList();
             foreach (var g in gone)
             {
@@ -167,7 +167,7 @@ public sealed partial class MemoryGarden(IServiceScopeFactory scopes, Operations
             if (await AskAsync(services, person, TightenInstructions, m.Text, ct) is { } text && text.Length < m.Text.Length)
             {
                 changes.Add(new MemoryChange { UserId = userId, Action = MemoryChange.Tightened, Reason = $"{m.Text.Length} characters", Before = Snapshot([m]), MemoryId = m.Id, After = text, At = now });
-                (m.Text, m.UpdatedAt, m.Embedding) = (text, now, await memories.DocumentVectorAsync(text, ct));
+                (m.Text, m.UpdatedAt, m.Embedding) = (text, now, await memories.DocumentVectorAsync(text, userId, Memories.Vectors, ct));
             }
         }
 
@@ -188,7 +188,7 @@ public sealed partial class MemoryGarden(IServiceScopeFactory scopes, Operations
     {
         try
         {
-            var asked = await services.GetRequiredService<OneQuestion>().AskAsync(person, given, instructions, "small", 300, Tag, ct);
+            var asked = await services.GetRequiredService<OneQuestion>().AskAsync(person, given, instructions, "small", 300, Tag, new ModelSource(SourceKind.Memory, name: "Memory garden"), ct);
             if (asked.Problem is not null || asked.Text?.Trim().Trim('"') is not { Length: > 0 } text)
             {
                 return null;

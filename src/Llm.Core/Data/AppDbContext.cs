@@ -1328,6 +1328,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.KeyHash).HasMaxLength(64).IsFixedLength();
             e.Property(x => x.KeyAlias).HasMaxLength(120);
             e.Property(x => x.Tag).HasMaxLength(64);
+            e.Property(x => x.SourceKind).HasConversion(k => Gateway.SourceKinds.Text(k), t => Gateway.SourceKinds.Read(t)).HasMaxLength(20).HasDefaultValueSql("'unknown'");
+            e.Property(x => x.SourceRef).HasMaxLength(Gateway.ModelSource.MostRef).HasDefaultValueSql("''");
+            e.Property(x => x.SourceName).HasMaxLength(Gateway.ModelSource.MostName).HasDefaultValueSql("''");
             e.Property(x => x.Model).HasMaxLength(200);
             e.Property(x => x.Deployment).HasMaxLength(200);
             e.Property(x => x.FallbackFrom).HasMaxLength(200);
@@ -1347,6 +1350,9 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.StartedAt).IncludeProperties(x => new { x.Person, x.CreditKind, x.Cost });
             e.HasIndex(x => new { x.Person, x.StartedAt });
             e.HasIndex(x => new { x.UserId, x.StartedAt });
+            // What used the models (Model use): one kind's, or one agent's or automation's, newest first.
+            e.HasIndex(x => new { x.SourceKind, x.StartedAt });
+            e.HasIndex(x => new { x.SourceName, x.StartedAt });
             e.HasIndex(x => new { x.KeyHash, x.StartedAt }).HasFilter("key_hash IS NOT NULL");
             e.HasIndex(x => x.SourceId).IsUnique().HasFilter("source_id IS NOT NULL");
             // A project's usage over a time (its page, its budget) reads this index; a chat's requests are tagged again when it moves.

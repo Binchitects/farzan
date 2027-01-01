@@ -58,7 +58,7 @@ public sealed class EmbedderException(string message, Exception? inner = null) :
 /// Text to unit vectors through an OpenAI-compatible /v1/embeddings (the embed module, as core-intel uses it).
 /// Present when its name resolves on the stack's network (<see cref="Operations.Modules"/>): no embedder, no knowledge.
 /// </summary>
-public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeOptions> options, Operations.Modules modules)
+public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeOptions> options, Operations.Modules modules, Gateway.IDirectLedger ledger, TimeProvider clock)
 {
     public const string Client = "embed";
     private const int Batch = 32;
@@ -73,16 +73,51 @@ public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeO
     public Task<bool> ReadyAsync(CancellationToken ct) => modules.HasAsync(Host, ct);
 
     /// <summary>The question's vector.</summary>
-    public async Task<float[]> QueryAsync(string text, CancellationToken ct) =>
-        (await EmbedAsync([options.CurrentValue.QueryPrefix + text], ct))[0];
+    /// <param name="user">Whose question it is, for the ledger; null: the app's own.</param>
+    public async Task<float[]> QueryAsync(string text, Guid? user, ModelSource source, CancellationToken ct) =>
+        (await BookedAsync([options.CurrentValue.QueryPrefix + text], user, source, ct))[0];
 
     /// <summary>Passages' vectors, in order.</summary>
-    public Task<List<float[]>> DocumentsAsync(IReadOnlyList<string> texts, CancellationToken ct) =>
-        EmbedAsync([.. texts.Select(t => options.CurrentValue.DocumentPrefix + t)], ct);
+    public Task<List<float[]>> DocumentsAsync(IReadOnlyList<string> texts, Guid? user, ModelSource source, CancellationToken ct) =>
+        BookedAsync([.. texts.Select(t => options.CurrentValue.DocumentPrefix + t)], user, source, ct);
 
-    private async Task<List<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct)
+    /// <summary>The vectors, and one line in the ledger for the texts asked together (a document's passages), however many batches they took.</summary>
+    private async Task<List<float[]>> BookedAsync(IReadOnlyList<string> texts, Guid? user, ModelSource source, CancellationToken ct)
     {
         var o = options.CurrentValue;
+        var (started, read) = (clock.GetUtcNow(), new Counted());
+        void Book(string status, int http, string? failure) => ledger.Direct(new Gateway.GatewayCaller("", source, "app", "embeddings"),
+            new Gateway.DirectUse("embedding", o.EmbedModel, o.EmbedUrl, started)
+            {
+                UserId = user, PromptTokens = read.Tokens ?? Gateway.ModelGateway.RoughTokens(read.Characters), Estimated = read.Tokens is null, Status = status, HttpStatus = http, Failure = failure,
+            });
+        try
+        {
+            var vectors = await EmbedAsync(texts, o, read, ct);
+            Book(Llm.Core.Gateway.GatewayRequest.Done, 200, null);
+            return vectors;
+        }
+        catch (EmbedderException ex)
+        {
+            Book(Llm.Core.Gateway.GatewayRequest.Failed, ex.InnerException is null ? 502 : 503, ex.InnerException is null ? "The embedder gave no vectors." : "The embedder could not be reached.");
+            throw;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Book(Llm.Core.Gateway.GatewayRequest.Stopped, 499, null);
+            throw;
+        }
+    }
+
+    /// <summary>What the embedder read: the tokens it counted (null while it says none), and the characters sent.</summary>
+    private sealed class Counted
+    {
+        public int? Tokens;
+        public long Characters;
+    }
+
+    private async Task<List<float[]>> EmbedAsync(IReadOnlyList<string> texts, KnowledgeOptions o, Counted read, CancellationToken ct)
+    {
         var url = $"{o.EmbedUrl.TrimEnd('/')}/v1/embeddings";
         var vectors = new List<float[]>(texts.Count);
         for (var start = 0; start < texts.Count; start += Batch)
@@ -120,6 +155,11 @@ public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeO
             if (body?["data"] is not JsonArray data || data.Count != batch.Count)
             {
                 throw new EmbedderException("the embedder's answer has no vector for each text");
+            }
+            read.Characters += batch.Sum(t => (long)t.Length);
+            if (body["usage"]?["prompt_tokens"] is JsonValue used && used.TryGetValue<int>(out var tokens))
+            {
+                read.Tokens = (read.Tokens ?? 0) + tokens;
             }
             // In the order of their index, not the order they came in.
             foreach (var item in data.OfType<JsonObject>().OrderBy(d => d["index"]?.GetValue<int>() ?? 0))

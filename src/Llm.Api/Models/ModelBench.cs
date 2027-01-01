@@ -170,10 +170,13 @@ public sealed partial class ModelBench(IServiceScopeFactory scopes, TimeProvider
         await db.SaveChangesAsync();
     }
 
+    /// <summary>A bench's run, as the ledger names it.</summary>
+    private static ModelSource BenchOf(Guid run) => new(SourceKind.Benchmark, run, "Model bench");
+
     /// <summary>One request through the gateway: its answer, tool calls, tokens, and when its first token came.</summary>
     private sealed record Answer(string Text, List<(string Name, string Args)> Calls, int Completion, TimeSpan FirstToken, TimeSpan Took, string? Error);
 
-    private static async Task<Answer> AskAsync(GatewayChat gateway, JsonObject request, string email)
+    private static async Task<Answer> AskAsync(GatewayChat gateway, JsonObject request, string email, ModelSource source)
     {
         var clockwatch = Stopwatch.StartNew();
         TimeSpan? first = null;
@@ -182,7 +185,7 @@ public sealed partial class ModelBench(IServiceScopeFactory scopes, TimeProvider
         var completion = 0;
         try
         {
-            await foreach (var e in gateway.StreamAsync(request, email, CancellationToken.None))
+            await foreach (var e in gateway.StreamAsync(request, email, source, CancellationToken.None))
             {
                 switch (e)
                 {
@@ -245,7 +248,7 @@ public sealed partial class ModelBench(IServiceScopeFactory scopes, TimeProvider
         var results = new JsonArray();
         foreach (var t in Tests)
         {
-            var a = await AskAsync(gateway, Request(model, local, t.Messages(context), t.MaxTokens, t.Tools?.DeepClone() as JsonArray), email);
+            var a = await AskAsync(gateway, Request(model, local, t.Messages(context), t.MaxTokens, t.Tools?.DeepClone() as JsonArray), email, BenchOf(id));
             var (passed, why) = a.Error is null ? t.Check(a.Text, a.Calls) : (false, a.Error);
             results.Add(new JsonObject
             {
@@ -273,7 +276,7 @@ public sealed partial class ModelBench(IServiceScopeFactory scopes, TimeProvider
                 // Stories of their own: not one answer read n times from the engine's cache.
                 var request = Request(model, local, Ask($"Write a story of about 200 words about a lighthouse keeper (story {i + 1})."), 256);
                 request.Remove("temperature");
-                return AskAsync(gateway, request, email);
+                return AskAsync(gateway, request, email, BenchOf(id));
             }));
             var took = wall.Elapsed.TotalSeconds;
             var ok = answers.Where(a => a.Error is null).ToList();

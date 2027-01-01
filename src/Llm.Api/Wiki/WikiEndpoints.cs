@@ -136,7 +136,7 @@ public static partial class WikiEndpoints
             {
                 try
                 {
-                    var near = await store.SearchAsync(await embedder.QueryAsync(words, ct), readers, Most, ct, documentKeys);
+                    var near = await store.SearchAsync(await embedder.QueryAsync(words, me.Id, new ModelSource(SourceKind.EmbeddingBuild, name: "Wiki"), ct), readers, Most, ct, documentKeys);
                     found.AddRange(near.Where(n => n.Score > 0.3));
                 }
                 catch (EmbedderException ex)

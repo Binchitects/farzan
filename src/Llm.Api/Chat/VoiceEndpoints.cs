@@ -129,7 +129,7 @@ public static class VoiceEndpoints
         }
         var me = (await users.GetUserAsync(p))!;
         var speed = body.Speed ?? Math.Clamp(options.CurrentValue.Speed, VoiceCatalog.Slowest, VoiceCatalog.Fastest);
-        return await ReadAloudAsync(http, gateway, voice, Sample(voice.Language), speed, me.Email!, ct);
+        return await ReadAloudAsync(http, gateway, voice, Sample(voice.Language), speed, me.Email!, new ModelSource(SourceKind.Chat, name: "Voice sample"), ct);
     }
 
     /// <summary>Why a speed tried cannot be; null when it can (or none is given).</summary>
@@ -258,11 +258,11 @@ public static class VoiceEndpoints
         {
             voice = speech.VoiceFor(body.Language ?? speech.Language ?? "en") ?? speech.For("");
         }
-        return await ReadAloudAsync(http, gateway, voice, Sample(voice?.Language), body.Speed ?? speech.Speed, me.Email!, ct);
+        return await ReadAloudAsync(http, gateway, voice, Sample(voice?.Language), body.Speed ?? speech.Speed, me.Email!, new ModelSource(SourceKind.Chat, name: "Voice sample"), ct);
     }
 
     /// <summary>A text read aloud in a voice, in the person's name: the MP3 passed on as the speech server writes it.</summary>
-    public static async Task<IResult> ReadAloudAsync(HttpContext http, GatewayChat gateway, OfferedVoice? voice, string text, double speed, string email, CancellationToken ct)
+    public static async Task<IResult> ReadAloudAsync(HttpContext http, GatewayChat gateway, OfferedVoice? voice, string text, double speed, string email, ModelSource source, CancellationToken ct)
     {
         // Speech counts to the person's speech credit.
         var me = await http.RequestServices.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(email);
@@ -276,7 +276,7 @@ public static class VoiceEndpoints
         }
         try
         {
-            var res = await gateway.OpenSpeechAsync(voice.Model, text, voice.Name, email, ct, speed);
+            var res = await gateway.OpenSpeechAsync(voice.Model, text, voice.Name, email, source, ct, speed);
             http.Response.RegisterForDispose(res);
             return Results.Stream(await res.Content.ReadAsStreamAsync(ct), "audio/mpeg");
         }

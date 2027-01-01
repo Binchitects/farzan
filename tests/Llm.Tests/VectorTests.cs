@@ -197,7 +197,7 @@ public sealed class VectorTests(AppFixture app)
             var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
             var person = await db.Users.SingleAsync(u => u.UserName == name);
             var run = await scope.ServiceProvider.GetRequiredService<Llm.Api.Chat.Tools.VectorTool>()
-                .StartAsync(new Llm.Api.Chat.Tools.ToolContext(person, person.Email!, new Llm.Core.Chat.Conversation { UserId = person.Id }), CancellationToken.None);
+                .StartAsync(new Llm.Api.Chat.Tools.ToolContext(person, person.Email!, new Llm.Core.Chat.Conversation { UserId = person.Id }, new ModelSource(SourceKind.Chat)), CancellationToken.None);
             Assert.Contains(run.Functions, fn => fn!["function"]!["name"]!.GetValue<string>() == "animate_svg");
             var drawn = await run.CallAsync("draw_svg", new JsonObject { ["description"] = "a sun over hills", ["kind"] = "drawing", ["style"] = "cute" }, CancellationToken.None);
             Assert.False(drawn.IsError, drawn.Text);

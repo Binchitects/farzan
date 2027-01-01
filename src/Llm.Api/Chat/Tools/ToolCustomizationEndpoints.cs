@@ -66,7 +66,7 @@ public static class ToolCustomizationEndpoints
 
     /// <summary>A tool made ready as the admin, to see its functions or try one: a chat that is not saved.</summary>
     private static ToolContext AdminContext(AppUser me) =>
-        new(me, me.Email ?? "", new Conversation { UserId = me.Id, Title = "Admin → Tools" });
+        new(me, me.Email ?? "", new Conversation { UserId = me.Id, Title = "Admin → Tools" }, new ModelSource(SourceKind.Tool, name: "Tried by an admin"));
 
     /// <summary>The tool's functions as it offers them, and the admin's settings, and each group's.</summary>
     private static async Task<IResult> CustomizationAsync(string toolId, ToolRegistry registry, AppDbContext db, UserManager<AppUser> users, ClaimsPrincipal p, CancellationToken ct)

@@ -105,14 +105,14 @@ public sealed partial class ModelBench
     }
 
     /// <summary>A picture made, as the chat's tool makes one: its turn on the GPU, loaded first.</summary>
-    private static async Task<byte[]> PictureAsync(MediaScope s, MediaControl.Model model, string prompt, string size, string email)
+    private static async Task<byte[]> PictureAsync(MediaScope s, MediaControl.Model model, string prompt, string size, string email, ModelSource source)
     {
         await using var hold = await s.Gpu.HoldAsync(model, CancellationToken.None);
         if (await s.Media.ReadyAsync(model.Name, CancellationToken.None) is { } notReady)
         {
             throw new InvalidOperationException(notReady);
         }
-        var png = await s.Gateway.GenerateImageAsync(model.Name, prompt, size, email, CancellationToken.None);
+        var png = await s.Gateway.GenerateImageAsync(model.Name, prompt, size, email, source, CancellationToken.None);
         s.Media.Touch(model.Name);
         return png;
     }
@@ -172,7 +172,7 @@ public sealed partial class ModelBench
                 {
                     await Add(await TestAsync(tid, title, "pictures", async () =>
                     {
-                        var png = await PictureAsync(s, model, "A red apple on a white table, studio light", size, email);
+                        var png = await PictureAsync(s, model, "A red apple on a white table, studio light", size, email, BenchOf(id));
                         var want = size.Split('x').Select(int.Parse).ToArray();
                         return PictureSize(png) is not { } got ? (false, $"not a picture ({png.Length:N0} bytes)", "")
                             : got.Width == want[0] && got.Height == want[1] ? (true, null, $"{got.Width}×{got.Height}, {png.Length / 1024:N0} KB")
@@ -193,7 +193,7 @@ public sealed partial class ModelBench
                 byte[]? spoken = null;
                 await Add(await TestAsync("speak", "Speaks a sentence", "speech", async () =>
                 {
-                    spoken = await s.Gateway.SpeakAsync(model.Name, sentence, voice, email, CancellationToken.None);
+                    spoken = await s.Gateway.SpeakAsync(model.Name, sentence, voice, email, BenchOf(id), CancellationToken.None);
                     return IsSound(spoken) && spoken.Length > 2_000 ? (true, null, $"{spoken.Length / 1024:N0} KB of sound") : (false, $"not sound ({spoken.Length:N0} bytes)", "");
                 }));
                 var ear = Partner(s.Media, MediaModes.Transcription, language);
@@ -207,7 +207,7 @@ public sealed partial class ModelBench
                     {
                         return (false, "no speech-to-text model to hear it with", "");
                     }
-                    var heard = await s.Gateway.TranscribeAsync(ear.Name, spoken, "speech.mp3", email, CancellationToken.None, language: language);
+                    var heard = await s.Gateway.TranscribeAsync(ear.Name, spoken, "speech.mp3", email, BenchOf(id), CancellationToken.None, language: language);
                     var share = Heard(sentence, heard);
                     return share >= 0.7 ? (true, null, $"{ear.Name}: {heard}") : (false, $"{share:P0} of its words heard by {ear.Name}", heard);
                 }));
@@ -221,8 +221,8 @@ public sealed partial class ModelBench
                     {
                         return (false, "no speech model to say a sentence for it to hear", "");
                     }
-                    var sound = await s.Gateway.SpeakAsync(mouth.Name, said, mouth.Row.DefaultVoice ?? mouth.Row.Voices.FirstOrDefault() ?? "", email, CancellationToken.None);
-                    var heard = await s.Gateway.TranscribeAsync(model.Name, sound, "speech.mp3", email, CancellationToken.None, language: mouth.Row.Language);
+                    var sound = await s.Gateway.SpeakAsync(mouth.Name, said, mouth.Row.DefaultVoice ?? mouth.Row.Voices.FirstOrDefault() ?? "", email, BenchOf(id), CancellationToken.None);
+                    var heard = await s.Gateway.TranscribeAsync(model.Name, sound, "speech.mp3", email, BenchOf(id), CancellationToken.None, language: mouth.Row.Language);
                     var share = Heard(said, heard);
                     return share >= 0.7 ? (true, null, heard) : (false, $"{share:P0} of the words {mouth.Name} said", heard);
                 }));
@@ -245,14 +245,14 @@ public sealed partial class ModelBench
         if (model.Mode == MediaModes.Transcription)
         {
             var mouth = Partner(s.Media, MediaModes.Speech, language) ?? throw new InvalidOperationException("No speech model to say what it hears.");
-            sound = await s.Gateway.SpeakAsync(mouth.Name, Sentence(mouth.Row.Language ?? language), mouth.Row.DefaultVoice ?? mouth.Row.Voices.FirstOrDefault() ?? "", email, CancellationToken.None);
+            sound = await s.Gateway.SpeakAsync(mouth.Name, Sentence(mouth.Row.Language ?? language), mouth.Row.DefaultVoice ?? mouth.Row.Voices.FirstOrDefault() ?? "", email, BenchOf(id), CancellationToken.None);
         }
         Task One() => model.Mode switch
         {
-            MediaModes.Image => PictureAsync(s, model, "A lighthouse on a cliff at sunset", $"{model.Row.Width ?? 1024}x{model.Row.Height ?? 1024}", email),
+            MediaModes.Image => PictureAsync(s, model, "A lighthouse on a cliff at sunset", $"{model.Row.Width ?? 1024}x{model.Row.Height ?? 1024}", email, BenchOf(id)),
             MediaModes.Video => ClipAsync(s, model, "Waves rolling onto a sandy beach", 2),
-            MediaModes.Speech => s.Gateway.SpeakAsync(model.Name, Sentence(language), model.Row.DefaultVoice ?? model.Row.Voices.FirstOrDefault() ?? "", email, CancellationToken.None),
-            _ => s.Gateway.TranscribeAsync(model.Name, sound!, "speech.mp3", email, CancellationToken.None, language: language),
+            MediaModes.Speech => s.Gateway.SpeakAsync(model.Name, Sentence(language), model.Row.DefaultVoice ?? model.Row.Voices.FirstOrDefault() ?? "", email, BenchOf(id), CancellationToken.None),
+            _ => s.Gateway.TranscribeAsync(model.Name, sound!, "speech.mp3", email, BenchOf(id), CancellationToken.None, language: language),
         };
         var steps = model.Mode is MediaModes.Image or MediaModes.Video ? new[] { 1 } : [1, 2, 4];
         double best = 0;

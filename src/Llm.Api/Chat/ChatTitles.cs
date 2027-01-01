@@ -54,7 +54,7 @@ public sealed partial class ChatTitles(IServiceScopeFactory scopes, ILogger<Chat
                 request["chat_template_kwargs"] = kwargs;
             }
             var said = new StringBuilder();
-            await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, user.Email!, ct))
+            await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, user.Email!, new ModelSource(SourceKind.Chat, conversationId, "Title"), ct))
             {
                 if (e is ContentDelta c)
                 {

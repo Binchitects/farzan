@@ -602,7 +602,7 @@ public sealed partial class Safeguards(AppDbContext db, IOptionsMonitor<Safeguar
         try
         {
             var said = new StringBuilder();
-            await foreach (var e in gateway.StreamAsync(request, who, ct))
+            await foreach (var e in gateway.StreamAsync(request, who, new ModelSource(SourceKind.Judge, run.ConversationId, "Safeguards"), ct))
             {
                 if (e is ContentDelta c)
                 {

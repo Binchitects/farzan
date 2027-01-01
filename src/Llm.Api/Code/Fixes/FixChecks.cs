@@ -173,7 +173,7 @@ public static partial class FixChecks
         var text = new StringBuilder();
         try
         {
-            await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, me.Email!, ct))
+            await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, me.Email!, new ModelSource(SourceKind.Review, finding.ScanId, "Security review"), ct))
             {
                 if (e is ContentDelta d)
                 {

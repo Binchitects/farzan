@@ -20,6 +20,8 @@ namespace Llm.Tests;
 /// </summary>
 public sealed class KnowledgeRetrievalEval
 {
+    private static readonly ModelSource Eval = new(SourceKind.EmbeddingBuild, name: "Company knowledge");
+
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
 
     private sealed class Http(HttpClient client) : IHttpClientFactory
@@ -61,12 +63,12 @@ public sealed class KnowledgeRetrievalEval
         var options = new KnowledgeOptions { EmbedUrl = embedUrl, EmbedModel = Env("KNOWLEDGE_EVAL_EMBED_MODEL") ?? "nomic-embed-text" };
         var opts = new Opts(options);
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        var embedder = new Embedder(new Http(client), opts, null!);
+        var embedder = new Embedder(new Http(client), opts, null!, new KeptLines(), TimeProvider.System);
         if (Env("KNOWLEDGE_EVAL_RERANK_URL") is { } rerankUrl)
         {
             options.RerankUrl = rerankUrl;
         }
-        var reranker = new Reranker(new Http(client), opts, NullLogger<Reranker>.Instance);
+        var reranker = new Reranker(new Http(client), opts, NullLogger<Reranker>.Instance, new KeptLines(), TimeProvider.System);
 
         var database = "knowledge_eval_" + Guid.NewGuid().ToString("N")[..8];
         var builder = new Npgsql.NpgsqlConnectionStringBuilder(server) { Database = "postgres", Pooling = false };
@@ -101,7 +103,7 @@ public sealed class KnowledgeRetrievalEval
                 var text = await File.ReadAllTextAsync(file);
                 var title = text.Split('\n').FirstOrDefault(l => l.StartsWith("# ", StringComparison.Ordinal))?[2..].Trim() ?? rel;
                 var split = Chunker.Split(text);
-                var vectors = split.Count == 0 ? [] : await embedder.DocumentsAsync([.. split.Select(c => Chunker.ForEmbedding(title, c))], default);
+                var vectors = split.Count == 0 ? [] : await embedder.DocumentsAsync([.. split.Select(c => Chunker.ForEmbedding(title, c))], null, Eval, default);
                 var doc = new KnowledgeDocument { Key = rel, Title = title, Model = embedder.Model, Readers = [Readers.Everyone], Version = "v1" };
                 await store.SaveAsync(doc, split, vectors, default);
                 ids[doc.Id] = rel;
@@ -146,18 +148,18 @@ public sealed class KnowledgeRetrievalEval
         if (way.EndsWith("+rerank", StringComparison.Ordinal))
         {
             // The first way's passages, read again by the reranker: hybrid+rerank, vector+rerank.
-            return await reranker.RankAsync(question, await SearchAsync(way[..^7], store, embedder, reranker, question), default);
+            return await reranker.RankAsync(question, await SearchAsync(way[..^7], store, embedder, reranker, question), null, Eval, default);
         }
         List<string> readers = [Readers.Everyone];
         switch (way)
         {
             case "vector":
-                return await store.SearchAsync(await embedder.QueryAsync(question, default), readers, 24, default);
+                return await store.SearchAsync(await embedder.QueryAsync(question, null, Eval, default), readers, 24, default);
             case "words":
                 return await store.SearchWordsAsync(question, readers, 24, default);
             case var w when w.StartsWith("hybrid", StringComparison.Ordinal):
                 // hybrid or hybrid:2 (the words' weight)
-                return await store.SearchHybridAsync(await embedder.QueryAsync(question, default), question, readers, 24, default,
+                return await store.SearchHybridAsync(await embedder.QueryAsync(question, null, Eval, default), question, readers, 24, default,
                     wordsWeight: w.Contains(':', StringComparison.Ordinal) ? double.Parse(w[(w.IndexOf(':', StringComparison.Ordinal) + 1)..], System.Globalization.CultureInfo.InvariantCulture) : 1);
             default:
                 throw new ArgumentException("no way called " + way);

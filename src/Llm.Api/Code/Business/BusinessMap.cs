@@ -169,7 +169,7 @@ public sealed partial class BusinessMap(IServiceScopeFactory scopes, IMemoryCach
             };
             var content = new StringBuilder();
             var calls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Args)>();
-            await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
+            await foreach (var e in gateway.StreamAsync(request, me.Email!, new ModelSource(SourceKind.Other, system.Id, "Business map"), ct))
             {
                 if (e is ContentDelta c)
                 {

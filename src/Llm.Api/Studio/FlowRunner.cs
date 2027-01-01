@@ -138,7 +138,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         {
             given.Append(CultureInfo.InvariantCulture, $"Skill {skill.Name}: {Short(skill.Instructions)}\n");
         }
-        var asked = await one.AskAsync(_owner, given.ToString(), AutomationMemory.Instructions, "small", 1500, "memory", ct);
+        var asked = await one.AskAsync(_owner, given.ToString(), AutomationMemory.Instructions, "small", 1500, "memory", new ModelSource(SourceKind.Memory, _run.Id, _workflow.Name), ct);
         if (asked.Text is null || FlowModel.JsonIn(asked.Text) is not JsonObject answer)
         {
             return;
@@ -156,6 +156,9 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
             }
         }
     }
+
+    /// <summary>The run, as the ledger names what it asks: an automation when nobody started it by hand, else a workflow.</summary>
+    private ModelSource Source => new(_run.ById is null && _run.Trigger != "manual" ? SourceKind.Automation : SourceKind.Workflow, _run.Id, _workflow.Name);
 
     /// <summary>Runs steps in order; true when one waits (an approval), and the run with it.</summary>
     private async Task<bool> StepsAsync(List<FlowStep> steps, string prefix, Dictionary<string, JsonNode?> values, CancellationToken ct)
@@ -379,7 +382,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
                     (var remembered, question) = await AutomationMemory.GiveAsync(memories, _owner, question, AutomationMemory.Workflow(_workflow.Id), ct);
                     system = (system + "\n\n" + remembered).Trim();
                 }
-                var asked = await one.AskAsync(_owner, question, system.Length > 0 ? system : null, step.Model, 3000, "studio", ct);
+                var asked = await one.AskAsync(_owner, question, system.Length > 0 ? system : null, step.Model, 3000, "studio", Source, ct);
                 if (asked.Problem is not null)
                 {
                     throw new FlowEndException(await ProblemText(asked.Problem));
@@ -547,7 +550,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         }
         job.Emit(new { type = "question", id = question.Id, parentId = question.ParentId });
         job.Notify = false;
-        jobs.Start(job, question.Id, new AnswerOverrides(Unattended: true, NoMemory: step.Memory == false, MemoryProject: AutomationMemory.Workflow(_workflow.Id)));
+        jobs.Start(job, question.Id, new AnswerOverrides(Unattended: true, NoMemory: step.Memory == false, MemoryProject: AutomationMemory.Workflow(_workflow.Id), Source: Source));
         await job.Running.WaitAsync(ct);
         var messages = await db.ChatMessages.AsNoTracking().Where(m => m.ConversationId == c.Id).ToDictionaryAsync(m => m.Id, ct);
         var leaf = await db.Conversations.AsNoTracking().Where(x => x.Id == c.Id).Select(x => x.CurrentLeafId).SingleAsync(ct);
@@ -572,7 +575,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         IToolRun run;
         try
         {
-            run = await choice.Tool.StartAsync(new ToolContext(_owner, _owner.Email ?? "", new Conversation { UserId = _owner.Id, Title = _workflow.Name, ScopeId = _workflow.ScopeId }), ct);
+            run = await choice.Tool.StartAsync(new ToolContext(_owner, _owner.Email ?? "", new Conversation { UserId = _owner.Id, Title = _workflow.Name, ScopeId = _workflow.ScopeId }, Source), ct);
         }
         catch (McpException ex)
         {
@@ -631,7 +634,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
         List<Knowledge.Passage> found;
         try
         {
-            found = await knowledge.SearchAsync(_owner, query, 8, ct);
+            found = await knowledge.SearchAsync(_owner, query, 8, _run.Id.ToString(), ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -659,7 +662,7 @@ public sealed class FlowRunner(AppDbContext db, OneQuestion one, AnswerJobs jobs
             }
             else
             {
-                var (answer, problem) = await questions.AskAsync(source, _owner, asked, null, "workflow", ct);
+                var (answer, problem) = await questions.AskAsync(source, _owner, asked, null, "workflow", Source, ct);
                 if (problem is not null)
                 {
                     throw new FlowEndException(await ProblemText(problem));

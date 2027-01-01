@@ -69,7 +69,7 @@ public static class StoryModel
     {
         for (var attempt = 1; attempt <= 2; attempt++)
         {
-            var asked = await one.AskAsync(me, brief, System(shots), null, 3000, "story", ct);
+            var asked = await one.AskAsync(me, brief, System(shots), null, 3000, "story", new ModelSource(SourceKind.Media, name: "Story"), ct);
             if (asked.Problem is not null)
             {
                 return (null, asked.Problem);

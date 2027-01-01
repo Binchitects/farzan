@@ -89,7 +89,7 @@ public sealed partial class KnowledgeSyncer(AppDbContext db, IEnumerable<IKnowle
                     continue;
                 }
                 var chunks = Chunker.Split(text);
-                var vectors = chunks.Count == 0 ? [] : await embedder.DocumentsAsync([.. chunks.Select(c => Chunker.ForEmbedding(found.Title, c))], ct);
+                var vectors = chunks.Count == 0 ? [] : await embedder.DocumentsAsync([.. chunks.Select(c => Chunker.ForEmbedding(found.Title, c))], null, new ModelSource(SourceKind.EmbeddingBuild, id, source.Name), ct);
                 var docId = had?.Id ?? Guid.CreateVersion7();
                 changed = true;
                 await store.SaveAsync(new KnowledgeDocument

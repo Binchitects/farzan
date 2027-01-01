@@ -114,7 +114,7 @@ public static class StudioEndpoints
         }
         try
         {
-            var run = await choice.Tool.StartAsync(new ToolContext(me, me.Email ?? "", new Llm.Core.Chat.Conversation { UserId = me.Id }), ct);
+            var run = await choice.Tool.StartAsync(new ToolContext(me, me.Email ?? "", new Llm.Core.Chat.Conversation { UserId = me.Id }, new ModelSource(SourceKind.Tool, name: choice.Tool.Title)), ct);
             return Results.Ok(run.Functions.Select(f => f?["function"]).OfType<JsonObject>().Select(f => new
             {
                 name = f["name"]?.GetValue<string>(), description = f["description"]?.GetValue<string>(),

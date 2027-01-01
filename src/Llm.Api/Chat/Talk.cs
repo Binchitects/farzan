@@ -38,7 +38,7 @@ public static class Talk
         {
             return AuthEndpoints.Problem(400, "file", "Send exactly one recording.");
         }
-        var (text, refused) = await WriteDownAsync(request.HttpContext, files[0], me, gateway, models, voices, media, ct);
+        var (text, refused) = await WriteDownAsync(request.HttpContext, files[0], me, gateway, models, voices, media, new ModelSource(SourceKind.Call, name: "Talk"), ct);
         return refused ?? Results.Ok(new { text });
     }
 
@@ -47,7 +47,7 @@ public static class Talk
     /// speak when they chose one); or why not, as the answer to give.
     /// </summary>
     public static async Task<(string Text, IResult? Refused)> WriteDownAsync(HttpContext http, IFormFile file, AppUser me, GatewayChat gateway, ChatModels models,
-        VoiceCatalog voices, MediaControl media, CancellationToken ct)
+        VoiceCatalog voices, MediaControl media, ModelSource source, CancellationToken ct)
     {
         if (await http.RequestServices.GetRequiredService<Gateway.Credit>().RefusalAsync(me, Llm.Core.Access.CreditKind.Speech, ct) is { } spent)
         {
@@ -72,7 +72,7 @@ public static class Talk
         var sound = type == "video/webm" ? "audio/webm" : type;
         try
         {
-            var text = await gateway.TranscribeAsync(model.Name, ms.ToArray(), "speech" + Extension(sound), me.Email!, ct, sound, await voices.LanguageOfAsync(me, ct));
+            var text = await gateway.TranscribeAsync(model.Name, ms.ToArray(), "speech" + Extension(sound), me.Email!, source, ct, sound, await voices.LanguageOfAsync(me, ct));
             return (text.Trim(), null);
         }
         catch (ChatGatewayException ex)

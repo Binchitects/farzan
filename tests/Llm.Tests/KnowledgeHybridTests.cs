@@ -212,17 +212,23 @@ public sealed class KnowledgeHybridTests(AppFixture app)
         Assert.Contains("linked from this", related.GetProperty("how").GetString(), StringComparison.Ordinal);
     }
 
+    private static readonly ModelSource Search = new(SourceKind.Rerank, name: "Company knowledge");
+
     [Fact]
     public async Task Without_a_reranker_the_passages_stay_as_they_were_and_a_reranker_that_fails_changes_nothing()
     {
         var o = new KnowledgeOptions();
         var found = new[] { P(Guid.NewGuid(), 1, "a"), P(Guid.NewGuid(), 1, "b") };
-        var off = new Reranker(new NoHttp(), new Opts(o), NullLogger<Reranker>.Instance);
+        var lines = new KeptLines();
+        var off = new Reranker(new NoHttp(), new Opts(o), NullLogger<Reranker>.Instance, lines, TimeProvider.System);
         Assert.False(off.On);
-        Assert.Equal(found.Select(p => p.DocumentId), (await off.RankAsync("q", found, default)).Select(p => p.DocumentId));
+        Assert.Equal(found.Select(p => p.DocumentId), (await off.RankAsync("q", found, null, Search, default)).Select(p => p.DocumentId));
         o.RerankUrl = "http://rerank.invalid:1";
-        var down = new Reranker(new NoHttp(), new Opts(o), NullLogger<Reranker>.Instance);
-        Assert.Equal(found.Select(p => p.DocumentId), (await down.RankAsync("q", found, default)).Select(p => p.DocumentId));
+        var down = new Reranker(new NoHttp(), new Opts(o), NullLogger<Reranker>.Instance, lines, TimeProvider.System);
+        Assert.Equal(found.Select(p => p.DocumentId), (await down.RankAsync("q", found, null, Search, default)).Select(p => p.DocumentId));
+        // One line in the ledger, of the one that was asked: failed, and nothing of what was searched.
+        var (caller, use) = Assert.Single(lines.All);
+        Assert.Equal((SourceKind.Rerank, "rerank", "failed"), (caller.Source.Kind, use.Call, use.Status));
     }
 
     [Fact]
@@ -230,11 +236,13 @@ public sealed class KnowledgeHybridTests(AppFixture app)
     {
         var o = new KnowledgeOptions { RerankUrl = "http://rerank.test", RerankDepth = 2 };
         var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var rerank = new Reranker(new Scores(new Dictionary<string, double> { ["T\n\nfirst"] = -5, ["T\n\nsecond"] = 3 }), new Opts(o), NullLogger<Reranker>.Instance);
-        var ranked = await rerank.RankAsync("q", [P(a, 1, "first"), P(b, 1, "second"), P(c, 1, "third")], default);
+        var lines = new KeptLines();
+        var rerank = new Reranker(new Scores(new Dictionary<string, double> { ["T\n\nfirst"] = -5, ["T\n\nsecond"] = 3 }), new Opts(o), NullLogger<Reranker>.Instance, lines, TimeProvider.System);
+        var ranked = await rerank.RankAsync("q", [P(a, 1, "first"), P(b, 1, "second"), P(c, 1, "third")], null, Search, default);
         // Only the first two are read, the second scored higher; the third (not read) is dropped.
         Assert.Equal([b, a], ranked.Select(p => p.DocumentId));
         Assert.True(ranked[0].Score > 0.9 && ranked[1].Score < 0.1);
+        Assert.Equal(("rerank", "done", true), Assert.Single(lines.All).Use is { } use ? (use.Call, use.Status, use.PromptTokens > 0) : default);
     }
 
     private sealed class NoHttp : IHttpClientFactory

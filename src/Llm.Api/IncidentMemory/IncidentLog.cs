@@ -87,7 +87,7 @@ public sealed class IncidentLog(AppDbContext db, Memories memories, OneQuestion 
         }
         var incident = new OpsIncident { UserId = me.Id, Title = facts.Title!.Trim() };
         Apply(incident, facts);
-        incident.Embedding = await memories.DocumentVectorAsync(incident.Words(), ct);
+        incident.Embedding = await memories.DocumentVectorAsync(incident.Words(), me.Id, new ModelSource(SourceKind.EmbeddingBuild, incident.Id, "Incidents"), ct);
         db.OpsIncidents.Add(incident);
         await db.SaveChangesAsync(ct);
         return (Row(incident, me.Id), null);
@@ -112,7 +112,7 @@ public sealed class IncidentLog(AppDbContext db, Memories memories, OneQuestion 
         Apply(incident, facts);
         if (incident.Words() != before)
         {
-            incident.Embedding = await memories.DocumentVectorAsync(incident.Words(), ct);
+            incident.Embedding = await memories.DocumentVectorAsync(incident.Words(), me.Id, new ModelSource(SourceKind.EmbeddingBuild, incident.Id, "Incidents"), ct);
         }
         await db.SaveChangesAsync(ct);
         return (Row(incident, me.Id), null);
@@ -142,7 +142,7 @@ public sealed class IncidentLog(AppDbContext db, Memories memories, OneQuestion 
         {
             return [];
         }
-        var vector = await memories.QueryVectorAsync(text, ct);
+        var vector = await memories.QueryVectorAsync(text, me.Id, new ModelSource(SourceKind.EmbeddingBuild, name: "Incidents"), ct);
         var words = Memories.Words(text);
         var scored = candidates.Select(i => vector is not null && i.Embedding is { } e && e.Length == vector.Length
                 ? (OpsIncident: i, Score: Memories.Dot(vector, e), Floor: Memories.Near)
@@ -182,7 +182,7 @@ public sealed class IncidentLog(AppDbContext db, Memories memories, OneQuestion 
         {
             return (null, "Its postmortem is signed: reopen it to draft another.");
         }
-        var asked = await ask.AskAsync(me, FactsOf(incident), Instructions, "small", 2_500, Tag, ct);
+        var asked = await ask.AskAsync(me, FactsOf(incident), Instructions, "small", 2_500, Tag, new ModelSource(SourceKind.Other, incident.Id, "Postmortem"), ct);
         if (asked.Problem is not null || string.IsNullOrWhiteSpace(asked.Text))
         {
             return (null, "No model answered: try again in a moment.");

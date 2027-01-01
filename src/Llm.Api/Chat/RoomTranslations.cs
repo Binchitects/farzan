@@ -75,11 +75,11 @@ public static class RoomTranslations
         foreach (var batch in Batches(missing.Select(m => (m.Id, Text: m.Content.Length > MostChars ? m.Content[..MostChars] : m.Content))))
         {
             var model = chat.CurrentValue.TranslationModel is { Length: > 0 } named ? named : "small";
-            var (made, why) = await AskAsync(one, me, model, language.Name, batch, ct);
+            var (made, why) = await AskAsync(one, me, model, language.Name, batch, new ModelSource(SourceKind.Chat, id, "Translation"), ct);
             if (why is not null)
             {
                 // Once more: a small model sometimes answers in words, not JSON.
-                (made, why) = await AskAsync(one, me, model, language.Name, batch, ct);
+                (made, why) = await AskAsync(one, me, model, language.Name, batch, new ModelSource(SourceKind.Chat, id, "Translation"), ct);
             }
             if (why is not null)
             {
@@ -131,11 +131,11 @@ public static class RoomTranslations
 
     /// <summary>One question for a batch: the translations by message (null: in that language already); or why not.</summary>
     internal static async Task<(Dictionary<Guid, string?> Made, string? Problem)> AskAsync(OneQuestion one, AppUser me, string model, string language,
-        List<(Guid Id, string Text)> batch, CancellationToken ct)
+        List<(Guid Id, string Text)> batch, ModelSource source, CancellationToken ct)
     {
         var messages = new JsonArray([.. batch.Select((m, i) => (JsonNode)new JsonObject { ["id"] = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), ["text"] = m.Text })]);
         var asked = await one.AskAsync(me, new JsonObject { ["messages"] = messages }.ToJsonString(Mcp.Plain), string.Format(System.Globalization.CultureInfo.InvariantCulture, Instructions, language),
-            model, Math.Min(8000, batch.Sum(m => m.Text.Length) * 2 + 400), "translate", ct);
+            model, Math.Min(8000, batch.Sum(m => m.Text.Length) * 2 + 400), "translate", source, ct);
         if (asked.Problem is not null)
         {
             return ([], "The messages could not be translated now.");

@@ -78,6 +78,10 @@ public sealed class MediaJob
     /// <summary>A 3D model's shape made finer from a picture of it (the studio server).</summary>
     public const string Refine3d = "refine3d";
 
+    /// <summary>What a key's caller said the job is for, while it runs: kept in the ledger's line, not here.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Gateway.ModelSource? Source { get; set; }
+
     public static readonly IReadOnlyList<string> Actions = [Make, Edit, Vary, Enlarge, Move, Cutout, Speak, Music, Draw, Trace, Reshape, Animate, Export, Model3d, Refine3d];
 
     /// <summary>Work on vector drawings.</summary>

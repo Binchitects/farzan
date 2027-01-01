@@ -1116,7 +1116,7 @@ public static partial class ChatEndpoints
         }
         var speech = await voices.ForAsync(me, ct);
         var context = body.Context is { Length: > MaxSpeechContext } c ? c[^MaxSpeechContext..] : body.Context;
-        return await VoiceEndpoints.ReadAloudAsync(http, gateway, speech.For(text, context: context), text, speech.Speed, me.Email!, ct);
+        return await VoiceEndpoints.ReadAloudAsync(http, gateway, speech.For(text, context: context), text, speech.Speed, me.Email!, new ModelSource(SourceKind.Chat, name: "Read aloud"), ct);
     }
 
     private static async Task<IResult> UploadAsync(HttpRequest request, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, IOptionsMonitor<ChatOptions> monitor,

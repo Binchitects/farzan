@@ -75,7 +75,7 @@ public sealed class ExpertFinder(AppDbContext db, KnowledgeSearch search, IExper
     /// <summary>The documents the person may read that hold the subject, with the people their sources named on them.</summary>
     private async Task<List<ExpertEvidence>> DocumentsAsync(AppUser asker, string topic, CancellationToken ct)
     {
-        var passages = await search.SearchAsync(asker, topic, 30, ct);
+        var passages = await search.SearchAsync(asker, topic, 30, null, ct);
         var best = passages.GroupBy(p => p.DocumentId).ToDictionary(g => g.Key, g => (Passage: g.OrderByDescending(p => p.Score).First(), Score: g.Max(p => p.Score)));
         if (best.Count == 0)
         {

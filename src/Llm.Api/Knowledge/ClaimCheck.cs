@@ -86,7 +86,7 @@ public static class ClaimCheck
         return results;
     }
 
-    public static async Task<List<ClaimResult>> CheckAsync(IServiceProvider services, string model, string email, string answer, IReadOnlyList<AnswerSource> sources, CancellationToken ct)
+    public static async Task<List<ClaimResult>> CheckAsync(IServiceProvider services, string model, string email, string answer, IReadOnlyList<AnswerSource> sources, ModelSource source, CancellationToken ct)
     {
         var ask = new StringBuilder("SOURCES\n");
         foreach (var s in sources)
@@ -103,7 +103,7 @@ public static class ClaimCheck
             ["chat_template_kwargs"] = ThinkingPresets.TemplateKwargs("off"),
         };
         var text = new StringBuilder();
-        await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, email, ct))
+        await foreach (var e in services.GetRequiredService<GatewayChat>().StreamAsync(request, email, source, ct))
         {
             if (e is ContentDelta c)
             {
@@ -172,7 +172,7 @@ public static class AnswerSourcesEndpoints
         {
             return Results.BadRequest(new { error = "The answer's model is not known." });
         }
-        var claims = await ClaimCheck.CheckAsync(services, model, me.Email ?? me.UserName ?? "", loaded.Answer.Content, loaded.Sources, ct);
+        var claims = await ClaimCheck.CheckAsync(services, model, me.Email ?? me.UserName ?? "", loaded.Answer.Content, loaded.Sources, new ModelSource(SourceKind.Judge, id, "Claim check"), ct);
         var unsupported = claims.Count(c => !c.Supported);
         return Results.Ok(new
         {

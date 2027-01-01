@@ -76,7 +76,7 @@ public static class GraphMaker
         var wrong = "";
         for (var attempt = 1; attempt <= Attempts; attempt++)
         {
-            var asked = await one.AskAsync(me, words, system, null, 3000, "graph-make", ct, after);
+            var asked = await one.AskAsync(me, words, system, null, 3000, "graph-make", new ModelSource(SourceKind.Media, name: "Graph"), ct, after);
             if (asked.Problem is not null)
             {
                 return (null, asked.Problem);

@@ -143,7 +143,7 @@ public static class KeyMedia
             {
                 var refused = prompts.BeginMedia(holder.UserId, holder.Hash, model ?? "", words, sent);
                 refused?.End(Llm.Core.Chat.RequestLogEntry.Refused, refusal!.Status, error: refusal.Message);
-                own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
+                own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
             }
             await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
             return true;
@@ -165,7 +165,7 @@ public static class KeyMedia
         var line = prompts.BeginMedia(admitted.User.Id, admitted.Key.Hash, model ?? "", words, sent);
         // A streamed transcription is read to its end whether the caller stays or not, so its line ends as it does.
         using var closing = call == "transcription" && form!["stream"].ToString() == "true" ? null : line?.Closing(ct);
-        var caller = new GatewayCaller(admitted.Key.Email, admitted.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", KeyHash: admitted.Key.Hash,
+        var caller = new GatewayCaller(admitted.Key.Email, KeySource.Of(http.Request), admitted.Key.Kind == Llm.Core.Gateway.ApiKey.Studio ? "studio" : "api", KeyHash: admitted.Key.Hash,
             KeyAlias: admitted.Key.Alias, Line: line?.Entry.Id);
 
         if (call == "image" && model is not null && media.Find(model) is { Mode: Llm.Core.Models.MediaModes.Image } local)

@@ -252,11 +252,11 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             }
             else if (node.Type == "write")
             {
-                value = await WrittenAsync(sp, me, node, inputs, hash, label);
+                value = await WrittenAsync(sp, me, node, inputs, hash, label, new ModelSource(SourceKind.Media, run.Id, "Graph"));
             }
             else if (node.Type == "describe")
             {
-                value = await DescribedAsync(sp, db, me, node, inputs, hash, label);
+                value = await DescribedAsync(sp, db, me, node, inputs, hash, label, new ModelSource(SourceKind.Media, run.Id, "Graph"));
             }
             else if (kind.Action is null)
             {
@@ -360,7 +360,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
     };
 
     /// <summary>Words the person's chat model writes, as any question of theirs: their safeguards, credit and policy apply.</summary>
-    private static async Task<GraphValue> WrittenAsync(IServiceProvider sp, AppUser me, GraphNode node, Dictionary<string, GraphValue> inputs, string hash, string label)
+    private static async Task<GraphValue> WrittenAsync(IServiceProvider sp, AppUser me, GraphNode node, Dictionary<string, GraphValue> inputs, string hash, string label, ModelSource source)
     {
         var words = inputs.GetValueOrDefault("in")?.Text is { Length: > 0 } linked ? linked : node.Params.GetValueOrDefault("text", "");
         var task = node.Params.GetValueOrDefault("task", "") is { Length: > 0 } chosen ? chosen : "improve a picture prompt";
@@ -370,7 +370,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             throw new Refused($"{label} needs words to work on{(instruction.Length == 0 ? " and an instruction" : "")}.");
         }
         var asked = await sp.GetRequiredService<Chat.OneQuestion>()
-            .AskAsync(me, words, instruction + " Answer with the result only, nothing before or after it.", null, 800, "graph", CancellationToken.None);
+            .AskAsync(me, words, instruction + " Answer with the result only, nothing before or after it.", null, 800, "graph", source, CancellationToken.None);
         return asked.Text?.Trim() is { Length: > 0 } text
             ? new GraphValue([], text.Trim('"'), hash)
             : throw new Refused($"{label}: {(asked.Problem is { } problem ? ProblemText(problem) : "the model answered nothing.")}");
@@ -385,7 +385,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
     };
 
     /// <summary>What the person's chat model says of a picture (one that sees pictures), as any question of theirs.</summary>
-    private static async Task<GraphValue> DescribedAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, Dictionary<string, GraphValue> inputs, string hash, string label)
+    private static async Task<GraphValue> DescribedAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, Dictionary<string, GraphValue> inputs, string hash, string label, ModelSource source)
     {
         var task = node.Params.GetValueOrDefault("task", "") is { Length: > 0 } chosen ? chosen : "a prompt that would make it";
         var question = $"{Looks.GetValueOrDefault(task, "")} {node.Params.GetValueOrDefault("instruction", "")}".Trim();
@@ -394,7 +394,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             throw new Refused($"{label} needs a question.");
         }
         var (data, type, _) = await PictureAsync(db, me, inputs["in"], label);
-        var asked = await sp.GetRequiredService<Chat.OneQuestion>().AskAsync(me, question, "Answer with the result only, nothing before or after it.", null, 800, "graph", CancellationToken.None,
+        var asked = await sp.GetRequiredService<Chat.OneQuestion>().AskAsync(me, question, "Answer with the result only, nothing before or after it.", null, 800, "graph", source, CancellationToken.None,
             picture: SdServer.DataUrl(data, type));
         return asked.Text?.Trim() is { Length: > 0 } text
             ? new GraphValue([], text.Trim('"'), hash)

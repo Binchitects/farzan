@@ -96,7 +96,7 @@ public sealed partial class ChatDigests(IServiceScopeFactory scopes, Operations.
                 if (await DigestAsync(services, db, memories, chat, person, ct) is { } digest)
                 {
                     chat.Digest = digest;
-                    chat.DigestEmbedding = await memories.DocumentVectorAsync(Searched(chat), ct);
+                    chat.DigestEmbedding = await memories.DocumentVectorAsync(Searched(chat), person.Id, new ModelSource(SourceKind.EmbeddingBuild, chat.Id, "Chat history"), ct);
                     done++;
                 }
                 chat.DigestedSequence = last;
@@ -145,7 +145,7 @@ public sealed partial class ChatDigests(IServiceScopeFactory scopes, Operations.
                 .Append(string.IsNullOrWhiteSpace(chat.Title) ? "" : $", titled \"{chat.Title}\"").Append(":\n\n");
         }
         question.Append(conversation);
-        var asked = await services.GetRequiredService<OneQuestion>().AskAsync(person, question.ToString(), Instructions, "small", 400, Tag, ct);
+        var asked = await services.GetRequiredService<OneQuestion>().AskAsync(person, question.ToString(), Instructions, "small", 400, Tag, new ModelSource(SourceKind.Memory, chat.Id, "Chat digest"), ct);
         if (asked.Unreached)
         {
             // The model away or too slow: the chat is digested at the next pass, not marked done without its digest.
@@ -177,7 +177,7 @@ public sealed class PastChats(AppDbContext db, Memories memories)
     public async Task<List<PastChat>> SearchAsync(AppUser me, string query, CancellationToken ct, Guid? besides = null)
     {
         var terms = HistoryWords.Terms(query);
-        var vector = await memories.QueryVectorAsync(query, ct);
+        var vector = await memories.QueryVectorAsync(query, me.Id, new ModelSource(SourceKind.EmbeddingBuild, name: "Chat history"), ct);
         var chats = await db.Conversations.AsNoTracking()
             .Where(c => c.UserId == me.Id && c.DeletedAt == null && c.Kind != RoomMember.Room && c.Id != besides)
             .Select(c => new { Chat = c, c.DigestEmbedding }).ToListAsync(ct);
@@ -205,7 +205,7 @@ public sealed class PastChats(AppDbContext db, Memories memories)
     /// </summary>
     public async Task<List<PastChat>> RelatedAsync(AppUser me, string question, Guid besides, CancellationToken ct)
     {
-        if (question.Trim().Length < 12 || await memories.QueryVectorAsync(question, ct) is not { } vector)
+        if (question.Trim().Length < 12 || await memories.QueryVectorAsync(question, me.Id, new ModelSource(SourceKind.EmbeddingBuild, besides, "Chat history"), ct) is not { } vector)
         {
             return [];
         }

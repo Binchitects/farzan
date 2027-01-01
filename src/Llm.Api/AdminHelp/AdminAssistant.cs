@@ -252,7 +252,7 @@ public static class AdminAssistant
             }
             try
             {
-                await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
+                await foreach (var e in gateway.StreamAsync(request, me.Email!, new ModelSource(SourceKind.Agent, name: "Admin assistant"), ct))
                 {
                     if (e is ReasoningDelta r && r.Text.Length > 0)
                     {

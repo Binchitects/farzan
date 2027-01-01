@@ -308,7 +308,7 @@ public static class LiveStreams
         }
         try
         {
-            using var res = await own.MediaAsync("/v1/audio/transcriptions", listener, Form, "application/json", Caller(who, session, line), ct);
+            using var res = await own.MediaAsync("/v1/audio/transcriptions", listener, Form, "application/json", Caller(who, session, line, KeySource.Of(http.Request)), ct);
             var words = KeyMedia.Render(await res.Content.ReadAsStringAsync(ct), "text").Text.Trim();
             line?.End(RequestLogEntry.Done, 200, words);
             return words;
@@ -321,8 +321,8 @@ public static class LiveStreams
         }
     }
 
-    private static GatewayCaller Caller(KeyHolder who, LiveSession session, RequestLogWriter.Line? line) =>
-        new(who.Email, session.Surface, KeyHash: session.KeyHash, KeyAlias: who.Alias, Line: line?.Entry.Id);
+    private static GatewayCaller Caller(KeyHolder who, LiveSession session, RequestLogWriter.Line? line, ModelSource source) =>
+        new(who.Email, source, session.Surface, KeyHash: session.KeyHash, KeyAlias: who.Alias, Line: line?.Entry.Id);
 
     private static async Task CloseAsync(HttpContext http, KeyHolder who, Guid id)
     {
@@ -471,7 +471,7 @@ public static class LiveStreams
             var own = services.GetRequiredService<ModelGateway>();
             try
             {
-                using var res = await own.ChatAsync(request, Caller(who, session, line), [], ct);
+                using var res = await own.ChatAsync(request, Caller(who, session, line, new ModelSource(SourceKind.ApiKey, session.Id, "Live stream")), [], ct);
                 var answer = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct)) as JsonObject;
                 line?.End(RequestLogEntry.Done, 200, completion: answer);
                 var reply = answer?["choices"]?[0]?["message"]?["content"]?.ToString().Trim() ?? "";

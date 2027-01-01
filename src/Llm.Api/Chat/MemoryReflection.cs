@@ -173,7 +173,7 @@ public sealed partial class MemoryReflection(IServiceScopeFactory scopes, Operat
             question.Append("Remembered already:\n").AppendJoin('\n', kept.Select(m => $"- [{m.Id}] {Memories.Line(m)}")).Append("\n\n");
         }
         question.Append(chat.Origin == CodeArenaSync.Origin ? $"A coding session in {chat.ProjectKey ?? "a project"}:\n\n" : "The conversation:\n\n").Append(conversation);
-        var asked = await services.GetRequiredService<OneQuestion>().AskAsync(person, question.ToString(), Instructions, "small", 3_000, Tag, ct);
+        var asked = await services.GetRequiredService<OneQuestion>().AskAsync(person, question.ToString(), Instructions, "small", 3_000, Tag, new ModelSource(SourceKind.Memory, name: "Memory reflection"), ct);
         if (asked.Problem is not null || asked.Text is not { } answer)
         {
             // Refused (no model, the safeguards): not asked again for what is there now.

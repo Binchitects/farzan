@@ -52,7 +52,7 @@ public sealed class FixAgent(GatewayChat gateway, SandboxClient sandbox)
         """;
 
     /// <summary>The work, turn by turn; each step told as it is taken.</summary>
-    public async Task<FixOutcome> RunAsync(AppUser me, string model, string task, Workspace w, Func<FixStep, Task> told, CancellationToken ct)
+    public async Task<FixOutcome> RunAsync(AppUser me, ModelSource source, string model, string task, Workspace w, Func<FixStep, Task> told, CancellationToken ct)
     {
         var messages = new JsonArray
         {
@@ -73,7 +73,7 @@ public sealed class FixAgent(GatewayChat gateway, SandboxClient sandbox)
             var calls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Args)>();
             try
             {
-                await foreach (var e in gateway.StreamAsync(request, me.Email!, ct))
+                await foreach (var e in gateway.StreamAsync(request, me.Email!, source, ct))
                 {
                     if (e is ContentDelta c)
                     {

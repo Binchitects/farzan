@@ -117,7 +117,7 @@ public sealed partial class MeetingEngine(IServiceScopeFactory scopes, IHostAppl
             var models = services.GetRequiredService<ChatModels>();
             var hearing = await models.OfModeAsync("audio_transcription", services.GetRequiredService<MediaControl>().Pick(Core.Models.MediaModes.Transcription)?.Name, ct)
                 ?? throw new MeetingException("The gateway has no speech to text model (the audio module).");
-            var (parts, language, seconds) = await services.GetRequiredService<GatewayChat>().TranscribePartsAsync(hearing.Name, recording.Data!, user.Email!, ct);
+            var (parts, language, seconds) = await services.GetRequiredService<GatewayChat>().TranscribePartsAsync(hearing.Name, recording.Data!, user.Email!, new ModelSource(SourceKind.Meeting, meeting.Id), ct);
             if (parts.Count == 0)
             {
                 throw new MeetingException("Nothing was said in the recording, or nothing speech to text could hear.");
@@ -255,7 +255,7 @@ public sealed partial class MeetingEngine(IServiceScopeFactory scopes, IHostAppl
             ["metadata"] = new JsonObject { ["tags"] = new JsonArray(Tag) }, ["chat_template_kwargs"] = ThinkingPresets.TemplateKwargs("off"),
         };
         var said = new StringBuilder();
-        await foreach (var e in gateway.StreamAsync(request, user.Email!, ct))
+        await foreach (var e in gateway.StreamAsync(request, user.Email!, new ModelSource(SourceKind.Meeting, meeting.Id), ct))
         {
             if (e is ContentDelta c)
             {

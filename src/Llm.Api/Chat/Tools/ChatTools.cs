@@ -12,7 +12,8 @@ using Branding;
 namespace Llm.Api.Chat.Tools;
 
 /// <summary>What a tool knows about the answer it helps with, and where a long call reports how far it is.</summary>
-public sealed record ToolContext(AppUser User, string Email, Conversation Conversation, ToolProgress? Progress = null)
+/// <param name="Source">What the answer or run is, as the ledger books it: a tool that asks a model books it to that.</param>
+public sealed record ToolContext(AppUser User, string Email, Conversation Conversation, ModelSource Source, ToolProgress? Progress = null)
 {
     /// <summary>Runs parts of a task by sub-agents with the answer's model and tools (the Sub-agents tool).</summary>
     public Func<IReadOnlyList<AgentTask>, CancellationToken, Task<ToolResult>>? Agents { get; init; }
@@ -442,7 +443,7 @@ public sealed partial class ImageTool(ChatModels models, GatewayChat gateway, Ap
                 try
                 {
                     // Marked as made by a model, in its own metadata (AI Act Art. 50(2)).
-                    png = Llm.Api.Media.AiMark.Mark(await gateway.GenerateImageAsync(model.Name, prompt, size, context.Email, token), "image/png");
+                    png = Llm.Api.Media.AiMark.Mark(await gateway.GenerateImageAsync(model.Name, prompt, size, context.Email, context.Source, token), "image/png");
                     media.Touch(model.Name);
                 }
                 catch (ChatGatewayException ex)

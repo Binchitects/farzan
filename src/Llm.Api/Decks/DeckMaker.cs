@@ -211,7 +211,7 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
 
     private async Task<MadeDeck> AskForDeckAsync(AppUser me, string words, string system, CancellationToken ct)
     {
-        var asked = await one.AskAsync(me, words, system, null, 8000, "deck", ct);
+        var asked = await one.AskAsync(me, words, system, null, 8000, "deck", Source, ct);
         if (asked.Problem is not null)
         {
             return new MadeDeck("", [], asked.Problem);
@@ -221,7 +221,7 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
             return made;
         }
         // Not JSON the first time: told so once.
-        var again = await one.AskAsync(me, words, system, null, 8000, "deck", ct,
+        var again = await one.AskAsync(me, words, system, null, 8000, "deck", Source, ct,
         [
             new JsonObject { ["role"] = "assistant", ["content"] = asked.Text },
             new JsonObject { ["role"] = "user", ["content"] = "That was not the deck as JSON. Answer with the JSON only, in the shape asked." },
@@ -297,7 +297,7 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
                 chart.Note = $"There is no database \"{ask.Source}\" you may ask.";
                 continue;
             }
-            var (answer, problem) = await data.AskAsync(source, me, ask.Question, null, "deck", ct);
+            var (answer, problem) = await data.AskAsync(source, me, ask.Question, null, "deck", Source, ct);
             if (problem is not null || answer?.Result is not { } result)
             {
                 chart.Note = answer?.Error ?? answer?.Explanation ?? "The database could not answer that.";
@@ -326,13 +326,16 @@ public sealed partial class DeckMaker(OneQuestion one, DataQuestions data, Image
     private static double? Number(JsonNode? v) =>
         v is JsonValue jv && jv.GetValueKind() == JsonValueKind.Number && double.TryParse(jv.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null;
 
+    /// <summary>What a deck's calls are booked as (a new deck has no id until it is written).</summary>
+    private static readonly ModelSource Source = new ModelSource(SourceKind.Deck, (string?)null);
+
     /// <summary>A slide's picture from its prompt, by the picture model, as the person (their credit and limits); kept as their file.</summary>
     public async Task<(Guid? FileId, string? Problem)> PictureAsync(AppUser me, string prompt, CancellationToken ct)
     {
         IToolRun run;
         try
         {
-            run = await images.StartAsync(new ToolContext(me, me.Email!, new Conversation { UserId = me.Id, Title = "Deck" }), ct);
+            run = await images.StartAsync(new ToolContext(me, me.Email!, new Conversation { UserId = me.Id, Title = "Deck" }, Source), ct);
         }
         catch (McpException ex)
         {

@@ -16,11 +16,13 @@ using Microsoft.Extensions.Options;
 namespace Llm.Api.Gateway;
 
 /// <summary>Who a call is for, as the ledger books it: the person, where in the app it came from, its tag, chat and project.</summary>
+/// <param name="Source">What the model is used for: an agent, an automation, a review… Every call says it: there is no default, so a new feature that
+/// asks a model cannot be built without saying what it is.</param>
 /// <param name="Booked">Told the call's line once it is written for the ledger (an API key's tokens then count to its minute).</param>
 /// <param name="ProjectSource">How <paramref name="Project"/> was named: header (X-Arena-Project), metadata (metadata.project); else a tag.</param>
 /// <param name="Protocol">The API it was asked in: openai, anthropic, responses or completions.</param>
 /// <param name="Line">The request log's line for this call: the ledger's line takes its id, so the two are one request.</param>
-public sealed record GatewayCaller(string Person, string Surface = "chat", string? Tag = null, Guid? Conversation = null, Guid? Project = null, string? KeyHash = null,
+public sealed record GatewayCaller(string Person, ModelSource Source, string Surface = "chat", string? Tag = null, Guid? Conversation = null, Guid? Project = null, string? KeyHash = null,
     string? KeyAlias = null, Action<GatewayRequest>? Booked = null, string? ProjectSource = null, string Protocol = "openai", Guid? Line = null);
 
 /// <summary>
@@ -666,7 +668,8 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     {
         Id = caller.Line ?? Guid.CreateVersion7(), StartedAt = started, Surface = caller.Surface, Call = "chat", Protocol = caller.Protocol, CreditKind = caller.Surface is "api" or "studio" ? "api" : "chat",
         Person = caller.Person.Trim().ToLowerInvariant(),
-        KeyHash = caller.KeyHash, KeyAlias = caller.KeyAlias ?? Chat.ChatKey.Alias, Tag = caller.Tag, ConversationId = caller.Conversation, ProjectId = caller.Project,
+        KeyHash = caller.KeyHash, KeyAlias = caller.KeyAlias ?? Chat.ChatKey.Alias, Tag = caller.Tag,
+        SourceKind = caller.Source.Kind, SourceRef = caller.Source.Ref, SourceName = caller.Source.Name, ConversationId = caller.Conversation, ProjectId = caller.Project,
         ProjectSource = caller.Project is null ? null : caller.ProjectSource,
         Model = model, Deployment = d is null ? null : Uri.TryCreate(d.BaseUrl, UriKind.Absolute, out var u) ? u.Authority : d.BaseUrl,
         FallbackFrom = fallbackFrom, Attempts = attempts, Status = GatewayRequest.Done, HttpStatus = 200,
@@ -862,6 +865,19 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                 var emails = batch.Select(r => r.Person).OfType<string>().Distinct().Select(e => e.ToUpperInvariant()).ToList();
                 var people = await db.Users.AsNoTracking().Where(u => u.NormalizedEmail != null && emails.Contains(u.NormalizedEmail))
                     .Select(u => new { u.Id, u.NormalizedEmail }).ToDictionaryAsync(u => u.NormalizedEmail!, u => u.Id);
+                // A line that knows its person by their id alone (ModelGateway.Direct).
+                var ids = batch.Where(r => r.Person is null).Select(r => r.UserId).OfType<Guid>().Distinct().ToList();
+                if (ids.Count > 0)
+                {
+                    foreach (var u in await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.NormalizedEmail != null).Select(u => new { u.Id, u.Email, u.NormalizedEmail }).ToListAsync())
+                    {
+                        people[u.NormalizedEmail!] = u.Id;
+                        foreach (var r in batch.Where(r => r.Person is null && r.UserId == u.Id))
+                        {
+                            r.Person = u.Email!.ToLowerInvariant();
+                        }
+                    }
+                }
                 var tags = new List<(string?, string?)>();
                 var named = batch.Select(r => (r.ConversationId, r.ProjectId, r.ProjectSource)).ToList();
                 foreach (var r in batch)

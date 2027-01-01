@@ -140,7 +140,7 @@ public static class RequestLogReports
                 where, the model, how it ended, the question, the answer). The reader wants a report on this: "{ask}".
                 Write notes on what this part shows for that: facts with counts, who and when, short quotes as examples, what went wrong. At most 300 words.
                 Only what the lines say; no advice yet.{focusSaid}
-                """, body.Model, 900, "log-report", ct);
+                """, body.Model, 900, "log-report", new ModelSource(SourceKind.Other, name: "Request log report"), ct);
             if (noted.Problem is not null)
             {
                 await SendAsync(http.Response, new { type = "error", message = "The model could not read a part of the log. Choose another model, or fewer lines." }, ct);
@@ -159,7 +159,7 @@ public static class RequestLogReports
             The exact numbers of every request these filters match (tokens, models, cost, what the safeguards did) follow; use them, never other totals,
             and do not repeat their tables: they are put under your report as they are.
             {numbersMd}{focusSaid}
-            """, body.Model, 3000, "log-report", ct);
+            """, body.Model, 3000, "log-report", new ModelSource(SourceKind.Other, name: "Request log report"), ct);
         if (written.Problem is not null)
         {
             await SendAsync(http.Response, new { type = "error", message = "The model could not write the report. Choose another model." }, ct);

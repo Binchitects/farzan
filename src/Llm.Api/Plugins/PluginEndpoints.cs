@@ -496,7 +496,7 @@ public static class PluginEndpoints
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            var run = await choice.Tool.StartAsync(new ToolContext(me, me.Email ?? "", new Conversation { UserId = me.Id, Title = "Admin → Plugins" }), ct);
+            var run = await choice.Tool.StartAsync(new ToolContext(me, me.Email ?? "", new Conversation { UserId = me.Id, Title = "Admin → Plugins" }, new ModelSource(SourceKind.Tool, name: "Tried by an admin")), ct);
             return Results.Ok(new { ok = true, functions = run.Functions.Count, ms = clock.ElapsedMilliseconds });
         }
         catch (Exception ex) when (ex is Chat.McpException or HttpRequestException or TaskCanceledException or InvalidOperationException)

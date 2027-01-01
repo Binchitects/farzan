@@ -39,13 +39,14 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     public Task Finished(Guid job) => _running.TryGetValue(job, out var t) ? t : Task.CompletedTask;
 
     /// <param name="line">A key's job's line in the request log, held open while it runs.</param>
-    public void Go(Guid job, Painted? painted = null, Gateway.RequestLogWriter.Line? line = null)
+    /// <param name="source">What a key's caller said the job is for.</param>
+    public void Go(Guid job, Painted? painted = null, Gateway.RequestLogWriter.Line? line = null, ModelSource? source = null)
     {
         _running[job] = Task.Run(async () =>
         {
             try
             {
-                await RunAsync(job, painted, line, CancellationToken.None);
+                await RunAsync(job, painted, line, source, CancellationToken.None);
             }
             catch (Exception ex)
             {
@@ -65,7 +66,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
     /// <summary>The options a job was given (its JSON), read leniently.</summary>
     private static double? Number(JsonNode? o, string key) => o?[key] is JsonValue v && v.TryGetValue<double>(out var d) ? d : null;
 
-    private async Task RunAsync(Guid id, Painted? painted, Gateway.RequestLogWriter.Line? line, CancellationToken ct)
+    private async Task RunAsync(Guid id, Painted? painted, Gateway.RequestLogWriter.Line? line, ModelSource? source, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
@@ -75,6 +76,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         var started = clock.GetUtcNow();
         var api = job.Surface == MediaJob.Api;
         line?.Running();
+        job.Source = source;
         // The id its ledger line and its log line share.
         job.LineId ??= Guid.CreateVersion7();
         try
@@ -136,7 +138,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
 
     /// <summary>A key's failed job has its line in the ledger too, as a failed media request does.</summary>
     private static void Unmade(IServiceProvider sp, AppUser me, MediaJob job) =>
-        sp.GetRequiredService<Gateway.ModelGateway>().Failed(new(me.Email ?? "", MediaJob.Api, KeyHash: job.KeyHash, KeyAlias: job.KeyAlias, Line: job.LineId), job.Model ?? "",
+        sp.GetRequiredService<Gateway.ModelGateway>().Failed(new(me.Email ?? "", SourceOf(job), MediaJob.Api, KeyHash: job.KeyHash, KeyAlias: job.KeyAlias, Line: job.LineId), job.Model ?? "",
             job.Action is MediaJob.Move ? "video" : job.Action is MediaJob.Music ? "music" : "image", job.Error ?? "It could not be made.");
 
     /// <summary>A key's job's end in the request log: what it made, or why not.</summary>
@@ -474,15 +476,18 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         if (video)
         {
             var secs = results[0].Seconds ?? 0;
-            await spendLog.BookVideoAsync(me.Email ?? "", model.Name, secs, (model.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * (decimal)secs, began, DateTimeOffset.UtcNow, ct, BookerOf(job));
+            await spendLog.BookVideoAsync(me.Email ?? "", model.Name, secs, (model.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * (decimal)secs, began, DateTimeOffset.UtcNow, SourceOf(job), ct, BookerOf(job));
         }
         else
         {
-            await spendLog.BookPicturesAsync(me.Email ?? "", model.Name, results.Count, (model.Row.UnitPrice ?? prices.Defaults.PerImage) * results.Count, began, DateTimeOffset.UtcNow, ct,
+            await spendLog.BookPicturesAsync(me.Email ?? "", model.Name, results.Count, (model.Row.UnitPrice ?? prices.Defaults.PerImage) * results.Count, began, DateTimeOffset.UtcNow, SourceOf(job), ct,
                 BookerOf(job));
         }
         return items;
     }
+
+    /// <summary>What the job is in the ledger: what its key's caller said of it, else the studio's work.</summary>
+    internal static ModelSource SourceOf(MediaJob job) => job.Source ?? new ModelSource(SourceKind.Media, job.Id);
 
     /// <summary>Whose call it is in the ledger: a key's job's, with its line in the request log; else the chat's.</summary>
     private static Gateway.Booker BookerOf(MediaJob job) => job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, job.LineId)
@@ -602,7 +607,7 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
             var drawing = prompt;
             var logged = await sp.GetRequiredService<Gateway.RequestLogWriter>()
                 .RecordMediaAsync(me.Email, me.Id, painter.Name, drawing, drawn, "image/png", job.Surface == MediaJob.Api ? job.KeyHash : null);
-            await sp.GetRequiredService<Gateway.SpendLog>().BookPicturesAsync(me.Email ?? "", painter.Name, 1, each, at, DateTimeOffset.UtcNow, ct,
+            await sp.GetRequiredService<Gateway.SpendLog>().BookPicturesAsync(me.Email ?? "", painter.Name, 1, each, at, DateTimeOffset.UtcNow, SourceOf(job), ct,
                 job.Surface == MediaJob.Api ? new(MediaJob.Api, job.KeyHash, job.KeyAlias, logged.Line) : logged);
             var kept = JsonNode.Parse(job.Options)!.AsObject();
             kept["drawnCost"] = each;
@@ -711,16 +716,16 @@ public sealed partial class MediaJobs(IServiceScopeFactory scopes, TimeProvider 
         switch (job.Action)
         {
             case MediaJob.Cutout:
-                await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, ct, BookerOf(job));
+                await spendLog.BookPicturesAsync(me.Email ?? "", model, 1, prices.Images(1), began, now, SourceOf(job), ct, BookerOf(job));
                 break;
             case MediaJob.Model3d or MediaJob.Refine3d:
-                await spendLog.Book3dAsync(me.Email ?? "", model, shaper is null ? prices.Defaults.Per3dModel : Llm.Api.Models.Models3d.PriceOf(shaper, prices.Defaults), began, now, ct, BookerOf(job));
+                await spendLog.Book3dAsync(me.Email ?? "", model, shaper is null ? prices.Defaults.Per3dModel : Llm.Api.Models.Models3d.PriceOf(shaper, prices.Defaults), began, now, SourceOf(job), ct, BookerOf(job));
                 break;
             case MediaJob.Speak:
-                await spendLog.BookSoundAsync(call, me.Email ?? "", model, prompt.Length, prices.Speech(prompt.Length), began, now, ct, BookerOf(job));
+                await spendLog.BookSoundAsync(call, me.Email ?? "", model, prompt.Length, prices.Speech(prompt.Length), began, now, SourceOf(job), ct, BookerOf(job));
                 break;
             default:
-                await spendLog.BookSoundAsync(call, me.Email ?? "", model, seconds ?? 0, prices.Defaults.PerMusicMinute * (decimal)(seconds ?? 0) / 60m, began, now, ct, BookerOf(job));
+                await spendLog.BookSoundAsync(call, me.Email ?? "", model, seconds ?? 0, prices.Defaults.PerMusicMinute * (decimal)(seconds ?? 0) / 60m, began, now, SourceOf(job), ct, BookerOf(job));
                 break;
         }
         return [item];

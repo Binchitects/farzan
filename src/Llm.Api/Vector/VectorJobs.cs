@@ -42,24 +42,24 @@ public static partial class VectorJobs
                 var style = Text(options, "style") ?? "flat";
                 var draw = sp.GetRequiredService<SvgDraw>();
                 await phase("Planning the picture");
-                var (scene, motion) = await draw.SplitAsync(me, job.Prompt ?? "", ct);
+                var (scene, motion) = await draw.SplitAsync(me, job.Prompt ?? "", MediaJobs.SourceOf(job), ct);
                 SafeSvg svg;
                 string? model = null;
                 if (style == "diagram")
                 {
                     // Laid out by the model (its things, icons, places, arrows), drawn here clean and alike.
                     await phase("Laying out the diagram");
-                    var (layout, why) = await sp.GetRequiredService<SvgDiagram>().LayOutAsync(me, scene, motion, ct);
+                    var (layout, why) = await sp.GetRequiredService<SvgDiagram>().LayOutAsync(me, scene, motion, MediaJobs.SourceOf(job), ct);
                     svg = layout is not null ? SvgSafe.Clean(SvgDiagram.Render(layout, w, h)) : throw new VectorRefusedException(why ?? "Nothing was laid out.");
                 }
                 else
                 {
-                    var (drawn, problem) = await draw.DrawAsync(me, scene, style, w, h, phase, ct);
+                    var (drawn, problem) = await draw.DrawAsync(me, scene, style, w, h, phase, MediaJobs.SourceOf(job), ct);
                     (svg, model) = drawn is not null ? (drawn.Svg, drawn.Model) : throw new VectorRefusedException(problem ?? "Nothing was drawn.");
                 }
                 await phase("Keeping it");
                 var made = await store.AddAsync(me, svg, MediaJob.Draw, job.Prompt, "drawn", style, null, model, ct);
-                await AnimateAsync(sp, db, me, made, motion, Text(options, "animate"), phase, ct);
+                await AnimateAsync(sp, db, me, made, motion, Text(options, "animate"), phase, MediaJobs.SourceOf(job), ct);
                 return [made];
             }
             case MediaJob.Trace:
@@ -70,7 +70,7 @@ public static partial class VectorJobs
                 var draw = sp.GetRequiredService<SvgDraw>();
                 if (job.Action == MediaJob.Reshape)
                 {
-                    var (drawn, problem) = await draw.ChangeAsync(me, vector.Still, job.Prompt ?? "", phase, ct);
+                    var (drawn, problem) = await draw.ChangeAsync(me, vector.Still, job.Prompt ?? "", phase, MediaJobs.SourceOf(job), ct);
                     if (drawn is null)
                     {
                         throw new VectorRefusedException(problem ?? "Nothing was changed.");
@@ -87,7 +87,7 @@ public static partial class VectorJobs
                 }
                 else
                 {
-                    var (motions, _, problem) = await draw.AnimateAsync(me, vector.Still, VectorStore.MotionsOf(vector.Motions), job.Prompt ?? "", phase, ct);
+                    var (motions, _, problem) = await draw.AnimateAsync(me, vector.Still, VectorStore.MotionsOf(vector.Motions), job.Prompt ?? "", phase, MediaJobs.SourceOf(job), ct);
                     if (motions is null)
                     {
                         throw new VectorRefusedException(problem ?? "No motions came.");
@@ -133,20 +133,20 @@ public static partial class VectorJobs
         {
             // What is seen is drawn (the motion is not the picture model's to draw: it would draw a clock for "a file being sent").
             await phase("Planning the picture");
-            (scene, motion) = await sp.GetRequiredService<SvgDraw>().SplitAsync(me, job.Prompt ?? "", ct);
+            (scene, motion) = await sp.GetRequiredService<SvgDraw>().SplitAsync(me, job.Prompt ?? "", MediaJobs.SourceOf(job), ct);
             var log = sp.GetRequiredService<ILogger<SvgDraw>>();
             Planned(log, scene, motion);
             (source, picture) = await FlatPictureAsync(sp, db, job, me, scene, phase, ct);
             type = "image/png";
         }
-        var (things, maps) = await ThingsAsync(sp, me, scene ?? source?.Prompt, picture, phase, ct);
+        var (things, maps) = await ThingsAsync(sp, me, scene ?? source?.Prompt, picture, phase, MediaJobs.SourceOf(job), ct);
         await phase("Tracing it into shapes");
         var svg = SvgSafe.Clean(await sp.GetRequiredService<VectorSandbox>().TraceAsync(picture, type, style, things, maps, ct));
         await phase("Keeping it");
         // Named by what it shows: a picture's own words (the words given with it say how it moves), else the words it was drawn from.
         var named = job.SourceId is not null ? source?.Prompt ?? job.Prompt : job.Prompt;
         var made = await sp.GetRequiredService<VectorStore>().AddAsync(me, svg, MediaJob.Trace, named, "traced", style.Name, source?.Id, null, ct);
-        await AnimateAsync(sp, db, me, made, motion, Text(options, "animate"), phase, ct);
+        await AnimateAsync(sp, db, me, made, motion, Text(options, "animate"), phase, MediaJobs.SourceOf(job), ct);
         return [made];
     }
 
@@ -159,7 +159,7 @@ public static partial class VectorJobs
     /// "never". A plan that cannot be made leaves it still: the drawing is not lost for its motions.
     /// </summary>
     private static async Task AnimateAsync(IServiceProvider sp, AppDbContext db, AppUser me, MediaItem item, string? motion, string? mode, Func<string, Task> phase,
-        CancellationToken ct)
+        ModelSource source, CancellationToken ct)
     {
         var request = motion is { Length: > 0 } ? motion : (mode ?? "always") == "always" ? Alive : null;
         if (mode == "never" || request is null)
@@ -167,7 +167,7 @@ public static partial class VectorJobs
             return;
         }
         var vector = await db.MediaVectors.SingleAsync(v => v.ItemId == item.Id, ct);
-        var (motions, _, _) = await sp.GetRequiredService<SvgDraw>().AnimateAsync(me, vector.Still, [], request, phase, ct);
+        var (motions, _, _) = await sp.GetRequiredService<SvgDraw>().AnimateAsync(me, vector.Still, [], request, phase, source, ct);
         if (motions is { Count: > 0 })
         {
             await phase("Keeping it");
@@ -181,7 +181,7 @@ public static partial class VectorJobs
     /// drawing is then made of parts by its islands of shapes).
     /// </summary>
     private static async Task<(IReadOnlyList<Thing> Things, IReadOnlyList<byte[]> Maps)> ThingsAsync(IServiceProvider sp, AppUser me, string? words, byte[] picture,
-        Func<string, Task> phase, CancellationToken ct)
+        Func<string, Task> phase, ModelSource source, CancellationToken ct)
     {
         var studio = sp.GetRequiredService<StudioServer>();
         var log = sp.GetRequiredService<ILogger<SvgDraw>>();
@@ -190,7 +190,7 @@ public static partial class VectorJobs
             return ([], []);
         }
         await phase("Finding its parts");
-        var things = await sp.GetRequiredService<SvgDraw>().ThingsAsync(me, words, ct);
+        var things = await sp.GetRequiredService<SvgDraw>().ThingsAsync(me, words, source, ct);
         if (things.Count == 0)
         {
             return ([], []);
@@ -254,7 +254,7 @@ public static partial class VectorJobs
         var png = (await sp.GetRequiredService<SdServer>().PicturesAsync(model, $"{seen.Text ?? scene}, {FlatStyle}", 1024, 1024, 1, ct))[0];
         media.Touch(model.Name);
         var prices = sp.GetRequiredService<Gateway.PriceBook>();
-        await sp.GetRequiredService<Gateway.SpendLog>().BookPicturesAsync(me.Email ?? "", model.Name, 1, model.Row.UnitPrice ?? prices.Defaults.PerImage, began, DateTimeOffset.UtcNow, ct,
+        await sp.GetRequiredService<Gateway.SpendLog>().BookPicturesAsync(me.Email ?? "", model.Name, 1, model.Row.UnitPrice ?? prices.Defaults.PerImage, began, DateTimeOffset.UtcNow, MediaJobs.SourceOf(job), ct,
             by: await sp.GetRequiredService<Gateway.RequestLogWriter>().RecordMediaAsync(me.Email, me.Id, model.Name, seen.Text ?? scene, png, "image/png"));
         var file = new ChatAttachment
         {

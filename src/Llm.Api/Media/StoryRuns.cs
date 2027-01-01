@@ -124,6 +124,8 @@ public sealed partial class StoryRuns(IServiceScopeFactory scopes, TimeProvider 
     private static async Task<byte[]> FileAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         await db.ChatAttachments.AsNoTracking().Where(a => a.Id == id).Select(a => a.Data).SingleOrDefaultAsync(ct) ?? throw new Refused("A file made for the video is gone: make the video again.");
 
+    private static ModelSource SourceOf(MediaStory story) => new(SourceKind.Media, story.Id, "Story");
+
     private static async Task MakeAsync(IServiceProvider sp, AppDbContext db, MediaStory story, AppUser me, CancellationToken ct)
     {
         var shots = StoryModel.Read(story.Shots);
@@ -180,7 +182,7 @@ public sealed partial class StoryRuns(IServiceScopeFactory scopes, TimeProvider 
                 media.Touch(picture.Name);
                 shots[i] = shot with { Picture = await KeepAsync(db, me, $"shot-{i + 1}.png", "image/png", "image", "picture", png, null, ct) };
                 await PhaseAsync(db, story, $"Drew shot {i + 1}", shots);
-                await spendLog.BookPicturesAsync(me.Email ?? "", picture.Name, 1, picture.Row.UnitPrice ?? prices.Defaults.PerImage, began, DateTimeOffset.UtcNow, ct,
+                await spendLog.BookPicturesAsync(me.Email ?? "", picture.Name, 1, picture.Row.UnitPrice ?? prices.Defaults.PerImage, began, DateTimeOffset.UtcNow, SourceOf(story), ct,
                     by: await log.RecordMediaAsync(me.Email, me.Id, picture.Name, shot.Visual, png, "image/png"));
             }
         }
@@ -212,7 +214,7 @@ public sealed partial class StoryRuns(IServiceScopeFactory scopes, TimeProvider 
                 media.Touch(video.Name);
                 shots[i] = shots[i] with { Clip = await KeepAsync(db, me, $"shot-{i + 1}{(type == "video/webm" ? ".webm" : ".avi")}", type, "video", "video", clip, seconds, ct) };
                 await PhaseAsync(db, story, $"Shot {i + 1} moves", shots);
-                await spendLog.BookVideoAsync(me.Email ?? "", video.Name, seconds, (video.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * seconds, began, DateTimeOffset.UtcNow, ct,
+                await spendLog.BookVideoAsync(me.Email ?? "", video.Name, seconds, (video.Row.UnitPrice ?? prices.Defaults.PerVideoSecond) * seconds, began, DateTimeOffset.UtcNow, SourceOf(story), ct,
                     by: await log.RecordMediaAsync(me.Email, me.Id, video.Name, shot.Visual, clip, type));
             }
         }
@@ -242,7 +244,7 @@ public sealed partial class StoryRuns(IServiceScopeFactory scopes, TimeProvider 
                     shots[i] = shots[i] with { Speech = await KeepAsync(db, me, $"shot-{i + 1}.mp3", "audio/mpeg", "audio", "speech", mp3, said, ct) };
                     await PhaseAsync(db, story, $"Narrated shot {i + 1}", shots);
                     await spendLog.BookSoundAsync(Gateway.SpendLog.SpeechCall, me.Email ?? "", StudioServer.VoiceModel, shot.Narration.Length, prices.Speech(shot.Narration.Length),
-                        began, DateTimeOffset.UtcNow, ct, by: await log.RecordMediaAsync(me.Email, me.Id, StudioServer.VoiceModel, shot.Narration, mp3, "audio/mpeg"));
+                        began, DateTimeOffset.UtcNow, SourceOf(story), ct, by: await log.RecordMediaAsync(me.Email, me.Id, StudioServer.VoiceModel, shot.Narration, mp3, "audio/mpeg"));
                 }
             }
             else
@@ -256,7 +258,7 @@ public sealed partial class StoryRuns(IServiceScopeFactory scopes, TimeProvider 
                         throw new Refused("There is no text to speech model for the narration (the audio module).");
                     }
                     await PhaseAsync(db, story, $"Narrating shot {i + 1} of {shots.Count}");
-                    var mp3 = await gateway.SpeakAsync(voice.Model, shot.Narration, voice.Name, me.Email ?? "", ct, speech.Speed);
+                    var mp3 = await gateway.SpeakAsync(voice.Model, shot.Narration, voice.Name, me.Email ?? "", SourceOf(story), ct, speech.Speed);
                     shots[i] = shots[i] with { Speech = await KeepAsync(db, me, $"shot-{i + 1}.mp3", "audio/mpeg", "audio", "speech", mp3, null, ct) };
                     await PhaseAsync(db, story, $"Narrated shot {i + 1}", shots);
                 }
@@ -294,7 +296,7 @@ public sealed partial class StoryRuns(IServiceScopeFactory scopes, TimeProvider 
                 story.MusicMadeFor = madeFor;
                 await db.SaveChangesAsync(ct);
                 await spendLog.BookSoundAsync(Gateway.SpendLog.MusicCall, me.Email ?? "", StudioServer.MusicModel, seconds, prices.Defaults.PerMusicMinute * (decimal)seconds / 60m,
-                    began, DateTimeOffset.UtcNow, ct, by: await log.RecordMediaAsync(me.Email, me.Id, StudioServer.MusicModel, tune, music, "audio/mpeg"));
+                    began, DateTimeOffset.UtcNow, SourceOf(story), ct, by: await log.RecordMediaAsync(me.Email, me.Id, StudioServer.MusicModel, tune, music, "audio/mpeg"));
             }
         }
 
