@@ -113,7 +113,7 @@ jobs:
           # Room for the app's pool (100 by default, as many as the server's default): the browser tests on two cores held
           # them all at once and one request got "too many clients", logged as an error.
           docker run -d --name postgres --network e2e -e POSTGRES_USER=app -e POSTGRES_PASSWORD=ci \
-            --health-cmd "pg_isready -U app" --health-interval 2s pgvector/pgvector:0.8.7-pg16-bookworm \
+            --health-cmd "pg_isready -U app" --health-interval 2s pgvector/pgvector:1.0.0-pg16-bookworm \
             -c max_connections=200
           until [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ]; do sleep 1; done
           # The plugin runtime, as compose runs it (no network; the app reaches it by a socket on a shared volume): the
@@ -132,7 +132,7 @@ jobs:
             --security-opt no-new-privileges:true llm-web:ci
           docker run -d --name traefik --network e2e -p 8443:8443 -v "$PWD/certs:/certs:ro" \
             -v "$PWD/src/web/ci/traefik.yml:/etc/traefik/traefik.yml:ro" \
-            -v "$PWD/src/web/ci/routes.yml:/etc/traefik/routes.yml:ro" traefik:v3.8.2
+            -v "$PWD/src/web/ci/routes.yml:/etc/traefik/routes.yml:ro" traefik:v3.8.3
           for i in $(seq 1 60); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && \
             [ "$(docker inspect -f '{{.State.Health.Status}}' web)" = healthy ] && \

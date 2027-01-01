@@ -1,6 +1,6 @@
 {
   "kind": "sdcpp",
-  "version": "master-1202",
+  "version": "master-1352",
   "flags": [
     {
       "name": "--allow-download-dir",
@@ -56,6 +56,17 @@
       "env": null,
       "group": "Context Options",
       "help": "flash-attention K/V scale override (float, default: 0 = model default, 1 = no scaling); applies when flash attention is selected"
+    },
+    {
+      "name": "--attn-type",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": "auto",
+      "env": null,
+      "group": "Context Options",
+      "help": "auto|flash|sage|sage1|sage2|sage2++|sage3|int8|sol|spark|off (i8 is an alias of int8) or module assignments , e.g. auto,diffusion=sol,te=off. All sage modes, int8, sol, and spark are diffusion-only and use flash attention for unsupported layers. Repeated options and their aliases merge in order"
     },
     {
       "name": "--audio",
@@ -420,7 +431,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "deprecated; use --flash-attn off,diffusion=on"
+      "help": "deprecated; use --attn-type off,diffusion=flash"
     },
     {
       "name": "--diffusion-model",
@@ -453,18 +464,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "disable asynchronous next-segment weight prefetch (defaults to false)"
-    },
-    {
-      "name": "--disable-segmented-compute",
-      "aliases": [],
-      "value": null,
-      "kind": "switch",
-      "choices": [],
-      "default": null,
-      "env": null,
-      "group": "Context Options",
-      "help": "force monolithic graph execution even when automatic graph cutting is needed (defaults to false)"
+      "help": "disable asynchronous weight prefetch (defaults to false)"
     },
     {
       "name": "--download-threads",
@@ -475,7 +475,7 @@
       "default": "8, range: 1-256",
       "env": null,
       "group": "Svr Options",
-      "help": "maximum concurrent DGL transfers"
+      "help": "connections per DGL download file"
     },
     {
       "name": "--eager-load",
@@ -486,7 +486,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "read params at model-load time into the highest residency location with free capacity instead of on first use (defaults to false)"
+      "help": "read weights at model load as capacity allows; sd-server loads the startup model before listening (defaults to false)"
     },
     {
       "name": "--embd-dir",
@@ -541,7 +541,7 @@
       "default": null,
       "env": null,
       "group": "Default Generation Options",
-      "help": "extra sampler/scheduler/guidance args, key=value list. CFG supports guidance_schedule; APG supports apg_eta, apg_momentum, apg_norm_threshold, apg_norm_threshold_smoothing; lcm supports noise_clip_std, noise_scale_start, noise_scale_end; flux supports base_shift, max_shift; ltx2 supports max_shift, base_shift, stretch, terminal; euler_ge supports gamma; beta scheduler supports alpha, beta; logit_normal supports mu, std, logsnr_min, logsnr_max, resolution_aware; llada_image supports uniform; lms supports lms_max_order, lms_shift, lms_divisions; noise-injecting samplers support noise_sampler with value iid (default except for dpm++2m_sde_bt) or brownian_tree; brownian_tree_rng supports cpu (default), cuda, std_default or sampler_rng"
+      "help": "extra sampler/scheduler/guidance args, key=value list. CFG supports guidance_schedule; APG supports apg_eta, apg_momentum, apg_norm_threshold, apg_norm_threshold_smoothing; lcm supports noise_clip_std, noise_scale_start, noise_scale_end; flux supports base_shift, max_shift; ltx2 supports max_shift, base_shift, stretch, terminal; euler_ge supports gamma; beta scheduler supports alpha, beta; logit_normal supports mu, std, logsnr_min, logsnr_max, resolution_aware; llada_image supports uniform; image-to-image supports strength_as_noise_level and force_first_sigma; lms supports lms_max_order, lms_shift, lms_divisions; noise-injecting samplers support noise_sampler with value iid (default except for dpm++2m_sde_bt) or brownian_tree; brownian_tree_rng supports cpu (default), cuda, std_default or sampler_rng"
     },
     {
       "name": "--extra-tiling-args",
@@ -563,7 +563,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "deprecated; use --flash-attn on"
+      "help": "deprecated; use --attn-type flash"
     },
     {
       "name": "--flash-attn",
@@ -571,10 +571,10 @@
       "value": null,
       "kind": "switch",
       "choices": [],
-      "default": "auto",
+      "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "on|off|auto or module assignments , e.g. auto,te=off,vae=on. Last repeated option wins"
+      "help": "alias of --attn-type with on mapped to flash: on|off|auto or module assignments, e.g. auto,te=off,vae=on"
     },
     {
       "name": "--flow-shift",
@@ -833,7 +833,7 @@
       "default": "127.0.0.1",
       "env": null,
       "group": "Svr Options",
-      "help": "server listen ip"
+      "help": "server listen ip, or a unix socket path ending in .sock"
     },
     {
       "name": "--listen-port",
@@ -841,10 +841,10 @@
       "value": "<int>",
       "kind": "int",
       "choices": [],
-      "default": "1234",
+      "default": "8368",
       "env": null,
       "group": "Svr Options",
-      "help": "server listen port"
+      "help": "server listen port, ignored for unix sockets"
     },
     {
       "name": "--llm",
@@ -888,7 +888,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "Select auto (default), immediately, or at_runtime for LoRA application. Auto merges unquantized weights on the compute backend when row splitting is off. It applies LoRA at runtime for quantized, offloaded, or row-split weights."
+      "help": "Select auto (default), merge (merge into model weights), or forward (apply in the forward graph). Auto selects merge for unquantized and INT8 tensorwise weights on the compute backend or in CPU RAM, unless row splitting is active. It selects forward otherwise. The deprecated aliases immediately (merge) and at_runtime (forward) still work and will be removed in a future release."
     },
     {
       "name": "--lora-model-dir",
@@ -911,6 +911,17 @@
       "env": null,
       "group": "Default Generation Options",
       "help": "path to the mask image"
+    },
+    {
+      "name": "--max-generation-pixels",
+      "aliases": [],
+      "value": "<int>",
+      "kind": "int",
+      "choices": [],
+      "default": "33554432",
+      "env": null,
+      "group": "Svr Options",
+      "help": "maximum requested pixels per image or video frame, including hires"
     },
     {
       "name": "--max-pending-jobs",
@@ -1215,7 +1226,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "use native CUDA SageAttention in the diffusion model, with flash/default attention fallback"
+      "help": "alias of --attn-type diffusion=sage: CUDA, HIP or Vulkan SageAttention in the diffusion model, with flash attention fallback"
     },
     {
       "name": "--sampler-rng",
@@ -1286,6 +1297,17 @@
       "help": "RNG seed ; a negative value requests a random seed"
     },
     {
+      "name": "--segmented-compute",
+      "aliases": [],
+      "value": "<string>",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": null,
+      "group": "Context Options",
+      "help": "segmented graph execution: auto (default, memory-based selection), on (force segmented execution when supported), or off (monolithic execution)"
+    },
+    {
       "name": "--serve-html-path",
       "aliases": [],
       "value": "<string>",
@@ -1316,7 +1338,7 @@
       "default": null,
       "env": null,
       "group": "Context Options",
-      "help": "weight distribution for modules assigned multiple devices (--backend \"diffusion=cuda0&cuda1\"): layer (whole transformer blocks per device, default) or row (matmul rows split across devices, CUDA only). Accepts a single mode or per-module assignments, e.g. row or diffusion=row,te=layer"
+      "help": "weight distribution for modules assigned multiple devices (--backend \"diffusion=cuda0&cuda1\"): layer (whole transformer blocks per device, default) or row (matmul rows split across devices). Row requires GGML split-buffer support. With bundled or current upstream GGML, CUDA falls back to layer. Accepts a single mode or per-module assignments, e.g. row or diffusion=row,te=layer"
     },
     {
       "name": "--steps",

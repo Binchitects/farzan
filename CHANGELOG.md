@@ -40,6 +40,12 @@ Sections used:
 - A chat deleted while its engine was being watched no longer fails the watcher; an unwritable engine folder is a warning, with or without an engine.
 - A test of a vLLM model leaving its engines list at closing no longer depends on the supervisor having ticked.
 
+### :arrow_up: Deps updates
+- **Engines**: llama.cpp b13880 (CUDA; the ROCm image stays b13409), stable-diffusion.cpp master-1352, Basalt 0.12.0 (its server run on its mock engine; no Blackwell GPU was at hand), and vLLM's options and parsers in the model form as 0.36.0 has them.
+- stable-diffusion.cpp no longer has `--disable-segmented-compute`: a picture or video model with it among its extra options does not start. Use `--segmented-compute off`.
+- **Images**: Traefik v3.8.3, Node 26.15.1 (web, Core Intel, plugins), pgvector 1.0.0 on PostgreSQL 16, Valkey 9.2.2 and SearXNG 2027.1.1 (both now pinned to a fixed tag), and the chart's Prometheus v3.17.0 as Compose's. The scanners' gitleaks is built with newer Go libraries.
+- Ollama builds again without `OLLAMA_VERSION` set: Compose's default (0.40.21) was not the release its checksums are for (0.40.23).
+
 ### :warning: Weakened controls
 - **IAM-06** (API keys are personal, revocable and checked): an agentic run's temporary key works when the person's API access is off and ignores the key's address list. It works only from the app's own machine, for one model and budget, and is revoked when the run ends.
 - **Evidence** (request review and eDiscovery exports): memory-tool arguments and results are no longer in a reviewer's view or an admin's export; they are marked as left out. This keeps people's private memories private and makes that evidence less complete.

@@ -18,7 +18,7 @@
 
 # The images' own (tools/image-scan.py, Trivy over each image the bundle carries): a critical one with no fix to apply.
 - id: CVE-2025-68121
-  package: "image:pgvector/pgvector:0.8.7-pg16-bookworm gosu (Go stdlib 1.24.6)"
+  package: "image:pgvector/pgvector:1.0.0-pg16-bookworm gosu (Go stdlib 1.24.6)"
   reason: "crypto/tls session resumption: gosu only drops root to postgres once as the container starts and opens no TLS connection; gosu 1.19 is the newest, built with this Go"
   until: 2027-02-28
 - id: CVE-2025-7458
@@ -26,7 +26,7 @@
   reason: "SQLite's integer overflow in its KeyInfo handling, reached only by SQL an attacker writes: Postgres does not use SQLite, and where Python's sqlite3 does (the scanners, the sandbox) it runs only the image's own statements or the person's own code in their own sandbox; Debian has no fixed package for bookworm"
   until: 2027-02-28
 - id: CVE-2026-6653
-  package: "image:pgvector/pgvector:0.8.7-pg16-bookworm deb:libxml2"
+  package: "image:pgvector/pgvector:1.0.0-pg16-bookworm deb:libxml2"
   reason: "a denial of service on crafted XML: the app sends no XML to Postgres's xml functions and no one else reaches the database; Debian has no fixed package for bookworm yet"
   until: 2027-02-28
 - id: CVE-2023-45853

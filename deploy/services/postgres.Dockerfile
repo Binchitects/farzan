@@ -7,7 +7,7 @@
 #   docker compose -f docker-compose.yml -f pitr.yml build postgres   # approve first: Debian's packages
 #
 # Built from the pgvector image already on the host; pgBackRest comes from the distribution's packages.
-ARG POSTGRES_IMAGE=pgvector/pgvector:0.8.7-pg16-bookworm
+ARG POSTGRES_IMAGE=pgvector/pgvector:1.0.0-pg16-bookworm
 FROM ${POSTGRES_IMAGE}
 # Whose image this is, and under which licences (LICENSING.md; tools/licence-check.py keeps it).
 LABEL org.opencontainers.image.licenses="(AGPL-3.0-only OR LicenseRef-Farzan-Commercial) AND PostgreSQL" \
@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.licenses="(AGPL-3.0-only OR LicenseRef-Farzan-Com
       org.opencontainers.image.source="https://github.com/Binchitects/farzan"
 
 # Bumped when Debian ships fixes (the layer below is cached otherwise, and holds the packages of the day it was first built).
-ARG REFRESHED=2026-12-16
+ARG REFRESHED=2027-01-01
 RUN : "refreshed ${REFRESHED}" \
  && apt-get update \
  && apt-get upgrade -y \

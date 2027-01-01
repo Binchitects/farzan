@@ -13,7 +13,7 @@ out="${2:-$here/evals/knowledge-retrieval-results.json}"
 embed_ip="${KNOWLEDGE_EVAL_EMBED_IP:-$(docker inspect embed --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')}"
 pg="knowledge-eval-pg-$$"
 trap 'docker rm -f "$pg" >/dev/null 2>&1 || true' EXIT
-docker run -d --name "$pg" -e POSTGRES_PASSWORD=eval -p 127.0.0.1::5432 pgvector/pgvector:0.8.7-pg16-bookworm >/dev/null
+docker run -d --name "$pg" -e POSTGRES_PASSWORD=eval -p 127.0.0.1::5432 pgvector/pgvector:1.0.0-pg16-bookworm >/dev/null
 port="$(docker port "$pg" 5432/tcp | head -1 | sed 's/.*://')"
 for _ in $(seq 60); do docker exec "$pg" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
 sleep 2

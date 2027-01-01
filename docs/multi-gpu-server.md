@@ -386,8 +386,8 @@ PyPI (option 2 below, `services/vllm-pypi.Dockerfile`). The registry probe (`/v2
 | LMCache | `pip install lmcache==0.5.6` into the same image (Docker Hub `lmcache/vllm-openai` blocked) | about 0.2–0.5 GB | Must match the torch/vLLM ABI; build and smoke-test together. |
 | SGLang (optional, later) | `pip install "sglang[all]"` (Docker Hub `lmsysorg/sglang` blocked) | about 5–8 GB | Not in the first phase. |
 | DCGM exporter | `nvcr.io/nvidia/k8s/dcgm-exporter:<pinned>` | about 0.5–1 GB | Replaces or joins `nvidia_gpu_exporter`. |
-| Valkey/Redis | `public.ecr.aws/valkey/valkey:9.2-alpine` (Valkey's own registry on ECR; the Docker-library mirror has none) | about 15–40 MB | For the optional LMCache remote tier. |
-| pgBackRest | apt inside a Postgres image FROM `pgvector/pgvector:0.8.7-pg16-bookworm` (cached) | about 50 MB | Compose PITR. |
+| Valkey/Redis | `public.ecr.aws/valkey/valkey:9.2.2-alpine` (Valkey's own registry on ECR; the Docker-library mirror has none) | about 15–40 MB | For the optional LMCache remote tier. |
+| pgBackRest | apt inside a Postgres image FROM `pgvector/pgvector:1.0.0-pg16-bookworm` (cached) | about 50 MB | Compose PITR. |
 | Kubernetes later | GPU Operator (nvcr.io), CloudNativePG `ghcr.io/cloudnative-pg/*`, llm-d images (ghcr/quay, verify), KEDA (ghcr) | about 1–3 GB together | Only when going multi-server. |
 | NCCL tests (bring-up) | build `nccl-tests` from GitHub source in the vLLM image | small | For `all_reduce_perf`. |
 

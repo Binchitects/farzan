@@ -14,5 +14,5 @@ services:
       context: ./services
       dockerfile: basalt.Dockerfile
       args:
-        BASALT_VERSION: ${BASALT_VERSION:-0.11.0}
+        BASALT_VERSION: ${BASALT_VERSION:-0.12.0}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-}
