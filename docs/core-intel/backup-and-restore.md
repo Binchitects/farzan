@@ -13,7 +13,6 @@ is the whole procedure.
 | `config.yaml` | from memory, badly | **yes** |
 | Knowledge packs | yes, with the embedder + sources + an hour | **yes** |
 | `mirrors/`, `trees/` | yes, from GitLab | **no** |
-| `temporary/` (copies for the code reviews running now) | yes, by running them again | **no** |
 
 `audit` records what the assistant showed which developer. No rebuild recovers
 it, and it is the one table you would be asked for after an incident.

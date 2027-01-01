@@ -6,6 +6,7 @@ using CoreIntel.Access;
 using CoreIntel.CodeHosts;
 using CoreIntel.Indexing;
 using CoreIntel.Server;
+using CoreIntel.Store;
 
 namespace CoreIntel.Tests;
 
@@ -17,7 +18,7 @@ namespace CoreIntel.Tests;
 [Collection("process-state")]
 public sealed class CommitHistoryTests : IDisposable
 {
-    const string Address = "https://git.example.com/acme/shop";
+    const string Shop = "acme/shop";
     /// <summary>What Code Arena ends a commit's message with when it makes the commit itself (crates/ca-tools/src/commits.rs).</summary>
     const string MadeByCodeArena = "\n\nCo-Authored-By: Code Arena <noreply@code-arena.dev>\nCode-Arena-Session: 0198c0de-aaaa-7000-8000-000000000001\n";
 
@@ -79,16 +80,13 @@ public sealed class CommitHistoryTests : IDisposable
         _ids[name] = Git("rev-parse", "HEAD");
     }
 
-    static Identity Me => new(1, "p1", []);
+    static Identity Me => new(1, "p1", []) { MayRead = id => id == 7 };
 
-    /// <summary>The tools with the repository copied; <paramref name="history"/>: with every commit of it.</summary>
-    Tools Copied(bool history = true, string? rev = null)
+    /// <summary>The tools, GitLab having listed the repository.</summary>
+    Tools Listed()
     {
-        var tools = new Tools(_ix.Config());
-        tools.Copies.LocalForTests = url => url.Host == "git.example.com" ? _bare : null;
-        var made = tools.MakeCopy(Me, Address, rev, history);
-        Assert.Equal(!history, made["shallow"]!.GetValue<bool>());
-        return tools;
+        Choices.Record(_ix.Conn, [new Project(7, Shop, "main", _bare)], 1000);
+        return new Tools(_ix.Config());
     }
 
     static string S(JsonNode? n) => n!.GetValue<string>();
@@ -98,7 +96,7 @@ public sealed class CommitHistoryTests : IDisposable
     [Fact]
     public void The_log_is_what_the_change_reports_tests_read()
     {
-        var log = Copied().CommitLog(Me, Address, null, null, null, null, 100);
+        var log = Listed().CommitLog(Me, Shop, null, null, null, null, 100);
         var kept = Path.Combine(AppContext.BaseDirectory, "changereport", "commit-log.json");
         var now = log.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         // Beside it when they differ: after a deliberate change, this is the new one.
@@ -109,7 +107,7 @@ public sealed class CommitHistoryTests : IDisposable
     [Fact]
     public void Each_commit_says_who_when_and_what_it_changed()
     {
-        var log = Copied().CommitLog(Me, Address, null, null, null, null, 100);
+        var log = Listed().CommitLog(Me, Shop, null, null, null, null, 100);
         Assert.Equal(["logo", "merge", "bump", "named", "coupons", "round", "price", "cart"], Names(log));
         Assert.Equal((8L, "main"), (N(log["total"]), S(log["ref"])));
         Assert.Null(log["more"]);
@@ -135,56 +133,38 @@ public sealed class CommitHistoryTests : IDisposable
     [Fact]
     public void The_log_narrows_to_dates_and_to_what_one_ref_has_that_another_has_not()
     {
-        var tools = Copied();
-        string[] Between(string? since, string? until) => Names(tools.CommitLog(Me, Address, null, null, since, until, 100));
+        var tools = Listed();
+        string[] Between(string? since, string? until) => Names(tools.CommitLog(Me, Shop, null, null, since, until, 100));
         Assert.Equal(["named", "coupons", "round"], Between("2026-10-05T12:00:00Z", "2026-10-06T11:59:59Z"));
         Assert.Equal(["logo"], Between("2026-10-07", null));
         Assert.Empty(Between("2027-01-01", null));
-        Assert.Equal(["logo", "merge", "bump", "named", "coupons"], Names(tools.CommitLog(Me, Address, null, _ids["round"], null, null, 100)));
-        var two = tools.CommitLog(Me, Address, _ids["round"], null, null, null, 2);
+        Assert.Equal(["logo", "merge", "bump", "named", "coupons"], Names(tools.CommitLog(Me, Shop, null, _ids["round"], null, null, 100)));
+        var two = tools.CommitLog(Me, Shop, _ids["round"], null, null, null, 2);
         Assert.Equal(["round", "price"], Names(two));
         Assert.Equal((3L, 1L), (N(two["total"]), N(two["more"])));
         foreach (var bad in new[] { "yesterday", "2026-13-01", "--all", "1969-01-01" })
-            Assert.Contains("is not a date", Assert.Throws<ToolError>(() => tools.CommitLog(Me, Address, null, null, bad, null, 1)).Message, StringComparison.Ordinal);
-        Assert.Throws<ToolError>(() => tools.CommitLog(Me, Address, null, "--all", null, null, 1));
-        Assert.ThrowsAny<ToolError>(() => tools.CommitLog(Me, Address, null, "no-such-tag", null, null, 1));
+            Assert.Contains("is not a date", Assert.Throws<ToolError>(() => tools.CommitLog(Me, Shop, null, null, bad, null, 1)).Message, StringComparison.Ordinal);
+        Assert.Throws<ToolError>(() => tools.CommitLog(Me, Shop, null, "--all", null, null, 1));
+        Assert.ThrowsAny<ToolError>(() => tools.CommitLog(Me, Shop, null, "no-such-tag", null, null, 1));
     }
 
     [Fact]
     public void One_commits_diff_is_its_own_change()
     {
-        var tools = Copied();
-        var price = tools.CommitDiff(Me, Address, _ids["price"], null);
+        var tools = Listed();
+        var price = tools.CommitDiff(Me, Shop, _ids["price"], null);
         Assert.Equal("Price the cart", S(price["commit"]!["subject"]));
         Assert.Equal(["src/Cart.cs", "tests/CartTests.cs"], price["files"]!.AsArray().Select(f => S(f!["new_path"])));
         Assert.Contains("+    int Price() => total;", S(price["files"]![0]!["diff"]), StringComparison.Ordinal);
         Assert.True(price["files"]![1]!["new_file"]!.GetValue<bool>());
         // The first commit has no parent: all of it is new.
-        Assert.Contains("+class Cart", S(tools.CommitDiff(Me, Address, _ids["cart"], "src/*")["files"]!.AsArray().Single()!["diff"]), StringComparison.Ordinal);
-        var logo = tools.CommitDiff(Me, Address, _ids["logo"], null)["files"]!.AsArray();
+        Assert.Contains("+class Cart", S(tools.CommitDiff(Me, Shop, _ids["cart"], "src/*")["files"]!.AsArray().Single()!["diff"]), StringComparison.Ordinal);
+        var logo = tools.CommitDiff(Me, Shop, _ids["logo"], null)["files"]!.AsArray();
         Assert.Equal("docs/déjà vu.md", S(logo[0]!["new_path"]));
         Assert.True(logo[1]!["binary"]!.GetValue<bool>());
-        Assert.Empty(tools.CommitDiff(Me, Address, _ids["merge"], null)["files"]!.AsArray());
-        Assert.Throws<ToolError>(() => tools.CommitDiff(Me, Address, "main", null));
-        Assert.ThrowsAny<ToolError>(() => tools.CommitDiff(Me, Address, new string('a', 40), null));
-    }
-
-    [Fact]
-    public void A_copy_cut_at_its_last_commit_says_so_and_counts_nothing_it_does_not_know()
-    {
-        var tools = Copied(history: false);
-        var cut = tools.CommitLog(Me, Address, null, null, null, null, 100);
-        Assert.True(cut["shallow"]!.GetValue<bool>());
-        var only = Assert.Single(cut["commits"]!.AsArray())!;
-        Assert.Equal((true, 0L), (only["boundary"]!.GetValue<bool>(), N(only["files_changed"])));
-        // Asked again with the history, the same copy has all of it, by its branch and by a commit's id.
-        tools.MakeCopy(Me, Address, null, history: true);
-        var whole = tools.CommitLog(Me, Address, null, null, null, null, 100);
-        Assert.Equal((8L, null), (N(whole["total"]), whole["shallow"]?.GetValue<bool>()));
-        tools.DropCopy(Me, Address);
-        tools.MakeCopy(Me, Address, _ids["round"]);
-        tools.MakeCopy(Me, Address, _ids["round"], history: true);
-        Assert.Equal(["round", "price", "cart"], Names(tools.CommitLog(Me, Address, _ids["round"], null, null, null, 100)));
+        Assert.Empty(tools.CommitDiff(Me, Shop, _ids["merge"], null)["files"]!.AsArray());
+        Assert.Throws<ToolError>(() => tools.CommitDiff(Me, Shop, "main", null));
+        Assert.ThrowsAny<ToolError>(() => tools.CommitDiff(Me, Shop, new string('a', 40), null));
     }
 
     [Fact]
@@ -194,7 +174,7 @@ public sealed class CommitHistoryTests : IDisposable
         Git("add", ".");
         As(("Bob", "bob@example.com"), "2026-10-08T09:00:00Z", "commit", "--quiet", "-m", "Generated");
         Mirror.Git(_bare, ["fetch", "--quiet", _work, "+refs/heads/*:refs/heads/*"]);
-        var made = Copied().CommitLog(Me, Address, null, null, null, null, 1)["commits"]![0]!;
+        var made = Listed().CommitLog(Me, Shop, null, null, null, null, 1)["commits"]![0]!;
         Assert.Equal((250L, 250L, 200, 50L), (N(made["files_changed"]), N(made["additions"]), made["files"]!.AsArray().Count, N(made["more_files"])));
     }
 }

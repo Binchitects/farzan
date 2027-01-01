@@ -141,10 +141,6 @@ public sealed partial class ChangeReporter(AppDbContext db, AccessService access
             args["until"] = Stamp(u);
         }
         var log = await SecurityReview.CallAsync(session, "commit_log", args, ct);
-        if (log["shallow"] is JsonValue v && v.TryGetValue<bool>(out var cut) && cut)
-        {
-            throw new ReviewException("Its host gave only part of its history.");
-        }
         return ChangeHistory.Read(CodeReviewRuns.ProjectOf(r), log) with
         {
             Ref = r.Ref, Commit = r.Commit, Bounded = r.From is not null, FromCommit = r.From is null ? null : log["from_sha"]?.ToString(), Range = r.From is { } own ? Since(own) : Words(period, since, until),

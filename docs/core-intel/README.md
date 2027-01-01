@@ -838,20 +838,6 @@ cannot read is `404` (`403` with access notices on), GitLab not answering `502`.
 `GET /review/access?project=...&email=...` says whether that person may read
 the project (`may_read`), for the app to check who may see a review.
 
-`POST /review/copy` with `{"project": "...", "ref": "..."}` makes a temporary
-copy of a repository there is no mirror of, for a code review: one on GitHub or
-Gitea with the person's own token (`x-llm-github-token`, `x-llm-gitea-token`,
-given to git through askpass and only for that host), or a public one by its
-`https://` address. It answers the commit (`sha`); the code-at-a-commit tools
-then read the copy by the same name, for that person alone, until
-`DELETE /review/copy?project=...`. With `"history": true` the copy has every
-commit its ref reaches, which `commit_log` and `commit_diff` read; without it,
-the one commit. Copies are in the data folder's `temporary/`,
-2 GB each and 20 GB together at most. One left behind is deleted after 6 hours
-unused, and all of them when the server starts. In the audit: `copy_make` and
-`copy_drop`. Core Intel must reach the address itself: it uses no proxy for one,
-since a proxy would look the name up again, past the check.
-
 ---
 
 ## Connecting an agent

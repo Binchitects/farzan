@@ -19,8 +19,6 @@ public sealed record HistoryCommit(
     IReadOnlyList<(string Key, string Value)> Trailers, IReadOnlyList<FileChurn> Files)
 {
     public bool Merge => Parents.Count > 1;
-    /// <summary>The copy's history ends here: what this commit changed is not known, so no file is counted.</summary>
-    public bool Boundary { get; init; }
 
     public JsonObject ToJson(int mostFiles, int bodyBudget)
     {
@@ -33,7 +31,6 @@ public sealed record HistoryCommit(
             ["files"] = new JsonArray([.. Files.Take(mostFiles).Select(f => (JsonNode?)new JsonObject { ["path"] = f.Path, ["additions"] = f.Added, ["deletions"] = f.Deleted })]),
         };
         if (Files.Count > mostFiles) o["more_files"] = Files.Count - mostFiles;
-        if (Boundary) o["boundary"] = true;
         return o;
     }
 
@@ -41,7 +38,7 @@ public sealed record HistoryCommit(
     static string Iso(DateTimeOffset at) => at.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
 }
 
-/// <summary>A repository's history, read from its mirror or copy with git log: nothing is written, and nothing is fetched here.</summary>
+/// <summary>A repository's history, read from its mirror with git log: nothing is written, and nothing is fetched here.</summary>
 public static class CommitHistory
 {
     /// <summary>A commit's fields, each ended by a NUL: a message holds anything but one, so none can pass for another field.</summary>
@@ -80,24 +77,17 @@ public static class CommitHistory
             .. Steady(tip), "log", "-z", "--use-mailmap", "--no-show-signature", "--no-color", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv",
             "--diff-merges=off", $"--max-count={limit.ToString(CultureInfo.InvariantCulture)}", "--format=" + Format, .. range,
         ]);
-        return (Parse(text, Boundaries(mirror)), total);
+        return (Parse(text), total);
     }
 
     /// <summary>One commit, by its resolved id.</summary>
     public static HistoryCommit One(string mirror, string sha) => Read(mirror, sha, null, null, null, 1).Commits[0];
 
-    /// <summary>The commits a shallow copy ends at: git shows each as if it had added every file.</summary>
-    static HashSet<string> Boundaries(string mirror)
-    {
-        var shallow = Path.Combine(mirror, "shallow");
-        return File.Exists(shallow) ? [.. File.ReadAllLines(shallow).Select(l => l.Trim())] : [];
-    }
-
     /// <summary>
     /// What git log -z wrote: a commit's fields by their number, then its files ("12\t3\tpath", a "-" for a binary one), the
     /// first after a newline, and an empty piece before the next commit when it had files.
     /// </summary>
-    public static List<HistoryCommit> Parse(string text, IReadOnlySet<string> boundaries)
+    public static List<HistoryCommit> Parse(string text)
     {
         var commits = new List<HistoryCommit>();
         var pieces = text.Split('\0');
@@ -106,16 +96,15 @@ public static class CommitHistory
         {
             if (pieces[i].Length == 0) { i++; continue; }
             var f = pieces.AsSpan(i, Fields);
-            var sha = f[0];
             var files = new List<FileChurn>();
             var parents = f[1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var commit = new HistoryCommit(sha, parents, f[2], f[3], When(f[4]), When(f[5]), f[6], f[7].TrimEnd('\n'), Trailers(f[8]), files) { Boundary = boundaries.Contains(sha) };
+            var commit = new HistoryCommit(f[0], parents, f[2], f[3], When(f[4]), When(f[5]), f[6], f[7].TrimEnd('\n'), Trailers(f[8]), files);
             i += Fields;
             // Files carry tabs; a commit's id carries none.
             for (; i < pieces.Length && pieces[i].Contains('\t'); i++)
             {
                 var churn = pieces[i].TrimStart('\n').Split('\t', 3);
-                if (churn.Length == 3 && !commit.Boundary) files.Add(new FileChurn(churn[2], Lines(churn[0]), Lines(churn[1])));
+                if (churn.Length == 3) files.Add(new FileChurn(churn[2], Lines(churn[0]), Lines(churn[1])));
             }
             commits.Add(commit);
         }
@@ -136,7 +125,7 @@ public static class CommitHistory
     public static List<FileDiff> Diff(string mirror, HistoryCommit commit, IEnumerable<FileChurn> files)
     {
         var asked = files.Where(f => (f.Added ?? 0) + (f.Deleted ?? 0) <= MostDiffLines).Take(MostDiffFiles).Select(f => f.Path).ToList();
-        if (asked.Count == 0 || commit.Merge || commit.Boundary) return [];
+        if (asked.Count == 0 || commit.Merge) return [];
         return UnifiedDiff.Parse(Mirror.Git(mirror,
         [
             "--literal-pathspecs", "-c", "core.quotePath=false", "diff-tree", "-p", "--root", "--no-commit-id", "--no-color", "--no-renames", "--no-ext-diff", "--no-textconv",
