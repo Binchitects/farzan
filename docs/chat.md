@@ -1568,7 +1568,7 @@ repositories at which refs, and when. Starting and changing one needs
   found again in the file; a second pass then tries to refute it. One with no
   CWE the security pack knows is kept as **unclassified**.
   An admin may let it read named sites (for a package's page), through the app
-  and read only: Settings → Code intelligence, off at first. It needs the code
+  and read only: Settings → Code intelligence (GitLab), off at first. It needs the code
   review sandbox, which the installer does not set up yet
   (docs/design/code-review-tasks.md): without it the task's page says so, and
   its runs fail.
