@@ -39,7 +39,7 @@ type Tab = 'review' | 'ask' | 'plugins'
 /**
  * Code, in two parts each its permission's (Admin → Access): Review (review.run starts them: a merge request, a branch,
  * a whole repository or several; code.read lists merge requests) and Ask and explore
- * (code.read: questions, core-intel's tools across repositories, business maps). Fix it and Security review are a button away.
+ * (code.read: questions, core-intel's tools across repositories, business maps). Fix it and Code review are a button away.
  */
 export function CodePage() {
   const me = useQuery(meQuery)
@@ -65,8 +65,8 @@ export function CodePage() {
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link to="/security">
-                <ShieldCheck /> Security review
+              <Link to="/code-review">
+                <ShieldCheck /> Code review
               </Link>
             </Button>
             {may('feature.fixit') && (

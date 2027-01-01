@@ -79,7 +79,7 @@ describe('code', () => {
     // Reviews alone: no workspaces, merge requests, business maps, questions, automatic reviews or fixes.
     const calls = fakeApi({ ...member, denied: ['code.studio', 'code.read', 'review.policy', 'feature.fixit'] }, {
       'GET /api/code/reviews': () => ({ json: [{ review: brief, open: 1, mine: false, sharedBy: 'Ana' }] }),
-      'GET /api/code/security': () => ({ json: [] }),
+      'GET /api/code/code-review': () => ({ json: [] }),
     })
     renderApp('/code?tab=review')
     expect(await screen.findByRole('list', { name: 'Reviews' })).toBeInTheDocument()
@@ -90,8 +90,8 @@ describe('code', () => {
     expect(screen.queryByRole('tab', { name: 'Workspaces' })).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Ask and explore' })).toBeNull()
     expect(screen.queryByLabelText('Question about code')).toBeNull()
-    // Security review is its own section, a link away.
-    expect(within(screen.getByRole('main')).getByRole('link', { name: /Security review/ })).toHaveAttribute('href', '/security')
+    // Code review is its own section, a link away.
+    expect(within(screen.getByRole('main')).getByRole('link', { name: /Code review/ })).toHaveAttribute('href', '/code-review')
     // Nothing they may not use is asked for.
     expect(calls.some((c) => c.path.startsWith('/api/studio') || c.path.startsWith('/api/code/rules') || c.path.startsWith('/api/code/business'))).toBe(false)
   })

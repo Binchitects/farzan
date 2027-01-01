@@ -81,7 +81,7 @@ public static class CodeEndpoints
     }
 
     /// <summary>A project's merge requests (open by default), as the person may read them.</summary>
-    /// <summary>The repositories this person may read, for the pickers (Code, Security review): asked of core-intel as them, so never one they may not.</summary>
+    /// <summary>The repositories this person may read, for the pickers (Code, Code review): asked of core-intel as them, so never one they may not.</summary>
     private static async Task<IResult> ProjectsAsync(ClaimsPrincipal p, UserManager<AppUser> users, CoreIntelMcp coreIntel, CancellationToken ct)
     {
         if (!coreIntel.Enabled)

@@ -21,7 +21,7 @@ public sealed record NewSecurityScan(string Project, string? Ref = null);
 public sealed record SecurityFindingChange(string State, string? Why = null, DateTimeOffset? Until = null);
 
 /// <summary>
-/// Security reviews of a repository at a ref (Code → Security): started by a person who may run reviews, read as them
+/// Security reviews of a repository at a ref (Code review): started by a person who may run reviews, read as them
 /// through core-intel (read-only), seen by them and by reviews admins; each finding fixed, accepted as a risk (why and until
 /// when) or marked wrong.
 /// </summary>
@@ -29,7 +29,7 @@ public static class SecurityEndpoints
 {
     public static void MapSecurityScans(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/code/security").RequireFeature("code-studio").PersonOnly();
+        var g = app.MapGroup("/api/code/code-review").RequireFeature("code-studio").PersonOnly();
         g.MapGet("", ListAsync);
         g.MapPost("", StartAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapGet("/{id:guid}", GetAsync);
@@ -100,8 +100,8 @@ public static class SecurityEndpoints
         db.SecurityScans.Add(scan);
         await db.SaveChangesAsync(ct);
         engine.Start(scan.Id);
-        await audit.WriteAsync("security.review.start", project + (reference is null ? "" : $"@{reference}"));
-        return Results.Accepted($"/api/code/security/{scan.Id}", new { scan.Id });
+        await audit.WriteAsync("code-review.start", project + (reference is null ? "" : $"@{reference}"));
+        return Results.Accepted($"/api/code/code-review/{scan.Id}", new { scan.Id });
     }
 
     private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)

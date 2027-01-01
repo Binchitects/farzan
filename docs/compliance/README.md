@@ -379,7 +379,7 @@ or with a request unanswered for a fortnight.
 
 ## Vulnerabilities
 
-Code → Security (VUL-01) reviews a repository at a commit, read with
+Code review (VUL-01) reviews a repository at a commit, read with
 the person's own access:
 
 - **its packages**: the lock files and manifests read and each pinned

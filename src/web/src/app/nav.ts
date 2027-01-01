@@ -96,7 +96,7 @@ export const navigation: NavSection[] = [
     space: 'work',
     items: [
       { title: 'Code', path: '/code', icon: GitPullRequest, keywords: ['code studio', 'review', 'merge request', 'mr', 'gitlab', 'diff', 'code assistant', 'branch', 'core-intel', 'security', 'vulnerability', 'cwe', 'owasp'], feature: 'code-studio', may: ['code.read', 'review.run'] },
-      { title: 'Security review', path: '/security', icon: ShieldCheck, keywords: ['security', 'vulnerabilities', 'sast', 'cwe', 'injection', 'secrets', 'dependencies', 'cve', 'scanners', 'several repositories', 'cross-repo', 'audit', 'pentest'], feature: 'code-studio', may: ['review.run', 'code.read'] },
+      { title: 'Code review', path: '/code-review', icon: ShieldCheck, keywords: ['security review', 'security', 'vulnerabilities', 'sast', 'cwe', 'injection', 'secrets', 'dependencies', 'cve', 'scanners', 'several repositories', 'cross-repo', 'audit', 'pentest'], feature: 'code-studio', may: ['review.run', 'code.read'] },
     ],
   },
   {
@@ -200,8 +200,10 @@ export const navigation: NavSection[] = [
   },
 ]
 
-/** Pages that moved in 8.5: their old address, and where it is now (the rest of the path, query and anchor kept). */
+/** Pages that moved (8.5, 8.14): their old address, and where it is now (the rest of the path, query and anchor kept). */
 export const movedPages: { from: string; to: string }[] = [
+  { from: '/code/security', to: '/code-review/scans' },
+  { from: '/security', to: '/code-review' },
   { from: '/admin/compliance', to: '/admin/security/grc' },
   { from: '/admin/indexing', to: '/admin/code/indexing' },
   { from: '/admin/explore', to: '/admin/code/explore' },

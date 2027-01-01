@@ -18,14 +18,14 @@ const finding = (id: string, over: object) => ({
 })
 
 describe('code security', () => {
-  it('starts a security review of a repository at a branch, in the Security review section', async () => {
+  it('starts a security review of a repository at a branch, in the Code review section', async () => {
     const calls = fakeApi(member, {
-      'GET /api/code/security': () => ({ json: [{ scan: brief, mine: true, open: { high: 2 } }] }),
-      'GET /api/code/security/batches': () => ({ json: [] }),
-      'POST /api/code/security': () => ({ status: 202, json: { id: 's2' } }),
-      'GET /api/code/security/s2': () => ({ json: { scan: { ...brief, id: 's2', status: 'running', step: 'Tracing src/Orders.cs:4 (1 of 12)' }, summary: null, model: null, by: 'Mo', mine: true, findings: [] } }),
+      'GET /api/code/code-review': () => ({ json: [{ scan: brief, mine: true, open: { high: 2 } }] }),
+      'GET /api/code/code-review/batches': () => ({ json: [] }),
+      'POST /api/code/code-review': () => ({ status: 202, json: { id: 's2' } }),
+      'GET /api/code/code-review/s2': () => ({ json: { scan: { ...brief, id: 's2', status: 'running', step: 'Tracing src/Orders.cs:4 (1 of 12)' }, summary: null, model: null, by: 'Mo', mine: true, findings: [] } }),
     })
-    const { router } = renderApp('/security')
+    const { router } = renderApp('/code-review')
     const reviews = await screen.findByRole('list', { name: 'Security reviews' })
     expect(within(reviews).getByText('2 high')).toBeInTheDocument()
     // What is open across each repository's latest review.
@@ -33,18 +33,18 @@ describe('code security', () => {
     await userEvent.type(screen.getByLabelText('Repository'), 'g/shop')
     await userEvent.type(screen.getByLabelText('Branch, tag or commit'), 'main')
     await userEvent.click(screen.getByRole('button', { name: 'Review security' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/security/scans/s2'))
-    expect(calls.find((c) => c.path === '/api/code/security' && c.method === 'POST')?.body).toEqual({ project: 'g/shop', ref: 'main' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/scans/s2'))
+    expect(calls.find((c) => c.path === '/api/code/code-review' && c.method === 'POST')?.body).toEqual({ project: 'g/shop', ref: 'main' })
     expect(await screen.findByText(/Tracing src\/Orders.cs:4/)).toBeInTheDocument()
   })
 
   it('reviews several repositories at once and shows what they share, the look across them and every finding together', async () => {
     const batch = { id: 'b1', title: 'Payments', ref: 'main', cross: true, status: 'done', step: null, model: 'Main', error: null, createdAt: '2026-11-01T10:00:00Z', finishedAt: '2026-11-01T10:20:00Z' }
     const calls = fakeApi(member, {
-      'GET /api/code/security': () => ({ json: [] }),
-      'GET /api/code/security/batches': () => ({ json: [] }),
-      'POST /api/code/security/batches': () => ({ status: 202, json: { id: 'b1' } }),
-      'GET /api/code/security/batches/b1': () => ({
+      'GET /api/code/code-review': () => ({ json: [] }),
+      'GET /api/code/code-review/batches': () => ({ json: [] }),
+      'POST /api/code/code-review/batches': () => ({ status: 202, json: { id: 'b1' } }),
+      'GET /api/code/code-review/batches/b1': () => ({
         json: {
           batch, report: '## Fix first\n1. pay/api: the injection in src/Orders.cs:4', by: 'Mo', mine: true,
           scans: [
@@ -61,13 +61,13 @@ describe('code security', () => {
         },
       }),
     })
-    const { router } = renderApp('/security')
+    const { router } = renderApp('/code-review')
     await userEvent.click(await screen.findByRole('radio', { name: 'Several repositories' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Repositories' }), 'pay/api{Enter}pay/web{Enter}pay/api')
     await userEvent.type(screen.getByLabelText('What it is for'), 'Payments')
     await userEvent.click(screen.getByRole('button', { name: 'Review 2 repositories' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/security/batches/b1'))
-    expect(calls.find((c) => c.path === '/api/code/security/batches' && c.method === 'POST')?.body).toEqual({ projects: ['pay/api', 'pay/web'], cross: true, title: 'Payments' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/batches/b1'))
+    expect(calls.find((c) => c.path === '/api/code/code-review/batches' && c.method === 'POST')?.body).toEqual({ projects: ['pay/api', 'pay/web'], cross: true, title: 'Payments' })
 
     expect(await screen.findByRole('heading', { name: 'Payments', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Fix first' })).toBeInTheDocument()
@@ -79,13 +79,13 @@ describe('code security', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Repository' }))
     await userEvent.click(await screen.findByRole('option', { name: 'pay/web' }))
     expect(within(every).getAllByRole('listitem')).toHaveLength(1)
-    expect(within(every).getByRole('link')).toHaveAttribute('href', '/security/scans/s2')
-    expect(screen.getByRole('link', { name: /Findings \(CSV\)/ })).toHaveAttribute('href', '/api/code/security/batches/b1/findings.csv')
+    expect(within(every).getByRole('link')).toHaveAttribute('href', '/code-review/scans/s2')
+    expect(screen.getByRole('link', { name: /Findings \(CSV\)/ })).toHaveAttribute('href', '/api/code/code-review/batches/b1/findings.csv')
   })
 
   it('shows each weakness with its sink, path and the pack’s pages, doubted ones apart, and accepts a risk with why and until when', async () => {
     const calls = fakeApi(member, {
-      'GET /api/code/security/s1': () => ({
+      'GET /api/code/code-review/s1': () => ({
         json: {
           scan: { ...brief, recheckedAt: '2026-10-02T01:00:00Z' }, summary: '12 places read.', model: 'Main', by: 'Mo', mine: true,
           findings: [
@@ -99,9 +99,9 @@ describe('code security', () => {
           ],
         },
       }),
-      'PUT /api/code/security/s1/findings/f1': () => ({ status: 204 }),
+      'PUT /api/code/code-review/s1/findings/f1': () => ({ status: 204 }),
     })
-    const { router } = renderApp('/code/security/s1')
+    const { router } = renderApp('/code-review/scans/s1')
     const list = await screen.findByRole('list', { name: 'Weaknesses' })
     const card = within(list).getByText('SQL built from the request').closest('li')!
     expect(within(card).getByRole('link', { name: 'CWE-89' })).toHaveAttribute('href', 'https://cwe.mitre.org/data/definitions/89.html')
@@ -118,7 +118,7 @@ describe('code security', () => {
     expect(screen.getByText(/Checked again .*, against the advisories of 2026-10-01, at the commit reviewed/)).toBeInTheDocument()
     expect(within(list).queryByText('new since the review')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Vulnerable packages (1 of 40)' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Bill of materials' })).toHaveAttribute('href', '/api/code/security/s1/sbom')
+    expect(screen.getByRole('link', { name: 'Bill of materials' })).toHaveAttribute('href', '/api/code/code-review/s1/sbom')
     expect(screen.getByText(/advisories its packages were checked against are \d+ days old/)).toBeInTheDocument()
 
     await userEvent.click(within(card).getByRole('button', { name: 'Accept the risk' }))
@@ -133,17 +133,17 @@ describe('code security', () => {
       expect(body.why).toBe('Internal tool only')
       expect(new Date(body.until).getTime()).toBeGreaterThan(Date.now())
     })
-    expect(router.state.location.pathname).toBe('/code/security/s1')
+    expect(router.state.location.pathname).toBe('/code-review/scans/s1')
   })
 
   it('starts Fix it on a finding, from the branch reviewed', async () => {
     const calls = fakeApi(member, {
-      'GET /api/code/security/s1': () => ({ json: { scan: brief, summary: null, model: 'Main', by: 'Mo', mine: true, findings: [finding('f1', {})] } }),
+      'GET /api/code/code-review/s1': () => ({ json: { scan: brief, summary: null, model: 'Main', by: 'Mo', mine: true, findings: [finding('f1', {})] } }),
       'POST /api/fixes': () => ({ status: 202, json: { id: 'x1' } }),
       'GET /api/fixes/x1': () => ({ json: { id: 'x1', project: 'g/shop', branch: 'main', title: 'CWE-89 SQL', ask: '', source: 'security', status: 'working', step: 'Starting', log: [], files: [] } }),
       'GET /api/fixes/token': () => ({ json: { linked: true } }),
     })
-    const { router } = renderApp('/code/security/s1')
+    const { router } = renderApp('/code-review/scans/s1')
     const list = await screen.findByRole('list', { name: 'Weaknesses' })
     await userEvent.click(within(list).getByRole('button', { name: 'Fix it' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/code/fixes/x1'))
@@ -152,9 +152,9 @@ describe('code security', () => {
 
   it('has no Fix it, nor findings to choose to fix, for one without feature.fixit', async () => {
     fakeApi({ ...member, denied: ['feature.fixit'] }, {
-      'GET /api/code/security/s1': () => ({ json: { scan: brief, summary: null, model: 'Main', by: 'Mo', mine: true, findings: [finding('f1', {})] } }),
+      'GET /api/code/code-review/s1': () => ({ json: { scan: brief, summary: null, model: 'Main', by: 'Mo', mine: true, findings: [finding('f1', {})] } }),
     })
-    renderApp('/code/security/s1')
+    renderApp('/code-review/scans/s1')
     const list = await screen.findByRole('list', { name: 'Weaknesses' })
     expect(within(list).getByRole('button', { name: /Fixed/ })).toBeInTheDocument()
     expect(within(list).queryByRole('button', { name: 'Fix it' })).toBeNull()
@@ -163,14 +163,14 @@ describe('code security', () => {
 
   it('fixes the findings chosen at once, a fix each, the rest waiting their turn', async () => {
     const calls = fakeApi(member, {
-      'GET /api/code/security/s1': () => ({
+      'GET /api/code/code-review/s1': () => ({
         json: { scan: brief, summary: null, model: 'Main', by: 'Mo', mine: true, findings: [finding('f1', {}), finding('f2', { line: 9, title: 'Another query' }), finding('f3', { title: 'Settled', state: 'fixed' })] },
       }),
       'POST /api/fixes/batch': () => ({ json: { fixes: [{ id: 'x1' }, { id: 'x2' }], queued: 0 } }),
       'GET /api/fixes': () => ({ json: [] }),
       'GET /api/fixes/token': () => ({ json: { linked: true } }),
     })
-    const { router } = renderApp('/code/security/s1')
+    const { router } = renderApp('/code-review/scans/s1')
     const list = await screen.findByRole('list', { name: 'Weaknesses' })
     expect(screen.queryByRole('region', { name: 'Fix them' })).not.toBeInTheDocument()
     // A settled finding is not chosen from.
@@ -191,7 +191,7 @@ describe('code security', () => {
       { name: 'trivy', version: '0.75.0', ran: false, seconds: 0, findings: 0, error: 'trivy did not finish within 900 s' },
     ]
     fakeApi(member, {
-      'GET /api/code/security/s1': () => ({
+      'GET /api/code/code-review/s1': () => ({
         json: {
           scan: { ...brief, scanners: { tools, history: true, found: 4 } }, summary: 'Scanners ran.', model: 'Main', by: 'Mo', mine: true,
           findings: [
@@ -210,7 +210,7 @@ describe('code security', () => {
         },
       }),
     })
-    renderApp('/code/security/s1')
+    renderApp('/code-review/scans/s1')
     const list = await screen.findByRole('list', { name: 'Weaknesses' })
     const both = within(list).getByText('SQL built from the request').closest('li')!
     expect(within(within(both).getByLabelText('Found by')).getByText('model')).toBeInTheDocument()
@@ -229,7 +229,7 @@ describe('code security', () => {
     const scanners = screen.getByLabelText('The scanners')
     expect(scanners).toHaveTextContent('gitleaks 8.30.1 (with the history)')
     expect(within(scanners).getByText(/trivy/)).toHaveAttribute('title', 'trivy did not finish within 900 s')
-    expect(screen.getByRole('link', { name: 'SARIF' })).toHaveAttribute('href', '/api/code/security/s1/sarif')
+    expect(screen.getByRole('link', { name: 'SARIF' })).toHaveAttribute('href', '/api/code/code-review/s1/sarif')
     expect(screen.getByText('abc123456789')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Scanners only' }))

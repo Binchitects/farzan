@@ -794,7 +794,7 @@ export const topics = {
       { name: 'Automatic reviews', text: 'A project whose merge requests are reviewed as they open and get new commits (GitLab\'s webhook, and a look every few minutes), and a branch reviewed on a schedule. Read with your access, at your cost; each review can go to a room.' },
       { name: 'Reviews', text: 'Yours, those of rooms you are in and those shared with you, with their verdict and what is still open: **All**, **Changes**, **Repositories** or **Automatic**, and found by a word.' },
       { name: 'Ask and explore', text: `**Ask about code** in a chat with ${coreIntelName}; **What a change reaches**, **How two repositories are linked**, **Where a change belongs** and **The estate's map**, each asked in a chat with ${coreIntelName}'s graph of the repositories; and the **Business map**.` },
-      { name: 'Security review, Fix it', text: 'The buttons at the top: Security review is its own section; Fix it lists the agent\'s fixes.' },
+      { name: 'Code review, Fix it', text: 'The buttons at the top: Code review, with the security reviews, is its own section; Fix it lists the agent\'s fixes.' },
     ],
     tasks: [
       { title: 'Review a merge request', steps: ['Open **Review**, keep **A merge request**, type the project\'s path and press **Show**.', 'Press **Review** beside the merge request.', 'Read the findings when it is ready; the bell says so.'] },
@@ -852,13 +852,13 @@ export const topics = {
       { name: 'Triage', text: '**Fix it** (an agent\'s change, opened as a merge request as you), **Fixed**, **Accept the risk** (why, and by when to look again) or **Not a weakness** (why); each is audited.' },
       { name: 'Downloads', text: 'The bill of materials (CycloneDX) and the findings as SARIF, for a code host\'s or an IDE\'s security view.' },
     ],
-    tasks: [{ title: 'Review a repository\'s security', steps: ['Open **Security review**, name the repository and maybe a branch.', 'Press **Review security**.', 'Read each weakness and triage it, or press **Fix it**.'] }],
+    tasks: [{ title: 'Review a repository\'s security', steps: ['Open **Code review**, name the repository and maybe a branch.', 'Press **Review security**.', 'Read each weakness and triage it, or press **Fix it**.'] }],
     manual: { doc: 'chat', section: 'security-reviews' },
   },
 
-  security: {
-    title: 'Security review',
-    about: 'The security reviews in one place: what is open across the latest review of each repository, a review of one repository or of several at once, and every review.',
+  'code-review': {
+    title: 'Code review',
+    about: 'The security reviews of your repositories in one place: what is open across the latest review of each repository, a review of one repository or of several at once, and every review.',
     parts: [
       { name: 'What is open', text: 'The open findings by severity across each repository\'s latest review, how many repositories, and what is running.' },
       { name: 'One repository', text: 'Name it (group/project, github:owner/repo or gitea:owner/repo) and maybe a branch, tag or commit.' },

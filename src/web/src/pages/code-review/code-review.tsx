@@ -48,10 +48,10 @@ function BatchState({ b }: { b: BatchBrief }) {
 }
 
 /**
- * Security review: the section of its own. What is open across the latest review of each repository; a review of one
+ * Code review: the section of its own. What is open across the latest review of each repository; a review of one
  * repository or of several at once (each reviewed, then looked at across for what they share); and every review.
  */
-export function SecurityPage() {
+export function CodeReviewPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const me = useQuery(meQuery)
@@ -73,15 +73,15 @@ export function SecurityPage() {
     setBusy(true)
     try {
       if (many === 'one') {
-        const made = await api<{ id: string }>('/api/code/security', { body: { project: project.trim(), ...(ref.trim() && { ref: ref.trim() }) } })
+        const made = await api<{ id: string }>('/api/code/code-review', { body: { project: project.trim(), ...(ref.trim() && { ref: ref.trim() }) } })
         await queryClient.invalidateQueries({ queryKey: ['code', 'security'] })
-        navigate(`/security/scans/${made.id}`)
+        navigate(`/code-review/scans/${made.id}`)
       } else {
-        const made = await api<{ id: string }>('/api/code/security/batches', {
+        const made = await api<{ id: string }>('/api/code/code-review/batches', {
           body: { ...(all ? { all: true } : { projects: repositories }), cross, ...(ref.trim() && { ref: ref.trim() }), ...(title.trim() && { title: title.trim() }) },
         })
         await queryClient.invalidateQueries({ queryKey: ['code', 'security'] })
-        navigate(`/security/batches/${made.id}`)
+        navigate(`/code-review/batches/${made.id}`)
       }
     } catch (e) {
       toast.error(errorMessage(e))
@@ -105,8 +105,8 @@ export function SecurityPage() {
     <>
       <RepositoryOptions />
       <PageHeader
-        title="Security review"
-        description="Where data from outside reaches a query, a command, a path, a fetch, a deserialiser or HTML, traced and judged by the model, with the security scanners, the packages' known vulnerabilities and the secrets in the history. One repository or several at once, looked at across for what they share. Read with your own access; nothing is written to the code host."
+        title="Code review"
+        description="Security reviews: where data from outside reaches a query, a command, a path, a fetch, a deserialiser or HTML, traced and judged by the model, with the security scanners, the packages' known vulnerabilities and the secrets in the history. One repository or several at once, looked at across for what they share. Read with your own access; nothing is written to the code host."
       />
       <div className="grid gap-6">
         {/* Nothing reviewed yet: the form comes first, not a row of noughts. */}
@@ -191,7 +191,7 @@ export function SecurityPage() {
             <ul className="grid gap-2" aria-label="Reviews of several repositories">
               {batches.data.map(({ batch: b, repositories: names, done, open }) => (
                 <li key={b.id}>
-                  <Link to={`/security/batches/${b.id}`} className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
+                  <Link to={`/code-review/batches/${b.id}`} className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
                     <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{b.title ?? `${names.length} repositories`}</span>
@@ -228,7 +228,7 @@ export function SecurityPage() {
             <ul className="grid gap-2" aria-label="Security reviews">
               {shownScans.map(({ scan: s, open }) => (
                 <li key={s.id}>
-                  <Link to={`/security/scans/${s.id}`} className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
+                  <Link to={`/code-review/scans/${s.id}`} className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">
                         {s.project}
@@ -267,9 +267,9 @@ export function SecurityBatchPage() {
   const remove = async () => {
     if (!(await confirm({ title: 'Delete this review?', description: 'Each repository’s review in it goes too.', confirm: 'Delete', destructive: true }))) return
     try {
-      await api(`/api/code/security/batches/${id}`, { method: 'DELETE' })
+      await api(`/api/code/code-review/batches/${id}`, { method: 'DELETE' })
       await queryClient.invalidateQueries({ queryKey: ['code', 'security'] })
-      navigate('/security')
+      navigate('/code-review')
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -283,7 +283,7 @@ export function SecurityBatchPage() {
           <>
             {ended && d.findings.length > 0 && (
               <Button variant="outline" asChild>
-                <a href={`/api/code/security/batches/${id}/findings.csv`} download>
+                <a href={`/api/code/code-review/batches/${id}/findings.csv`} download>
                   <Download /> Findings (CSV)
                 </a>
               </Button>
@@ -311,7 +311,7 @@ export function SecurityBatchPage() {
             <ul className="grid gap-2" aria-label="The repositories">
               {d.scans.map((s) => (
                 <li key={s.id}>
-                  <Link to={`/security/scans/${s.id}`} className="flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm hover:bg-accent">
+                  <Link to={`/code-review/scans/${s.id}`} className="flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm hover:bg-accent">
                     <FolderGit2 className="size-4 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate font-medium">
                       {s.project}
@@ -449,7 +449,7 @@ export function SecurityBatchPage() {
               <ul className="grid gap-1" aria-label="Every finding">
                 {shown.map((f) => (
                   <li key={f.id}>
-                    <Link to={`/security/scans/${f.scanId}`} className="flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
+                    <Link to={`/code-review/scans/${f.scanId}`} className="flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
                       <Badge variant={severityVariant[f.severity]}>{f.severity}</Badge>
                       {f.exploited && <Badge variant="destructive">known exploited</Badge>}
                       {f.state !== 'open' && <Badge variant="secondary">{f.state}</Badge>}

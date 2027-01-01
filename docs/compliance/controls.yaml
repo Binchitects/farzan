@@ -1470,8 +1470,8 @@ controls:
   - id: VUL-01
     title: Repositories are reviewed for vulnerabilities, fixed or accepted in time
     meets: >-
-      Code → Security reviews a repository at a commit, read with the
-      person's own access: its packages matched against GitHub's reviewed
+      Code review (its security preset) reads a repository at a commit, with
+      the person's own access: its packages matched against GitHub's reviewed
       advisories and CISA's known-exploited list (the advisories pack, renewed
       each day), and the places where outside data reaches a query, a
       command, a path, a fetch, a deserialiser or HTML, each kept only when

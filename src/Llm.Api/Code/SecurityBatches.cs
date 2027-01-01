@@ -134,7 +134,7 @@ public static class SecurityCross
 }
 
 /// <summary>
-/// Security reviews of several repositories at once (Security review → Several repositories): started by a person who may
+/// Security reviews of several repositories at once (Code review → Several repositories): started by a person who may
 /// run reviews, each repository read as them through core-intel; seen by them and by reviews admins.
 /// </summary>
 public static class SecurityBatches
@@ -143,7 +143,7 @@ public static class SecurityBatches
 
     public static void MapSecurityBatches(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/code/security/batches").RequireFeature("code-studio").PersonOnly();
+        var g = app.MapGroup("/api/code/code-review/batches").RequireFeature("code-studio").PersonOnly();
         g.MapGet("", ListAsync);
         g.MapPost("", StartAsync).RequirePermission(Core.Access.Permissions.ReviewRun);
         g.MapGet("/{id:guid}", GetAsync);
@@ -224,8 +224,8 @@ public static class SecurityBatches
         db.SecurityScans.AddRange(projects.Select((x, i) => new SecurityScan { UserId = me.Id, Project = x, Ref = reference, BatchId = batch.Id, CreatedAt = at.AddMilliseconds(i) }));
         await db.SaveChangesAsync(ct);
         engine.StartBatch(batch.Id);
-        await audit.WriteAsync("security.review.start", $"{projects.Count} repositories{(body.All ? " (all of theirs)" : "")}: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
-        return Results.Accepted($"/api/code/security/batches/{batch.Id}", new { batch.Id });
+        await audit.WriteAsync("code-review.start", $"{projects.Count} repositories{(body.All ? " (all of theirs)" : "")}: {string.Join(", ", projects)}" + (reference is null ? "" : $"@{reference}"));
+        return Results.Accepted($"/api/code/code-review/batches/{batch.Id}", new { batch.Id });
     }
 
     private static async Task<(SecurityBatch Batch, List<SecurityScan> Scans)?> SeenAsync(AppDbContext db, AccessService access, AppUser me, Guid id, CancellationToken ct)
@@ -303,7 +303,7 @@ public static class SecurityBatches
         // Its repositories' reviews go with it (the foreign key cascades).
         db.SecurityBatches.Remove(b);
         await db.SaveChangesAsync(ct);
-        await audit.WriteAsync("security.review.delete", $"several repositories {id}");
+        await audit.WriteAsync("code-review.delete", $"several repositories {id}");
         return Results.NoContent();
     }
 }

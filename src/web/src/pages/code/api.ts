@@ -264,7 +264,7 @@ export function sourceLabel(s: BusinessSource): string {
   return s.ref
 }
 
-/** Security reviews of a repository (Code → Security). */
+/** Security reviews of a repository (Code review). */
 export interface ScanBrief {
   id: string
   project: string
@@ -343,7 +343,7 @@ export interface Scan {
 
 type Severity = SecurityFinding['severity']
 
-/** A review of several repositories at once (Security review). */
+/** A security review of several repositories at once (Code review). */
 export interface BatchBrief {
   id: string
   title: string | null
@@ -374,13 +374,13 @@ const batchRunning = (b: BatchBrief) => b.status === 'running' || b.status === '
 export const securityBatchesQuery = {
   queryKey: ['code', 'security', 'batches'] as const,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api<{ batch: BatchBrief; mine: boolean; repositories: string[]; done: number; open: Partial<Record<Severity, number>> }[]>('/api/code/security/batches', { signal }),
+    api<{ batch: BatchBrief; mine: boolean; repositories: string[]; done: number; open: Partial<Record<Severity, number>> }[]>('/api/code/code-review/batches', { signal }),
   refetchInterval: (q: { state: { data?: { batch: BatchBrief }[] } }) => (q.state.data?.some((b) => batchRunning(b.batch)) ? 3000 : false),
 }
 
 export const securityBatchQuery = (id: string) => ({
   queryKey: ['code', 'security', 'batches', id] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<Batch>(`/api/code/security/batches/${id}`, { signal }),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<Batch>(`/api/code/code-review/batches/${id}`, { signal }),
   refetchInterval: (q: { state: { data?: Batch } }) => (q.state.data && batchRunning(q.state.data.batch) ? 2000 : false),
 })
 
@@ -388,13 +388,13 @@ const running = (s: ScanBrief) => s.status === 'running' || s.status === 'queued
 
 export const securityScansQuery = {
   queryKey: ['code', 'security'] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<{ scan: ScanBrief; mine: boolean; open: Partial<Record<SecurityFinding['severity'], number>> }[]>('/api/code/security', { signal }),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<{ scan: ScanBrief; mine: boolean; open: Partial<Record<SecurityFinding['severity'], number>> }[]>('/api/code/code-review', { signal }),
   refetchInterval: (q: { state: { data?: { scan: ScanBrief }[] } }) => (q.state.data?.some((s) => running(s.scan)) ? 3000 : false),
 }
 
 export const securityScanQuery = (id: string) => ({
   queryKey: ['code', 'security', id] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<Scan>(`/api/code/security/${id}`, { signal }),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<Scan>(`/api/code/code-review/${id}`, { signal }),
   refetchInterval: (q: { state: { data?: Scan } }) => (q.state.data && running(q.state.data.scan) ? 2000 : false),
 })
 

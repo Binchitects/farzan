@@ -220,6 +220,8 @@ export const notInTheManual = [
   'design/core-intel-graph.md',
   'design/code-intel-rename.md',
   'design/code-index.md',
+  'design/code-review-tasks.md',
+  'design/visual-knowledge.md',
   'design/own-gateway.md',
   'design/pipelines.md',
   'design/graphrag-brightkb-review.md',

@@ -796,7 +796,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         var kept = scan.Findings.Count(f => f.Verified != false);
         await services.GetRequiredService<Notifications.Notifier>().SendAsync(scan.UserId, new Notifications.News("review",
             scan.Status == SecurityScan.Done ? $"Security review ready: {scan.Project}" : $"Security review failed: {scan.Project}",
-            scan.Status == SecurityScan.Done ? $"{kept} weakness(es) found" : scan.Error, $"/code/security/{scan.Id}"), ct);
+            scan.Status == SecurityScan.Done ? $"{kept} weakness(es) found" : scan.Error, $"/code-review/scans/{scan.Id}"), ct);
     }
 
     /// <summary>Two CWEs of one weakness: the same, or traced as one kind (CWE-79 and CWE-80).</summary>

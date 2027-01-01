@@ -1267,7 +1267,7 @@ upload. **Settings → Meetings** sets the limits: the largest recording
 **Code** (in the sidebar) has three parts, each shown to those who
 may use it: **Workspaces** (`code.studio`), **Review** (`review.run` starts
 reviews; `code.read` lists merge requests) and **Ask and explore**
-(`code.read`); **Security review** and **Fix it** are the buttons at the top.
+(`code.read`); **Code review** and **Fix it** are the buttons at the top.
 Reviews and questions read the code through Core Intel with **your own** GitLab
 access (Reporter or above on the project, and the rules of Admin → Access),
 and write nothing to GitLab: no comments, no approvals.
@@ -1416,7 +1416,7 @@ as they open and get new commits, without anyone pressing Review:
 
 ### Security reviews
 
-**Security review** (its own section in the menu, `/security`) reviews a
+**Code review** (its own section in the menu, `/code-review`) reviews a
 repository's security at a branch, tag or commit, read with your own access
 (Core Intel, read-only); nothing is written to the code host. Starting one needs
 `review.run`. The page opens with what is open across the latest review of
