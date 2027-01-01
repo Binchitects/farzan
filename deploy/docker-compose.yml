@@ -215,7 +215,7 @@ services:
   llamacpp:
     <<: [*service, *gpu]
     profiles: [chat-models]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13880
     container_name: llamacpp
     entrypoint: [/bin/sh, /router.sh]
     environment:
@@ -542,7 +542,7 @@ services:
   embed:
     <<: *service
     profiles: [knowledge]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13880
     container_name: embed
     volumes: ["${MODELS_DIR:-./models}:/models", "engine:/presets:ro", "./services/llamacpp/small.sh:/small.sh:ro"]
     # Waits for the file, and stops while the model is outside its working hours (Admin -> Models).
@@ -555,7 +555,7 @@ services:
   rerank:
     <<: *service
     profiles: [knowledge]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13409
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13880
     container_name: rerank
     volumes: ["${MODELS_DIR:-./models}:/models", "engine:/presets:ro", "./services/llamacpp/small.sh:/small.sh:ro"]
     entrypoint: [/bin/sh, /small.sh, bge-reranker-v2-m3, /models/rerank/bge-reranker-v2-m3-Q8_0.gguf]

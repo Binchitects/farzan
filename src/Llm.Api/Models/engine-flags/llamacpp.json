@@ -1,7 +1,18 @@
 {
   "kind": "llamacpp",
-  "version": "b13409",
+  "version": "b13880",
   "flags": [
+    {
+      "name": "--act-type",
+      "aliases": [],
+      "value": "TYPE",
+      "kind": "value",
+      "choices": [],
+      "default": "f32",
+      "env": "LLAMA_ARG_ACT_TYPE",
+      "group": "common params",
+      "help": "activation data type, bf16 is used only where the model and the devices support it, else f32 allowed values: f32, bf16"
+    },
     {
       "name": "--adaptive-decay",
       "aliases": [],
@@ -1086,6 +1097,17 @@
       "help": "whether to enable KV cache offloading"
     },
     {
+      "name": "--kv-offload-dir",
+      "aliases": [],
+      "value": "DIR",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "LLAMA_ARG_KV_OFFLOAD_DIR",
+      "group": "common params",
+      "help": "keep the K/V of sparse attention layers in a file in DIR, mapped to host memory (errors on unsupported models; Linux and macOS only, default: off)"
+    },
+    {
       "name": "--kv-unified",
       "aliases": [
         "-kvu",
@@ -1110,6 +1132,19 @@
       "env": "LLAMA_ARG_KV_UNIFIED_PER_SLOT",
       "group": "example-specific params",
       "help": "context limit per parallel slot . when set without -c/--ctx-size, the shared KV pool is sized to n_parallel*N"
+    },
+    {
+      "name": "--kv-unified-preempt",
+      "aliases": [
+        "--no-kv-unified-preempt"
+      ],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": "enabled, requires unified KV",
+      "env": "LLAMA_ARG_KV_UNIFIED_PREEMPT",
+      "group": "example-specific params",
+      "help": "when the unified KV cache is full, pause the newest request and recompute it later instead of failing"
     },
     {
       "name": "--lazy-mode",
@@ -1576,6 +1611,28 @@
       "help": "share of the MoE cache misses that the CPU computes from the host experts instead of uploading them to the GPU once the cache is full, from 0 to 1"
     },
     {
+      "name": "--moe-cache-fit",
+      "aliases": [],
+      "value": null,
+      "kind": "switch",
+      "choices": [],
+      "default": null,
+      "env": "LLAMA_ARG_MOE_CACHE_FIT",
+      "group": "common params",
+      "help": "pick the MoE cache arguments that are not given from the free memory and the CPUs: the experts kept in the CPU, --moe-cache-mib, --moe-cache-host-mib, --load-mode, --threads, --threads-batch, --ubatch-size and --batch-size"
+    },
+    {
+      "name": "--moe-cache-host-mib",
+      "aliases": [],
+      "value": "N",
+      "kind": "number",
+      "choices": [],
+      "default": "0, disabled",
+      "env": "LLAMA_ARG_MOE_CACHE_HOST_MIB",
+      "group": "common params",
+      "help": "host RAM tier in MiB between the MoE cache and the model files, for models that do not fit in RAM. use with --moe-cache-mib or --moe-cache-fit, which picks it if not given. split among the GPUs like the cache"
+    },
+    {
       "name": "--moe-cache-mib",
       "aliases": [],
       "value": "N",
@@ -1852,6 +1909,17 @@
       "env": null,
       "group": "common params",
       "help": "set process/thread priority : 0-normal, 1-medium, 2-high, 3-realtime"
+    },
+    {
+      "name": "--prompt-hints",
+      "aliases": [],
+      "value": "[on|off]",
+      "kind": "value",
+      "choices": [],
+      "default": null,
+      "env": "LLAMA_ARG_PROMPT_HINTS",
+      "group": "example-specific params",
+      "help": "add tool-choice hints to chat prompts ('on' or 'off', default: 'on')"
     },
     {
       "name": "--props",
@@ -2739,7 +2807,7 @@
     {
       "name": "--spec-type",
       "aliases": [],
-      "value": "none,draft-simple,draft-eagle3,draft-mtp,draft-dflash,draft-dspark,draft-dflash2,draft-lilicorr,ngram-simple,ngram-map-k,ngram-map-k4v,ngram-mod,ngram-cache",
+      "value": "none,draft-simple,draft-eagle3,draft-mtp,draft-dfly,draft-dflash,draft-dspark,draft-dflash2,draft-lilicorr,ngram-simple,ngram-map-k,ngram-map-k4v,ngram-mod,ngram-cache",
       "kind": "value",
       "choices": [],
       "default": "none",
