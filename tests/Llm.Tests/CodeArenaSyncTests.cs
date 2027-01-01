@@ -264,7 +264,7 @@ public sealed class CodeArenaSyncTests(AppFixture app)
             (older, latest, others) = (before.Id, now.Id, theirs.Id);
         }
         var read = await Json(await arena.GetAsync(new Uri("/api/code-arena/security?project=group/shop&ref=main", UriKind.Relative)));
-        Assert.Equal((latest, $"/code/security/{latest}"), (read.GetProperty("scan").GetProperty("id").GetGuid(), read.GetProperty("scan").GetProperty("link").GetString()));
+        Assert.Equal((latest, $"/code-review/scans/{latest}"), (read.GetProperty("scan").GetProperty("id").GetGuid(), read.GetProperty("scan").GetProperty("link").GetString()));
         // The open ones the review stands by, the most severe first, each with what Fix it would ask.
         var findings = read.GetProperty("findings").EnumerateArray().ToList();
         Assert.Equal(["Critical one", "Medium one"], findings.Select(x => x.GetProperty("title").GetString()));

@@ -124,10 +124,13 @@ public sealed class CodeReviewRun
     public const string Stopped = "stopped";
 
     public const string Manual = "manual";
+    /// <summary>An automation's flow asked for it.</summary>
     public const string ByApi = "api";
+    /// <summary>A security review from before there were tasks: its result alone is kept.</summary>
+    public const string Earlier = "earlier";
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
-    /// <summary>The task it is a run of; null: a one-off, or its task was deleted.</summary>
+    /// <summary>The task it is a run of; null: an automation asked for it, it is from before the tasks, or its task was deleted.</summary>
     public Guid? TaskId { get; set; }
     public Guid UserId { get; set; }
     /// <summary>What it is called: its task's name as it was then; null: nobody named it.</summary>

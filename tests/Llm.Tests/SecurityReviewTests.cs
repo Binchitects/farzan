@@ -49,6 +49,7 @@ public sealed class SecurityReviewTests(AppFixture app)
 
     private void CoreIntel()
     {
+        app.CoreIntel.Handlers["files_at"] = _ => """{"ref": "main", "sha": "abc", "files": [], "more": false}""";
         app.CoreIntel.Handlers["grep_at"] = args =>
         {
             var pattern = args.GetProperty("pattern").GetString()!;
@@ -85,6 +86,20 @@ public sealed class SecurityReviewTests(AppFixture app)
         app.CoreIntel.Handlers["scan_at"] = _ => Scanned;
     }
 
+    /// <summary>A security review of these repositories' main branch, as a task run once; the run as it ended.</summary>
+    private async Task<JsonElement> RunAsync(TestBrowser b, string name, params string[] projects)
+    {
+        var made = await b.PostAsync("/api/code/code-review/tasks", new { name, skillMode = "fixed", repos = projects.Select(p => new { host = "gitlab", project = p, refKind = "branch", @ref = "main" }) });
+        await StatusAssert.Is(HttpStatusCode.Created, made);
+        var run = (await b.JsonAsync(await b.PostAsync($"/api/code/code-review/tasks/{(await b.JsonAsync(made)).GetProperty("id").GetGuid()}/run", new { }))).GetProperty("id").GetGuid();
+        await app.Factory.Services.GetRequiredService<CodeReviewRuns>().Finished(run).WaitAsync(TimeSpan.FromSeconds(60));
+        var ended = await b.JsonAsync(await b.GetAsync($"/api/code/code-review/runs/{run}"));
+        Assert.True(ended.GetProperty("run").GetProperty("status").GetString() == "done", ended.GetProperty("run").GetProperty("error").ToString());
+        return ended;
+    }
+
+    private async Task<Guid> ScannedAsync(TestBrowser b, string project) => (await RunAsync(b, "Review " + project, project)).GetProperty("scans")[0].GetProperty("id").GetGuid();
+
     private static async Task<JsonElement> DoneAsync(TestBrowser b, Guid id)
     {
         for (var i = 0; i < 300; i++)
@@ -110,9 +125,7 @@ public sealed class SecurityReviewTests(AppFixture app)
         var me = await new TestBrowser(app.Factory).SignedInAsync(user, made.GetProperty("password").GetString()!);
         var before = app.Model.Requests.Count;
 
-        var res = await me.PostAsync("/api/code/code-review", new { project = "g/shop", @ref = "main" });
-        await StatusAssert.Is(HttpStatusCode.Accepted, res);
-        var id = (await me.JsonAsync(res)).GetProperty("id").GetGuid();
+        var id = await ScannedAsync(me, "g/shop");
         var done = await DoneAsync(me, id);
         var scan = done.GetProperty("scan");
         Assert.True(scan.GetProperty("status").GetString() == "done", scan.GetProperty("error").ToString());
@@ -174,7 +187,7 @@ public sealed class SecurityReviewTests(AppFixture app)
         // The branch is looked up once, by the first tool; everything after reads the commit it was, so a push meanwhile changes nothing.
         var reads = app.CoreIntel.McpCalls.Where(c => c.Method == "tools/call" && c.Email == $"{user}@example.test" && c.Params?.GetProperty("arguments").TryGetProperty("ref", out _) == true)
             .Select(c => c.Params!.Value.GetProperty("arguments").GetProperty("ref").GetString()).ToList();
-        Assert.Equal("main", reads[0]);
+        Assert.Equal("refs/heads/main", reads[0]);
         Assert.All(reads.Skip(1), r => Assert.Equal("abc", r));
         // Read as the person, and asked as them, tagged security.
         Assert.All(app.CoreIntel.McpCalls.Where(c => c.Method == "tools/call" && c.Params?.GetProperty("name").GetString() == "grep_at"
@@ -195,8 +208,7 @@ public sealed class SecurityReviewTests(AppFixture app)
         await StatusAssert.Is(HttpStatusCode.BadRequest, await me.Http.PutAsJsonAsync(new Uri(path, UriKind.Relative), new { state = "accepted", why = "Internal tool only" }));
         await StatusAssert.Is(HttpStatusCode.NoContent, await me.Http.PutAsJsonAsync(new Uri(path, UriKind.Relative), new { state = "accepted", why = "Internal tool only", until = DateTimeOffset.UtcNow.AddMonths(3) }));
         await StatusAssert.Is(HttpStatusCode.BadRequest, await me.Http.PutAsJsonAsync(new Uri(path, UriKind.Relative), new { state = "wrong" }));
-        var list = await me.JsonAsync(await me.GetAsync("/api/code/code-review"));
-        var mine = list.EnumerateArray().Single(s => s.GetProperty("scan").GetProperty("id").GetGuid() == id);
+        var mine = (await me.JsonAsync(await me.GetAsync($"/api/code/code-review/runs/{done.GetProperty("runId").GetGuid()}"))).GetProperty("run");
         // Audit.cs's, Export.cs's and Report.cs's scanner match, the package, the secret and the Dockerfile are still open; Orders.cs's is accepted.
         Assert.Equal((6, 1), (mine.GetProperty("open").GetProperty("high").GetInt32(), mine.GetProperty("open").GetProperty("low").GetInt32()));
 
@@ -283,8 +295,7 @@ public sealed class SecurityReviewTests(AppFixture app)
         var project = "g/remember" + Guid.NewGuid().ToString("N")[..6];
         async Task<JsonElement> ReviewAsync()
         {
-            var res = await me.PostAsync("/api/code/code-review", new { project, @ref = "main" });
-            return await DoneAsync(me, (await me.JsonAsync(res)).GetProperty("id").GetGuid());
+            return await DoneAsync(me, await ScannedAsync(me, project));
         }
         JsonElement At(JsonElement review, string path) => review.GetProperty("findings").EnumerateArray().Single(f => f.GetProperty("path").GetString() == path);
         var first = await ReviewAsync();
@@ -324,46 +335,29 @@ public sealed class SecurityReviewTests(AppFixture app)
         var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = user, email = $"{user}@example.test", displayName = "Bea" }));
         var me = await new TestBrowser(app.Factory).SignedInAsync(user, made.GetProperty("password").GetString()!);
         var tag = Guid.NewGuid().ToString("N")[..6];
-        string[] projects = [$"g/shop-{tag}", $"g/admin-{tag}", $"g/shop-{tag}"];
+        string[] projects = [$"g/shop-{tag}", $"g/admin-{tag}"];
 
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await me.PostAsync("/api/code/code-review/batches", new { projects = new[] { projects[0] } }));
-        var res = await me.PostAsync("/api/code/code-review/batches", new { projects, @ref = "main", cross = true, title = "Payments" });
-        await StatusAssert.Is(HttpStatusCode.Accepted, res);
-        var id = (await me.JsonAsync(res)).GetProperty("id").GetGuid();
-        // One at a time per person.
-        await StatusAssert.Is((HttpStatusCode)429, await me.PostAsync("/api/code/code-review/batches", new { projects = new[] { "g/a", "g/b" } }));
-        JsonElement batch = default;
-        for (var i = 0; i < 600; i++)
-        {
-            batch = await me.JsonAsync(await me.GetAsync($"/api/code/code-review/batches/{id}"));
-            if (batch.GetProperty("batch").GetProperty("status").GetString() is "done" or "failed")
-            {
-                break;
-            }
-            await Task.Delay(50);
-        }
-        Assert.True(batch.GetProperty("batch").GetProperty("status").GetString() == "done", batch.GetProperty("batch").GetProperty("error").ToString());
-        // The same path twice is one repository; each reviewed, in the order asked.
-        var scans = batch.GetProperty("scans").EnumerateArray().ToList();
-        Assert.Equal([projects[0], projects[1]], scans.Select(x => x.GetProperty("project").GetString()));
+        var ended = await RunAsync(me, "Payments", projects);
+        var id = ended.GetProperty("run").GetProperty("id").GetGuid();
+        // Each reviewed, in the order asked.
+        var scans = ended.GetProperty("scans").EnumerateArray().ToList();
+        Assert.Equal(projects, scans.Select(x => x.GetProperty("project").GetString()));
         Assert.All(scans, x => Assert.Equal("done", x.GetProperty("status").GetString()));
+        var batch = ended.GetProperty("across");
         // What they share: the injection in both, the vulnerable package in both.
         var weakness = batch.GetProperty("weaknesses").EnumerateArray().Single(w => w.GetProperty("cwe").GetString() == "CWE-89");
         Assert.Equal([$"g/admin-{tag}@main", $"g/shop-{tag}@main"], weakness.GetProperty("repositories").EnumerateArray().Select(r => r.GetString()));
         Assert.Equal("Newtonsoft.Json", batch.GetProperty("packages").EnumerateArray().Single().GetProperty("package").GetString());
         Assert.Equal(2, batch.GetProperty("withSecrets").GetArrayLength());
-        Assert.Contains(batch.GetProperty("findings").EnumerateArray(), f => f.GetProperty("project").GetString() == projects[1] && f.GetProperty("path").GetString() == "src/Orders.cs");
+        Assert.Contains(ended.GetProperty("findings").EnumerateArray(), f => f.GetProperty("project").GetString() == projects[1] && f.GetProperty("path").GetString() == "src/Orders.cs");
         // The model looked across them, given both repositories' findings.
         var asked = app.Model.Requests.Last(r => r.Body["messages"]![0]!["content"]!.GetValue<string>().Contains("looking across several repositories", StringComparison.Ordinal));
         var question = asked.Body["messages"]![1]!["content"]!.GetValue<string>();
         Assert.Contains($"# g/admin-{tag}@main", question, StringComparison.Ordinal);
         Assert.Contains("# Weaknesses in more than one repository", question, StringComparison.Ordinal);
-        Assert.False(string.IsNullOrWhiteSpace(batch.GetProperty("report").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(ended.GetProperty("summary").GetString()));
 
-        var list = await me.JsonAsync(await me.GetAsync("/api/code/code-review/batches"));
-        var listed = list.EnumerateArray().Single(b => b.GetProperty("batch").GetProperty("id").GetGuid() == id);
-        Assert.Equal((2, "Payments"), (listed.GetProperty("done").GetInt32(), listed.GetProperty("batch").GetProperty("title").GetString()));
-        var csv = await me.GetAsync($"/api/code/code-review/batches/{id}/findings.csv");
+        var csv = await me.GetAsync($"/api/code/code-review/runs/{id}/export?format=csv");
         await StatusAssert.Is(HttpStatusCode.OK, csv);
         Assert.Contains($"g/admin-{tag}", await csv.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
@@ -371,18 +365,22 @@ public sealed class SecurityReviewTests(AppFixture app)
         var other = "so" + Guid.NewGuid().ToString("N")[..8];
         var theirs = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = other, email = $"{other}@example.test" }));
         var them = await new TestBrowser(app.Factory).SignedInAsync(other, theirs.GetProperty("password").GetString()!);
-        await StatusAssert.Is(HttpStatusCode.NotFound, await them.GetAsync($"/api/code/code-review/batches/{id}"));
-        await StatusAssert.Is(HttpStatusCode.NoContent, await me.Http.DeleteAsync(new Uri($"/api/code/code-review/batches/{id}", UriKind.Relative)));
+        await StatusAssert.Is(HttpStatusCode.NotFound, await them.GetAsync($"/api/code/code-review/runs/{id}"));
+        await StatusAssert.Is(HttpStatusCode.NoContent, await me.Http.DeleteAsync(new Uri($"/api/code/code-review/runs/{id}", UriKind.Relative)));
         await StatusAssert.Is(HttpStatusCode.NotFound, await me.GetAsync($"/api/code/code-review/{scans[0].GetProperty("id").GetGuid()}"));
 
         // Audited under the page's name, and never again under the old one; what was stored under it stays as it was.
         await using var scope = app.Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.True(await db.AuditEvents.AnyAsync(e => e.Action == "code-review.start" && e.Target!.Contains($"g/admin-{tag}")));
+        Assert.True(await db.AuditEvents.AnyAsync(e => e.Action == "code-review.start" && (e.Target + e.Detail).Contains("Payments")));
         Assert.True(await db.AuditEvents.AnyAsync(e => e.Action == "code-review.delete" && e.Target!.Contains(id.ToString())));
         Assert.False(await db.AuditEvents.AnyAsync(e => e.Action.StartsWith("security.review.")));
-        // The old API address is gone: no second name for the same thing.
-        await StatusAssert.Is(HttpStatusCode.NotFound, await me.GetAsync("/api/code/security/batches"));
+        // There is one way to ask for a review, a task, and nothing of the lists from before them.
+        foreach (var old in new[] { "/api/code/code-review", "/api/code/code-review/batches", "/api/code/security/batches" })
+        {
+            await StatusAssert.Is(HttpStatusCode.NotFound, await me.PostAsync(old, new { project = "g/shop", projects, all = true }));
+            await StatusAssert.Is(HttpStatusCode.NotFound, await me.GetAsync(old));
+        }
     }
 
     [Fact]
@@ -396,8 +394,7 @@ public sealed class SecurityReviewTests(AppFixture app)
         var made = await admin.JsonAsync(await admin.PostAsync("/api/admin/people", new { userName = user, email = $"{user}@example.test", displayName = "Rae" }));
         var me = await new TestBrowser(app.Factory).SignedInAsync(user, made.GetProperty("password").GetString()!);
         var project = "g/recheck" + Guid.NewGuid().ToString("N")[..6];
-        var res = await me.PostAsync("/api/code/code-review", new { project, @ref = "main" });
-        var id = (await me.JsonAsync(res)).GetProperty("id").GetGuid();
+        var id = await ScannedAsync(me, project);
         var done = await DoneAsync(me, id);
         var finished = done.GetProperty("scan").GetProperty("finishedAt").GetDateTimeOffset();
         var recheck = app.Factory.Services.GetRequiredService<SecurityRecheck>();

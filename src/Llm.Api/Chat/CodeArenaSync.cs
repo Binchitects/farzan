@@ -260,7 +260,7 @@ public static partial class CodeArenaSync
             .OrderBy(f => f.Exploited ? 0 : 1).ThenBy(f => Rank(f.Severity)).ThenBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Line).ToList();
         return Results.Ok(new
         {
-            scan = new { scan.Id, scan.Project, scan.Ref, scan.Commit, scan.FinishedAt, link = $"/code/security/{scan.Id}" },
+            scan = new { scan.Id, scan.Project, scan.Ref, scan.Commit, scan.FinishedAt, link = $"/code-review/scans/{scan.Id}" },
             findings = findings.Select(f => new { f.Id, f.Kind, f.Path, f.Line, f.Severity, f.Exploited, f.Cwe, f.Rule, f.Title, ask = Code.Fixes.FixEndpoints.SecurityAsk(f, scan) }),
         });
     }

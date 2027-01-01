@@ -222,7 +222,6 @@ public sealed class ReviewTests(AppFixture app)
         // A person with none indexed to read.
         var (_, _, nobody) = await PersonAsync(admin);
         await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/reviews/batches", new { all = true }));
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/code-review/batches", new { all = true }));
     }
 
     [Fact]
@@ -260,6 +259,33 @@ public sealed class ReviewTests(AppFixture app)
         var review = (await me.JsonAsync(await me.GetAsync($"/api/code/reviews/{link["/code/reviews/".Length..]}"))).GetProperty("review");
         Assert.Equal(("done", "g/lib @ develop", "repository"), (review.GetProperty("status").GetString(), review.GetProperty("title").GetString(), review.GetProperty("scope").GetString()));
         Assert.Contains(app.CoreIntel.McpCalls, c => c.Email == email && c.Method == "tools/call" && c.Params?.GetProperty("name").GetString() == "files_at");
+    }
+
+    [Fact]
+    public async Task An_agent_studio_step_reviews_security_as_a_run_of_no_task_on_the_code_review_page()
+    {
+        app.CoreIntel.Handlers["files_at"] = _ => """{"ref": "main", "sha": "abc", "files": [], "more": false}""";
+        app.CoreIntel.Handlers["grep_at"] = _ => """{"matches": [], "more": false}""";
+        Llm.Api.Code.ReviewLauncher.Poll = TimeSpan.FromMilliseconds(50);
+        var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
+        var (_, _, me) = await PersonAsync(admin);
+        var flow = new { trigger = new { kind = "manual" }, steps = new object[] { new { id = "security", kind = "review", name = "Their security", review = "security-several", repositories = "g/api\ngithub:octo/web", @ref = "main" } } };
+        var id = (await me.JsonAsync(await me.PostAsync("/api/studio", new { name = "Weekly", flow }))).GetProperty("workflow").GetProperty("id").GetGuid();
+        var ran = (await me.JsonAsync(await me.PostAsync($"/api/studio/{id}/run", new { text = "" }))).GetProperty("id").GetGuid();
+        await app.Factory.Services.GetRequiredService<Llm.Api.Studio.StudioRuns>().Finished(ran).WaitAsync(TimeSpan.FromSeconds(60));
+        var run = await me.JsonAsync(await me.GetAsync($"/api/studio/runs/{ran}"));
+        Assert.True(run.GetProperty("status").GetString() == "done", run.ToString());
+        var step = run.GetProperty("steps")[0];
+        Assert.StartsWith("Open: ", step.GetProperty("output").GetString(), StringComparison.Ordinal);
+        Assert.Matches("^/code-review/runs/[0-9a-f-]{36}$", step.GetProperty("link").GetString()!);
+
+        var listed = Assert.Single((await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs?from=other"))).EnumerateArray());
+        Assert.EndsWith(listed.GetProperty("id").GetString()!, step.GetProperty("link").GetString()!, StringComparison.Ordinal);
+        Assert.Equal(("Their security", "api", JsonValueKind.Null), (listed.GetProperty("task").GetString(), listed.GetProperty("trigger").GetString(), listed.GetProperty("taskId").ValueKind));
+        Assert.Equal(["gitlab:g/api", "github:octo/web"], listed.GetProperty("repos").EnumerateArray().Select(r => $"{r.GetProperty("host").GetString()}:{r.GetProperty("project").GetString()}"));
+        Assert.Empty((await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs?from=earlier"))).EnumerateArray());
+        var loose = await me.JsonAsync(await me.GetAsync("/api/code/code-review/runs/loose"));
+        Assert.Equal((0, 1), (loose.GetProperty("earlier").GetInt32(), loose.GetProperty("other").GetInt32()));
     }
 
     [Fact]

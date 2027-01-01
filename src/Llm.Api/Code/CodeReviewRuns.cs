@@ -287,7 +287,7 @@ public sealed partial class CodeReviewRuns(IServiceScopeFactory scopes, IHostApp
         var (choosing, chose) = (run.PromptTokens, run.CompletionTokens);
         run.BatchId = batch.Id;
         await StepAsync(db, run, repos.Count == 1 ? $"Reviewing {Name(repos[0])}" : $"Reviewing {repos.Count} repositories", ct);
-        await security.RunBatchAsync(batch.Id, new SecurityReview.Choices(run.Model, task?.ScopeId, Combine: true, asked), ct);
+        await security.RunBatchAsync(batch.Id, new SecurityReview.Choices(run.Model, task?.ScopeId, asked), ct);
         // Its run was in a context of its own.
         var ended = await db.SecurityBatches.AsNoTracking().SingleAsync(b => b.Id == batch.Id, ct);
         var scans = await db.SecurityScans.AsNoTracking().Where(s => s.BatchId == batch.Id).OrderBy(s => s.CreatedAt)

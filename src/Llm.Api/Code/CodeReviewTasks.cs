@@ -49,6 +49,7 @@ public static partial class CodeReviewTasks
         g.MapGet("/skills", SkillsAsync);
         g.MapGet("/agent", (AgentSandbox sandbox) => Results.Ok(new { problem = sandbox.Unavailable(), limits = new AgentLimits() }));
         g.MapGet("/runs", RunsAsync);
+        g.MapGet("/runs/loose", LooseAsync);
         g.MapGet("/runs/{id:guid}", RunGetAsync);
         g.MapDelete("/runs/{id:guid}", RunDeleteAsync);
         g.MapGet("/runs/{id:guid}/report", ReportAsync);
@@ -442,12 +443,34 @@ public static partial class CodeReviewTasks
         r.CreatedAt, r.StartedAt, r.FinishedAt, by, mine = r.UserId == me.Id, open = open ?? [],
     };
 
-    /// <summary>The person's runs (a reviews admin: everyone's), newest first; one task's with ?task=.</summary>
-    private static async Task<IResult> RunsAsync(Guid? task, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
+    public const int RunsAPage = 100;
+
+    /// <summary>The runs of no task, by where they came from: earlier (the security reviews from before the tasks) and other (an automation's, a deleted task's).</summary>
+    private static IQueryable<CodeReviewRun> Loose(IQueryable<CodeReviewRun> runs, bool earlier) =>
+        runs.Where(r => r.TaskId == null && (r.Trigger == CodeReviewRun.Earlier) == earlier);
+
+    private static async Task<IResult> LooseAsync(ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
     {
         var me = await Me(p, users);
         var all = await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct);
-        var list = await db.CodeReviewRuns.AsNoTracking().Where(r => (all || r.UserId == me.Id) && (task == null || r.TaskId == task)).OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(200).ToListAsync(ct);
+        var mine = db.CodeReviewRuns.AsNoTracking().Where(r => all || r.UserId == me.Id);
+        return Results.Ok(new { earlier = await Loose(mine, true).CountAsync(ct), other = await Loose(mine, false).CountAsync(ct) });
+    }
+
+    /// <summary>
+    /// The person's runs (a reviews admin: everyone's), newest first: one task's with ?task=, those of no task with ?from=earlier
+    /// or ?from=other; <see cref="RunsAPage"/> at a time, the next with ?skip=.
+    /// </summary>
+    private static async Task<IResult> RunsAsync(Guid? task, string? from, int? skip, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
+    {
+        var me = await Me(p, users);
+        var all = await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct);
+        if (from is not (null or "earlier" or "other"))
+        {
+            return AuthEndpoints.Problem(400, "from", "The runs of no task are from earlier (before there were tasks) or other.");
+        }
+        var seen = db.CodeReviewRuns.AsNoTracking().Where(r => (all || r.UserId == me.Id) && (task == null || r.TaskId == task));
+        var list = await (from is null ? seen : Loose(seen, from == "earlier")).OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Skip(Math.Max(0, skip ?? 0)).Take(RunsAPage).ToListAsync(ct);
         var (tasks, people) = (list.Select(r => r.TaskId).OfType<Guid>().Distinct().ToList(), list.Select(r => r.UserId).Distinct().ToList());
         var names = await db.CodeReviewTasks.AsNoTracking().Where(t => tasks.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         var by = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName == "" ? u.UserName : u.DisplayName, ct);
@@ -481,6 +504,12 @@ public static partial class CodeReviewTasks
             run = Brief(r, me, task, by, Open(scans.SelectMany(s => s.Findings))), r.Summary, r.Prompt, skills = RunSkills.Read(r.Skills),
             limits = r.Engine == CodeReviewTask.Agentic ? AgentLimits.Read(r.Limits) : null, checklist = r.Checklist is { } steps ? JsonNode.Parse(steps) : null,
             transcript = await db.CodeReviewTranscripts.AnyAsync(t => t.RunId == id, ct),
+            // What its repositories' security reviews share, and every finding, the worst first.
+            across = scans.Count > 1 ? SecurityCross.Of(scans) : null,
+            findings = Findings(scans).Take(2_000).Select(x => new
+            {
+                x.Finding.Id, scanId = x.Scan.Id, x.Scan.Project, x.Scan.Ref, x.Finding.Kind, x.Finding.Path, x.Finding.Line, x.Finding.Cwe, x.Finding.CweTitle, x.Finding.Severity, x.Finding.Title, x.Finding.Exploited, x.Finding.State, x.Finding.FoundBy,
+            }),
             scans = scans.Select(s => new { s.Id, s.Project, s.Ref, s.Commit, s.Status, s.Step, s.Error, s.CreatedAt, s.FinishedAt, open = Open(s.Findings) }),
         });
     }
@@ -529,13 +558,17 @@ public static partial class CodeReviewTasks
 
     private static async Task<IResult> RunDeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Scorecard.PersonMetrics metrics, Audit audit, CancellationToken ct)
     {
-        if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, _))
+        if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, me))
         {
             return Results.NotFound();
         }
         if (r.Status == CodeReviewRun.Running)
         {
             return AuthEndpoints.Problem(409, "running", "It is running: delete it once it ends.");
+        }
+        if (r.Trigger == CodeReviewRun.Earlier && !await access.MayAsync(me, Core.Access.Permissions.ReviewsAdmin, ct))
+        {
+            return AuthEndpoints.Problem(403, "earlier", "A review from before the tasks is kept as a record: who manages all reviews may delete it.");
         }
         var measured = await db.ChangeReports.Where(x => x.RunId == id && x.Counts).SelectMany(x => x.People).Where(x => x.UserId != null).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
         // Its repositories' reviews go with it, as a batch's do.

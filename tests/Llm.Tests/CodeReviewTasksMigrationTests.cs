@@ -46,10 +46,12 @@ public sealed class CodeReviewTasksMigrationTests(AppFixture app)
         await V61MigrationTests.InsertAsync(conn, "code_review_runs", new() { ["Id"] = run, ["TaskId"] = task, ["UserId"] = user, ["Preset"] = "security", ["Mode"] = "together", ["Status"] = "done", ["Trigger"] = "manual", ["BatchId"] = batch });
         var made = await db.CodeReviewTasks.AsNoTracking().SingleAsync();
         Assert.Equal((0, 0, 0, ""), (made.SkillIds.Count, made.PackIds.Count, ReviewRepo.Read(made.Repos).Count, made.Prompt));
+        // The review from before is a run of its own, with no task.
+        Assert.Equal((batch, CodeReviewRun.Earlier), await db.CodeReviewRuns.AsNoTracking().Where(r => r.TaskId == null).Select(r => new ValueTuple<Guid, string>(r.Id, r.Trigger)).SingleAsync());
         // A task or a batch deleted leaves the run, of none.
         await db.CodeReviewTasks.ExecuteDeleteAsync();
         await db.SecurityBatches.ExecuteDeleteAsync();
-        var kept = await db.CodeReviewRuns.AsNoTracking().SingleAsync();
+        var kept = await db.CodeReviewRuns.AsNoTracking().SingleAsync(r => r.Id == run);
         Assert.Equal((null, null), (kept.TaskId, kept.BatchId));
     }
 
@@ -171,5 +173,65 @@ public sealed class CodeReviewTasksMigrationTests(AppFixture app)
         var runs = await db.CodeReviewRuns.AsNoTracking().ToDictionaryAsync(r => r.Id);
         Assert.Equal(("Retries", "Look"), (runs[run].Title, runs[run].Prompt));
         Assert.Equal((null, "", 0), (runs[loose].Title, runs[loose].Prompt, RunSkills.Read(runs[loose].Skills).Offered));
+    }
+
+    [Fact]
+    public async Task Each_security_review_from_before_the_tasks_is_a_result_of_no_task_with_all_it_had()
+    {
+        var (db, conn) = await BeforeAsync("EarlierSecurityReviews");
+        await using var _ = db;
+        await using var __ = conn;
+        var (user, alone, several, running, ofRun, run) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var at = new DateTimeOffset(2026, 11, 2, 10, 0, 0, TimeSpan.Zero);
+        await V61MigrationTests.InsertAsync(conn, "AspNetUsers", new() { ["Id"] = user, ["UserName"] = "ana", ["Email"] = "ana@corp.test" });
+        async Task Scan(Guid id, Guid? batch, string project, string status, int minute, string? reference = null, string? commit = null, string? summary = null, string? error = null)
+        {
+            var row = new Dictionary<string, object?>
+            {
+                ["Id"] = id, ["UserId"] = user, ["Project"] = project, ["Status"] = status, ["PromptTokens"] = 100, ["CompletionTokens"] = 10, ["CreatedAt"] = at.AddMinutes(minute),
+                ["Ref"] = reference, ["Commit"] = commit, ["Summary"] = summary, ["Error"] = error, ["BatchId"] = batch, ["Model"] = "qwen", ["FinishedAt"] = status == "running" ? null : at.AddMinutes(minute + 5),
+            };
+            await V61MigrationTests.InsertAsync(conn, "security_scans", row.Where(x => x.Value is not null).ToDictionary(x => x.Key, x => x.Value!));
+        }
+        foreach (var (id, title, cross, status) in new[] { (several, "Payments", true, "done"), (ofRun, "Nightly", false, "done") })
+        {
+            await V61MigrationTests.InsertAsync(conn, "security_batches", new() { ["Id"] = id, ["UserId"] = user, ["Title"] = title, ["Cross"] = cross, ["Status"] = status, ["PromptTokens"] = 7, ["CompletionTokens"] = 3, ["CreatedAt"] = at });
+        }
+        await Scan(alone, null, "github:octo/app", "done", 0, "main", "abc", "One weakness.");
+        await Scan(running, null, "g/slow", "running", 1);
+        await Scan(Guid.NewGuid(), several, "g/shop", "done", 0, "v1", "111", "Shop is well.");
+        await Scan(Guid.NewGuid(), several, "g/pay", "failed", 1, error: "It could not be read.");
+        await Scan(Guid.NewGuid(), several, "g/web", "done", 2, commit: "333", summary: "Web is not.");
+        await Scan(Guid.NewGuid(), ofRun, "g/shop", "done", 0);
+        await V61MigrationTests.InsertAsync(conn, "security_findings", new() { ["Id"] = Guid.NewGuid(), ["ScanId"] = alone, ["Path"] = "a.cs", ["Line"] = 3, ["Cwe"] = "CWE-89", ["Severity"] = "high", ["Title"] = "SQL", ["State"] = "open", ["FoundAt"] = at });
+        await V61MigrationTests.InsertAsync(conn, "code_review_runs", new() { ["Id"] = run, ["UserId"] = user, ["Preset"] = "security", ["Mode"] = "separate", ["Status"] = "done", ["Trigger"] = "manual", ["BatchId"] = ofRun });
+        await conn.ReloadTypesAsync();
+        await db.Database.MigrateAsync();
+
+        var runs = await db.CodeReviewRuns.AsNoTracking().ToDictionaryAsync(r => r.Id);
+        // The run that had a batch already is the only one of it.
+        Assert.Equal(new[] { alone, several, running, run }.Order(), runs.Keys.Order());
+        Assert.Equal(CodeReviewRun.Manual, runs[run].Trigger);
+        Assert.All(new[] { alone, several, running }, id => Assert.Equal((CodeReviewRun.Earlier, null, user, CodeReviewTask.Security, id), (runs[id].Trigger, runs[id].TaskId, runs[id].UserId, runs[id].Preset, runs[id].BatchId)));
+
+        var one = runs[alone];
+        Assert.Equal((CodeReviewRun.Done, "One weakness.", "qwen", 100, 10, at, at.AddMinutes(5)), (one.Status, one.Summary, one.Model, one.PromptTokens, one.CompletionTokens, one.CreatedAt, one.FinishedAt));
+        Assert.Equal([new ReviewRepo("github", "octo/app", Ref: "main", Commit: "abc")], ReviewRepo.Read(one.Repos));
+        Assert.Equal("SQL", (await db.SecurityScans.AsNoTracking().Include(s => s.Findings).SingleAsync(s => s.BatchId == alone)).Findings.Single().Title);
+
+        var all = runs[several];
+        Assert.Equal(("Payments", CodeReviewTask.Together, CodeReviewRun.Done, 307, 33), (all.Title, all.Mode, all.Status, all.PromptTokens, all.CompletionTokens));
+        Assert.Equal("## g/shop@v1\n\nShop is well.\n\n## g/web\n\nWeb is not.", all.Summary);
+        Assert.Equal([new("gitlab", "g/shop", Ref: "v1", Commit: "111"), new("gitlab", "g/pay"), new("gitlab", "g/web", Commit: "333")], ReviewRepo.Read(all.Repos));
+
+        // One the upgrade cut short waits for nothing.
+        Assert.Equal((CodeReviewRun.Failed, "The app was upgraded while it ran."), (runs[running].Status, runs[running].Error));
+
+        // And back: the reviews are as they were.
+        await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().Single(m => m.EndsWith("_ReviewSkills", StringComparison.Ordinal)));
+        await using var left = new NpgsqlCommand("select (select count(*) from code_review_runs), (select count(*) from security_batches), (select count(*) from security_scans where \"BatchId\" is null), (select count(*) from security_findings)", conn);
+        await using var read = await left.ExecuteReaderAsync();
+        Assert.True(await read.ReadAsync());
+        Assert.Equal((1L, 2L, 2L, 1L), (read.GetInt64(0), read.GetInt64(1), read.GetInt64(2), read.GetInt64(3)));
     }
 }

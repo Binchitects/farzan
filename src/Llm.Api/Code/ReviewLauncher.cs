@@ -16,10 +16,10 @@ public sealed record StartedReview(string Path, Func<CancellationToken, Task<Rev
 /// <summary>
 /// Starts the reviews Automations' flows ask for, as their owner (who needs review.run), and reads how
 /// they end: a merge request, a whole repository, several (looked at across), one repository's security or several's.
-/// No limit of a person's own reviews at once holds them back, as automatic reviews; a review of several waits for the
-/// person's running one.
+/// A security review is a run on the Code review page, and waits its person's turn there; no limit of a person's own
+/// reviews at once holds the others back, as automatic reviews.
 /// </summary>
-public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, SecurityReview security, TimeProvider clock)
+public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, CodeReviewRuns runs, TimeProvider clock)
 {
     public const string MergeRequest = "merge-request";
     public const string Repository = "review-repository";
@@ -80,27 +80,18 @@ public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, Securi
                 reviews.StartBatch(b.Id);
                 return (new StartedReview($"/code/reviews/batches/{b.Id}", c => CodeBatchAsync(b.Id, c)), null);
             }
-            case Security:
-            {
-                var sc = new SecurityScan { UserId = owner.Id, Project = repositories[0], Ref = at };
-                db.SecurityScans.Add(sc);
-                await db.SaveChangesAsync(ct);
-                security.Start(sc.Id);
-                return (new StartedReview($"/code-review/scans/{sc.Id}", c => ScanAsync(sc.Id, c)), null);
-            }
             default:
             {
-                if (await db.SecurityBatches.AnyAsync(x => x.UserId == owner.Id && (x.Status == SecurityBatch.Queued || x.Status == SecurityBatch.Running), ct))
+                // A run of no task: on the Code review page, and in its person's turn, as any other.
+                var run = new CodeReviewRun
                 {
-                    return (null, "A security review of several repositories of its owner's was still running.");
-                }
-                var sb = new SecurityBatch { UserId = owner.Id, Ref = at, Cross = cross, Title = title };
-                db.SecurityBatches.Add(sb);
-                var now = clock.GetUtcNow();
-                db.SecurityScans.AddRange(repositories.Select((x, i) => new SecurityScan { UserId = owner.Id, Project = x, Ref = at, BatchId = sb.Id, CreatedAt = now.AddMilliseconds(i) }));
+                    UserId = owner.Id, Title = title is { Length: > 200 } ? title[..200] : title, Mode = cross ? CodeReviewTask.Together : CodeReviewTask.Separate, Trigger = CodeReviewRun.ByApi, CreatedAt = clock.GetUtcNow(),
+                    Repos = ReviewRepo.Write(repositories.Select(r => r.Split(':', 2) is [var host, var path] ? new ReviewRepo(host, path, Ref: at) : new ReviewRepo(ReviewRepo.GitLab, r, Ref: at))),
+                };
+                db.CodeReviewRuns.Add(run);
                 await db.SaveChangesAsync(ct);
-                security.StartBatch(sb.Id);
-                return (new StartedReview($"/code-review/batches/{sb.Id}", c => SecurityBatchAsync(sb.Id, c)), null);
+                await runs.StartWaitingAsync(ct);
+                return (new StartedReview($"/code-review/runs/{run.Id}", c => RunAsync(run.Id, c)), null);
             }
         }
     }
@@ -135,20 +126,16 @@ public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, Securi
         return new ReviewSeen(ended, v.Status == CodeReview.Failed, v.Status == CodeReview.Failed ? v.Error : $"{each}\n\n{v.Report}".Trim());
     }
 
-    private async Task<ReviewSeen> ScanAsync(Guid id, CancellationToken ct)
+    private async Task<ReviewSeen> RunAsync(Guid id, CancellationToken ct)
     {
-        var v = await db.SecurityScans.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Status, x.Summary, x.Error }).SingleAsync(ct);
-        return new ReviewSeen(v.Status is SecurityScan.Done or SecurityScan.Failed, v.Status == SecurityScan.Failed, v.Status == SecurityScan.Failed ? v.Error : v.Summary);
-    }
-
-    private async Task<ReviewSeen> SecurityBatchAsync(Guid id, CancellationToken ct)
-    {
-        var v = await db.SecurityBatches.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Status, x.Report, x.Error }).SingleAsync(ct);
-        var ids = await db.SecurityScans.AsNoTracking().Where(x => x.BatchId == id).Select(x => x.Id).ToListAsync(ct);
-        var open = await db.SecurityFindings.AsNoTracking().Where(f => ids.Contains(f.ScanId) && f.Verified != false && f.State == SecurityFinding.Open)
+        var v = await db.CodeReviewRuns.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Status, x.Summary, x.Error, x.BatchId }).SingleAsync(ct);
+        if (v.Status == CodeReviewRun.Failed)
+        {
+            return new ReviewSeen(true, true, v.Error);
+        }
+        var open = await db.SecurityFindings.AsNoTracking().Where(f => db.SecurityScans.Any(s => s.Id == f.ScanId && s.BatchId != null && s.BatchId == v.BatchId) && f.Verified != false && f.State == SecurityFinding.Open)
             .GroupBy(f => f.Severity).Select(g => new { g.Key, n = g.Count() }).ToListAsync(ct);
         var counts = string.Join(", ", Severities.Select(k => (k, n: open.FirstOrDefault(o => o.Key == k)?.n ?? 0)).Where(x => x.n > 0).Select(x => $"{x.n} {x.k}"));
-        var ended = v.Status is SecurityBatch.Done or SecurityBatch.Failed;
-        return new ReviewSeen(ended, v.Status == SecurityBatch.Failed, v.Status == SecurityBatch.Failed ? v.Error : $"Open: {(counts.Length > 0 ? counts : "nothing")}.\n\n{v.Report}".Trim());
+        return new ReviewSeen(v.Status == CodeReviewRun.Done, false, $"Open: {(counts.Length > 0 ? counts : "nothing")}.{(v.Error is null ? "" : " " + v.Error)}\n\n{v.Summary}".Trim());
     }
 }

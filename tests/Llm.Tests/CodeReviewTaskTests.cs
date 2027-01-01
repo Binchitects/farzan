@@ -361,6 +361,34 @@ public sealed class CodeReviewTaskTests(AppFixture app)
     }
 
     [Fact]
+    public async Task A_security_review_from_before_the_tasks_is_read_by_its_person_and_deleted_by_an_admin_alone()
+    {
+        var admin = await AdminAsync();
+        var (me, _, _) = await PersonAsync(admin);
+        var person = (await me.JsonAsync(await me.GetAsync("/api/auth/me"))).GetProperty("id").GetGuid();
+        var (batch, old) = (new SecurityBatch { UserId = person, Status = SecurityBatch.Done }, Guid.NewGuid());
+        await using (var scope = app.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.SecurityBatches.Add(batch);
+            db.SecurityScans.Add(new SecurityScan { UserId = person, Project = "g/old", Status = SecurityScan.Done, BatchId = batch.Id, Findings = [new SecurityFinding { Path = "a.cs", Line = 1, Cwe = "CWE-89", Severity = "high", Title = "SQL" }] });
+            db.CodeReviewRuns.Add(new CodeReviewRun { Id = old, UserId = person, Status = CodeReviewRun.Done, Trigger = CodeReviewRun.Earlier, Summary = "One.", BatchId = batch.Id, Repos = ReviewRepo.Write([new(ReviewRepo.GitLab, "g/old", Commit: "abc")]) });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(1, (await me.JsonAsync(await me.GetAsync($"{Runs}/loose"))).GetProperty("earlier").GetInt32());
+        Assert.Equal(old, Assert.Single((await me.JsonAsync(await me.GetAsync($"{Runs}?from=earlier"))).EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Empty((await me.JsonAsync(await me.GetAsync($"{Runs}?from=earlier&skip=1"))).EnumerateArray());
+        Assert.Equal("SQL", (await me.JsonAsync(await me.GetAsync($"{Runs}/{old}"))).GetProperty("findings")[0].GetProperty("title").GetString());
+        await StatusAssert.Is(HttpStatusCode.OK, await me.GetAsync($"{Runs}/{old}/export?format=md"));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await me.GetAsync($"{Runs}?from=somewhere"));
+
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await me.Http.DeleteAsync(new Uri($"{Runs}/{old}", UriKind.Relative)));
+        await StatusAssert.Is(HttpStatusCode.NoContent, await admin.Http.DeleteAsync(new Uri($"{Runs}/{old}", UriKind.Relative)));
+        await using var after = app.Factory.Services.CreateAsyncScope();
+        Assert.False(await after.ServiceProvider.GetRequiredService<AppDbContext>().SecurityScans.AnyAsync(s => s.BatchId == batch.Id));
+    }
+
+    [Fact]
     public async Task What_a_task_may_be_is_checked_on_the_server()
     {
         CoreIntel();

@@ -31,7 +31,7 @@ public sealed record Sink(string Kind, string Cwe, string What, string[] Globs, 
 /// </list>
 /// The model's requests are the person's, tagged "security". Nothing is written to the code host.
 /// </summary>
-public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, ILogger<SecurityReview> logger) : IHostedService
+public sealed partial class SecurityReview(IServiceScopeFactory scopes, ILogger<SecurityReview> logger) : IHostedService
 {
     public const string Tag = "security";
     /// <summary>The most sinks a review reads (the most dangerous first, at most three a file).</summary>
@@ -134,17 +134,11 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     /// <summary>A place where a sink is called: the file, the line and its text, and the sink it matched.</summary>
     public sealed record Candidate(string Path, int Line, string Text, Sink Sink);
 
-    public void Start(Guid scanId) => _ = Task.Run(() => RunAsync(scanId, null, lifetime.ApplicationStopping));
-
-    /// <summary>A review of several repositories: each one's in turn, then the look across them.</summary>
-    public void StartBatch(Guid batchId) => _ = Task.Run(() => RunBatchAsync(batchId, null, lifetime.ApplicationStopping));
-
     /// <summary>What a code review task asks of its repositories' reviews beyond the defaults.</summary>
     /// <param name="Model">The model; null: the person's default.</param>
     /// <param name="ScopeId">The Core Intel scope the reading is locked to.</param>
-    /// <param name="Combine">Without a look across (the batch's Cross off), still one report of them all.</param>
     /// <param name="Asked">What the person asks for besides, with the skills for it, by the review of a repository (its scan); and for the report across them (the batch).</param>
-    public sealed record Choices(string? Model = null, Guid? ScopeId = null, bool Combine = false, IReadOnlyDictionary<Guid, string>? Asked = null)
+    public sealed record Choices(string? Model = null, Guid? ScopeId = null, IReadOnlyDictionary<Guid, string>? Asked = null)
     {
         internal string Of(Guid id) => Asked?.GetValueOrDefault(id) is { Length: > 0 } said ? "\n\n" + Besides + said : "";
     }
@@ -159,7 +153,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
         string.Join('\n', new[] { prompt.Length == 0 ? null : $"<asked>\n{prompt}\n</asked>" }.Concat(skills.Select(s => $"<skill name=\"{s.Name}\">\n{s.Instructions}\n</skill>")).OfType<string>());
 
     /// <summary>The batch's whole run, to wait for: how it ended is on the batch.</summary>
-    internal async Task RunBatchAsync(Guid id, Choices? choices, CancellationToken ct)
+    internal async Task RunBatchAsync(Guid id, Choices choices, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -181,14 +175,14 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
                 await RunAsync(ids[i], choices, ct);
             }
             var scans = await db.SecurityScans.AsNoTracking().Include(s => s.Findings).Where(s => s.BatchId == id && s.Status == SecurityScan.Done).ToListAsync(ct);
-            if ((batch.Cross || choices?.Combine == true) && scans.Count >= 2)
+            if (scans.Count >= 2)
             {
                 batch.Step = batch.Cross ? "Looking across the repositories" : "Writing the combined report";
                 await db.SaveChangesAsync(ct);
                 var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(batch.UserId.ToString()) ?? throw new ReviewException("Its person is gone.");
-                batch.Model = await ModelAsync(services, user, choices?.Model, ct);
+                batch.Model = await ModelAsync(services, user, choices.Model, ct);
                 var across = SecurityCross.Of(scans);
-                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, new ModelSource(SourceKind.Review, batch.Id, "Security review"), batch.Cross ? SecurityCross.Prompt : SecurityCross.CombinedPrompt, SecurityCross.Question(scans, across) + choices?.Of(batch.Id), 2_000,
+                batch.Report = (await AskModelAsync(services, batch.Model, user.Email!, new ModelSource(SourceKind.Review, batch.Id, "Security review"), batch.Cross ? SecurityCross.Prompt : SecurityCross.CombinedPrompt, SecurityCross.Question(scans, across) + choices.Of(batch.Id), 2_000,
                     (p, c) => (batch.PromptTokens, batch.CompletionTokens) = (batch.PromptTokens + p, batch.CompletionTokens + c), ct)).Trim();
             }
             batch.Status = scans.Count == 0 ? SecurityBatch.Failed : SecurityBatch.Done;
@@ -273,7 +267,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     [GeneratedRegex(@"^\s*(?:def|async def)\s+(\w+)\s*\(|^\s*func\s+(?:\([^)]*\)\s*)?(\w+)\s*\(|^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(|^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>|^\s*(?:public|private|protected|internal|static|async|override|virtual|final|synchronized|suspend|fun|\s)+[\w<>\[\],.? ]*?\s(\w+)\s*\([^;]*$|^\s*def\s+(?:self\.)?(\w+)")]
     private static partial Regex Function();
 
-    private async Task RunAsync(Guid id, Choices? choices, CancellationToken ct)
+    private async Task RunAsync(Guid id, Choices choices, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -287,8 +281,8 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
             var user = await services.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(scan.UserId.ToString())
                 ?? throw new ReviewException("Its person is gone.");
             scan.Status = SecurityScan.Running;
-            scan.Model = await ModelAsync(services, user, choices?.Model, ct);
-            var session = await services.GetRequiredService<CoreIntelMcp>().ConnectAsync(user.Id, user.Email!, ct, choices?.ScopeId);
+            scan.Model = await ModelAsync(services, user, choices.Model, ct);
+            var session = await services.GetRequiredService<CoreIntelMcp>().ConnectAsync(user.Id, user.Email!, ct, choices.ScopeId);
             await StepAsync(db, scan, "Checking its packages against known vulnerabilities", ct);
             var packages = await DependenciesAsync(session, scan, ct);
             await StepAsync(db, scan, "Running the security scanners", ct);
@@ -325,7 +319,7 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
                 var (context, lines) = await ContextAsync(session, scan, c, ct);
                 var callers = await CallersAsync(session, scan, c, lines, ct);
                 var flags = scanned.Where(h => h.Path == c.Path && Math.Abs(h.Line - c.Line) <= 3 && h.Kind == SecurityFinding.Code).ToList();
-                var answer = Json(await AskAsync(services, scan, user.Email!, AnalyzePrompt, Question(c, context, callers, flags) + choices?.Of(scan.Id), 1_500, ct));
+                var answer = Json(await AskAsync(services, scan, user.Email!, AnalyzePrompt, Question(c, context, callers, flags) + choices.Of(scan.Id), 1_500, ct));
                 if (answer?["vulnerable"] is not JsonValue v || !v.TryGetValue<bool>(out var vulnerable) || !vulnerable)
                 {
                     cleared[(c.Path, c.Line)] = Cut(answer?["check"]?.ToString() ?? "", 600);
@@ -362,7 +356,6 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
             scan.Step = null;
             scan.FinishedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
-            await NotifyAsync(services, scan, ct);
             await SecurityOverview.AlertAsync(services, scan, scan.Findings, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -373,7 +366,6 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
             scan.Step = null;
             scan.FinishedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(CancellationToken.None);
-            await NotifyAsync(services, scan, CancellationToken.None);
         }
     }
 
@@ -810,14 +802,6 @@ public sealed partial class SecurityReview(IServiceScopeFactory scopes, IHostApp
     {
         scan.Step = step;
         await db.SaveChangesAsync(ct);
-    }
-
-    private static async Task NotifyAsync(IServiceProvider services, SecurityScan scan, CancellationToken ct)
-    {
-        var kept = scan.Findings.Count(f => f.Verified != false);
-        await services.GetRequiredService<Notifications.Notifier>().SendAsync(scan.UserId, new Notifications.News("review",
-            scan.Status == SecurityScan.Done ? $"Security review ready: {scan.Project}" : $"Security review failed: {scan.Project}",
-            scan.Status == SecurityScan.Done ? $"{kept} weakness(es) found" : scan.Error, $"/code-review/scans/{scan.Id}"), ct);
     }
 
     /// <summary>Two CWEs of one weakness: the same, or traced as one kind (CWE-79 and CWE-80).</summary>
