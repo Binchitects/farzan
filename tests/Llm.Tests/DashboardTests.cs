@@ -161,6 +161,8 @@ public sealed class DashboardTests(AppFixture app)
     [InlineData(1536.0 * 1024 * 1024, "bytes", "1.5 GiB")]
     [InlineData(350.0, "watt", "350 W")]
     [InlineData(11100.0, "dtdurations", "3 hours 5 minutes")]
+    [InlineData(1.0, "bool_yes_no", "Yes")]
+    [InlineData(0.0, "bool_yes_no", "No")]
     [InlineData(1234.0, "short", "1.23 K")]
     [InlineData(0.000102, null, "0.000102")]
     [InlineData(2.5e9, "hertz", "2.5 GHz")]

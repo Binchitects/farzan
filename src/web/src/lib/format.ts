@@ -63,6 +63,9 @@ export function formatValue(v: unknown, unit?: string, decimals?: number | null)
       return v < 1 ? `${fixed(v * 1000, 0)} ms` : `${fixed(v, decimals ?? 2)} s`
     case 'ms':
       return v >= 1000 ? `${fixed(v / 1000, decimals ?? 2)} s` : `${fixed(v, decimals ?? 0)} ms`
+    // Grafana's yes or no: 0 is no.
+    case 'bool_yes_no':
+      return v === 0 ? 'No' : 'Yes'
     // A long time in its largest unit and the one below it: "4 days 1 hour", "3 hours", "20 minutes 5 seconds".
     case 'dtdurations': {
       const units: [number, string][] = [

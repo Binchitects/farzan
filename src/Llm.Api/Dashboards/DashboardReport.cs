@@ -272,6 +272,8 @@ public static class Units
                 return v < 1 ? F(v * 1000, 0) + " ms" : F(v, decimals ?? 2) + " s";
             case "ms":
                 return v >= 1000 ? F(v / 1000, decimals ?? 2) + " s" : F(v, decimals ?? 0) + " ms";
+            case "bool_yes_no":
+                return v == 0 ? "No" : "Yes";
             case "dtdurations":
             {
                 (long Size, string Name)[] parts = [(86400, "day"), (3600, "hour"), (60, "minute"), (1, "second")];
