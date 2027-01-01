@@ -52,6 +52,8 @@ public sealed class TemporaryCopies : IDisposable
         internal bool Gone { get; set; }
         /// <summary>A ref of it was copied in full once.</summary>
         internal bool Made { get; set; }
+        /// <summary>How long the call filling it has taken: its git commands share the one limit.</summary>
+        internal Stopwatch Taking { get; } = new();
     }
 
     readonly IndexConfig _index;
@@ -198,6 +200,7 @@ public sealed class TemporaryCopies : IDisposable
         lock (copy.Gate)
         {
             if (copy.Gone) throw new CopyRefused("That copy was just removed: try again.");
+            copy.Taking.Restart();
             try
             {
                 var (sha, label) = Fill(copy, new Remote(url.AbsoluteUri, local is not null, pinned, url, typed is null ? token : TokenAt(typed, url, token)), rev);
@@ -327,12 +330,13 @@ public sealed class TemporaryCopies : IDisposable
             env["NO_PROXY"] = "*";
             env["no_proxy"] = "*";
         }
-        return Run(copy.Path, [.. config, .. args], env);
+        return Run(copy, [.. config, .. args], env);
     }
 
     /// <summary>A git that is stopped, with what it started, once it has taken too long or the copy too much room.</summary>
-    Mirror.GitResult Run(string path, IReadOnlyList<string> args, Dictionary<string, string?> env)
+    Mirror.GitResult Run(Copy copy, IReadOnlyList<string> args, Dictionary<string, string?> env)
     {
+        var path = copy.Path;
         var psi = new ProcessStartInfo("git") { WorkingDirectory = path, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false };
         foreach (var a in args) psi.ArgumentList.Add(a);
         foreach (var (k, v) in env) psi.Environment[k] = v;
@@ -340,11 +344,10 @@ public sealed class TemporaryCopies : IDisposable
         using var proc = Process.Start(psi) ?? throw new GitError("git could not be started");
         proc.StandardInput.Close();
         var (output, errors) = (proc.StandardOutput.ReadToEndAsync(), proc.StandardError.ReadToEndAsync());
-        var clock = Stopwatch.StartNew();
         string? stopped = null;
         do
         {
-            if (clock.Elapsed > Time) stopped = $"Copying it took longer than {Time.TotalMinutes:0.#} minutes, so it was stopped.";
+            if (copy.Taking.Elapsed > Time) stopped = $"Copying it took longer than {Time.TotalMinutes:0.#} minutes, so it was stopped.";
             else if (Size(path) > Most) stopped = $"It is larger than a review copies ({Most / 1024 / 1024} MB), so it was stopped.";
             if (stopped is null) continue;
             try { proc.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
