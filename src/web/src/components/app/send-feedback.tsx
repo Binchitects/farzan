@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
+import { MediaThumb } from '@/components/ui/media-modal'
 import { toast } from '@/components/ui/toaster'
 import { errorMessage } from '@/lib/api'
 import { productName } from '@/lib/brand'
 import { cn } from '@/lib/utils'
-import { canCapture, captureScreen, maxScreenshots, screenshotOfFile, type Screenshot } from './screenshots'
+import { canCapture, captureScreen, maxScreenshots, screenshotMedia, screenshotOfFile, type Screenshot } from './screenshots'
 
 export type FeedbackKind = 'idea' | 'problem' | 'praise' | 'other'
 
@@ -131,7 +132,7 @@ export function SendFeedbackDialog({ page, send, onClose }: { page: string; send
               <ul aria-label="Screenshots to send" className="flex flex-wrap gap-2">
                 {shots.map((s, n) => (
                   <li key={s.url} className="relative">
-                    <img src={s.url} alt={`Screenshot ${n + 1}`} className="h-20 w-32 rounded-md border object-cover" />
+                    <MediaThumb items={screenshotMedia(shots.map((x) => x.url))} index={n} className="h-20 w-32 object-cover" buttonClassName="rounded-md" />
                     <Button type="button" variant="secondary" size="icon-sm" className="absolute top-1 right-1 size-6 rounded-full" aria-label={`Remove screenshot ${n + 1}`} onClick={() => remove(s)}>
                       <X />
                     </Button>

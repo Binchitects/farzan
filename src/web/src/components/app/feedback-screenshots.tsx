@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { screenshotUrls } from './screenshots'
+import { MediaThumb } from '@/components/ui/media-modal'
+import { screenshotMedia, screenshotUrls } from './screenshots'
 
-/** The screenshots sent with feedback, small; each opens full size in a tab of its own. */
+/** The screenshots sent with feedback, small; each opens large. */
 export function FeedbackScreenshots({ base, count }: { base: string; count: number }) {
   if (count <= 0) return null
+  const shots = screenshotMedia(screenshotUrls(base, count))
   return (
     <ul aria-label="Screenshots" className="flex flex-wrap gap-2">
-      {screenshotUrls(base, count).map((url, n) => (
-        <li key={url}>
-          <a href={url} target="_blank" rel="noreferrer" aria-label={`Screenshot ${n + 1}, full size`}>
-            <img src={url} alt={`Screenshot ${n + 1}`} loading="lazy" className="h-20 w-32 rounded-md border object-cover hover:opacity-90" />
-          </a>
+      {shots.map((s, n) => (
+        <li key={s.key}>
+          <MediaThumb items={shots} index={n} className="h-20 w-32 object-cover" buttonClassName="rounded-md hover:opacity-90" />
         </li>
       ))}
     </ul>

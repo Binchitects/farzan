@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { AppWindow, ArrowLeft, Download, ExternalLink, FileArchive, FileCode2, FileDown, FileSearch, FileText, Image as ImageIcon, Maximize2, Minimize2, Play, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { AppWindow, ArrowLeft, Download, ExternalLink, FileArchive, FileCode2, FileDown, FileSearch, FileText, Image as ImageIcon, Maximize2, Minimize2, Play, X } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
 import { Tooltip } from '@/components/ui/tooltip'
-import { api, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { formatValue } from '@/lib/format'
 import { saveBlob } from '@/lib/zip'
 import { cn } from '@/lib/utils'
@@ -18,14 +18,12 @@ import { attachmentUrl, configQuery, downloadUrl } from './api'
 import { gitlabLink } from './core-intel'
 import { CodeBlock } from './code-block'
 import type { FileItem } from './files'
-import type { Attachment } from './types'
 import { parseFence } from './files'
 import { zipFiles, zipName } from './files-zip'
-import { ImageViewer } from './image-viewer'
-import { asViewerImages } from './viewer-images'
+import { MediaThumb } from '@/components/ui/media-modal'
+import { attachmentMedia, hasPages } from './attachment-media'
+import { DocumentPages } from './document-pages'
 import { LivePreview } from './live-preview'
-import { MediaPlayer } from './media'
-import { isMedia } from './sound'
 import { coreIntelName } from '@/lib/brand'
 
 /**
@@ -196,18 +194,14 @@ function useAttachmentText(id: string, name: string, original: boolean) {
   })
 }
 
-/** A document with pages to show as pictures (its original kept): PDF, Word, PowerPoint, Excel, OpenDocument. */
-const paged = /\.(pdf|docx?|odt|rtf|pptx?|odp|xlsx?|ods)$/i
-const hasPages = (a: Attachment) => a.original === true && paged.test(a.fileName)
-
 function Viewer({ file }: { file: FileItem }) {
   const [view, setView] = useState<'pages' | 'text'>('pages')
   if (file.kind === 'code') return <CodeBlock code={file.code} lang={file.lang} name={file.name} />
   if (file.kind === 'repo') return <RepoViewer file={file} />
-  if (file.attachment.kind === 'image') return <ImageFile attachment={file.attachment} />
-  if (isMedia(file.attachment)) return <MediaPlayer a={file.attachment} className={file.attachment.kind === 'video' ? 'max-h-[70vh] w-full rounded-lg border bg-black' : undefined} />
+  const media = attachmentMedia(file.attachment)
+  if (media && media.kind !== 'document') return <MediaThumb items={[media]} className={media.kind === 'video' ? 'max-h-[70vh] w-full' : 'w-full'} buttonClassName="w-full" />
   if (hasPages(file.attachment)) {
-    if (file.attachment.kind !== 'text') return <DocumentPages attachment={file.attachment} />
+    if (file.attachment.kind !== 'text') return <DocumentPages id={file.attachment.id} fileName={file.attachment.fileName} opens />
     // Its pages as they look, or the text the model read.
     return (
       <Tabs value={view} onValueChange={(v) => setView(v as 'pages' | 'text')} className="gap-3">
@@ -220,7 +214,7 @@ function Viewer({ file }: { file: FileItem }) {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="pages">
-          <DocumentPages attachment={file.attachment} />
+          <DocumentPages id={file.attachment.id} fileName={file.attachment.fileName} opens />
         </TabsContent>
         <TabsContent value="text">
           <TextViewer id={file.attachment.id} name={file.name} truncated={file.attachment.truncated} />
@@ -241,116 +235,6 @@ function Viewer({ file }: { file: FileItem }) {
   )
 }
 
-/** Pages the server draws at a time: the first on first look, then the next as the reader reaches the end. */
-const pageBatch = 20
-
-interface PagesState {
-  total: number
-  drawn: number
-  pages: string[]
-}
-
-/**
- * A document's pages, drawn as pictures on first look (in the sandbox), one under
- * the other: zoomed in the panel with the buttons, or opened one by one full size.
- * A long one shows its first twenty; the next twenty are drawn as the reader
- * reaches the end (or asks with the button), to the last page.
- */
-function DocumentPages({ attachment }: { attachment: Attachment }) {
-  const pages = useInfiniteQuery({
-    queryKey: ['chat', 'pages', attachment.id],
-    initialPageParam: pageBatch,
-    queryFn: ({ pageParam, signal }) => api<PagesState>(`/api/chat/attachments/${attachment.id}/pages?upTo=${pageParam}`, { signal }),
-    getNextPageParam: (last) => (last.drawn < last.total ? last.drawn + pageBatch : undefined),
-    staleTime: Infinity,
-    retry: false,
-  })
-  const [width, setWidth] = useState(100)
-  const [viewing, setViewing] = useState<number | null>(null)
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = pages
-  // Reaching the end of the pages drawn asks for the next ones (not again after a failure: the button retries).
-  const end = useRef<HTMLLIElement>(null)
-  useEffect(() => {
-    const el = end.current
-    if (!el || !hasNextPage || isFetchingNextPage || isFetchNextPageError || typeof IntersectionObserver === 'undefined') return
-    const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && void fetchNextPage(), { rootMargin: '600px 0px' })
-    seen.observe(el)
-    return () => seen.disconnect()
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
-  if (pages.isPending) {
-    return (
-      <div className="grid gap-2" aria-busy="true">
-        <p className="text-xs text-muted-foreground">Drawing its pages…</p>
-        <Skeleton className="aspect-[1/1.414] w-full" />
-      </div>
-    )
-  }
-  if (pages.isError && !pages.data) {
-    return (
-      <div className="grid gap-2">
-        <p className="text-sm text-destructive-ink">{errorMessage(pages.error)}</p>
-        <a href={downloadUrl(attachment.id)} download={attachment.fileName} className="flex w-fit items-center gap-1.5 text-xs font-medium text-primary-ink underline-offset-2 hover:underline">
-          <Download className="size-3.5" aria-hidden="true" /> Download {attachment.fileName}
-        </a>
-      </div>
-    )
-  }
-  // Each answer lists every page drawn so far: the last is the whole of it.
-  const { total, drawn, pages: drawnPages } = pages.data.pages.at(-1)!
-  const nextTo = Math.min(total, drawn + pageBatch)
-  const images = drawnPages.map((src, i) => ({
-    key: src, src, name: attachment.fileName, detail: `Page ${i + 1} of ${total}`, download: { href: downloadUrl(attachment.id), name: attachment.fileName },
-  }))
-  return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-center gap-1">
-        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {total} page{total === 1 ? '' : 's'}
-          {drawn < total && ` · the first ${drawn} shown`}
-        </p>
-        <Button variant="ghost" size="icon-sm" onClick={() => setWidth((w) => Math.max(50, w - 25))} disabled={width <= 50} aria-label="Zoom out">
-          <ZoomOut />
-        </Button>
-        <Button variant="ghost" size="sm" className="h-8 w-14 px-1 text-xs tabular-nums" onClick={() => setWidth(100)} aria-label={`Zoom ${width}%: fit the panel`}>
-          {width}%
-        </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => setWidth((w) => Math.min(300, w + 25))} disabled={width >= 300} aria-label="Zoom in">
-          <ZoomIn />
-        </Button>
-        <a href={downloadUrl(attachment.id)} download={attachment.fileName} className="ml-1 flex items-center gap-1 text-xs font-medium text-primary-ink underline-offset-2 hover:underline">
-          <Download className="size-3.5" aria-hidden="true" /> Download
-        </a>
-      </div>
-      <ol className="grid gap-3 overflow-x-auto" aria-label={`Pages of ${attachment.fileName}`}>
-        {images.map((p, i) => (
-          <li key={p.key} ref={i === images.length - 1 ? end : undefined} style={{ width: `${width}%` }} className="mx-auto max-w-none">
-            <button type="button" onClick={() => setViewing(i)} className="block w-full cursor-zoom-in rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring" aria-label={`Page ${i + 1}: view full size`}>
-              <img src={p.src} alt={`Page ${i + 1} of ${total}`} loading="lazy" className="w-full rounded-md border bg-white shadow-sm" />
-            </button>
-          </li>
-        ))}
-      </ol>
-      {drawn < total && (
-        <div className="grid justify-items-center gap-1.5 py-1 text-center">
-          {isFetchingNextPage ? (
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              Drawing pages {drawn + 1} to {nextTo}…
-            </p>
-          ) : (
-            <>
-              {isFetchNextPageError && <p className="text-xs text-destructive-ink">{errorMessage(pages.error)}</p>}
-              <Button variant="outline" size="sm" onClick={() => void fetchNextPage()}>
-                {isFetchNextPageError ? 'Try again: pages' : 'Show pages'} {drawn + 1} to {nextTo}
-              </Button>
-            </>
-          )}
-        </div>
-      )}
-      <ImageViewer images={images} index={viewing} onIndex={setViewing} />
-    </div>
-  )
-}
-
 /** A file that is neither text nor a picture (a .zip Python wrote): what it is, and the file itself. */
 function DownloadOnly({ attachment }: { attachment: Extract<FileItem, { kind: 'attachment' }>['attachment'] }) {
   return (
@@ -366,18 +250,6 @@ function DownloadOnly({ attachment }: { attachment: Extract<FileItem, { kind: 'a
         </a>
       </Button>
     </div>
-  )
-}
-
-function ImageFile({ attachment }: { attachment: Extract<FileItem, { kind: 'attachment' }>['attachment'] }) {
-  const [viewing, setViewing] = useState<number | null>(null)
-  return (
-    <>
-      <button type="button" onClick={() => setViewing(0)} className="block w-full cursor-zoom-in rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring" aria-label={`View ${attachment.fileName}`}>
-        <img src={attachmentUrl(attachment.id)} alt={attachment.fileName} className="w-full rounded-lg border" />
-      </button>
-      <ImageViewer images={asViewerImages([attachment])} index={viewing} onIndex={setViewing} />
-    </>
   )
 }
 

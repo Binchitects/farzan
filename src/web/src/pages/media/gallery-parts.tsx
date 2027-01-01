@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/ui/confirm'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
+import { MediaButton, PlaySign, useMediaModal } from '@/components/ui/media-modal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -21,7 +22,7 @@ import { useStart } from './controls'
 import { addGraph } from './graph-api'
 import {
   mediaItemsQuery,
-  actionNames, contentUrl, fit, mediaConfigQuery, mediaJobsQuery, removeItem, svgUrl, thumbUrl, vectorConfigQuery, working,
+  actionNames, contentUrl, fit, itemMedia, mediaConfigQuery, mediaJobsQuery, removeItem, svgUrl, thumbUrl, vectorConfigQuery, working,
   type MediaConfig, type MediaItem, type MediaJob, type MediaJobRequest, type Shown,
 } from './media-api'
 import { PaintLayer, type PaintHandle } from './paint'
@@ -134,7 +135,7 @@ function ToStudio({ item }: { item: MediaItem }) {
 }
 
 /** One picture or clip, large, and what can be done with it. */
-function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; items: MediaItem[]; config: MediaConfig; onOpen: (id: string) => void; onClose: () => void }) {
+function Editor({ item, items, listed, config, onOpen, onClose }: { item: MediaItem; items: MediaItem[]; /** What is in the gallery now: a step away when it is shown large. */ listed: MediaItem[]; config: MediaConfig; onOpen: (id: string) => void; onClose: () => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const start = useStart(() => {
@@ -171,33 +172,45 @@ function Editor({ item, items, config, onOpen, onClose }: { item: MediaItem; ite
   })
   const send = (body: MediaJobRequest) => start.mutate({ sourceId: item.id, width: natural.width, height: natural.height, ...body })
   const title = item.prompt ?? item.fileName
+  const openMedia = useMediaModal()
+  const large = listed.some((i) => i.id === item.id) ? listed : [item]
+  const media = large.map(itemMedia)
+  const at = large.findIndex((i) => i.id === item.id)
   return (
     <div className="grid gap-4 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_22rem]">
       <figure className="flex min-h-64 items-center justify-center overflow-hidden rounded-xl bg-neutral-950 md:min-h-0">
         {item.kind === 'video' ? (
-          <video src={contentUrl(item)} controls autoPlay loop muted playsInline className="max-h-[78vh] w-full object-contain" aria-label={title} />
+          <MediaButton items={media} index={at} className="relative w-full">
+            <video src={contentUrl(item)} autoPlay loop muted playsInline className="max-h-[78vh] w-full object-contain" aria-label={title} />
+            <PlaySign />
+          </MediaButton>
         ) : item.kind === 'model' ? (
           <div className="h-[55vh] w-full self-stretch md:h-full">
             <Suspense fallback={<p className="p-4 text-sm text-neutral-300">Loading the 3D viewer…</p>}>
-              <ModelViewer url={contentUrl(item)} fileName={item.fileName} fill />
+              <ModelViewer url={contentUrl(item)} fileName={item.fileName} fill onOpen={() => openMedia(media, at)} />
             </Suspense>
           </div>
         ) : item.kind === 'sound' ? (
           <div className="grid w-full gap-4 p-6 text-center">
-            {item.action === 'music' ? <Music className="mx-auto size-12 text-violet-600" aria-hidden="true" /> : <AudioLines className="mx-auto size-12 text-emerald-600" aria-hidden="true" />}
+            <MediaButton items={media} index={at} className="mx-auto rounded-lg p-2">
+              {item.action === 'music' ? <Music className="size-12 text-violet-600" aria-hidden="true" /> : <AudioLines className="size-12 text-emerald-600" aria-hidden="true" />}
+            </MediaButton>
             {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- made from the words shown beside it */}
             <audio src={contentUrl(item)} controls autoPlay className="w-full" aria-label={title} />
           </div>
         ) : (
           <div className="relative inline-block max-h-[78vh]">
-            <img
-              ref={picture}
-              src={contentUrl(item)}
-              alt={title}
-              onLoad={(e) => setLoaded(e.currentTarget)}
-              className="block max-h-[78vh] w-auto max-w-full object-contain select-none"
-              draggable={false}
-            />
+            {/* While a part is painted, the paint is over it and takes the pointer. */}
+            <MediaButton items={media} index={at}>
+              <img
+                ref={picture}
+                src={contentUrl(item)}
+                alt={title}
+                onLoad={(e) => setLoaded(e.currentTarget)}
+                className="block max-h-[78vh] w-auto max-w-full object-contain select-none"
+                draggable={false}
+              />
+            </MediaButton>
             {painting && loaded && <PaintLayer ref={paint} image={loaded} width={work.width} height={work.height} brush={(brush * Math.max(work.width, work.height)) / 1024} erase={erase} onChange={setPainted} />}
           </div>
         )}
@@ -394,11 +407,11 @@ export function ItemDialog({ open, items, listed, config, onOpen }: { open: stri
           }}
         >
           {chosen?.kind === 'vector' ? (
-            <VectorEditor key={chosen.id} item={chosen} items={known} onClose={() => onOpen(null)} />
+            <VectorEditor key={chosen.id} item={chosen} items={known} listed={listed} onClose={() => onOpen(null)} />
           ) : (
             chosen && config && (
               <>
-                <Editor key={chosen.id} item={chosen} items={known} config={config} onOpen={onOpen} onClose={() => onOpen(null)} />
+                <Editor key={chosen.id} item={chosen} items={known} listed={listed} config={config} onOpen={onOpen} onClose={() => onOpen(null)} />
                 {listed.length > 1 && at >= 0 && (
                   <nav aria-label="Other work" className="flex items-center justify-center gap-2">
                     <Button variant="outline" size="icon-sm" aria-label="The one before" disabled={at === 0} onClick={() => step(-1)}>

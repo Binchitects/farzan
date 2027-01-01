@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Lightbulb, RotateCcw, Sun } from 'lucide-react'
+import { Lightbulb, Maximize2, RotateCcw, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -10,7 +10,15 @@ import { type GltfModel, parseGlb } from './gltf'
  * A .glb in the chat, turned with the mouse, a finger or the arrow keys, zoomed with the wheel, a pinch or +/-: its
  * colours, textures, glass and glow, lit by daylight or by its own lights. WebGL2, nothing to download.
  */
-export default function ModelViewer({ url, fileName, fill }: { url: string; fileName: string; /** As large as the place it is in, rather than a card of its own. */ fill?: boolean }) {
+export default function ModelViewer({ url, fileName, fill, onOpen }: {
+  url: string
+  fileName: string
+  /** As large as the place it is in, rather than a card of its own. */
+  fill?: boolean
+  /** Show it large: by its button, or a click that is not a turn. */
+  onOpen?: () => void
+}) {
+  const pressed = useRef<{ x: number; y: number } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<Scene | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
@@ -54,6 +62,11 @@ export default function ModelViewer({ url, fileName, fill }: { url: string; file
         <canvas
           ref={canvas}
           tabIndex={0}
+          onPointerDown={(e) => (pressed.current = { x: e.clientX, y: e.clientY })}
+          onClick={(e) => {
+            const from = pressed.current
+            if (onOpen && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 4) onOpen()
+          }}
           aria-label={`${fileName} in 3D: drag or use the arrow keys to turn it, scroll, pinch or + and - to zoom`}
           className="size-full touch-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         />
@@ -62,9 +75,9 @@ export default function ModelViewer({ url, fileName, fill }: { url: string; file
             {state === 'loading' ? 'Loading the 3D model…' : state}
           </p>
         )}
-        {state === 'ready' && (
+        {(state === 'ready' || onOpen) && (
           <div className="absolute top-2 right-2 flex gap-1">
-            {hasLights && (
+            {state === 'ready' && hasLights && (
               <Button
                 type="button"
                 variant="secondary"
@@ -77,9 +90,16 @@ export default function ModelViewer({ url, fileName, fill }: { url: string; file
                 {ownLights ? <Sun /> : <Lightbulb />}
               </Button>
             )}
-            <Button type="button" variant="secondary" size="icon-sm" onClick={() => scene.current?.reset()} aria-label="Back to the first view" title="Back to the first view">
-              <RotateCcw />
-            </Button>
+            {state === 'ready' && (
+              <Button type="button" variant="secondary" size="icon-sm" onClick={() => scene.current?.reset()} aria-label="Back to the first view" title="Back to the first view">
+                <RotateCcw />
+              </Button>
+            )}
+            {onOpen && (
+              <Button type="button" variant="secondary" size="icon-sm" onClick={onOpen} aria-label={`View ${fileName}`} title="View it large">
+                <Maximize2 />
+              </Button>
+            )}
           </div>
         )}
       </div>

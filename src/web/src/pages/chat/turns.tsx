@@ -8,14 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { PluginAnswerMenu } from '@/plugins/plugin-chat'
 import { Textarea } from '@/components/ui/input'
 import { Tooltip } from '@/components/ui/tooltip'
-import { MediaPlayer, ReadAloud } from './media'
-import { isMedia } from './sound'
+import { MediaButton, MediaThumb } from '@/components/ui/media-modal'
+import { ReadAloud } from './media'
 import { formatValue, money } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { attachmentUrl, thinkingLevels } from './api'
+import { thinkingLevels } from './api'
 import { attachedOf, typedOf } from './attached'
-import { ImageViewer } from './image-viewer'
-import { asViewerImages } from './viewer-images'
+import { attachmentsMedia } from './attachment-media'
 import { waitsForModel, type Notice, type ToolRunning } from './live'
 import { parseRef, useFileRefs } from './file-refs'
 import { Markdown } from './markdown'
@@ -194,8 +193,7 @@ export function QuestionTurn({
   const [original, setOriginal] = useState(false)
   const translated = room?.translation?.(m)
   const [editQuote, setEditQuote] = useState<Quote | null>(null)
-  const [viewing, setViewing] = useState<number | null>(null)
-  const images = m.attachments.filter((a) => a.kind === 'image')
+  const media = attachmentsMedia(m.attachments)
   // Code Arena's own word to its model (the connection dropped): a notice, not the person's.
   if (m.details?.note)
     return (
@@ -236,33 +234,31 @@ export function QuestionTurn({
       )}
       {m.attachments.length > 0 && (
         <ul className="flex max-w-[85%] flex-wrap justify-end gap-2" aria-label="Attachments">
-          {m.attachments.map((a) =>
-            isMedia(a) ? (
-              <li key={a.id}>
-                <MediaPlayer a={a} />
-              </li>
-            ) : a.kind === 'image' ? (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  onClick={() => setViewing(images.indexOf(a))}
-                  className="block cursor-zoom-in overflow-hidden rounded-lg border outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-                  aria-label={`View ${a.fileName}`}
-                >
-                  <img src={attachmentUrl(a.id)} alt={a.fileName} className="h-24 max-w-48 object-cover" loading="lazy" />
-                </button>
-              </li>
-            ) : (
+          {m.attachments.map((a) => {
+            const at = media.findIndex((x) => x.key === a.id)
+            const kind = media[at]?.kind
+            if (kind && kind !== 'document')
+              return (
+                <li key={a.id}>
+                  <MediaThumb items={media} index={at} className={kind === 'video' ? 'max-h-72 max-w-full' : 'h-24 max-w-48 object-cover'} />
+                </li>
+              )
+            return (
               <li key={a.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
                 <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
-                <span className="max-w-48 truncate">{a.fileName}</span>
+                {kind ? (
+                  <MediaButton items={media} index={at} className="max-w-48 truncate rounded-sm underline-offset-2 hover:underline">
+                    {a.fileName}
+                  </MediaButton>
+                ) : (
+                  <span className="max-w-48 truncate">{a.fileName}</span>
+                )}
                 <span className="text-xs text-muted-foreground">{formatValue(a.size, 'bytes')}</span>
               </li>
-            ),
-          )}
+            )
+          })}
         </ul>
       )}
-      {images.length > 0 && <ImageViewer images={asViewerImages(images)} index={viewing} onIndex={setViewing} />}
       {m.quote && editing === null && <QuotedLine quote={m.quote} onJump={onJumpToQuote ? () => onJumpToQuote(m) : undefined} />}
       {m.skills?.map((k) => <SkillUsed key={k.name} skill={k} />)}
       {editing === null ? (

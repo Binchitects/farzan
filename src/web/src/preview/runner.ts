@@ -9,7 +9,7 @@
 import tailwindUrl from '@tailwindcss/browser?url'
 import mermaidUrl from 'mermaid/dist/mermaid.min.js?url'
 import fontsUrl from './fonts.css?url'
-import { isToRunner, type FromRunner, type PreviewKind } from './kind'
+import { isToRunner, type FromRunner, type ToRunner } from './kind'
 import { arenaBridge, compileComponent, componentOf, PreviewError, repairMermaid, rewriteHtml, type ModuleName } from './page'
 
 const parentWindow = window.parent
@@ -19,7 +19,7 @@ let done = false
 window.addEventListener('message', (e) => {
   if (e.source !== parentWindow || done || !isToRunner(e.data)) return
   done = true // One render per load: the chat reloads the frame for a new one.
-  void render(e.data.kind, e.data.code, e.data.theme, e.data.inline === true, e.data.user ?? '')
+  void render(e.data)
 })
 window.addEventListener('error', (e) => send({ type: 'error', message: String(e.message || e) }))
 window.addEventListener('unhandledrejection', (e) => send({ type: 'error', message: String((e.reason as Error)?.message ?? e.reason) }))
@@ -36,7 +36,7 @@ const fonts = Object.assign(document.createElement('link'), { rel: 'stylesheet',
 document.head.append(fonts)
 send({ type: 'ready' })
 
-async function render(kind: PreviewKind, code: string, theme: 'light' | 'dark', inline: boolean, user: string) {
+async function render({ kind, code, theme, inline, fit, user = '' }: ToRunner) {
   try {
     if (kind === 'html') {
       // The page replaces this one; its own reporter (injected) keeps talking to the chat.
@@ -52,7 +52,10 @@ async function render(kind: PreviewKind, code: string, theme: 'light' | 'dark', 
       // The frame takes the content's height: the content must not take the frame's.
       document.documentElement.dataset.inline = ''
       new ResizeObserver(() => send({ type: 'size', height: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body)
+      // A click on it shows it large, in the page around it.
+      document.addEventListener('click', () => send({ type: 'open' }))
     }
+    if (fit) document.documentElement.dataset.fit = ''
     if (kind === 'svg') {
       root.className = 'center'
       // Markup, not script: an <svg>'s <script> does not run when set this way.
@@ -68,7 +71,7 @@ async function render(kind: PreviewKind, code: string, theme: 'light' | 'dark', 
       const { svg } = await mermaid.render('diagram', repairMermaid(code))
       root.className = 'center'
       root.innerHTML = svg
-      readable(root.querySelector('svg'))
+      if (!fit) readable(root.querySelector('svg'))
     } else {
       // window.arena, before the component runs.
       new Function(arenaBridge(user))()

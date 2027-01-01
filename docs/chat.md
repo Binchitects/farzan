@@ -421,7 +421,7 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
     file of the chat.
   - **Video generation**: a clip of 1 to 5 seconds from a description, made by
     the video model (Wan2.2 TI2V 5B). It takes minutes (more while the chat
-    model fills the GPU); it plays in the answer and is a file of the chat.
+    model fills the GPU); it shows in the answer, plays when it is opened, and is a file of the chat.
   - **Speech**: a text read aloud into an MP3 (a voice-over, a pronunciation),
     in the person's voice for its language ([Your voice](#your-voice)).
   - **Calculator**: exact arithmetic to 28 digits, so the model does not
@@ -695,12 +695,19 @@ chat tools too, with the same key: [Arena MCP](mcp.md) at `https://DOMAIN/mcp`.
     .ppt) are refused with how to save them in the newer format. The file
     itself is kept beside its text.
   - Images (PNG, JPEG, GIF, WebP, told by their bytes) show as thumbnails.
-    A thumbnail opens a viewer: fitted to the screen, or at actual size on a
-    click. Arrows or the arrow keys move between images sent together, with
-    open and download.
   - A model that can see gets the picture; one that can't gets the file name,
     and you get a note saying so.
   - SVG is never treated as an image, because it can carry script.
+- **Media opens large.** A click on a picture, a drawing, a clip, a sound's
+  name, a 3D model or a diagram, here and everywhere else in Arena, opens it
+  over the page; so does the name of a PDF or an office file, as its pages.
+  - Pictures, drawings and diagrams are fitted to the screen, or zoomed (the
+    buttons, `+` `-` `0`, Ctrl and the wheel, a click) and moved by dragging.
+    Clips and sounds play; a model is turned.
+  - The arrows, or the arrow keys, move between what came together.
+    **Download** saves the file. Escape closes it.
+  - A document's pages are those the server draws in the sandbox: without
+    it, only the download is there.
 - **Answers.** Markdown with tables and maths (KaTeX), links that open safely
   in a new tab, and the model, time, tokens (in, cached, out) and cost under
   each answer, for everyone. Model output is sanitised: HTML in an answer never
@@ -1643,7 +1650,8 @@ candle or #rrggbb) and a power in watts. The pictures are taken in daylight
 
 **What comes back.** `model.glb` (glTF: its textures, glass, glow and lights
 in it; patterns are baked into images) opens in the chat's **3D viewer**:
-drag or use the arrow keys to turn it, scroll, pinch or + and - to zoom; a
+drag or use the arrow keys to turn it, scroll, pinch or + and - to zoom, click
+to see it large; a
 model with lights can be seen by its own lights alone. Two pictures, front
 and three-quarter, are shown in the answer: quick flat colours for a plain
 model, realistic (Cycles) when it has textures, glass or lights. Ask for a

@@ -107,6 +107,15 @@ describe('media studio', () => {
     expect(within(dialog).getByRole('heading', { name: 'Give it a blue hat' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Made from: A red fox in the snow' })).toBeInTheDocument()
 
+    // The picture itself opens large, the rest of the gallery a step away; Escape comes back here.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'View Give it a blue hat' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Give it a blue hat' })).getByText(/1 of 2/)).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(within(await screen.findByRole('dialog', { name: 'A red fox in the snow' })).getByRole('link', { name: /^Download/ })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'A red fox in the snow' })).toBeNull())
+    expect(dialog).toBeInTheDocument()
+
     // Changing it needs words.
     expect(within(dialog).getByRole('button', { name: /Change it/ })).toBeDisabled()
     await userEvent.click(within(dialog).getByRole('tab', { name: 'Variations' }))

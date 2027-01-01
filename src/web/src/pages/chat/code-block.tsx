@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { Check, ChevronDown, Code2, Copy, Download, PanelRightOpen, Play, Workflow, WrapText } from 'lucide-react'
+import { Check, ChevronDown, Code2, Copy, Download, Maximize2, PanelRightOpen, Play, Workflow, WrapText } from 'lucide-react'
 import { createContext, use, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useMediaModal } from '@/components/ui/media-modal'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { previewLabels, type PreviewKind } from '@/preview/kind'
@@ -60,6 +61,11 @@ export function CodeBlock({
   const label = shownLabel ?? name ?? (preview === 'react' ? (lang === 'typescript' ? 'tsx' : 'jsx') : (preview ?? lang ?? 'text'))
   const fileName = name?.split('/').pop() ?? `snippet.${extensionFor(lang)}`
 
+  const openMedia = useMediaModal()
+  const title = accTitle(text) ?? `Diagram: ${label}`
+  const openDiagram = () =>
+    openMedia([{ key: 'diagram', kind: 'diagram', name: title, code: text, download: { href: `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`, name: name ? fileName : 'diagram.mmd' } }])
+
   const copy = async () => {
     await navigator.clipboard.writeText(text).catch(() => undefined)
     setCopied(true)
@@ -82,6 +88,13 @@ export function CodeBlock({
             <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setView(diagram ? 'code' : 'diagram')}>
               {diagram ? <Code2 /> : <Workflow />} {diagram ? 'Code' : 'Diagram'}
             </Button>
+          )}
+          {diagram && (
+            <Tooltip content="View it large">
+              <Button variant="ghost" size="icon-sm" className="size-7" onClick={openDiagram} aria-label="View the diagram large">
+                <Maximize2 />
+              </Button>
+            </Tooltip>
           )}
           {!diagram && (
             <Tooltip content={wrap ? 'Do not wrap lines' : 'Wrap lines'}>
@@ -127,7 +140,7 @@ export function CodeBlock({
         </div>
       )}
       {diagram ? (
-        <InlineDiagram code={text} title={accTitle(text) ?? `Diagram: ${label}`} onError={setDrawError} />
+        <InlineDiagram code={text} title={title} onError={setDrawError} onOpen={openDiagram} />
       ) : (
       <div className={cn('relative grid', !wrap && 'grid-cols-[auto_minmax(0,1fr)]')}>
         {!wrap && (

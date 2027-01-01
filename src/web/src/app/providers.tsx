@@ -3,6 +3,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { ConfirmProvider } from '@/components/ui/confirm'
+import { MediaModalProvider } from '@/components/ui/media-modal'
 import { Toaster, toast } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError, meQuery } from '@/lib/api'
@@ -41,7 +42,7 @@ export function Providers({ children, client }: { children: ReactNode; client?: 
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           <ConfirmProvider>
-            {children}
+            <MediaModalProvider>{children}</MediaModalProvider>
             <Toaster />
           </ConfirmProvider>
         </TooltipProvider>

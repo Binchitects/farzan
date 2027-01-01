@@ -515,7 +515,7 @@ export function DeckPage() {
         </ol>
         <div className="grid min-w-0 content-start gap-3">
           <section aria-label={`Slide ${at + 1}`} className="overflow-hidden rounded-xl border shadow-sm">
-            <SlideView slide={slide} theme={theme} look={d.look} number={at + 1} total={total} making={making === at} />
+            <SlideView slide={slide} theme={theme} look={d.look} number={at + 1} total={total} making={making === at} opens />
           </section>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="outline" onClick={() => setDialog('slide')}>

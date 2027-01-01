@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Binchitects
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CircleCheck, CircleStop, CircleX, Clock, Download, FileText, LoaderCircle, ScanSearch, Tag } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, lazy, Suspense } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/app/page-header'
 import { QueryError } from '@/components/app/query-state'
@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { MediaThumb, type Media } from '@/components/ui/media-modal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -30,7 +31,6 @@ import { PromptNumbers } from './request-numbers'
 import { WriteReport } from './request-write'
 
 /** The 3D viewer, loaded when a model is shown. */
-const ModelViewer = lazy(() => import('../chat/model-viewer'))
 
 type State = 'waiting' | 'running' | 'done' | 'failed' | 'stopped' | 'refused'
 
@@ -387,36 +387,31 @@ function Entry({ item: i, onAnalyse }: { item: Logged; onAnalyse: () => void }) 
   )
 }
 
-/** Files of a question or an answer: pictures shown small (opened whole in a new tab), the others to save. */
+/** A logged file as the modal shows it, from the log's own address; null for one only to save. */
+function loggedMedia(f: LoggedFile): Media | null {
+  const shared = { key: f.id, src: f.url, name: f.name, detail: formatValue(f.size, 'bytes'), download: { href: f.url, name: f.name } }
+  if (f.kind === 'image' && f.contentType.startsWith('image/')) return { ...shared, kind: f.contentType === 'image/svg+xml' ? 'svg' : 'image' }
+  if (f.contentType.startsWith('video/')) return { ...shared, kind: 'video' }
+  if (f.contentType.startsWith('audio/')) return { ...shared, kind: 'audio' }
+  return f.contentType === 'model/gltf-binary' ? { ...shared, kind: 'model' } : null
+}
+
+/** Files of a question or an answer: pictures, sound, video and models shown small, each opening large; the others to save. */
 function Files({ label, files }: { label: string; files: LoggedFile[] }) {
-  const pictures = files.filter((f) => f.kind === 'image' && f.contentType.startsWith('image/'))
-  const sounds = files.filter((f) => f.contentType.startsWith('audio/') || f.contentType.startsWith('video/'))
-  const models = files.filter((f) => f.contentType === 'model/gltf-binary')
-  const others = files.filter((f) => !pictures.includes(f) && !sounds.includes(f))
+  const media = files.flatMap((f) => loggedMedia(f) ?? [])
+  // A model is to save too: its file goes to a 3D program.
+  const others = files.filter((f) => !media.some((m) => m.key === f.id && m.kind !== 'model'))
+  const classes = { image: 'h-28 w-auto max-w-56 object-contain', svg: 'h-28 w-auto max-w-56 object-contain', video: 'max-h-64 max-w-full' }
   return (
     <section aria-label={label} className="grid gap-1.5">
       <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</h3>
-      {pictures.length > 0 && (
+      {media.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {pictures.map((f) => (
-            <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border bg-muted/30 outline-none focus-visible:ring-[3px] focus-visible:ring-ring" title={f.name}>
-              <img src={f.url} alt={f.name} loading="lazy" className="h-28 w-auto max-w-56 object-contain" />
-            </a>
+          {media.map((m, i) => (
+            <MediaThumb key={m.key} items={media} index={i} className={cn(m.kind in classes && classes[m.kind as keyof typeof classes])} buttonClassName="bg-muted/30" />
           ))}
         </div>
       )}
-      {sounds.map((f) =>
-        f.contentType.startsWith('video/') ? (
-          <video key={f.id} src={f.url} controls preload="metadata" aria-label={f.name} className="max-h-64 max-w-full rounded-lg border" />
-        ) : (
-          <audio key={f.id} src={f.url} controls preload="none" aria-label={f.name} className="w-full max-w-md" />
-        ),
-      )}
-      {models.map((f) => (
-        <Suspense key={f.id} fallback={<p className="text-xs text-muted-foreground">Loading the 3D viewer…</p>}>
-          <ModelViewer url={f.url} fileName={f.name} />
-        </Suspense>
-      ))}
       {others.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {others.map((f) => (
