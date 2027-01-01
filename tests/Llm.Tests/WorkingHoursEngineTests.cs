@@ -560,6 +560,8 @@ public sealed class WorkingHoursEngineTests(AppFixture app) : IDisposable
             }
         }
         var state = s.Get<EngineState>();
+        // The supervisor writes its heartbeat on a tick: without one a load finds no engine (a status that is already "unloaded" ends the wait above before any tick).
+        vllm.Tick();
         await SeenAsync(() => state.StatusOf("flash") == "unloaded", "listed");
         await ScheduleAsync(await AdminAsync(s), Office("Office", "model", ["flash"]));
         await s.Get<EngineClient>().LoadAsync("flash", default);

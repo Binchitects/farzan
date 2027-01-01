@@ -489,7 +489,7 @@ public static partial class CodeArenaSync
             : (null, AuthEndpoints.Problem(403, "feature", "Code Arena is not among what you may use: ask an admin."));
     }
 
-    private static IResult Gone() => AuthEndpoints.Problem(404, "gone", "That chat is not there any more: it was deleted.");
+    private static IResult Gone() => AuthEndpoints.Problem(404, "gone", "That chat is not there for this account: it was deleted, or it was made by another account (another key).");
 
     /// <summary>A chat's messages on the branch on screen, counted for the list: one row each.</summary>
     private sealed record BranchCount(Guid Id, int Count);
