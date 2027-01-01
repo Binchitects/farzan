@@ -1689,6 +1689,23 @@ bytes, a changed one (a Word file edited and saved, a Markdown file with lines
 added) by the code written into it. A code that was not signed here names no
 one. Every look is audited (`export.lookup`).
 
+### Company memory
+
+Admin → Company memory keeps short what the company keeps for everyone's
+answers: its notes (the memories of **Memory → The company's**, for those with
+`knowledge.manage`) and its own skills (for those with `sharing.skills`).
+
+**Compact** has three steps. **Preview** asks the model for small steps what
+could be merged or said in fewer words, and changes nothing. You tick the
+changes you want and press **Make changes**: what was edited or pinned since
+the preview is skipped. **Undo** puts everything back as it was, for 90 days.
+The audit log has who compacted what and how much (`memories.compact`,
+`skills.compact` and their `.undo`), never the words.
+
+People compact their own memories and skills themselves (Memory and Skills, or
+Code Arena). Nobody else sees them: this page has only how many changes were
+made, by how many people, and the tokens saved.
+
 ### Feedback
 
 **Feedback** (Oversight, with `feedback.manage`, a permission of its own) lists

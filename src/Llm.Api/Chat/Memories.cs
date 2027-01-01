@@ -415,7 +415,7 @@ public sealed partial class Memories(AppDbContext db, IOptionsMonitor<MemoryOpti
         "please", "want", "would", "could", "should", "will", "just", "any", "some", "one",
     };
 
-    private static string Key(string text) => text.Trim().TrimEnd('.').ToUpperInvariant();
+    internal static string Key(string text) => text.Trim().TrimEnd('.').ToUpperInvariant();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

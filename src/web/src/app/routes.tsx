@@ -160,6 +160,7 @@ export const routes: RouteObject[] = [
               { path: 'monitoring', ...lazy(() => import('@/pages/admin/monitoring').then((m) => ({ Component: m.MonitoringPage }))) },
               { path: 'line', ...lazy(() => import('@/pages/admin/line').then((m) => ({ Component: m.LinePage }))) },
               { path: 'accounting', ...lazy(() => import('@/pages/admin/accounting').then((m) => ({ Component: m.AccountingPage }))) },
+              { path: 'memory', ...lazy(() => import('@/pages/admin/company-memory').then((m) => ({ Component: m.CompanyMemoryPage }))) },
               { path: 'feedback', ...lazy(() => import('@/pages/admin/feedback').then((m) => ({ Component: m.FeedbackPage }))) },
               { path: 'broadcasts', ...lazy(() => import('@/pages/admin/broadcasts').then((m) => ({ Component: m.BroadcastsPage }))) },
               { path: 'requests', ...lazy(() => import('@/pages/admin/requests').then((m) => ({ Component: m.RequestLogPage }))) },

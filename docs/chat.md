@@ -2082,6 +2082,18 @@ all.
   tightened. **Memory → History** lists every change with what the memories
   were, and **Undo** puts them back; **Tidy now** tidies at once. Forgetting
   all of yours forgets the history too.
+- **Compact, when you ask.** **Compact** on the Memory page (and on Skills,
+  for skills you made) looks for more than the daily tidy does, and changes
+  nothing until you have read it: **Preview** lists what would be merged,
+  shortened or dropped and the tokens each saves, you untick what you do not
+  want, and **Make changes** does the rest, skipping what you edited or pinned
+  meanwhile. Pinned memories, the company's, and skills that are shared, a
+  plugin's or used by a code review are never touched, and a skill keeps every
+  `{{parameter}}`. **Undo** puts everything back for 90 days, except what you
+  edited since (your edit stays) or forgot since (it stays forgotten). Code
+  Arena does the same with your key
+  (`POST /api/code-arena/memories/compact/preview`, `/apply`, `/undo`, and
+  `/skills/…`): what it compacts is listed here, with its Undo.
 - **Markdown, out and in.** **Download as Markdown** gives `memory.md`: a
   section for each whose (`## About you`, `## Project host/group/name`,
   `## The company's`), a heading for each kind (`### Preferences`,

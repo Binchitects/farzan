@@ -155,6 +155,7 @@ export const navigation: NavSection[] = [
       { title: 'Groups', path: '/admin/groups', icon: UsersRound, keywords: ['teams', 'access', 'directory groups', 'permissions'], permission: 'people.read' },
       { title: 'Access', path: '/admin/access', icon: ShieldCheck, keywords: ['roles', 'permissions', 'rules', 'who may', 'deny', 'allow', 'check'], permission: 'access.read' },
       { title: 'Sign-in', path: '/admin/sign-in', icon: KeyRound, keywords: ['ldap', 'directory', 'active directory', '2fa'], permission: 'settings.read' },
+      { title: 'Company memory', path: '/admin/memory', icon: Brain, keywords: ['memory', 'shared', 'approve', 'proposals', 'compact', 'merge', 'agents', 'skills'], anyOf: ['company-memory.review', 'company-memory.manage', 'knowledge.manage', 'sharing.skills'] },
       { title: 'Broadcasts', path: '/admin/broadcasts', icon: Megaphone, keywords: ['announce', 'announcement', 'message everyone', 'banner', 'maintenance', 'notice'], permission: 'broadcasts.send' },
       { title: 'Feedback', path: '/admin/feedback', icon: MessageSquareHeart, keywords: ['ideas', 'problems', 'praise', 'send feedback', 'suggestions', 'bugs'], permission: 'feedback.manage' },
     ],

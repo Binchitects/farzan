@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Brain, Check, Download, FileUp, FolderGit2, History, Pencil, Pin, PinOff, Plus, Search, Sparkles, Trash2, Undo2, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { CompactCard } from '@/components/app/compact-card'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Segmented } from '@/components/app/segmented'
@@ -410,6 +411,7 @@ export function MemoryPage() {
           </Button>
         )}
       </div>
+      <CompactCard base="/api/account/memories" what="memory" disabled={!v.on || !v.enabled} textOf={(id) => v.memories.find((m) => m.id === id)?.text} onChanged={changed} />
       <MemoryHistory on={v.on && v.enabled} />
     </>
   )

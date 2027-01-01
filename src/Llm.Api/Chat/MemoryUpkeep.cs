@@ -40,6 +40,8 @@ public sealed partial class MemoryUpkeep(IServiceScopeFactory scopes, Operations
     public async Task<int> RunAsync(CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
+        // Compactions' previews and backups past their time.
+        await Compactor.SweepAsync(scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>(), clock.GetUtcNow(), ct);
         return await scope.ServiceProvider.GetRequiredService<Memories>().EmbedMissingAsync(MostAtOnce, ct);
     }
 

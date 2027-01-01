@@ -24,8 +24,8 @@ Asked 2027-01-01. The API below is agreed with Code Arena, whose client is writt
 - **What is looked at.** The person's own, only: `UserId` is theirs and the scope is not the company's. Never a pinned one, a
   proposal, or a skill that is built in, a plugin's, shared, held by the scanner, learned and not kept yet, or used by a project.
   Two people's are never in one change. The garden (Tidy now) keeps its own rules.
-- **Changes.** `merge`: those that say the same, of one scope and project, into the one read most. `drop`: the same words
-  again, one a newer one replaced, one not read for months. `summarise`: a long one in fewer words. No item is in two
+- **Changes.** `merge`: those that say the same, of one scope and project, into the one read most (the same words need no
+  model). `drop`: one a newer one replaced, one not read for months. `summarise`: a long one in fewer words. No item is in two
   changes, so any of them can be applied alone.
 - **The model.** The model for small steps, as the person, through `OneQuestion` with `SourceKind.Memory`. At most 12
   questions a preview (`more: true` says there is more to do). What it writes is checked as an edit is; a skill's must keep

@@ -479,6 +479,18 @@ public sealed class FakeModel : HttpMessageHandler
             chunks = [Delta(new JsonObject { ["content"] = tidied }), Finish("stop"), Usage(100, 0, 20)];
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
         }
+        // Skills compacted: alike ones merged (the last, marked), a long one without its "Filler" lines ("[lossy]" ones lose their parameters too).
+        if (system0.StartsWith("You tidy the skills an AI assistant follows", StringComparison.Ordinal))
+        {
+            var last = System.Text.RegularExpressions.Regex.Matches(lastUser, @"<skill number=""\d+"">\n(.*?)\n</skill>", System.Text.RegularExpressions.RegexOptions.Singleline).LastOrDefault()?.Groups[1].Value;
+            var kept = last is not null ? last + "\n(merged)" : string.Join('\n', lastUser.Split('\n').Where(l => !l.StartsWith("Filler", StringComparison.Ordinal)));
+            if (lastUser.Contains("[lossy]", StringComparison.Ordinal))
+            {
+                kept = System.Text.RegularExpressions.Regex.Replace(kept, @"\{\{.*?\}\}", "it");
+            }
+            chunks = [Delta(new JsonObject { ["content"] = kept }), Finish("stop"), Usage(100, 0, 20)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
         // A past chat's digest: the one before (when given), then what the person asked since, a line each.
         if (system0.StartsWith("You keep the digest of a conversation", StringComparison.Ordinal))
         {

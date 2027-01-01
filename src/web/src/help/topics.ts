@@ -172,6 +172,7 @@ export const topics = {
       { name: 'New skill', text: 'A slash name, a title, when to use it, the instructions (a parameter as {{name}}, what you type after the fields as $ARGUMENTS) and its parameters.' },
       { name: 'Used on its own', text: 'A skill that says when to use it is listed to the model (the Skills tool): it loads the skill when a question fits. Off: only with /.' },
       { name: 'Import', text: 'Skills as Claude Code keeps them: a .zip of skill folders, a SKILL.md, or a folder with its SKILL.md and files. A preview shows each one; one of yours of its name is replaced, renamed or skipped as you choose. Every file goes through the safeguards.' },
+      { name: 'Compact', text: 'Merges skills of yours that do nearly the same and shortens long ones, keeping every parameter and step. **Preview** shows each change first; **Undo** puts them back, for 90 days. Shared skills, and those a code review uses, are left alone.' },
       { name: 'Export', text: 'A skill as a .zip of its folder (**SKILL.md** alone for one with no other files); tick several and **Export selected** for one .zip of them all.' },
     ],
     tasks: [
@@ -644,6 +645,7 @@ export const topics = {
       { name: 'Remember these?', text: 'What memory proposes from your chats that went quiet: **Keep** it (answers read it from then on; one that says otherwise than a memory you kept replaces it) or **Not now**. **Remember on its own** keeps them at once.' },
       { name: 'Under an answer', text: '**Read N memories**: the ones found for its question; a click shows them.' },
       { name: 'History', text: 'Once a day your memories are tidied: those that say the same are merged, one replaced long ago or unused for months is let go (never a pinned one), a long one is tightened. Each change is listed with what it was; **Undo** puts it back. **Tidy now** tidies at once.' },
+      { name: 'Compact', text: '**Preview** shows what would be merged (they say nearly the same), shortened or dropped (no answer reads them any more); nothing changes until you press **Make changes**, and only what stays ticked. Pinned ones are never touched. **Undo** puts it all back, for 90 days.' },
       { name: 'Past chats', text: 'Each chat and Code Arena session that went quiet gets a short digest of what it was about. When you refer to earlier work ("as we decided last month"), the model finds that chat by its digest and reads what it needs in it.' },
     ],
     tasks: [
@@ -1355,6 +1357,21 @@ export const topics = {
       { title: 'Take a request out of the line', steps: ['Press **Remove** on its row under **Waiting** (or **Stop** under **Running**).', 'Pick a reason or write one.', 'Press **Take it out** (or **Stop it**): they are told why.'] },
     ],
     manual: { doc: 'admin', section: 'line' },
+  },
+
+  'company-memory': {
+    title: 'Company memory',
+    about: 'What the company keeps for everyone\'s answers, and how it stays short: its notes and skills compacted. People\'s own memories are shown to nobody, admins included: of those, only how many were compacted.',
+    admin: true,
+    parts: [
+      { name: 'The company\'s notes', text: 'The memories admins keep for everyone (Memory, **The company\'s**): **Compact** merges those that say nearly the same, shortens long ones and drops those no answer reads any more. For those who keep the company\'s knowledge (knowledge.manage).' },
+      { name: 'The company\'s skills', text: 'The same for the company\'s own skills (not Arena\'s, nor a plugin\'s), for those who look after them (sharing.skills).' },
+      { name: 'What people compacted themselves', text: 'How many changes, by how many people, and the tokens saved. Never whose, nor a word of them.' },
+    ],
+    tasks: [
+      { title: 'Shorten the company\'s notes', steps: ['Press **Preview**: nothing changes yet.', 'Read each change; untick those you do not want.', 'Press **Make changes**. **Undo** puts them back, for 90 days.'] },
+    ],
+    manual: { doc: 'admin', section: 'company-memory' },
   },
 
   feedback: {

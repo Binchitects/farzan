@@ -35,12 +35,12 @@ public sealed partial class MemoryGarden(IServiceScopeFactory scopes, Operations
     /// <summary>For the gateway's and the bill's tags.</summary>
     public const string Tag = "memory-garden";
 
-    private const string MergeInstructions =
+    internal const string MergeInstructions =
         "You tidy what an AI assistant remembers about a person. The memories given say the same thing, or nearly: write the one memory that " +
         "says all they say, keeping every detail (names, numbers, the reason for a decision); when they disagree, the newest (the last) wins. " +
         "One or two short sentences, in the language they are written in. Write only the memory.";
 
-    private const string TightenInstructions =
+    internal const string TightenInstructions =
         "You tidy what an AI assistant remembers about a person. Write the memory given in at most 200 characters, keeping every name, number " +
         "and reason. Write only the memory.";
 

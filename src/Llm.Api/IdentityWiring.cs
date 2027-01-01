@@ -469,6 +469,7 @@ public static class IdentityWiring
         // What a person asked the chat to remember, and the prompt library.
         services.Configure<Chat.MemoryOptions>(config.GetSection("Memory"));
         services.AddScoped<Chat.Memories>();
+        services.AddScoped<Chat.Compactor>();
         services.AddSingleton<Chat.BuiltInSkills>();
         services.AddHostedService(sp => sp.GetRequiredService<Chat.BuiltInSkills>());
         services.AddSingleton<Chat.MemoryUpkeep>();
@@ -787,6 +788,7 @@ public static class IdentityWiring
         Access.SharingEndpoints.MapSharing(app);
         Chat.TraceEndpoints.MapTraces(app);
         Chat.MemoryEndpoints.MapMemories(app);
+        Chat.CompactEndpoints.MapCompaction(app);
         Chat.SkillEndpoints.MapSkills(app);
         Quality.QualityEndpoints.MapQuality(app);
         Chat.Tools.TriageEndpoints.MapTriage(app);

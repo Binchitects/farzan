@@ -202,6 +202,7 @@ public static class MemoryEndpoints
         await db.Memories.Where(m => m.UserId == me.Id && m.Scope != Core.Chat.Memory.Company).ExecuteDeleteAsync(ct);
         // And what the garden kept of them, to undo: forgotten too.
         await db.MemoryChanges.Where(c => c.UserId == me.Id).ExecuteDeleteAsync(ct);
+        await db.Compactions.Where(c => c.UserId == me.Id && c.Store == Core.Chat.Compaction.Memories && !c.Company).ExecuteDeleteAsync(ct);
         return Results.NoContent();
     }
 

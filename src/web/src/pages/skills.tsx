@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, FileText, GraduationCap, History, Pencil, Plus, Search, ShieldAlert, ShieldCheck, Sparkles, SquareSlash, Trash2, Undo2, Upload, X } from 'lucide-react'
 import { useState } from 'react'
+import { CompactCard } from '@/components/app/compact-card'
 import { PageHeader } from '@/components/app/page-header'
 import { PageSkeleton, QueryError } from '@/components/app/query-state'
 import { Alert } from '@/components/ui/alert'
@@ -226,6 +227,9 @@ export function SkillsPage() {
           })}
           {shown.length === 0 && <p className="text-sm text-muted-foreground">No skill has “{search}” in its name, title or description.</p>}
         </div>
+      )}
+      {mayMake && kept.some((p) => p.source === 'mine') && (
+        <CompactCard base="/api/account/skills" what="skill" textOf={(id) => kept.find((p) => p.id === id)?.instructions} onChanged={() => queryClient.invalidateQueries({ queryKey: skillsQuery.queryKey })} />
       )}
       <Dialog open={importing} onOpenChange={setImporting}>
         <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-2xl">{importing && <SkillImport onClose={() => setImporting(false)} />}</DialogContent>

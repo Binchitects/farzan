@@ -101,6 +101,7 @@ export const routeHelp: Record<string, TopicId> = {
   '/admin/security/code': 'admin-security',
   '/admin/line': 'line',
   '/admin/accounting': 'accounting',
+  '/admin/memory': 'company-memory',
   '/admin/feedback': 'feedback',
   '/admin/broadcasts': 'broadcasts',
   '/admin/requests': 'requests',

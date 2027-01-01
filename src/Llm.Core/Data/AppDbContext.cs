@@ -160,6 +160,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AccessMeta> AccessMeta => Set<AccessMeta>();
     public DbSet<Memory> Memories => Set<Memory>();
     public DbSet<MemoryChange> MemoryChanges => Set<MemoryChange>();
+    public DbSet<Compaction> Compactions => Set<Compaction>();
     public DbSet<SkillChange> SkillChanges => Set<SkillChange>();
     public DbSet<Compliance.ComplianceAttestation> ComplianceAttestations => Set<Compliance.ComplianceAttestation>();
     public DbSet<Compliance.AccessReview> AccessReviews => Set<Compliance.AccessReview>();
@@ -1695,6 +1696,16 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(c => c.Before).HasMaxLength(20_000);
             e.Property(c => c.After).HasMaxLength(500);
             e.HasIndex(c => new { c.UserId, c.At });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Compaction>(e =>
+        {
+            e.ToTable("compactions");
+            e.Property(c => c.Store).HasMaxLength(16);
+            e.Property(c => c.Mode).HasMaxLength(8);
+            e.Property(c => c.Scope).HasMaxLength(400);
+            e.HasIndex(c => new { c.UserId, c.Store, c.AppliedAt });
+            e.HasIndex(c => c.BackupId).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Compliance.SecurityAlert>(e =>
