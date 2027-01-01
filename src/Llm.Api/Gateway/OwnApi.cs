@@ -140,7 +140,17 @@ public static class OwnApi
         {
             page["server"] = server;
         }
-        page["status"] = own.StatusOf(table.Where(r => r.Name == d.Name && r.CopyOf is null));
+        var copies = table.Where(r => r.Name == d.Name && r.CopyOf is null).ToList();
+        page["status"] = own.StatusOf(copies);
+        if (own.HoursOf(d.Name, copies) is { } hours)
+        {
+            // Outside them it is refused (503, model_out_of_hours): when it opens, before asking.
+            if (hours["state"]?.ToString() != Models.OpenState.OpenNow)
+            {
+                page["status"] = Models.OpenState.Closed;
+            }
+            page["working_hours"] = hours;
+        }
         var limits = new JsonObject { ["copies"] = d.Copies };
         if (d.MaxParallel is { } most)
         {

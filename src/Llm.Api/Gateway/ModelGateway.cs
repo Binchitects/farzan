@@ -31,7 +31,7 @@ public sealed record GatewayCaller(string Person, string Surface = "chat", strin
 /// through as it comes; the usage is read beside it.
 /// </summary>
 public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClientFactory clients, IOptions<EngineOptions> engine,
-    TimeProvider clock, ILogger<ModelGateway> logger, GatewayMetrics metrics, IOptionsMonitor<GatewayTimeoutOptions> timeouts) : IDisposable
+    TimeProvider clock, ILogger<ModelGateway> logger, GatewayMetrics metrics, IOptionsMonitor<GatewayTimeoutOptions> timeouts, WorkingHoursBook hours) : IDisposable
 {
     /// <summary>The client that checks certificates; and the one for an https server whose certificate is not checked (VerifyTls off).</summary>
     public const string Upstream = "gateway-upstream";
@@ -248,6 +248,9 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     // The copies that refused a connection, and until when they are passed over.
     private readonly ConcurrentDictionary<string, DateTimeOffset> _down = new(StringComparer.Ordinal);
 
+    /// <summary>A model's working hours now, for the models API; null: it has none (always open).</summary>
+    public JsonObject? HoursOf(string name, IEnumerable<Deployment> copies) => hours.View(name, copies.All(d => d.Kind == Deployment.Remote));
+
     /// <summary>
     /// Whether a model's copies answer: "available", or "unavailable" while every copy refused a connection lately (a request then goes to
     /// its fallback if it has one). Only what the gateway already holds: no engine is asked.
@@ -335,8 +338,15 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         int? lastStatus = null;
         short attempts = 0;
         Deployment? last = null;
+        ClosedModel? shut = null;
         foreach (var name in names)
         {
+            // Outside its working hours: nothing is sent, as llama.cpp's router would load it to answer.
+            if (hours.ClosedNow(name) is { } closed)
+            {
+                shut ??= closed;
+                continue;
+            }
             var copies = await RoutesForAsync(name, ct);
             if (copies.Count == 0)
             {
@@ -459,6 +469,10 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
                 break;
             }
         }
+        if (last is null && shut is not null)
+        {
+            throw OutOfHours(caller, shut);
+        }
         var failed = Row(caller, asked, last, last is not null && last.Name != asked ? asked : null, attempts, started);
         failed.Status = GatewayRequest.Failed;
         failed.HttpStatus = (short)(lastStatus ?? 500);
@@ -476,6 +490,14 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
             : ChatGatewayException.From(lastError ?? "", lastStatus);
     }
 
+    /// <summary>A call for a model outside its working hours, in the ledger as refused and counted for the audit log.</summary>
+    private ChatGatewayException OutOfHours(GatewayCaller caller, ClosedModel closed)
+    {
+        hours.Refuse(closed.Model, caller.Surface);
+        Refused(caller, closed.Model, 503, "out_of_hours", closed.Message);
+        return ChatGatewayException.OutOfHours(closed);
+    }
+
     /// <summary>
     /// A picture, a transcription or speech: sent to the model's server (the app's picture or speech server), booked at its
     /// price (per picture made, per second of sound heard, per character read aloud) under its credit kind, once its answer
@@ -487,6 +509,10 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
         int pictures = 0, int characters = 0, bool passErrors = false)
     {
         EnsureWriter();
+        if (hours.ClosedNow(model) is { } closed)
+        {
+            throw OutOfHours(caller, closed);
+        }
         var call = path.Contains("/images/", StringComparison.Ordinal) ? "image" : path.EndsWith("/speech", StringComparison.Ordinal) ? "speech" : "transcription";
         var started = clock.GetUtcNow();
         var row = Row(caller, model, null, null, 1, started);
@@ -796,6 +822,11 @@ public sealed partial class ModelGateway(IServiceScopeFactory scopes, IHttpClien
     /// <summary>A question to a model's server beside its completions; null when it does not answer it.</summary>
     private async Task<JsonNode?> AskAsync(Deployment d, string path, JsonObject body, CancellationToken ct)
     {
+        if (!hours.MayLoad(d.Name))
+        {
+            // llama.cpp's router would load it to count (an answer cut at closing is booked after the model is gone).
+            return null;
+        }
         var root = d.BaseUrl.EndsWith("/v1", StringComparison.Ordinal) ? d.BaseUrl[..^3] : d.BaseUrl;
         try
         {

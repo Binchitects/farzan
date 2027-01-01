@@ -62,12 +62,13 @@ public sealed partial class MediaControl : BackgroundService
     private readonly ILogger<MediaControl> logger;
     private readonly IOptionsMonitor<MediaOptions> choices;
     private readonly EngineState state;
+    private readonly WorkingHoursBook hours;
 
     public MediaControl(IServiceScopeFactory scopes, Modules modules, IHttpClientFactory http, IOptions<EngineOptions> engine, TimeProvider clock, Replicas replicas,
-        ILogger<MediaControl> logger, IOptionsMonitor<MediaOptions> choices, EngineState state)
+        ILogger<MediaControl> logger, IOptionsMonitor<MediaOptions> choices, EngineState state, WorkingHoursBook hours)
     {
-        (this.scopes, this.modules, this.http, this.engine, this.clock, this.replicas, this.logger, this.choices, this.state) =
-            (scopes, modules, http, engine, clock, replicas, logger, choices, state);
+        (this.scopes, this.modules, this.http, this.engine, this.clock, this.replicas, this.logger, this.choices, this.state, this.hours) =
+            (scopes, modules, http, engine, clock, replicas, logger, choices, state, hours);
         replicas.On(AskedTopic, name =>
         {
             if (Find(name) is not null)
@@ -129,6 +130,76 @@ public sealed partial class MediaControl : BackgroundService
         _asked[name] = clock.GetUtcNow();
         replicas.Tell(AskedTopic, name);
         WakeHere();
+    }
+
+    /// <summary>
+    /// Whether a model may be loaded now: in its working hours, or, just after them, while its schedule lets the work under way
+    /// end (a picture or video server's job; a speech model used within its idle minutes).
+    /// </summary>
+    private bool MayRun(Model m)
+    {
+        if (hours.MayLoad(m.Name))
+        {
+            return true;
+        }
+        var now = clock.GetUtcNow();
+        return hours.FinishBy(m.Name) is { } until && now < until
+            && (m.Id is not null ? _asked.ContainsKey(m.Name) : _held.TryGetValue(m.Server, out var held) && held.Name == m.Name && held.Until > now);
+    }
+
+    /// <summary>The models its closing turned off, until they open again: each goes to the audit log once.</summary>
+    private readonly ConcurrentDictionary<string, byte> _shut = new(StringComparer.Ordinal);
+
+    /// <summary>A model that was loaded as its working hours ended: said in the audit log by the replica that leads, once.</summary>
+    private async Task ShutAsync(Model m, bool lead)
+    {
+        if (MayRun(m))
+        {
+            _shut.TryRemove(m.Name, out _);
+            return;
+        }
+        if (_now.GetValueOrDefault(m.Name) is not ("loaded" or "loading") || !_shut.TryAdd(m.Name, 0))
+        {
+            return;
+        }
+        Because(m.Name, "unloaded: outside its working hours");
+        if (lead)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<Identity.Audit>().WriteAsync("model.closed", m.Name, detail: hours.ClosedNow(m.Name)?.Message);
+        }
+    }
+
+    /// <summary>
+    /// The studio server's models (the cutout, the voice, the music, the 3D ones) have no row and no desired state: one it
+    /// still has loaded outside its working hours is unloaded (with the others it has: it unloads all), once the piece it makes is done.
+    /// </summary>
+    private async Task ShutStudioAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var closed = new List<(string Name, string Kind)>();
+        foreach (var (name, kind) in new[] { (Media.StudioServer.CutoutModel, "cutout"), (Media.StudioServer.VoiceModel, "voice"), (Media.StudioServer.MusicModel, "music") }
+            .Concat((await scope.ServiceProvider.GetRequiredService<AppDbContext>().Models3d.AsNoTracking().ToListAsync(ct)).Select(m => (m.Name, Models3d.KindOf(m)))))
+        {
+            if (!hours.MayLoad(name))
+            {
+                closed.Add((name, kind));
+            }
+        }
+        if (closed.Count == 0 || !await modules.HasAsync("studio", ct))
+        {
+            return;
+        }
+        var studio = scope.ServiceProvider.GetRequiredService<Media.StudioServer>();
+        if (await studio.HealthAsync(ct) is not { } health || closed.Where(c => health.Loaded.Contains(c.Kind)).ToList() is not { Count: > 0 } loaded)
+        {
+            return;
+        }
+        await studio.UnloadAsync();
+        foreach (var (name, _) in loaded)
+        {
+            await scope.ServiceProvider.GetRequiredService<Identity.Audit>().WriteAsync("model.closed", name, detail: hours.ClosedNow(name)?.Message);
+        }
     }
 
     /// <summary>Looks at every model again now.</summary>
@@ -315,6 +386,7 @@ public sealed partial class MediaControl : BackgroundService
     /// <summary>Loads it now; one not kept loaded unloads again after ten minutes unused.</summary>
     public void Load(string name)
     {
+        hours.CheckLoad(name);
         // By hand: at once, whatever failed before (a new generation of its server's control file).
         if (_failures.TryRemove(name, out _) && Find(name) is { Id: null } m)
         {
@@ -478,7 +550,11 @@ public sealed partial class MediaControl : BackgroundService
         // Not this stack's server: the gateway answers for it from wherever it is, or says why not.
         if (!await modules.HasAsync(model.Server, ct))
         {
-            return null;
+            return hours.Refuse(name, "media")?.Message;
+        }
+        if (hours.Refuse(name, "media") is { } closed)
+        {
+            return closed.Message;
         }
         Asked(name);
         if (model.Id is not null || (On(model) && await UpAsync(model, ct)))
@@ -499,6 +575,10 @@ public sealed partial class MediaControl : BackgroundService
         while (clock.GetUtcNow() < until)
         {
             await Task.Delay(TimeSpan.FromSeconds(1), ct);
+            if (hours.Refuse(name, "media") is { } shut)
+            {
+                return shut.Message;
+            }
             if (On(model) && await UpAsync(model, ct))
             {
                 _now[name] = "loaded";
@@ -547,9 +627,23 @@ public sealed partial class MediaControl : BackgroundService
         await RefreshAsync(ct);
         var models = All;
         var now = clock.GetUtcNow();
+        foreach (var m in models)
+        {
+            await ShutAsync(m, lead);
+        }
+        if (lead)
+        {
+            await ShutStudioAsync(ct);
+        }
         foreach (var (name, at) in _asked)
         {
             var model = models.FirstOrDefault(m => m.Name == name);
+            if (model is not null && !MayRun(model))
+            {
+                // Asked for before it closed: that ask does not load it as it opens.
+                _asked.TryRemove(name, out _);
+                continue;
+            }
             var idle = TimeSpan.FromMinutes(model?.Row.IdleMinutes ?? IdleMinutes);
             // Only that ask: one made meanwhile (a picture asked for at this moment) keeps it loaded.
             if ((model is null || now - at > idle && !model.Row.Kept) && _asked.TryRemove(new KeyValuePair<string, DateTimeOffset>(name, at)))
@@ -568,7 +662,7 @@ public sealed partial class MediaControl : BackgroundService
         IReadOnlyList<string>? speechLoaded = null;
         foreach (var m in models.Where(x => x.Id is not null))
         {
-            var want = m.Row.Kept || _asked.ContainsKey(m.Name);
+            var want = (m.Row.Kept || _asked.ContainsKey(m.Name)) && MayRun(m);
             if (!await modules.HasAsync(m.Server, ct))
             {
                 _now[m.Name] = "off";
@@ -646,10 +740,11 @@ public sealed partial class MediaControl : BackgroundService
             return;
         }
         // The one a job holds (it never switches under a running job), else the one kept loaded, else the one asked for last;
-        // else none (the server is off, its last model named).
-        var wanted = rows.FirstOrDefault(x => _held.TryGetValue(server, out var held) && held.Until > now && x.Name == held.Name)
-            ?? rows.FirstOrDefault(x => x.Row.Kept)
-            ?? rows.Where(x => _asked.ContainsKey(x.Name)).OrderByDescending(x => _asked.GetValueOrDefault(x.Name)).FirstOrDefault();
+        // else none (the server is off, its last model named). Never one outside its working hours.
+        var open = rows.Where(MayRun).ToList();
+        var wanted = open.FirstOrDefault(x => _held.TryGetValue(server, out var held) && held.Until > now && x.Name == held.Name)
+            ?? open.FirstOrDefault(x => x.Row.Kept)
+            ?? open.Where(x => _asked.ContainsKey(x.Name)).OrderByDescending(x => _asked.GetValueOrDefault(x.Name)).FirstOrDefault();
         var target = wanted ?? rows.FirstOrDefault(x => x.Name == _target.GetValueOrDefault(server)) ?? (rows.Count > 0 ? rows[0] : null);
         if (target is null)
         {

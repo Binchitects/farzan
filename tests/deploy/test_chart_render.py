@@ -91,8 +91,8 @@ class ChartRender(unittest.TestCase):
 
         fake = ("vllm.fake=true", "sglang.fake=true")
         before = {(): checksums(CHART, ()), fake: checksums(CHART, fake)}
-        self.assertEqual([], [e for e in ("llamacpp", "vllm", "sglang", "imagegen", "videogen") if not before[()][e]], "each engine has its checksum")
-        for script, more, rolled in (("router.sh", (), {"llamacpp"}), ("vllm-supervisor.sh", (), {"vllm", "sglang"}), ("sglang-serve.py", (), {"sglang"}),
+        self.assertEqual([], [e for e in ("llamacpp", "vllm", "sglang", "imagegen", "videogen", "embed", "rerank") if not before[()][e]], "each engine has its checksum")
+        for script, more, rolled in (("router.sh", (), {"llamacpp"}), ("small.sh", (), {"embed", "rerank"}), ("vllm-supervisor.sh", (), {"vllm", "sglang"}), ("sglang-serve.py", (), {"sglang"}),
                                      ("vllm-serve.py", (), {"vllm"}), ("vllm-gguf-config.py", (), {"vllm", "sglang"}),
                                      ("sd-serve.sh", (), {"imagegen", "videogen"}), ("fake_vllm.py", (), set()), ("fake_vllm.py", fake, {"vllm", "sglang"}),
                                      ("fake-sglang-launch.py", fake, {"sglang"}), ("searxng.yml", (), set())):
@@ -111,6 +111,14 @@ class ChartRender(unittest.TestCase):
             env = {e["name"]: e.get("value") for c in app["spec"]["template"]["spec"]["containers"] for e in c.get("env") or []}
             self.assertEqual("true", env.get("Engine__MediaOwnGpus"))
 
+
+    def test_The_embedder_and_the_reranker_read_which_models_are_outside_their_working_hours(self):
+        for name in ("embed", "rerank"):
+            pod = next(d for d in self.docs if d.get("kind") == "Deployment" and d["metadata"]["name"] == name)["spec"]["template"]["spec"]
+            box = pod["containers"][0]
+            self.assertEqual(["/bin/sh", "/small.sh"], box["command"][:2])
+            self.assertEqual({"/small.sh", "/models", "/presets"}, {m["mountPath"] for m in box["volumeMounts"]})
+            self.assertIn("arena-engine", [v["persistentVolumeClaim"]["claimName"] for v in pod["volumes"] if "persistentVolumeClaim" in v])
 
     def test_The_reranker_runs_with_the_knowledge_feature_and_is_off_with_its_own_switch(self):
         def kinds(*args):

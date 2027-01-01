@@ -37,6 +37,9 @@ public sealed class FakeVllm(string config, string status) : HttpMessageHandler
     public ConcurrentQueue<string> Sleeps { get; } = new();
 
     /// <summary>The generations of an admin's restart and reload done (the supervisor's heartbeat says them), and when it started.</summary>
+    /// <summary>The supervisor's clock: the app's, when a test moves it.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     private long _restart = -1, _reload = -1, _started = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
     /// <summary>How many times an admin's restart or reload started every process again.</summary>
@@ -66,7 +69,7 @@ public sealed class FakeVllm(string config, string status) : HttpMessageHandler
         (_restart, _reload) = (restart, reload);
         if (Running)
         {
-            File.WriteAllText(Path.Combine(status, "supervisor.json.tmp"), $$"""{"at":{{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}},"started":{{_started}},"restart":{{_restart}},"reload":{{_reload}}}""");
+            File.WriteAllText(Path.Combine(status, "supervisor.json.tmp"), $$"""{"at":{{Clock.GetUtcNow().ToUnixTimeSeconds()}},"started":{{_started}},"restart":{{_restart}},"reload":{{_reload}}}""");
             File.Move(Path.Combine(status, "supervisor.json.tmp"), Path.Combine(status, "supervisor.json"), overwrite: true);
         }
         var path = Path.Combine(config, "models.json");

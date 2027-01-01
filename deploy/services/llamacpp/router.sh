@@ -5,6 +5,7 @@
 # /presets/models.ini), loaded and unloaded live with no restart.
 #
 #   /presets/keep  the models kept loaded, one a line (loaded at start)
+#   /presets/closed  the models outside their working hours, one a line: not loaded at start, kept or not
 #   /presets/max   how many may be loaded at once, those kept included (2)
 #   /presets/kvpurge  a clean-up of the caches on disk an admin asked for (id=, days=); see kv_purge below
 #   /presets/kvcache  how much the conversations' caches on disk (/kvcache, KV_CACHE_DIR) may
@@ -24,6 +25,7 @@ set -u
 key="${ENGINE_KEY:?set ENGINE_KEY in .env}"
 models=/presets/models.ini
 keep=/presets/keep
+closed=/presets/closed
 restart=/presets/llamacpp.restart
 drain=${ROUTER_DRAIN:-15}
 tick=${ROUTER_TICK:-5}
@@ -33,7 +35,9 @@ stamp() { cat "$models" /presets/max 2>/dev/null | cksum; }
 asked() { sed -n 's/^gen=//p' "$restart" 2>/dev/null | head -n 1; }
 kept() {
   [ -f "$keep" ] || return 0
-  while IFS= read -r m; do [ -n "$m" ] && grep -qxF "[$m]" "$models" && echo "$m"; done < "$keep"
+  while IFS= read -r m; do
+    [ -n "$m" ] && grep -qxF "[$m]" "$models" && ! grep -qxF -- "$m" "$closed" 2>/dev/null && echo "$m"
+  done < "$keep"
 }
 
 until [ -f "$models" ]; do echo "router: waiting for the app's model list"; sleep 10; done
@@ -93,6 +97,8 @@ while true; do
     for _ in $(seq 1 120); do curl -fs -o /dev/null --max-time 2 http://localhost:8080/health && break; sleep 1; done
     # One after another: each load fits itself into what the one before left free.
     kept | while IFS= read -r want; do
+      # Its working hours may have ended while the one before loaded.
+      grep -qxF -- "$want" "$closed" 2>/dev/null && continue
       echo "router: loading $want"
       curl -fsS -o /dev/null -X POST -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
         --data "{\"model\":\"$want\"}" http://localhost:8080/models/load || continue

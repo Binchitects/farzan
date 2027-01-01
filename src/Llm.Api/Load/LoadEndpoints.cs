@@ -72,13 +72,17 @@ public static class LoadEndpoints
         return refused ?? Results.Ok(LoadEstimate.Of(p!, FileLimits.Read()));
     }
 
-    private static async Task<IResult> StartAsync(LoadRequest body, ModelGateway gateway, LoadRunner runner, AppDbContext db, ClaimsPrincipal principal, UserManager<AppUser> users,
+    private static async Task<IResult> StartAsync(LoadRequest body, ModelGateway gateway, Models.WorkingHoursBook hours, LoadRunner runner, AppDbContext db, ClaimsPrincipal principal, UserManager<AppUser> users,
         Audit audit, CancellationToken ct)
     {
         var (p, target, route, refused) = await ReadAsync(body, gateway, ct);
         if (refused is not null)
         {
             return refused;
+        }
+        if (hours.Refuse(body.Model!.Trim(), "load test") is { } closed)
+        {
+            return AuthEndpoints.Problem(409, "closed", closed.Message);
         }
         var estimate = LoadEstimate.Of(p!, FileLimits.Read());
         if (estimate.Problems.Count > 0)

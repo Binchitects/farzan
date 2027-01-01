@@ -79,7 +79,7 @@ public sealed class ModelStateMediaTests(AppFixture app) : IDisposable
     }
 
     /// <summary>An app with the imagegen module, its files in the library, a control directory of its own, one replica, and a clock the test moves.</summary>
-    private async Task<Setup> NewAsync(Dictionary<string, string?>? settings = null)
+    private async Task<Setup> NewAsync(Dictionary<string, string?>? settings = null, Action<IServiceCollection>? more = null)
     {
         var dir = Directory.CreateTempSubdirectory("model-state-media-");
         var library = Path.Combine(dir.FullName, "library");
@@ -106,6 +106,7 @@ public sealed class ModelStateMediaTests(AppFixture app) : IDisposable
                 s.AddHttpClient(MediaControl.Client).ConfigurePrimaryHttpMessageHandler(() => server);
                 s.AddHttpClient("probe").ConfigurePrimaryHttpMessageHandler(() => server);
                 s.AddHttpClient(Llm.Api.Gateway.ModelGateway.Upstream).ConfigurePrimaryHttpMessageHandler(() => Pictures);
+                more?.Invoke(s);
             });
         var media = f.Services.GetRequiredService<MediaControl>();
         return new Setup(f, media, server, clock, Path.Combine(config, "imagegen.conf"), dir);
@@ -658,5 +659,67 @@ public sealed class ModelStateMediaTests(AppFixture app) : IDisposable
         clock.Now += TimeSpan.FromMinutes(6);
         await Until(() => Task.FromResult(!speech.Loaded.ContainsKey("silero_vad_v5")), "the voice detector, unused for eleven minutes, is unloaded");
         Assert.Contains("DELETE silero_vad_v5", speech.Calls);
+    }
+
+    /// <summary>The studio server with its music model loaded, until it is told to unload.</summary>
+    private sealed class LoadedStudio : HttpMessageHandler
+    {
+        public volatile bool Loaded = true;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/v1/unload")
+            {
+                Loaded = false;
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""{"models":{"music":true},"loaded":[{{(Loaded ? "\"music\"" : "")}}],"free_mb":20000}""", Encoding.UTF8, "application/json"),
+            });
+        }
+    }
+
+    [Fact]
+    public async Task Outside_working_hours_the_picture_server_is_off_though_kept_and_the_studio_unloads_and_both_refuse_until_they_open()
+    {
+        var studio = new LoadedStudio();
+        await using var s = await NewAsync(new() { ["Modules:studio"] = "true", ["ModelHours:TimeZone"] = "UTC" }, more: x => x.AddHttpClient(Llm.Api.Media.StudioServer.Client).ConfigurePrimaryHttpMessageHandler(() => studio));
+        s.Server.Up = true;
+        await s.Media.SetKeptAsync(Image, true);
+        await UntilFileAsync(s, "on", "a kept picture model is on");
+        // Open until an hour from now, and again a day after that.
+        var closes = new DateTimeOffset(s.Clock.Now.UtcDateTime.Date.AddHours(s.Clock.Now.UtcDateTime.Hour + 1), TimeSpan.Zero);
+        await using (var scope = s.App.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>();
+            var end = TimeOnly.FromDateTime(closes.UtcDateTime);
+            db.ModelSchedules.Add(new Llm.Core.Models.ModelSchedule
+            {
+                Name = "Studio hours", Scope = "group", Models = [Image, Llm.Api.Media.StudioServer.MusicModel], Windows = [new() { Days = [1, 2, 3, 4, 5, 6, 7], Start = end.AddHours(-2), End = end }],
+            });
+            await db.SaveChangesAsync();
+        }
+        await s.App.Services.GetRequiredService<WorkingHoursBook>().ChangedAsync(CancellationToken.None);
+        await LoopRounds.SeenAsync(s.Media);
+        Assert.Equal(("on", true), (s.File, studio.Loaded));
+        s.Clock.Now = closes;
+        await UntilFileAsync(s, "off", "the picture server is off as its hours end, though kept");
+        await UntilAsync(s, () => Task.FromResult(!studio.Loaded), "the studio unloads its model");
+        Assert.Contains($"{Image} is outside its working hours (Studio hours", await s.Media.ReadyAsync(Image, CancellationToken.None), StringComparison.Ordinal);
+        Assert.Throws<ModelClosedException>(() => s.Media.Load(Image));
+        var refused = await Assert.ThrowsAsync<Llm.Api.Media.SdServer.SdException>(() => s.App.Services.GetRequiredService<GpuShare>().HoldStudioAsync(Llm.Api.Media.StudioServer.MusicModel, 0,
+            _ => Task.FromResult<long?>(null), () => Task.CompletedTask, CancellationToken.None));
+        Assert.Contains("is outside its working hours", refused.Message, StringComparison.Ordinal);
+        await LoopRounds.SeenAsync(s.Media);
+        Assert.Equal("off", s.File);
+        await using (var scope = s.App.Services.CreateAsyncScope())
+        {
+            var closed = await scope.ServiceProvider.GetRequiredService<Llm.Core.Data.AppDbContext>().AuditEvents.AsNoTracking().Where(e => e.Action == "model.closed").Select(e => e.Target).ToListAsync();
+            Assert.Equal(new[] { Llm.Api.Media.StudioServer.MusicModel, Image }.Order(StringComparer.Ordinal), closed.OfType<string>().Order(StringComparer.Ordinal));
+        }
+        // It opens: kept, it is on again by itself.
+        s.Clock.Now = closes.AddHours(22);
+        await UntilFileAsync(s, "on", "a kept picture model is on again as it opens");
+        Assert.Null(await s.Media.ReadyAsync(Image, CancellationToken.None));
     }
 }

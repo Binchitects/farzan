@@ -25,7 +25,7 @@ public sealed record Admitted(KeyHolder Key, AppUser User, string Model, int? To
 /// refusal says what the clients already read ("Limit type: requests. Current limit: N", "Budget has been exceeded").
 /// </summary>
 public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCore.Identity.UserManager<AppUser> users, RateLimits rates, RateWindows windows, Credit credit,
-    Safeguards.Safeguards safeguards, EngineRoute route, MediaControl media, ModelGateway gateway, TimeProvider clock, IConfiguration config)
+    Safeguards.Safeguards safeguards, EngineRoute route, MediaControl media, ModelGateway gateway, WorkingHoursBook hours, TimeProvider clock, IConfiguration config)
 {
     /// <param name="from">The caller's address: an API key is used only from Access:KeyAddresses, when set.</param>
     public async Task<(Admitted? Admitted, AdmissionRefusal? Refusal)> CheckAsync(string? secret, JsonObject body, CancellationToken ct, System.Net.IPAddress? from = null)
@@ -73,6 +73,20 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
         if (await users.FindByIdAsync(holder.UserId.ToString()) is not { } user)
         {
             return (null, new(401, "invalid_api_key", "Authentication Error: this API key's person is not here any more.", "invalid_key"));
+        }
+
+        // Outside its working hours: the model's fallback answers when it is open itself (ModelGateway sends it there), else nothing does.
+        var answering = model;
+        if (!hours.IsOpen(model))
+        {
+            if (route.FallbackOf(model) is { } fallback && hours.IsOpen(fallback))
+            {
+                answering = fallback;
+            }
+            else if (hours.Refuse(model, "API request") is { } closed)
+            {
+                return (null, OutOfHours(closed));
+            }
         }
 
         // Requests and tokens a minute: the person's limits (theirs, a group's, the company's), the key's own when tighter.
@@ -126,12 +140,15 @@ public sealed class Admission(KeyBook keys, AppDbContext db, Microsoft.AspNetCor
                 texts[i].Set(masked[i]);
             }
         }
-        if (await route.RoomForKeyAsync(model, ct) is { } full)
+        if (await route.RoomForKeyAsync(answering, ct) is { } full)
         {
             return (null, new(503, "model_not_ready", full, "model_not_ready", 30));
         }
         return (new Admitted(holder, user, model, tpm), null);
     }
+
+    /// <summary>A model outside its working hours: when it opens, in the header and the words.</summary>
+    public static AdmissionRefusal OutOfHours(ClosedModel closed) => new(503, ClosedModel.Type, closed.Message, "out_of_hours", closed.RetrySeconds, closed.Headers);
 
     /// <summary>The tighter of two limits (null: none).</summary>
     public static int? Tighter(int? a, int? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);

@@ -8776,6 +8776,20 @@ namespace Llm.Core.Data.Migrations
                     b.ToTable("model_bench_runs", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Core.Models.ModelClosure", b =>
+                {
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Model");
+
+                    b.ToTable("model_closures", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Core.Models.ModelDownload", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8833,6 +8847,60 @@ namespace Llm.Core.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("model_downloads", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Core.Models.ModelSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("FinishMinutes")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<DateOnly>>("Holidays")
+                        .IsRequired()
+                        .HasColumnType("date[]");
+
+                    b.Property<bool>("LoadAtOpen")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<List<string>>("Models")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("PrewarmMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("model_schedules", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Core.Models.ModelToolMode", b =>
@@ -12152,6 +12220,37 @@ namespace Llm.Core.Data.Migrations
                         });
 
                     b.Navigation("Files");
+                });
+
+            modelBuilder.Entity("Llm.Core.Models.ModelSchedule", b =>
+                {
+                    b.OwnsMany("Llm.Core.Models.OpenWindow", "Windows", b1 =>
+                        {
+                            b1.Property<Guid>("ModelScheduleId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.PrimitiveCollection<string>("Days")
+                                .IsRequired();
+
+                            b1.Property<TimeOnly>("End");
+
+                            b1.Property<TimeOnly>("Start");
+
+                            b1.HasKey("ModelScheduleId", "__synthesizedOrdinal");
+
+                            b1.ToTable("model_schedules");
+
+                            b1
+                                .ToJson("Windows")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ModelScheduleId");
+                        });
+
+                    b.Navigation("Windows");
                 });
 
             modelBuilder.Entity("Llm.Core.Models.RemoteServer", b =>

@@ -27,8 +27,11 @@ public sealed class LayaException(string message) : Exception(message);
 /// The laya module's server (deploy/services/laya): typed questions about a state in, a
 /// probability for every option out. Whether it is ready is asked at most every half minute.
 /// </summary>
-public sealed class LayaClient(IHttpClientFactory http, IOptionsMonitor<LayaOptions> options, TimeProvider clock)
+public sealed class LayaClient(IHttpClientFactory http, IOptionsMonitor<LayaOptions> options, Models.WorkingHoursBook hours, TimeProvider clock)
 {
+    /// <summary>Why it may not be asked now: it is outside its working hours (the schedule names it "laya").</summary>
+    private string? Closed() => hours.Refuse(LayaTool.Module, "decisions") is { } closed ? Models.AppModels.Blocked(closed, Models.AppModels.Deciding) : null;
+
     public const string Client = "laya";
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
     private (string? NotReady, DateTimeOffset At)? _health;
@@ -36,6 +39,10 @@ public sealed class LayaClient(IHttpClientFactory http, IOptionsMonitor<LayaOpti
     /// <summary>Why it cannot answer now (still fetching or loading its checkpoints, or down), or null when it can.</summary>
     public async Task<string?> NotReadyAsync(CancellationToken ct)
     {
+        if (hours.ClosedNow(LayaTool.Module) is { } closed)
+        {
+            return Models.AppModels.Blocked(closed, Models.AppModels.Deciding);
+        }
         if (_health is { } seen && clock.GetUtcNow() - seen.At < Fresh)
         {
             return seen.NotReady;
@@ -64,6 +71,10 @@ public sealed class LayaClient(IHttpClientFactory http, IOptionsMonitor<LayaOpti
     public async Task<(int Status, byte[] Body)> ForwardAsync(HttpMethod method, string path, byte[]? body, CancellationToken ct)
     {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (Closed() is { } shut)
+        {
+            throw new LayaException(shut);
+        }
         wait.CancelAfter(TimeSpan.FromSeconds(options.CurrentValue.TriageTimeoutSeconds));
         using var req = new HttpRequestMessage(method, options.CurrentValue.Url.TrimEnd('/') + path);
         if (body is not null)
@@ -91,6 +102,10 @@ public sealed class LayaClient(IHttpClientFactory http, IOptionsMonitor<LayaOpti
     public async Task<JsonObject> DecideAsync(JsonObject request, CancellationToken ct)
     {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (Closed() is { } shut)
+        {
+            throw new LayaException(shut);
+        }
         wait.CancelAfter(TimeSpan.FromSeconds(options.CurrentValue.TimeoutSeconds));
         HttpResponseMessage res;
         try

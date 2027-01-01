@@ -24,6 +24,12 @@ public sealed class ChatGatewayException(string message, int? status = null) : E
     /// <summary>Nothing was sent: the model is the engine's and cannot be loaded now (the engine is full, or it failed to load and waits for its next try).</summary>
     public bool NotLoaded { get; init; }
 
+    /// <summary>The model is outside its working hours (WorkingHoursBook), when that is why: its hours and when it opens.</summary>
+    public Models.ClosedModel? Closed { get; init; }
+
+    /// <summary>A request for a model outside its working hours.</summary>
+    public static ChatGatewayException OutOfHours(Models.ClosedModel closed) => new(closed.Message, 503) { NotLoaded = true, Closed = closed };
+
     /// <summary>The prompt did not fit the model's context, as the engine or the gateway said (<see cref="ContextOverflow"/>): a compaction may make it fit.</summary>
     public bool ContextOverflow { get; init; }
 

@@ -169,3 +169,13 @@ public sealed class HttpLoadTarget : ILoadTarget, IDisposable
         }
     }
 }
+
+/// <summary>
+/// A target whose model is asked only in its working hours: the run ends as they do. A request straight to an engine has nothing
+/// else before it, and llama.cpp's router loads a model to answer one.
+/// </summary>
+public sealed class OpenHoursTarget(ILoadTarget target, string model, Models.WorkingHoursBook hours) : ILoadTarget
+{
+    public Task<LoadReply> SendAsync(LoadCall request, Action firstToken, CancellationToken ct) =>
+        hours.Refuse(model, "load test") is { } closed ? throw new Models.ModelClosedException(closed) : target.SendAsync(request, firstToken, ct);
+}

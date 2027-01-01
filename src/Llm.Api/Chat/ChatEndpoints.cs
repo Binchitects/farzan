@@ -141,6 +141,8 @@ public static partial class ChatEndpoints
             models = list.Select(m => new
             {
                 m.Name, m.Context, m.MaxOutput, m.Vision, m.Tools, m.Thinking, loaded = policy.Loaded(m.Name, onEngine), onRequest = policy.OnRequest(m.Name, onEngine),
+                // Outside its working hours: why, and when it opens (null: it is open).
+                closed = policy.Closed(m.Name) is { } shut ? new { shut.Message, shut.OpensAt } : null,
                 toolMode = modeOf(m.Name),
                 // The level a chat of this model thinks at when it chooses none (null: it does not think).
                 thinkingDefault = ThinkingPresets.For(m, chat.CurrentValue).Level,

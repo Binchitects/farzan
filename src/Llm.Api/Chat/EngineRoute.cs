@@ -80,13 +80,14 @@ public sealed partial class EngineRoute
     private readonly Replicas replicas;
     private readonly IOptions<EngineOptions> options;
     private readonly TimeProvider clock;
+    private readonly WorkingHoursBook hours;
     private readonly ILogger<EngineRoute> logger;
 
     public EngineRoute(SlotTable slots, EngineState engine, EngineClient client, AnswerGate gate, Replicas replicas, IOptions<EngineOptions> options,
-        TimeProvider clock, ILogger<EngineRoute> logger)
+        TimeProvider clock, WorkingHoursBook hours, ILogger<EngineRoute> logger)
     {
-        (this.slots, this.engine, this.client, this.gate, this.replicas, this.options, this.clock, this.logger) =
-            (slots, engine, client, gate, replicas, options, clock, logger);
+        (this.slots, this.engine, this.client, this.gate, this.replicas, this.options, this.clock, this.hours, this.logger) =
+            (slots, engine, client, gate, replicas, options, clock, hours, logger);
         Quick = TimeSpan.FromMilliseconds(options.Value.AskMilliseconds);
         // Another replica unloaded a model, or let a request for one through: the same here.
         replicas.On(UnloadingTopic, name =>
@@ -181,6 +182,20 @@ public sealed partial class EngineRoute
 
     private async Task<Sending> TakeAsync(string? model, Guid? conversation, bool mayFallBack, CancellationToken ct)
     {
+        if (model is not null && !hours.IsOpen(model))
+        {
+            // Outside its working hours: its fallback answers when it is open itself, else nothing does.
+            if (mayFallBack && FallbackOf(model) is { } instead && hours.IsOpen(instead))
+            {
+                var answering = await TakeAsync(instead, conversation, false, ct);
+                answering.Model ??= instead;
+                return answering;
+            }
+            if (hours.Refuse(model, conversation is null ? "small step" : "chat") is { } closed)
+            {
+                throw ChatGatewayException.OutOfHours(closed);
+            }
+        }
         if (!Ours(model))
         {
             // Not this engine's: the gateway's, or another GPU server's.
@@ -207,6 +222,11 @@ public sealed partial class EngineRoute
         try
         {
             await ReadyAsync(model, ct);
+            if (hours.Refuse(model, "chat") is { } shut)
+            {
+                // It closed while this request waited for it: sent now, it would load again.
+                throw ChatGatewayException.OutOfHours(shut);
+            }
             Tell(model);
             sending.Lease = await LeaseAsync(model, conversation, ct);
             await KeepOnDiskAsync(model, sending.Lease, conversation, ct);
@@ -220,7 +240,7 @@ public sealed partial class EngineRoute
             }
             return sending;
         }
-        catch (ChatGatewayException ex) when (ex.NotLoaded && mayFallBack && FallbackOf(model) is { } fallback)
+        catch (ChatGatewayException ex) when (ex.NotLoaded && mayFallBack && FallbackOf(model) is { } fallback && hours.IsOpen(fallback))
         {
             // It cannot answer now (failed, restarting, no room): its fallback does.
             sending.Dispose();
@@ -531,6 +551,29 @@ public sealed partial class EngineRoute
     {
         engine.Unloading(model, why);
         replicas.Tell(UnloadingTopic, model);
+    }
+
+    /// <summary>
+    /// Unloads a model that is outside its working hours. Until <paramref name="until"/> (null, or past: now) one that still
+    /// answers is left to end it; after it, its answers are cut. True when the engine was told.
+    /// </summary>
+    public async Task<bool> CloseAsync(string model, DateTimeOffset? until, CancellationToken ct)
+    {
+        if (until > clock.GetUtcNow() && !await IdleAsync(model, ct))
+        {
+            return false;
+        }
+        Unloaded(model, "outside its working hours");
+        try
+        {
+            await client.UnloadAsync(model, ct);
+        }
+        catch (EngineException)
+        {
+            engine.NotUnloading(model);
+            throw;
+        }
+        return true;
     }
 
     /// <summary>
@@ -1008,6 +1051,10 @@ public sealed partial class EngineRoute
     /// </summary>
     public bool PlaceFor(string model)
     {
+        if (!hours.IsOpen(model))
+        {
+            return false;
+        }
         if (!Ours(model) || engine.StatusOf(model) is "loaded" or "loading")
         {
             return true;

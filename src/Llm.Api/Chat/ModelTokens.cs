@@ -18,7 +18,7 @@ namespace Llm.Api.Chat;
 /// starts like the last (the system prompt, the tools, the earlier messages) costs only what is new. A model on a server
 /// the app does not run, or an engine that does not answer, is estimated from characters, and the window says why.
 /// </summary>
-public sealed class ModelTokens(EngineClient engines, EngineState state, IHttpClientFactory http, IOptions<EngineOptions> options)
+public sealed class ModelTokens(EngineClient engines, EngineState state, IHttpClientFactory http, IOptions<EngineOptions> options, WorkingHoursBook hours)
 {
     /// <summary>The most counts kept; past it the cache starts again.</summary>
     private const int MostKept = 50_000;
@@ -38,7 +38,7 @@ public sealed class ModelTokens(EngineClient engines, EngineState state, IHttpCl
         {
             return (null, "no engine of this Arena's own");
         }
-        if (state.Now.Models.FirstOrDefault(m => m.Name == model)?.Status != "loaded")
+        if (state.Now.Models.FirstOrDefault(m => m.Name == model)?.Status != "loaded" || !hours.MayLoad(model))
         {
             return (null, "the model is not loaded on an engine of this Arena");
         }

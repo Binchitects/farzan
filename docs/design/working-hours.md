@@ -30,8 +30,8 @@ already there).
 | `TimeZone` | varchar(100), null | IANA name; null: the setting `ModelHours:TimeZone` |
 | `Windows` | jsonb | `[{days:[1..7], start:"08:00", end:"18:00"}]`; none: always closed |
 | `Holidays` | date[] | dates on which no window starts |
-| `PrewarmMinutes` | int, 0 to 240, default 0 | loaded this long before opening |
-| `FinishMinutes` | int, 0 to 60, default 2 | answers under way at closing may take this long to end |
+| `PrewarmMinutes` | int, 0 to 240, default 0 | a deliberate exception: loaded this long **before** opening, requests still refused |
+| `FinishMinutes` | int, 0 to 60, default 0 | a deliberate exception: answers under way at closing may take this long to end, the model still loaded |
 | `LoadAtOpen` | bool, default true | what closing unloaded loads again at opening |
 | `CreatedAt`, `UpdatedAt` | timestamptz | |
 
@@ -70,7 +70,7 @@ seconds after closing.
 | Moment | State | Requests | GPU |
 |---|---|---|---|
 | In hours | `open` | answered | as ever |
-| Closing | `closed` | new ones refused at once; answers under way may end within `FinishMinutes` | an idle model unloads at the watcher's next round (10 s at most); one still answering is unloaded when idle, or when the minutes are over, and its answers are cut |
+| Closing | `closed` | new ones refused at once; answers under way are cut | unloaded at the watcher's next round (10 s at most). Only with `FinishMinutes` set, a model still answering is unloaded when idle, or when the minutes are over |
 | Closed | `closed` | refused | empty of it; one found loaded (engine started again, loaded by hand on the engine) is unloaded at the next round |
 | `PrewarmMinutes` before opening | `warming` | still refused | may load; what closing unloaded does |
 | Opening | `open` | answered | without prewarming, what closing unloaded loads now, where there is room |
@@ -82,8 +82,8 @@ seconds after closing.
 - An admin's Unload while it is closed takes away the load owed. Loading it is refused (409); change the hours instead.
 - A schedule changed, switched off or removed acts at once, on every replica.
 - A model moving to another engine while closed moves without being loaded, and loads at opening.
-- A fallback the admin set for the model (Admin → Models) answers in its place when it is open itself. Without one the
-  request is refused.
+- A fallback the admin set for the model (Admin → Models) answers in its place only when it is open itself (not closed by
+  its own, its group's or everyone's schedule). Otherwise the request is refused.
 
 ## Where it is stopped
 
@@ -96,7 +96,14 @@ seconds after closing.
 4. **Media**: picture, video and speech models (`MediaControl`, `GpuShare`), the studio's music, voice, cutout and 3D.
 5. **Straight to the engine**: the load test's engine target.
 
-Not covered: the embedder and Laya. They are services of the app, not models in the list.
+6. **The app's own model servers**: the embedder, the reranker and Laya. Any of them can have a schedule by its name
+   (`nomic-embed-text`, `bge-reranker-v2-m3`, `laya`). The app's calls stop, and the error says which job is blocked
+   (searching and indexing knowledge, for the embedder). `small.sh`, which runs the embedder and the reranker, reads
+   `/presets/closed` too and stops its llama-server while its model is closed, so core-intel, which asks the embedder
+   itself, cannot use it either. Laya runs on the CPU only: its requests are refused, and it stays in RAM.
+
+The page warns when a schedule takes in a model the app itself depends on: the embedder, the reranker, Laya, the model for
+small steps (titles, summaries, routing) and the one new chats start on.
 
 If the app itself is down at closing, the models stay loaded until it is back.
 

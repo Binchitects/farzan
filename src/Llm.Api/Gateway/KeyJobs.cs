@@ -54,11 +54,8 @@ public static class KeyJobs
         }
     }
 
-    private static Task ErrorAsync(HttpContext http, int status, string type, string message)
-    {
-        http.Response.StatusCode = status;
-        return http.Response.WriteAsJsonAsync(new { error = new { message, type, code = status.ToString(CultureInfo.InvariantCulture) } }, http.RequestAborted);
-    }
+    private static Task ErrorAsync(HttpContext http, int status, string type, string message, int? retryAfter = null, IReadOnlyDictionary<string, string>? headers = null) =>
+        KeyMedia.ErrorAsync(http, status, type, message, retryAfter, headers);
 
     private static string? Key(HttpContext http) =>
         http.Request.Headers.Authorization.ToString() is var auth && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? auth[7..].Trim() : null;
@@ -204,7 +201,7 @@ public static class KeyJobs
                 refused?.End(RequestLogEntry.Refused, refusal!.Status, error: refusal.Message);
                 own.Refused(new GatewayCaller(holder.Email, "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
             }
-            await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message);
+            await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
             return;
         }
         var routes = await own.RoutesForAsync(model!, ct);

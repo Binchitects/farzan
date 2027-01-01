@@ -58,7 +58,7 @@ public sealed class EmbedderException(string message, Exception? inner = null) :
 /// Text to unit vectors through an OpenAI-compatible /v1/embeddings (the embed module, as core-intel uses it).
 /// Present when its name resolves on the stack's network (<see cref="Operations.Modules"/>): no embedder, no knowledge.
 /// </summary>
-public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeOptions> options, Operations.Modules modules)
+public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeOptions> options, Operations.Modules modules, Models.WorkingHoursBook? hours = null)
 {
     public const string Client = "embed";
     private const int Batch = 32;
@@ -87,6 +87,11 @@ public sealed class Embedder(IHttpClientFactory http, IOptionsMonitor<KnowledgeO
         var vectors = new List<float[]>(texts.Count);
         for (var start = 0; start < texts.Count; start += Batch)
         {
+            // Each batch: a long document's indexing ends as the embedder's working hours do.
+            if (hours?.Refuse(o.EmbedModel, "embeddings") is { } closed)
+            {
+                throw new EmbedderException(Models.AppModels.Blocked(closed, Models.AppModels.Embedding));
+            }
             var batch = texts.Skip(start).Take(Batch).Select(t => t.Length > MaxChars ? t[..MaxChars] : t).ToList();
             var payload = new JsonObject { ["model"] = o.EmbedModel, ["input"] = new JsonArray([.. batch.Select(t => (JsonNode)t)]) };
             using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json") };
