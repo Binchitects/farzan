@@ -25,14 +25,14 @@ describe('admin security', () => {
           advisories: { asOf: '2026-10-28', daysOld: 0 },
         },
       }),
-      'GET /api/code/security/s1': () => ({ json: { scan: { id: 's1', project: 'g/shop', status: 'done', scanners: null }, summary: null, model: null, by: 'Mo', mine: false, findings: [] } }),
+      'GET /api/code/code-review/s1': () => ({ json: { scan: { id: 's1', project: 'g/shop', status: 'done', scanners: null }, summary: null, model: null, by: 'Mo', mine: false, findings: [] } }),
     })
     const { router } = renderApp('/admin/security/code')
     expect(await screen.findByLabelText('Known exploited', { selector: 'div' })).toHaveTextContent('1')
     expect(screen.getByLabelText('Past their time to fix', { selector: 'div' })).toHaveTextContent('1')
     const rows = screen.getAllByRole('row')
     expect(rows[1]).toHaveTextContent('g/shop @ main')
-    expect(within(rows[1]).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/code/security/s1/sbom')
+    expect(within(rows[1]).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/code/code-review/s1/sbom')
     const cannot = screen.getByRole('list', { name: 'Known exploited' })
     expect(within(cannot).getByText('known exploited')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Past their time to fix' })).getByText('past its time to fix')).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('admin security', () => {
     const accepted = screen.getByRole('list', { name: 'Risks accepted' })
     expect(within(accepted).getByText('Ana: The base image needs it until December')).toBeInTheDocument()
     await userEvent.click(within(cannot).getByRole('link', { name: 'Log4Shell in log4j-core' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/code/security/s1'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/scans/s1'))
   })
 
   it('warns when there are no advisories to check packages against', async () => {

@@ -222,7 +222,7 @@ public sealed class ReviewTests(AppFixture app)
         // A person with none indexed to read.
         var (_, _, nobody) = await PersonAsync(admin);
         await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/reviews/batches", new { all = true }));
-        await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/security/batches", new { all = true }));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await nobody.PostAsync("/api/code/code-review/batches", new { all = true }));
     }
 
     [Fact]

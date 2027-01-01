@@ -274,7 +274,7 @@ export function SecurityScanPage() {
   const s = d.scan
   const decide = async (findingId: string, state: SecurityFinding['state'], why?: string, until?: string) => {
     try {
-      await api(`/api/code/security/${id}/findings/${findingId}`, { method: 'PUT', body: { state, ...(why && { why }), ...(until && { until }) } })
+      await api(`/api/code/code-review/${id}/findings/${findingId}`, { method: 'PUT', body: { state, ...(why && { why }), ...(until && { until }) } })
       await queryClient.invalidateQueries({ queryKey: ['code', 'security'] })
     } catch (e) {
       toast.error(errorMessage(e))
@@ -338,13 +338,13 @@ export function SecurityScanPage() {
             <>
               {s.sbom && (
                 <Button variant="outline" asChild>
-                  <a href={`/api/code/security/${id}/sbom`} download>
+                  <a href={`/api/code/code-review/${id}/sbom`} download>
                     <Download /> Bill of materials
                   </a>
                 </Button>
               )}
               <Button variant="outline" asChild>
-                <a href={`/api/code/security/${id}/sarif`} download title="The findings as SARIF, for a code host's or an IDE's security view">
+                <a href={`/api/code/code-review/${id}/sarif`} download title="The findings as SARIF, for a code host's or an IDE's security view">
                   <Download /> SARIF
                 </a>
               </Button>
@@ -373,14 +373,14 @@ export function SecurityScanPage() {
           {d.previous && (
             <span>
               Since{' '}
-              <Link to={`/security/scans/${d.previous.id}`} className="underline underline-offset-2 hover:text-foreground">
+              <Link to={`/code-review/scans/${d.previous.id}`} className="underline underline-offset-2 hover:text-foreground">
                 the review of {new Date(d.previous.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
               </Link>
               : {d.previous.added} new, {d.previous.gone} gone.
             </span>
           )}
           {d.batchId && (
-            <Link to={`/security/batches/${d.batchId}`} className="underline underline-offset-2 hover:text-foreground">
+            <Link to={`/code-review/batches/${d.batchId}`} className="underline underline-offset-2 hover:text-foreground">
               Part of a review of several repositories
             </Link>
           )}

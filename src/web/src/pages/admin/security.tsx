@@ -78,7 +78,7 @@ function FindingList({ rows, label, empty }: { rows: Row[]; label: string; empty
           {f.exploited && <Badge variant="destructive">known exploited</Badge>}
           {f.overdue && <Badge variant="warning">past its time to fix</Badge>}
           <Badge variant="outline">{kindWord[f.kind]}</Badge>
-          <Link to={`/code/security/${f.scanId}`} className="min-w-0 flex-1 font-medium underline-offset-2 hover:underline [overflow-wrap:anywhere]">
+          <Link to={`/code-review/scans/${f.scanId}`} className="min-w-0 flex-1 font-medium underline-offset-2 hover:underline [overflow-wrap:anywhere]">
             {f.title}
           </Link>
           <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -137,7 +137,7 @@ export function SecurityPage() {
       header: 'SBOM',
       cell: ({ row }) =>
         row.original.sbom ? (
-          <a href={`/api/code/security/${row.original.scanId}/sbom`} download onClick={(e) => e.stopPropagation()} className="text-xs underline-offset-2 hover:underline">
+          <a href={`/api/code/code-review/${row.original.scanId}/sbom`} download onClick={(e) => e.stopPropagation()} className="text-xs underline-offset-2 hover:underline">
             Download
           </a>
         ) : null,
@@ -147,7 +147,7 @@ export function SecurityPage() {
     <>
       <PageHeader
         title="Security"
-        description="Every repository's latest security review: what is open, what cannot wait, what changed this week, and the risks accepted. Reviews are run in Code → Security."
+        description="Every repository's latest security review: what is open, what cannot wait, what changed this week, and the risks accepted. Reviews are run in Code review."
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {d.advisories === null ? (
@@ -168,7 +168,7 @@ export function SecurityPage() {
         </StatGrid>
         {d.repositories.length === 0 ? (
           <EmptyState icon={ShieldAlert} title="No repository has been reviewed yet">
-            Review one in Code → Security: its packages, its code and, with the scanners, its secrets and configuration.
+            Review one in Code review: its packages, its code and, with the scanners, its secrets and configuration.
           </EmptyState>
         ) : (
           <Card>
@@ -177,7 +177,7 @@ export function SecurityPage() {
               <CardDescription>Each repository and branch's latest review, the known-exploited and most severe first.</CardDescription>
             </CardHeader>
             <CardContent>
-              <DataTable columns={columns} data={d.repositories} noun="repositories" getRowId={(r) => r.scanId} onRowClick={(r) => navigate(`/code/security/${r.scanId}`)} />
+              <DataTable columns={columns} data={d.repositories} noun="repositories" getRowId={(r) => r.scanId} onRowClick={(r) => navigate(`/code-review/scans/${r.scanId}`)} />
             </CardContent>
           </Card>
         )}
@@ -204,7 +204,7 @@ export function SecurityPage() {
                   {d.fixedThisWeek.map((f) => (
                     <li key={f.id} className="flex flex-wrap items-center gap-2">
                       <CheckCheck className="size-4 text-success-ink" aria-hidden="true" />
-                      <Link to={`/code/security/${f.scanId}`} className="underline-offset-2 hover:underline">
+                      <Link to={`/code-review/scans/${f.scanId}`} className="underline-offset-2 hover:underline">
                         {f.title}
                       </Link>
                       <span className="text-xs text-muted-foreground">
@@ -232,7 +232,7 @@ export function SecurityPage() {
                   <li key={f.id} className="grid gap-1 rounded-lg border p-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={severityVariant[f.severity]}>{f.severity}</Badge>
-                      <Link to={`/code/security/${f.scanId}`} className="font-medium underline-offset-2 hover:underline">
+                      <Link to={`/code-review/scans/${f.scanId}`} className="font-medium underline-offset-2 hover:underline">
                         {f.title}
                       </Link>
                       <span className="text-xs text-muted-foreground">{f.project}</span>

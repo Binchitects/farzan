@@ -1273,7 +1273,7 @@ The questionnaire workbench (Admin → Security → GRC → Questionnaires) read
 
 ### VUL-01: Repositories are reviewed for vulnerabilities, fixed or accepted in time
 
-Code → Security reviews a repository at a commit, read with the person's own access: its packages matched against GitHub's reviewed advisories and CISA's known-exploited list (the advisories pack, renewed each day), and the places where outside data reaches a query, a command, a path, a fetch, a deserialiser or HTML, each kept only when its line is cited and its CWE is in the security pack, then put to a pass that tries to refute it. Each finding is fixed, accepted with why and until when, or marked wrong, audited; its bill of materials is kept. The vulnerabilities check wants a review within 30 days against advisories no older than a week, and each open finding fixed within its severity's time (critical 7 days, high 30, medium 90, low 180); an overdue critical or high one fails it.
+Code review (its security preset) reads a repository at a commit, with the person's own access: its packages matched against GitHub's reviewed advisories and CISA's known-exploited list (the advisories pack, renewed each day), and the places where outside data reaches a query, a command, a path, a fetch, a deserialiser or HTML, each kept only when its line is cited and its CWE is in the security pack, then put to a pass that tries to refute it. Each finding is fixed, accepted with why and until when, or marked wrong, audited; its bill of materials is kept. The vulnerabilities check wants a review within 30 days against advisories no older than a week, and each open finding fixed within its severity's time (critical 7 days, high 30, medium 90, low 180); an overdue critical or high one fails it.
 
 **Serves**
 
@@ -1303,6 +1303,8 @@ Code → Security reviews a repository at a commit, read with the person's own a
 - `Llm.Tests/FixTests.A_security_fixs_change_is_checked_by_the_scanners_and_the_review_before_its_merge_request`
 - `Llm.Tests/CodeArenaSyncTests.Code_Arena_reads_the_latest_security_review_of_its_branch_with_what_Fix_it_would_ask`
 - `Llm.Tests/SecurityReviewTests.Several_repositories_are_reviewed_one_after_the_other_then_looked_at_across_for_what_they_share`
+- `Llm.Tests/CodeReviewTaskTests.A_security_task_reads_each_repository_at_the_commit_its_ref_was_and_looks_across_them_together`
+- `Llm.Tests/CodeReviewTaskTests.A_repository_without_a_mirror_is_copied_for_the_run_with_the_persons_own_token_and_removed_after`
 
 **Watched by** `app:vulnerabilities` (Admin → Security → GRC, and `./arenactl check compliance`)
 

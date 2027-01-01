@@ -517,6 +517,8 @@ public static class IdentityWiring
         services.AddHostedService(sp => sp.GetRequiredService<Code.ReviewEngine>());
         services.AddSingleton<Code.SecurityReview>();
         services.AddHostedService(sp => sp.GetRequiredService<Code.SecurityReview>());
+        services.AddSingleton<Code.CodeReviewRuns>();
+        services.AddHostedService(sp => sp.GetRequiredService<Code.CodeReviewRuns>());
         services.AddSingleton<Code.SecurityRecheck>();
         services.AddHostedService(sp => sp.GetRequiredService<Code.SecurityRecheck>());
         services.AddSingleton<Code.Business.BusinessMap>();
@@ -723,6 +725,7 @@ public static class IdentityWiring
         Code.CodeReviewBatches.MapCodeReviewBatches(app);
         Code.SecurityEndpoints.MapSecurityScans(app);
         Code.SecurityBatches.MapSecurityBatches(app);
+        Code.CodeReviewTasks.MapCodeReviewTasks(app);
         Code.SecurityOverview.MapSecurityOverview(app);
         Compliance.SecurityPosture.MapSecurityPosture(app);
         Code.ReviewRuleEndpoints.MapReviewRules(app);

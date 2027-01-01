@@ -200,6 +200,10 @@ public sealed class ScopeServerTests : IAsyncLifetime
         var mainRef = await Call(s, "v3.3", "file_at", new { project = "grp/alpha", path = "src/decode.c", @ref = "main" });
         Assert.True(mainRef["isError"]!.GetValue<bool>());
         Assert.Contains("not in the scope v3.3", Text(mainRef), StringComparison.Ordinal);
+        // A commit id is taken as the project's (a code review reads on at the commit its ref was): whatever else it answers, not that.
+        var commit = await Call(s, "v3.3", "file_at", new { project = "grp/alpha", path = "src/decode.c", @ref = new string('a', 40) });
+        Assert.DoesNotContain("not in the scope", Text(commit), StringComparison.Ordinal);
+        Assert.DoesNotContain("is in the scope", Text(commit), StringComparison.Ordinal);
         var noRef = await Call(s, "v3.3", "files_at", new { project = "grp/alpha" });
         Assert.True(noRef["isError"]!.GetValue<bool>());
     }

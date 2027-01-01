@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+// Copyright (C) 2026 Binchitects
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fakeApi, member, preloadRoutes, renderApp, type Handler } from '@/test/utils'
+import { addressProblem, pathProblem, refLabel, refProblem } from './tasks-api'
+
+const base = '/api/code/code-review'
+
+const task = (over: object = {}) => ({
+  id: 't1', name: 'Payments nightly', preset: 'security', prompt: '', skillIds: [], packIds: [], scopeId: null, model: null, mode: 'together',
+  repos: [{ host: 'gitlab', project: 'pay/api', refKind: 'branch', ref: 'release/3', commit: null }, { host: 'github', project: 'acme/web', refKind: null, ref: null, commit: null }],
+  defaultRef: null, schedule: '0 2 * * *', nextRunAt: '2027-01-02T02:00:00Z', enabled: true, shared: false, createdAt: '2027-01-01T10:00:00Z', updatedAt: '2027-01-01T10:00:00Z', mine: true, owner: 'Mo Member',
+  lastRun: { id: 'r1', status: 'done', step: null, error: null, trigger: 'schedule', createdAt: '2027-01-01T02:00:00Z', finishedAt: '2027-01-01T02:20:00Z', open: { high: 2 } }, ...over,
+})
+
+const run = (over: object = {}) => ({
+  id: 'r1', taskId: 't1', task: 'Payments nightly', preset: 'security', mode: 'together', status: 'done', step: null, model: 'Main', batchId: 'b1', promptTokens: 1200, completionTokens: 300, error: null, trigger: 'schedule',
+  repos: [{ host: 'gitlab', project: 'pay/api', refKind: 'branch', ref: 'release/3', commit: 'a'.repeat(40) }, { host: 'github', project: 'acme/web', refKind: 'branch', ref: 'main', commit: null }],
+  createdAt: '2027-01-01T02:00:00Z', startedAt: '2027-01-01T02:00:01Z', finishedAt: '2027-01-01T02:20:00Z', by: 'Mo Member', mine: true, open: { high: 2 }, ...over,
+})
+
+const common: Record<string, Handler> = {
+  [`GET ${base}`]: () => ({ json: [] }),
+  [`GET ${base}/batches`]: () => ({ json: [] }),
+  [`GET ${base}/tasks`]: () => ({ json: [] }),
+  'GET /api/code/projects': () => ({ json: [{ path: 'pay/api', defaultBranch: 'main', indexedAt: null }, { path: 'pay/web', defaultBranch: 'main', indexedAt: null }, { path: 'github:acme/web', defaultBranch: 'trunk', indexedAt: null }] }),
+  'GET /api/wiki/code/repos': () => ({ json: [{ repo: 'pay/api', branches: [{ branch: 'release/3' }] }] }),
+  'GET /api/account/code-hosts': () => ({ json: [{ kind: 'github', linked: false }, { kind: 'gitea', linked: true }] }),
+  'GET /api/chat/config': () => ({ json: { model: 'Main', models: [{ name: 'Main', loaded: true }, { name: 'Small', loaded: true }], presets: [], coreIntel: true, tools: [], gitlabUrl: null, maxUploadBytes: 1, imageTypes: [] } }),
+  'GET /api/core-intel/scopes': () => ({ json: { scopes: [{ id: 'sc1', key: 'pay', name: 'Payments', description: '', parent: null, role: 'read' }], manage: false } }),
+  'GET /api/core-intel/sources': () => ({ status: 403, json: { error: 'For people who make or change scopes.' } }),
+  'GET /api/skills': () => ({ json: { skills: [{ id: 'k1', name: 'retry', title: 'Resilience' }, { id: 'k2', name: 'gone', title: 'Turned off', off: true }] } }),
+}
+
+const next = () => userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+describe('code review tasks', () => {
+  beforeAll(() => preloadRoutes(['/code-review', '/code-review/tasks/new', '/code-review/tasks/t1', '/code-review/runs/r1']))
+
+  it('lists the tasks with their schedule and last run, and runs one', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`GET ${base}/tasks`]: () => ({ json: [task(), task({ id: 't2', name: 'Retries', preset: 'custom', shared: true, mine: false, owner: 'Ana', schedule: null, nextRunAt: null, lastRun: null, repos: [task().repos[0]] })] }),
+      [`POST ${base}/tasks/t2/run`]: () => ({ status: 202, json: { id: 'r2' } }),
+      [`GET ${base}/runs/r2`]: () => ({ json: { run: run({ id: 'r2', status: 'queued' }), summary: null, scans: [] } }),
+    })
+    const { router } = renderApp('/code-review')
+    const row = (await screen.findByRole('link', { name: 'Payments nightly' })).closest('tr')!
+    expect(row).toHaveTextContent('2, together')
+    expect(row).toHaveTextContent('Every day at 02:00 UTC')
+    expect(within(row).getByText('2 high')).toBeInTheDocument()
+    expect(screen.getByText('By Ana')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Run Retries' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/runs/r2'))
+    expect(calls.some((c) => c.method === 'POST' && c.path === `${base}/tasks/t2/run`)).toBe(true)
+    expect(await screen.findByText('Your code reviews run one at a time.')).toBeInTheDocument()
+  })
+
+  it('makes a task with repositories picked one question at a time, each at its own ref', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`POST ${base}/tasks`]: () => ({ status: 201, json: task({ id: 't1' }) }),
+      [`GET ${base}/tasks/t1`]: () => ({ json: task() }),
+      [`GET ${base}/runs`]: () => ({ json: [] }),
+    })
+    const { router } = renderApp('/code-review/tasks/new')
+    await userEvent.type(await screen.findByLabelText('Name'), 'Payments nightly')
+    const make = screen.getByRole('button', { name: 'Make the task' })
+    expect(make).toBeDisabled()
+
+    // GitLab: searched, then a branch of its own.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a repository' }))
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: /GitLab/ }))
+    await next()
+    await userEvent.type(screen.getByLabelText('Repository'), 'pay')
+    expect(within(await screen.findByRole('radiogroup', { name: 'Your repositories' })).getAllByRole('radio')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('radio', { name: 'pay/api' }))
+    await next()
+    await userEvent.click(screen.getByRole('radio', { name: 'A branch' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'release/3' }))
+    await next()
+    expect(screen.getByText('branch release/3')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the task' }))
+
+    // By its address: one with a password in it goes no further.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a repository' }))
+    await userEvent.click(screen.getByRole('radio', { name: /By address/ }))
+    await next()
+    await userEvent.type(screen.getByLabelText('Address'), 'https://me:pw@git.example.com/a/b')
+    expect(screen.getByText(/Leave the name and password out/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    await userEvent.clear(screen.getByLabelText('Address'))
+    await userEvent.type(screen.getByLabelText('Address'), 'https://git.example.com/a/b')
+    await next()
+    await userEvent.click(screen.getByRole('radio', { name: 'A commit' }))
+    await userEvent.type(screen.getByLabelText('Commit'), 'main')
+    expect(screen.getByText('A commit is 7 to 64 hex digits.')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Commit'))
+    await userEvent.type(screen.getByLabelText('Commit'), '1a2b3c4')
+    await next()
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the task' }))
+
+    // GitHub, with no account linked, at the task's own ref.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a repository' }))
+    await userEvent.click(screen.getByRole('radio', { name: /GitHub/ }))
+    await next()
+    expect(await screen.findByText(/Your GitHub account is not linked/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Repository'), 'acme/web')
+    await next()
+    await next()
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the task' }))
+
+    await userEvent.type(screen.getByLabelText('Ref for those that name none'), 'develop')
+    expect(within(screen.getByRole('list', { name: 'The repositories' })).getByText(/the task's ref \(develop\)/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Separate' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Runs' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Every day' }))
+    await userEvent.click(make)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/tasks/t1'))
+    expect(calls.find((c) => c.method === 'POST' && c.path === `${base}/tasks`)?.body).toEqual({
+      name: 'Payments nightly', preset: 'security', mode: 'separate', scopeId: null, model: null, defaultRef: 'develop', schedule: '0 9 * * *', enabled: true, shared: false,
+      repos: [
+        { host: 'gitlab', project: 'pay/api', refKind: 'branch', ref: 'release/3' },
+        { host: 'url', project: 'https://git.example.com/a/b', refKind: 'commit', ref: '1a2b3c4' },
+        { host: 'github', project: 'acme/web', refKind: null, ref: null },
+      ],
+    })
+  })
+
+  it('takes a prompt, skills, packs, a model and a scope for the custom preset, and says what the server refused', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`GET ${base}/tasks/t1`]: () => ({ json: task() }),
+      [`GET ${base}/runs`]: () => ({ json: [run()] }),
+      [`PUT ${base}/tasks/t1`]: () => ({ status: 400, json: { error: 'No pack named "nope" is installed.' } }),
+    })
+    renderApp('/code-review/tasks/t1')
+    const form = await screen.findByRole('form', { name: 'Code review task' })
+    expect(screen.queryByLabelText('Knowledge packs')).not.toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('radio', { name: 'Custom' }))
+    expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('What to look for'), 'Find retries without a limit.')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Resilience' }))
+    expect(screen.queryByRole('checkbox', { name: 'Turned off' })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Knowledge packs'), 'qa, nope')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Model' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Small' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Scope' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Payments' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('No pack named "nope" is installed.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ preset: 'custom', prompt: 'Find retries without a limit.', skillIds: ['k1'], packIds: ['qa', 'nope'], model: 'Small', scopeId: 'sc1', schedule: '0 2 * * *' })
+    // The preset still to come is shown, and cannot be saved.
+    await userEvent.click(within(form).getByRole('radio', { name: 'Change report' }))
+    expect(screen.getByText('Not there yet')).toBeInTheDocument()
+    expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('shows a task another shared to run and read, not to change', async () => {
+    fakeApi(member, { ...common, [`GET ${base}/tasks/t1`]: () => ({ json: task({ mine: false, shared: true, owner: 'Ana' }) }), [`GET ${base}/runs`]: () => ({ json: [] }) })
+    renderApp('/code-review/tasks/t1')
+    expect(await screen.findByRole('button', { name: 'Run it now' })).toBeEnabled()
+    expect(screen.getByText(/Only its owner changes it/)).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Code review task' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+
+  it('starts and changes nothing for who may not run reviews', async () => {
+    fakeApi({ ...member, denied: ['review.run'] } as typeof member, { ...common, [`GET ${base}/tasks`]: () => ({ json: [task()] }) })
+    renderApp('/code-review')
+    await screen.findByRole('link', { name: 'Payments nightly' })
+    expect(screen.queryByRole('link', { name: 'New task' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Run Payments nightly' })).not.toBeInTheDocument()
+  })
+
+  it('shows a run: each repository at the commit read, the one left out with why, the report and its files', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`GET ${base}/runs/r1`]: () => ({
+        json: { run: run({ error: 'Not reviewed: github:acme/web (No project by that path is visible to you)' }), summary: '## Fix first\n1. pay/api', scans: [{ id: 's1', project: 'pay/api', ref: 'release/3', commit: 'a'.repeat(40), status: 'done', step: null, error: null, open: { high: 2 } }] },
+      }),
+      [`DELETE ${base}/runs/r1`]: () => ({ status: 204 }),
+      [`GET ${base}/tasks/t1`]: () => ({ json: task() }),
+      [`GET ${base}/runs`]: () => ({ json: [] }),
+    })
+    const { router } = renderApp('/code-review/runs/r1')
+    expect(await screen.findByRole('heading', { name: 'Fix first' })).toBeInTheDocument()
+    const repos = within(screen.getByRole('list', { name: 'The repositories' }))
+    expect(repos.getByRole('link')).toHaveAttribute('href', '/code-review/scans/s1')
+    expect(repos.getByText('aaaaaaaaaaaa')).toBeInTheDocument()
+    expect(repos.getByText('Not read')).toBeInTheDocument()
+    expect(screen.getByText(/Not reviewed: github:acme\/web/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /CSV/ })).toHaveAttribute('href', `${base}/runs/r1/export?format=csv`)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/code-review/tasks/t1'))
+    expect(calls.some((c) => c.method === 'DELETE' && c.path === `${base}/runs/r1`)).toBe(true)
+  })
+
+  it('says what a ref, an address and a path may not be', () => {
+    for (const bad of ['--upload-pack=x', 'a..b', 'a//b', 'a/', 'x.lock', 'a b', 'HEAD@{1}']) expect(refProblem('branch', bad)).not.toBeNull()
+    for (const good of ['main', 'release/3.0', 'v1.2.0', 'refs/heads/main']) expect(refProblem('branch', good)).toBeNull()
+    expect(refProblem('commit', 'main')).not.toBeNull()
+    for (const bad of ['http://x.test/a', 'ssh://x.test/a', 'git@x.test:a/b', 'https://u:p@x.test/a', 'https://x.test', 'https://x.test/a?b=c', 'nope']) expect(addressProblem(bad)).not.toBeNull()
+    expect(addressProblem('https://git.example.com/a/b.git')).toBeNull()
+    expect([pathProblem('github', 'a/b'), pathProblem('gitlab', 'a/b/c')]).toEqual([null, null])
+    expect(pathProblem('github', 'a/b/c')).not.toBeNull()
+    expect(refLabel({ refKind: 'commit', ref: 'a'.repeat(40) })).toBe(`commit ${'a'.repeat(12)}`)
+  })
+})

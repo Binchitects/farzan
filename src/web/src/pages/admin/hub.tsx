@@ -60,10 +60,10 @@ export function TabHub({ label, tabs }: { label: string; tabs: NavItem[] }) {
   )
 }
 
-/** A page's old address (before 8.5): the same page at its new one, the rest of the path, the query and the anchor kept. */
+/** A page's old address: the same page at its new one, the rest of the path, the query and the anchor kept. */
 export function MovedPage() {
   const { pathname, search, hash } = useLocation()
   const moved = movedPages.find((m) => pathname === m.from || pathname.startsWith(m.from + '/'))
-  const to = moved ? moved.to + pathname.slice(moved.from.length) : '/admin'
+  const to = moved ? moved.to + pathname.slice(moved.from.length) : '/'
   return <Navigate to={`${to}${search}${hash}`} replace />
 }

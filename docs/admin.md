@@ -1611,7 +1611,7 @@ there is a button (with `compliance.manage`). They are the compliance center's c
 
 Admin → Security → **Code findings** (for those who may manage every review, `reviews.admin`,
 where Code is on) shows every repository's latest security review at
-a glance. Reviews are run in Code → Security
+a glance. Reviews are run in Code review
 ([chat.md](chat.md#security-reviews)).
 
 - **The numbers**: open findings by severity, the known-exploited (on CISA's

@@ -19,6 +19,12 @@ const lazy = (load: () => Promise<{ Component: ComponentType }>) => ({
   lazy: () => load().catch(() => new Promise<void>((r) => setTimeout(r, 500)).then(load)),
 })
 
+/** The old addresses under a parent route ('' the app's own, 'admin/' the admin area's), each sent to the page's new one. */
+const moved = (parent: '' | 'admin/'): RouteObject[] =>
+  movedPages
+    .filter((m) => m.from.startsWith('/admin/') === (parent === 'admin/'))
+    .map((m) => ({ path: `${m.from.slice(1 + parent.length)}/*`, element: <MovedPage />, handle: { moved: true } }))
+
 export const routes: RouteObject[] = [
   { path: '/login', ...lazy(() => import('@/pages/login').then((m) => ({ Component: m.LoginPage }))), errorElement: <RouteErrorPage /> },
   // Code's IDE: the whole window, under its own bar (not the app's).
@@ -79,10 +85,13 @@ export const routes: RouteObject[] = [
           { path: 'code', ...lazy(() => import('@/pages/code/code').then((m) => ({ Component: m.CodePage }))) },
           { path: 'code/reviews/:id', ...lazy(() => import('@/pages/code/review').then((m) => ({ Component: m.ReviewPage }))) },
           { path: 'code/reviews/batches/:id', ...lazy(() => import('@/pages/code/review-batch').then((m) => ({ Component: m.ReviewBatchPage }))) },
-          { path: 'code/security/:id', ...lazy(() => import('@/pages/code/security').then((m) => ({ Component: m.SecurityScanPage }))) },
-          { path: 'security', ...lazy(() => import('@/pages/security/security').then((m) => ({ Component: m.SecurityPage }))) },
-          { path: 'security/scans/:id', ...lazy(() => import('@/pages/code/security').then((m) => ({ Component: m.SecurityScanPage }))) },
-          { path: 'security/batches/:id', ...lazy(() => import('@/pages/security/security').then((m) => ({ Component: m.SecurityBatchPage }))) },
+          { path: 'code-review', ...lazy(() => import('@/pages/code-review/code-review').then((m) => ({ Component: m.CodeReviewPage }))) },
+          { path: 'code-review/tasks/new', ...lazy(() => import('@/pages/code-review/task').then((m) => ({ Component: m.NewReviewTaskPage }))) },
+          { path: 'code-review/tasks/:id', ...lazy(() => import('@/pages/code-review/task').then((m) => ({ Component: m.ReviewTaskPage }))) },
+          { path: 'code-review/runs/:id', ...lazy(() => import('@/pages/code-review/runs').then((m) => ({ Component: m.ReviewRunPage }))) },
+          { path: 'code-review/scans/:id', ...lazy(() => import('@/pages/code/security').then((m) => ({ Component: m.SecurityScanPage }))) },
+          { path: 'code-review/batches/:id', ...lazy(() => import('@/pages/code-review/code-review').then((m) => ({ Component: m.SecurityBatchPage }))) },
+          ...moved(''),
           { path: 'code/business/:id', ...lazy(() => import('@/pages/code/business').then((m) => ({ Component: m.BusinessPage }))) },
           { path: 'code/fixes', ...lazy(() => import('@/pages/code/fixes').then((m) => ({ Component: m.FixesPage }))) },
           { path: 'code/fixes/:id', ...lazy(() => import('@/pages/code/fixes').then((m) => ({ Component: m.FixPage }))) },
@@ -143,7 +152,7 @@ export const routes: RouteObject[] = [
                           { path: '*', element: null },
                 ],
               },
-              ...movedPages.map((m) => ({ path: m.from.slice('/admin/'.length) + '/*', element: <MovedPage />, handle: { moved: true } })),
+              ...moved('admin/'),
               { path: 'quality', ...lazy(() => import('@/pages/admin/quality').then((m) => ({ Component: m.QualityPage }))) },
               { path: 'packs', ...lazy(() => import('@/pages/admin/core-intel-packs').then((m) => ({ Component: m.PacksPage }))) },
               { path: 'scopes', ...lazy(() => import('@/pages/admin/core-intel-scopes').then((m) => ({ Component: m.ScopesPage }))) },

@@ -1279,7 +1279,7 @@ upload. **Settings → Meetings** sets the limits: the largest recording
 **Code** (in the sidebar) has three parts, each shown to those who
 may use it: **Workspaces** (`code.studio`), **Review** (`review.run` starts
 reviews; `code.read` lists merge requests) and **Ask and explore**
-(`code.read`); **Security review** and **Fix it** are the buttons at the top.
+(`code.read`); **Code review** and **Fix it** are the buttons at the top.
 Reviews and questions read the code through Core Intel with **your own** GitLab
 access (Reporter or above on the project, and the rules of Admin → Access),
 and write nothing to GitLab: no comments, no approvals.
@@ -1428,7 +1428,7 @@ as they open and get new commits, without anyone pressing Review:
 
 ### Security reviews
 
-**Security review** (its own section in the menu, `/security`) reviews a
+**Code review** (its own section in the menu, `/code-review`) reviews a
 repository's security at a branch, tag or commit, read with your own access
 (Core Intel, read-only); nothing is written to the code host. Starting one needs
 `review.run`. The page opens with what is open across the latest review of
@@ -1522,6 +1522,57 @@ in more than one, and the repositories with secrets in their code or history.
 first, filtered by repository and severity, each opening in its repository's
 review to triage or fix; **Findings (CSV)** downloads them. Deleting a review
 of several repositories deletes each repository's review in it.
+
+### Code review tasks
+
+A **task** is a review kept to run again: what to look for, which
+repositories at which refs, and when. Starting and changing one needs
+`review.run`.
+
+- **Its preset.** **Security** is the review above. **Custom** asks your own
+  question of each repository's code, with the skills (up to 5) and knowledge
+  packs (up to 10) you choose: up to 30 of its code files are read whole, the
+  entry points and largest first, and the report says how many of how many.
+  **Change report** is not there yet.
+- **Its repositories**, 1 to 20, each at a branch, a tag or a commit, or at the
+  task's own default ref, or at the repository's default branch. When a run
+  starts, each ref is looked up once and the run reads that commit from then
+  on, so a push meanwhile changes nothing. The run shows the commit.
+- **Where they are.** GitLab's are read from Core Intel's own mirrors. One on
+  GitHub or Gitea (with the account you linked, below) or named **by its
+  address** has no mirror, so Core Intel copies it for the run and deletes the
+  copy when the run ends. An address is `https://` only, with no name or
+  password in it, and leads only to public addresses: each is looked up,
+  checked again at every redirect, and the only one git may connect to. A
+  company host on a private network is added under its code host instead. The
+  copy is of the one commit asked where the host allows it, so a security
+  review of it looks for secrets in its files, not in its history. Copying is
+  given up after 10 minutes or 2 GB. Advisories published later are not checked
+  against a copied repository, and it is never read in a scope.
+- **Together or separate.** Together looks across the repositories after
+  reviewing each. Separate reviews each by itself and writes one report of them
+  all, which says nothing of how one reaches another: nobody looked. With one
+  repository they are the same.
+- **Model and scope.** The model you name, or your default. In a Core Intel
+  scope, only what the scope holds is read. A model or a scope you may no
+  longer use stops the run with that reason; it never goes on with another
+  model, or without the scope.
+- **Its schedule** is a five-field cron in UTC, within the limits every
+  schedule has here (Schedules in the settings). A scheduled run reads as the
+  task's owner, and only while they may still run reviews. One that comes due
+  while the last has not ended is kept in the history as failed, with why.
+- **Sharing.** A shared task is seen by everyone who may run reviews. They run
+  it as themselves, with their own access and at their own cost. Only its owner
+  changes it, because its schedule reads code as them.
+
+**Runs.** Your runs go one at a time; up to 5 more wait their turn, after a
+restart too. A repository that cannot be read is named on the run with why, and
+the others are reviewed. What a run found is seen by whoever ran it and by
+reviews admins, never by the others a task is shared with. A finished run
+exports as Markdown, CSV (the security preset's findings) or JSON, labelled and
+marked as Settings → Exports says. Deleting a run deletes its repositories'
+reviews; deleting a task keeps its runs. Audited as `code-review.task.*`,
+`code-review.start`, `code-review.delete` and `code-review.export`.
 
 ### Fix it
 

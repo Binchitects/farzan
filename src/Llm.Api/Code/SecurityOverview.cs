@@ -127,7 +127,7 @@ public static class SecurityOverview
         {
             await notifier.SendAsync(person.Id, new Notifications.News("review", $"Urgent security findings in {scan.Project}",
                 $"{urgent.Count} finding(s): {what}. First: {urgent.OrderBy(f => f.Exploited ? 0 : 1).ThenBy(f => Rank(f.Severity)).First().Title}",
-                $"/code/security/{scan.Id}"), ct);
+                $"/code-review/scans/{scan.Id}"), ct);
         }
     }
 }

@@ -691,7 +691,7 @@ public sealed class ComplianceChecks(AppDbContext db, UserManager<AppUser> users
         var last = await db.SecurityScans.AsNoTracking().Where(s => s.Status == Llm.Core.Code.SecurityScan.Done).OrderByDescending(s => s.FinishedAt).FirstOrDefaultAsync(ct);
         if (last is null)
         {
-            return (Warn, "No repository has been reviewed for security: review the company's repositories in Code → Security, and fix or accept what is found in time (ISO 27001 A.8.8, SOC 2 CC7.1).");
+            return (Warn, "No repository has been reviewed for security: review the company's repositories in Code review, and fix or accept what is found in time (ISO 27001 A.8.8, SOC 2 CC7.1).");
         }
         var open = await db.SecurityFindings.AsNoTracking().Where(f => f.Verified != false && (f.State == Llm.Core.Code.SecurityFinding.Open
                 || (f.State == Llm.Core.Code.SecurityFinding.Accepted && f.Until != null && f.Until < now)))

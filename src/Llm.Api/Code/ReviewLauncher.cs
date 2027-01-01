@@ -86,7 +86,7 @@ public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, Securi
                 db.SecurityScans.Add(sc);
                 await db.SaveChangesAsync(ct);
                 security.Start(sc.Id);
-                return (new StartedReview($"/security/scans/{sc.Id}", c => ScanAsync(sc.Id, c)), null);
+                return (new StartedReview($"/code-review/scans/{sc.Id}", c => ScanAsync(sc.Id, c)), null);
             }
             default:
             {
@@ -100,7 +100,7 @@ public sealed class ReviewLauncher(AppDbContext db, ReviewEngine reviews, Securi
                 db.SecurityScans.AddRange(repositories.Select((x, i) => new SecurityScan { UserId = owner.Id, Project = x, Ref = at, BatchId = sb.Id, CreatedAt = now.AddMilliseconds(i) }));
                 await db.SaveChangesAsync(ct);
                 security.StartBatch(sb.Id);
-                return (new StartedReview($"/security/batches/{sb.Id}", c => SecurityBatchAsync(sb.Id, c)), null);
+                return (new StartedReview($"/code-review/batches/{sb.Id}", c => SecurityBatchAsync(sb.Id, c)), null);
             }
         }
     }

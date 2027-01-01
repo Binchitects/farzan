@@ -794,7 +794,7 @@ export const topics = {
       { name: 'Automatic reviews', text: 'A project whose merge requests are reviewed as they open and get new commits (GitLab\'s webhook, and a look every few minutes), and a branch reviewed on a schedule. Read with your access, at your cost; each review can go to a room.' },
       { name: 'Reviews', text: 'Yours, those of rooms you are in and those shared with you, with their verdict and what is still open: **All**, **Changes**, **Repositories** or **Automatic**, and found by a word.' },
       { name: 'Ask and explore', text: `**Ask about code** in a chat with ${coreIntelName}; **What a change reaches**, **How two repositories are linked**, **Where a change belongs** and **The estate's map**, each asked in a chat with ${coreIntelName}'s graph of the repositories; and the **Business map**.` },
-      { name: 'Security review, Fix it', text: 'The buttons at the top: Security review is its own section; Fix it lists the agent\'s fixes.' },
+      { name: 'Code review, Fix it', text: 'The buttons at the top: Code review, with the security reviews, is its own section; Fix it lists the agent\'s fixes.' },
     ],
     tasks: [
       { title: 'Review a merge request', steps: ['Open **Review**, keep **A merge request**, type the project\'s path and press **Show**.', 'Press **Review** beside the merge request.', 'Read the findings when it is ready; the bell says so.'] },
@@ -852,14 +852,15 @@ export const topics = {
       { name: 'Triage', text: '**Fix it** (an agent\'s change, opened as a merge request as you), **Fixed**, **Accept the risk** (why, and by when to look again) or **Not a weakness** (why); each is audited.' },
       { name: 'Downloads', text: 'The bill of materials (CycloneDX) and the findings as SARIF, for a code host\'s or an IDE\'s security view.' },
     ],
-    tasks: [{ title: 'Review a repository\'s security', steps: ['Open **Security review**, name the repository and maybe a branch.', 'Press **Review security**.', 'Read each weakness and triage it, or press **Fix it**.'] }],
+    tasks: [{ title: 'Review a repository\'s security', steps: ['Open **Code review**, name the repository and maybe a branch.', 'Press **Review security**.', 'Read each weakness and triage it, or press **Fix it**.'] }],
     manual: { doc: 'chat', section: 'security-reviews' },
   },
 
-  security: {
-    title: 'Security review',
-    about: 'The security reviews in one place: what is open across the latest review of each repository, a review of one repository or of several at once, and every review.',
+  'code-review': {
+    title: 'Code review',
+    about: 'The reviews of your repositories in one place: tasks kept to run again, what is open across the latest security review of each repository, a review of one repository or of several at once, and every review.',
     parts: [
+      { name: 'Tasks', text: 'Yours and those shared with you: what each reads, when it runs, how its last run ended and what it left open. **New task** makes one, **Run** runs one now; its name opens it.' },
       { name: 'What is open', text: 'The open findings by severity across each repository\'s latest review, how many repositories, and what is running.' },
       { name: 'One repository', text: 'Name it (group/project, github:owner/repo or gitea:owner/repo) and maybe a branch, tag or commit.' },
       { name: 'Several repositories', text: 'Tick them from the list of repositories you may read, or choose **All my repositories**; or type them one a line, 2 to 20. Add a name for the review and the same branch in each or each one\'s default. **Look across them** adds what they share and the paths from one to another.' },
@@ -869,6 +870,34 @@ export const topics = {
       { title: 'Review a product made of several repositories', steps: ['Choose **Several repositories**.', 'Put each repository on a line, and a name such as the product.', 'Keep **Look across them** on, and press **Review**.'] },
     ],
     manual: { doc: 'chat', section: 'security-reviews' },
+  },
+
+  'code-review-task': {
+    title: 'A code review task',
+    about: 'A review kept to run again: what to look for, which repositories at which refs, and when.',
+    parts: [
+      { name: 'What to look for', text: '**Security** is the security review. **Custom** asks your own question of the code, with the skills and knowledge packs you choose. **Change report** is not there yet.' },
+      { name: 'The repositories', text: '**Add a repository** asks where it lives, which one, and at which branch, tag or commit. One by its address is https only, with no password in it. A repository that names no ref takes the task\'s, or its own default branch.' },
+      { name: 'Together or separate', text: 'Together also looks across them, for the paths from one into another. Separate reviews each by itself, and writes one report of them all.' },
+      { name: 'How and when', text: 'The model (or your default), a scope to stay in, and a schedule, in UTC. A scheduled run reads as you and at your cost. Shared, others run it as themselves, and only you change it.' },
+      { name: 'Runs', text: 'Your runs of it, newest first, with what each found; a reviews admin sees everyone\'s.' },
+    ],
+    tasks: [
+      { title: 'Review a product every night', steps: ['In **Code review**, press **New task** and name it.', 'Press **Add a repository** for each, and choose its branch.', 'Under **How and when**, choose **Every day** and an hour, and press **Make the task**.'] },
+    ],
+    manual: { doc: 'chat', section: 'code-review-tasks' },
+  },
+
+  'code-review-run': {
+    title: 'A run of a code review task',
+    about: 'What one run read and found.',
+    parts: [
+      { name: 'The report', text: 'What matters most over all the repositories.' },
+      { name: 'The repositories', text: 'Each at the commit its ref was when the run started. For a security task, each opens to its own findings, to triage. One that could not be read says so, with why above.' },
+      { name: 'Downloads', text: 'Markdown, CSV (the findings of a security task) or JSON.' },
+    ],
+    tasks: [],
+    manual: { doc: 'chat', section: 'code-review-tasks' },
   },
 
   'security-batch': {
