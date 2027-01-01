@@ -245,6 +245,28 @@ public sealed class KnowledgeHybridTests(AppFixture app)
         Assert.Equal(("rerank", "done", true), Assert.Single(lines.All).Use is { } use ? (use.Call, use.Status, use.PromptTokens > 0) : default);
     }
 
+    [Fact]
+    public async Task Each_embedding_is_one_line_in_the_ledger_with_whose_and_what_it_was_for_and_none_of_the_text()
+    {
+        var server = new FakeEmbedder();
+        var (lines, who, source) = (new KeptLines(), Guid.NewGuid(), new ModelSource(SourceKind.EmbeddingBuild, "chat-1", "Company knowledge"));
+        var embedder = new Embedder(new One(server), new Opts(new KnowledgeOptions()), null!, lines, TimeProvider.System);
+        await embedder.DocumentsAsync([.. Enumerable.Range(0, 70).Select(i => $"zebrafinch passage {i}")], null, source, default);
+        await embedder.QueryAsync("zebrafinch?", who, source, default);
+        server.Down = true;
+        await Assert.ThrowsAsync<EmbedderException>(() => embedder.QueryAsync("zebrafinch?", who, source, default));
+        // 70 passages are three batches, and one line.
+        Assert.Equal([("done", (Guid?)null), ("done", who), ("failed", who)], lines.All.Select(l => (l.Use.Status, l.Use.UserId)));
+        Assert.All(lines.All, l => Assert.Equal(("embedding", source), (l.Use.Call, l.Caller.Source)));
+        Assert.True(lines.All[0].Use.PromptTokens > lines.All[1].Use.PromptTokens && lines.All[1].Use.PromptTokens > 0);
+        Assert.DoesNotContain("zebrafinch", string.Join("\n", lines.All), StringComparison.Ordinal);
+    }
+
+    private sealed class One(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
     private sealed class NoHttp : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(new Refuse());

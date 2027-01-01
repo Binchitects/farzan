@@ -451,6 +451,11 @@ public sealed class GraphTests(AppFixture app)
             Assert.Equal((1.0, "the same scene goes on, natural and seamless"), (beyond["strength"]!.GetValue<double>(), beyond["prompt"]!.GetValue<string>()));
             Assert.Equal(["mask_found", "paint_picture", "paint_mask", "extend_picture", "extend_mask"], studio.Asked.Where(a => a.Path == "/v1/pixels").Select(a => a.Body!["op"]!.GetValue<string>()));
             Assert.Equal("the sky", studio.Asked.Single(a => a.Path == "/v1/segment").Body!["labels"]![0]!.GetValue<string>());
+            // The finding is in Model use, as this run's.
+            await f.Services.GetRequiredService<Llm.Api.Gateway.ModelGateway>().FlushAsync(default);
+            var found = (await b.JsonAsync(await b.GetAsync("/api/usage/model-use?kind=media"))).GetProperty("items").EnumerateArray().Single(r => r.GetProperty("call").GetString() == "segment");
+            Assert.Equal((run.GetProperty("id").GetString(), "Graph", "done", $"/media/graphs/{id}"),
+                (found.GetProperty("ref").GetString(), found.GetProperty("name").GetString(), found.GetProperty("status").GetString(), found.GetProperty("link").GetProperty("to").GetString()));
 
             // A name that is no file of the library's folder goes no further, whatever it looks like.
             var asked = server.Asked.Count;

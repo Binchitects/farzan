@@ -257,6 +257,14 @@ public sealed class ModelUseTests(AppFixture app)
         // A reviewer: in the log, where the look is audited, not the chat itself; the fix is not theirs to open.
         Assert.Equal(($"/admin/requests?run={chat.Id}", null, "/admin/benchmarks"), (Kind(reviewed, "chat"), Kind(reviewed, "agent"), Kind(reviewed, "benchmark")));
         Assert.Null(Kind(await RowsAsync(admin, $"/api/admin/requests/model-use?person={ben.Name}"), "code-arena"));
+
+        // A chat its person deleted, kept for a legal hold: no link for them, and the log for a reviewer.
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Conversations.Where(c => c.Id == chat.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.DeletedAt, DateTimeOffset.UtcNow));
+        }
+        Assert.Null(Kind(await RowsAsync(ana.Browser, "/api/usage/model-use"), "chat"));
+        Assert.Equal($"/admin/requests?run={chat.Id}", Kind(await RowsAsync(admin, $"/api/admin/requests/model-use?person={ana.Name}"), "chat"));
     }
 
     [Fact]

@@ -656,9 +656,13 @@ it was for (`source_kind`, `source_ref`, `source_name`: `ModelSource`).
 - **Written** by the gateway as each request ends, a second's worth at a time
 , and by the app for what it asks without the gateway: the
   media it makes (video clips, the media studio's pictures, the studio server's
-  speech and music), and its vectors, reranking and load tests
-  (`IDirectLedger.Direct`: no cost, kind of call `embedding`, `rerank` or the load
-  test's). An upgrade from before 8.0 brought LiteLLM's log in once
+  speech and music), and its vectors, reranking, load tests, and the studio's
+  small models that find a picture's parts and tell voices apart
+  (`IDirectLedger.Direct`: no cost). Core Intel asks the embedding server itself
+  and tells Arena of it some at a time (`EmbedUse`, `POST /api/authz/embeddings`
+  with its own credential, inside the stack's network): when, how long, how many
+  tokens and the status, never a text, a repository or a person. What it could
+  not tell waits in its memory (20,000 at most) until Arena answers. An upgrade from before 8.0 brought LiteLLM's log in once
   (`LedgerImport`, each row by its id).
 - **Read** by credit (the month's spend by person and kind), the usage pages
   (a person's, a group's, chargeback by month), the prompt list's API part,

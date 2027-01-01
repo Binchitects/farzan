@@ -892,7 +892,8 @@ The chat list shows yours, those you edit and those you chat with.
   review the request log ([admin.md](admin.md#request-log)).
 - **Its history.** **History** on its page lists the requests your chats with it
   made to a model: when, which model, tokens, cost, time and how it went, with
-  their totals. Who holds `requests.review` sees everyone's there.
+  their totals. Who holds `requests.review` sees everyone's there. A chat
+  deleted, or moved to another assistant, is no longer in it.
 - **Losing access.** Taken out of the group, a person no longer sees it. Their
   chats with it say so and answer no more with it; **Go on without it** keeps
   the chat without the assistant.

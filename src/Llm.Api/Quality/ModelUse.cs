@@ -67,7 +67,8 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
 
     /// <summary>
     /// What an agent's chats asked of models, whoever had them. By the chats, not the name: a name changes, and two agents may
-    /// have one. A key's requests are left out: what they say of themselves is their caller's word.
+    /// have one. A key's requests are left out: what they say of themselves is their caller's word. A chat deleted since is
+    /// no longer in it (nor one only hidden, for a legal hold: that is not to be seen here); one moved to another agent is that agent's.
     /// </summary>
     public IQueryable<GatewayRequest> OfAgent(Guid assistant) =>
         db.GatewayRequests.Where(r => r.KeyHash == null && r.SourceRef != "" && db.Conversations.Where(c => c.AssistantId == assistant).Select(c => c.Id.ToString()).Contains(r.SourceRef));
@@ -248,7 +249,7 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
         if (chats.Count > 0)
         {
             var reviewer = member.Has(Permissions.RequestsReview);
-            var known = await db.Conversations.AsNoTracking().Where(c => chats.Contains(c.Id)).Select(c => new { c.Id, c.UserId, Gone = c.DeletedAt != null }).ToDictionaryAsync(c => c.Id, ct);
+            var known = await db.Conversations.IgnoreQueryFilters().AsNoTracking().Where(c => chats.Contains(c.Id)).Select(c => new { c.Id, c.UserId, Gone = c.DeletedAt != null }).ToDictionaryAsync(c => c.Id, ct);
             foreach (var r in rest)
             {
                 if (!known.TryGetValue(refs[r.Id], out var c) || (r.KeyHash is not null && r.UserId != c.UserId))
