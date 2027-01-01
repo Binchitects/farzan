@@ -858,8 +858,9 @@ export const topics = {
 
   'code-review': {
     title: 'Code review',
-    about: 'The security reviews of your repositories in one place: what is open across the latest review of each repository, a review of one repository or of several at once, and every review.',
+    about: 'The reviews of your repositories in one place: tasks kept to run again, what is open across the latest security review of each repository, a review of one repository or of several at once, and every review.',
     parts: [
+      { name: 'Tasks', text: 'Yours and those shared with you: what each reads, when it runs, how its last run ended and what it left open. **New task** makes one, **Run** runs one now; its name opens it.' },
       { name: 'What is open', text: 'The open findings by severity across each repository\'s latest review, how many repositories, and what is running.' },
       { name: 'One repository', text: 'Name it (group/project, github:owner/repo or gitea:owner/repo) and maybe a branch, tag or commit.' },
       { name: 'Several repositories', text: 'Tick them from the list of repositories you may read, or choose **All my repositories**; or type them one a line, 2 to 20. Add a name for the review and the same branch in each or each one\'s default. **Look across them** adds what they share and the paths from one to another.' },
@@ -869,6 +870,34 @@ export const topics = {
       { title: 'Review a product made of several repositories', steps: ['Choose **Several repositories**.', 'Put each repository on a line, and a name such as the product.', 'Keep **Look across them** on, and press **Review**.'] },
     ],
     manual: { doc: 'chat', section: 'security-reviews' },
+  },
+
+  'code-review-task': {
+    title: 'A code review task',
+    about: 'A review kept to run again: what to look for, which repositories at which refs, and when.',
+    parts: [
+      { name: 'What to look for', text: '**Security** is the security review. **Custom** asks your own question of the code, with the skills and knowledge packs you choose. **Change report** is not there yet.' },
+      { name: 'The repositories', text: '**Add a repository** asks where it lives, which one, and at which branch, tag or commit. One by its address is https only, with no password in it. A repository that names no ref takes the task\'s, or its own default branch.' },
+      { name: 'Together or separate', text: 'Together also looks across them, for the paths from one into another. Separate reviews each by itself, and writes one report of them all.' },
+      { name: 'How and when', text: 'The model (or your default), a scope to stay in, and a schedule, in UTC. A scheduled run reads as you and at your cost. Shared, others run it as themselves, and only you change it.' },
+      { name: 'Runs', text: 'Your runs of it, newest first, with what each found; a reviews admin sees everyone\'s.' },
+    ],
+    tasks: [
+      { title: 'Review a product every night', steps: ['In **Code review**, press **New task** and name it.', 'Press **Add a repository** for each, and choose its branch.', 'Under **How and when**, choose **Every day** and an hour, and press **Make the task**.'] },
+    ],
+    manual: { doc: 'chat', section: 'code-review-tasks' },
+  },
+
+  'code-review-run': {
+    title: 'A run of a code review task',
+    about: 'What one run read and found.',
+    parts: [
+      { name: 'The report', text: 'What matters most over all the repositories.' },
+      { name: 'The repositories', text: 'Each at the commit its ref was when the run started. For a security task, each opens to its own findings, to triage. One that could not be read says so, with why above.' },
+      { name: 'Downloads', text: 'Markdown, CSV (the findings of a security task) or JSON.' },
+    ],
+    tasks: [],
+    manual: { doc: 'chat', section: 'code-review-tasks' },
   },
 
   'security-batch': {

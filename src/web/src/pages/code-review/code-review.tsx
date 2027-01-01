@@ -27,19 +27,10 @@ import { ScanState } from '@/pages/code/security'
 import { RepositoryOptions, RepositoryPicker } from '@/pages/code/repository-picker'
 import { mayStartRepositories, repositoriesOf, severities, severityVariant } from '@/pages/code/severity'
 import { AiNotice } from '@/components/app/ai-notice'
+import { Open } from './open'
+import { TasksTable } from './tasks-table'
 
 type Severity = SecurityFinding['severity']
-
-/** The open findings by severity, as badges, the worst first. */
-function Open({ open }: { open: Partial<Record<Severity, number>> }) {
-  const any = severities.some((v) => open[v])
-  if (!any) return <span className="text-xs text-muted-foreground">Nothing open</span>
-  return (
-    <span className="flex flex-wrap gap-1">
-      {severities.map((v) => (open[v] ? <Badge key={v} variant={severityVariant[v]}>{`${open[v]} ${v}`}</Badge> : null))}
-    </span>
-  )
-}
 
 function BatchState({ b }: { b: BatchBrief }) {
   if (b.status === 'failed') return <Badge variant="destructive">Failed</Badge>
@@ -48,7 +39,7 @@ function BatchState({ b }: { b: BatchBrief }) {
 }
 
 /**
- * Code review: the section of its own. What is open across the latest review of each repository; a review of one
+ * Code review: the section of its own. The tasks, kept to run again; what is open across the latest review of each repository; a review of one
  * repository or of several at once (each reviewed, then looked at across for what they share); and every review.
  */
 export function CodeReviewPage() {
@@ -106,7 +97,7 @@ export function CodeReviewPage() {
       <RepositoryOptions />
       <PageHeader
         title="Code review"
-        description="Security reviews: where data from outside reaches a query, a command, a path, a fetch, a deserialiser or HTML, traced and judged by the model, with the security scanners, the packages' known vulnerabilities and the secrets in the history. One repository or several at once, looked at across for what they share. Read with your own access; nothing is written to the code host."
+        description="Tasks that review your repositories again and again, by hand or on a schedule; and security reviews: where data from outside reaches a query, a command, a path, a fetch, a deserialiser or HTML, traced and judged by the model, with the security scanners, the packages' known vulnerabilities and the secrets in the history. One repository or several at once, looked at across for what they share. Read with your own access; nothing is written to the code host."
       />
       <div className="grid gap-6">
         {/* Nothing reviewed yet: the form comes first, not a row of noughts. */}
@@ -121,6 +112,8 @@ export function CodeReviewPage() {
           </StatGrid>
         </section>
         )}
+
+        <TasksTable mayRun={mayStart} />
 
         {mayStart && (
           <Card>
