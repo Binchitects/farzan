@@ -253,6 +253,13 @@ public sealed class PersonMetricTests(AppFixture app)
         // Not in the report of before either, and the next does not ask a model about him. What he changed stays: it is the repository's history.
         Assert.Equal((0, ChangeReporter.TurnedOff), ((await BobsAsync(first)).GetProperty("quality").GetArrayLength(), (await BobsAsync(first)).GetProperty("problem").GetString()));
         Assert.DoesNotContain("It holds.", await (await admin.GetAsync($"{Runs}/{first}/export?format=csv")).Content.ReadAsStringAsync().ContinueWith(t => t.Result.Split('\n').Single(l => l.Contains("bob@example.com", StringComparison.Ordinal))), StringComparison.Ordinal);
+        await db.ChangeReportPeople.Where(x => x.UserId == bob).ExecuteUpdateAsync(s => s.SetProperty(x => x.UserId, (Guid?)null));
+        Assert.Equal(ChangeReporter.TurnedOff, (await BobsAsync(first)).GetProperty("problem").GetString());
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await (await bobs.GetAsync("/api/account/export")).Content.ReadAsByteArrayAsync())))
+        using (var says = new StreamReader(zip.Entries.Single(e => e.Name == "change-reports.json").Open()))
+        {
+            Assert.Contains("bob@example.com", await says.ReadToEndAsync(), StringComparison.Ordinal);
+        }
         var second = await RanAsync();
         Assert.Equal(ChangeReporter.TurnedOff, (await BobsAsync(second)).GetProperty("problem").GetString());
         Assert.False(await db.PersonMetrics.AnyAsync(m => m.UserId == bob));

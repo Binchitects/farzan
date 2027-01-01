@@ -101,8 +101,9 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         // What is worked out about them: each week's skills; and their own answers to the weekly pulse.
         var skillWeeks = await db.PersonSkillWeeks.AsNoTracking().Where(w => w.UserId == user.Id).OrderBy(w => w.Week).ToListAsync(ct);
         await JsonAsync(zip, "skills.json", skillWeeks.Select(w => new { w.Week, w.Score, w.Level, skills = JsonNode.Parse(w.Skills) }), ct);
-        // What change reports say of them: who ran each is not theirs to know.
-        var changes = await db.ChangeReportPeople.AsNoTracking().Where(x => x.UserId == user.Id)
+        // What change reports say of them, those from before they had an account here too: who ran each is not theirs to know.
+        var address = user.Email?.Trim().ToLowerInvariant();
+        var changes = await db.ChangeReportPeople.AsNoTracking().Where(x => x.UserId == user.Id || (x.UserId == null && address != null && x.Email == address))
             .Join(db.ChangeReports, x => x.ReportId, r => r.Id, (x, r) => new { r.CreatedAt, r.Since, r.Until, x.Repo, x.Name, x.Email, x.Content }).OrderBy(x => x.CreatedAt).ToListAsync(ct);
         await JsonAsync(zip, "change-reports.json", changes.Select(x => new { x.CreatedAt, x.Since, x.Until, x.Repo, x.Name, x.Email, says = JsonNode.Parse(x.Content) }), ct);
         var metrics = await db.PersonMetrics.AsNoTracking().Where(m => m.UserId == user.Id).OrderBy(m => m.Window).ThenBy(m => m.Metric).ToListAsync(ct);

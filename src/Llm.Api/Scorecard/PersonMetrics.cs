@@ -39,9 +39,15 @@ public sealed class PersonMetrics(AppDbContext db, IOptionsMonitor<ReviewOptions
             var ids = await Measured().Where(u => people == null || people.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
             var rows = await RowsAsync(ids, now, ct);
             db.PersonMetrics.AddRange(rows);
-            await db.SaveChangesAsync(ct);
-            // Let go of these alone: the caller may still be at work on what else is tracked.
-            rows.ForEach(r => db.Entry(r).State = EntityState.Detached);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            finally
+            {
+                // Let go of these alone: the caller may still be at work on what else is tracked.
+                rows.ForEach(r => db.Entry(r).State = EntityState.Detached);
+            }
         }
         await tx.CommitAsync(ct);
     }

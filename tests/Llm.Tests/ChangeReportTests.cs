@@ -273,6 +273,9 @@ public sealed class ChangeReportTests(AppFixture app)
         // Gone from the one written before, and never in the next, which says so without her name.
         var people = (await admin.JsonAsync(await admin.GetAsync($"{Runs}/{first}/report"))).GetProperty("people").EnumerateArray().Select(p => p.GetProperty("email").GetString());
         Assert.DoesNotContain("ana@example.com", people);
+        // Nor from one that has her by her address alone, from before she had an account.
+        await db.ChangeReportPeople.Where(p => p.UserId == ana).ExecuteUpdateAsync(s => s.SetProperty(p => p.UserId, (Guid?)null));
+        Assert.DoesNotContain("ana@example.com", await (await admin.GetAsync($"{Runs}/{first}/report")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var (second, _) = await RanAsync(f, admin, task);
         var next = await admin.JsonAsync(await admin.GetAsync($"{Runs}/{second}/report"));
         Assert.DoesNotContain("ana@example.com", next.GetRawText(), StringComparison.Ordinal);

@@ -1583,6 +1583,9 @@ and says who changed what. It is about people, so it has its own rules.
   date to another, or the commits a ref does not have, such as the last
   release's tag. Dates are UTC and are when git says each was committed. Up to
   2,000 commits are read in each repository, the newest; what is left out is said.
+- **Repositories copied for the run** are copied with their history here, not
+  one commit alone, within the same 10 minutes and 2 GB, and deleted when the
+  run ends. One whose host gives only part of its history is named as not read.
 - **Counted from git**, by plain code: commits, merges, files and lines added
   and deleted, by person and by repository. Lock files and generated files are
   counted apart. People are told by the address in their commits, which git
@@ -1612,7 +1615,9 @@ and says who changed what. It is about people, so it has its own rules.
   [code metrics](scorecard.md#code-metrics). Anyone can turn theirs off in Your
   account: reports, older ones too, then show no judgement of their changes.
 - **People's rights.** Someone whose processing is restricted is left out, in
-  reports made before too. A person's own part is in their data export, and is
+  reports made before too. People are known by their account's address: commits
+  they made under another one stand under that address, and nobody here can tell
+  they are theirs. A person's own part is in their data export, and is
   erased with their account.
 
 Do not decide about a person on a change report. Use it to know what to ask

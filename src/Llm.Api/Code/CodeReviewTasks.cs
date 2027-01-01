@@ -505,12 +505,14 @@ public static partial class CodeReviewTasks
         {
             return null;
         }
-        var people = report.People.Select(p => p.UserId).OfType<Guid>().ToList();
-        var restricted = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id) && u.ProcessingRestrictedAt != null).Select(u => u.Id).ToListAsync(ct);
-        report.People.RemoveAll(p => p.UserId is { } u && restricted.Contains(u));
-        var off = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id) && u.CodeMetricsOffAt != null).Select(u => u.Id).ToListAsync(ct);
+        // One written before someone had an account here has them by their address alone: what they chose holds for it too.
+        var (people, addresses) = (report.People.Select(p => p.UserId).OfType<Guid>().Distinct().ToList(), report.People.Where(p => p.UserId is null).Select(p => p.Email.ToUpperInvariant()).Distinct().ToList());
+        var said = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id) || (u.NormalizedEmail != null && addresses.Contains(u.NormalizedEmail)))
+            .Where(u => u.ProcessingRestrictedAt != null || u.CodeMetricsOffAt != null).Select(u => new { u.Id, u.NormalizedEmail, Restricted = u.ProcessingRestrictedAt != null }).ToListAsync(ct);
+        bool? Restricted(Guid? user, string email) => said.FirstOrDefault(u => user is { } id ? u.Id == id : string.Equals(u.NormalizedEmail, email, StringComparison.OrdinalIgnoreCase))?.Restricted;
+        report.People.RemoveAll(p => Restricted(p.UserId, p.Email) == true);
         var read = ReadReport.Of(report);
-        return read with { People = [.. read.People.Select(p => p.UserId is { } u && off.Contains(u) ? p with { Facts = p.Facts with { Assessment = new([], [], null, ChangeReporter.TurnedOff) } } : p)] };
+        return read with { People = [.. read.People.Select(p => Restricted(p.UserId, p.Email) is null ? p : p with { Facts = p.Facts with { Assessment = new([], [], null, ChangeReporter.TurnedOff) } })] };
     }
 
     /// <summary>A run's change report: who changed what. Only for whom the setting lets read one, each read in the audit log.</summary>
@@ -551,12 +553,12 @@ public static partial class CodeReviewTasks
             db.SecurityBatches.Remove(batch);
         }
         await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("code-review.delete", $"run {id}");
         if (measured.Count > 0)
         {
             // No number stays whose evidence is gone.
             await metrics.MeasureAsync(measured, ct);
         }
-        await audit.WriteAsync("code-review.delete", $"run {id}");
         return Results.NoContent();
     }
 

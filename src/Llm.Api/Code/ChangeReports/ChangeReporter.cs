@@ -17,7 +17,7 @@ namespace Llm.Api.Code.ChangeReports;
 /// Writes a run's change report: each repository's history over the period, grouped into who changed what, the Code Arena
 /// sessions their commits name found among their own chats here, then the model's part. Kept as rows, one for each person.
 /// </summary>
-public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQuestion ask, Identity.Audit audit, Scorecard.PersonMetrics metrics)
+public sealed partial class ChangeReporter(AppDbContext db, AccessService access, OneQuestion ask, Identity.Audit audit, Scorecard.PersonMetrics metrics, ILogger<ChangeReporter> logger)
 {
     /// <summary>The commits of one repository a report reads: core-intel's most in one answer.</summary>
     public const int MostCommits = 2_000;
@@ -94,13 +94,24 @@ public sealed class ChangeReporter(AppDbContext db, AccessService access, OneQue
         // No one by name: the run is shown where its report is not.
         run.Summary = string.Create(CultureInfo.InvariantCulture, $"{Words(period, since, until)}: {commits} commit{(commits == 1 ? "" : "s")} by {by} {(by == 1 ? "person" : "people")} in {logs.Count} {(logs.Count == 1 ? "repository" : "repositories")}.");
         await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("code-review.report.write", taskName ?? "Change report", detail: $"run {run.Id}: {report.People.Count} entries about people in {string.Join(", ", logs.Select(l => l.Repo))}", actor: user);
         if (report.Counts)
         {
-            await metrics.MeasureAsync([.. report.People.Select(x => x.UserId).OfType<Guid>().Distinct()], ct);
+            try
+            {
+                await metrics.MeasureAsync([.. report.People.Select(x => x.UserId).OfType<Guid>().Distinct()], ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The report stands without them: they are worked out again within a day.
+                NotMeasured(logger, run.Id, ex);
+            }
         }
-        await audit.WriteAsync("code-review.report.write", taskName ?? "Change report", detail: $"run {run.Id}: {report.People.Count} entries about people in {string.Join(", ", logs.Select(l => l.Repo))}", actor: user);
         return failed;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The code metrics could not be worked out after change report run {Run}")]
+    private static partial void NotMeasured(ILogger logger, Guid run, Exception e);
 
     private static async Task<ChangeLog> LogAsync(ReviewRepo r, ReviewPeriod period, DateTimeOffset? since, DateTimeOffset? until, McpSession session, CancellationToken ct)
     {
