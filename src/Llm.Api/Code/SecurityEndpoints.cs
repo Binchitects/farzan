@@ -153,7 +153,7 @@ public static class SecurityEndpoints
     private static async Task<IResult> SarifAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CancellationToken ct)
     {
         var me = await Me(p, users);
-        if (await SeenAsync(db, access, me, id, ct) is not { Status: SecurityScan.Done } s)
+        if (await SeenAsync(db, access, me, id, ct) is not { Status: SecurityScan.Done or SecurityScan.Stopped } s)
         {
             return Results.NotFound();
         }

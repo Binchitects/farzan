@@ -304,7 +304,7 @@ public static partial class FixEndpoints
             SecurityFinding.Config =>
                 $"Fix this configuration finding in {where} ({f.Rule}): {f.Title}.\n\n{f.Fix}\n\nKeep what the configuration is for working, and say what changes for whoever runs it." + reviewed,
             _ =>
-                $"Fix this security weakness in {where}: {f.Cwe} ({f.CweTitle}), {f.Severity}. {f.Title}\n\n" +
+                $"Fix this security weakness in {where}: {(f.Cwe.Length > 0 ? $"{f.Cwe} ({f.CweTitle})" : "no CWE named")}, {f.Severity}. {f.Title}\n\n" +
                 (f.SinkCode.Length > 0 ? $"The line, as the review read it:\n```\n{f.SinkCode}\n```\n" : "") +
                 (f.Source is { Length: > 0 } src ? $"Where outside data comes in: {src}\n" : "") +
                 (f.Flow.Length > 0 ? $"Its path to the sink:\n{f.Flow}\n" : "") +

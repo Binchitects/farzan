@@ -136,6 +136,23 @@ describe('code security', () => {
     expect(router.state.location.pathname).toBe('/code-review/scans/s1')
   })
 
+  it('shows what an agentic review found before it stopped, and a finding with no CWE as unclassified', async () => {
+    fakeApi(member, {
+      'GET /api/code/code-review/s1': () => ({
+        json: {
+          scan: { ...brief, status: 'stopped', candidates: 0, read: 0, error: 'It reached its limit of 60 turns.' }, summary: null, model: 'Main', by: 'Mo', mine: true,
+          findings: [finding('f1', { cwe: '', cweTitle: 'Unclassified: no CWE the security pack knows', title: 'Retries without a limit', pages: [] })],
+        },
+      }),
+    })
+    renderApp('/code-review/scans/s1')
+    expect(await screen.findByText(/It reached its limit of 60 turns\./)).toBeInTheDocument()
+    expect(screen.getByText('Stopped early')).toBeInTheDocument()
+    expect(screen.getByText('Retries without a limit')).toBeInTheDocument()
+    expect(screen.getByText('Unclassified')).toBeInTheDocument()
+    expect(screen.queryByText(/places read/)).not.toBeInTheDocument()
+  })
+
   it('starts Fix it on a finding, from the branch reviewed', async () => {
     const calls = fakeApi(member, {
       'GET /api/code/code-review/s1': () => ({ json: { scan: brief, summary: null, model: 'Main', by: 'Mo', mine: true, findings: [finding('f1', {})] } }),
