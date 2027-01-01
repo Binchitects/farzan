@@ -294,9 +294,9 @@ public sealed partial class CodeReviewRuns
 
     // --- what it found --------------------------------------------------------------------------
 
-    /// <summary>What the agent handed over in one repository, each path the repository's own.</summary>
+    /// <summary>What the agent handed over in one repository, each path the repository's own. One that names no repository's folder is looked for in the first, and counted as dropped when it is not there.</summary>
     private static List<AgentFinding> FoundIn(Worked w, ReviewRepo repo) =>
-        [.. (w.Result?.Findings ?? []).Select(f => (f, At: w.Workspace?.Of(f.Path))).Where(x => x.At?.Repo == repo).Select(x => x.f with { Path = x.At!.Value.Path })];
+        [.. (w.Result?.Findings ?? []).Select(f => (f, At: w.Workspace?.Of(f.Path) ?? (w.Repos[0], f.Path))).Where(x => x.At.Item1 == repo).Select(x => x.f with { Path = x.At.Item2 })];
 
     /// <summary>The security preset's scan of each repository, in one batch, as the quick engine's: its results are seen and decided on the same pages.</summary>
     private async Task<(SecurityBatch Batch, Dictionary<ReviewRepo, SecurityScan> Scans)> ScansAsync(AppDbContext db, CodeReviewRun run, CodeReviewTask task, List<ReviewRepo> repos, CancellationToken ct)
