@@ -219,6 +219,7 @@ Each key belongs to one person and works only as them; an unknown, blocked or ex
 
 **Proved by**
 
+- `Llm.Tests/AgenticReviewTests.A_runs_key_signs_nobody_in_and_works_from_this_machine_alone`
 - `Llm.Tests/NetworkAccessTests.An_api_key_is_used_only_from_the_keys_addresses`
 - `Llm.Tests/SecurityPostureTests.Each_setting_the_review_reads_turns_its_check_red_and_back_green_when_put_right`
 - `Llm.Tests/KeyCheckTests.An_unknown_blocked_or_expired_key_is_refused`
@@ -1320,6 +1321,7 @@ Code review (its security preset) reads a repository at a commit, with the perso
 
 **Proved by**
 
+- `Llm.Tests/AgenticReviewTests.What_the_agent_finds_is_kept_when_it_holds_and_every_call_is_the_runs`
 - `Llm.Tests/SecurityReviewTests.A_repository_is_reviewed_as_its_person_and_only_cited_weaknesses_the_pack_knows_are_kept`
 - `Llm.Tests/SecurityReviewTests.The_vulnerabilities_check_counts_what_is_past_its_time_to_fix`
 - `Llm.Tests/SecurityReviewTests.When_the_advisories_are_renewed_a_reviews_packages_are_checked_again_at_the_commit_it_read`
