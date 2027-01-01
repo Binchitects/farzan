@@ -118,6 +118,12 @@ public sealed class MeetingTests(AppFixture app)
         Assert.Equal([0, 1, 0, 1], lines.Select(l => l.GetProperty("speaker").GetInt32()));
         Assert.Equal(("Yes, if the payment tests pass. I'll fix the flaky one.", 9.5), (lines[1].GetProperty("text").GetString(), lines[1].GetProperty("start").GetDouble()));
         Assert.Equal(4, Assert.Single(voices.Asked)["segments"]!.AsArray().Count);
+        // Every model it asked is in Model use as this meeting's, the voices' too.
+        await f.Services.GetRequiredService<Llm.Api.Gateway.ModelGateway>().FlushAsync(default);
+        var used = (await ana.JsonAsync(await ana.GetAsync("/api/usage/model-use?kind=meeting"))).GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(used, r => r.GetProperty("call").GetString() == "speakers" && r.GetProperty("status").GetString() == "done");
+        Assert.Contains(used, r => r.GetProperty("call").GetString() == "chat");
+        Assert.All(used, r => Assert.Equal((id, $"/meetings/{id}"), (r.GetProperty("ref").GetString(), r.GetProperty("link").GetProperty("to").GetString())));
         Assert.Equal(["Ana", "Ben"], got.GetProperty("speakers").EnumerateArray().Select(s => s.GetProperty("name").GetString()));
         Assert.Equal(["Ship the new checkout on Monday."], got.GetProperty("decisions").EnumerateArray().Select(d => d.GetString()));
 

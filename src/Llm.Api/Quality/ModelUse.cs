@@ -153,8 +153,12 @@ public sealed class ModelUse(AppDbContext db, AccessService access, TimeProvider
         var refs = new Dictionary<Guid, Guid>();
         foreach (var r in rows)
         {
-            // Code Arena's "session/job": its session is the chat kept here.
-            if (Guid.TryParse(r.SourceRef.Split('/')[0], out var id))
+            // A key's request: the chat its tags named, which the ledger checked; else Code Arena's "session/job", whose session may be the chat.
+            if (r.KeyHash is not null && r.ConversationId is { } chat)
+            {
+                refs[r.Id] = chat;
+            }
+            else if (Guid.TryParse(r.SourceRef.Split('/')[0], out var id))
             {
                 refs[r.Id] = id;
             }

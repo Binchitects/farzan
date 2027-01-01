@@ -22,11 +22,11 @@ src/Llm.Api/Media/StudioServer.cs | /v1/3d/refine | Its caller books it with Spe
 src/Llm.Api/Media/StudioServer.cs | /v1/3d/print | Mesh work on the CPU: no model is asked.
 src/Llm.Api/Media/StudioServer.cs | /v1/pixels | Picture work on the CPU: no model is asked.
 src/Llm.Api/Media/StudioServer.cs | /v1/unload | Frees memory: no model is asked.
-src/Llm.Api/Media/StudioServer.cs | /v1/segment | OPEN: the segmenter finds a drawing's parts and is not in the ledger yet; the work it is part of is.
-src/Llm.Api/Media/StudioServer.cs | /v1/speakers | OPEN: who spoke when in a meeting is not in the ledger yet; the meeting's transcription and minutes are.
+src/Llm.Api/Media/StudioServer.cs | /v1/segment | Writes its line itself (IDirectLedger).
+src/Llm.Api/Media/StudioServer.cs | /v1/speakers | Writes its line itself (IDirectLedger).
 
 # The decision model.
-src/Llm.Api/Chat/Tools/LayaTool.cs | /v1/decide | OPEN: a decision model that writes no text and counts no tokens; its decisions are kept by the laya module, not in the ledger.
+src/Llm.Api/Chat/Tools/LayaTool.cs | /v1/decide | OPEN: a decision model (and its triage calls, /v1/triage) that writes no text and counts no tokens; its decisions are kept by the laya module, not in the ledger.
 
 # Lists, loads and statistics of engines: no model is asked.
 src/Llm.Api/Models/Provisioning.cs | /v1/models | Downloads and lists speech models.
@@ -42,7 +42,7 @@ src/Llm.Api/Operations/OperationsEndpoints.cs | /v1/models | Admin's check that 
 # Core Intel, a process of its own.
 src/CoreIntel/Platform/Gateway.cs | /v1/models | Lists the models a key may use, through Arena's gateway.
 src/CoreIntel/Platform/Gateway.cs | /v1/chat/completions | Through Arena's gateway with a key: the gateway writes its line.
-src/CoreIntel/Indexing/Embed.cs | /v1/embeddings | OPEN: Core Intel's own embeddings are not in the ledger yet.
+src/CoreIntel/Indexing/Embed.cs | /v1/embeddings | Told to Arena some at a time (EmbedUse), which writes the lines (EmbeddingLines).
 
 # Work that is none of the named kinds: the name says what it is.
 src/Llm.Api/Tags/TagSummaries.cs | "Tags and summaries" | A person's chat, project or prompt summarized and tagged for filing.

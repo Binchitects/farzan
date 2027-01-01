@@ -102,7 +102,8 @@ public sealed partial class ScorecardMeasure(AppDbContext db, PromDatasource pro
         Share("feedback_answered", await sent.CountAsync(f => f.AnsweredAt != null || f.Status == Llm.Core.Chat.ProductFeedback.Done, ct), await sent.CountAsync(ct));
 
         // Platform.
-        var started = db.GatewayRequests.AsNoTracking().Where(r => r.StartedAt >= from && r.StartedAt < until && r.Tag != "benchmark");
+        // Vectors and reranking are many small calls behind a search: counted here, they would hide the answers that failed.
+        var started = db.GatewayRequests.AsNoTracking().Where(r => r.StartedAt >= from && r.StartedAt < until && r.Tag != "benchmark" && r.Call != "embedding" && r.Call != "rerank");
         if (group is not null)
         {
             started = started.Where(r => r.UserId != null && ids.Contains(r.UserId.Value));

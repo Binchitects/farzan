@@ -31,6 +31,30 @@ public sealed class KeySourceTests
         Assert.Equal(new ModelSource(SourceKind.SubAgent, "j-2"), Of(("X-Arena-Source", "sub-agent"), ("X-Arena-Job", "j-2")));
     }
 
+    /// <summary>What Code Arena sends: its agents' kinds, a session of up to 128 printable characters, a job's id in a headless run.</summary>
+    [Theory]
+    [InlineData("main")]
+    [InlineData("explore")]
+    [InlineData("verify")]
+    [InlineData("sub")]
+    [InlineData("docs-writer")]
+    [InlineData("compaction")]
+    [InlineData("review")]
+    [InlineData("commits")]
+    [InlineData("memory")]
+    [InlineData("quick")]
+    [InlineData("inline")]
+    [InlineData("completion")]
+    public void Code_Arenas_own_values_are_kept_whole(string agent)
+    {
+        var session = string.Concat(Enumerable.Range(0, 128).Select(i => (char)('!' + (i * 7 % 94))));
+        Assert.Equal(new ModelSource(SourceKind.CodeArena, session, agent), Of(("X-Arena-Source", "code-arena"), ("X-Arena-Session", session), ("X-Arena-Agent", agent)));
+        var headless = Of(("X-Arena-Source", "code-arena"), ("X-Arena-Session", session), ("X-Arena-Agent", agent), ("X-Arena-Job", "nightly-" + new string('j', 120)));
+        Assert.Equal($"{session}/nightly-{new string('j', 120)}", headless.Ref);
+        var id = Guid.NewGuid().ToString();
+        Assert.Equal(id, Of(("X-Arena-Source", "code-arena"), ("X-Arena-Session", id), ("X-Arena-Agent", agent)).Ref);
+    }
+
     [Fact]
     public void Without_headers_it_is_an_API_keys_with_nothing_said() => Assert.Equal(new ModelSource(SourceKind.ApiKey), Of());
 

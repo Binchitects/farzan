@@ -197,7 +197,7 @@ public static partial class VectorJobs
         }
         try
         {
-            var maps = await studio.SegmentAsync(picture, [.. things.Select(t => t.Looks)], ct);
+            var maps = await studio.SegmentAsync(picture, [.. things.Select(t => t.Looks)], new Gateway.GatewayCaller(me.Email!, source, "app", "media"), ct);
             Found(log, things);
             return maps.Count == things.Count ? (things, maps) : ([], []);
         }

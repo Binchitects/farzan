@@ -161,7 +161,7 @@ function MyUsage() {
               <PromptList time={time} />
             </TabsContent>
             <TabsContent value="model-use">
-              <ModelUse path="/api/usage/model-use" label="Model use" />
+              <ModelUse path="/api/usage/model-use" label="Model use" time={time} />
             </TabsContent>
           </Tabs>
         </CardContent>

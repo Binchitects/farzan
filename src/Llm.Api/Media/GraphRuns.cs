@@ -248,7 +248,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
             Guid? jobId = null;
             if (kind.Op is not null || node.Type == "mask_words")
             {
-                value = await ToolAsync(sp, db, me, node, kind, inputs, hash, label);
+                value = await ToolAsync(sp, db, me, node, kind, inputs, hash, label, new ModelSource(SourceKind.Media, run.Id, "Graph"));
             }
             else if (node.Type == "write")
             {
@@ -449,7 +449,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
 
     /// <summary>A picture worked on by the studio server without a model, kept in the gallery: the person's room and safeguards apply.</summary>
     private static async Task<GraphValue> ToolAsync(IServiceProvider sp, AppDbContext db, AppUser me, GraphNode node, GraphNodeKind kind, Dictionary<string, GraphValue> inputs,
-        string hash, string label)
+        string hash, string label, ModelSource asked)
     {
         if (!await sp.GetRequiredService<Operations.Modules>().HasAsync(kind.Module!))
         {
@@ -497,7 +497,7 @@ public sealed partial class GraphRuns(IServiceScopeFactory scopes, TimeProvider 
                 {
                     throw new Refused($"{label}: say what to find.");
                 }
-                pictures.Add(((await studio.SegmentAsync(pictures[0].Data, [what], CancellationToken.None))[0], "image/png"));
+                pictures.Add(((await studio.SegmentAsync(pictures[0].Data, [what], new Gateway.GatewayCaller(me.Email!, asked, "app", "graph"), CancellationToken.None))[0], "image/png"));
                 op = "mask_found";
             }
             data = await studio.PixelsAsync(op, pictures, settings, CancellationToken.None);

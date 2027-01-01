@@ -120,6 +120,10 @@ public sealed class ScorecardTests(AppFixture app)
             db.GatewayRequests.AddRange(
                 Request(ana, monday), Request(ana, monday.AddDays(1), "api"), Request(ana, monday.AddDays(1), status: "failed"),
                 Request(bo, monday, "app", tag: "benchmark"), Request(bo, monday, "app", tag: "title"));
+            // A search's vectors, which worked: no answer to anyone.
+            var vectors = Request(bo, monday, "app");
+            vectors.Call = "embedding";
+            db.GatewayRequests.Add(vectors);
             var project = new Project { Name = "Launch", OwnerId = ana };
             db.Projects.Add(project);
             var due = week.AddDays(2);

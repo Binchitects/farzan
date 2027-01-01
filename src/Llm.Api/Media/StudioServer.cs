@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Llm.Api.Models;
+using Llm.Core.Gateway;
 
 namespace Llm.Api.Media;
 
@@ -12,7 +13,7 @@ namespace Llm.Api.Media;
 /// spoken in a voice from a short sample (Chatterbox), music from words (ACE-Step). Each on the GPU, one at a time there.
 /// On its CPU: where the things named are in a picture (CLIPSeg), for a traced drawing's parts.
 /// </summary>
-public sealed class StudioServer(IHttpClientFactory http)
+public sealed class StudioServer(IHttpClientFactory http, Gateway.IDirectLedger ledger, TimeProvider clock)
 {
     public const string Client = "studio";
 
@@ -139,10 +140,10 @@ public sealed class StudioServer(IHttpClientFactory http)
     /// Where each thing named is in the picture: a grey map (PNG) for each label, from its least likely point (black) to its most
     /// likely (white), in the order asked.
     /// </summary>
-    public async Task<IReadOnlyList<byte[]>> SegmentAsync(byte[] picture, IReadOnlyList<string> labels, CancellationToken ct)
+    public async Task<IReadOnlyList<byte[]>> SegmentAsync(byte[] picture, IReadOnlyList<string> labels, Gateway.GatewayCaller caller, CancellationToken ct)
     {
         var body = new JsonObject { ["picture"] = Convert.ToBase64String(picture), ["labels"] = new JsonArray([.. labels.Select(l => (JsonNode)l)]) };
-        using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/segment", body, ct);
+        using var res = await BookedAsync("segment", "clipseg", "/v1/segment", body, caller, ct);
         var masks = JsonNode.Parse(await BytesAsync(res, ct))?["masks"] as JsonArray ?? [];
         return [.. masks.Select(m => Convert.FromBase64String(m?.GetValue<string>() ?? ""))];
     }
@@ -151,7 +152,7 @@ public sealed class StudioServer(IHttpClientFactory http)
     /// Who spoke each part of a sound (an MP3): a number for each part, from 0 in the order they first speak, by how alike
     /// their voices are (Chatterbox's voice encoder, on the CPU); <paramref name="speakers"/>, how many there were, when known.
     /// </summary>
-    public async Task<IReadOnlyList<int>> SpeakersAsync(byte[] mp3, IReadOnlyList<(double Start, double End)> parts, int? speakers, CancellationToken ct)
+    public async Task<IReadOnlyList<int>> SpeakersAsync(byte[] mp3, IReadOnlyList<(double Start, double End)> parts, int? speakers, Gateway.GatewayCaller caller, CancellationToken ct)
     {
         var body = new JsonObject
         {
@@ -162,9 +163,29 @@ public sealed class StudioServer(IHttpClientFactory http)
         {
             body["speakers"] = speakers;
         }
-        using var res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + "/v1/speakers", body, ct);
+        using var res = await BookedAsync("speakers", "chatterbox-voice-encoder", "/v1/speakers", body, caller, ct);
         var labels = JsonNode.Parse(await BytesAsync(res, ct))?["speakers"] as JsonArray ?? [];
         return [.. labels.Select(l => l?.GetValue<int>() ?? 0)];
+    }
+
+    /// <summary>Asks one of the small models on the CPU, and puts the call in the ledger: it has no price and no tokens, only its time.</summary>
+    private async Task<HttpResponseMessage> BookedAsync(string call, string model, string path, JsonObject body, Gateway.GatewayCaller caller, CancellationToken ct)
+    {
+        var started = clock.GetUtcNow();
+        HttpResponseMessage? res = null;
+        try
+        {
+            return res = await http.CreateClient(Client).PostAsJsonAsync(MediaModels.StudioUrl + path, body, ct);
+        }
+        finally
+        {
+            var done = res is { IsSuccessStatusCode: true };
+            ledger.Direct(caller, new Gateway.DirectUse(call, model, MediaModels.StudioUrl, started)
+            {
+                Status = done ? GatewayRequest.Done : res is null && ct.IsCancellationRequested ? GatewayRequest.Stopped : GatewayRequest.Failed, HttpStatus = (int)(res?.StatusCode ?? 0),
+                Failure = done ? null : res is null ? "unreachable" : "http",
+            });
+        }
     }
 
     private static double SecondsOf(HttpResponseMessage res) =>

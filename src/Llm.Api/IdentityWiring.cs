@@ -788,6 +788,7 @@ public static class IdentityWiring
         Quality.ProductFeedbackEndpoints.MapProductFeedback(app);
         Notifications.BroadcastEndpoints.MapBroadcasts(app);
         Quality.ModelUseEndpoints.MapModelUse(app);
+        CoreIntel.EmbeddingLines.MapEmbeddingLines(app);
         Quality.RequestLogEndpoints.MapRequestLog(app);
         AdminHelp.AdminAssistant.MapAdminAssistant(app);
         Tags.TagEndpoints.MapTags(app);

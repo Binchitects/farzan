@@ -129,7 +129,8 @@ public sealed partial class MeetingEngine(IServiceScopeFactory scopes, IHostAppl
             string? unsure = null;
             try
             {
-                speakers = await services.GetRequiredService<Media.StudioServer>().SpeakersAsync(recording.Data!, [.. parts.Select(p => (p.Start, p.End))], null, ct);
+                speakers = await services.GetRequiredService<Media.StudioServer>().SpeakersAsync(recording.Data!, [.. parts.Select(p => (p.Start, p.End))], null,
+                    new Gateway.GatewayCaller(user.Email!, new ModelSource(SourceKind.Meeting, meeting.Id), "app", "meeting"), ct);
             }
             catch (Exception ex) when (ex is Media.SdServer.SdException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {

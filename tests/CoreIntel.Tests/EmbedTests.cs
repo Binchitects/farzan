@@ -64,4 +64,53 @@ public class EmbedTests
         var error = Assert.Throws<EmbeddingUnavailable>(() => Embed.EmbedBatch([new string('x', 500)], client, "http://embed.test"));
         Assert.Contains("400", error.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>Arena, taking the lines: the status it answers with, and what it was told.</summary>
+    sealed class Ledger : HttpMessageHandler
+    {
+        public HttpStatusCode Answer { get; set; } = HttpStatusCode.NoContent;
+        public List<(string? Auth, string Url, string Body)> Told { get; } = [];
+
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken ct)
+        {
+            using var reader = new StreamReader(request.Content!.ReadAsStream(ct));
+            Told.Add((request.Headers.Authorization?.ToString(), request.RequestUri!.ToString(), reader.ReadToEnd()));
+            return new HttpResponseMessage(Answer);
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(Send(request, ct));
+    }
+
+    [Fact]
+    public void Each_request_is_told_to_Arena_with_its_numbers_and_none_of_its_words_and_kept_while_Arena_is_away()
+    {
+        using var client = new HttpClient(new SmallWindow(100, "input ({0} tokens) is larger than the max context size ({1} tokens)"));
+        var arena = new Ledger { Answer = HttpStatusCode.ServiceUnavailable };
+        using var use = new EmbedUse(new Uri("http://app.test/api/authz/embeddings"), "its-credential", new HttpClient(arena), alone: true);
+
+        Embed.EmbedBatch(["a secret design", "another"], client, "http://embed.test", use);
+        Assert.Throws<EmbeddingUnavailable>(() => Embed.EmbedBatch(["x"], new HttpClient(new Away()), "http://embed.test", use));
+        use.Flush();
+        Assert.Single(arena.Told);
+        arena.Answer = HttpStatusCode.NoContent;
+        use.Flush();
+        // All told: nothing goes twice.
+        use.Flush();
+        Assert.Equal(2, arena.Told.Count);
+
+        var (auth, url, body) = arena.Told[1];
+        Assert.Equal(("Bearer its-credential", "http://app.test/api/authz/embeddings"), (auth, url));
+        Assert.DoesNotContain("secret", body, StringComparison.Ordinal);
+        var told = JsonNode.Parse(body)!;
+        Assert.Equal(Embed.Model, told["model"]!.GetValue<string>());
+        // The server said no usage: about four characters a token. One that could not be reached says so.
+        Assert.Equal([(200, 5, true), (0, 0, true)], told["lines"]!.AsArray().Select(l => (l!["http"]!.GetValue<int>(), l["tokens"]!.GetValue<int>(), l["estimated"]!.GetValue<bool>())));
+    }
+
+    sealed class Away : HttpMessageHandler
+    {
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken ct) => throw new HttpRequestException("refused");
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => throw new HttpRequestException("refused");
+    }
 }

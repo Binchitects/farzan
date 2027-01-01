@@ -36,17 +36,19 @@ public static class Embed
 
     static readonly Lazy<HttpClient> SharedClient = new(() => new HttpClient { Timeout = Timeout });
 
-    public static List<double[]> EmbedBatch(IReadOnlyList<string> texts, HttpClient? client = null, string? baseUrl = null)
+    /// <param name="use">Where each request is told of, for Arena's ledger: this process's own unless given.</param>
+    public static List<double[]> EmbedBatch(IReadOnlyList<string> texts, HttpClient? client = null, string? baseUrl = null, EmbedUse? use = null)
     {
         if (texts.Count == 0) return [];
         if (Override is not null) return Override(texts);
         var b = (baseUrl ?? BaseUrl).TrimEnd('/');
         client ??= SharedClient.Value;
+        use ??= EmbedUse.Current;
         var vectors = new List<double[]>(texts.Count);
         for (int start = 0; start < texts.Count; start += BatchSize)
         {
             var batch = texts.Skip(start).Take(BatchSize).ToList();
-            vectors.AddRange(EmbedOne(client, b, batch));
+            vectors.AddRange(EmbedOne(client, b, batch, use));
         }
         return vectors;
     }
@@ -54,16 +56,16 @@ public static class Embed
     /// <summary>How many times a text too long for the model is shortened before giving up.</summary>
     const int Shortenings = 6;
 
-    static List<double[]> EmbedOne(HttpClient client, string b, List<string> batch)
+    static List<double[]> EmbedOne(HttpClient client, string b, List<string> batch, EmbedUse? use)
     {
         try
         {
-            return Send(client, b, batch);
+            return Send(client, b, batch, use);
         }
         catch (TooLong) when (batch.Count > 1)
         {
             // Which one is too long the server does not say: each on its own.
-            return [.. batch.SelectMany(t => EmbedOne(client, b, [t]))];
+            return [.. batch.SelectMany(t => EmbedOne(client, b, [t], use))];
         }
         catch (TooLong first)
         {
@@ -76,7 +78,7 @@ public static class Embed
                 text = text[..Math.Max(1, Math.Min(keep, text.Length - 1))];
                 try
                 {
-                    return Send(client, b, [text]);
+                    return Send(client, b, [text], use);
                 }
                 catch (TooLong again)
                 {
@@ -99,11 +101,15 @@ public static class Embed
     static readonly System.Text.RegularExpressions.Regex TooLongMessage =
         new(@"input \((\d+) tokens\) is (?:larger than the max context size|too large to process)\D*(\d+)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    static List<double[]> Send(HttpClient client, string b, List<string> batch)
+    static List<double[]> Send(HttpClient client, string b, List<string> batch, EmbedUse? use)
     {
         HttpResponseMessage response;
         string text;
         var url = $"{b}/v1/embeddings";
+        var started = DateTimeOffset.UtcNow;
+        // A server that says no usage: a token is about four characters.
+        void Told(int http, int? tokens = null) =>
+            use?.Add(new EmbedUse.Line(started, (int)(DateTimeOffset.UtcNow - started).TotalMilliseconds, tokens ?? (int)(batch.Sum(t => (long)t.Length) / 4), tokens is null, http));
         try
         {
             var payload = new JsonObject { ["model"] = Model, ["input"] = new JsonArray(batch.Select(t => (JsonNode?)t).ToArray()) };
@@ -120,8 +126,10 @@ public static class Embed
         }
         catch (Exception exc) when (exc is HttpRequestException or TaskCanceledException or IOException)
         {
+            Told(0);
             throw new EmbeddingUnavailable($"POST {url} failed: {exc.Message}", exc);
         }
+        if ((int)response.StatusCode != 200) Told((int)response.StatusCode);
         if ((int)response.StatusCode is 400 or 413 or 500 && TooLongMessage.Match(text) is { Success: true } m)
             throw new TooLong(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
         if ((int)response.StatusCode != 200)
@@ -129,6 +137,7 @@ public static class Embed
         JsonNode? body;
         try { body = JsonNode.Parse(text); }
         catch (JsonException exc) { throw new EmbeddingUnavailable($"POST /v1/embeddings: failed to decode JSON: {Util.PyStr.Prefix(text, 200)}", exc); }
+        Told(200, (body as JsonObject)?["usage"] is JsonObject usage && usage["prompt_tokens"] is JsonValue counted && counted.TryGetValue<int>(out var n) ? n : null);
         if (body is not JsonObject obj || obj["data"] is not JsonArray data)
         {
             var error = (body as JsonObject)?["error"]?.ToJsonString() ?? body?.ToJsonString() ?? "null";

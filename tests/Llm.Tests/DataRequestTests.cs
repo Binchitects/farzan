@@ -134,6 +134,7 @@ public sealed class DataRequestTests(AppFixture app)
             db.GatewayRequests.Add(new Llm.Core.Gateway.GatewayRequest
             {
                 StartedAt = at, EndedAt = at, Surface = "api", Call = "chat", CreditKind = "api", UserId = id, Person = email, KeyAlias = "app-" + name, Model = "m", Status = "done", Cost = 0.5m, ConversationId = chat,
+                SourceKind = SourceKind.Agent, SourceRef = chat.ToString(), SourceName = "Their own helper",
             });
             // A benchmark run they started.
             db.BenchmarkRuns.Add(new Llm.Core.Models.BenchmarkRun { BenchmarkKey = "theirs-" + name, BenchmarkVersion = "1.0.0", Kind = "quality", Model = "m", ById = id, ByEmail = email, CreatedAt = at, Status = "stopped" });
@@ -171,6 +172,7 @@ public sealed class DataRequestTests(AppFixture app)
             // The ledger keeps the request for the company's totals, no longer theirs.
             var ledger = await db.GatewayRequests.AsNoTracking().SingleAsync(r => r.Cost == 0.5m && r.Model == "m");
             Assert.Equal(("erased", (Guid?)null, (string?)null, (Guid?)null), (ledger.Person, ledger.UserId, ledger.KeyAlias, ledger.ConversationId));
+            Assert.Equal((SourceKind.Agent, "", ""), (ledger.SourceKind, ledger.SourceRef, ledger.SourceName));
             var run = await db.BenchmarkRuns.AsNoTracking().SingleAsync(r => r.BenchmarkKey == "theirs-" + name);
             Assert.Equal(((Guid?)null, "erased"), (run.ById, run.ByEmail));
         }

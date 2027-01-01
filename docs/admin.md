@@ -1766,8 +1766,8 @@ What a caller with an API key may say of itself, in headers (Code Arena does):
 | Header | What it says |
 |---|---|
 | `X-Arena-Source` | what it is: `code-arena`, `agent`, `sub-agent` or `automation`; anything else counts as an API key |
-| `X-Arena-Session`, `X-Arena-Job` | the session's or job's id (79 characters each at most) |
-| `X-Arena-Agent` | the agent's name (200 characters at most) |
+| `X-Arena-Session`, `X-Arena-Job` | the session's or job's id (128 characters each at most) |
+| `X-Arena-Agent` | the agent's name (200 characters at most); Code Arena's are `main`, `explore`, `verify`, `sub`, `compaction`, `review`, `commits`, `memory`, `quick`, `inline`, `completion` |
 
 Control characters are removed, and a value that looks like a key or a password
 is not kept. They label the request, nothing more: never its person, cost,

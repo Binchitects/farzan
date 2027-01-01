@@ -17,7 +17,7 @@ public static class KeySource
     public const string AgentHeader = "X-Arena-Agent";
     public const string JobHeader = "X-Arena-Job";
 
-    /// <summary>The most of a session's or a job's id that is kept: both, and the stroke between them, fit the ledger's column.</summary>
+    /// <summary>The most of a session's or a job's id that is kept (128, what Code Arena sends at most): both, and the stroke between them, fit the ledger's column.</summary>
     public const int MostId = (ModelSource.MostRef - 1) / 2;
 
     /// <summary>What X-Arena-Source may say. Anything else, and no header, is an API key's request.</summary>

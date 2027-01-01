@@ -4,12 +4,14 @@ using Llm.Core.Gateway;
 
 namespace Llm.Api.Gateway;
 
-/// <summary>A model asked straight, not through the gateway: an embedder, a reranker, a server under a load test.</summary>
-/// <param name="Call">embedding, rerank or chat.</param>
+/// <summary>A model asked straight, not through the gateway: an embedder, a reranker, a server under a load test, the studio's small models.</summary>
+/// <param name="Call">embedding, rerank, chat, segment or speakers.</param>
 /// <param name="Address">Where it was asked; the ledger keeps its host.</param>
 public sealed record DirectUse(string Call, string Model, string Address, DateTimeOffset Started)
 {
     public DateTimeOffset? FirstToken { get; init; }
+    /// <summary>When it ended, for one told of later; else now.</summary>
+    public DateTimeOffset? Ended { get; init; }
     public int PromptTokens { get; init; }
     public int CompletionTokens { get; init; }
     /// <summary>The server said no usage: the tokens are a guess from the characters.</summary>
@@ -44,7 +46,7 @@ public sealed partial class ModelGateway : IDirectLedger
         row.UserId = row.Person is null ? use.UserId : null;
         row.Deployment = Uri.TryCreate(use.Address, UriKind.Absolute, out var at) ? at.Authority : null;
         (row.PromptTokens, row.CompletionTokens, row.UsageEstimated, row.FirstTokenAt) = (use.PromptTokens, use.CompletionTokens, use.Estimated, use.FirstToken);
-        row.EndedAt = clock.GetUtcNow();
+        row.EndedAt = use.Ended ?? clock.GetUtcNow();
         row.DurationMs = (int)Math.Max(0, (row.EndedAt - use.Started).TotalMilliseconds);
         (row.ProjectFit, row.ProjectFitReason) = (Projects.ProjectJudge.Unjudged, $"The app's own {use.Call} request: only questions are read.");
         Write(row);

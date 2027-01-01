@@ -241,12 +241,16 @@ public sealed class ModelUseTests(AppFixture app)
         arena.KeyHash = "hash";
         var taken = Line(ben, SourceKind.CodeArena, chat.Id.ToString());
         taken.KeyHash = "hash";
+        // A session with an id of its own, whose request's tags named the chat.
+        var tagged = Line(ana, SourceKind.ApiKey, "session-7");
+        (tagged.KeyHash, tagged.ConversationId) = ("hash", chat.Id);
         // Written as another's, which the app never does: a link is checked against the thing's owner, not the row's.
-        await AddAsync(f, arena, taken, Line(ana, SourceKind.Chat, chat.Id.ToString()), Line(ana, SourceKind.Agent, fix.Id.ToString(), "Fix it"), Line(ana, SourceKind.Benchmark, bench.ToString()),
+        await AddAsync(f, arena, taken, tagged, Line(ana, SourceKind.Chat, chat.Id.ToString()), Line(ana, SourceKind.Agent, fix.Id.ToString(), "Fix it"), Line(ana, SourceKind.Benchmark, bench.ToString()),
             Line(ben, SourceKind.Judge, chat.Id.ToString()), Line(ben, SourceKind.Agent, fix.Id.ToString()));
 
         var anas = await RowsAsync(ana.Browser, "/api/usage/model-use");
         string? Kind(List<JsonElement> rows, string kind) => To(rows.Single(r => Text(r, "kind") == kind));
+        Assert.Equal($"/chat/{chat.Id}", Kind(anas, "api-key"));
         Assert.Equal(($"/chat/{chat.Id}", $"/chat/{chat.Id}", $"/code/fixes/{fix.Id}", null), (Kind(anas, "chat"), Kind(anas, "code-arena"), Kind(anas, "agent"), Kind(anas, "benchmark")));
         Assert.All(await RowsAsync(ben.Browser, "/api/usage/model-use"), r => Assert.Null(To(r)));
         var reviewed = await RowsAsync(admin, $"/api/admin/requests/model-use?person={ana.Name}");
@@ -282,6 +286,41 @@ public sealed class ModelUseTests(AppFixture app)
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().ArenaMatches.ExecuteUpdateAsync(s => s.SetProperty(m => m.Vote, "a"));
         }
         Assert.Single(await RowsAsync(ana.Browser, "/api/usage/model-use?model=left-model"));
+    }
+
+    [Fact]
+    public async Task Core_Intel_tells_its_own_embedding_requests_with_its_credential_alone()
+    {
+        var name = "nomic-" + Guid.NewGuid().ToString("N")[..8];
+        var inside = app.Factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://app:8080") });
+        async Task<HttpResponseMessage> TellAsync(object body, string? credential = FakeCoreIntel.ChatToken, string? through = null)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/authz/embeddings", UriKind.Relative)) { Content = System.Net.Http.Json.JsonContent.Create(body) };
+            if (credential is not null)
+            {
+                req.Headers.Authorization = new("Bearer", credential);
+            }
+            if (through is not null)
+            {
+                req.Headers.Add("X-Forwarded-For", through);
+            }
+            return await inside.SendAsync(req);
+        }
+        object Lines(int n) => new { model = name, address = "http://embed:8080", lines = Enumerable.Range(0, n).Select(i => new { at = DateTimeOffset.UtcNow.AddSeconds(-30), ms = 250, tokens = 40, estimated = false, http = i == 0 ? 200 : 0 }) };
+
+        await StatusAssert.Is(HttpStatusCode.Unauthorized, await TellAsync(Lines(2), null));
+        await StatusAssert.Is(HttpStatusCode.Unauthorized, await TellAsync(Lines(2), "wrong"));
+        await StatusAssert.Is(HttpStatusCode.Forbidden, await TellAsync(Lines(2), through: "10.0.0.9"));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await TellAsync(Lines(501)));
+        await StatusAssert.Is(HttpStatusCode.BadRequest, await TellAsync(new { model = name }));
+        await StatusAssert.Is(HttpStatusCode.NoContent, await TellAsync(Lines(2)));
+        await app.Factory.Services.GetRequiredService<ModelGateway>().FlushAsync(default);
+
+        var admin = await new TestBrowser(app.Factory).SignedInAsync("admin", AppFixture.AdminPassword);
+        var rows = await RowsAsync(admin, $"/api/admin/requests/model-use?model={name}");
+        Assert.Equal(["done", "failed"], rows.Select(r => Text(r, "status")).Order(StringComparer.Ordinal));
+        Assert.All(rows, r => Assert.Equal(("embedding-build", "Code index", "embedding", 250, JsonValueKind.Null),
+            (Text(r, "kind"), Text(r, "name"), Text(r, "call"), r.GetProperty("durationMs").GetInt32(), r.GetProperty("person").ValueKind)));
     }
 
     [Fact]

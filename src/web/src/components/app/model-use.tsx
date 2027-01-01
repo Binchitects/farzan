@@ -17,7 +17,7 @@ import { api } from '@/lib/api'
 import { formatValue, money, when } from '@/lib/format'
 import { sourceKinds, useStatuses, type ModelUseData, type ModelUseRow, type UseStatus } from '@/lib/model-use'
 import { useFilters } from '@/lib/use-filters'
-import { useTimeWindow } from '@/lib/use-time-window'
+import { useTimeWindow, type TimeWindowState } from '@/lib/use-time-window'
 
 const ANY = 'any'
 const variants: Record<UseStatus, 'success' | 'destructive' | 'warning' | 'secondary'> = { done: 'success', failed: 'destructive', refused: 'destructive', stopped: 'warning', cached: 'secondary' }
@@ -84,7 +84,7 @@ function Row({ row: r, people }: { row: ModelUseRow; people: boolean }) {
         {formatValue(r.durationMs, 'ms')}
       </td>
       <td className="px-3 py-2">
-        <Badge variant={variants[r.status] ?? 'secondary'}>{useStatuses[r.status] ?? r.status}</Badge>
+        <Badge variant={variants[r.status] ?? 'secondary'} className="whitespace-nowrap">{useStatuses[r.status] ?? r.status}</Badge>
         {why && <div className="text-xs whitespace-nowrap text-muted-foreground">{why}</div>}
       </td>
     </tr>
@@ -96,7 +96,7 @@ function Row({ row: r, people }: { row: ModelUseRow; people: boolean }) {
  * the history of one agent or automation. Numbers, sources and links; never what was asked or answered. The filters are in the
  * page's address.
  */
-export function ModelUse({ path, people = false, one = false, names, label }: {
+export function ModelUse({ path, people = false, one = false, names, label, time: given }: {
   path: string
   /** A reviewer's: whose each request is, and the filter by person. */
   people?: boolean
@@ -105,10 +105,13 @@ export function ModelUse({ path, people = false, one = false, names, label }: {
   /** Where the names to choose from are read; without it, those on the page are offered. */
   names?: string
   label: string
+  /** The page's own time window, when it has one. */
+  time?: TimeWindowState
 }) {
   const filters = useFilters(['kind', 'name', 'person', 'model', 'status'] as const)
   const search = filters.values
-  const time = useTimeWindow({ from: 'now-7d', to: 'now' })
+  const own = useTimeWindow({ from: 'now-7d', to: 'now' })
+  const time = given ?? own
   const [form, setForm] = useState({ name: search.name, person: search.person, model: search.model })
   const list = useId()
   const data = useInfiniteQuery({
@@ -196,7 +199,7 @@ export function ModelUse({ path, people = false, one = false, names, label }: {
             </SelectContent>
           </Select>
         </Field>
-        <TimeWindow value={time.range} onChange={time.set} />
+        {!given && <TimeWindow value={time.range} onChange={time.set} />}
         <Button type="submit">Search</Button>
         {filters.active > 0 && (
           <Button type="button" variant="ghost" onClick={clear}>
@@ -246,7 +249,7 @@ export function ModelUse({ path, people = false, one = false, names, label }: {
                 {whose && <th className="px-3 py-2 font-medium">Person</th>}
                 <th className="px-3 py-2 font-medium">Used by</th>
                 <th className="px-3 py-2 font-medium">Model</th>
-                <th className="px-3 py-2 text-right font-medium">Tokens in / out</th>
+                <th className="px-3 py-2 text-right font-medium whitespace-nowrap">Tokens in / out</th>
                 <th className="px-3 py-2 text-right font-medium">Cost</th>
                 <th className="px-3 py-2 text-right font-medium">Took</th>
                 <th className="px-3 py-2 font-medium">Status</th>

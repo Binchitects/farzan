@@ -80,7 +80,8 @@ public static class SourceKinds
 /// </summary>
 public sealed record ModelSource
 {
-    public const int MostRef = 160;
+    /// <summary>A session's and a job's id of 128 characters each, and the stroke between them.</summary>
+    public const int MostRef = 257;
     public const int MostName = 200;
 
     public ModelSource(SourceKind kind, string? reference = null, string? name = null) =>

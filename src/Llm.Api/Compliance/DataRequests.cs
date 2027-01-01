@@ -247,7 +247,9 @@ public sealed partial class DataRequests(AppDbContext db, PeopleService people, 
         var email0 = person.Email?.Trim().ToLowerInvariant();
         var ledger = await db.GatewayRequests.Where(r => r.UserId == userId || (email0 != null && r.Person == email0))
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.Person, "erased").SetProperty(r => r.UserId, (Guid?)null).SetProperty(r => r.KeyAlias, (string?)null)
-                .SetProperty(r => r.ConversationId, (Guid?)null), ct);
+                .SetProperty(r => r.ConversationId, (Guid?)null)
+                // What it was for, by its kind alone: its chat's id and its agent's name are theirs.
+                .SetProperty(r => r.SourceRef, "").SetProperty(r => r.SourceName, ""), ct);
         if (ledger > 0)
         {
             cleared.Add(new ErasedPart("their requests in the app's ledger of model requests: kept for the company's totals, no longer theirs", ledger));
