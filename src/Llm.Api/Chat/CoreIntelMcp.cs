@@ -774,11 +774,15 @@ public sealed class CoreIntelMcp(HttpClient http, IOptions<CoreIntelOptions> cor
     /// <summary>
     /// A temporary copy of a repository core-intel keeps no mirror of (github:owner/repo, gitea:owner/repo, or a public https address),
     /// made as the person with this ref in it: the commit it is, and the ref's name. Or why there is none, in core-intel's words.
-    /// The review tools read it by the same name until <see cref="DropCopyAsync"/>.
+    /// The review tools read it by the same name until <see cref="DropCopyAsync"/>. With <paramref name="history"/>, every commit the ref reaches too.
     /// </summary>
-    public async Task<(string? Commit, string? Ref, string? Problem)> MakeCopyAsync(Guid userId, string email, string project, string? @ref, CancellationToken ct)
+    public async Task<(string? Commit, string? Ref, string? Problem)> MakeCopyAsync(Guid userId, string email, string project, string? @ref, CancellationToken ct, bool history = false)
     {
         var body = new JsonObject { ["project"] = project };
+        if (history)
+        {
+            body["history"] = true;
+        }
         if (@ref is not null)
         {
             body["ref"] = @ref;

@@ -45,7 +45,7 @@ the page), `docs_related` (the pages a page links to and that link to it) and
 
 **Merge requests and code at any commit.** `mr_list`, `mr_get`, `mr_diff`,
 `mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `compare_refs`,
-`file_at` and `grep_at` read GitLab and the git mirrors, read-only, for any
+`commit_log`, `commit_diff`, `file_at` and `grep_at` read GitLab and the git mirrors, read-only, for any
 project the caller is a member of, indexed or not
 ([below](#merge-requests-and-code-at-any-commit)).
 
@@ -760,10 +760,10 @@ belong in `.env`, not in the app.
 
 ## Merge requests and code at any commit
 
-Ten tools read a project's merge requests and its code at any commit, for a
+Twelve tools read a project's merge requests and its code at any commit, for a
 review or a question about a change: `mr_list`, `mr_get`, `mr_diff`,
 `mr_commits`, `mr_discussions`, `ci_status`, `job_log`, `compare_refs`,
-`file_at` and `grep_at`. Each takes `project`, the path GitLab shows
+`commit_log`, `commit_diff`, `file_at` and `grep_at`. Each takes `project`, the path GitLab shows
 (`group/project`, in any case) or its GitLab id.
 
 **Read-only.** Every call to GitLab is a `GET` with Core Intel's service token
@@ -793,6 +793,8 @@ checked yet says that its access cannot be checked, not that it is missing.
 | `ci_status` | The latest pipeline of a merge request or a commit, its jobs and those that failed |
 | `job_log` | A job's last characters (20,000 by default), colours and section markers out, **secrets masked** (tokens, keys, passwords, as the app's safeguards find them) |
 | `compare_refs` | Two branches, tags or commits: from their merge base, or `straight` |
+| `commit_log` | The commits of a branch, a tag or from a commit, newest first: author (joined by the repository's `.mailmap`), dates, message, trailers, and the files changed with the lines added and deleted; only those `from` has not, and `since` and `until` a date; `limit` (100 by default, 2,000 at most), `more` counting the rest. Merges are marked and count no lines. Git does not check a name or an address, so they are what the commit claims |
+| `commit_diff` | One commit by its id: its author, dates and message, and the diff of each file; under a `path` or glob |
 | `file_at` | A file at a merge request's head (`iid`), a branch or tag that need not be indexed, or a commit; a line range; at most 64 KB |
 | `files_at` | The files at the same, each with its size and language, with each language's files and bytes; under a `path` or glob; at most `limit` (1,000 by default, 5,000 at most), `more` counting the rest |
 | `grep_at` | `git grep` at the same, where `search_code` cannot reach (an extended regular expression, or `fixed` text) |
@@ -842,7 +844,9 @@ Gitea with the person's own token (`x-llm-github-token`, `x-llm-gitea-token`,
 given to git through askpass and only for that host), or a public one by its
 `https://` address. It answers the commit (`sha`); the code-at-a-commit tools
 then read the copy by the same name, for that person alone, until
-`DELETE /review/copy?project=...`. Copies are in the data folder's `temporary/`,
+`DELETE /review/copy?project=...`. With `"history": true` the copy has every
+commit its ref reaches, which `commit_log` and `commit_diff` read; without it,
+the one commit. Copies are in the data folder's `temporary/`,
 2 GB each and 20 GB together at most. One left behind is deleted after 6 hours
 unused, and all of them when the server starts. In the audit: `copy_make` and
 `copy_drop`. Core Intel must reach the address itself: it uses no proxy for one,

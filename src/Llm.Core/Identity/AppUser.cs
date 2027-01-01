@@ -48,6 +48,11 @@ public sealed class AppUser : IdentityUser<Guid>
     /// from it (no memory, digests, reflection or skills learned) until it is lifted. Null: not restricted.
     /// </summary>
     public DateTimeOffset? ProcessingRestrictedAt { get; set; }
+    /// <summary>
+    /// Since when their changes are neither judged in change reports nor measured (the scorecard's code metrics), by their own
+    /// choice. Null: they are, where the company uses change reports.
+    /// </summary>
+    public DateTimeOffset? CodeMetricsOffAt { get; set; }
     /// <summary>For directory and company sign-in people: the groups the directory or the identity provider lists, as of the last sign-in or sync.</summary>
     public List<string> DirectoryGroups { get; set; } = [];
     /// <summary>How long answers should be: "short", "thorough", or null for the model's own judgement.</summary>

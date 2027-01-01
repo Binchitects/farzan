@@ -229,7 +229,11 @@ controls:
       the one resetting it, and a disabled person is enabled again only on the
       same terms. A permission held for some groups is given only for those
       groups (and a feature only to their people). Code Arena's memory needs
-      feature.memory, as the chat's does.
+      feature.memory, as the chat's does. What a person shares with the
+      company's memory is read by nobody else until an admin approves it
+      (company-memory.review), then only within its scope, and not while the
+      company turned it off; their own memories are shown to nobody else,
+      admins, their exports and the request log included.
     frameworks:
       iso27001: [A.5.15, A.5.18, A.8.2, A.8.3]
       soc2: [CC6.1, CC6.3]
@@ -283,6 +287,8 @@ controls:
       - Llm.Tests/PeopleEscalationTests.A_feature_held_through_a_role_for_some_groups_is_given_by_a_rule_to_their_people_only
       - Llm.Tests/PeopleEscalationTests.Enabling_again_is_only_for_who_holds_nothing_beyond_the_one_enabling
       - Llm.Tests/AccessPermissionsTests.Code_Arenas_memory_needs_feature_memory_as_the_chats_does
+      - Llm.Tests/CompanyMemoryTests.What_is_private_to_a_person_is_seen_by_nobody_else_anywhere
+      - Llm.Tests/CompanyMemoryTests.Each_part_needs_its_permission_and_a_role_held_for_a_group_reaches_only_what_is_for_it
     operator: Decide who holds which role, and review it.
 
   - id: IAM-06
@@ -877,6 +883,44 @@ controls:
     operator: >-
       Say who keeps company knowledge: they decide which signed postmortems
       everyone reads.
+
+  - id: DAT-12
+    title: What is said of people's own work is read only by reviews admins, carries its basis, and can be turned off by each person
+    meets: >-
+      A change report (Code review) says who changed what in a repository,
+      estimates the time and has a model judge the changes; the code metrics
+      (Leaderboard, Admin → Scorecard) come from those reports, from reviews and
+      from the use of Code Arena. Reports are run and read by reviews admins
+      alone unless an admin opens them to everyone who may run reviews, who then
+      read only their own runs', or turns them off; the metrics of others stay
+      with reviews admins. Each run, reading and export is audited, refused ones
+      too. A judgement that names no commit is dropped and no metric is made
+      without its basis; estimates are labelled. Each person sees their own
+      metrics and may turn them off: the metrics go at once, and no report,
+      older ones too, shows a judgement of their changes. A person whose
+      processing is restricted (GDPR 18, 21) is in no report and has no metric.
+      People are known by the address of their account: commits made under
+      another address cannot be told to be theirs.
+      Both are in a person's data export and erased with them. Nothing in Arena
+      decides anything about a person from them.
+    frameworks:
+      iso27001: [A.5.34, A.8.3]
+      soc2: [CC6.1, P4.1]
+      gdpr: [Art.5(1)(c), Art.15, Art.21, Art.22, Art.25]
+      csaccm: [DSP]
+      nist80053: [AC-3, AU-2, PT-2]
+    docs: [chat.md#change-reports, scorecard.md#code-metrics]
+    tests:
+      - Llm.Tests/ChangeReportTests.Only_reviews_admins_run_and_read_one_until_the_setting_opens_it
+      - Llm.Tests/ChangeReportTests.A_report_says_who_changed_what_with_the_commits_that_show_it_and_keeps_no_claim_without_one
+      - Llm.Tests/ChangeReportTests.Whose_data_may_not_be_processed_is_in_none_and_what_is_said_of_a_person_goes_with_them
+      - Llm.Tests/PersonMetricTests.Reviews_admins_read_everyones_each_person_their_own_and_every_reading_is_audited
+      - Llm.Tests/PersonMetricTests.A_report_works_them_out_as_it_ends_its_deletion_takes_them_back_and_who_turned_them_off_is_not_judged
+      - Llm.Tests/MetricRuleTests.Too_little_evidence_is_no_number_at_all
+    operator: >-
+      Decide whether to use change reports at all (Settings → Code review), tell
+      people first, and get the works council's agreement where the law asks for
+      it; do a DPIA; do not decide about a person on them.
 
   - id: NET-01
     title: Encrypted in transit, one way in

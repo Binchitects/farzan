@@ -39,6 +39,7 @@ public static class SettingsCatalog
     private const string ExportsGroup = "Exports";
     private const string BotsGroup = "Chat bots";
     private const string SecurityGroup = "Security alerts";
+    private const string CodeReviewGroup = "Code review";
     private const string RoomsGroup = "Rooms and calls";
     private const string MeetingsGroup = "Meetings";
     private const string LabGroup = "Science lab and 3D";
@@ -570,6 +571,9 @@ public static class SettingsCatalog
             { Default = "1.00:00:00", Unit = "hours", Min = 1, Max = 168, Optional = false },
         new("Compliance:ReviewDueDays", ComplianceGroup, "An access review is due after", "Days from the start of an access review to its due date.", SettingType.WholeNumber, SettingScope.Live)
             { Default = "14", Unit = "days", Min = 1, Max = 365, Optional = false },
+        new("Reviews:ChangeReports", CodeReviewGroup, "Who may run change reports", "A change report (Code review) says who changed what in a repository, estimates the time it took and has a model judge the changes, person by person. admins: only who manages everyone's reviews runs one and reads one; reviewers: everyone who may run reviews does, each reading the reports they ran themselves; off: nobody runs or reads one. People's code metrics (Leaderboard, Admin → Scorecard) are made from reports reviews admins ran, are read by reviews admins alone whichever is chosen, and are not made while this is off; each person sees their own and can turn theirs off. Every run, read and export is in the audit log.", SettingType.Choice, SettingScope.Live)
+            { Default = "admins", Options = ["off", "admins", "reviewers"], Optional = false, Dangerous = true, Impact = "Opening it lets people read assessments of their colleagues: many countries ask for the works council's or the people's agreement first." },
+
         new("Security:FailedSignIns", SecurityGroup, "Failed sign-ins that raise an alert", "Failed sign-ins in ten minutes, all accounts together, after which the admins hear of it (Admin → Security).", SettingType.WholeNumber, SettingScope.Live)
             { Default = "20", Min = 2, Max = 100_000, Optional = false },
         new("Security:FailedSignInsOneAccount", SecurityGroup, "Failed sign-ins for one account", "Failed sign-ins in ten minutes for one account that raise an alert.", SettingType.WholeNumber, SettingScope.Live)
@@ -686,7 +690,7 @@ public static class SettingsCatalog
         CoreIntel => Permissions.SettingsCoreIntel,
         Tools or PluginsGroup or ArenaMcp => Permissions.SettingsTools,
         Schedules or Mail or NotificationsGroup or BotsGroup => Permissions.SettingsIntegrations,
-        Safeguards or SecurityGroup => Permissions.SettingsSafeguards,
+        Safeguards or SecurityGroup or CodeReviewGroup => Permissions.SettingsSafeguards,
         RoomsGroup or MeetingsGroup => Permissions.SettingsChat,
         LabGroup => Permissions.SettingsTools,
         Knowledge or Retention or StorageGroup => Permissions.SettingsData,

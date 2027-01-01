@@ -660,6 +660,10 @@ public sealed partial class EngineWatcher : BackgroundService
             {
                 return;
             }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogFiles(logger, options.Value.ConfigDir, ex.Message);
+            }
             catch (Exception ex)
             {
                 LogFailed(logger, ex);

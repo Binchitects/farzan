@@ -68,6 +68,9 @@ public sealed class FakeModel : HttpMessageHandler
     /// <summary>Runs before a picture is answered (its prompt): a test holds a slow picture there.</summary>
     public Func<string, Task>? BeforeImage { get; set; }
 
+    /// <summary>What it answers to a system prompt, by that prompt's whole text: the question's text in, the answer out.</summary>
+    public ConcurrentDictionary<string, Func<string, string>> Answers { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Models the gateway does not know yet, once each: the first request for one is refused as LiteLLM does.</summary>
     public ConcurrentDictionary<string, bool> UnknownOnce { get; } = new();
 
@@ -245,6 +248,11 @@ public sealed class FakeModel : HttpMessageHandler
         IEnumerable<string> chunks;
         var delay = TimeSpan.Zero;
         var written = 12;
+        if (messages[0]!["content"]?.ToString() is { } told && Answers.TryGetValue(told, out var answers))
+        {
+            chunks = [Delta(new JsonObject { ["content"] = answers(lastUser) }), Finish("stop"), Usage(100, 0, 20)];
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new SseContent(chunks, delay) };
+        }
         // A benchmark's judge: an answer that is not "No idea." is right. A benchmark's model that knows its answer: [say X].
         if (lastUser.StartsWith("You grade one answer to one task", StringComparison.Ordinal))
         {

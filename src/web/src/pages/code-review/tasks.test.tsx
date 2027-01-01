@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
 // Copyright (C) 2026 Binchitects
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fakeApi, member, preloadRoutes, renderApp, type Handler } from '@/test/utils'
@@ -156,10 +156,89 @@ describe('code review tasks', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('No pack named "nope" is installed.')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ preset: 'custom', prompt: 'Find retries without a limit.', skillIds: ['k1'], packIds: ['qa', 'nope'], model: 'Small', scopeId: 'sc1', schedule: '0 2 * * *' })
-    // The preset still to come is shown, and cannot be saved.
+  })
+
+  it('makes a change report of the last days, of dates or since a ref, and not of fixed dates on a schedule', async () => {
+    const calls = fakeApi(member, {
+      ...common,
+      [`GET ${base}/tasks/t1`]: () => ({ json: task({ schedule: null, nextRunAt: null }) }),
+      [`GET ${base}/runs`]: () => ({ json: [] }),
+      [`PUT ${base}/tasks/t1`]: () => ({ status: 403, json: { error: 'Change reports are for reviews admins here.' } }),
+    })
+    renderApp('/code-review/tasks/t1')
+    const form = await screen.findByRole('form', { name: 'Code review task' })
     await userEvent.click(within(form).getByRole('radio', { name: 'Change report' }))
-    expect(screen.getByText('Not there yet')).toBeInTheDocument()
-    expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled()
+    const save = within(form).getByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    expect(await screen.findByText('Change reports are for reviews admins here.')).toBeInTheDocument()
+    const sent = () => calls.filter((c) => c.method === 'PUT').at(-1)?.body as { preset: string; period: object; prompt?: string }
+    expect(sent()).toMatchObject({ preset: 'change-report', period: { days: 14 } })
+    expect(sent().prompt).toBeUndefined()
+    expect(within(form).queryByRole('radio', { name: 'Agentic' })).not.toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('radio', { name: 'Since a ref' }))
+    expect(save).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Commits this ref has not'), 'v1.2')
+    await userEvent.click(save)
+    await waitFor(() => expect(sent().period).toEqual({ sinceRef: 'v1.2' }))
+    await userEvent.click(within(form).getByRole('radio', { name: 'Dates' }))
+    fireEvent.change(screen.getByLabelText('From (UTC)'), { target: { value: '2026-10-01' } })
+    fireEvent.change(screen.getByLabelText('To, that day too'), { target: { value: '2026-09-30' } })
+    expect(screen.getByText('The last day is before the first.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('To, that day too'), { target: { value: '2026-10-31' } })
+    await userEvent.click(save)
+    await waitFor(() => expect(sent().period).toEqual({ from: '2026-10-01', to: '2026-10-31' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Runs' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Weekdays' }))
+    expect(screen.getByText(/the same days each time/)).toBeInTheDocument()
+    expect(save).toBeDisabled()
+  })
+
+  it('shows a change report: every score with its commits and basis, what is not detectable, and the rules', async () => {
+    const sha = 'c'.repeat(40)
+    const share = { name: 'C#', commits: 3, added: 90, deleted: 10, evidence: [sha] }
+    const person = (over: object = {}) => ({
+      id: 'p1', userId: null, repo: null, name: 'Ana', email: 'ana@example.com', bot: false, repos: ['pay/api'], commits: 3, merges: 0, days: 2, files: 4, added: 90, deleted: 10, generated: 0, codeCommits: 3, withTests: 1,
+      languages: [share], areas: [{ ...share, name: 'api: src/Cart' }], codeArena: { commits: 0, of: 3, evidence: [], sessions: 0, linked: 0 }, codeArenaSaid: 'not detectable: none of the commits carries its trailers.',
+      time: { hours: 2.5, sittings: 2, commits: 3, sessionHours: 0, basis: '3 commits in 2 sittings' },
+      assessment: { quality: [{ name: 'tests', score: 2, why: 'The rounding has no test.', commits: [sha] }], skills: [], basis: 'The diffs of 3 of 3 commits, read by Main' },
+      log: [{ repo: 'pay/api', sha, subject: 'Fix the rounding', at: '2026-10-05T15:00:00Z', files: 1, added: 2, deleted: 2, codeArena: false }], logTotal: 3, ...over,
+    })
+    fakeApi(member, {
+      ...common,
+      [`GET ${base}/runs/r1`]: () => ({ json: { run: run({ preset: 'change-report', batchId: null, open: {} }), summary: 'Since v1: 3 commits by 1 person in 1 repository.', scans: [] } }),
+      [`GET ${base}/runs/r1/report`]: () => ({
+        json: {
+          id: 'x1', period: 'Since v1', mode: 'together', notes: ['One author is left out: the processing of their data is restricted.'],
+          repos: [{ name: 'pay/api', commits: 3, notRead: 0, merges: 0, authors: 1, files: 4, added: 90, deleted: 10, generated: 40, languages: [share], codeArena: 0, changes: [{ text: 'A cart with a price.', commits: [sha] }] }],
+          people: [person(), person({ id: 'p2', name: 'dependabot[bot]', bot: true, time: null, assessment: null, log: [], logTotal: 0 }), person({ id: 'p3', name: 'Bob', email: 'bob@example.com', assessment: { quality: [], skills: [], problem: 'The model could not be asked.' } })],
+          rules: [{ about: 'Time', text: 'An estimate, not a measure.' }], rubric: [{ name: 'tests', label: 'Tests', means: '' }],
+        },
+      }),
+    })
+    renderApp('/code-review/runs/r1')
+    expect((await screen.findByText('A cart with a price.')).closest('li')).toHaveTextContent('cccccccccccc')
+    const ana = screen.getByRole('region', { name: 'Ana' })
+    expect(ana).toHaveTextContent('About 2.5 hours, an estimate: 3 commits in 2 sittings.')
+    expect(ana).toHaveTextContent('not detectable: none of the commits carries its trailers.')
+    const judged = within(ana).getByRole('row', { name: /The rounding has no test/ })
+    expect(judged).toHaveTextContent('Tests2')
+    expect(judged).toHaveTextContent('cccccccccccc')
+    expect(ana).toHaveTextContent('Basis: The diffs of 3 of 3 commits, read by Main.')
+    expect(screen.getByRole('region', { name: 'Bob' })).toHaveTextContent('not assessed. The model could not be asked.')
+    expect(screen.queryByRole('region', { name: 'dependabot[bot]' })).not.toBeInTheDocument()
+    expect(screen.getByText('An estimate, not a measure.')).toBeInTheDocument()
+    expect(screen.getByText(/One author is left out/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CSV' })).toHaveAttribute('href', `${base}/runs/r1/export?format=csv`)
+  })
+
+  it('says why a change report may not be read', async () => {
+    fakeApi(member, {
+      ...common,
+      [`GET ${base}/runs/r1`]: () => ({ json: { run: run({ preset: 'change-report', batchId: null, open: {} }), summary: null, scans: [] } }),
+      [`GET ${base}/runs/r1/report`]: () => ({ status: 403, json: { error: 'Change reports are for reviews admins here: they say what other people did.' } }),
+    })
+    renderApp('/code-review/runs/r1')
+    expect(await screen.findByText(/they say what other people did/)).toBeInTheDocument()
   })
 
   it('shows a task another shared to run and read, not to change', async () => {

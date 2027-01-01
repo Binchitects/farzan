@@ -18,7 +18,7 @@ public sealed class CopyRefused(string message, Exception? inner = null) : Excep
 /// <summary>
 /// Copies of repositories core-intel keeps no mirror of, for as long as one code review reads them: GitHub's and Gitea's,
 /// with the person's own token, and any public one by its https address. Each is its person's alone, outside the mirrors,
-/// shallow at the commit asked where the host allows, and deleted when the review ends; one left behind goes after
+/// shallow at the commit asked where the host allows (or with its history, when a change report reads that), and deleted when the review ends; one left behind goes after
 /// <see cref="UnusedFor"/>, and every one when the server starts.
 ///
 /// What a person types is not trusted: https only, no name or password in the address, and only public addresses, looked up
@@ -183,7 +183,8 @@ public sealed class TemporaryCopies : IDisposable
     /// </summary>
     /// <param name="address">Where it is: a configured host's own (trusted: an admin set it), or null to take the project as a person's address.</param>
     /// <param name="token">The person's token at that host; never given for another.</param>
-    public (Copy Copy, string Sha, string Label) Make(long user, string project, Uri? address, string? token, string? rev)
+    /// <param name="history">Every commit the ref reaches too, not its one commit alone.</param>
+    public (Copy Copy, string Sha, string Label) Make(long user, string project, Uri? address, string? token, string? rev, bool history = false)
     {
         if (rev is not null && !CodeAt.ValidRev(rev)) throw new CopyRefused($"{PyStr.Repr(rev)} is not a branch, tag or commit id.");
         var typed = address is null ? Address(project) : null;
@@ -203,7 +204,7 @@ public sealed class TemporaryCopies : IDisposable
             copy.Taking.Restart();
             try
             {
-                var (sha, label) = Fill(copy, new Remote(url.AbsoluteUri, local is not null, pinned, url, typed is null ? token : TokenAt(typed, url, token)), rev);
+                var (sha, label) = Fill(copy, new Remote(url.AbsoluteUri, local is not null, pinned, url, typed is null ? token : TokenAt(typed, url, token)), rev, history);
                 (copy.UsedAt, copy.Made) = (_clock.GetUtcNow(), true);
                 return (copy, sha, label);
             }
@@ -222,7 +223,7 @@ public sealed class TemporaryCopies : IDisposable
 
     sealed record Remote(string Url, bool Local, IPAddress[]? Pinned, Uri Uri, string? Token);
 
-    (string Sha, string Label) Fill(Copy copy, Remote remote, string? rev)
+    (string Sha, string Label) Fill(Copy copy, Remote remote, string? rev, bool history)
     {
         if (!Directory.Exists(copy.Path))
         {
@@ -238,38 +239,48 @@ public sealed class TemporaryCopies : IDisposable
             if (rev is null || !CodeAt.ValidRev(rev)) throw new CopyRefused($"{copy.Project} has no default branch to read: name a branch, a tag or a commit.");
             copy.DefaultBranch = rev;
         }
-        if (CodeAt.IsSha(rev)) return (Commit(copy, remote, rev), rev);
+        if (CodeAt.IsSha(rev)) return (Commit(copy, remote, rev, history), rev);
         string[] names = rev.StartsWith("refs/heads/", StringComparison.Ordinal) || rev.StartsWith("refs/tags/", StringComparison.Ordinal) ? [rev]
             : rev.StartsWith("refs/", StringComparison.Ordinal) ? [] : [$"refs/heads/{rev}", $"refs/tags/{rev}"];
         foreach (var name in names)
-            if (Fetch(copy, remote, $"+{name}:{name}") && CodeAt.Resolve(copy.Path, name) is { } sha)
+            if (Fetch(copy, remote, $"+{name}:{name}", history) && CodeAt.Resolve(copy.Path, name) is { } sha)
                 return (sha, rev);
         throw new CopyRefused($"{copy.Project} has no branch or tag {rev}.");
     }
 
     /// <summary>A commit by its id: asked for by itself where the host gives one (a whole id), else found among the branches and tags.</summary>
-    string Commit(Copy copy, Remote remote, string id)
+    string Commit(Copy copy, Remote remote, string id, bool history)
     {
-        if (CodeAt.Resolve(copy.Path, id) is { } here) return here;
+        if (!(history && Cut(copy)) && CodeAt.Resolve(copy.Path, id) is { } here) return here;
         // Kept under a ref of its own, or git would drop it as reachable from nothing.
-        if (id.Length is 40 or 64 && Git(copy, remote, ["fetch", .. Quietly, "--depth", "1", remote.Url, $"+{id}:refs/arena/commit/{id}"]).Code == 0)
+        if (!history && id.Length is 40 or 64 && Git(copy, remote, ["fetch", .. Quietly, "--depth", "1", remote.Url, $"+{id}:refs/arena/commit/{id}"]).Code == 0)
         {
             copy.Shallow = true;
             if (CodeAt.Resolve(copy.Path, id) is { } alone) return alone;
         }
         // A copy of a repository of one commit is whole however it was asked for, and git refuses to make it so.
-        string[] whole = File.Exists(System.IO.Path.Combine(copy.Path, "shallow")) ? ["--unshallow"] : [];
-        var all = Git(copy, remote, ["fetch", .. Quietly, .. whole, remote.Url, "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"]);
+        var all = Git(copy, remote, ["fetch", .. Quietly, .. Whole(copy), remote.Url, "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"]);
         if (all.Code != 0) throw Refused(copy, remote, all);
         copy.Shallow = false;
         return CodeAt.Resolve(copy.Path, id) ?? throw new CopyRefused($"{copy.Project} has no commit {id} that its branches and tags reach.");
     }
 
+    /// <summary>Whether the copy's history is cut off somewhere.</summary>
+    static bool Cut(Copy copy) => File.Exists(System.IO.Path.Combine(copy.Path, "shallow"));
+    static string[] Whole(Copy copy) => Cut(copy) ? ["--unshallow"] : [];
+
     static readonly string[] Quietly = ["--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules"];
 
-    /// <summary>A ref fetched, its one commit where the host gives a shallow copy, else with its history; false when there is no such ref.</summary>
-    bool Fetch(Copy copy, Remote remote, string refspec)
+    /// <summary>A ref fetched, its one commit where the host gives a shallow copy, else (or when asked) with its history; false when there is no such ref.</summary>
+    bool Fetch(Copy copy, Remote remote, string refspec, bool history)
     {
+        if (history)
+        {
+            var all = Git(copy, remote, ["fetch", .. Quietly, .. Whole(copy), remote.Url, refspec]);
+            if (all.Code != 0) return NoRef(all) ? false : throw Refused(copy, remote, all);
+            copy.Shallow = Cut(copy);
+            return true;
+        }
         var shallow = Git(copy, remote, ["fetch", .. Quietly, "--depth", "1", remote.Url, refspec]);
         if (shallow.Code == 0)
         {

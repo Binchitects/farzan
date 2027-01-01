@@ -18,6 +18,7 @@ public sealed partial class ScorecardJob(IServiceScopeFactory scopes, TimeProvid
                     await using var scope = scopes.CreateAsyncScope();
                     await scope.ServiceProvider.GetRequiredService<ScorecardService>().MeasureLastWeekAsync(stoppingToken);
                     await scope.ServiceProvider.GetRequiredService<PeopleSkills>().MeasureLastWeekAsync(stoppingToken);
+                    await scope.ServiceProvider.GetRequiredService<PersonMetrics>().MeasureDailyAsync(stoppingToken);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {

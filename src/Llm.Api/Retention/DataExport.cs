@@ -48,7 +48,7 @@ public sealed class DataExport(AppDbContext db, AccessService access)
             user.UserName, user.DisplayName, user.Email,
             source = user.Source == UserSource.Ldap ? "ldap" : "local",
             user.CreatedAt, user.LastSignInAt,
-            preferences = new { answerLength = user.AnswerLength ?? AnswerLengths.Normal, voice = VoiceChoices.Of(user.Voice), compactAt = user.CompactAt, colorTheme = user.ColorTheme ?? ColorThemes.Default },
+            preferences = new { answerLength = user.AnswerLength ?? AnswerLengths.Normal, voice = VoiceChoices.Of(user.Voice), compactAt = user.CompactAt, colorTheme = user.ColorTheme ?? ColorThemes.Default, codeMetricsOffSince = user.CodeMetricsOffAt },
             groups,
             legalHold = hidden && user.LegalHoldSince is { } since ? new { since, reason = user.LegalHoldReason } : null,
         }, ct);
@@ -108,6 +108,13 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         // What is worked out about them: each week's skills; and their own answers to the weekly pulse.
         var skillWeeks = await db.PersonSkillWeeks.AsNoTracking().Where(w => w.UserId == user.Id).OrderBy(w => w.Week).ToListAsync(ct);
         await JsonAsync(zip, "skills.json", skillWeeks.Select(w => new { w.Week, w.Score, w.Level, skills = JsonNode.Parse(w.Skills) }), ct);
+        // What change reports say of them, those from before they had an account here too: who ran each is not theirs to know.
+        var address = user.Email?.Trim().ToLowerInvariant();
+        var changes = await db.ChangeReportPeople.AsNoTracking().Where(x => x.UserId == user.Id || (x.UserId == null && address != null && x.Email == address))
+            .Join(db.ChangeReports, x => x.ReportId, r => r.Id, (x, r) => new { r.CreatedAt, r.Since, r.Until, x.Repo, x.Name, x.Email, x.Content }).OrderBy(x => x.CreatedAt).ToListAsync(ct);
+        await JsonAsync(zip, "change-reports.json", changes.Select(x => new { x.CreatedAt, x.Since, x.Until, x.Repo, x.Name, x.Email, says = JsonNode.Parse(x.Content) }), ct);
+        var metrics = await db.PersonMetrics.AsNoTracking().Where(m => m.UserId == user.Id).OrderBy(m => m.Window).ThenBy(m => m.Metric).ToListAsync(ct);
+        await JsonAsync(zip, "code-metrics.json", metrics.Select(m => new { m.Metric, windowDays = m.Window, m.Value, m.At, basis = JsonNode.Parse(m.Basis) }), ct);
         var pulse = await db.PulseAnswers.AsNoTracking().Where(a => a.UserId == user.Id).OrderBy(a => a.Week).ToListAsync(ct);
         await JsonAsync(zip, "pulse.json", pulse.Select(a => new { a.Week, a.Satisfaction, a.Helped, a.At }), ct);
 
@@ -168,6 +175,8 @@ public sealed class DataExport(AppDbContext db, AccessService access)
         api-prompts/    each of those requests whole, when kept so: what it sent and the answer, with its pictures
         company-memory.json what they shared with the company's memory, and what became of it
         skills.json     their skills as worked out each week
+        change-reports.json  what change reports of code reviews say of them
+        code-metrics.json  their code metrics, each with what it rests on
         pulse.json      their answers to the weekly pulse
         {(hidden ? "\nChats with a deletedAt were deleted by the person while on legal hold, and kept.\nWhat their memory said in a chat is left out (marked), and the memories they shared and took back: their own export has them.\n" : "")}
         """;

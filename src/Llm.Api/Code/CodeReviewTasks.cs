@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using Llm.Api.Access;
 using Llm.Api.Chat;
 using Llm.Api.Chat.Tools;
+using Llm.Api.Code.ChangeReports;
 using Llm.Api.Compliance;
 using Llm.Api.Endpoints;
 using Llm.Api.Identity;
@@ -27,7 +28,7 @@ namespace Llm.Api.Code;
 /// <summary>A code review task as it is written: the whole of it each time.</summary>
 public sealed record CodeReviewTaskBody(string? Name = null, string? Preset = null, string? Prompt = null, Guid[]? SkillIds = null, string[]? PackIds = null, Guid? ScopeId = null,
     string? Model = null, ReviewRepo[]? Repos = null, string? DefaultRef = null, string? Mode = null, string? Schedule = null, bool Enabled = true, bool Shared = false,
-    string? Engine = null, AgentLimits? Limits = null);
+    ReviewPeriod? Period = null, string? Engine = null, AgentLimits? Limits = null);
 
 /// <summary>
 /// Code review tasks and their runs (Code review). A task is its owner's; a shared one is seen, and run as themselves, by
@@ -53,13 +54,12 @@ public static partial class CodeReviewTasks
         g.MapGet("/runs", RunsAsync);
         g.MapGet("/runs/{id:guid}", RunGetAsync);
         g.MapDelete("/runs/{id:guid}", RunDeleteAsync);
+        g.MapGet("/runs/{id:guid}/report", ReportAsync);
         g.MapGet("/runs/{id:guid}/transcript", TranscriptAsync);
         g.MapGet("/runs/{id:guid}/export", ExportAsync);
     }
 
     private static async Task<AppUser> Me(ClaimsPrincipal p, UserManager<AppUser> users) => (await users.GetUserAsync(p))!;
-
-    private static IResult NotYet() => AuthEndpoints.Problem(501, "preset", "The change report is not there yet: choose the security or the custom preset.");
 
     // --- what a task may be ------------------------------------------------------------------
 
@@ -162,6 +162,17 @@ public static partial class CodeReviewTasks
         return repos.Count is 0 or > MostRepositories ? (repos, $"A review reads 1 to {MostRepositories} repositories.") : (repos, null);
     }
 
+    /// <summary>Why a change report's period will not do, or null: one of the three ways, and for a schedule one that moves on.</summary>
+    public static string? PeriodProblem(ReviewPeriod p, bool scheduled) =>
+        (p.Days is null ? 0 : 1) + (p.From is null && p.To is null ? 0 : 1) + (p.SinceRef is null ? 0 : 1) != 1 ? "Say what it covers in one way: the last days, from one date to another, or since a branch, tag or commit."
+        : p.Days is { } days ? days is >= 1 and <= ReviewPeriod.MostDays ? null : $"It covers 1 to {ReviewPeriod.MostDays} days."
+        : p.SinceRef is { } from ? RefProblem(null, from)
+        : p.From is not { } first || p.To is not { } last ? "Give both dates, the first and the last."
+        : last < first ? "Its last date is before its first."
+        : last.DayNumber - first.DayNumber >= ReviewPeriod.MostDays ? $"It covers {ReviewPeriod.MostDays} days at most."
+        : first.Year < 1971 || last.Year > 2098 ? "Those are not dates of commits."
+        : scheduled ? "A schedule would report the same days each time: cover the last days, or since a ref." : null;
+
     /// <summary>The body written onto the task, or the problem with it.</summary>
     private static async Task<IResult?> ApplyAsync(CodeReviewTask t, CodeReviewTaskBody body, AppUser me, IServiceProvider services, CancellationToken ct)
     {
@@ -174,13 +185,13 @@ public static partial class CodeReviewTasks
             return Bad("name", "Name it, in 200 characters at most.");
         }
         var preset = body.Preset ?? CodeReviewTask.Security;
-        if (preset == CodeReviewTask.ChangeReport)
-        {
-            return NotYet();
-        }
-        if (preset is not (CodeReviewTask.Security or CodeReviewTask.Custom))
+        if (preset is not (CodeReviewTask.Security or CodeReviewTask.ChangeReport or CodeReviewTask.Custom))
         {
             return Bad("preset", "The preset is security, change-report or custom.");
+        }
+        if (preset == CodeReviewTask.ChangeReport && await services.GetRequiredService<ChangeReportAccess>().RunRefusalAsync(me, ct) is { } notTheirs)
+        {
+            return AuthEndpoints.Problem(403, "preset", notTheirs);
         }
         var mode = body.Mode ?? CodeReviewTask.Together;
         if (mode is not (CodeReviewTask.Together or CodeReviewTask.Separate))
@@ -193,6 +204,10 @@ public static partial class CodeReviewTasks
             return Bad("engine", "The engine is quick or agentic.");
         }
         var limits = body.Limits ?? new AgentLimits();
+        if (engine == CodeReviewTask.Agentic && preset == CodeReviewTask.ChangeReport)
+        {
+            return Bad("engine", "A change report is made from the history in fixed steps: it has no agentic engine.");
+        }
         if (engine == CodeReviewTask.Agentic && LimitsProblem(limits) is { } tooFar)
         {
             return Bad("limits", tooFar);
@@ -227,7 +242,20 @@ public static partial class CodeReviewTasks
         else if (prompt.Length > 0 || skills.Count > 0 || packs.Count > 0)
         {
             // Said, not dropped: whoever set them would think the security review used them.
-            return Bad("prompt", "Only the custom preset takes a prompt, skills and packs: the security review brings its own.");
+            return Bad("prompt", "Only the custom preset takes a prompt, skills and packs: the others bring their own.");
+        }
+        if (preset != CodeReviewTask.ChangeReport && body.Period is not null)
+        {
+            return Bad("period", "Only a change report has a period.");
+        }
+        var period = preset == CodeReviewTask.ChangeReport ? body.Period ?? new ReviewPeriod(Days: ReviewPeriod.DefaultDays) : null;
+        if (period is not null)
+        {
+            period = period with { SinceRef = string.IsNullOrWhiteSpace(period.SinceRef) ? null : period.SinceRef.Trim() };
+            if (PeriodProblem(period, !string.IsNullOrWhiteSpace(body.Schedule)) is { } noPeriod)
+            {
+                return Bad("period", noPeriod);
+            }
         }
         if (body.ScopeId is { } scope && await services.GetRequiredService<CoreIntel.ScopeService>().FindAsync(me, scope.ToString(), "a code review task", ct) is null)
         {
@@ -290,6 +318,7 @@ public static partial class CodeReviewTasks
         }
         var timed = schedule != t.Schedule || body.Enabled != t.Enabled;
         (t.Name, t.Preset, t.Mode, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model) = (name, preset, mode, prompt, skills, packs, body.ScopeId, model);
+        t.Period = period?.Write();
         (t.Engine, t.Limits) = (engine, engine == CodeReviewTask.Agentic ? limits.Write() : "{}");
         (t.Repos, t.DefaultRef, t.Schedule, t.Enabled, t.Shared, t.UpdatedAt) = (ReviewRepo.Write(repos), defaultRef, schedule, body.Enabled, body.Shared, now);
         if (timed)
@@ -318,7 +347,7 @@ public static partial class CodeReviewTasks
 
     private static object View(CodeReviewTask t, AppUser me, string? owner, CodeReviewRun? last, Dictionary<string, int>? open) => new
     {
-        t.Id, t.Name, t.Preset, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), t.Schedule, t.NextRunAt, t.Enabled, t.Shared,
+        t.Id, t.Name, t.Preset, t.Prompt, t.SkillIds, t.PackIds, t.ScopeId, t.Model, repos = ReviewRepo.Read(t.Repos), t.DefaultRef, t.Mode, t.Engine, limits = AgentLimits.Read(t.Limits), period = ReviewPeriod.Read(t.Period), t.Schedule, t.NextRunAt, t.Enabled, t.Shared,
         t.CreatedAt, t.UpdatedAt, mine = t.OwnerId == me.Id, owner,
         lastRun = last is null ? null : new { last.Id, last.Status, last.Step, last.Error, last.Trigger, last.CreatedAt, last.FinishedAt, open = open ?? [] },
     };
@@ -415,7 +444,7 @@ public static partial class CodeReviewTasks
     }
 
     private static async Task<IResult> RunAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, CoreIntelMcp coreIntel, CodeReviewRuns engine, TimeProvider clock,
-        Audit audit, CancellationToken ct)
+        ChangeReportAccess reports, Audit audit, CancellationToken ct)
     {
         var me = await Me(p, users);
         var (seen, _) = await SeenAsync(me, db, access, ct);
@@ -423,9 +452,10 @@ public static partial class CodeReviewTasks
         {
             return Results.NotFound();
         }
-        if (t.Preset == CodeReviewTask.ChangeReport)
+        if (t.Preset == CodeReviewTask.ChangeReport && await reports.RunRefusalAsync(me, ct) is { } refused)
         {
-            return NotYet();
+            await audit.WriteAsync("code-review.start", t.Name, success: false, detail: refused);
+            return AuthEndpoints.Problem(403, "preset", refused);
         }
         if (!coreIntel.Enabled)
         {
@@ -452,7 +482,7 @@ public static partial class CodeReviewTasks
 
     private static object Brief(CodeReviewRun r, AppUser me, string? task, string? by, Dictionary<string, int>? open) => new
     {
-        r.Id, r.TaskId, task, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
+        r.Id, r.TaskId, task, r.Preset, r.Status, r.Step, r.Model, r.Mode, r.Engine, r.ExitReason, period = ReviewPeriod.Read(r.Period), repos = ReviewRepo.Read(r.Repos), r.BatchId, r.ReportId, r.PromptTokens, r.CompletionTokens, r.Error, r.Trigger,
         r.CreatedAt, r.StartedAt, r.FinishedAt, by, mine = r.UserId == me.Id, open = open ?? [],
     };
 
@@ -504,7 +534,44 @@ public static partial class CodeReviewTasks
         await RunSeenAsync(id, p, users, db, access, ct) is null || await db.CodeReviewTranscripts.AsNoTracking().SingleOrDefaultAsync(t => t.RunId == id, ct) is not { } t
             ? Results.NotFound() : Results.Ok(new { t.Cut, sessions = JsonNode.Parse(t.Messages) });
 
-    private static async Task<IResult> RunDeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Audit audit, CancellationToken ct)
+    /// <summary>A change report as it may be read now: whose data may no longer be processed is not in it, and the judgement of who turned that off is not, whenever it was written.</summary>
+    public static async Task<ReadReport?> ReadReportAsync(AppDbContext db, Guid run, CancellationToken ct)
+    {
+        if (await db.ChangeReports.AsNoTracking().Include(r => r.People).SingleOrDefaultAsync(r => r.RunId == run, ct) is not { } report)
+        {
+            return null;
+        }
+        // One written before someone had an account here has them by their address alone: what they chose holds for it too.
+        var (people, addresses) = (report.People.Select(p => p.UserId).OfType<Guid>().Distinct().ToList(), report.People.Where(p => p.UserId is null).Select(p => p.Email.ToUpperInvariant()).Distinct().ToList());
+        var said = await db.Users.AsNoTracking().Where(u => people.Contains(u.Id) || (u.NormalizedEmail != null && addresses.Contains(u.NormalizedEmail)))
+            .Where(u => u.ProcessingRestrictedAt != null || u.CodeMetricsOffAt != null).Select(u => new { u.Id, u.NormalizedEmail, Restricted = u.ProcessingRestrictedAt != null }).ToListAsync(ct);
+        bool? Restricted(Guid? user, string email) => said.FirstOrDefault(u => user is { } id ? u.Id == id : string.Equals(u.NormalizedEmail, email, StringComparison.OrdinalIgnoreCase))?.Restricted;
+        report.People.RemoveAll(p => Restricted(p.UserId, p.Email) == true);
+        var read = ReadReport.Of(report);
+        return read with { People = [.. read.People.Select(p => Restricted(p.UserId, p.Email) is null ? p : p with { Facts = p.Facts with { Assessment = new([], [], null, ChangeReporter.TurnedOff) } })] };
+    }
+
+    /// <summary>A run's change report: who changed what. Only for whom the setting lets read one, each read in the audit log.</summary>
+    private static async Task<IResult> ReportAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, ChangeReportAccess reports, Audit audit, CancellationToken ct)
+    {
+        if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, me))
+        {
+            return Results.NotFound();
+        }
+        if (await reports.ReadRefusalAsync(me, r, ct) is { } refused)
+        {
+            await audit.WriteAsync("code-review.report.read", $"run {id}", success: false, detail: refused);
+            return AuthEndpoints.Problem(403, "report", refused);
+        }
+        if (await ReadReportAsync(db, id, ct) is not { } report)
+        {
+            return Results.NotFound();
+        }
+        await audit.WriteAsync("code-review.report.read", $"run {id}", detail: $"{report.People.Count} entries about people");
+        return Results.Ok(ChangeReportWriter.View(report, 100));
+    }
+
+    private static async Task<IResult> RunDeleteAsync(Guid id, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, Scorecard.PersonMetrics metrics, Audit audit, CancellationToken ct)
     {
         if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, _))
         {
@@ -514,6 +581,7 @@ public static partial class CodeReviewTasks
         {
             return AuthEndpoints.Problem(409, "running", "It is running: delete it once it ends.");
         }
+        var measured = await db.ChangeReports.Where(x => x.RunId == id && x.Counts).SelectMany(x => x.People).Where(x => x.UserId != null).Select(x => x.UserId!.Value).Distinct().ToListAsync(ct);
         // Its repositories' reviews go with it, as a batch's do.
         db.CodeReviewRuns.Remove(r);
         if (await db.SecurityBatches.SingleOrDefaultAsync(b => b.Id == r.BatchId, ct) is { } batch)
@@ -522,13 +590,19 @@ public static partial class CodeReviewTasks
         }
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("code-review.delete", $"run {id}");
+        if (measured.Count > 0)
+        {
+            // No number stays whose evidence is gone.
+            await metrics.MeasureAsync(measured, ct);
+        }
         return Results.NoContent();
     }
 
     private static readonly JsonSerializerOptions Indented = new(JsonSerializerDefaults.Web) { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>A finished run as a file: md (the report, then the findings), csv (the findings) or json; labelled and marked as every export is.</summary>
-    private static async Task<IResult> ExportAsync(Guid id, string? format, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, ExportMarks marks, Audit audit, CancellationToken ct)
+    private static async Task<IResult> ExportAsync(Guid id, string? format, ClaimsPrincipal p, UserManager<AppUser> users, AppDbContext db, AccessService access, ExportMarks marks, ChangeReportAccess reports, Audit audit,
+        CancellationToken ct)
     {
         if (await RunSeenAsync(id, p, users, db, access, ct) is not var (r, me))
         {
@@ -543,7 +617,20 @@ public static partial class CodeReviewTasks
         {
             return AuthEndpoints.Problem(409, "run", "Only a run that has something to say is exported: this one failed, or goes on.");
         }
-        if (kind == "csv" && r.Preset != CodeReviewTask.Security)
+        ReadReport? report = null;
+        if (r.Preset == CodeReviewTask.ChangeReport)
+        {
+            if (await reports.ReadRefusalAsync(me, r, ct) is { } refused)
+            {
+                await audit.WriteAsync("code-review.export", $"run {id}", success: false, detail: refused);
+                return AuthEndpoints.Problem(403, "report", refused);
+            }
+            if ((report = await ReadReportAsync(db, id, ct)) is null)
+            {
+                return Results.NotFound();
+            }
+        }
+        if (kind == "csv" && r.Preset == CodeReviewTask.Custom)
         {
             return AuthEndpoints.Problem(400, "format", "This review wrote a report, not a list of findings: export it as Markdown or JSON.");
         }
@@ -552,6 +639,10 @@ public static partial class CodeReviewTasks
         var label = marks.Label(me.DisplayName.Length > 0 ? me.DisplayName : me.UserName!);
         var (text, type) = kind switch
         {
+            "csv" when report is not null => (ChangeReportWriter.Csv(report), "text/csv; charset=utf-8"),
+            "json" when report is not null => (JsonSerializer.Serialize(new { label, task = name, run = r.Id, r.Model, r.Trigger, r.CreatedAt, r.FinishedAt, report = ChangeReportWriter.View(report, int.MaxValue) }, Indented),
+                "application/json; charset=utf-8"),
+            _ when report is not null => (ChangeReportWriter.Markdown(report, name, r.Model, label), "text/markdown; charset=utf-8"),
             "csv" => (SecurityBatches.Csv(scans), "text/csv; charset=utf-8"),
             "json" => (JsonSerializer.Serialize(new
             {

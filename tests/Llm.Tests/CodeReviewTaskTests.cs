@@ -179,7 +179,7 @@ public sealed class CodeReviewTaskTests(AppFixture app)
         Assert.Contains($"{gone} ({gone} is not a repository that is there)", run.GetProperty("error").GetString(), StringComparison.Ordinal);
 
         // Copied at its ref by its full name, as the person and with their token; every read is of the commit that was.
-        List<(string Method, string? Email, string Project, string? Ref, string? GitHubToken)> Copies() => [.. app.CoreIntel.Copies.Where(c => c.Project.Contains(tag, StringComparison.Ordinal))];
+        List<(string Method, string? Email, string Project, string? Ref, string? GitHubToken, bool History)> Copies() => [.. app.CoreIntel.Copies.Where(c => c.Project.Contains(tag, StringComparison.Ordinal))];
         Assert.Equal([("POST", address, "refs/tags/v2"), ("POST", hub, null), ("POST", gone, null)], Copies().Where(c => c.Method == "POST").Select(c => (c.Method, c.Project, c.Ref)));
         Assert.All(Copies(), c => Assert.Equal($"{name}@example.test", c.Email));
         Assert.All(Copies().Where(c => c.Method == "POST"), c => Assert.Equal(FakeCoreIntel.GoodGitHubToken, c.GitHubToken));
@@ -303,7 +303,8 @@ public sealed class CodeReviewTaskTests(AppFixture app)
             await StatusAssert.Is(status, res);
             Assert.Contains(words, (await me.JsonAsync(res)).GetProperty("error").GetString(), StringComparison.Ordinal);
         }
-        await Refused(HttpStatusCode.NotImplemented, "not there yet", new { name = "x", preset = "change-report", repos = one });
+        await Refused(HttpStatusCode.Forbidden, "for reviews admins", new { name = "x", preset = "change-report", repos = one });
+        await Refused(HttpStatusCode.BadRequest, "Only a change report", new { name = "x", repos = one, period = new { days = 7 } });
         await Refused(HttpStatusCode.BadRequest, "The preset is", new { name = "x", preset = "other", repos = one });
         await Refused(HttpStatusCode.BadRequest, "1 to 20", new { name = "x", repos = Array.Empty<object>() });
         await Refused(HttpStatusCode.BadRequest, "1 to 20", new { name = "x", repos = Enumerable.Range(0, 21).Select(i => Repo($"g/r{i}")) });

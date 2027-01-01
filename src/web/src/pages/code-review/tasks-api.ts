@@ -51,6 +51,14 @@ export interface AgentMessage {
   tool_calls?: { id: string; name: string; arguments: string }[]
 }
 
+/** What a change report covers, said in one of three ways: the last days, from one date to another, or since a ref. */
+export interface ReviewPeriod {
+  days?: number | null
+  from?: string | null
+  to?: string | null
+  sinceRef?: string | null
+}
+
 /** What a task is saved as: the whole of it each time. */
 export interface TaskBody {
   name: string
@@ -68,6 +76,7 @@ export interface TaskBody {
   schedule: string | null
   enabled: boolean
   shared: boolean
+  period?: ReviewPeriod | null
 }
 
 export interface ReviewTask extends Omit<TaskBody, 'prompt' | 'skillIds' | 'packIds' | 'limits'> {
@@ -121,6 +130,77 @@ export interface RunDetail {
   scans: { id: string; project: string; ref: string | null; commit: string | null; status: RunStatus; step: string | null; error: string | null; open: OpenCounts }[]
 }
 
+/** A judgement of the model's: the server keeps none without the commits it rests on. */
+export interface Judgement {
+  name: string
+  score: number
+  why: string
+  commits: string[]
+}
+
+export interface ChangeShare {
+  name: string
+  commits: number
+  added: number
+  deleted: number
+  evidence: string[]
+}
+
+export interface ReportPerson {
+  id: string
+  userId?: string | null
+  /** The one repository this is about, where each stands alone. */
+  repo?: string | null
+  name: string
+  email: string
+  bot: boolean
+  repos: string[]
+  commits: number
+  merges: number
+  days: number
+  files: number
+  added: number
+  deleted: number
+  generated: number
+  codeCommits: number
+  withTests: number
+  languages: ChangeShare[]
+  areas: ChangeShare[]
+  codeArena: { commits: number; of: number; evidence: string[]; sessions: number; linked: number }
+  codeArenaSaid: string
+  time?: { hours: number; sittings: number; commits: number; sessionHours: number; basis: string } | null
+  assessment?: { quality: Judgement[]; skills: Judgement[]; basis?: string | null; problem?: string | null } | null
+  log: { repo: string; sha: string; subject: string; at: string; files: number; added: number; deleted: number; codeArena: boolean }[]
+  logTotal: number
+}
+
+export interface ChangeReport {
+  id: string
+  period: string
+  mode: Mode
+  repos: {
+    name: string
+    ref?: string | null
+    commit?: string | null
+    commits: number
+    notRead: number
+    merges: number
+    authors: number
+    files: number
+    added: number
+    deleted: number
+    generated: number
+    languages: ChangeShare[]
+    codeArena: number
+    changes: { text: string; commits: string[] }[]
+    problem?: string | null
+  }[]
+  notes: string[]
+  people: ReportPerson[]
+  rules: { about: string; text: string }[]
+  rubric: { name: string; label: string; means: string }[]
+}
+
 export const presetTitle: Record<Preset, string> = { security: 'Security', custom: 'Custom', 'change-report': 'Change report' }
 
 export const engineTitle: Record<Engine, string> = { quick: 'Quick', agentic: 'Agentic' }
@@ -158,6 +238,15 @@ export const reviewRunQuery = (id: string) => ({
   refetchInterval: (q: { state: { data?: RunDetail } }) => (going(q.state.data?.run.status) ? 2000 : false),
 })
 
+/** A run's change report. Each reading is in the audit log, so it is read once and not again as the window is turned to. */
+export const changeReportQuery = (run: string) => ({
+  queryKey: [...reviewTasksKey, 'report', run] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<ChangeReport>(`${base}/runs/${run}/report`, { signal }),
+  staleTime: Infinity,
+  retry: false,
+  refetchOnWindowFocus: false,
+})
+
 /** What an agentic run has by default, and why one cannot run now (null: it can). */
 export const agentQuery = {
   queryKey: [...reviewTasksKey, 'agent'] as const,
@@ -189,6 +278,9 @@ export function refProblem(kind: RefKind | null, name: string): string | null {
   if (kind === 'commit') return /^[0-9a-f]{7,64}$/i.test(name) ? null : 'A commit is 7 to 64 hex digits.'
   return /^\w[\w./+-]{0,249}$/.test(name) && !/\.\.|\/\/|\/$|\.lock$/.test(name) ? null : 'Not a branch or tag name.'
 }
+
+/** What a change report covers, in words. */
+export const periodLabel = (p: ReviewPeriod | null | undefined) => (p?.sinceRef ? `since ${p.sinceRef}` : p?.from ? `from ${p.from} to ${p.to}` : `the last ${p?.days === 1 ? 'day' : `${p?.days ?? 14} days`}`)
 
 /** Why a repository's address will not do, or null: https, and no name or password in it. */
 export function addressProblem(address: string): string | null {

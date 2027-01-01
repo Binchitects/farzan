@@ -51,6 +51,8 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Code.SecurityFinding> SecurityFindings => Set<Code.SecurityFinding>();
     public DbSet<Code.CodeReviewTask> CodeReviewTasks => Set<Code.CodeReviewTask>();
     public DbSet<Code.CodeReviewRun> CodeReviewRuns => Set<Code.CodeReviewRun>();
+    public DbSet<Code.ChangeReport> ChangeReports => Set<Code.ChangeReport>();
+    public DbSet<Code.ChangeReportPerson> ChangeReportPeople => Set<Code.ChangeReportPerson>();
     public DbSet<Code.CodeReviewTranscript> CodeReviewTranscripts => Set<Code.CodeReviewTranscript>();
     public DbSet<Code.SecurityBatch> SecurityBatches => Set<Code.SecurityBatch>();
     public DbSet<Code.CodeReviewBatch> CodeReviewBatches => Set<Code.CodeReviewBatch>();
@@ -90,6 +92,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Scorecard.ScorecardWeek> ScorecardWeeks => Set<Scorecard.ScorecardWeek>();
     public DbSet<Scorecard.ScorecardValue> ScorecardValues => Set<Scorecard.ScorecardValue>();
     public DbSet<Scorecard.PulseAnswer> PulseAnswers => Set<Scorecard.PulseAnswer>();
+    public DbSet<Scorecard.PersonMetric> PersonMetrics => Set<Scorecard.PersonMetric>();
     public DbSet<Scorecard.PersonSkillWeek> PersonSkillWeeks => Set<Scorecard.PersonSkillWeek>();
     public DbSet<Scorecard.SkillSettingsRow> SkillSettings => Set<Scorecard.SkillSettingsRow>();
     public DbSet<RemoteServer> RemoteServers => Set<RemoteServer>();
@@ -500,6 +503,7 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Engine).HasMaxLength(16).HasDefaultValueSql("'quick'");
             e.Property(x => x.Limits).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             e.Property(x => x.Schedule).HasMaxLength(200);
+            e.Property(x => x.Period).HasColumnType("jsonb");
             e.HasIndex(x => new { x.OwnerId, x.CreatedAt });
             e.HasIndex(x => x.NextRunAt);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
@@ -518,12 +522,35 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Checklist).HasColumnType("jsonb");
             e.Property(x => x.Repos).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
             e.Property(x => x.Trigger).HasMaxLength(16);
+            e.Property(x => x.Period).HasColumnType("jsonb");
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
             e.HasIndex(x => new { x.TaskId, x.CreatedAt });
             e.HasIndex(x => x.Status);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Code.CodeReviewTask>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<Code.SecurityBatch>().WithMany().HasForeignKey(x => x.BatchId).OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<Code.ChangeReport>(e =>
+        {
+            e.ToTable("change_reports");
+            e.Property(x => x.Content).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
+            e.HasIndex(x => x.RunId).IsUnique();
+            e.HasIndex(x => x.CreatedAt);
+            e.HasOne<Code.CodeReviewRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.People).WithOne().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<Code.ChangeReportPerson>(e =>
+        {
+            e.ToTable("change_report_people");
+            e.Property(x => x.Repo).HasMaxLength(500);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Email).HasMaxLength(320);
+            e.Property(x => x.Content).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
+            e.HasIndex(x => x.ReportId);
+            e.HasIndex(x => x.UserId);
+            // What a report says of a person goes when they do.
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<Code.CodeReviewTranscript>(e =>
         {

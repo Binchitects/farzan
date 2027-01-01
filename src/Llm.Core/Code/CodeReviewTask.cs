@@ -93,6 +93,8 @@ public sealed class CodeReviewTask
     /// <summary>The branch, tag or commit of each repository that names none; null: each one's default branch.</summary>
     public string? DefaultRef { get; set; }
     public string Mode { get; set; } = Together;
+    /// <summary>What a change report covers (a <see cref="ReviewPeriod"/>, JSON); null for the other presets.</summary>
+    public string? Period { get; set; }
     /// <summary>quick or agentic.</summary>
     public string Engine { get; set; } = Quick;
     /// <summary>An agentic run's limits: JSON of <see cref="AgentLimits"/>.</summary>
@@ -133,6 +135,8 @@ public sealed class CodeReviewRun
     public string? Step { get; set; }
     public string? Model { get; set; }
     public string Mode { get; set; } = CodeReviewTask.Together;
+    /// <summary>What a change report covers (a <see cref="ReviewPeriod"/>, JSON), as its task had it then.</summary>
+    public string? Period { get; set; }
     public string Engine { get; set; } = CodeReviewTask.Quick;
     /// <summary>An agentic run's limits, as they were when it was asked for.</summary>
     public string Limits { get; set; } = "{}";

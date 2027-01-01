@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/toaster'
 import { api, errorMessage, holds, type Me } from '@/lib/api'
+import { CodeKnowledge } from '@/pages/code-metrics'
 import { amount, bandText, bandVariant, scorecardKey, sourceText, weekText, type Band, type Card as Week, type CardKpi, type Domain, type ScorecardView } from './scorecard-api'
 import { ScorecardSettings } from './scorecard-settings'
 
@@ -117,6 +118,7 @@ export function ScorecardPage() {
               A week is measured soon after it ends. {manage ? 'Press Measure last week, or look at this week so far.' : 'Look at this week so far.'}
             </EmptyState>
           )}
+          {holds(me, 'reviews.admin') && <CodeKnowledge />}
         </div>
       )}
     </>

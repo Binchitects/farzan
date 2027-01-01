@@ -438,7 +438,7 @@ public sealed class CompanyMemoryTests(AppFixture app)
     }
 
     [Fact]
-    [Trait("Control", "PRIV-01")]
+    [Trait("Control", "IAM-05")]
     public async Task What_is_private_to_a_person_is_seen_by_nobody_else_anywhere()
     {
         await using var w = await NewAsync();

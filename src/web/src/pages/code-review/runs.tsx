@@ -18,6 +18,7 @@ import { errorMessage } from '@/lib/api'
 import { when } from '@/lib/format'
 import { Markdown } from '@/pages/chat/markdown'
 import { ChecklistCard, TranscriptCard } from './agent'
+import { ChangeReportView } from './change-report'
 import { Open } from './open'
 import { deleteRun, ended, engineTitle, exportHref, going, presetTitle, refLabel, reviewRunQuery, type RunBrief, type RunStatus } from './tasks-api'
 
@@ -92,7 +93,7 @@ export function ReviewRunPage() {
             )}
             {ended(r.status) &&
               (['md', 'csv', 'json'] as const)
-                .filter((f) => f !== 'csv' || r.preset === 'security')
+                .filter((f) => f !== 'csv' || r.preset !== 'custom')
                 .map((f) => (
                   <Button key={f} variant="outline" asChild>
                     <a href={exportHref(id, f)} download>
@@ -116,7 +117,8 @@ export function ReviewRunPage() {
         </div>
         {r.error && <Alert variant={r.status === 'failed' ? 'destructive' : 'warning'}>{r.error}</Alert>}
         {checklist && checklist.length > 0 && <ChecklistCard steps={checklist} />}
-        {summary && (
+        {r.preset === 'change-report' && r.status === 'done' && <ChangeReportView run={id} />}
+        {summary && r.preset !== 'change-report' && (
           <Card>
             <CardHeader>
               <CardTitle>The report</CardTitle>
