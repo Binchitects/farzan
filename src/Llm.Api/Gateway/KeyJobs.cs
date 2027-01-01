@@ -199,7 +199,7 @@ public static class KeyJobs
             {
                 var refused = log.BeginMedia(holder.UserId, holder.Hash, model ?? "", words, input);
                 refused?.End(RequestLogEntry.Refused, refusal!.Status, error: refusal.Message);
-                own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
+                own.Refused(new GatewayCaller(holder.Email, KeySource.Of(http.Request, holder), "api", KeyHash: holder.Hash, KeyAlias: holder.Alias, Line: refused?.Entry.Id), model, refusal!.Status, refusal.Reason, refusal.Message);
             }
             await ErrorAsync(http, refusal!.Status, refusal.Type, refusal.Message, refusal.RetryAfter, refusal.Headers);
             return;
@@ -270,7 +270,7 @@ public static class KeyJobs
         db.MediaJobs.Add(job);
         await db.SaveChangesAsync(ct);
         var jobs = services.GetRequiredService<MediaJobs>();
-        jobs.Go(job.Id, painted, line, KeySource.Of(http.Request));
+        jobs.Go(job.Id, painted, line, KeySource.Of(http.Request, admitted.Key));
 
         // A picture is answered when it is made; a clip or music is asked for.
         if (IsJob(action))
@@ -326,7 +326,7 @@ public static class KeyJobs
         var services = http.RequestServices;
         var holder = Key(http) is { Length: > 0 } key ? await services.GetRequiredService<KeyBook>().ForAsync(key, ct) : null;
         if (holder is null || holder.ExpiredAt(services.GetRequiredService<TimeProvider>().GetUtcNow()) || holder.Disabled || holder.ApiOff
-            || Oidc.NetworkAccess.KeyRefusal(services.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress) is not null)
+            || Oidc.NetworkAccess.KeyRefusal(services.GetRequiredService<IConfiguration>(), http.Connection.RemoteIpAddress, holder) is not null)
         {
             await ErrorAsync(http, 401, "invalid_api_key", "Authentication Error: this API key is not known.");
             return null;

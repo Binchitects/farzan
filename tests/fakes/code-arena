@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Farzan-Commercial
+# Copyright (C) 2026 Binchitects
+#
+# A stand-in for Code Arena in the tests of agentic code reviews: it takes the arguments the real one is given
+# (docs/design/code-review-tasks.md, "Code Arena headless contract as built"), and does what the workspace's "scenario"
+# file says, one word. It reports the findings in the workspace's findings.json, when there is one. No jq and no Python:
+# it also runs in the .NET SDK's image.
+set -u
+
+job="" result="" workspace="" benchmark="" output=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -p) shift ;;
+    --job-file) job=$2; shift ;;
+    --result-file) result=$2; shift ;;
+    --output) output=$2; shift ;;
+    -C) workspace=$2; shift ;;
+    --benchmark) benchmark=yes ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ -z "$job" ] || [ -z "$result" ] || [ "$output" != json ] || [ ! -d "$workspace" ] || [ -z "$benchmark" ]; then
+  echo "called another way than the contract says" >&2
+  exit 2
+fi
+
+first() { find "$workspace" -name "$1" -type f | sort | head -n 1; }
+scenario=$(first scenario); scenario=$([ -n "$scenario" ] && head -n 1 "$scenario" || echo success)
+model=$(sed -n 's/.*"model" *: *"\([^"]*\)".*/\1/p' "$job" | head -n 1)
+found=$(first findings.json); found=$([ -n "$found" ] && cat "$found" || echo '[]')
+
+# The status of a request to the relay, the run's key with it: ask METHOD PATH [BODY].
+ask() {
+  curl -s -o "$TMPDIR/said" -w '%{http_code}' -X "$1" -H "Authorization: Bearer ${KEY:-$ARENA_API_KEY}" -H 'Content-Type: application/json' -H 'X-Arena-Source: agent' \
+    ${3:+--data "$3"} "$ARENA_URL$2" 2>/dev/null
+}
+chat() { ask POST /v1/chat/completions "{\"model\":\"${1:-$model}\",\"messages\":[{\"role\":\"user\",\"content\":\"look\"}]}"; }
+
+# The result file as the real one writes it: wrote EXIT_REASON TEXT.
+wrote() {
+  cat > "$result" <<JSON
+{"result":"$2","is_error":false,"model":"$model","needs_decision":[${3:-}],"usage":{"input_tokens":20,"cached_tokens":0,"output_tokens":5},
+"exit_reason":"$1","steps":2,"tool_calls":1,"cost":0.01,"tokens_used":25,"findings":$found,
+"checklist":[{"id":"1","text":"Read the code","status":"done"},{"id":"2","text":"Report what it shows","status":"doing"}],
+"transcript":[{"role":"user","content":"look"},{"role":"assistant","content":"I read the code with $ARENA_API_KEY in my environment."}]}
+JSON
+}
+
+case "$scenario" in
+  success) s=$(chat); [ "$s" = 200 ] || { echo "the model answered $s: $(cat "$TMPDIR/said")" >&2; exit 1; }
+           wrote completed "The code was read." ;;
+  limit) chat >/dev/null; wrote max_turns "I ran out of turns."; exit 4 ;;
+  decision) wrote needs_decision "I need to know." '"Is the admin page public?"'; exit 3 ;;
+  blocked) wrote blocked "Nothing more could be done."; exit 5 ;;
+  error) echo "the provider went away (key $ARENA_API_KEY)" >&2; exit 1 ;;
+  malformed) printf '{not json' > "$result" ;;
+  nothing) ;;
+  spend) n=0; while [ $n -lt 50 ]; do s=$(chat); n=$((n + 1)); [ "$s" = 200 ] || break; done
+         wrote max_tokens "asked $n times, then $s: $(sed -n 's/.*"message":"\([^"]*\)".*/\1/p' "$TMPDIR/said" | head -n 1)"; exit 4 ;;
+  other-model) wrote completed "another model: $(chat another-model)" ;;
+  network) curl -s -m 3 https://example.com >/dev/null 2>&1; out=$?
+           curl -s -m 3 -x "$ARENA_URL" http://example.com/ -o /dev/null -w '%{http_code}' > "$TMPDIR/proxied" 2>/dev/null
+           wrote completed "outside: $([ $out = 0 ] && echo reached || echo no); proxied: $(cat "$TMPDIR/proxied"); account: $(ask GET /api/account/keys); mcp: $(ask POST /mcp '{}'); wrong key: $(KEY=sk-other ask GET /v1/models); models: $(ask GET /v1/models); fetch: $(ask GET /fetch/registry.example.com/left-pad)" ;;
+  env) wrote completed "$(env | cut -d= -f1 | sort | tr '\n' ' ')home: $(ls -A "$HOME" "$CODE_ARENA_HOME" | grep -c '^[^/]')" ;;
+  write) touch "$workspace/new" 2>/dev/null && a=written || a=refused; for f in "$workspace"/*; do [ -f "$f" ] && { (echo x >> "$f") 2>/dev/null && b=written || b=refused; break; }; done
+         wrote completed "new: $a; changed: ${b:-refused}" ;;
+  link) ln -s /etc/hostname "$result" ;;
+  disk) head -c 20000000 /dev/zero > "$HOME/a"; for i in 1 2 3 4; do cp "$HOME/a" "$HOME/b$i"; done; sleep 20; wrote completed "It went on." ;;
+  memory) x=$(head -c 400000000 /dev/zero | tr '\0' x) && wrote completed "It had ${#x} bytes." || exit 1 ;;
+  hang) trap 'wrote stopped ""; exit 143' TERM; sleep 60 & wait $! ;;
+  deaf) trap '' TERM; sleep 60 ;;
+  *) echo "no scenario $scenario" >&2; exit 2 ;;
+esac
